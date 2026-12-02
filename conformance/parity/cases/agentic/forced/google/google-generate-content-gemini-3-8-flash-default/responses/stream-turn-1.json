@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/google/google-generate-content-gemini-3-8-flash-default/responses/stream-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/google-generate-content--gemini-3.8-flash--default openai.responses turn 1 streamed",
+  "authority": "agentic-google-gemini-3-8-flash-responses",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "name": "lookup"
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"candidates\": [{\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"lookup\",\"args\": {\"key\": \"alpha\"},\"id\": \"call_10461595432370459928\"},\"thoughtSignature\": \"EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+\"}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 98,\"candidatesTokenCount\": 14,\"totalTokenCount\": 173,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 98}],\"thoughtsTokenCount\": 61,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"GrkLa-WEOcbr4t4Pj-WDgQ4\"}\r\n\r\ndata: {\"candidates\": [{\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"lookup\",\"args\": {\"key\": \"beta\"},\"id\": \"call_10461595432370460565\"}}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 98,\"candidatesTokenCount\": 28,\"totalTokenCount\": 187,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 98}],\"thoughtsTokenCount\": 61,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"GrkLa-WEOcbr4t4Pj-WDgQ4\"}\r\n\r\ndata: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"\"}],\"role\": \"model\"},\"finishReason\": \"STOP\",\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 98,\"candidatesTokenCount\": 28,\"totalTokenCount\": 187,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 98}],\"thoughtsTokenCount\": 61,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"GrkLa-WEOcbr4t4Pj-WDgQ4\"}\r\n\r\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

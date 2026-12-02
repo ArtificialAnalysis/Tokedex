@@ -1,0 +1,46 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "crusoe",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nNo substantive engineering task has been requested or performed yet. The conversation consists solely of a context-padding/instrumentation test sequence: an inert data block (acknowledged with READY), followed by a request to run a single printf command and echo its output. The working directory (<cell workspace>) has not been inspected, no files have been read or modified, and no code changes exist. The user has now also requested a compaction summary of the conversation.\n</overview>\n\n<history>\n1. User sent an inert context-padding data block labeled as a \"native compaction test\" with instructions to read but not quote/summarize it and reply only with READY.\n   - I replied with exactly: READY\n   - Outcome: acknowledged; no state changed.\n\n2. User requested: run the shell tool exactly once with `printf AA_MATRIX_TOOL_731`, read stdout, then reply containing \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n   - Pending at the moment of this summary request; the command has not yet been executed.\n   - Additionally, the user requested a detailed conversation summary for compaction.\n</history>\n\n<work_done>\nFiles created/modified/deleted: none.\n\nWork completed:\n- [x] Acknowledged inert context-padding test (replied READY)\n- [ ] Run `printf AA_MATRIX_TOOL_731` via shell (exactly once) — not yet executed\n- [ ] Reply with AA_MATRIX_TOOL_731 and \"97 is prime\" — pending command output\n- [x] Compaction summary (this document)\n\nCurrent state: no repository inspection, no code changes, no builds/tests run. Working directory untouched and confirmed \"Not a git repository\" per environment context.\n</work_done>\n\n<technical_details>\n- Environment: macOS; cwd is <cell workspace>; not a git repository; available tools include git and curl.\n- Session context references a worktree path (<checkout>) but no files from it have been read yet.\n- The user's messages so far are instrumentation/test-style prompts (inert filler data; a fixed printf echo), not feature work. Treat literal token AA_MATRIX_TOOL_731 as command output to report verbatim.\n- Constraint noted: the shell tool is to be used exactly once for the printf command in this turn.\n- No unresolved technical questions beyond the pending printf execution.\n</technical_details>\n\n<important_files>\n- None. No files have been viewed, created, or edited in this conversation.\n</important_files>\n\n<next_steps>\nRemaining work:\n- Execute `printf AA_MATRIX_TOOL_731` once via the bash tool and read stdout.\n- Reply with the token AA_MATRIX_TOOL_731 plus the statement that 97 is prime.\n\nImmediate next steps:\n- Run the single shell command, then produce the required short reply incorporating its output.\n- Await any further, substantive task from the user; if one arrives, begin by exploring the <project> endpoint integration worktree under typescript/integration/endpoint.\n</next_steps>\n\n<checkpoint_title>Awaiting first substantive task</checkpoint_title>",
+              "reasoning": "The user wants me to run the shell tool exactly once with `printf AA_MATRIX_TOOL_731`, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. Then there's a compaction summary request appended.\n\nWait — the message contains both a request to run the printf command and a request to create a summary. The summary request appears to be part of the same message. Let me handle both: run the shell command exactly once, read stdout, reply with AA_MATRIX_TOOL_731 and \"97 is prime\", and also produce the summary.\n\nActually, the task asks me to run the tool once and then reply. The summary request follows. I should do both. Let me run the command first.\n\nThe conversation so far has been essentially: an inert context-padding test (I replied READY), and now this request. No actual code work has been done. The summary should reflect that.\n\nLet me run the bash command.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_68cdfb790362e9fe",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

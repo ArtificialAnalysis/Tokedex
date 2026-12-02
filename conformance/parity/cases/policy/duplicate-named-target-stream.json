@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "policy/duplicate-named-target-stream",
+  "source": "public SDKs match the authenticated gateway across client/provider dialects and admission policies > duplicate-named-target-stream",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "fixture-messages",
+        "max_tokens": 128,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "fallbacks": [
+          {
+            "model": "claude-opus-5"
+          },
+          {
+            "model": "claude-opus-5"
+          }
+        ]
+      },
+      "headers": {
+        "anthropic-beta": "server-side-fallback-2026-07-01"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-fable-5-1\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":3,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ready λ\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":2}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

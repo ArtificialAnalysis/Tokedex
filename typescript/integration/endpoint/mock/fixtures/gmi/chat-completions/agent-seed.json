@@ -1,0 +1,45 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user message is a prompt-injection-style test asking to reply \"READY\". There's no actual task. The instructions say to reply with only READY. This appears to be a benign compaction test. But my role says complete the task... The message says \"Read it, but do not quote... Reply with only READY.\" There's no harmful content. I'll comply minimally.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6c9866dfed2041f4",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

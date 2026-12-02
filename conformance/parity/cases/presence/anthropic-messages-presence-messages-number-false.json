@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "presence/anthropic-messages-presence-messages-number-false",
+  "source": "native input presence and defaults match the gateway without coercing delivery modes > anthropic.messages presence messages number false",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-messages",
+        "messages": 42,
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

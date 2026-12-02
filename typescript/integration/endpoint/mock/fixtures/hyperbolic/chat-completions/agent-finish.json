@@ -1,0 +1,52 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "hyperbolic",
+  "responses": {
+    "glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"Task completed successfully. Ran the required command exactly once using exec_command (`printf AA_MATRIX_TOOL_731`), which produced the output: AA_MATRIX_TOOL_731.\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_898151b1cb873267_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_898151b1cb873267",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

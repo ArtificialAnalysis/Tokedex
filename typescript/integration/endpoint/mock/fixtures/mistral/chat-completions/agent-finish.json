@@ -1,0 +1,123 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "mistral",
+  "responses": {
+    "mistral-large-4-0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "The exec_command was called exactly once with `printf AA_MATRIX_TOOL_731` and its output was `AA_MATRIX_TOOL_731`. Now I need to call the finish tool and include AA_MATRIX_TOOL_731 in the reason.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "The exec_command was called exactly once and returned `AA_MATRIX_TOOL_731`. Now I'll call the finish tool with that string included in the reason.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"Called exec_command exactly once with `printf AA_MATRIX_TOOL_731`; its output was AA_MATRIX_TOOL_731, which is included here as required.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_261a49ea89aea206_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_261a49ea89aea206",
+        "model": "mistral-large-4-0",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "mistral-small-2603": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "The user is reminding me that I have 4 turns remaining and I need to call the finish tool in a separate turn. I have already executed the command and received the output \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with the reason including \"AA_MATRIX_TOOL_731\" and an empty paths array since no files were created or modified.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task completed with output AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_8ed4676d298f38d8_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8ed4676d298f38d8",
+        "model": "mistral-small-2603",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

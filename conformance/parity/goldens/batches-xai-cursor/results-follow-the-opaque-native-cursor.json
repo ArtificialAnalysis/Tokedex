@@ -1,0 +1,180 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-xai-cursor/results-follow-the-opaque-native-cursor",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
+          "operation": "chat.completions",
+          "items": [
+            {
+              "customId": "first",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Fixture."
+                  }
+                ]
+              }
+            },
+            {
+              "customId": "last",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Fixture."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "$identity-0",
+          "native": {
+            "batch_id": "fixture-job"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/batches/%24identity-0/results",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "kind": "inline",
+          "data": [
+            {
+              "batch_request_id": "first",
+              "batch_result": {
+                "response": {
+                  "chat_get_completion": {
+                    "id": "fixture-response"
+                  }
+                }
+              }
+            },
+            {
+              "batch_request_id": "last",
+              "error_message": "cancelled"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/files",
+      "body": {
+        "$multipart": [
+          {
+            "name": "file",
+            "filename": "requests.jsonl",
+            "contentType": "application/jsonl",
+            "text": "{\"custom_id\":\"first\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Fixture.\"}],\"model\":\"grok-4.6\"}}\n{\"custom_id\":\"last\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Fixture.\"}],\"model\":\"grok-4.6\"}}\n"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "multipart/form-data; boundary=$boundary"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/batches",
+      "body": {
+        "name": "tokedex",
+        "input_file_id": "fixture-file"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "GET",
+      "url": "https://api.x.ai/v1/batches/fixture-job/results?limit=100",
+      "body": null,
+      "headers": {},
+      "headerNames": [
+        "authorization"
+      ]
+    },
+    {
+      "method": "GET",
+      "url": "https://api.x.ai/v1/batches/fixture-job/results?limit=100&pagination_token=opaque%2B%2F%3D",
+      "body": null,
+      "headers": {},
+      "headerNames": [
+        "authorization"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "id": "$identity-0",
+        "native": {
+          "batch_id": "fixture-job"
+        }
+      },
+      {
+        "data": [
+          {
+            "batch_request_id": "first",
+            "batch_result": {
+              "response": {
+                "chat_get_completion": {
+                  "id": "fixture-response"
+                }
+              }
+            }
+          },
+          {
+            "batch_request_id": "last",
+            "error_message": "cancelled"
+          }
+        ],
+        "kind": "inline"
+      }
+    ]
+  },
+  "caseDigest": "61695a1adf9646b109b0860d6965bc4ad95cf0966afff15fa16d5fada8c717d9"
+}

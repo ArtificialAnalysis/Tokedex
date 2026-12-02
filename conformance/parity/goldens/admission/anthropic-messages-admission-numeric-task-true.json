@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/anthropic-messages-admission-numeric-task-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_tokens": 64,
+          "task_type": 1,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "task_type must be a string"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "task_type must be a string"
+    }
+  },
+  "caseDigest": "5f429540ddb49cb8bd29fd0005b630daba4d87a12375e126f8ba8b2ec33cd799"
+}

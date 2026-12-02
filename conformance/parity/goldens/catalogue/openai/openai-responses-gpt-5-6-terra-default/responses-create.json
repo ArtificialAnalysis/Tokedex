@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/openai/openai-responses-gpt-5-6-terra-default/responses-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-d6c53a45dacc8ff3053100496f35a85a",
+          "input": "Reply ready.",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.6-terra--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gpt-5.6-terra",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "sdk-qualification-d6c53a45dacc8ff3053100496f35a85a",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.6-terra",
+        "input": "Reply ready.",
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "sdk-qualification-d6c53a45dacc8ff3053100496f35a85a",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_fixture",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "c632df1069aa6aaf8822d9f53a5454396ff67f3f7c4b497ca1f19d0626afda93"
+}

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-5-5-default/messages/stream-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5-5--default anthropic.messages turn 2 streamed",
+  "authority": "agentic-anthropic-claude-opus-5-5-messages",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "anthropic/claude-opus-5.5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                "content": "A5C95 59"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                "content": "BC1BE 72"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "amazon-bedrock"
+      ],
+      "headers": {
+        "x-tokedex-provider": "amazon-bedrock"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/vnd.amazon.eventstream"
+      },
+      "base64": "AAAC6AAAAEvRQGpkCzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaWJXVnpjMkZuWlY5emRHRnlkQ0lzSW0xbGMzTmhaMlVpT25zaWJXOWtaV3dpT2lKamJHRjFaR1V0YjNCMWN5MDFMVFVpTENKcFpDSTZJbTF6WjE5aVpISnJYelIwTkdVMGFXcGpOeko0YjJGbk5taDFOM0IxTW1kNWVuTmhjbk5pZG1abWVtWXpjbkpsZFhacGRtUjNkVFpuWjJka1pXRWlMQ0owZVhCbElqb2liV1Z6YzJGblpTSXNJbkp2YkdVaU9pSmhjM05wYzNSaGJuUWlMQ0pqYjI1MFpXNTBJanBiWFN3aVkyOXVkR0ZwYm1WeUlqcHVkV3hzTENKemRHOXdYM0psWVhOdmJpSTZiblZzYkN3aWMzUnZjRjl6WlhGMVpXNWpaU0k2Ym5Wc2JDd2ljM1J2Y0Y5a1pYUmhhV3h6SWpwdWRXeHNMQ0oxYzJGblpTSTZleUpwYm5CMWRGOTBiMnRsYm5NaU9qVTVOeXdpWTJGamFHVmZZM0psWVhScGIyNWZhVzV3ZFhSZmRHOXJaVzV6SWpvd0xDSmpZV05vWlY5eVpXRmtYMmx1Y0hWMFgzUnZhMlZ1Y3lJNk1Dd2lZMkZqYUdWZlkzSmxZWFJwYjI0aU9uc2laWEJvWlcxbGNtRnNYelZ0WDJsdWNIVjBYM1J2YTJWdWN5STZNQ3dpWlhCb1pXMWxjbUZzWHpGb1gybHVjSFYwWDNSdmEyVnVjeUk2TUgwc0ltOTFkSEIxZEY5MGIydGxibk1pT2pnc0luTmxjblpwWTJWZmRHbGxjaUk2SW5OMFlXNWtZWEprSW4xOWZRPT0iLCJwIjoiYWJjZGVmIn1FndfEAAABFgAAAEug0Pb2CzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaVkyOXVkR1Z1ZEY5aWJHOWphMTl6ZEdGeWRDSXNJbWx1WkdWNElqb3dMQ0pqYjI1MFpXNTBYMkpzYjJOcklqcDdJblI1Y0dVaU9pSjBhR2x1YTJsdVp5SXNJblJvYVc1cmFXNW5Jam9pSWl3aWMybG5ibUYwZFhKbElqb2lJbjE5IiwicCI6ImFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6QUIifWMBgb0AAAEPAAAAS80gAwULOmV2ZW50LXR5cGUHAAVjaHVuaw06Y29udGVudC10eXBlBwAQYXBwbGljYXRpb24vanNvbg06bWVzc2FnZS10eXBlBwAFZXZlbnR7ImJ5dGVzIjoiZXlKMGVYQmxJam9pWTI5dWRHVnVkRjlpYkc5amExOWtaV3gwWVNJc0ltbHVaR1Y0SWpvd0xDSmtaV3gwWVNJNmV5SjBlWEJsSWpvaWRHaHBibXRwYm1kZlpHVnNkR0VpTENKMGFHbHVhMmx1WnlJNklpSjlmUT09IiwicCI6ImFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6QUJDREVGR0hJSktMTU5PIn2D8EZ5AAAFagAAAEsHY7kuCzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaVkyOXVkR1Z1ZEY5aWJHOWphMTlrWld4MFlTSXNJbWx1WkdWNElqb3dMQ0prWld4MFlTSTZleUowZVhCbElqb2ljMmxuYm1GMGRYSmxYMlJsYkhSaElpd2ljMmxuYm1GMGRYSmxJam9pUTBGUlV6bDNVVXRGWjJkVlJVRkZXVUZxWjBKUloyZ3dZVWRzZFdFeWJIVmFlRWxOZWpNMGVIZ3ZPV1JsV2k5dmVtSjZXa2RuZUZGeVprbHFaa3BTUWtzMUsyRm1OakJwVFVKWllWSlliVmR0TnpGS05VeFJMMDU1Vkc5QmRrcE5RbkYyYVZGb1JHUmxSMnhQVEVKalQzRlZOVVZXT1dwVVZXZFRNRXB0TWsxR1YyZDVNRmgyT1RSVGNWTkNTRlZSUkVkNVlqaHBhbVJMZVhwS1JVaDVRM2haY21GdVpYZGFRbUZ2WmpjMlFrSmtWV2gwTVVkUGFXVXlZelVyTjNKQmFEWXhObnBIY0VwU2JrODJRV0YwT1RsMlFWbDRiMlZhY1M5cE1YSk1NWEZKWkdSd2JXWjBWVkZWTUZkTFVXOUphMXBDVlZKbGFuTkNjMEl2TldOTmVVUmxaekpxV2tOa1VFTlVja0ptWWxkblVsVTRVSGRaUTBrNU0wc3hkaTlCU0VrNVowWnpNa0ZxZWpGWWFYVldZVTlpVG1Kek9UUkZaMk5oU2k4eVJsRTNjMko2U2pSUk4zZFdZbFZSU1M5S1pUaEdkbVJDYWtFeksybHlhR2xTVTBKVFNFWldWRVE1VHl0MFRtOTVORE51TDFoMVNWRXJjMVozTmxwdVdYWlRUa2h4TkVsVFlUbEpaRGxrU0c5clRWSkRVbEJ1T1VOSVNWZEllRU54UVd4QmJGTm1NV3BhVVVzMGJFVnZjelV3WlVoMVNXbzJMMEl4V1dWaFVqWndjVWxWYm5Sd09GVkZPVTVIY1RSUE1GZEtWVmdyTW5BM04wRmhPVW96YWxKcFZIRklVSFJFWkVGVWJXSTRkM3BOT0ZKb2NTOWpSVEJzWVNzeE5uRk1SUzlGTldNd2NsbG9SelpYTkdSUFJUa3dNRzAwY25selUzQjNVR3REVGtrMWExZHBkV3A1TlhCclNsQlhVR2RoWTNabVRFWkdTWHB3YWtSNWVXTndXVzFpZUZCcFNsWndlV0pNU2xBeWJqWjJlbWRWTDBKU1dGRk1kRms0VFZwRFUxZFNVRE14WTNvNEswcHhZVFJNY1ZVNGFsUlZZM2h5ZVUxcFpqTnphVTV0YUZaUlFVeHBPV2RKUmxkdFp6SkdPRlY2UWpVdmNIZG5TbWRRYlZjMlJuQnhSWGhtYUdnNFMycERTMVoyWW10TVNpdEZaelo1VjJKRVZXeDBibFJtZWxCMEsyNDFaRkJOUW14S2VEQnpaVGR4ZEhBM2VHSk5ZamhTWlZRMk9HZ3pOVXhTVGk5Q09EVTBURVIwVTFwb1FpOXNUR2MyZVZCUVdEWlViR2d4TjJGVVFtd3hUVTE1TjFWR2JUSTVhSFEwWm5OaVJDOXNRekJFWldkMmFWbzBLMUpWUTFoa2JHOTViemRLYVM5UkwzUjNVWEpGYjIxSlVFWTJTREJEVjBOWGFYZEVWbmxoVldaeVUzVnJkV0pHUWpOSFFVVTlJbjE5IiwicCI6ImFiY2RlZmdoaWprbG1ub3BxcnN0In0bcHDhAAAAvQAAAEtse4vUCzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaVkyOXVkR1Z1ZEY5aWJHOWphMTl6ZEc5d0lpd2lhVzVrWlhnaU9qQjkiLCJwIjoiYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXpBIn3Eu80LAAAA+wAAAEu7yCY9CzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaVkyOXVkR1Z1ZEY5aWJHOWphMTl6ZEdGeWRDSXNJbWx1WkdWNElqb3hMQ0pqYjI1MFpXNTBYMkpzYjJOcklqcDdJblI1Y0dVaU9pSjBaWGgwSWl3aWRHVjRkQ0k2SWlKOWZRPT0iLCJwIjoiYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXpBQkMifYRNr+oAAADvAAAASy6oF38LOmV2ZW50LXR5cGUHAAVjaHVuaw06Y29udGVudC10eXBlBwAQYXBwbGljYXRpb24vanNvbg06bWVzc2FnZS10eXBlBwAFZXZlbnR7ImJ5dGVzIjoiZXlKMGVYQmxJam9pWTI5dWRHVnVkRjlpYkc5amExOWtaV3gwWVNJc0ltbHVaR1Y0SWpveExDSmtaV3gwWVNJNmV5SjBlWEJsSWpvaWRHVjRkRjlrWld4MFlTSXNJblJsZUhRaU9pSkJOVU01TlNBaWZYMD0iLCJwIjoiYWJjZGVmZ2hpamtsbSJ9psRhcQAAAP4AAABLcyipTQs6ZXZlbnQtdHlwZQcABWNodW5rDTpjb250ZW50LXR5cGUHABBhcHBsaWNhdGlvbi9qc29uDTptZXNzYWdlLXR5cGUHAAVldmVudHsiYnl0ZXMiOiJleUowZVhCbElqb2lZMjl1ZEdWdWRGOWliRzlqYTE5a1pXeDBZU0lzSW1sdVpHVjRJam94TENKa1pXeDBZU0k2ZXlKMGVYQmxJam9pZEdWNGRGOWtaV3gwWVNJc0luUmxlSFFpT2lJMU9TMUNRekZDUlNBaWZYMD0iLCJwIjoiYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4In1xc802AAABCQAAAEtCYPalCzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaVkyOXVkR1Z1ZEY5aWJHOWphMTlrWld4MFlTSXNJbWx1WkdWNElqb3hMQ0prWld4MFlTSTZleUowZVhCbElqb2lkR1Y0ZEY5a1pXeDBZU0lzSW5SbGVIUWlPaUkzTWlKOWZRPT0iLCJwIjoiYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXpBQkNERUZHSElKS0xNTk9QUSJ9PFnIcQAAALQAAABLYWvppQs6ZXZlbnQtdHlwZQcABWNodW5rDTpjb250ZW50LXR5cGUHABBhcHBsaWNhdGlvbi9qc29uDTptZXNzYWdlLXR5cGUHAAVldmVudHsiYnl0ZXMiOiJleUowZVhCbElqb2lZMjl1ZEdWdWRGOWliRzlqYTE5emRHOXdJaXdpYVc1a1pYZ2lPakY5IiwicCI6ImFiY2RlZmdoaWprbG1ub3BxciJ91v5VKwAAAfQAAABL8sRiSQs6ZXZlbnQtdHlwZQcABWNodW5rDTpjb250ZW50LXR5cGUHABBhcHBsaWNhdGlvbi9qc29uDTptZXNzYWdlLXR5cGUHAAVldmVudHsiYnl0ZXMiOiJleUowZVhCbElqb2liV1Z6YzJGblpWOWtaV3gwWVNJc0ltUmxiSFJoSWpwN0luTjBiM0JmY21WaGMyOXVJam9pWlc1a1gzUjFjbTRpTENKemRHOXdYM05sY1hWbGJtTmxJanB1ZFd4c0xDSnpkRzl3WDJSbGRHRnBiSE1pT201MWJHd3NJbU52Ym5SaGFXNWxjaUk2Ym5Wc2JIMHNJblZ6WVdkbElqcDdJbWx1Y0hWMFgzUnZhMlZ1Y3lJNk5UazNMQ0pqWVdOb1pWOWpjbVZoZEdsdmJsOXBibkIxZEY5MGIydGxibk1pT2pBc0ltTmhZMmhsWDNKbFlXUmZhVzV3ZFhSZmRHOXJaVzV6SWpvd0xDSnZkWFJ3ZFhSZmRHOXJaVzV6SWpvNE1Td2liM1YwY0hWMFgzUnZhMlZ1YzE5a1pYUmhhV3h6SWpwN0luUm9hVzVyYVc1blgzUnZhMlZ1Y3lJNk5qVjlmWDA9IiwicCI6ImFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6In2UG7y8AAABQAAAAEsXg8ydCzpldmVudC10eXBlBwAFY2h1bmsNOmNvbnRlbnQtdHlwZQcAEGFwcGxpY2F0aW9uL2pzb24NOm1lc3NhZ2UtdHlwZQcABWV2ZW50eyJieXRlcyI6ImV5SjBlWEJsSWpvaWJXVnpjMkZuWlY5emRHOXdJaXdpWVcxaGVtOXVMV0psWkhKdlkyc3RhVzUyYjJOaGRHbHZiazFsZEhKcFkzTWlPbnNpYVc1d2RYUlViMnRsYmtOdmRXNTBJam8xT1Rjc0ltOTFkSEIxZEZSdmEyVnVRMjkxYm5RaU9qZ3hMQ0pwYm5adlkyRjBhVzl1VEdGMFpXNWplU0k2TVRVMU1pd2labWx5YzNSQ2VYUmxUR0YwWlc1amVTSTZNVEF3T0gxOSIsInAiOiJhYmNkZWYifTaSZds="
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

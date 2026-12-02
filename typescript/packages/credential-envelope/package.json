@@ -1,0 +1,43 @@
+{
+  "name": "@tokedex/credential-envelope",
+  "version": "0.0.1",
+  "description": "Envelope-encryption core for Tokedex BYOK credentials \u2014 AES-256-GCM under per-record DEKs, wrapped through a KeyWrapper port (AWS KMS, local KMS, or in-memory). WebCrypto only: runs unmodified on Node 20+ and Cloudflare Workers.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/credential-envelope"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "tokedex",
+    "artificial-analysis",
+    "envelope-encryption",
+    "byok",
+    "kms",
+    "aes-gcm",
+    "webcrypto"
+  ]
+}

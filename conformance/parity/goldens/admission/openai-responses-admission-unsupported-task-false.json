@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/openai-responses-admission-unsupported-task-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "task_type": "unsupported-fixture"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "task_type routing is unsupported",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "task_type routing is unsupported",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "1cbc10795f505871e6793e1875035c1feb3b8e004e2051af39b5faa71576faa2"
+}

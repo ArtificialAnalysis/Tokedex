@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/xai/xai-chat-completions-grok-4-20-0309-reasoning-default/responses-control-responses-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > xai-chat-completions--grok-4.20-0309-reasoning--default responses-control-responses.stream",
+  "authority": "catalogue-xai",
+  "credentials": {
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "sdk-qualification-985bb57f26cead4cb73eb8efa2c2e143-responses-control",
+        "input": "Reply ready.",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

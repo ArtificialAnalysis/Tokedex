@@ -1,0 +1,102 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M3": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Acknowledged — project codename: **violet-731**. Ready for the next instructions.",
+              "reasoning_content": "The user is asking me to acknowledge briefly that the project codename is violet-731, as context for later in the conversation. Simple acknowledgment is appropriate.",
+              "reasoning_details": [
+                {
+                  "format": "MiniMax-response-v1",
+                  "id": "reasoning-text-1",
+                  "index": 0,
+                  "text": "The user is asking me to acknowledge briefly that the project codename is violet-731, as context for later in the conversation. Simple acknowledgment is appropriate.",
+                  "type": "reasoning.text"
+                }
+              ],
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9fee24f80cc082ae",
+        "input_sensitive": false,
+        "input_sensitive_type": 0,
+        "model": "MiniMax-M3",
+        "object": "chat.completion",
+        "output_sensitive": false,
+        "output_sensitive_int": 0,
+        "output_sensitive_type": 0,
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Got it — the project codename is **violet-731**.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c5d9ee8d6e013a4a",
+        "input_sensitive": false,
+        "input_sensitive_type": 0,
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "output_sensitive": false,
+        "output_sensitive_int": 0,
+        "output_sensitive_type": 0,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

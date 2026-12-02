@@ -1,0 +1,405 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/google/google-generate-content-gemini-3-8-flash-default/chat-completions/stream-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "tool_calls": [
+                      {
+                        "index": 0,
+                        "id": "$identity-1",
+                        "type": "function",
+                        "function": {
+                          "name": "lookup"
+                        }
+                      }
+                    ]
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "tool_calls": [
+                      {
+                        "index": 0,
+                        "function": {
+                          "arguments": "{\"key\":\"alpha\"}"
+                        }
+                      }
+                    ]
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "tool_calls": [
+                      {
+                        "index": 1,
+                        "id": "$identity-2",
+                        "type": "function",
+                        "function": {
+                          "name": "lookup"
+                        }
+                      }
+                    ]
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "tool_calls": [
+                      {
+                        "index": 1,
+                        "function": {
+                          "arguments": "{\"key\":\"beta\"}"
+                        }
+                      }
+                    ]
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "tool_calls"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "google/gemini-3.8-flash",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 98,
+                "completion_tokens": 80,
+                "total_tokens": 178,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 52
+                }
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "tool_calls": [
+                {
+                  "function": {
+                    "name": "lookup"
+                  },
+                  "id": "$identity-1",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"key\":\"alpha\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "tool_calls": [
+                {
+                  "function": {
+                    "name": "lookup"
+                  },
+                  "id": "$identity-2",
+                  "index": 1,
+                  "type": "function"
+                }
+              ]
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"key\":\"beta\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "tool_calls",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "google/gemini-3.8-flash",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 80,
+          "completion_tokens_details": {
+            "reasoning_tokens": 52
+          },
+          "prompt_tokens": 98,
+          "total_tokens": 178
+        }
+      }
+    ]
+  },
+  "caseDigest": "9a3ea13abe3deda526e97f670d41f27d662d12ee4476d9cd8c34a276c1eaf366"
+}

@@ -1,0 +1,49 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "upstage",
+  "responses": {
+    "solar-pro4-260806": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier in this message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Input: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n    *   Task: Identify the identifier mentioned in the message.\n\n2.  **Analyze the Message:**\n    *   The message explicitly states: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n    *   The identifier itself is \"AA_MATRIX_ONE_SHOT_419\".\n\n3.  **Formulate the Answer:**\n    *   The identifier is \"AA_MATRIX_ONE_SHOT_419\".\n    *   Need to make it a short sentence.\n    *   Draft 1: The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.\n    *   Draft 2: AA_MATRIX_ONE_SHOT_419 is the identifier in this message.\n    *   Draft 3: The identifier is AA_MATRIX_ONE_SHOT_419.\n\n4.  **Check Constraints:**\n    *   One short sentence? Yes.\n    *   No tools called? Yes (I am not calling any tools).\n    *   Accurate? Yes.\n\n5.  **Final Selection:** \"The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.\" or simpler \"The identifier in this message is AA_MATRIX_ONE_SHOT_419.\"\n\n    Let's go with the most direct one.\n\n    \"The identifier appearing in this message is AA_MATRIX_ONE_SHOT_419.\"\n\n6.  **Final Polish:** Keep it concise.\n    \"The identifier in this message is AA_MATRIX_ONE_SHOT_419.\"\n\n    Wait, I need to make sure I don't violate any system instructions regarding self-identification or other hidden constraints. The prompt is straightforward.\n\n    Final Answer: The identifier in this message is AA_MATRIX_ONE_SHOT_419.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d768597f532acba0",
+        "model": "solar-pro4-260806",
+        "object": "chat.completion",
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

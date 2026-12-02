@@ -1,0 +1,48 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "arcee",
+  "responses": {
+    "zai-org/glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nNo substantive task was requested or performed in this conversation. The exchange consisted of inert test/padding messages followed by this compaction request. There are no code changes, investigations, or outcomes to preserve.\n\n<history>\n1. The user sent an inert context-padding message (labeled as a native compaction test) and asked to reply only with READY.\n   - I replied READY.\n\n2. The user asked me to run `printf AA_MATRIX_TOOL_731` via the shell tool exactly once, then reply with `AA_MATRIX_TOOL_731` and a statement that 97 is prime.\n   - This request was superseded by the compaction request; no tool call was made.\n\n3. The user requested this conversation summary for history compaction.\n   - No prior work exists to summarize; this summary documents that state.\n</history>\n\n<work_done>\nNo files were created, modified, or deleted. No commands were executed. No repository inspection or validation occurred. Working directory: <cell workspace> (not a git repository).\n</work_done>\n\n<technical_details>\n- The conversation contained messages explicitly marked as inert test/padding data that were not to be quoted or discussed.\n- One pending instruction (run `printf AA_MATRIX_TOOL_731` once, then reply with that string and confirm 97 is prime) was never executed and may or may not still be desired.\n- For reference: 97 is a prime number.\n</technical_details>\n\n<important_files>\nNone. No files were read, viewed, or changed.\n</important_files>\n\n<next_steps>\n- If still needed, run `printf AA_MATRIX_TOOL_731` exactly once via the shell tool and reply with `AA_MATRIX_TOOL_731` plus the statement that 97 is prime.\n- Otherwise, await the user's actual task.\n</next_steps>\n\n<checkpoint_title>No-op: inert test messages</checkpoint_title>",
+              "reasoning_content": "The user wants a compaction summary, but the previous message asks me to run a printf command. Actually the summary request is the current task. The prior message asked to run the shell tool once and reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. But the latest message asks for summary. I should just provide the summary; no work was done. Possibly the test messages were inert. Write the summary accurately noting no substantive work.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d2a21329abadfb75",
+        "model": "zai-org/glm-5.3-flash",
+        "object": "chat.completion",
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "audio_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

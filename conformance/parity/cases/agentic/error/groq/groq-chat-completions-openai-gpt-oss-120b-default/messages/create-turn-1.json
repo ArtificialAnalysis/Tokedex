@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/groq/groq-chat-completions-openai-gpt-oss-120b-default/messages/create-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/groq-chat-completions--openai/gpt-oss-120b--default anthropic.messages turn 1",
+  "authority": "agentic-groq-gpt-oss-120b-messages",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "CEREBRAS_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID": "feedfacefeedfacefeedfacefeedface",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GROQ_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "groq"
+      ],
+      "headers": {
+        "x-tokedex-provider": "groq"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "chatcmpl-764c87ad-a6cb-4dba-9884-178b513c1bae",
+        "object": "chat.completion",
+        "created": 1795929821,
+        "model": "openai/gpt-oss-120b",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "reasoning": "We need to call lookup for key \"alpha\" and \"beta\". Use function. Then output hyphen-joined.",
+              "tool_calls": [
+                {
+                  "id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "queue_time": 0.048602294,
+          "prompt_tokens": 170,
+          "prompt_time": 0.038214192,
+          "completion_tokens": 51,
+          "completion_time": 0.108023984,
+          "total_tokens": 221,
+          "total_time": 0.146238176,
+          "completion_tokens_details": {
+            "reasoning_tokens": 25
+          }
+        },
+        "usage_breakdown": null,
+        "system_fingerprint": "fp_420c059a6a",
+        "x_groq": {
+          "id": "req_01m8jw4kxde93ajh6mzacbb232",
+          "seed": 1893950229
+        },
+        "service_tier": "on_demand"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/cloudflare/cloudflare-chat-completions-cf-openai-gpt-oss-120b-default/chat-completions-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > cloudflare-chat-completions--@cf/openai/gpt-oss-120b--default chat.completions.stream",
+  "authority": "catalogue-cloudflare",
+  "credentials": {
+    "CLOUDFLARE_WORKERS_AI_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID": "feedfacefeedfacefeedfacefeedface"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "sdk-qualification-86acd7b32a42da8d6051599c3d3a7f2b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"@cf/openai/gpt-oss-120b\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"@cf/openai/gpt-oss-120b\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"@cf/openai/gpt-oss-120b\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "@cf/openai/gpt-oss-120b"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "parasail",
+  "responses": {
+    "Qwen/Qwen3.5-397B-A17B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "\n\nAA_MATRIX_TOOL_731\n\n97 is prime.",
+              "function_call": null,
+              "reasoning": "The command executed successfully and returned \"AA_MATRIX_TOOL_731\" as expected. Now I need to reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n\nLet me verify that 97 is indeed prime:\n- 97 is not divisible by 2 (it's odd)\n- 97 is not divisible by 3 (9+7=16, not divisible by 3)\n- 97 is not divisible by 5 (doesn't end in 0 or 5)\n- 97 is not divisible by 7 (7×13=91, 7×14=98)\n- The square root of 97 is approximately 9.85, so I only need to check primes up to 9\n- I've checked 2, 3, 5, 7 - none divide 97\n\nSo 97 is indeed prime.\n\nNow I'll reply with the required information.\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_171708bd5e78a642",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning": "The shell printed AA_MATRIX_TOOL_731. Now reply with the token and the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_eb66a7c2055ba041",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

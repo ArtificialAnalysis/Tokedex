@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/openai-chat-completions-admission-numeric-task-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "task_type": 1
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "task_type must be a string",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "task_type must be a string",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "116a61557ecf9c8fa14860e75c18f22a0c96c444b5abd5a20e19b5ce48945448"
+}

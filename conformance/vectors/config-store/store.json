@@ -1,0 +1,111 @@
+{
+  "note": "Config-store conformance golden (AUTHORED here, not lifted from a provider fixture). The on-disk { config, keys } store document is the canonical cross-language surface. Each port must: (1) narrow+validate `stored.config` successfully, and (2) re-serialize it to the wire shape and reproduce `stored.config` byte-for-byte (a fixed point). This locks the shared camelCase wire format so no port drifts to its own native spelling. Secrets are dummy. See conformance/VECTORS.md.",
+  "stored": {
+    "config": {
+      "model_list": [
+        {
+          "name": "fast",
+          "provider": "openai",
+          "model": "gpt-4o-mini",
+          "apiKey": "OPENAI_API_KEY",
+          "capabilities": [
+            "streaming",
+            "toolCalling"
+          ],
+          "enabled": true,
+          "aaSlug": "gpt-4o-mini"
+        },
+        {
+          "name": "local",
+          "provider": "openai-compatible",
+          "model": "qwen2.5-7b",
+          "baseUrl": "http://127.0.0.1:1234/v1",
+          "enabled": false
+        }
+      ],
+      "server": {
+        "port": 4000,
+        "masterKey": "sk-dummy-master-not-a-real-secret",
+        "basicAuth": [
+          {
+            "username": "alice",
+            "password": "s3cret-dummy"
+          }
+        ]
+      },
+      "virtualKeys": [
+        {
+          "key": "vk-dummy-0000",
+          "allowedModels": [
+            "fast"
+          ]
+        }
+      ],
+      "dropParams": true,
+      "router_settings": {
+        "default": {
+          "strategy": "ordered",
+          "contextWindowCheck": true
+        },
+        "groups": {
+          "fast": {
+            "strategy": "cost"
+          }
+        }
+      },
+      "fallbacks": {
+        "fast": [
+          "local"
+        ]
+      },
+      "context_window_fallbacks": {
+        "fast": [
+          "local"
+        ]
+      },
+      "content_policy_fallbacks": {
+        "fast": [
+          "local"
+        ]
+      }
+    },
+    "keys": {
+      "OPENAI_API_KEY": "sk-dummy-not-a-real-key"
+    }
+  },
+  "expected": {
+    "modelNames": [
+      "fast",
+      "local"
+    ],
+    "serverPort": 4000,
+    "serverMasterKey": "sk-dummy-master-not-a-real-secret",
+    "serverBasicAuth": [
+      {
+        "username": "alice",
+        "password": "s3cret-dummy"
+      }
+    ],
+    "firstModelApiKey": "OPENAI_API_KEY",
+    "secondModelBaseUrl": "http://127.0.0.1:1234/v1",
+    "secondModelEnabled": false,
+    "virtualKeys": [
+      {
+        "key": "vk-dummy-0000",
+        "allowedModels": [
+          "fast"
+        ]
+      }
+    ],
+    "dropParams": true,
+    "routerDefaultStrategy": "ordered",
+    "fallbacks": {
+      "fast": [
+        "local"
+      ]
+    },
+    "keys": {
+      "OPENAI_API_KEY": "sk-dummy-not-a-real-key"
+    }
+  }
+}

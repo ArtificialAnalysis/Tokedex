@@ -1,0 +1,327 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/zai/zai-chat-completions-glm-5-3-default/responses/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "zai"
+        },
+        "body": {
+          "model": "z-ai/glm-5.3",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_0791145846f546758a6856520da0fabb",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "The user wants me to look up two keys: \"alpha\" and \"beta\". These are independent calls, so I should make them both at once in the same block."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "msg_0e788d10f12e4812a5eb90bc7139b5c6",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "call_75accce0d0cb4becb6a4c64d62984a67",
+              "status": "completed",
+              "call_id": "call_-7038469018864318413",
+              "name": "lookup",
+              "arguments": "{\"key\": \"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_e52bdc2d408c484a90257c5bfea3ceff",
+              "status": "completed",
+              "call_id": "call_-7038469018864318412",
+              "name": "lookup",
+              "arguments": "{\"key\": \"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_-7038469018864318413",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_-7038469018864318412",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "zai-chat-completions--glm-5.3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "glm-5.3",
+          "x-tokedex-provider": "zai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1795929844,
+          "model": "z-ai/glm-5.3",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Both calls failed with a busy error. I need to retry them. Let me try again."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "$identity-3",
+              "status": "completed",
+              "call_id": "call_-7038466510603411970",
+              "name": "lookup",
+              "arguments": "{\"key\": \"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "$identity-4",
+              "status": "completed",
+              "call_id": "call_-7038466510603411969",
+              "name": "lookup",
+              "arguments": "{\"key\": \"beta\"}"
+            }
+          ],
+          "usage": {
+            "input_tokens": 302,
+            "output_tokens": 38,
+            "total_tokens": 340,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 19
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "zai:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.z.ai/api/paas/v4/chat/completions",
+      "body": {
+        "model": "glm-5.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "reasoning_content": "The user wants me to look up two keys: \"alpha\" and \"beta\". These are independent calls, so I should make them both at once in the same block.",
+            "tool_calls": [
+              {
+                "id": "call_-7038469018864318413",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\": \"alpha\"}"
+                }
+              },
+              {
+                "id": "call_-7038469018864318412",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\": \"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_-7038469018864318413",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_-7038469018864318412",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1795929844,
+      "id": "$identity-0",
+      "model": "z-ai/glm-5.3",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "Both calls failed with a busy error. I need to retry them. Let me try again.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        {
+          "arguments": "{\"key\": \"alpha\"}",
+          "call_id": "call_-7038466510603411970",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        {
+          "arguments": "{\"key\": \"beta\"}",
+          "call_id": "call_-7038466510603411969",
+          "id": "$identity-4",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 302,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 38,
+        "output_tokens_details": {
+          "reasoning_tokens": 19
+        },
+        "total_tokens": 340
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "zai:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "dbd595f8a553929e6d2ab3f2e8f4dba6304410bad27504b4cb6170cf4fe8c098"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-admission/thinking",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "WireParseError",
+      "message": "$.thinking.budget_tokens: must be omitted when thinking.type is \"disabled\""
+    }
+  },
+  "caseDigest": "5cf932ab948b970b1d987d8cb9b5c6d7ccb3b68785021c3a725350af27a0e3d6"
+}

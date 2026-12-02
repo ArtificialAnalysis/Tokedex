@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "media/anthropic-messages-image-over-openai-responses",
+  "source": "public SDKs match the authenticated gateway across client/provider dialects and admission policies > anthropic.messages image over openai.responses",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6X8AAAAASUVORK5CYII="
+                }
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-5.3-codex",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

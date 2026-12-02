@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/zai/zai-chat-completions-glm-5-3-default/responses/stream-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/zai-chat-completions--glm-5.3--default openai.responses turn 2 streamed",
+  "authority": "agentic-deepinfra-glm-5-3-responses",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "INCO_API_KEY": "obvious-offline-fixture-key",
+    "COMPACTIFAI_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "z-ai/glm-5.3",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_41ecb321da4c4863815a997698d1c8af",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "The user wants me to look up two keys, \"alpha\" and \"beta\", and these are independent calls, so I should make them both at once in the same block. Then reply with the two values joined by a hyphen and nothing else."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "message",
+            "id": "msg_b4cc50b3864a4f19bf75d3d387fc5c5d",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "call_596b2de15c0e49d2a1570048c7ba35c8",
+            "status": "completed",
+            "call_id": "call_-7038466132646293512",
+            "name": "lookup",
+            "arguments": "{\"key\": \"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_60fc94d1af994e08ad5080916ef2eb4c",
+            "status": "completed",
+            "call_id": "call_-7038466132646293511",
+            "name": "lookup",
+            "arguments": "{\"key\": \"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_-7038466132646293512",
+            "output": "A5A3C 57"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_-7038466132646293511",
+            "output": "BD247 33"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "zai"
+      ],
+      "headers": {
+        "x-tokedex-provider": "zai"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream;charset=UTF-8"
+      },
+      "text": "data: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"The\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" value\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" for \\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"alpha\\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" is \\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"A5\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"A3\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"C \"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"57\\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" and the\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" value for\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" \\\"beta\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"\\\" is\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" \\\"BD\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"247\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" 33\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"\\\". I\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" need to\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" join them\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" with\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" a hy\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"phen and\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" nothing else\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\".\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"A5\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"A3\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"C \",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"57-B\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"D24\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"7 \",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"33\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}],\"usage\":{\"prompt_tokens\":298,\"completion_tokens\":58,\"total_tokens\":356,\"prompt_tokens_details\":{\"cached_tokens\":256},\"completion_tokens_details\":{\"reasoning_tokens\":44}}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/anthropic-messages-on-responses-document-context-before-its-document",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "document",
+                  "title": "excerpt",
+                  "context": "read this first",
+                  "source": {
+                    "type": "text",
+                    "media_type": "text/plain",
+                    "data": "the document"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "What does it say?"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.document_context_inlined\",\"path\":\"$.input[0].content[0].extensions.anthropic.messages.context\",\"feature\":\"document context\",\"fidelity\":\"lossless_transform\",\"reason\":\"The Responses API has no document context field, so one document's context is sent as text just before the document.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
+          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture-responses",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.3-codex",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "read this first"
+              },
+              {
+                "type": "input_file",
+                "file_data": "data:text/plain;base64,dGhlIGRvY3VtZW50",
+                "filename": "excerpt"
+              },
+              {
+                "type": "input_text",
+                "text": "What does it say?"
+              }
+            ]
+          }
+        ],
+        "max_output_tokens": 128,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-responses",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "655463e224c9c7dac3de41baf86c44cd547f1b46116bf572dafcd2e5c441d199"
+}

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/google/google-generate-content-gemini-3-8-flash-default/chat-completions/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "tokedex_public_tool_0cdf2a3f-b47e-4f6a-88e6-7a2806d33b33_0",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                },
+                {
+                  "id": "tokedex_public_tool_0cdf2a3f-b47e-4f6a-88e6-7a2806d33b33_1",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "tokedex_public_tool_0cdf2a3f-b47e-4f6a-88e6-7a2806d33b33_0",
+              "content": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "tokedex_public_tool_0cdf2a3f-b47e-4f6a-88e6-7a2806d33b33_1",
+              "content": "Error: the lookup service is busy. Call lookup again with the same key."
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "previous_response_not_found",
+            "message": "previous_response_id is missing, expired, or outside this continuation authority",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "previous_response_not_found",
+      "message": "previous_response_id is missing, expired, or outside this continuation authority",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "30162e01a33fdaf321a7f8511e2ec3bf2c31bb74beca5c6137a77430c2e7abdc"
+}

@@ -1,0 +1,50 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "I'll run the exec_command with the specified command.",
+              "reasoning": "The user wants me to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. Then after reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\n\nLet me start by executing the command.",
+              "reasoning_content": "The user wants me to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. Then after reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\n\nLet me start by executing the command.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_bc765dc79b8fad9d_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bc765dc79b8fad9d",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

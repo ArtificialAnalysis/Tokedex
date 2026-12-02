@@ -1,0 +1,62 @@
+[
+  {
+    "groupId": "anthropic-claude-opus-5-5-messages",
+    "deploymentId": "anthropic-messages--claude-opus-5-5--default"
+  },
+  {
+    "groupId": "google-gemma-4-26b-a4b-it-generate-content",
+    "deploymentId": "google-generate-content--gemma-4-26b-a4b-it--default"
+  },
+  {
+    "groupId": "google-gemma-4-31b-it-generate-content",
+    "deploymentId": "google-generate-content--gemma-4-31b-it--default"
+  },
+  {
+    "groupId": "openai-o3-2025-04-16-chat",
+    "deploymentId": "openai-chat-completions--o3-2025-04-16--default"
+  },
+  {
+    "groupId": "openai-gpt-5-6-sol-chat",
+    "deploymentId": "openai-chat-completions--gpt-5.6-sol--default"
+  },
+  {
+    "groupId": "openai-o3-2025-04-16-responses",
+    "deploymentId": "openai-responses--o3-2025-04-16--default"
+  },
+  {
+    "groupId": "openai-gpt-6-astra-chat",
+    "deploymentId": "openai-chat-completions--gpt-6-astra--default"
+  },
+  {
+    "groupId": "openai-gpt-6-sol-responses",
+    "deploymentId": "openai-responses--gpt-6-sol--default"
+  },
+  {
+    "groupId": "novita-hy3-chat-completions",
+    "deploymentId": "novita-chat-completions--tencent/hy3--default"
+  },
+  {
+    "groupId": "openai-gpt-6-1-terra-chat",
+    "deploymentId": "openai-chat-completions--gpt-6.1-terra--default"
+  },
+  {
+    "groupId": "openai-gpt-6-1-terra-responses",
+    "deploymentId": "openai-responses--gpt-6.1-terra--default"
+  },
+  {
+    "groupId": "google-gemini-4-argon-generate-content",
+    "deploymentId": "google-generate-content--gemini-4-argon--default"
+  },
+  {
+    "groupId": "google-gemini-4-carbon-generate-content",
+    "deploymentId": "google-generate-content--gemini-4-carbon--default"
+  },
+  {
+    "groupId": "google-gemini-4-hydrogen-generate-content",
+    "deploymentId": "google-generate-content--gemini-4-hydrogen--default"
+  },
+  {
+    "groupId": "google-gemini-4-neon-generate-content",
+    "deploymentId": "google-generate-content--gemini-4-neon--default"
+  }
+]

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/baseten/baseten-chat-completions-zai-org-glm-5-3-flash-default/responses-control-responses-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-17686385f270b6539a0708f497723651-responses-control",
+          "input": "Reply ready.",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "baseten-chat-completions--zai-org/GLM-5.3-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "zai-org/GLM-5.3-Flash",
+          "x-tokedex-provider": "baseten",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "sdk-qualification-17686385f270b6539a0708f497723651-responses-control",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "baseten:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.baseten.co/v1/chat/completions",
+      "body": {
+        "model": "zai-org/GLM-5.3-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "sdk-qualification-17686385f270b6539a0708f497723651-responses-control",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "baseten:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "c7b84c7dc255203b0bf979a64ad4b6bf3b789e0b979ea3714f8671d2e85bac45"
+}

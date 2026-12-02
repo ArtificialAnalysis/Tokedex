@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "presence/openai-chat-completions-presence-message-content-empty-array-true",
+  "source": "native input presence and defaults match the gateway without coercing delivery modes > openai.chat-completions presence message content empty array true",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "fixture-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": []
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream_options": {
+          "include_usage": true
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"chat-latest\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"chat-latest\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"chat-latest\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

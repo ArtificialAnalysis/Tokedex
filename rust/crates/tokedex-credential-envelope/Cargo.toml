@@ -1,0 +1,35 @@
+[package]
+name = "tokedex-credential-envelope"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Envelope encryption for BYOK provider credentials (port of @tokedex/credential-envelope)."
+
+[lib]
+name = "tokedex_credential_envelope"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+thiserror = { workspace = true }
+rand = { workspace = true }
+sha2 = { workspace = true }
+aes-gcm = { workspace = true }
+hkdf = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+libtest-mimic = { workspace = true }
+
+# One test per shared credential-envelope vector case, named after the case.
+[[test]]
+name = "aad_vector"
+harness = false
+
+[[test]]
+name = "cross_language_vector"
+harness = false

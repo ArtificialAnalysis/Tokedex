@@ -1,0 +1,19 @@
+{
+  "name": "tokedex-local",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "description": "Local setup and startup for the Tokedex gateway.",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "scripts": {
+    "postinstall": "pnpm --dir typescript install --frozen-lockfile --prod=false",
+    "build": "pnpm --dir typescript build:gateway-dashboard && pnpm --dir typescript build:refs",
+    "start": "pnpm run build && node typescript/packages/gateway/dist/cli.js --quickstart",
+    "help": "node scripts/local-help.mjs"
+  },
+  "dependencies": {
+    "pnpm": "10.34.9"
+  }
+}

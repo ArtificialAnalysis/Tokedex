@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "model-groups/fixture-fallback-root-a-different-downstream-failure-stops-the-walk-messages-stream",
+  "source": "operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes > fixture/fallback-root a different downstream failure stops the walk messages.stream",
+  "authority": "differential-model-groups",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "fixture/fallback-root",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 503,
+      "json": {
+        "error": {
+          "message": "fixture unavailable"
+        }
+      }
+    },
+    {
+      "status": 429,
+      "json": {
+        "error": {
+          "message": "fixture rate limit"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,262 @@
+// Authorities the parity corpus serves: the installed catalogue with invented
+// public aliases, narrowed to exactly the Groups a case family addresses.
+// Python and Rust read the sealed results from `conformance/parity/authorities.v1.json`;
+// only this TypeScript reference derives them from the catalogue.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { companionReferences } from '@tokedex/core/provider-utils';
+import { deriveGroupOperationFidelity, sealArtifact } from '@tokedex/provider-configuration';
+import { exactChatControlFeatures } from '@tokedex/provider-configuration/behavior-coverage';
+import { validateCatalogueFile } from '@tokedex/provider-configuration/catalogue-file';
+import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
+
+import { REPOSITORY_ROOT } from '../../../../sdk/src/parity.fixtures.js';
+
+import { GENERATION_DIALECTS, pickOpenAiTemplate, servedOnEveryDialect } from './selection.js';
+
+export const CATALOGUE_PATH = join(REPOSITORY_ROOT, 'typescript/catalogue/production/expected/compiled.v1.json');
+const PROVIDER_FACTS_PATH = join(REPOSITORY_ROOT, 'typescript/catalogue/sdk-runtime/provider-facts.v1.json');
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the catalogue file is validated, then read as plain data */
+export type Authority = any;
+
+/** One public alias of the native authority: a client dialect served by one deployment's protocol. */
+export interface Cell {
+  readonly name: string;
+  readonly model: string;
+  readonly clientDialect: string;
+  readonly dialect: string;
+  readonly upstreamModelId: string;
+  readonly deploymentId: string;
+  readonly refusedControls: readonly string[];
+}
+
+export interface NativeData {
+  readonly authority: Authority;
+  readonly cells: any[];
+  readonly geminiCell: any;
+  readonly primary: string;
+  readonly target: string;
+  readonly targetModelId: string;
+  readonly primaryDeploymentId: string;
+  readonly targetDeploymentId: string;
+}
+
+const unseal = ({ revision: _revision, contentDigest: _digest, ...value }: Record<string, unknown>) => value;
+
+let catalogue: any;
+/** The validated installed catalogue file (compiled authority plus its registries). */
+export function installedCatalogue(): any {
+  catalogue ??= validateCatalogueFile(JSON.parse(readFileSync(CATALOGUE_PATH, 'utf8')));
+  return catalogue;
+}
+
+/** Keep exact admitted facts for the selected Groups and their full execution dependencies. */
+export function retainAuthorityClosure(authority: Authority, groupIds: readonly string[]): Authority {
+  const requested = new Set(groupIds);
+  const selected = authority.deploymentGroups.filter((group: any) => requested.has(group.groupId));
+  assert.equal(selected.length, requested.size, 'every selected Group must exist');
+  assert.ok(selected.length > 0, 'qualification needs a public Group');
+  // Registry identity and ModelGroup carriage are coupled by the public schema.
+  // Retain exact source witnesses for each strategy, with all their dependencies.
+  const witnesses = new Set(authority.modelGroupStrategies?.map((strategy: any) => {
+    const candidates = authority.modelGroups.filter((group: any) =>
+      group.modelGroupStrategy.modelGroupStrategyId === strategy.modelGroupStrategyId
+      && group.modelGroupStrategy.modelGroupStrategyVersion === strategy.modelGroupStrategyVersion);
+    const references = (group: any) => group.models.flatMap((member: any) => member.deploymentGroups);
+    candidates.sort((left: any, right: any) => references(left).length - references(right).length
+      || left.modelGroupId.localeCompare(right.modelGroupId));
+    assert.ok(candidates[0], 'installed strategy must retain a source ModelGroup witness');
+    return candidates[0];
+  }));
+  const modelGroups = authority.modelGroups?.filter((group: any) => witnesses.has(group))
+    .sort((left: any, right: any) => (left.modelGroupId < right.modelGroupId ? -1 : left.modelGroupId > right.modelGroupId ? 1 : 0));
+  const ids = new Set<string>(selected.map((group: any) => group.groupId));
+  for (const modelGroup of modelGroups ?? []) for (const member of modelGroup.models) {
+    for (const reference of member.deploymentGroups) ids.add(reference.groupId);
+  }
+  let previous;
+  do {
+    previous = ids.size;
+    for (const group of authority.deploymentGroups.filter((candidate: any) => ids.has(candidate.groupId))) {
+      for (const rule of group.routing.fallbackRules) for (const id of rule.fallbackGroupIds) ids.add(id);
+      for (const route of group.routing.capabilityRoutes ?? []) ids.add(route.groupId);
+    }
+  } while (previous !== ids.size);
+  const deploymentGroups = authority.deploymentGroups.filter((group: any) => ids.has(group.groupId));
+  const deploymentIds = new Set(deploymentGroups.flatMap((group: any) => group.deploymentIds));
+  const deployments = authority.deployments.filter((deployment: any) => deploymentIds.has(deployment.deploymentId));
+  const projectionContracts = authority.projectionContracts.filter((projection: any) => deploymentGroups.some((group: any) =>
+    group.projectionContract.projectionContractId === projection.projectionContractId
+    && group.projectionContract.projectionContractVersion === projection.projectionContractVersion));
+  const routingStrategies = authority.routingStrategies.filter((strategy: any) => deploymentGroups.some((group: any) =>
+    group.routingStrategy.routingStrategyId === strategy.routingStrategyId
+    && group.routingStrategy.routingStrategyVersion === strategy.routingStrategyVersion));
+  const contracts = new Set();
+  const domains = new Set();
+  const references = (value: unknown): void => {
+    if (Array.isArray(value)) { value.forEach(references); return; }
+    if (value === null || typeof value !== 'object') return;
+    for (const [key, member] of Object.entries(value)) {
+      if (key === 'behaviorContractId') contracts.add(member);
+      if (key === 'parameterDomainId') domains.add(member);
+      references(member);
+    }
+  };
+  references([deploymentGroups, deployments, projectionContracts, routingStrategies]);
+  return validateCompiledAuthority(sealArtifact('compiled-provider-configuration.v1', {
+    ...unseal(authority), deployments, deploymentGroups, projectionContracts, routingStrategies,
+    ...(modelGroups === undefined ? {} : { modelGroups }),
+    behaviorContractDefinitions: authority.behaviorContractDefinitions.filter((row: any) => contracts.has(row.behaviorContractId)),
+    parameterDomainDefinitions: authority.parameterDomainDefinitions.filter((row: any) => domains.has(row.parameterDomainId)),
+  } as never));
+}
+
+/**
+ * A Group serving one of its deployments alone: the Group itself when that is
+ * all it serves, or a copy narrowed to it. The copy routes as a single-attempt
+ * Group and admits what that member alone admits: a Group's fidelity is the
+ * union of its members', so another host's admission never carries over. A
+ * differential is one deployment's.
+ */
+export function servingAlone(authority: Authority, group: any, deploymentId: string): any {
+  assert.ok(group.deploymentIds.includes(deploymentId));
+  if (group.deploymentIds.length === 1) return group;
+  const member = authority.deployments.find((row: any) => row.deploymentId === deploymentId)
+    ?.operations.find((operation: any) => operation.operationId === group.operation.operationId);
+  assert.ok(member, `${deploymentId} serves ${group.groupId}'s operation`);
+  const single = authority.deploymentGroups.find((candidate: any) => candidate.routingStrategy.routingStrategyId === 'routing.single.v1');
+  assert.ok(single, 'the authority installs single-attempt routing');
+  const contracts = new Map<string, any>(authority.behaviorContractDefinitions.map((row: any) => [row.behaviorContractId, row]));
+  const domains = new Map<string, any>(authority.parameterDomainDefinitions.map((row: any) => [row.parameterDomainId, row]));
+  const exact = exactChatControlFeatures(group.operation.effectiveBehaviorBindings, {
+    getBehaviorContract: (id: string) => contracts.get(id),
+    getParameterDomain: (id: string) => domains.get(id),
+  });
+  const { fidelityAdmission, reviewedDegradationApprovals } = deriveGroupOperationFidelity([member], group.projectionContract, exact);
+  const { reviewedDegradationApprovals: _spanning, ...operation } = group.operation;
+  return {
+    ...group,
+    deploymentIds: [deploymentId],
+    routingStrategy: single.routingStrategy,
+    routing: { ...group.routing, maxTotalNativeAttempts: 1 },
+    totalNativeAttemptCeiling: 1,
+    operation: { ...operation, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) },
+  };
+}
+
+/**
+ * The richest Group on a client dialect serving a deployment, narrowed to it:
+ * which Group, and what the narrowed copy admits, never depend on how many
+ * other hosts that Group spans.
+ */
+export function servedAloneOn(authority: Authority, dialect: string, deploymentId: string): any {
+  const byBindings = (a: any, b: any) => b.operation.effectiveBehaviorBindings.length - a.operation.effectiveBehaviorBindings.length;
+  const richest = authority.deploymentGroups.filter((group: any) => group.clientDialectId === dialect && group.deploymentIds.includes(deploymentId)).sort(byBindings)[0];
+  return richest === undefined ? undefined : servingAlone(authority, richest, deploymentId);
+}
+
+/** The authority with these Groups in place of the ones of the same id. */
+export function withGroups(authority: Authority, groups: readonly any[]): Authority {
+  const byId = new Map(groups.map((group) => [group.groupId, group]));
+  return sealArtifact('compiled-provider-configuration.v1', {
+    ...unseal(authority), deploymentGroups: authority.deploymentGroups.map((group: any) => byId.get(group.groupId) ?? group),
+  } as never) as Authority;
+}
+
+/** Placeholder credentials: every Deployment's key, every companion its signing profile requires, and every tenant slot value. */
+export function fixtureCredentials(authority: Authority, key: string): Record<string, string> {
+  const credentials: Record<string, string> = {};
+  for (const deployment of authority.deployments) {
+    credentials[deployment.credentialResolverRef.reference] = key;
+    for (const operation of deployment.operations) {
+      for (const name of companionReferences(resolveAuthProfile(operation)).required) credentials[name] = 'AKIDPARITYFIXTURE';
+    }
+    for (const [slot, ref] of Object.entries<any>(deployment.slotResolverRefs ?? {})) {
+      // A resource name, a region for hosts whose slot is one, or an invented 32-hex account id.
+      const value = ['fixture-tenant', 'us-east-1', 'feedface'.repeat(4)].find((candidate) => new RegExp(deployment.slots[slot].pattern, 'u').test(candidate));
+      assert.ok(value !== undefined, `no placeholder satisfies the ${slot} slot grammar`);
+      credentials[ref.reference] = value;
+    }
+  }
+  return credentials;
+}
+
+let native: NativeData | undefined;
+/**
+ * Independent public aliases (`fixture-<name>`) for one deployment of each
+ * provider protocol, crossed with the three generation client dialects, plus
+ * a native Gemini Group, retaining the exact installed execution authority.
+ */
+export function nativeAuthority(): NativeData {
+  native ??= buildNativeAuthority(installedCatalogue());
+  return structuredClone(native);
+}
+
+/** The native authority of a validated catalogue file: the installed one, or a test's variant of it. */
+export function buildNativeAuthority(source: any): NativeData {
+  // The generation controls the catalogue reviews each Gemini model as refusing.
+  const refused = new Map<string, string[]>(JSON.parse(readFileSync(PROVIDER_FACTS_PATH, 'utf8')).google.refusedControls);
+  const refusedControls = (dialect: string, upstreamModelId: string) => (dialect === 'google.generate-content' ? refused.get(upstreamModelId) ?? [] : []);
+  const definitions = new Map<string, any>(source.compiled.behaviorContractDefinitions.map((row: any) => [row.behaviorContractId, row]));
+  const capability = (deployment: any, name: string) => deployment.operations.some((operation: any) => operation.effectiveBehaviorBindings.some((binding: any) => definitions.get(binding.behaviorContractId)?.capabilityId === name));
+  const protocol = (deployment: any, name: string) => deployment.enabled && deployment.operations.some((operation: any) => operation.providerDialectId === name);
+  const primary = source.compiled.deployments.find((deployment: any) => protocol(deployment, 'anthropic.messages') && capability(deployment, 'routing.provider-managed-fallback.named'));
+  assert.ok(primary, 'installed contracts must include native named fallback');
+  const binding = primary.operations.flatMap((operation: any) => operation.effectiveBehaviorBindings).find((row: any) => row.parameterBindings.some((parameter: any) => parameter.parameterId === 'routing.provider-managed-fallback.target-model'));
+  const domainId = binding.parameterBindings.find((parameter: any) => parameter.parameterId === 'routing.provider-managed-fallback.target-model').parameterDomainId;
+  const allowed = source.compiled.parameterDomainDefinitions.find((row: any) => row.parameterDomainId === domainId).domain.values;
+  const target = source.compiled.deployments.find((deployment: any) => allowed.includes(deployment.modelId) && deployment.providerTenantId === primary.providerTenantId && protocol(deployment, 'anthropic.messages'));
+  assert.ok(target, 'native fallback requires an installed same-account target');
+  // A Gemini API deployment with a Group on each generation dialect, whatever
+  // other hosts those Groups span; each is narrowed to it below. A host that
+  // exchanges its key for a token first has no replayed exchange.
+  const dialects = GENERATION_DIALECTS;
+  const gemini = (deployment: any) => protocol(deployment, 'google.generate-content')
+    && deployment.operations.every((operation: any) => operation.authProfile?.type !== 'oauth2-jwt-bearer');
+  const servedOnEvery = (deployment: any) => servedOnEveryDialect(source.compiled, deployment, dialects);
+  const templates: [string, any][] = [
+    // The first OpenAI deployment of each protocol with a Group on every generation dialect,
+    // so a model served on fewer dialects never becomes the template.
+    ['chat', pickOpenAiTemplate(source.compiled, 'openai.chat-completions', dialects)],
+    ['responses', pickOpenAiTemplate(source.compiled, 'openai.responses', dialects)],
+    ['messages', primary], ['fallback', target],
+    ['google', source.compiled.deployments.find((deployment: any) => gemini(deployment) && servedOnEvery(deployment))],
+  ];
+  assert.ok(templates.every(([, deployment]) => deployment));
+  const groups: any[] = [];
+  const cells: Cell[] = [];
+  for (const [name, template] of templates) {
+    for (const dialect of dialects) {
+      // A differential is one deployment's, whatever other hosts its Groups span.
+      const original = servedAloneOn(source.compiled, dialect, template.deploymentId);
+      assert.ok(original, `native differential authority requires ${name}/${dialect}`);
+      groups.push({ ...original, groupId: `fixture-${name}-${dialect}`, publicModelId: `fixture-${name}`, discovery: { listed: true } });
+      const operation = template.operations.find((row: any) => row.operationId === original.operation.operationId);
+      cells.push({ name, model: `fixture-${name}`, clientDialect: dialect, dialect: operation.providerDialectId,
+        upstreamModelId: template.upstreamModelId, deploymentId: template.deploymentId,
+        refusedControls: refusedControls(operation.providerDialectId, template.upstreamModelId) });
+    }
+  }
+  // A native Gemini API Group, narrowed to that member, whatever other hosts it spans.
+  const google = source.compiled.deployments.filter(gemini).map((row: any) => servedAloneOn(source.compiled, 'google.generate-content', row.deploymentId))
+    .find((group: any) => group !== undefined);
+  assert.ok(google, 'Gemini differential requires a reviewed native group');
+  const deployment = source.compiled.deployments.find((row: any) => row.deploymentId === google.deploymentIds[0]);
+  const geminiCell: Cell = { name: 'gemini', model: 'fixture-gemini', clientDialect: google.clientDialectId,
+    dialect: 'google.generate-content', upstreamModelId: deployment.upstreamModelId, deploymentId: deployment.deploymentId,
+    refusedControls: refusedControls('google.generate-content', deployment.upstreamModelId) };
+  groups.push({ ...google, groupId: 'fixture-native-gemini', publicModelId: geminiCell.model, discovery: { listed: true } });
+  // Installed SDKs deliberately refuse a self-sealed capability inventory. Keep
+  // those facts exact and invent only public addresses, as qualification does.
+  const authority = retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', {
+    ...unseal(source.compiled), deploymentGroups: [...source.compiled.deploymentGroups, ...groups],
+  } as never), groups.map((group) => group.groupId));
+  assert.ok(authority.deployments.some((row: any) => row.deploymentId === primary.deploymentId));
+  assert.ok(authority.deployments.some((row: any) => row.deploymentId === target.deploymentId));
+  return { authority, cells, geminiCell, primary: primary.upstreamModelId, target: target.upstreamModelId,
+    targetModelId: target.modelId, primaryDeploymentId: primary.deploymentId, targetDeploymentId: target.deploymentId };
+}

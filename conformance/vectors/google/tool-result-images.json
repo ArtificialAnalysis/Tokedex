@@ -1,0 +1,469 @@
+{
+  "provider": "google",
+  "suite": "tool-result-images",
+  "cases": [
+    {
+      "name": "single_text_and_image",
+      "request": {
+        "model": "gemini-2.0-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run the query."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_a",
+                "name": "run_query",
+                "arguments": {},
+                "signature": "c2lnX2E="
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_a",
+            "content": [
+              {
+                "type": "text",
+                "text": "36 rows"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    72,
+                    105
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "continue"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Run the query."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_a",
+                  "name": "run_query",
+                  "args": {}
+                },
+                "thoughtSignature": "c2lnX2E="
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_a",
+                  "name": "run_query",
+                  "response": {
+                    "result": "36 rows"
+                  }
+                }
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "SGk="
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "continue"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "two_tool_results_batch",
+      "request": {
+        "model": "gemini-2.0-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_a",
+                "name": "run_a",
+                "arguments": {},
+                "signature": "c2lnX2E="
+              },
+              {
+                "id": "call_b",
+                "name": "run_b",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_a",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_b",
+            "content": [
+              {
+                "type": "text",
+                "text": "ok"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/jpeg",
+                  "data": [
+                    4,
+                    5,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "next"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Run both."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_a",
+                  "name": "run_a",
+                  "args": {}
+                },
+                "thoughtSignature": "c2lnX2E="
+              },
+              {
+                "functionCall": {
+                  "id": "call_b",
+                  "name": "run_b",
+                  "args": {}
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_a",
+                  "name": "run_a",
+                  "response": {
+                    "result": ""
+                  }
+                }
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "AQID"
+                }
+              },
+              {
+                "functionResponse": {
+                  "id": "call_b",
+                  "name": "run_b",
+                  "response": {
+                    "result": "ok"
+                  }
+                }
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/jpeg",
+                  "data": "BAUG"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "next"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "text_image_text_keeps_order",
+      "request": {
+        "model": "gemini-2.0-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Inspect it."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_a",
+                "name": "inspect",
+                "arguments": {},
+                "signature": "c2lnX2E="
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_a",
+            "content": [
+              {
+                "type": "text",
+                "text": "before"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    72,
+                    105
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "text": "after"
+              }
+            ]
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Inspect it."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_a",
+                  "name": "inspect",
+                  "args": {}
+                },
+                "thoughtSignature": "c2lnX2E="
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_a",
+                  "name": "inspect",
+                  "response": {
+                    "result": "[tool returned 3 content part(s); they follow in order]"
+                  }
+                }
+              },
+              {
+                "text": "before"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "SGk="
+                }
+              },
+              {
+                "text": "after"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsigned_turn_skips_validation",
+      "request": {
+        "model": "gemini-2.0-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_a",
+                "name": "run_a",
+                "arguments": {}
+              },
+              {
+                "id": "call_b",
+                "name": "run_b",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_a",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    72,
+                    105
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_b",
+            "content": "ok"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Run both."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_a",
+                  "name": "run_a",
+                  "args": {}
+                },
+                "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+              },
+              {
+                "functionCall": {
+                  "id": "call_b",
+                  "name": "run_b",
+                  "args": {}
+                },
+                "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_a",
+                  "name": "run_a",
+                  "response": {
+                    "result": ""
+                  }
+                }
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "SGk="
+                }
+              },
+              {
+                "functionResponse": {
+                  "id": "call_b",
+                  "name": "run_b",
+                  "response": {
+                    "result": "ok"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "base64WireMarker": "\"inlineData\":\\{[^}]*\"data\":\"[A-Za-z0-9+/]+=*\""
+}

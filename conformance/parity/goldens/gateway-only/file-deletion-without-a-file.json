@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/file-deletion-without-a-file",
+  "exchanges": [
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/files",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "text/plain; charset=UTF-8"
+        },
+        "text": "404 Not Found"
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "message": "404 Not Found"
+    }
+  },
+  "caseDigest": "9476d1ddba0e1a4e7d45ba9cf9bcf06c2cc1cf55a7d18d2a8ecbcfefbd65c463"
+}

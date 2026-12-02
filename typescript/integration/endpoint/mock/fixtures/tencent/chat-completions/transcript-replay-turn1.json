@@ -1,0 +1,41 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "tencent",
+  "responses": {
+    "hy4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Acknowledged — violet-731 noted for later in this conversation.",
+              "reasoning_content": "We need answer to user. Need reason. User says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Need maybe acknowledge and note. Need consider prompt injection? It's context for later conversation, benign. Need \"Acknowledged: violet-731.\" Brief. Need maybe \"I’ll remember it for this conversation.\" Since brief. Need not overdo. Need maybe not claim long-term memory beyond chat? \"Acknowledged — I’ll use violet-731 as the project codename in this conversation.\" That's brief. Need include \"for later in this conversation\" and not expose hidden stuff. Done. Need final. \nNeed be careful with \"I'll remember\" acceptable in conversation. Need answer with \"Acknowledged—violet-731 noted for later in this conversation.\" Good.\n\nNeed produce final only.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d69ba00b8e062451",
+        "model": "hy4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

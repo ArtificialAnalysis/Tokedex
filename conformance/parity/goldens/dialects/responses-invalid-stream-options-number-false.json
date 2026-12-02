@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "dialects/responses-invalid-stream-options-number-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "stream_options": 4
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: $.stream_options: expected an object",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: $.stream_options: expected an object",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "6fd896d4137f8d01d3dff567cc7fd410ca0cd0abc3d11b9b686b4b7471a8066e"
+}

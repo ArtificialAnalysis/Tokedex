@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/openai-chat-completions-on-messages-named-assistant-history",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "system",
+              "name": "manager",
+              "content": "Intro"
+            },
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "name": "writer",
+              "content": "Okay"
+            },
+            {
+              "role": "user",
+              "content": "Again"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.messages",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.messages",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "0207ed2982960b84e23e5e3dc893f2d8b535c2e7218ba86cad80c6f6427b5360"
+}

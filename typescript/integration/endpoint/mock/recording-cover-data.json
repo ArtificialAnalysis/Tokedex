@@ -1,0 +1,3977 @@
+{
+  "assignments": [
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-5.6-luna",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.provider-state-continuation.v1",
+          {
+            "continuation.provider-state-kind": {
+              "state": "explicit",
+              "value": "encrypted-reasoning"
+            }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.provider-state-continuation.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {
+            "prompt-cache.breakpoint-count": { "state": "explicit", "value": 1 }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {
+            "prompt-cache.breakpoint-count": { "state": "explicit", "value": 2 }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {
+            "prompt-cache.breakpoint-count": { "state": "explicit", "value": 4 }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {
+            "prompt-cache.breakpoint-placement": {
+              "state": "explicit",
+              "value": "function_call_output.input_text"
+            }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {
+            "prompt-cache.breakpoint-placement": {
+              "state": "explicit",
+              "value": "message.input_image"
+            }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {
+            "prompt-cache.breakpoint-placement": {
+              "state": "explicit",
+              "value": "message.input_text"
+            }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          { "prompt-cache.mode": { "state": "explicit", "value": "explicit" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          { "prompt-cache.ttl": { "state": "explicit", "value": "30m" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.explicit-cache-breakpoints.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.history.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-context.v1",
+          { "reasoning.context": { "state": "explicit", "value": "all_turns" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-context.v1",
+          { "reasoning.context": { "state": "explicit", "value": "auto" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-context.v1",
+          {
+            "reasoning.context": {
+              "state": "explicit",
+              "value": "current_turn"
+            }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-context.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          { "reasoning.summary": { "state": "explicit", "value": "auto" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          { "reasoning.summary": { "state": "explicit", "value": "concise" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          { "reasoning.summary": { "state": "explicit", "value": "detailed" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.streaming.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.code-interpreter.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.hosted-tool-choice.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.image-generation.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.namespace.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.tool-search.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.web-search.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "grok-4.7",
+        "provider": "xai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.provider-state-continuation.v1",
+          {
+            "continuation.provider-state-kind": {
+              "state": "explicit",
+              "value": "encrypted-reasoning"
+            }
+          }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.provider-state-continuation.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.history.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.file-input.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.image-input.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          { "reasoning.summary": { "state": "explicit", "value": "auto" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          { "reasoning.summary": { "state": "explicit", "value": "concise" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          { "reasoning.summary": { "state": "explicit", "value": "detailed" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning-summary.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.streaming.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.xai.responses.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "anthropic.messages",
+        "model": "claude-fable-5-1",
+        "provider": "anthropic"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.chat.file-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.mode": { "state": "explicit", "value": "adaptive" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.mode": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.per-message-effort.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-redacted-reasoning-state.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+          {
+            "continuation.signed-state-kind": {
+              "state": "explicit",
+              "value": "thinking-signature"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.default-fallback.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.named-fallback.v1",
+          {
+            "routing.provider-managed-fallback.target-model": {
+              "state": "explicit",
+              "value": "aa-release:claude-opus-5"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.named-fallback.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.function-roundtrip.v1",
+          {}
+        ],
+        ["chat.completions", "anthropic.messages.create", "basic-response", {}],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "anthropic.messages",
+        "model": "MiniMax-M3",
+        "provider": "minimax"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.mode": { "state": "explicit", "value": "adaptive" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.mode": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+          {
+            "continuation.signed-state-kind": {
+              "state": "explicit",
+              "value": "thinking-signature"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.function-roundtrip.v1",
+          {}
+        ],
+        ["chat.completions", "anthropic.messages.create", "basic-response", {}]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-3.5-flash-lite",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.opaque-signed-tool-continuation.v1",
+          {
+            "continuation.signed-state-kind": {
+              "state": "explicit",
+              "value": "thought-signature"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.opaque-signed-tool-continuation.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.signed-tool-continuation.v1",
+          {
+            "continuation.signed-state-kind": {
+              "state": "explicit",
+              "value": "thought-signature"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.signed-tool-continuation.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.chat.audio-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.chat.file-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.chat.video-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.effort": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          {
+            "reasoning.thinking-budget-tokens": {
+              "state": "explicit",
+              "value": 0
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          {
+            "reasoning.thinking-budget-tokens": {
+              "state": "explicit",
+              "value": 12288
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          {
+            "reasoning.thinking-budget-tokens": {
+              "state": "explicit",
+              "value": 24576
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.thinking-budget-tokens": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.include-thoughts.v2",
+          {
+            "reasoning.include-thoughts": {
+              "state": "explicit",
+              "value": false
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.include-thoughts.v2",
+          {
+            "reasoning.include-thoughts": { "state": "explicit", "value": true }
+          }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.include-thoughts.v2",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.code-execution.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.google-maps.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.url-context.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.google-search.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "agnes-2.5-pro",
+        "provider": "agnes-ng"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "qwen3.7-plus",
+        "provider": "alibaba"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "mistral.mistral-large-3-675b-instruct",
+        "provider": "amazon-bedrock"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "grok-4",
+        "provider": "azure"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "celeris-1",
+        "provider": "celeris"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "moonshotai/Kimi-K2.7-Code",
+        "provider": "coreweave"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "deepseek-ai/DeepSeek-V4-Flash",
+        "provider": "deepinfra"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "provider": "fireworks"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "kimi-k3.1-pro-highspeed",
+        "provider": "kimi"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.inline-image-only.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "lfm3-1.7b",
+        "provider": "liquid-ai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "muse-ember-1.0",
+        "provider": "meta"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "mistral-large-4-0",
+        "provider": "mistral"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "tencent/hy3",
+        "provider": "novita"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "gpt-5.6-luna",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "reka-flash-3",
+        "provider": "reka-ai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "sarvam-105b",
+        "provider": "sarvam"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "meituan-longcat/LongCat-2.0",
+        "provider": "siliconflow"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "step-5-preview",
+        "provider": "stepfun"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "hy4",
+        "provider": "tencent"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "thinkingmachines/Inkling-2-Mini:peft:262144",
+        "provider": "thinking-machines"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "Qwen/Qwen3.5-9B",
+        "provider": "togetherai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "solar-pro4-260806",
+        "provider": "upstage"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "grok-4.7",
+        "provider": "xai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          {
+            "observation.final.explicit.output": {
+              "state": "explicit",
+              "value": "nonempty"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          { "observation.final.explicit.output": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          {
+            "observation.final.omitted.output": {
+              "state": "explicit",
+              "value": "nonempty"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          { "observation.final.omitted.output": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          {
+            "observation.tool-call.explicit.output": {
+              "state": "explicit",
+              "value": "absent"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          { "observation.tool-call.explicit.output": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          {
+            "observation.tool-call.omitted.output": {
+              "state": "explicit",
+              "value": "absent"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          { "observation.tool-call.omitted.output": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          {
+            "observation.witness-effort": {
+              "state": "explicit",
+              "value": "xhigh"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          { "observation.witness-effort": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-output-observation.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "mimo-v2.6-pro",
+        "provider": "xiaomi"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.audio-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.video-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "global.amazon.ergo-1.0",
+        "provider": "amazon-bedrock"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.history.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.streaming.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-5-codex",
+        "provider": "azure"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.history.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.image-input.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.streaming.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.function-roundtrip.v1",
+          {}
+        ],
+        ["responses", "openai.responses.create", "basic-response", {}],
+        [
+          "responses",
+          "openai.responses.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "chat-latest",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.file-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-5.3-codex",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.file-input.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "behavior.responses.image-input.v1",
+          {}
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "lfm3-vl-2b",
+        "provider": "liquid-ai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "qwen/qwen3-vl-30b-a3b-instruct",
+        "provider": "novita"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "accounts/fireworks/models/nemotron-3-ultra-nvfp4",
+        "provider": "fireworks"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-schema",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.required-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "anthropic.messages",
+        "model": "claude-haiku-5-5",
+        "provider": "anthropic"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-4-hydrogen",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.reasoning.v2",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "global.amazon.ergo-1.0",
+        "provider": "amazon-bedrock"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.named-function-choice",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "o3-2025-04-16",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          {
+            "control.honoring": {
+              "state": "explicit",
+              "value": "LOSS_REQUIRED"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "gpt-6.2-astra",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "accounts/fireworks/models/qwen3p8-2p4t-a95b",
+        "provider": "fireworks"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "minimal" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "mistral-small-2603",
+        "provider": "mistral"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "DeepSeek-V4-Pro",
+        "provider": "azure"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-3.8-flash",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "behavior.google.generate-content.custom-roundtrip.v1",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "qwen3.6-plus",
+        "provider": "alibaba"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "gpt-6-astra",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "grok-4.20-0309-reasoning",
+        "provider": "xai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-6.1-sol",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-4.1-2025-04-14",
+        "provider": "openai"
+      },
+      "atoms": [["responses", "openai.responses.create", "basic-response", {}]]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "grok-4.20-0309-reasoning",
+        "provider": "xai"
+      },
+      "atoms": [["responses", "openai.responses.create", "basic-response", {}]]
+    },
+    {
+      "witness": {
+        "dialect": "anthropic.messages",
+        "model": "claude-opus-5-5",
+        "provider": "anthropic"
+      },
+      "atoms": [
+        ["chat.completions", "anthropic.messages.create", "basic-response", {}]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemma-4-26b-a4b-it",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemma-4-31b-it",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "o3-2025-04-16",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-6-sol",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.responses",
+        "model": "gpt-6.1-terra",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "gpt-5.6-sol",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "gpt-6.1-terra",
+        "provider": "openai"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-4-argon",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-4-carbon",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-4-neon",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — the project codename is **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "reasoning": "The user is telling me that the project codename is \"violet-731\" and asking me to acknowledge briefly. This is a simple memory/context-setting request for the conversation. I should acknowledge it briefly as requested — that's the key instruction: \"Acknowledge briefly.\"\n\nSo my response should be short. Something like \"Noted — the project codename is violet-731. I'll keep that in mind for this conversation.\"\n\nI shouldn't over-explain or ask questions. Just a brief acknowledgment.",
+              "reasoning_content": "The user is telling me that the project codename is \"violet-731\" and asking me to acknowledge briefly. This is a simple memory/context-setting request for the conversation. I should acknowledge it briefly as requested — that's the key instruction: \"Acknowledge briefly.\"\n\nSo my response should be short. Something like \"Noted — the project codename is violet-731. I'll keep that in mind for this conversation.\"\n\nI shouldn't over-explain or ask questions. Just a brief acknowledgment.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a1005a051ed976db",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

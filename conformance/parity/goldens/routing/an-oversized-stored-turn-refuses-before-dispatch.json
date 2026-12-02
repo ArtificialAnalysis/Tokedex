@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/an-oversized-stored-turn-refuses-before-dispatch",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/one-attempt",
+          "input": {
+            "$repeat": "a",
+            "count": 1500001
+          },
+          "store": true
+        }
+      },
+      "response": {
+        "status": 413,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "continuation_too_large",
+            "message": "this conversation is too large to store for previous_response_id (a stored response keeps the whole conversation, inline files and images included, and is capped at 1.5 MB); send store: false, and this turn cannot then be continued",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 413,
+    "error": {
+      "code": "continuation_too_large",
+      "message": "this conversation is too large to store for previous_response_id (a stored response keeps the whole conversation, inline files and images included, and is capped at 1.5 MB); send store: false, and this turn cannot then be continued",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "6a059e07e8861149ea32d01f4c31a8d475ea4d7cbfa00e064ef0b19333c8acae"
+}

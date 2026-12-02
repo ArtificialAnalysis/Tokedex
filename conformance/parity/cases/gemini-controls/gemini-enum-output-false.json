@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini-controls/gemini-enum-output-false",
+  "source": "native Gemini SDK controls reach Gemini as the gateway sends them > Gemini enum output false",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.create",
+      "body": {
+        "model": "fixture-gemini",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Hello"
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "responseMimeType": "text/x.enum",
+          "responseSchema": {
+            "type": "STRING",
+            "enum": [
+              "yes",
+              "no"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemini-3.1-pro-preview",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "generationConfig": {
+        "responseMimeType": "text/x.enum",
+        "responseSchema": {
+          "type": "STRING",
+          "enum": [
+            "yes",
+            "no"
+          ]
+        }
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

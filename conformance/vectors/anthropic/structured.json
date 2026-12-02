@@ -1,0 +1,89 @@
+{
+  "provider": "anthropic",
+  "suite": "structured",
+  "request": {
+    "model": "claude-3-5-haiku-latest",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Give me city info for Tokyo."
+      }
+    ],
+    "responseFormat": {
+      "name": "city_info",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "population": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "city",
+          "population"
+        ],
+        "additionalProperties": false
+      },
+      "strict": true
+    }
+  },
+  "nativeRequestSubset": {
+    "tools": [
+      {
+        "name": "city_info",
+        "description": "Use this tool to emit a response that matches the provided JSON schema.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "population": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "city",
+            "population"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "tool",
+      "name": "city_info",
+      "disable_parallel_tool_use": true
+    }
+  },
+  "nativeResponse": {
+    "id": "msg_structured_1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-3-5-haiku-20241022",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_structured",
+        "name": "city_info",
+        "input": {
+          "city": "Tokyo",
+          "population": 37400068
+        }
+      }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 9
+    }
+  },
+  "expectedParsed": {
+    "city": "Tokyo",
+    "population": 37400068
+  }
+}

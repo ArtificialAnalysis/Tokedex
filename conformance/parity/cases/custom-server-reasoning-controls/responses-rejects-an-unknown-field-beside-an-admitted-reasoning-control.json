@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-server-reasoning-controls/responses-rejects-an-unknown-field-beside-an-admitted-reasoning-control",
+  "source": "server URL models forward native reasoning controls across all three SDKs > responses rejects an unknown field beside an admitted reasoning control",
+  "authority": "differential-custom-server-reasoning-controls",
+  "reference": "typescript",
+  "credentials": {},
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-custom",
+        "baseUrl": "https://custom.example.test/prefix/v1/",
+        "protocol": "openai.responses",
+        "upstreamModel": "fixture-upstream",
+        "apiKey": "obvious-fixture-key"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-custom",
+        "input": "hello",
+        "store": false,
+        "max_output_tokens": 64,
+        "reasoning": {
+          "effort": "low",
+          "fixture_extra": true
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

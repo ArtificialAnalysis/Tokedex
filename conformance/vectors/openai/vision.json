@@ -1,0 +1,50 @@
+{
+  "provider": "openai",
+  "suite": "vision",
+  "request": {
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "describe"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "bytes",
+              "mediaType": "image/png",
+              "data": [
+                72,
+                105
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-contract-1",
+    "object": "chat.completion",
+    "model": "gpt-4o-mini-2024-07-18",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "Hello!"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 4,
+      "completion_tokens": 1,
+      "total_tokens": 5
+    }
+  },
+  "base64WireMarker": "base64|data:[^\"]+;base64,"
+}

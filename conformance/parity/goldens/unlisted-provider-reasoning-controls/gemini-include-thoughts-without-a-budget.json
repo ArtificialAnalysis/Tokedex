@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "unlisted-provider-reasoning-controls/gemini-include-thoughts-without-a-budget",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/fixture-unlisted-upstream:generateContent",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "thinkingConfig": {
+            "includeThoughts": true
+          }
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "candidates": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "ready λ"
+              }
+            ],
+            "role": "model"
+          },
+          "finishReason": "STOP",
+          "index": 0
+        }
+      ],
+      "modelVersion": "fixture-unlisted-upstream",
+      "responseId": "google_fixture",
+      "usageMetadata": {
+        "candidatesTokenCount": 2,
+        "promptTokenCount": 3,
+        "totalTokenCount": 5
+      }
+    }
+  },
+  "caseDigest": "ba0fad88a2c84d3f7d8e4eb90722cf91bfb329df050a9640053164c84c48bd73"
+}

@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/amazon-bedrock/amazon-bedrock-chat-completions-qwen-qwen3-32b-default/chat-completions-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "amazon-bedrock-chat-completions--qwen.qwen3-32b--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "qwen.qwen3-32b",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions",
+      "body": {
+        "model": "qwen.qwen3-32b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5b9e3cbae9acca6400b9f2c4361c4fe4",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "a3f1524247c20b0105947b93981123ec17821fad32ff32b3923f1cd19ba1e9a3"
+}

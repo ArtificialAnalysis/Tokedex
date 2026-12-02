@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "output-projection/responses-output-text-probabilities-on-anthropic-messages",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply yes."
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture-responses",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.3-codex",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Reply yes."
+          }
+        ],
+        "max_output_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "yes",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-responses",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "086ccbcd14a758b74eb968315544e1edeaa011fd69d3d3cf608d41d7cfe71ea5"
+}

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-server-reasoning-controls/messages-adaptive-thinking-without-an-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://custom.example.test/prefix/v1/messages",
+      "body": {
+        "model": "fixture-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 4096,
+        "thinking": {
+          "type": "adaptive"
+        },
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "message": {
+          "content": [],
+          "id": "$identity-0",
+          "model": "fixture-custom",
+          "role": "assistant",
+          "stop_reason": null,
+          "stop_sequence": null,
+          "type": "message",
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 0
+          }
+        },
+        "type": "message_start"
+      },
+      {
+        "content_block": {
+          "citations": [],
+          "text": "",
+          "type": "text"
+        },
+        "index": 0,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "text": "fixture reply",
+          "type": "text_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 0,
+        "type": "content_block_stop"
+      },
+      {
+        "delta": {
+          "stop_reason": "end_turn",
+          "stop_sequence": null
+        },
+        "type": "message_delta",
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      },
+      {
+        "type": "message_stop"
+      }
+    ]
+  },
+  "caseDigest": "cee9b938e5e2bb9f4722cd291a8c031bd04f4528da3385062af58da25e8f6bc1"
+}

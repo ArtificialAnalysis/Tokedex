@@ -1,0 +1,838 @@
+{
+  "note": "Credential-envelope AAD + encryption-context canonicalization vector. HAND-AUTHORED, like verifier-root/normalization.json — the exporter does not know about it and it is NOT in index.json. THE single source for the encoding: length-prefixed binary, no delimiters, no escaping, no JSON. It replaces sorted-key JSON.stringify, which made each runtime's JSON encoder the cryptographic protocol (measured: Python json.dumps adds a space after ',' and ':' on EVERY context and escapes non-ASCII; serde_json agrees with neither). The AAD is bound into the AEAD tag, so these bytes are the on-disk format: if any expectedHex here changes, every stored envelope becomes permanently undecryptable, with no migration — you cannot open them to rewrap them. Change them only by minting a NEW domain label. Normative prose lives in typescript/packages/credential-envelope/src/aad.ts; this file is the data. See conformance/VECTORS.md.",
+  "encoding": {
+    "u64": "unsigned 64-bit BIG-ENDIAN, fixed 8 bytes. Never decimal text, so 7 / 7.0 / \"7\" / 007 cannot collide.",
+    "str": "u64(byte length of the UTF-8 encoding) followed by those UTF-8 bytes. The length counts BYTES, never UTF-16 code units.",
+    "aadFrame": "aadDomain || u64(5) || for each field of aadFields in that fixed order: str(field name) || u8 type tag (0x01 string, 0x02 uint) || str(value) if string, u64(value) if uint.",
+    "contextFrame": "contextDomain || u64(entry count) || for each entry sorted by the UTF-8 BYTES of the key: str(key) || str(value).",
+    "integerRange": "[0, 9007199254740991] (2^53-1, Number.MAX_SAFE_INTEGER) so all three languages represent every legal value. A port with real u64 MUST reject above it rather than encode a value TypeScript could not have produced.",
+    "unicodeNormalization": "NONE. Bytes are taken exactly as given. NFC and NFD forms of the same text are DIFFERENT AADs — pinned by the aad_non_ascii_nfc / aad_non_ascii_nfd pair. This is a decision, not an omission: normalising would require an identical Unicode database in three runtimes forever.",
+    "unknownFields": "REJECTED, never dropped. Dropping carries nothing unauthenticated but silently under-binds a field the caller meant to bind.",
+    "keyOrdering": "Context entries sort by the UTF-8 BYTES of the key. NOT the language's default string sort: measured, for keys U+FFFD and U+10000, JS Array.prototype.sort (UTF-16 code units, surrogates start at 0xD800) orders them the OPPOSITE way from Python sorted() and Rust str Ord. Pinned by context_astral_key_ordering.",
+    "schemaVersion": "Two independent versions on purpose. The DOMAIN LABEL versions this encoding; the schemaVersion FIELD versions the envelope payload and is bound into the AAD like any other field. Changing either changes every byte."
+  },
+  "aadDomain": "tokedex/credential-envelope/aad/v2\n",
+  "contextDomain": "tokedex/credential-envelope/encryption-context/v2\n",
+  "aadFields": [
+    "credentialBindingId",
+    "credentialVersion",
+    "providerSlot",
+    "schemaVersion",
+    "tenantId"
+  ],
+  "stringParts": "EVERY string in this file is an ARRAY OF PARTS, concatenated left to right. A part that is a JSON string is literal and contains ONLY printable ASCII (U+0020–U+007E). A part that is an integer is a CODEPOINT, rebuilt with String.fromCodePoint / char::from_u32 / chr. Exotic codepoints are NEVER literals and NEVER backslash escapes: this vector is partly about invisible and non-ASCII characters, and a raw U+0301 or U+0000 in JSON is indistinguishable from nothing (or from a mangled byte) in an editor, a diff, and several JSON libraries — a whitespace cleanup could silently delete the thing under test. Same rule as verifier-root/normalization.json.",
+  "valueShape": "Each AAD field value is a one-key object naming its intended type: {\"string\": [parts]} , {\"uint\": n} , or {\"json\": <any JSON value>} for negatives that pin a WRONG type. A field that is absent from the object is absent from the AAD. Context entries are {\"key\": [parts], \"value\": [parts]}, or \"valueJson\" instead of \"value\" to pin a wrong-typed value.",
+  "aad": {
+    "positive": [
+      {
+        "name": "aad_baseline_ascii",
+        "description": "The ordinary case. Pure ASCII, so it is the one case where the old JSON encoding and this one differed only in shape — and the one that Python's json.dumps separator defaults broke anyway.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000007000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e74496401000000000000000461636d65"
+      },
+      {
+        "name": "aad_non_ascii_nfc",
+        "description": "providerSlot carries U+00E9 (precomposed e-acute). The exact input where Python's ensure_ascii=True emitted \\u00e9 while JS emitted raw UTF-8. Here it is raw UTF-8 bytes, length-prefixed, in every language.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              233,
+              "quipe/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000007000000000000000c70726f7669646572536c6f7401000000000000000fc3a971756970652f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e74496401000000000000000461636d65"
+      },
+      {
+        "name": "aad_non_ascii_nfd",
+        "description": "The same providerSlot in NFD: U+0065 U+0301. Renders identically to aad_non_ascii_nfc in every editor and MUST NOT canonicalize identically — this is the pin on 'Unicode normalisation: none'.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "e",
+              769,
+              "quipe/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000007000000000000000c70726f7669646572536c6f7401000000000000001065cc8171756970652f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e74496401000000000000000461636d65"
+      },
+      {
+        "name": "aad_astral_tenant",
+        "description": "tenantId carries U+1F600, four UTF-8 bytes and two UTF-16 code units. A port that length-prefixes with a UTF-16 string length produces 2 instead of 4 here and fails loudly, which is the point of putting the length in bytes.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "t-",
+              128512
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000007000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e744964010000000000000006742df09f9880"
+      },
+      {
+        "name": "aad_embedded_control_bytes",
+        "description": "providerSlot contains U+0000 and U+000A. Legal, and encoded verbatim: with length prefixes no byte is special, so there is no escaping policy for three languages to disagree about. Under the old JSON encoding these were exactly the bytes whose escape spelling varied.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai",
+              0,
+              "api",
+              10,
+              "key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000007000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e6169006170690a6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e74496401000000000000000461636d65"
+      },
+      {
+        "name": "aad_delimiter_smuggling",
+        "description": "tenantId is literally a fragment of the OLD JSON encoding, claiming credentialVersion 9. It must not collide with aad_delimiter_smuggling_control. Length prefixing makes this structurally impossible rather than escaping-dependent.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme\",\"credentialVersion\":9,\"x\":\""
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000007000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e74496401000000000000002161636d65222c2263726564656e7469616c56657273696f6e223a392c2278223a22"
+      },
+      {
+        "name": "aad_delimiter_smuggling_control",
+        "description": "The AAD that aad_delimiter_smuggling is trying to impersonate: an honest tenant with credentialVersion 9.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 9
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000009000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000001000000000000000874656e616e74496401000000000000000461636d65"
+      },
+      {
+        "name": "aad_zero_versions",
+        "description": "Both integers at 0. Pins that a zero encodes as eight zero bytes and is not confused with an absent field — the field count is fixed at 5, so absence is not representable.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 0
+          },
+          "schemaVersion": {
+            "uint": 0
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e020000000000000000000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e020000000000000000000000000000000874656e616e74496401000000000000000461636d65"
+      },
+      {
+        "name": "aad_max_safe_integer_versions",
+        "description": "Both integers at 2^53-1, the top of the pinned range. A port must encode this exactly; anything above it must be rejected (see aad_version_above_max_safe_integer).",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 9007199254740991
+          },
+          "schemaVersion": {
+            "uint": 9007199254740991
+          }
+        },
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f6161642f76320a0000000000000005000000000000001363726564656e7469616c42696e64696e674964010000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e02001fffffffffffff000000000000000c70726f7669646572536c6f7401000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e02001fffffffffffff000000000000000874656e616e74496401000000000000000461636d65"
+      }
+    ],
+    "orderIndependence": {
+      "description": "The SAME five fields supplied in a different property order must produce aad_baseline_ascii's bytes exactly — the encoder emits aadFields order, it never observes the caller's insertion order. Only meaningful in a language where a struct literal has an observable field order; a port whose AAD type is a fixed struct (Rust) cannot express the distinction and may declare itself exempt here rather than fake it.",
+      "unsupported": [
+        "rust"
+      ],
+      "equalsCase": "aad_baseline_ascii",
+      "fieldOrder": [
+        "schemaVersion",
+        "providerSlot",
+        "tenantId",
+        "credentialVersion",
+        "credentialBindingId"
+      ]
+    },
+    "negative": [
+      {
+        "name": "aad_omitted_tenant_id",
+        "description": "A missing field. All five are required; the encoder has no default and no empty encoding to fall back to.",
+        "aad": {
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_empty_tenant_id",
+        "description": "Present but empty. Rejected, so 'empty' and 'missing' are BOTH errors for an AAD string and neither can be silently produced by the other.",
+        "aad": {
+          "tenantId": {
+            "string": []
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_unknown_field",
+        "description": "An extra field the caller plainly meant to bind. REJECTED, not dropped: dropping encodes nothing extra but leaves the caller believing 'region' is authenticated when it is not.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          },
+          "region": {
+            "string": [
+              "eu-west-1"
+            ]
+          }
+        }
+      },
+      {
+        "name": "aad_version_as_string",
+        "description": "Differently-typed: the integer field supplied as decimal text. Must not be coerced — that is precisely how \"7\" and 7 would come to share bytes.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "json": "7"
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_tenant_as_number",
+        "description": "Differently-typed the other way: a string field supplied as a number.",
+        "aad": {
+          "tenantId": {
+            "json": 7
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "uint": 7
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_version_negative",
+        "description": "Below the pinned range. u64 has no negative encoding, so a port that skipped the check would encode a wrapped value instead of failing.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "json": -1
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_version_fractional",
+        "description": "Not an integer. Rejected rather than truncated: 7.5 and 7 must never canonicalize alike.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "json": 7.5
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_version_above_max_safe_integer",
+        "description": "2^53. Encodable as a u64 in Rust and as an int in Python, and NOT representable as a distinct integer in TypeScript — so a port that accepts it can mint an AAD the canon language could never produce or verify. The range check is what keeps the three languages describing the same value set.",
+        "aad": {
+          "tenantId": {
+            "string": [
+              "acme"
+            ]
+          },
+          "credentialBindingId": {
+            "string": [
+              "b-123"
+            ]
+          },
+          "providerSlot": {
+            "string": [
+              "openai/api-key"
+            ]
+          },
+          "credentialVersion": {
+            "json": 9007199254740992
+          },
+          "schemaVersion": {
+            "uint": 1
+          }
+        }
+      },
+      {
+        "name": "aad_not_an_object",
+        "description": "Null in place of the AAD entirely.",
+        "aadJson": null
+      }
+    ],
+    "mustDifferPairs": [
+      {
+        "pair": [
+          "aad_non_ascii_nfc",
+          "aad_non_ascii_nfd"
+        ],
+        "why": "Unicode normalisation is NONE. These render identically; their AADs must not be equal."
+      },
+      {
+        "pair": [
+          "aad_delimiter_smuggling",
+          "aad_delimiter_smuggling_control"
+        ],
+        "why": "No field boundary can be smuggled through a string value."
+      },
+      {
+        "pair": [
+          "aad_baseline_ascii",
+          "aad_zero_versions"
+        ],
+        "why": "Every field is discriminated, including the integers."
+      },
+      {
+        "pair": [
+          "aad_baseline_ascii",
+          "aad_astral_tenant"
+        ],
+        "why": "Every field is discriminated, including the strings."
+      }
+    ]
+  },
+  "context": {
+    "positive": [
+      {
+        "name": "context_baseline",
+        "description": "A real wrap context: the five AAD fields flattened to strings (KMS contexts are string to string) plus the KEK identity added by withKekIdentity.",
+        "entries": [
+          {
+            "key": [
+              "credentialBindingId"
+            ],
+            "value": [
+              "b-123"
+            ]
+          },
+          {
+            "key": [
+              "credentialVersion"
+            ],
+            "value": [
+              "7"
+            ]
+          },
+          {
+            "key": [
+              "kekId"
+            ],
+            "value": [
+              "urn:aa-router:kek:demo"
+            ]
+          },
+          {
+            "key": [
+              "kekVersion"
+            ],
+            "value": [
+              "3"
+            ]
+          },
+          {
+            "key": [
+              "providerSlot"
+            ],
+            "value": [
+              "openai/api-key"
+            ]
+          },
+          {
+            "key": [
+              "schemaVersion"
+            ],
+            "value": [
+              "1"
+            ]
+          },
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          }
+        ],
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f656e6372797074696f6e2d636f6e746578742f76320a0000000000000007000000000000001363726564656e7469616c42696e64696e6749640000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e00000000000000013700000000000000056b656b4964000000000000001675726e3a61612d726f757465723a6b656b3a64656d6f000000000000000a6b656b56657273696f6e000000000000000133000000000000000c70726f7669646572536c6f74000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e000000000000000131000000000000000874656e616e744964000000000000000461636d65"
+      },
+      {
+        "name": "context_baseline_scrambled_input_order",
+        "description": "context_baseline's entries supplied in a deliberately wrong order. Must produce byte-identical output — the encoder sorts, it does not trust the caller's order. Every KeyWrapper depends on this: the wrap and the unwrap build the map at different call sites.",
+        "entries": [
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          },
+          {
+            "key": [
+              "kekVersion"
+            ],
+            "value": [
+              "3"
+            ]
+          },
+          {
+            "key": [
+              "providerSlot"
+            ],
+            "value": [
+              "openai/api-key"
+            ]
+          },
+          {
+            "key": [
+              "credentialBindingId"
+            ],
+            "value": [
+              "b-123"
+            ]
+          },
+          {
+            "key": [
+              "schemaVersion"
+            ],
+            "value": [
+              "1"
+            ]
+          },
+          {
+            "key": [
+              "kekId"
+            ],
+            "value": [
+              "urn:aa-router:kek:demo"
+            ]
+          },
+          {
+            "key": [
+              "credentialVersion"
+            ],
+            "value": [
+              "7"
+            ]
+          }
+        ],
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f656e6372797074696f6e2d636f6e746578742f76320a0000000000000007000000000000001363726564656e7469616c42696e64696e6749640000000000000005622d313233000000000000001163726564656e7469616c56657273696f6e00000000000000013700000000000000056b656b4964000000000000001675726e3a61612d726f757465723a6b656b3a64656d6f000000000000000a6b656b56657273696f6e000000000000000133000000000000000c70726f7669646572536c6f74000000000000000e6f70656e61692f6170692d6b6579000000000000000d736368656d6156657273696f6e000000000000000131000000000000000874656e616e744964000000000000000461636d65"
+      },
+      {
+        "name": "context_astral_key_ordering",
+        "description": "THE case that catches a language's default string sort. Keys U+FFFD and U+10000: JS Array.prototype.sort compares UTF-16 code units, and a surrogate pair begins at 0xD800 < 0xFFFD, so JS puts U+10000 FIRST while Python sorted() and Rust str Ord (both codepoint / UTF-8 order) put it SECOND. Measured on this repo's toolchains. The expected bytes are UTF-8 byte order, so a port using its default sort produces a different wrapping key and the DEK stops unwrapping across runtimes.",
+        "entries": [
+          {
+            "key": [
+              65533
+            ],
+            "value": [
+              "replacement"
+            ]
+          },
+          {
+            "key": [
+              65536
+            ],
+            "value": [
+              "astral"
+            ]
+          },
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          }
+        ],
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f656e6372797074696f6e2d636f6e746578742f76320a0000000000000003000000000000000874656e616e744964000000000000000461636d650000000000000003efbfbd000000000000000b7265706c6163656d656e740000000000000004f0908080000000000000000661737472616c"
+      },
+      {
+        "name": "context_empty_value",
+        "description": "A present key with an empty value. Encodes as a real entry with byte length 0, and the entry count still counts it.",
+        "entries": [
+          {
+            "key": [
+              "providerSlot"
+            ],
+            "value": []
+          },
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          }
+        ],
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f656e6372797074696f6e2d636f6e746578742f76320a0000000000000002000000000000000c70726f7669646572536c6f740000000000000000000000000000000874656e616e744964000000000000000461636d65"
+      },
+      {
+        "name": "context_key_absent",
+        "description": "context_empty_value with that key removed instead of blanked. Must NOT produce the same bytes — this is the empty-versus-missing pin for the map shape.",
+        "entries": [
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          }
+        ],
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f656e6372797074696f6e2d636f6e746578742f76320a0000000000000001000000000000000874656e616e744964000000000000000461636d65"
+      },
+      {
+        "name": "context_empty_map",
+        "description": "No entries at all. Domain label followed by a zero count — a legal, distinct value, not an error and not an empty byte string.",
+        "entries": [],
+        "expectedHex": "746f6b656465782f63726564656e7469616c2d656e76656c6f70652f656e6372797074696f6e2d636f6e746578742f76320a0000000000000000"
+      }
+    ],
+    "negative": [
+      {
+        "name": "context_duplicate_key",
+        "description": "The same key twice. Unrepresentable in a JS object but perfectly representable in a port that builds the map from a list, where which one wins is a runtime-defined answer. Rejected after the sort, where duplicates are adjacent.",
+        "entries": [
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          },
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "evil-corp"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "context_empty_key",
+        "description": "An empty key name. Rejected rather than encoded as a zero-length entry.",
+        "entries": [
+          {
+            "key": [],
+            "value": [
+              "acme"
+            ]
+          },
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "context_non_string_value",
+        "description": "A KMS encryption context is string to string. A number must be rejected, never stringified — stringifying is what would let 7 and \"7\" wrap under the same key.",
+        "entries": [
+          {
+            "key": [
+              "credentialVersion"
+            ],
+            "valueJson": 7
+          },
+          {
+            "key": [
+              "tenantId"
+            ],
+            "value": [
+              "acme"
+            ]
+          }
+        ]
+      }
+    ],
+    "mustEqualPairs": [
+      {
+        "pair": [
+          "context_baseline",
+          "context_baseline_scrambled_input_order"
+        ],
+        "why": "Input order is not part of the value."
+      }
+    ],
+    "mustDifferPairs": [
+      {
+        "pair": [
+          "context_empty_value",
+          "context_key_absent"
+        ],
+        "why": "An empty value is not an absent key."
+      }
+    ]
+  },
+  "expectedHexNote": "Lowercase hex, no separators, of the complete canonical byte string. Each port asserts hex(canonicalize(case)) == case.expectedHex."
+}

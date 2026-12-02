@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-translation/chat-to-messages-create",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 127,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "fixture reply",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "msg_fixture",
+      "model": "fixture-provider-messages",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "0e77df27edde20703748790094f28cfc986f0b86d29e88f91e2ff8967d99640c"
+}

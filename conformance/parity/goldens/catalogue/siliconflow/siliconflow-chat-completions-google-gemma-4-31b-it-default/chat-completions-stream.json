@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/siliconflow/siliconflow-chat-completions-google-gemma-4-31b-it-default/chat-completions-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "siliconflow-chat-completions--google/gemma-4-31B-it--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "google/gemma-4-31B-it",
+          "x-tokedex-provider": "siliconflow",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.siliconflow.com/v1/chat/completions",
+      "body": {
+        "model": "google/gemma-4-31B-it",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-5bceb3493c4dd7b5fad738e53f6b772d",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "a2780171397b6e1e8239ddc48b949fb76382b5ed943c7eff2e7028ec625b0120"
+}

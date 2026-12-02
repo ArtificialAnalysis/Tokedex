@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "scalars/chat-scalar-unsupported-null-presence-penalty",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "presence_penalty": null
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: request fields are not supported on this route: presence_penalty",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: request fields are not supported on this route: presence_penalty",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "96f744b31ea0da9471b7b495eb95bfdffdfa21ba4055572cdc9486e04446a99a"
+}

@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
+  // The tests, and the vector exporters their snapshot test drives, import
+  // package-internal `src` files across the workspace (provider
+  // `contract.fixtures.ts`, core internals) outside this project's `rootDir`.
+  // Vitest runs them from source; `tsc -b` never compiles them.
+  "exclude": ["src/**/*.test.ts", "src/export-conformance.ts", "src/export-attribution-read-dtos.ts"],
+  "references": [{ "path": "../core" }]
+}

@@ -1,0 +1,35 @@
+// The committed docs data matches what export-docs-data.ts builds from the
+// source tables and the compiled catalogue: the docs site's data files, the
+// examples' and the dashboard's model modules, and the READMEs whose fenced
+// code follows a changed example model. `pnpm export:docs-data` rewrites any
+// that drifted (`vitest -u`).
+import { relative } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { docsDataFiles, REPOSITORY_ROOT } from './export-docs-data.js';
+
+describe('docs data', () => {
+  const files = docsDataFiles();
+
+  it('covers every file the docs-data export writes', () => {
+    expect(files.map(({ path }) => relative(REPOSITORY_ROOT, path)).sort()).toEqual([
+      'README.md',
+      'docs-website/src/data/errors.json',
+      'docs-website/src/data/example-models.json',
+      'docs-website/src/data/model-catalog.json',
+      'docs-website/src/data/sdk-errors.json',
+      'typescript/examples/README.md',
+      'typescript/examples/models.ts',
+      'typescript/packages/gateway-dashboard/src/example-models.generated.ts',
+      'typescript/packages/gateway/README.md',
+      'typescript/packages/sdk/README.md',
+    ]);
+  });
+
+  for (const { path, content } of files) {
+    it(relative(REPOSITORY_ROOT, path), async () => {
+      await expect(content).toMatchFileSnapshot(path);
+    });
+  }
+});

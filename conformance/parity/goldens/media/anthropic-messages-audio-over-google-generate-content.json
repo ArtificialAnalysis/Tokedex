@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/anthropic-messages-audio-over-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_audio",
+                  "input_audio": {
+                    "data": "AA==",
+                    "format": "wav"
+                  }
+                }
+              ]
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.messages[0].content[0]: unsupported user content block type \"input_audio\""
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.messages[0].content[0]: unsupported user content block type \"input_audio\""
+    }
+  },
+  "caseDigest": "2b1de71d80990bfb44769e031ae4b4bcb7c027948faa7adaacc660d3742198be"
+}

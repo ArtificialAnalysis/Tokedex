@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-fields/openai-responses-on-messages-conflicting-user-identifiers",
+  "source": "all SDK paths match gateway admission and provider request fields > openai.responses on messages: conflicting user identifiers",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-messages",
+        "input": "Hello",
+        "user": "a",
+        "metadata": {
+          "user_id": "b"
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

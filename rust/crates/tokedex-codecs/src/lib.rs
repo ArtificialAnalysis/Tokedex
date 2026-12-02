@@ -1,0 +1,30 @@
+//! `tokedex-codecs` — protocol (not provider) wire⇄IR codecs.
+//!
+//! Features `openai-chat` / `anthropic` / `responses` (all on by default) gate
+//! the dialect modules for selective compilation; `shared` is always present.
+//! See `rust/ARCHITECTURE.md` §1/§4.
+
+pub mod bedrock_converse;
+pub mod canonical;
+pub mod canonical_chat;
+mod chat_scope;
+/// Cohere's v2 Chat dialect (`cohere.chat`).
+pub mod cohere;
+pub mod file_reference;
+mod foreign_cache;
+pub mod inline_data;
+pub mod input_admission;
+mod responses_cache;
+pub mod shared;
+
+#[cfg(feature = "openai-chat")]
+pub mod openai_chat;
+
+#[cfg(feature = "anthropic")]
+pub mod anthropic;
+
+#[cfg(feature = "responses")]
+pub mod responses;
+
+/// Native public client dialects over canonical execution.
+pub mod public_wire;

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini-metadata/gemini-system-instruction-role-null",
+  "source": "native Gemini admission and nullable metadata match the gateway > Gemini system instruction role null",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.create",
+      "body": {
+        "model": "fixture-gemini",
+        "contents": [
+          {
+            "parts": [
+              {
+                "text": "Hello"
+              }
+            ]
+          }
+        ],
+        "systemInstruction": {
+          "role": null,
+          "parts": [
+            {
+              "text": "Keep the answer short."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 400
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

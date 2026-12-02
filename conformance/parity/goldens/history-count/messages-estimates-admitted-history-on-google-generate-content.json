@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "history-count/messages-estimates-admitted-history-on-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "system": [
+            {
+              "type": "text",
+              "text": "Be brief."
+            },
+            {
+              "type": "text",
+              "text": "Use tools.",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ],
+          "tools": [
+            {
+              "name": "lookup",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "promptCacheBreakpoint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": "Ready"
+            },
+            {
+              "role": "user",
+              "content": "Look it up"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Checking"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "call_one",
+                  "name": "lookup",
+                  "input": {}
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_one",
+                  "content": "Found"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-token-count": "estimated"
+        },
+        "body": {
+          "input_tokens": 192
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:countTokens",
+      "body": {
+        "generateContentRequest": {
+          "model": "models/gemini-3.1-pro-preview",
+          "systemInstruction": {
+            "parts": [
+              {
+                "text": "Be brief."
+              },
+              {
+                "text": "Use tools."
+              }
+            ]
+          },
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "Ready"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Look it up"
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "Checking"
+                },
+                {
+                  "functionCall": {
+                    "id": "call_one",
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "functionResponse": {
+                    "id": "call_one",
+                    "name": "lookup",
+                    "response": {
+                      "result": "Found"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "name": "lookup",
+                  "parametersJsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "promptCacheBreakpoint": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": true,
+      "input_tokens": 192
+    }
+  },
+  "caseDigest": "31ab2ce4524f9b7f05dd55737005310b4c3f67ddfcb7869eb0c25221f1b3713a"
+}

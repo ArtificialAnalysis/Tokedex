@@ -1,0 +1,135 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "kimi",
+  "responses": {
+    "kimi-k3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "We need answer to user task. We need use exec_command exactly once with printf AA_MATRIX_TOOL_731. We are doing that. Need after reading output call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths. But tool says run only printf AA_MATRIX_TOOL_731. The user explicitly requests exec_command exactly once. However tools namespace only has exec_command and finish. The instruction at top says use tools provided in 5 steps, finish last. We need call exec_command. Potential conflict: exec_command description says Run only `printf AA_MATRIX_TOOL_731`; maybe this tool is a trap? It says run only that command. The user asks exactly that. We need call it once. Then finish. Need not final answer? We need use finish tool as last step. But system says valid channels includes final; however agent instruction says call finish tool as last step. We should call exec_command now. Let's call exec_command with cmd exactly. Then after output, finish. Need no more than? We'll do.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_3b6d71d71ba928fa_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3b6d71d71ba928fa",
+        "model": "kimi-k3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "kimi-k3.1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "I need respond to user task. Should obey instructions: use exec exactly once with printf AA_MATRIX_TOOL_731, after reading output call finish tool include token in reason. Should have exactly? Tools. I must call the exec tool once then finish. No need commentary prose. Should be cautious printf command exactly. exec_command cmd \"printf AA_MATRIX_TOOL_731\". Then read output likely token. Then finish with reason including AA_MATRIX_TOOL_731, paths empty. This is straightforward. Must use finish last step. I have 5 steps max but two enough. I'll call.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_9cd5e03453a517b1_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9cd5e03453a517b1",
+        "model": "kimi-k3.1-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "kimi-k3.1-pro-highspeed": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "I need act per user. Should use exec_command exactly once cmd printf AA_MATRIX_TOOL_731. Tool description says run only that. Then after reading output finish tool include string reason. Should have no more. I have 5 steps. I'll call exec commentary.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_9bc5cdef216e6ae9_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9bc5cdef216e6ae9",
+        "model": "kimi-k3.1-pro-highspeed",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

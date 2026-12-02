@@ -1,0 +1,201 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-pinnable-details-list-the-providers-with-a-key",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models/fixture%2Fpinnable",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "fixture/pinnable",
+          "object": "model",
+          "created": 0,
+          "owned_by": "tokedex",
+          "client_dialect_id": "anthropic.messages",
+          "native_batch": [
+            {
+              "operation": "chat.completions",
+              "status": "supported",
+              "available": true
+            }
+          ],
+          "context_window": 1048576,
+          "max_input_tokens": 1048576,
+          "provider_ids": [
+            "coreweave",
+            "deepinfra",
+            "novita"
+          ],
+          "routing": {
+            "strategy": "routing.ordered.v1",
+            "set_by": "catalogue",
+            "order": [
+              "deepinfra",
+              "baseten",
+              "coreweave",
+              "novita"
+            ]
+          },
+          "providers": [
+            {
+              "id": "coreweave",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+              "context_window": 262144,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": false
+            },
+            {
+              "id": "deepinfra",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+              "context_window": 1048576,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": true
+            },
+            {
+              "id": "novita",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek/deepseek-v4-flash-0731",
+              "context_window": 1048576,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": false
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "client_dialect_id": "anthropic.messages",
+      "context_window": 1048576,
+      "created": 0,
+      "id": "fixture/pinnable",
+      "max_input_tokens": 1048576,
+      "native_batch": [
+        {
+          "available": true,
+          "operation": "chat.completions",
+          "status": "supported"
+        }
+      ],
+      "object": "model",
+      "owned_by": "tokedex",
+      "provider_ids": [
+        "coreweave",
+        "deepinfra",
+        "novita"
+      ],
+      "providers": [
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 262144,
+          "id": "coreweave",
+          "native_batch": false,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 1048576,
+          "id": "deepinfra",
+          "native_batch": true,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 1048576,
+          "id": "novita",
+          "native_batch": false,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek/deepseek-v4-flash-0731"
+        }
+      ],
+      "routing": {
+        "order": [
+          "deepinfra",
+          "baseten",
+          "coreweave",
+          "novita"
+        ],
+        "set_by": "catalogue",
+        "strategy": "routing.ordered.v1"
+      }
+    }
+  },
+  "caseDigest": "e6cd3a958a2c4cb8d478e257d55c9b1b584a137a9319b2e154e76c3e7e62b38d"
+}

@@ -1,0 +1,382 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/togetherai/togetherai-chat-completions-deepseek-ai-deepseek-v4-1-flash-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "togetherai"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_03eccf6ea8c549c9b2e42715a3ca4d2d",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "function_call",
+              "id": "call_e33bdb4a7b6a4ed8ab4a763d9f4cb680",
+              "status": "completed",
+              "call_id": "call_01a225c290c37ea1b6f6fd40",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_01a225c290c37ea1b6f6fd40",
+              "output": "A5CB4 59"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "togetherai:openai-chat",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929840,
+                "model": "deepseek/deepseek-v4.1-flash",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-1",
+                "status": "in_progress",
+                "call_id": "call_01a225c29c277cd2845b046a",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "delta": "{"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "delta": "\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 4,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 5,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-1",
+                "status": "completed",
+                "call_id": "call_01a225c29c277cd2845b046a",
+                "name": "lookup",
+                "arguments": "{\"key\":\"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 6,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929840,
+                "completed_at": 1767225600,
+                "model": "deepseek/deepseek-v4.1-flash",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "function_call",
+                    "id": "$identity-1",
+                    "status": "completed",
+                    "call_id": "call_01a225c29c277cd2845b046a",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 422,
+                  "output_tokens": 39,
+                  "total_tokens": 461,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.together.ai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls.",
+            "tool_calls": [
+              {
+                "id": "call_01a225c290c37ea1b6f6fd40",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c290c37ea1b6f6fd40",
+            "content": "A5CB4 59"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1795929840,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "togetherai:openai-chat"
+        }
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_01a225c29c277cd2845b046a",
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 2,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "\"key\":\"beta\"}",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"beta\"}",
+        "item_id": "$identity-1",
+        "name": "lookup",
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"beta\"}",
+          "call_id": "call_01a225c29c277cd2845b046a",
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 5,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1795929840,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash",
+          "object": "response",
+          "output": [
+            {
+              "arguments": "{\"key\":\"beta\"}",
+              "call_id": "call_01a225c29c277cd2845b046a",
+              "id": "$identity-1",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 422,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 39,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 461
+          }
+        },
+        "sequence_number": 6,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "44351523b13f9b6a7ff044f8196d16e47628f1093b42d9fe17f3f3e0629c977d"
+}

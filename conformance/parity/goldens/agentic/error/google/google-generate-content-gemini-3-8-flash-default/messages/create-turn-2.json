@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/google/google-generate-content-gemini-3-8-flash-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "tokedex_public_tool_0343ef27-7943-4d63-ad7e-a31f5c7eabad_0",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "tokedex_public_tool_0343ef27-7943-4d63-ad7e-a31f5c7eabad_1",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "tokedex_public_tool_0343ef27-7943-4d63-ad7e-a31f5c7eabad_0",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "tokedex_public_tool_0343ef27-7943-4d63-ad7e-a31f5c7eabad_1",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "previous_response_not_found",
+            "type": "not_found_error",
+            "message": "previous_response_id is missing, expired, or outside this continuation authority"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "previous_response_not_found",
+      "type": "not_found_error",
+      "message": "previous_response_id is missing, expired, or outside this continuation authority"
+    }
+  },
+  "caseDigest": "17d46f89e586bd3741abc2e9a0d20d6ed5806e3d78c396b0c98b0a5748080565"
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "model-groups/fixture-pinnable-pinned-that-is-not-provider-ids-is-refused-messages-create",
+  "source": "operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes > fixture/pinnable pinned that is not provider ids is refused messages.create",
+  "authority": "differential-model-groups",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture/pinnable",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "x-tokedex-provider": "Fireworks AI"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 400
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "note": "Snowflake key-pair JWT. Armor fixtures/snowflake-keypair-jwt/test-key.der (a disposable PKCS#8 RSA key) as PEM, sign for each case's request at nowMs, and send Authorization: Bearer <b64url(compact JSON header)>.<b64url(compact JSON claims)>.<expected.signature> exactly, with X-Snowflake-Authorization-Token-Type: expected.tokenType. Header and claims serialize as compact JSON in the key order shown. The fingerprint is SHA-256 over the key's DER SubjectPublicKeyInfo, computed with openssl; the signature with openssl dgst -sha256 -sign. The token is stored in parts so no whole JWT sits in the repository. keyAppendHex, when present, is appended to the key's DER before armoring. Refused cases name the check that refuses them: a refused request reads nothing, a refused user reads only the user, and a refused key reads the user and the key but signs nothing. The v1 key contract is an unencrypted PKCS#8 rsaEncryption key of 2048, 3072 or 4096 bits with public exponent 65537. Each keys entry signs the first case's request with its own disposable key: each accepted key's fingerprint and signature were computed with openssl; a refused key reads the user and the key and signs nothing.",
+  "key": "fixtures/snowflake-keypair-jwt/test-key.der",
+  "fingerprint": "SHA256:ONWrNcxZnZJebg7YmKzOIs6s/X/Zgf4WBApWHxnpMkQ=",
+  "profile": {
+    "type": "snowflake-keypair-jwt",
+    "header": "authorization",
+    "credentialFormat": "pkcs8-pem.v1",
+    "userReference": "SNOWFLAKE_USER",
+    "tokenLifetimeSeconds": 3600,
+    "refreshSkewSeconds": 300
+  },
+  "cases": [
+    {
+      "name": "chat completions on an org-account host",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "header": {
+          "alg": "RS256",
+          "typ": "JWT"
+        },
+        "claims": {
+          "iss": "FIXTURE-ORG-ACCOUNT.FIXTURE_USER.SHA256:ONWrNcxZnZJebg7YmKzOIs6s/X/Zgf4WBApWHxnpMkQ=",
+          "sub": "FIXTURE-ORG-ACCOUNT.FIXTURE_USER",
+          "iat": 1700000000,
+          "exp": 1700003600
+        },
+        "signature": "SUIcVZ4NudQoTWO841Fh8-e0Qhruw1R2KqzEMjFVohpYLWktWWltU0BmIXuiUx4RJNxSwrrvefRLIpmBdBkNDl2X7vvuP1erVST1pJTVcUL4u-XCtPiZM974Z9xp9brHEIsAYVnjLlQskgCyHS3tUwLT8YM2oXwuRaRtz0Tq0MIn_1By-AfugXuFg-nGchZ19jp6OQL4kYySJsXwdTdQyxCWxFytH2LJBZrXLOb3_wunXIzZJjFQPG6lY-i-LsojwTQbpcI_DyvBQMoSDBI3SePUNhyBV_Joeh7xYteTbKEwenI6lwaR28vdH5lzdbMgTjry5IoVqLTXg9IORzwxFw",
+        "tokenType": "KEYPAIR_JWT"
+      }
+    },
+    {
+      "name": "another method",
+      "method": "GET",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "another path",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/responses",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "another host",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com.example.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "a legacy locator host",
+      "method": "POST",
+      "url": "https://xy12345.us-east-2.aws.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "plain http",
+      "method": "POST",
+      "url": "http://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "userinfo",
+      "method": "POST",
+      "url": "https://user@fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "a port",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com:8443/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "a query",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions?x=1",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "a fragment",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions#x",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "an account without the org part",
+      "method": "POST",
+      "url": "https://fixtureaccount.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "an uppercase host",
+      "method": "POST",
+      "url": "https://FIXTURE-ORG-ACCOUNT.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "a bare trailing ?",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions?",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "a bare trailing #",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions#",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "request"
+      }
+    },
+    {
+      "name": "an invalid user",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture user",
+      "nowMs": 1700000000000,
+      "expected": {
+        "refused": "user"
+      }
+    },
+    {
+      "name": "a valid key with a trailing byte",
+      "method": "POST",
+      "url": "https://fixture-org-account.snowflakecomputing.com/api/v2/cortex/v1/chat/completions",
+      "user": "fixture_user",
+      "nowMs": 1700000000000,
+      "keyAppendHex": "00",
+      "expected": {
+        "refused": "keyFormat"
+      }
+    }
+  ],
+  "keys": [
+    {
+      "name": "a 4096-bit key, the largest supported",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-4096.der",
+      "expected": {
+        "header": {
+          "alg": "RS256",
+          "typ": "JWT"
+        },
+        "claims": {
+          "iss": "FIXTURE-ORG-ACCOUNT.FIXTURE_USER.SHA256:FTFUfkb21p81Ys/5VKi2TAxWkN6eGiWUpSwNRffNC4Q=",
+          "sub": "FIXTURE-ORG-ACCOUNT.FIXTURE_USER",
+          "iat": 1700000000,
+          "exp": 1700003600
+        },
+        "signature": "05Nbz8Kyhr7wvU4j1mZyXd4pdBqIRjcPwPsBNHzz9Xsidc-hZ70QQxpx-K-3FlAsgFFd1fT_sqPwURDraZQBH9jB1qMdK0CLMK7tqV51H5q2XvkTTcJH0sGro8GGWo8jsVFsiPctuRDfM_mNiG87mk5JaVEsqvKd82WWKAy-xiodGM88P9iVAU1RZd2VcVmJsAPdVrhaqXylEUNo3Gmu8CWjA5DW16VXs6rlPEo9L_sweNQ7uM2riwSQXEFUOAiQotGmdRVtklb_UN8rrpsE1LdXj9b-Sa0NMpeede5UBFjN46nJKV_S20YXTRyOAio2Eg2DcYsFRQyYQtBar66hRrWr_Yr6OopA7vcmbw74qKqfQ9Sej6f5dwSNLGUQoWVbwzahIL0z0d0DOWSS-7wCUttZ6rq_x07jjllPcuHEm8ssIl6qdggTlMygsXgLMOa-tnvJVVlmijGMRJdqXo4cR-giXVy3508oxbiCZ1IZhb_tzRA6cmn82QhSry9sx1yLNIl55HO9IVcougkWQNpoKxZ5O3gStK-AFVzc9TAIddD2cIQS5QTKDV5-Mikbg5Tn-g7-hnwNBI5sN8tTprksDrpZoWH_FJNXNg152sWsUJnyF3VrRDets1x4k0Nar9GKlOrffHmzB-8iryGhOWr8DdOtGka9muLQ_vGcdAGlru4",
+        "tokenType": "KEYPAIR_JWT"
+      }
+    },
+    {
+      "name": "a 3072-bit key",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-3072.der",
+      "expected": {
+        "header": {
+          "alg": "RS256",
+          "typ": "JWT"
+        },
+        "claims": {
+          "iss": "FIXTURE-ORG-ACCOUNT.FIXTURE_USER.SHA256:qdimXSqg44mRFJ6+GRVvPsrEqyyI429zqACBJbEp4oE=",
+          "sub": "FIXTURE-ORG-ACCOUNT.FIXTURE_USER",
+          "iat": 1700000000,
+          "exp": 1700003600
+        },
+        "signature": "Ct-HXrBWQaJAP4tbgyHkijjP_B_f9MrkbeSDZdf-6yD-OED24n_z36davc_fDwqwbIyp8VqMGtzgVEmfiCPHv6PsLNzAJHKUrVd3It8WigIRqWMs1z9KQxTjVC_6XCkEGeZXMYrGyyfE1NV2k_ElKay-vmmS4lg7pAn3Ivoe4qQ78j1IzszUQVlxc8A0fRRQmooeQus_ApMr9QNwVC888nenX7FkvDzIabDb0xCigmBEVij2ylQoKuCynaBqG7XFk-JCxsFcFRhoYRSGlfU1qwr33_FkaefjOuaNHLsOJO9lxO6ufZB2Cqzsr-RjJrWqceWTpZE45pCGE_IbWgljMf16DSHD7rIk4rV8rPY-UuiRcZHU9VZbq4buWXi2jyfdKUFl57_JDIHfqQDG-QT0an1176UPwJAo8URkLeSI-8fQpOuG4nIVU0lIEDZv4hLNBe5yMixRRYN_ks3d7qiOyjtJBLAgp6UPxgr4bnXjl2lCvvcg01CAst9NYZyoeXre",
+        "tokenType": "KEYPAIR_JWT"
+      }
+    },
+    {
+      "name": "a 1024-bit key",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-1024.der",
+      "expected": {
+        "refused": "keySize"
+      }
+    },
+    {
+      "name": "a 2560-bit key, between the standard sizes",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-2560.der",
+      "expected": {
+        "refused": "keySize"
+      }
+    },
+    {
+      "name": "a 4608-bit key",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-4608.der",
+      "expected": {
+        "refused": "keySize"
+      }
+    },
+    {
+      "name": "a 2048-bit key with public exponent 3",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-2048-e3.der",
+      "expected": {
+        "refused": "keyExponent"
+      }
+    },
+    {
+      "name": "a 1024-bit key under an unknown algorithm",
+      "key": "fixtures/snowflake-keypair-jwt/rsa-1024-unknown-algorithm.der",
+      "expected": {
+        "refused": "keyFormat"
+      }
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-pin-narrowed-pinned-narrows-a-router-to-the-candidates-it-serves-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "baseten"
+        },
+        "body": {
+          "model": "fixture/pin-narrowed",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "baseten-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "x-tokedex-provider": "baseten",
+          "x-tokedex-strategy": "fixture-policy-pin-narrowed"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture/pin-narrowed",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.baseten.co/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture/pin-narrowed",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "af216fd098c9bdfbcf430a7c76fa92d816f32e2ce80ac667f8adf2d1f12a1c6b"
+}

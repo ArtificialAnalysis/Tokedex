@@ -1,0 +1,10 @@
+.DS_Store
+.git/
+.local/
+.env*
+.dev.vars*
+*.local.yaml
+*.local.yml
+*.tgz
+*.swp
+*.tmp

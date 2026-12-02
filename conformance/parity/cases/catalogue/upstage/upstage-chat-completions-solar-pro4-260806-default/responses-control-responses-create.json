@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/upstage/upstage-chat-completions-solar-pro4-260806-default/responses-control-responses-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > upstage-chat-completions--solar-pro4-260806--default responses-control-responses.create",
+  "authority": "catalogue-upstage",
+  "credentials": {
+    "UPSTAGE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "sdk-qualification-93e5d28be6fb405a5af968f32ddbfdee-responses-control",
+        "input": "Reply ready.",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "solar-pro4-260806",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "solar-pro4-260806"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

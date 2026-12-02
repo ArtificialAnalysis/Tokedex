@@ -1,0 +1,50 @@
+[package]
+name = "tokedex-engine"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "In-process serving of the compiled Tokedex catalogue: routing, admission, health and continuation."
+
+[dependencies]
+tokedex-core = { workspace = true, features = ["provider-http"] }
+tokedex-codecs.workspace = true
+tokedex-catalogue.workspace = true
+async-trait.workspace = true
+async-stream.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+regex.workspace = true
+sha2.workspace = true
+base64.workspace = true
+zeroize.workspace = true
+ring = "0.17"
+url = "2"
+
+[dev-dependencies]
+bytes.workspace = true
+
+tokedex-openai.workspace = true
+tokedex-anthropic.workspace = true
+tokedex-google.workspace = true
+tokedex-openai-compatible.workspace = true
+tokedex-local-llm.workspace = true
+tokedex-stream-utils.workspace = true
+tokedex-telemetry.workspace = true
+tokedex-test-suite.workspace = true
+wiremock.workspace = true
+schemars.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tokio-util.workspace = true
+libtest-mimic.workspace = true
+
+# One test per shared provider-routing vector case, named after the case.
+[[test]]
+name = "provider_routing_vectors"
+harness = false

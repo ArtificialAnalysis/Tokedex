@@ -1,0 +1,547 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "stream-projection/chat-text-refusal-and-sampling-evidence-in-one-chunk-streamed-on-openai-responses",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "input": "Reply yes.",
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "chat-latest",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "openai:chat_completions",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1,
+                "model": "fixture-chat",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "yes",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.done",
+            "data": {
+              "type": "response.output_text.done",
+              "sequence_number": 4,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "yes",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 5,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "yes",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 6,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "yes",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 7,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": ""
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 8,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "refusal",
+                "refusal": ""
+              }
+            }
+          },
+          {
+            "event": "response.refusal.delta",
+            "data": {
+              "type": "response.refusal.delta",
+              "sequence_number": 9,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "Declined."
+            }
+          },
+          {
+            "event": "response.refusal.done",
+            "data": {
+              "type": "response.refusal.done",
+              "sequence_number": 10,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "refusal": "Declined."
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 11,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "refusal",
+                "refusal": "Declined."
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 12,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "refusal",
+                    "refusal": "Declined."
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 13,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1,
+                "completed_at": 1767225600,
+                "model": "fixture-chat",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "message",
+                    "id": "$identity-1",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "yes",
+                        "annotations": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "message",
+                    "id": "$identity-2",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "refusal",
+                        "refusal": "Declined."
+                      }
+                    ]
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 2,
+                  "total_tokens": 5,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/chat/completions",
+      "body": {
+        "model": "chat-latest",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply yes."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1,
+          "id": "$identity-0",
+          "model": "fixture-chat",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "openai:chat_completions"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "yes",
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 4,
+        "text": "yes",
+        "type": "response.output_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "yes",
+          "type": "output_text"
+        },
+        "sequence_number": 5,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "yes",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "refusal": "",
+              "type": "refusal"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 7,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "refusal": "",
+          "type": "refusal"
+        },
+        "sequence_number": 8,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "Declined.",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 9,
+        "type": "response.refusal.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "refusal": "Declined.",
+        "sequence_number": 10,
+        "type": "response.refusal.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "refusal": "Declined.",
+          "type": "refusal"
+        },
+        "sequence_number": 11,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "refusal": "Declined.",
+              "type": "refusal"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 12,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1,
+          "id": "$identity-0",
+          "model": "fixture-chat",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "yes",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            },
+            {
+              "content": [
+                {
+                  "refusal": "Declined.",
+                  "type": "refusal"
+                }
+              ],
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 2,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 5
+          }
+        },
+        "sequence_number": 13,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "a658eadcd4a018176a78c1380ddcc0878db1c1a005fbad8a2a726b08b3fad224"
+}

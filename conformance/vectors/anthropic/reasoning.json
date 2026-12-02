@@ -1,0 +1,49 @@
+{
+  "provider": "anthropic",
+  "suite": "reasoning",
+  "request": {
+    "model": "claude-3-7-sonnet-latest",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Think hard, then answer."
+      }
+    ],
+    "reasoning": {
+      "budgetTokens": 2048
+    }
+  },
+  "nativeRequestSubset": {
+    "thinking": {
+      "type": "enabled",
+      "budget_tokens": 2048
+    }
+  },
+  "nativeResponse": {
+    "id": "msg_reasoning_1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-3-7-sonnet-20250219",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Let me reason about this carefully.",
+        "signature": "sig_xyz"
+      },
+      {
+        "type": "text",
+        "text": "42"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 15,
+      "output_tokens": 40
+    }
+  },
+  "expectedReasoning": {
+    "reasoning": "Let me reason about this carefully.",
+    "reasoningSignature": "sig_xyz"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "media/anthropic-messages-audio-over-anthropic-messages",
+  "source": "public SDKs match the authenticated gateway across client/provider dialects and admission policies > anthropic.messages audio over anthropic.messages",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-messages",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_audio",
+                "input_audio": {
+                  "data": "AA==",
+                  "format": "wav"
+                }
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "unlisted-provider-effort/provider-rejects-a-forwarded-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.cerebras.ai/v1/chat/completions",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "reasoning_effort": "low",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "BadRequestError",
+      "message": "Unsupported effort"
+    }
+  },
+  "caseDigest": "91bada473de8fdbcb43e231203048de4951ce6b2d427c0ff6855b51ab7735faa"
+}

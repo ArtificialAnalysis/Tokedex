@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/parasail/parasail-chat-completions-google-gemma-4-31b-it-default/responses-control-responses-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > parasail-chat-completions--google/gemma-4-31B-it--default responses-control-responses.create",
+  "authority": "catalogue-parasail",
+  "credentials": {
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "sdk-qualification-cc34b30d502332757b55615acacfcebf-responses-control",
+        "input": "Reply ready.",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "google/gemma-4-31B-it",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "google/gemma-4-31B-it"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/openai-chat-completions-admission-unsupported-task-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "stream_options": {
+            "include_usage": true
+          },
+          "task_type": "unsupported-fixture",
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "task_type routing is unsupported",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "task_type routing is unsupported",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "2374e7537cce92c13126521c146cac00a5e6cc359542266c75a44bcca3c7d9ac"
+}

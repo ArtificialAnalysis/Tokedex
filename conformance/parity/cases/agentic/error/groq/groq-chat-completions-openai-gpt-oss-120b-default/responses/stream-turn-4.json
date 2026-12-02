@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/groq/groq-chat-completions-openai-gpt-oss-120b-default/responses/stream-turn-4",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/groq-chat-completions--openai/gpt-oss-120b--default openai.responses turn 4 streamed",
+  "authority": "agentic-groq-gpt-oss-120b-responses",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "CEREBRAS_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID": "feedfacefeedfacefeedfacefeedface",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GROQ_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_5675900ae1384a6696e22bbb02c61d98",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "We need to call lookup for key \"alpha\" and \"beta\". Use function. Then output hyphen-joined."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_992ff6cc3310456abfc7da7c21458205",
+            "status": "completed",
+            "call_id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_eb4648a74111429c83f6e189f467a4a9",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "Retry."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_c048e455314f4399a5d8a605cd31bdfc",
+            "status": "completed",
+            "call_id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+            "output": "A5C16 59"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_215f50227a014849a41a787f83f2f2c6",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "Now beta."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_591651477823411e8e963b6591bd961b",
+            "status": "completed",
+            "call_id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "groq"
+      ],
+      "headers": {
+        "x-tokedex-provider": "groq"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"id\":\"chatcmpl-79c6fb91-8c74-4a82-bc5e-af082df76450\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"logprobs\":null,\"finish_reason\":null}],\"x_groq\":{\"id\":\"req_01m8jw4pace009d9d5rskrn0vh\",\"seed\":474620572}}\n\ndata: {\"id\":\"chatcmpl-79c6fb91-8c74-4a82-bc5e-af082df76450\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning\":\"Retry\",\"channel\":\"analysis\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-79c6fb91-8c74-4a82-bc5e-af082df76450\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning\":\".\",\"channel\":\"analysis\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-79c6fb91-8c74-4a82-bc5e-af082df76450\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"fc_e47e1be5-7dbd-4174-8792-dc3f7f6ca70c\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"beta\\\"}\"},\"index\":0}]},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-79c6fb91-8c74-4a82-bc5e-af082df76450\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"tool_calls\"}],\"x_groq\":{\"id\":\"req_01m8jw4pace009d9d5rskrn0vh\",\"usage\":{\"queue_time\":0.051790274,\"prompt_tokens\":324,\"prompt_time\":0.023780356,\"completion_tokens\":21,\"completion_time\":0.043976711,\"total_tokens\":345,\"total_time\":0.067757067,\"completion_tokens_details\":{\"reasoning_tokens\":3}}},\"usage\":{\"queue_time\":0.051790274,\"prompt_tokens\":324,\"prompt_time\":0.023780356,\"completion_tokens\":21,\"completion_time\":0.043976711,\"total_tokens\":345,\"total_time\":0.067757067,\"completion_tokens_details\":{\"reasoning_tokens\":3}}}\n\ndata: {\"id\":\"chatcmpl-79c6fb91-8c74-4a82-bc5e-af082df76450\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[],\"usage\":{\"queue_time\":0.051790274,\"prompt_tokens\":324,\"prompt_time\":0.023780356,\"completion_tokens\":21,\"completion_time\":0.043976711,\"total_tokens\":345,\"total_time\":0.067757067,\"completion_tokens_details\":{\"reasoning_tokens\":3}},\"service_tier\":\"on_demand\"}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

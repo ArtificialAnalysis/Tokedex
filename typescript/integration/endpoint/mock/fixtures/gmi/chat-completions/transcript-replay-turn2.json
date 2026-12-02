@@ -1,0 +1,54 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "The user is asking me to recall the project codename from earlier in the conversation. I acknowledged it earlier — it's violet-731. Simple recall task, answer in one short sentence as requested.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_375c24f8a4326b3a",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 53,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "request_id": "req_mock_375c24f8a4326b3a",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

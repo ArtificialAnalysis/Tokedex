@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/openai-responses-on-google-user-without-a-carrier",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture-google",
+          "input": "Hello",
+          "user": "caller"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.user",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.user",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "fb6cc1c0ae66ee98eaeaf56cff1f35f51be53bebfa9d263902bf194313cd6057"
+}

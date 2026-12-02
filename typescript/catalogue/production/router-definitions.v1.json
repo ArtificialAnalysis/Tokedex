@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "router-definitions.v1",
+  "definitions": [
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-cost-per-task",
+      "publicModelId": "aa/cheapest",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.cost-per-task.v1", "modelGroupStrategyVersion": "2.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "shown-else-highest-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-time-per-task",
+      "publicModelId": "aa/fastest",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.time-per-task.v1", "modelGroupStrategyVersion": "2.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "shown-else-highest-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-intelligence",
+      "publicModelId": "aa/most-intelligent",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.intelligence.v1", "modelGroupStrategyVersion": "2.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "shown-else-highest-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-cheapest-50-intelligence",
+      "publicModelId": "aa/cheapest-50-intelligence",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.cheapest-50-intelligence.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-cheapest-40-intelligence",
+      "publicModelId": "aa/cheapest-40-intelligence",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.cheapest-40-intelligence.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-cheapest-30-intelligence",
+      "publicModelId": "aa/cheapest-30-intelligence",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.cheapest-30-intelligence.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-most-intelligent-under-1-dollars-per-task",
+      "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.most-intelligent-under-1-dollars-per-task.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }, { "modelId": "aa-release:mimo-v2-6-flash", "reason": "No qualified Chat agent replay evidence: its only DeepInfra Chat Completions observation records an omitted tool-call output, with no explicit tool or final turn." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-most-intelligent-under-5-dollars-per-task",
+      "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.most-intelligent-under-5-dollars-per-task.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-fastest-40-intelligence",
+      "publicModelId": "aa/fastest-40-intelligence",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.fastest-40-intelligence.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    },
+    {
+      "schemaVersion": "router-definition.v1",
+      "id": "aa-fastest-under-1-dollars-per-task",
+      "publicModelId": "aa/fastest-under-1-dollars-per-task",
+      "strategy": { "reviewed": { "modelGroupStrategyId": "model-group.fastest-under-1-dollars-per-task.v1", "modelGroupStrategyVersion": "1.0.0" } },
+      "pool": { "kind": "catalogue-query", "visibility": "catalogue", "variant": "per-effort", "clientDialectIds": ["anthropic.messages", "openai.chat-completions", "openai.responses"], "excludedModels": [{ "modelId": "aa-release:glm-5-3-flash", "reason": "No qualified agent replay evidence: its only Fireworks agent-finish recording returned another model, and Z.ai has no agent-post-tool recording." }, { "modelId": "aa-release:mimo-v2-6-flash", "reason": "No qualified Chat agent replay evidence: its only DeepInfra Chat Completions observation records an omitted tool-call output, with no explicit tool or final turn." }] },
+      "enabled": true,
+      "listed": true,
+      "maxRequestNativeAttempts": 3,
+      "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+    }
+  ]
+}

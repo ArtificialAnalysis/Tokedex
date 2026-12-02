@@ -1,0 +1,101 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "liquid-ai",
+  "responses": {
+    "lfm3-1.7b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 124900,
+            "message": {
+              "content": "The identifier appearing in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning_content": "We need to answer the question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nThe user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" So they want to know what identifier is present in that string. The string itself is \"AA_MATRIX_ONE_SHOT_419\". It looks like an identifier, maybe a matrix shot number or something. But we just need to state which identifier appears. Possibly it's asking for the identifier within that message? Or perhaps there is a hidden identifier? Let's parse.\n\nThe phrase: \"AA_MATRIX_ONE_SHOT_419\" - This seems like a label with underscores separating parts: AA (maybe a prefix), MATRIX, ONE_SHOT, 419. Could be an identifier for a specific item. The question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" So likely the answer is simply \"AA_MATRIX_ONE_SHOT_419\" itself? That would be trivial. But maybe they ask: In the message, there is an identifier; identify it. Perhaps it's a code from some dataset. Without additional context, I'd assume the identifier is \"AA_MATRIX_ONE_SHOT_419\".\n\nBut let's think: The instruction says \"Answer in one short sentence. Do not call tools.\" So we should give a concise answer. Maybe they expect something like: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That is one short sentence.\n\nThus final: \"The identifier present is AA_MATRIX_ONE_SHOT_419.\" That's fine.\n\nI'll output exactly that.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_36f49700899bb896",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 400,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-1.7b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 124900,
+            "message": {
+              "content": "The identifier appearing in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning_content": "We need to parse the question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nThe user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" So they want to know which identifier appears in that message. The message is \"AA_MATRIX_ONE_SHOT_419\". That looks like an identifier, maybe a variable name or something. The question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" It seems trivial: the identifier is AA_MATRIX_ONE_SHOT_419. But perhaps they are asking for the identifier that appears in the message, i.e., the string itself. Or maybe they want to confirm that it's \"AA_MATRIX_ONE_SHOT_419\". However, the phrasing \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" could be interpreted as: In the given message (which is just that string), what identifier appears? The answer: \"AA_MATRIX_ONE_SHOT_419\". But that seems too trivial. Perhaps there is some context missing? Let's read carefully: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nIt might be a trick: The identifier is \"AA_MATRIX_ONE_SHOT_419\". So we respond with a short sentence: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That satisfies the requirement.\n\nBut let's consider if there's any nuance: Could \"identifier\" refer to something else like a key or ID in a system? The string includes underscores and numbers. Usually identifiers are alphanumeric strings. This is exactly that. So answer: \"The identifier present is AA_MATRIX_ONE_SHOT_419.\"\n\nThus final answer: one short sentence. No tools needed.\n\nI'll produce: \"The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_99c244a689aab82d",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 477,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

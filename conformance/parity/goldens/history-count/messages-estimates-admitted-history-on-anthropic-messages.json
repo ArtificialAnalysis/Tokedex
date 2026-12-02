@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "history-count/messages-estimates-admitted-history-on-anthropic-messages",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "system": [
+            {
+              "type": "text",
+              "text": "Be brief."
+            },
+            {
+              "type": "text",
+              "text": "Use tools.",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ],
+          "tools": [
+            {
+              "name": "lookup",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "promptCacheBreakpoint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": "Ready"
+            },
+            {
+              "role": "user",
+              "content": "Look it up"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Checking"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "call_one",
+                  "name": "lookup",
+                  "input": {}
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_one",
+                  "content": "Found"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-token-count": "estimated"
+        },
+        "body": {
+          "input_tokens": 204
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages/count_tokens",
+      "body": {
+        "model": "claude-fable-5-1",
+        "system": [
+          {
+            "type": "text",
+            "text": "Be brief."
+          },
+          {
+            "type": "text",
+            "text": "Use tools.",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "promptCacheBreakpoint": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "role": "assistant",
+            "content": "Ready"
+          },
+          {
+            "role": "user",
+            "content": "Look it up"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Checking"
+              },
+              {
+                "type": "tool_use",
+                "id": "call_one",
+                "name": "lookup",
+                "input": {}
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_one",
+                "content": "Found"
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": true,
+      "input_tokens": 204
+    }
+  },
+  "caseDigest": "b2aee9d18e64338b2ac5d32a7f946499711cd2a37fdfd3b712530fa00281e566"
+}

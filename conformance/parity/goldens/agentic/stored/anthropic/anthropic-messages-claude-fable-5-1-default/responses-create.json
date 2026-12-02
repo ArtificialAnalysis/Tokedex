@@ -1,0 +1,430 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/stored/anthropic/anthropic-messages-claude-fable-5-1-default/responses-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "anthropic/claude-fable-5.1",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "store": true,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "anthropic/claude-fable-5.1",
+          "status": "completed",
+          "output": [
+            {
+              "type": "function_call",
+              "id": "$identity-1",
+              "status": "completed",
+              "call_id": "toolu_01F4VKgcjbrK5dKaD2A2U2GF",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "$identity-2",
+              "status": "completed",
+              "call_id": "toolu_01PzEZxA1fvPj4pd2sf4zDUR",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          ],
+          "usage": {
+            "input_tokens": 434,
+            "output_tokens": 94,
+            "total_tokens": 528,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "anthropic/claude-fable-5.1",
+          "store": true,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "previous_response_id": "$identity-0",
+          "input": [
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_01F4VKgcjbrK5dKaD2A2U2GF",
+              "output": "A1217 35"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_01PzEZxA1fvPj4pd2sf4zDUR",
+              "output": "BCCD0 46"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-3",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "anthropic/claude-fable-5.1",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-4",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "A1217 35-BCCD0 46",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 596,
+            "output_tokens": 15,
+            "total_tokens": 611,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_01F4VKgcjbrK5dKaD2A2U2GF",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_01PzEZxA1fvPj4pd2sf4zDUR",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01F4VKgcjbrK5dKaD2A2U2GF",
+                "content": "A1217 35"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01PzEZxA1fvPj4pd2sf4zDUR",
+                "content": "BCCD0 46"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "completed_at": "$clock",
+        "created_at": "$clock",
+        "id": "$identity-0",
+        "model": "anthropic/claude-fable-5.1",
+        "object": "response",
+        "output": [
+          {
+            "arguments": "{\"key\":\"alpha\"}",
+            "call_id": "toolu_01F4VKgcjbrK5dKaD2A2U2GF",
+            "id": "$identity-1",
+            "name": "lookup",
+            "status": "completed",
+            "type": "function_call"
+          },
+          {
+            "arguments": "{\"key\":\"beta\"}",
+            "call_id": "toolu_01PzEZxA1fvPj4pd2sf4zDUR",
+            "id": "$identity-2",
+            "name": "lookup",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 434,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 94,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 528
+        },
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      },
+      {
+        "completed_at": "$clock",
+        "created_at": "$clock",
+        "id": "$identity-3",
+        "model": "anthropic/claude-fable-5.1",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "A1217 35-BCCD0 46",
+                "type": "output_text"
+              }
+            ],
+            "id": "$identity-4",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 596,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 15,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 611
+        },
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      }
+    ]
+  },
+  "caseDigest": "e86a075c52aa5a758953851d8c5142a94fdc7e175d8e710a02794ef4f58d2ef6"
+}

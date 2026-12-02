@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "provider-order/fixture-ordered-naming-an-id-that-is-no-provider-is-refused-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider-order": "nowhere"
+        },
+        "body": {
+          "model": "fixture/ordered",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "x-tokedex-provider-order names nowhere, which is not a provider here"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "x-tokedex-provider-order names nowhere, which is not a provider here"
+    }
+  },
+  "caseDigest": "5ce9904d1b447709219a7bd05058e17264a656dd54b68cbda7fc976bb4495a8c"
+}

@@ -1,0 +1,712 @@
+{
+  "note": "Structured terminal-output conformance for buffered run(). Inputs use portable JSON-Schema fixtures adapted to each language native schema type. Expected results and errors are generated through the real TypeScript implementation. See spec/run.md.",
+  "cases": [
+    {
+      "name": "tool-loop-then-structured-finalization",
+      "description": "Agent steps retain user tools, while one dedicated tool-free model call produces and validates terminal output.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Check Tokyo and return a concise answer."
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Get weather for a city.",
+            "stringParameters": [
+              "city"
+            ],
+            "outcomes": [
+              {
+                "result": {
+                  "condition": "sunny",
+                  "degreesC": 24
+                }
+              }
+            ]
+          }
+        ],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          "name": "weather_answer",
+          "description": "The final concise weather answer."
+        }
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "get_weather",
+              "arguments": {
+                "city": "Tokyo"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 8,
+            "outputTokens": 2,
+            "totalTokens": 10,
+            "cachedInputTokens": 3
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "get_weather",
+                "arguments": {
+                  "city": "Tokyo"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "response_2",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "Tokyo is sunny and 24°C.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 12,
+            "outputTokens": 6,
+            "totalTokens": 18
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "Tokyo is sunny and 24°C.",
+            "toolCalls": []
+          }
+        },
+        {
+          "id": "response_3",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 18,
+            "outputTokens": 9,
+            "totalTokens": 27,
+            "cacheCreationInputTokens": 2
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": {
+          "finalResponse": {
+            "id": "response_3",
+            "provider": "scripted",
+            "model": "model-1",
+            "text": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "usage": {
+              "inputTokens": 18,
+              "outputTokens": 9,
+              "totalTokens": 27,
+              "cacheCreationInputTokens": 2
+            },
+            "assistant": {
+              "role": "assistant",
+              "content": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+              "toolCalls": []
+            }
+          },
+          "steps": [
+            {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "get_weather",
+                    "arguments": {
+                      "city": "Tokyo"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 8,
+                  "outputTokens": 2,
+                  "totalTokens": 10,
+                  "cachedInputTokens": 3
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "get_weather",
+                      "arguments": {
+                        "city": "Tokyo"
+                      }
+                    }
+                  ]
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_1",
+                    "name": "get_weather",
+                    "arguments": {
+                      "city": "Tokyo"
+                    }
+                  },
+                  "result": {
+                    "condition": "sunny",
+                    "degreesC": 24
+                  }
+                }
+              ]
+            },
+            {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Tokyo is sunny and 24°C.",
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 12,
+                  "outputTokens": 6,
+                  "totalTokens": 18
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Tokyo is sunny and 24°C.",
+                  "toolCalls": []
+                }
+              },
+              "toolCallsExecuted": []
+            },
+            {
+              "stepNumber": 2,
+              "response": {
+                "id": "response_3",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 18,
+                  "outputTokens": 9,
+                  "totalTokens": 27,
+                  "cacheCreationInputTokens": 2
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+                  "toolCalls": []
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Check Tokyo and return a concise answer."
+            },
+            {
+              "role": "assistant",
+              "content": "",
+              "toolCalls": [
+                {
+                  "id": "call_1",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "toolCallId": "call_1",
+              "content": "{\"condition\":\"sunny\",\"degreesC\":24}"
+            },
+            {
+              "role": "assistant",
+              "content": "Tokyo is sunny and 24°C.",
+              "toolCalls": []
+            },
+            {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            {
+              "role": "assistant",
+              "content": "{\"answer\":\"Tokyo is sunny and 24°C.\"}",
+              "toolCalls": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 38,
+            "outputTokens": 17,
+            "totalTokens": 55,
+            "cachedInputTokens": 3,
+            "cacheCreationInputTokens": 2
+          },
+          "terminationReason": "completed",
+          "output": {
+            "answer": "Tokyo is sunny and 24°C."
+          }
+        },
+        "modelCallCount": 3,
+        "toolExecutionOrder": [
+          "get_weather"
+        ],
+        "requests": [
+          {
+            "toolNames": [
+              "get_weather"
+            ],
+            "lastMessage": {
+              "role": "user",
+              "content": "Check Tokyo and return a concise answer."
+            }
+          },
+          {
+            "toolNames": [
+              "get_weather"
+            ],
+            "lastMessage": {
+              "role": "tool",
+              "toolCallId": "call_1",
+              "content": "{\"condition\":\"sunny\",\"degreesC\":24}"
+            }
+          },
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            "responseFormat": {
+              "jsonSchema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true,
+              "name": "weather_answer",
+              "description": "The final concise weather answer."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "candidate-consumes-final-step",
+      "description": "A candidate answer in the last permitted model slot returns max_steps without output or a hidden finalization call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer briefly."
+          }
+        ],
+        "tools": [],
+        "maxSteps": 1,
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "A candidate answer.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 3,
+            "outputTokens": 4,
+            "totalTokens": 7
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "A candidate answer.",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": {
+          "finalResponse": {
+            "id": "response_1",
+            "provider": "scripted",
+            "model": "model-1",
+            "text": "A candidate answer.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "usage": {
+              "inputTokens": 3,
+              "outputTokens": 4,
+              "totalTokens": 7
+            },
+            "assistant": {
+              "role": "assistant",
+              "content": "A candidate answer.",
+              "toolCalls": []
+            }
+          },
+          "steps": [
+            {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "A candidate answer.",
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 3,
+                  "outputTokens": 4,
+                  "totalTokens": 7
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "A candidate answer.",
+                  "toolCalls": []
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Answer briefly."
+            },
+            {
+              "role": "assistant",
+              "content": "A candidate answer.",
+              "toolCalls": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 3,
+            "outputTokens": 4,
+            "totalTokens": 7
+          },
+          "terminationReason": "max_steps"
+        },
+        "modelCallCount": 1,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer briefly."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "terminal-output-invalid-json",
+      "description": "Finalization text that is not JSON is classified without an automatic repair call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer."
+          }
+        ],
+        "tools": [],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "Candidate.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 2,
+            "outputTokens": 2,
+            "totalTokens": 4
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "Candidate.",
+            "toolCalls": []
+          }
+        },
+        {
+          "id": "response_2",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "not json",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 5,
+            "outputTokens": 2,
+            "totalTokens": 7
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "not json",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "StructuredOutput",
+          "subkind": "InvalidJson"
+        },
+        "modelCallCount": 2,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer."
+            }
+          },
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            "responseFormat": {
+              "jsonSchema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "terminal-output-schema-validation-failed",
+      "description": "Valid JSON that violates the native output schema has a distinct classified error and no repair call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer."
+          }
+        ],
+        "tools": [],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "Candidate.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 2,
+            "outputTokens": 2,
+            "totalTokens": 4
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "Candidate.",
+            "toolCalls": []
+          }
+        },
+        {
+          "id": "response_2",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "{\"answer\":42}",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 5,
+            "outputTokens": 3,
+            "totalTokens": 8
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "{\"answer\":42}",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "StructuredOutput",
+          "subkind": "SchemaValidationFailed"
+        },
+        "modelCallCount": 2,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer."
+            }
+          },
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            "responseFormat": {
+              "jsonSchema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "non-object-output-schema-rejected-before-call",
+      "description": "A non-object authoring schema fails provider-portability validation before any model call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "List answers."
+          }
+        ],
+        "tools": [],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "responses": [],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "Configuration",
+          "subkind": "InvalidConfig",
+          "message": "run() outputSchema requires an object schema; got \"array\". Use an object schema with a named field for the value."
+        },
+        "modelCallCount": 0,
+        "toolExecutionOrder": [],
+        "requests": []
+      }
+    }
+  ]
+}

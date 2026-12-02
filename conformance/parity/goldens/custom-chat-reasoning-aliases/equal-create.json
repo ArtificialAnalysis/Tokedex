@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-chat-reasoning-aliases/equal-create",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://custom.example.test/prefix/v1/chat/completions",
+      "body": {
+        "model": "fixture-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "fixture reply",
+            "reasoning_content": "Think first.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture-custom",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "7951a83eedfb0ab7edafa84599d27583ae73456d026d9aee8d474f2002dfba41"
+}

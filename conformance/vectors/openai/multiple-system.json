@@ -1,0 +1,57 @@
+{
+  "provider": "openai",
+  "suite": "multiple-system",
+  "request": {
+    "model": "gpt-4o-mini",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are concise."
+      },
+      {
+        "role": "system",
+        "content": "Always cite sources."
+      },
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are concise."
+      },
+      {
+        "role": "system",
+        "content": "Always cite sources."
+      },
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-contract-1",
+    "object": "chat.completion",
+    "model": "gpt-4o-mini-2024-07-18",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "Hello!"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 4,
+      "completion_tokens": 1,
+      "total_tokens": 5
+    }
+  }
+}

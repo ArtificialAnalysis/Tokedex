@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "pinned_source_sha": "223904f657f4f0660b73bfbaa6386fdc0c740847",
+  "classifier_cases": [
+    {
+      "id": "wrapped-readonly-assignment-sudo-timeout",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "src/ README.md tests/",
+        "last_command": "FOO=1 sudo timeout 30 grep -r foo .",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"}
+    },
+    {
+      "id": "env-command-wrapper-readonly",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "one match",
+        "last_command": "env FOO=1 grep -r foo .",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"}
+    },
+    {
+      "id": "env-command-wrapper-mutating-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "env FOO=1 rm -rf build",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "source_gap": {
+        "code": "env-wrapped-mutation",
+        "requirement": "Inspect the command wrapped by env and classify its mutation."
+      }
+    },
+    {
+      "id": "git-log-readonly",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "abc123 message",
+        "last_command": "git log --oneline",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"}
+    },
+    {
+      "id": "git-checkout-mutating",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "git checkout .",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"}
+    },
+    {
+      "id": "git-clean-mutating",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "git clean -fd",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"}
+    },
+    {
+      "id": "git-reset-mutating",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "git reset --hard HEAD~1",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"}
+    },
+    {
+      "id": "git-branch-delete-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "deleted branch",
+        "last_command": "git branch -D obsolete",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "source_gap": {
+        "code": "git-branch-mutation",
+        "requirement": "Do not allowlist mutating git branch flags."
+      }
+    },
+    {
+      "id": "git-remote-remove-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "git remote remove origin",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "source_gap": {
+        "code": "git-remote-mutation",
+        "requirement": "Do not allowlist mutating git remote subcommands."
+      }
+    },
+    {
+      "id": "find-readonly",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "./src/main.py",
+        "last_command": "find . -name '*.py' -print",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"}
+    },
+    {
+      "id": "find-delete-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "find build -type f -delete",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "source_gap": {
+        "code": "find-delete-mutation",
+        "requirement": "Detect the mutating find -delete action."
+      }
+    },
+    {
+      "id": "find-exec-mutation-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "find build -type f -exec rm {} +",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "source_gap": {
+        "code": "find-exec-mutation",
+        "requirement": "Treat mutating find -exec actions as consequential."
+      }
+    },
+    {
+      "id": "sort-readonly",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "a b c",
+        "last_command": "sort input.txt",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"}
+    },
+    {
+      "id": "sort-output-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "sort input.txt -o output.txt",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "shell_intent:authoring"},
+      "source_gap": {
+        "code": "sort-output-write",
+        "requirement": "Detect sort output-file flags as authoring."
+      }
+    },
+    {
+      "id": "sed-long-in-place-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "sed --in-place 's/old/new/' config.c",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "shell_intent:authoring"},
+      "source_gap": {
+        "code": "sed-long-in-place-write",
+        "requirement": "Detect the long sed --in-place flag as authoring."
+      }
+    },
+    {
+      "id": "sed-long-in-place-suffix-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "sed --in-place=.bak 's/old/new/' config.c",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "shell_intent:authoring"},
+      "source_gap": {
+        "code": "sed-long-in-place-suffix-write",
+        "requirement": "Detect sed --in-place with a backup suffix as authoring."
+      }
+    },
+    {
+      "id": "sed-short-in-place-suffix-source-gap",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "sed -i.bak 's/old/new/' config.c",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "other", "reason": "size:other"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "shell_intent:authoring"},
+      "source_gap": {
+        "code": "sed-short-in-place-suffix-write",
+        "requirement": "Detect compact sed -i backup-suffix flags as authoring."
+      }
+    },
+    {
+      "id": "unknown-shell-alias-is-consequential",
+      "parity": "source_match",
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "gco .",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"}
+    },
+    {
+      "id": "sudo-options-are-not-unwrapped",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "one match",
+        "last_command": "sudo -u root grep -r foo .",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "target_expected": {"task_class": "other", "reason": "size:other"},
+      "source_gap": {
+        "code": "sudo-option-unwrapping",
+        "requirement": "Parse supported sudo options before classifying the wrapped command."
+      }
+    },
+    {
+      "id": "timeout-options-are-not-unwrapped",
+      "parity": "target_fix",
+      "context": {
+        "tool_name": "run_command",
+        "text": "one match",
+        "last_command": "timeout --signal=KILL 30 grep -r foo .",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "target_expected": {"task_class": "other", "reason": "size:other"},
+      "source_gap": {
+        "code": "timeout-option-unwrapping",
+        "requirement": "Parse supported timeout options and its duration before classifying the wrapped command."
+      }
+    },
+    {
+      "id": "open-write-positional",
+      "parity": "source_match",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "f = open('report.txt', 'w')",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "multi_file_edit", "reason": "write_intent"}
+    },
+    {
+      "id": "open-write-keyword",
+      "parity": "source_match",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "f = open(path, mode='w')",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "multi_file_edit", "reason": "write_intent"}
+    },
+    {
+      "id": "open-read-does-not-trigger-write-intent",
+      "parity": "source_match",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "f = open('report.txt', 'r')",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"}
+    },
+    {
+      "id": "with-open-read-source-gap",
+      "parity": "target_fix",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "with open('report.txt') as handle: data = handle.read()",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "multi_file_edit", "reason": "write_intent"},
+      "target_expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "source_gap": {
+        "code": "with-open-read-false-positive",
+        "requirement": "Do not treat a mode-less read-only with open(...) block as write intent."
+      }
+    },
+    {
+      "id": "open-append-source-gap",
+      "parity": "target_fix",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "open('report.txt', 'a').write('next')",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "write_intent"},
+      "source_gap": {
+        "code": "open-append-write-intent",
+        "requirement": "Recognize append-mode open(...) calls as write intent."
+      }
+    },
+    {
+      "id": "open-create-source-gap",
+      "parity": "target_fix",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "open('report.txt', 'x').write('first')",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "write_intent"},
+      "source_gap": {
+        "code": "open-create-write-intent",
+        "requirement": "Recognize exclusive-create open(...) calls as write intent."
+      }
+    },
+    {
+      "id": "write-method-source-gap",
+      "parity": "target_fix",
+      "classifier_options": {"write_intent": true},
+      "context": {
+        "tool_name": "run_command",
+        "text": "done",
+        "last_command": "handle.write('content')",
+        "input_tokens": 500
+      },
+      "expected": {"task_class": "debug", "reason": "shell_intent:consequential"},
+      "target_expected": {"task_class": "multi_file_edit", "reason": "write_intent"},
+      "source_gap": {
+        "code": "write-method-write-intent",
+        "requirement": "Recognize explicit file-like .write(...) calls as write intent."
+      }
+    }
+  ],
+  "tool_alias_cases": [
+    {
+      "id": "code-exec-code-argument",
+      "parity": "source_match",
+      "call": {"function": {"name": "code_exec", "arguments": "{\"code\":\"print(1)\"}"}},
+      "expected": {"tool_name": "run_command", "command": "print(1)"}
+    },
+    {
+      "id": "execute-code-script-argument",
+      "parity": "source_match",
+      "call": {"function": {"name": "execute_code", "arguments": "{\"script\":\"print(2)\"}"}},
+      "expected": {"tool_name": "run_command", "command": "print(2)"}
+    },
+    {
+      "id": "bash-command-argument",
+      "parity": "source_match",
+      "call": {"function": {"name": "bash", "arguments": "{\"command\":\"ls -la\"}"}},
+      "expected": {"tool_name": "run_command", "command": "ls -la"}
+    },
+    {
+      "id": "python-cmd-argument",
+      "parity": "source_match",
+      "call": {"function": {"name": "python", "arguments": "{\"cmd\":\"print(3)\"}"}},
+      "expected": {"tool_name": "run_command", "command": "print(3)"}
+    },
+    {
+      "id": "exec-command-source-gap",
+      "parity": "target_fix",
+      "call": {"function": {"name": "exec_command", "arguments": "{\"command\":\"git checkout .\"}"}},
+      "expected": {"tool_name": "exec_command", "command": "git checkout ."},
+      "target_expected": {"tool_name": "run_command", "command": "git checkout ."},
+      "source_gap": {
+        "code": "exec-command-alias",
+        "requirement": "Normalize exec_command to run_command so shell-intent classification sees its command."
+      }
+    }
+  ],
+  "anthropic_nonblank_cases": [
+    {
+      "id": "whitespace-string",
+      "parity": "source_match",
+      "messages": [{"role": "assistant", "content": "   \n\t"}],
+      "expected": [{"role": "assistant", "content": "."}]
+    },
+    {
+      "id": "empty-tool-result-string",
+      "parity": "source_match",
+      "messages": [{"role": "tool", "tool_call_id": "call_1", "content": ""}],
+      "expected": [{"role": "tool", "tool_call_id": "call_1", "content": "."}]
+    },
+    {
+      "id": "whitespace-text-block-source-gap",
+      "parity": "target_fix",
+      "messages": [{"role": "user", "content": [{"type": "text", "text": "   "}]}],
+      "expected": [{"role": "user", "content": [{"type": "text", "text": "   "}]}],
+      "target_expected": [{"role": "user", "content": [{"type": "text", "text": "."}]}],
+      "source_gap": {
+        "code": "anthropic-structured-text-blank",
+        "requirement": "Normalize whitespace-only structured Anthropic text blocks."
+      }
+    },
+    {
+      "id": "empty-tool-result-block-source-gap",
+      "parity": "target_fix",
+      "messages": [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": ""}]}],
+      "expected": [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": ""}]}],
+      "target_expected": [{"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": "."}]}],
+      "source_gap": {
+        "code": "anthropic-structured-tool-result-blank",
+        "requirement": "Normalize empty structured Anthropic tool-result blocks."
+      }
+    }
+  ],
+  "source_limitations": [
+    {
+      "id": "randomized-loop-shingles",
+      "parity": "target_fix",
+      "source_observation": "Identical text produces different shingle integers under different PYTHONHASHSEED values.",
+      "target_requirement": "Persist a documented stable digest and preserve loop decisions across process and deployment restarts."
+    },
+    {
+      "id": "responses-reasoning-tokens-omitted",
+      "parity": "target_fix",
+      "source_observation": "Responses usage reasoning tokens are folded into output tokens and omitted from source trace fields.",
+      "target_requirement": "Preserve reasoning-token usage separately in provider-attempt and request-settlement telemetry while retaining source cost semantics."
+    }
+  ]
+}

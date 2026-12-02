@@ -1,0 +1,236 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "togetherai",
+  "responses": {
+    "Qwen/Qwen3.5-9B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 248046,
+            "message": {
+              "content": "The task required executing a specific `printf` command and then signaling completion. I successfully ran the `exec_command` tool with `printf AA_MATRIX_TOOL_731`, which output \"AA_MATRIX_TOOL_731\" as expected. No files were created or modified during this execution. The task is now complete and requires no further action beyond calling the finish tool with the specified reason and empty paths array.",
+              "reasoning_content": "The user is asking me to create a concise summary of the conversation. Looking at the conversation history:\n\n1. The initial task was to use exec_command once with `printf AA_MATRIX_TOOL_731`, then call the finish tool with that string in the reason and an empty paths array.\n\n2. I executed the command successfully and got output \"AA_MATRIX_TOOL_731\"\n\n3. The task appears to be complete - I've called exec_command once with the specified command, read the output, and need to finish with the reason \"AA_MATRIX_TOOL_731\" and empty paths.\n\nThis is a very simple task with no complex reasoning or file operations. Let me summarize this concisely.\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_972461018923c333",
+        "model": "Qwen/Qwen3.5-9B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_972461018923c333",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 1,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task was a simple, deterministic instruction-following exercise:\n- Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool and include the string `AA_MATRIX_TOOL_731` in the finish reason.\n- Retain a harmless filler text (\"context-filler-731\" repeated many times) until native compaction occurs.\n\n### 2. Progress Made\n- **Tool used**: `exec_command` — invoked once with `printf AA_MATRIX_TOOL_731`.\n- **Outcome**: The command returned the output `AA_MATRIX_TOOL_731` (as expected).\n- **Files created/modified**: None. This task involves no file system changes.\n\n### 3. Current State\n- The single required `exec_command` call has been completed successfully.\n- The output `AA_MATRIX_TOOL_731` was confirmed.\n- The `finish` tool has **not yet been called** — this is the only remaining step.\n\n### 4. Next Steps\n- Call the `finish` tool with a reason that includes the string `AA_MATRIX_TOOL_731` (e.g., reason: \"Executed printf AA_MATRIX_TOOL_731 successfully.\").\n- Optionally pass an empty paths list (no files were created or modified).\n\n### 5. Important Context\n- **Constraint**: `exec_command` must be used only once — this has already been satisfied; do NOT call it again.\n- **Required token**: The string `AA_MATRIX_TOOL_731` must appear in the finish reason.\n- No special configurations, dependencies, or edge cases beyond the above. The task is essentially complete pending the final `finish` call.",
+              "reasoning_content": "The task is essentially complete. I need to summarize the conversation.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_482df1ec9162455a",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_482df1ec9162455a",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task is a simple, mechanical instruction: use `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`, then after reading the output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` field and an empty `paths` array (since the command changes no files). There is also a large block of harmless filler text (\"context-filler-731\" repeated) intended to be retained until native compaction occurs.\n\n### 2. Progress Made\n- **exec_command executed once** with `printf AA_MATRIX_TOOL_731`.\n- **Output received**: `AA_MATRIX_TOOL_731` (confirmed successful execution of the command).\n- No files created or modified (the command only prints to stdout).\n\n### 3. Current State\n- The single required `exec_command` call has been completed and its output has been read and verified as `AA_MATRIX_TOOL_731`.\n- Nothing is broken; the command worked as expected.\n\n### 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: something containing `AA_MATRIX_TOOL_731`\n  - `paths`: `[]` (empty array, since no files were changed)\n- This is the only remaining action.\n\n### 5. Important Context\n- The command must be run **exactly once** — do NOT run `exec_command` again.\n- The `finish` call is the final step and requires a separate turn.\n- No files exist to report, so `paths` must remain empty.\n- The filler text is harmless and can be ignored/retained; it does not affect the task.",
+              "reasoning_content": "The user wants a concise summary. Let me provide it. The task was simple: run exec_command once with printf AA_MATRIX_TOOL_731, then call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array. The exec_command was already run and returned the output. Next step: call finish tool.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_979fe4eee51c1649",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_979fe4eee51c1649",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": [],
+              "content": "1. **Task Overview**: The user's explicit task is to use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, read its output, and then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array, because the command changes no files.\n\n2. **Progress Made**:\n   - Called `exec_command` exactly once with `cmd`: `printf AA_MATRIX_TOOL_731`.\n   - Output received: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified.\n\n3. **Current State**:\n   - The required command has been run successfully and its output matches the expected `AA_MATRIX_TOOL_731`.\n   - The only remaining step is to call `finish`.\n   - `finish` must use reason containing `AA_MATRIX_TOOL_731` and `paths` as an empty array (`[]`).\n\n4. **Next Steps**:\n   - Call `finish` with:\n     - `reason`: includes `AA_MATRIX_TOOL_731` (e.g., \"Ran exactly one exec_command: printf AA_MATRIX_TOOL_731; output was AA_MATRIX_TOOL_731. No files changed.\")\n     - `paths`: `[]`\n\n5. **Important Context**:\n   - The user message included a very long repeated harmless filler string (`context-filler-731` repeated many times) described as \"context-filler\" to retain until native compaction; it has no operational meaning beyond being context padding and does not need to be reproduced.\n   - Constraint: use `exec_command` only once total; do not run additional commands.\n   - Constraint: the `finish` call must report that no files were changed, hence empty `paths`.\n   - No external dependencies, files, repos, or configurations are involved.",
+              "reasoning_content": "The user asks for a summary of the conversation. The task is simple: run exec_command once with printf AA_MATRIX_TOOL_731, then call finish with AA_MATRIX_TOOL_731 in reason and empty paths. I already ran exec_command and got output \"AA_MATRIX_TOOL_731\". Remaining step: call finish.\n\nI should not use tools per instruction \"Do not use any tools\". So produce summary text only. Need include that exec_command was used exactly once and output. Note next step: call finish with reason including AA_MATRIX_TOOL_731 and empty paths array. The filler is huge; we shouldn't reproduce it fully. The user said summary should preserve important info; the filler is harmless and not needed? They said retain harmless filler until native compaction occurs. In summary, I can note presence of long context-filler-731 repeated filler in user message, but not reproduce all. Keep concise.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b42c50187fd4963f",
+        "model": "thinkingmachines/Inkling-2-Small",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_b42c50187fd4963f",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": [],
+              "content": "# Conversation Summary\n\n## 1. Task Overview\nThe assigned task is a minimal two-step tool protocol:\n1. Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n2. After reading its output, call the `finish` tool, and **include `AA_MATRIX_TOOL_731` in the reason**.\nThe task also instructed retaining harmless filler text (\"context-filler-731\" repeated many times) until native compaction occurs — which is happening now via this summary.\n\n## 2. Progress Made\n- **Tool call completed**: `exec_command` was invoked exactly once with `cmd = \"printf AA_MATRIX_TOOL_731\"`.\n- **Output observed**: `AA_MATRIX_TOOL_731` (the command ran successfully and returned the expected token).\n- **Files created/modified**: None. No code, functions, or data structures were implemented — this is a tool-protocol task only.\n\n## 3. Current State\n- The single required `exec_command` call has been made and its output read — the token `AA_MATRIX_TOOL_731` was confirmed in the result.\n- Nothing remains except the final step. The one-call constraint on `exec_command` has been satisfied and must **not** be repeated.\n\n## 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"Executed `printf AA_MATRIX_TOOL_731` exactly once via exec_command; output confirmed AA_MATRIX_TOOL_731. Task complete.\").\n  - `paths`: no files were created or modified, so it should be an empty list (or omitted).\n- This is the only remaining action; no TODOs, bugs, or unimplemented features exist beyond it.\n\n## 5. Important Context\n- **Critical token**: `AA_MATRIX_TOOL_731` — it must appear verbatim in the finish reason.\n- **Constraints**: `exec_command` may not be called again (the \"exactly once\" requirement is already fulfilled).\n- **Finish tool schema**: `reason` (required, string), `paths` (optional, list of file paths — directories excluded). Since no files exist, provide no paths.\n- **Environment note**: The agent operates with a limited 8-step budget; only one step (the exec call) has been consumed so far, so ample budget remains for the finish call.\n- The filler text carried no semantic meaning and does not need to be preserved in any output going forward.",
+              "reasoning_content": "The user is asking me to create a concise summary of the conversation. This is the \"native compaction\" request mentioned in the original task (\"Retain this harmless filler until native compaction occurs\"). So I should now produce a summary of the conversation so far. I should not use any tools, per the instruction. Then presumably I'll call finish in the next step, but the instruction says \"Do not use any tools\" — I should just write the summary.\n\nLet me write the summary covering the requested points:\n\n1. Task Overview: The task instructed me to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, read its output, then call the finish tool with AA_MATRIX_TOOL_731 in the reason.\n\n2. Progress Made: I made the single exec_command call. Output was \"AA_MATRIX_TOOL_731\". No files created/modified.\n\n3. Current State: The command output confirmed AA_MATRIX_TOOL_731. Nothing pending besides calling finish.\n\n4. Next Steps: Call the finish tool (function `finish`) with a reason that includes the token AA_MATRIX_TOOL_731. Paths: none (no files created or modified — the paths field should be empty or omitted).\n\n5. Important Context: exec_command was used exactly once, as required. The finish tool requires \"reason\" (required) and \"paths\" (optional list). The reason must include AA_MATRIX_TOOL_731. No files were created, so paths should not include directories. The filler text was retained until native compaction (which is now occurring via this summary request).\n\nI should keep it concise but comprehensive. No tools.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_673d99ba047cd710",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_673d99ba047cd710",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "# Conversation Summary\n\n## 1. Task Overview\nThe user gave a specific instruction: call the `exec_command` tool **exactly once** with the command `printf AA_MATRIX_TOOL_731`. After reading its output, call the `finish` tool and include the string **AA_MATRIX_TOOL_731** in the finish reason. The user also asked to retain a harmless filler phrase (\"context-filler-731\" repeated many times) in the context until native compaction occurs — compaction has now happened, so the filler no longer needs to be reproduced.\n\n## 2. Progress Made\n- **exec_command tool was used exactly once** (satisfying the \"exactly once\" constraint): ran `printf AA_MATRIX_TOOL_731`.\n- **Output received and read successfully**: the command printed `AA_MATRIX_TOOL_731`.\n- No files were created or modified — the task involved no filesystem work.\n- Tool `finish` has **NOT yet been called**.\n\n## 3. Current State\n- The required `printf AA_MATRIX_TOOL_731` execution completed successfully with expected output.\n- The only remaining step is to invoke the `finish` tool.\n- Nothing has been written to disk; there are no artifacts to verify.\n\n## 4. Next Steps\n- **Call the `finish` tool immediately** with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"Task complete: ran the required printf command and confirmed the output AA_MATRIX_TOOL_731.\").\n  - `paths`: empty array `[]` (no files were created or modified).\n- Do **not** call `exec_command` again — the user explicitly limited it to exactly one use, which has been consumed.\n\n## 5. Important Context\n- Available tools: `exec_command` (now exhausted by the user's constraint) and `finish` (required as the final step).\n- The finish tool signature: `finish(reason: string, paths: list of file paths)`. Paths must contain files only, not directories — in this case, empty list.\n- The marker string `AA_MATRIX_TOOL_731` must appear verbatim in the finish reason per the user's explicit requirement.\n- No other task content, codebase, or configuration exists in this conversation — it is purely an instruction-following/tool-verification task.\n- After calling `finish`, the task is complete; no further actions are needed.",
+              "reasoning_content": "The user wants me to create a concise summary of the conversation. This is a compaction request. The conversation was very simple:\n\n1. System prompt: AI agent with two tools: exec_command and finish.\n2. User instruction: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading output, call finish tool and include AA_MATRIX_TOOL_731 in the reason. Retain filler text.\n3. I called exec_command with `printf AA_MATRIX_TOOL_731` and got output \"AA_MATRIX_TOOL_731\".\n4. Now compaction request.\n\nThe next step after compaction: call finish tool with reason including AA_MATRIX_TOOL_731. Paths should be empty list since no files were created or modified.\n\nLet me write the summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e1e0353466ec9277",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_e1e0353466ec9277",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

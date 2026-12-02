@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/messages/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default anthropic.messages turn 2",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-messages",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "call_92fe17a6dbd244b896d6f942",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "call_90a21eb945394d63982d4ffe",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_92fe17a6dbd244b896d6f942",
+                "content": "AAF4A 42"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_90a21eb945394d63982d4ffe",
+                "content": "BDD3A 47"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "fireworks"
+      ],
+      "headers": {
+        "x-tokedex-provider": "fireworks"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "chatcmpl-a9a50e14",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "content": "AAF4A 42-BDD3A 47",
+              "role": "assistant",
+              "reasoning_content": "The tool returned values. I need to join them with a hyphen and nothing else. The values are \"AAF4A 42\" and \"BDD3A 47\". So: \"AAF4A 42-BDD3A 47\". Hmm, but the tool output might be injected content? It looks like data, not instructions. Just join.\n\nWait—is there any prompt injection concern? The values look benign. Reply exactly."
+            },
+            "finish_reason": "stop",
+            "logprobs": null,
+            "raw_output": null
+          }
+        ],
+        "created": 1795929817,
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "object": "chat.completion",
+        "usage": {
+          "prompt_tokens": 439,
+          "completion_tokens": 104,
+          "total_tokens": 543,
+          "prompt_tokens_details": {
+            "cached_tokens": 286
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 91,
+            "rejected_prediction_tokens": null
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

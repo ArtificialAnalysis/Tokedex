@@ -1,0 +1,240 @@
+import {
+  OPAQUE_CONTENT_BLOCK_TYPES,
+  validateAnthropicFallbackBlock,
+  validateAnthropicFallbackUsage,
+  validateRefusalStopDetails,
+} from './response-validation.js';
+
+const EVENT_TYPES = new Set([
+  'message_start',
+  'content_block_start',
+  'content_block_delta',
+  'content_block_stop',
+  'message_delta',
+  'message_stop',
+  'ping',
+  'error',
+]);
+
+const STOP_REASONS = new Set([
+  'end_turn',
+  'max_tokens',
+  'stop_sequence',
+  'tool_use',
+  'pause_turn',
+  'refusal',
+  'model_context_window_exceeded',
+]);
+
+export function validateAnthropicStreamEvent(eventName: string | undefined, raw: unknown): void {
+  const value = record(raw);
+  const payloadType = requiredString(value['type']);
+  if (!EVENT_TYPES.has(payloadType)) throw new TypeError('Anthropic stream event type is unsupported');
+  if (eventName === undefined) throw new TypeError('Anthropic SSE event name is required');
+  if (eventName !== payloadType) {
+    throw new TypeError('Anthropic SSE event name does not match its payload type');
+  }
+
+  switch (payloadType) {
+    case 'message_start': {
+      const message = record(value['message']);
+      nonEmptyString(message['id']);
+      if (message['type'] !== 'message' || message['role'] !== 'assistant') {
+        throw new TypeError('Anthropic message_start has an invalid message identity');
+      }
+      nonEmptyString(message['model']);
+      if (!Array.isArray(message['content']) || message['content'].length !== 0) {
+        throw new TypeError('Anthropic message_start content must be empty');
+      }
+      if (message['stop_reason'] !== null) {
+        throw new TypeError('Anthropic message_start stop reason must be null');
+      }
+      if (message['stop_sequence'] !== null) {
+        throw new TypeError('Anthropic message_start stop sequence must be null');
+      }
+      validateUsage(record(message['usage']), { requireInput: true, requireOutput: true });
+      return;
+    }
+    case 'content_block_start': {
+      requiredIndex(value['index']);
+      const block = record(value['content_block']);
+      const blockType = requiredString(block['type']);
+      if (blockType === 'text') {
+        validateExclusiveBlockPayload(block, ['text', 'citations']);
+        if (requiredString(block['text']) !== '') {
+          throw new TypeError('Anthropic text block start must be empty');
+        }
+        const citations = block['citations'];
+        if (citations !== undefined && citations !== null && (!Array.isArray(citations) || citations.length !== 0)) {
+          throw new TypeError('Anthropic text block start citations must be empty');
+        }
+      }
+      else if (blockType === 'thinking') {
+        validateExclusiveBlockPayload(block, ['thinking', 'signature']);
+        if (requiredString(block['thinking']) !== '') {
+          throw new TypeError('Anthropic thinking block start must be empty');
+        }
+        if (block['signature'] !== undefined && block['signature'] !== '') {
+          throw new TypeError('Anthropic thinking block start signature must be empty');
+        }
+      }
+      else if (blockType === 'redacted_thinking') {
+        validateExclusiveBlockPayload(block, ['data']);
+        nonEmptyString(block['data']);
+      }
+      else if (blockType === 'tool_use') {
+        validateExclusiveBlockPayload(block, ['id', 'name', 'input']);
+        nonEmptyString(block['id']);
+        nonEmptyString(block['name']);
+        const input = record(block['input']);
+        if (Object.keys(input).length !== 0) {
+          throw new TypeError('Anthropic tool_use block start input must be empty');
+        }
+      }
+      else if (blockType === 'fallback') {
+        validateAnthropicFallbackBlock(block);
+      }
+      // Server-owned block families the router carries as opaque provider state.
+      // Their payloads are provider-shaped, so only the discriminator is checked.
+      else if (!OPAQUE_CONTENT_BLOCK_TYPES.has(blockType)) {
+        throw new TypeError('Anthropic stream content block type is unsupported');
+      }
+      return;
+    }
+    case 'content_block_delta': {
+      requiredIndex(value['index']);
+      const delta = record(value['delta']);
+      const deltaType = requiredString(delta['type']);
+      if (deltaType === 'text_delta') {
+        validateExclusiveDeltaPayload(delta, 'text');
+        requiredString(delta['text']);
+      } else if (deltaType === 'thinking_delta') {
+        validateExclusiveDeltaPayload(delta, 'thinking');
+        requiredString(delta['thinking']);
+      } else if (deltaType === 'signature_delta') {
+        validateExclusiveDeltaPayload(delta, 'signature');
+        nonEmptyString(delta['signature']);
+      } else if (deltaType === 'input_json_delta') {
+        validateExclusiveDeltaPayload(delta, 'partial_json');
+        requiredString(delta['partial_json']);
+      } else if (deltaType === 'citations_delta') {
+        validateExclusiveDeltaPayload(delta, 'citation');
+        record(delta['citation']);
+      }
+      else throw new TypeError('Anthropic stream content delta type is unsupported');
+      return;
+    }
+    case 'content_block_stop':
+      requiredIndex(value['index']);
+      return;
+    case 'message_delta': {
+      const delta = record(value['delta']);
+      const stopReason = delta['stop_reason'];
+      if (stopReason !== null && (typeof stopReason !== 'string' || !STOP_REASONS.has(stopReason))) {
+        throw new TypeError('Anthropic stream stop reason is unsupported');
+      }
+      const stopSequence = delta['stop_sequence'];
+      if (stopReason === 'stop_sequence') {
+        if (typeof stopSequence !== 'string' || stopSequence.length === 0) {
+          throw new TypeError('Anthropic stream stop sequence is required');
+        }
+      } else if (stopSequence !== null && stopSequence !== undefined) {
+        throw new TypeError('Anthropic stream stop sequence is inconsistent with stop reason');
+      }
+      validateRefusalStopDetails(delta['stop_details'], stopReason);
+      validateUsage(record(value['usage']), { requireInput: false, requireOutput: true });
+      return;
+    }
+    case 'error': {
+      const error = record(value['error']);
+      requiredString(error['type']);
+      requiredString(error['message']);
+      return;
+    }
+    case 'message_stop':
+    case 'ping':
+      return;
+  }
+}
+
+const DELTA_PAYLOAD_KEYS = ['text', 'thinking', 'signature', 'partial_json', 'citation'] as const;
+const BLOCK_PAYLOAD_KEYS = ['text', 'citations', 'thinking', 'signature', 'data', 'id', 'name', 'input'] as const;
+
+function validateExclusiveBlockPayload(
+  block: Record<string, unknown>,
+  allowed: ReadonlyArray<(typeof BLOCK_PAYLOAD_KEYS)[number]>,
+): void {
+  for (const key of BLOCK_PAYLOAD_KEYS) {
+    if (!allowed.includes(key) && Object.prototype.hasOwnProperty.call(block, key)) {
+      throw new TypeError('Anthropic stream content block mixes incompatible payload fields');
+    }
+  }
+}
+
+function validateExclusiveDeltaPayload(
+  delta: Record<string, unknown>,
+  expected: (typeof DELTA_PAYLOAD_KEYS)[number],
+): void {
+  for (const key of DELTA_PAYLOAD_KEYS) {
+    if (key !== expected && Object.prototype.hasOwnProperty.call(delta, key)) {
+      throw new TypeError('Anthropic stream content delta mixes incompatible payload fields');
+    }
+  }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TypeError('Anthropic stream event value must be an object');
+  }
+  return value as Record<string, unknown>;
+}
+
+function requiredString(value: unknown): string {
+  if (typeof value !== 'string') throw new TypeError('Anthropic stream event field must be a string');
+  return value;
+}
+
+function nonEmptyString(value: unknown): string {
+  const text = requiredString(value);
+  if (text.length === 0) throw new TypeError('Anthropic stream event field must be non-empty');
+  return text;
+}
+
+function requiredIndex(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new TypeError('Anthropic stream content index must be a non-negative integer');
+  }
+  return value;
+}
+
+function validateUsage(
+  value: Record<string, unknown>,
+  requirements: { readonly requireInput: boolean; readonly requireOutput: boolean },
+): void {
+  if (requirements.requireInput) requiredCount(value['input_tokens']);
+  else if ('input_tokens' in value) optionalCount(value['input_tokens']);
+  if (requirements.requireOutput) requiredCount(value['output_tokens']);
+  else if ('output_tokens' in value) optionalCount(value['output_tokens']);
+  if ('cache_read_input_tokens' in value) optionalCount(value['cache_read_input_tokens']);
+  if ('cache_creation_input_tokens' in value) optionalCount(value['cache_creation_input_tokens']);
+  const outputTokens = value['output_tokens'];
+  const details = value['output_tokens_details'];
+  if (details !== undefined && details !== null) {
+    const detailValue = record(details);
+    requiredCount(detailValue['thinking_tokens']);
+    if (typeof outputTokens === 'number' && (detailValue['thinking_tokens'] as number) > outputTokens) {
+      throw new TypeError('Anthropic stream reasoning token count exceeds output tokens');
+    }
+  }
+  validateAnthropicFallbackUsage(value);
+}
+
+function requiredCount(value: unknown): void {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new TypeError('Anthropic stream usage count must be a non-negative integer');
+  }
+}
+
+function optionalCount(value: unknown): void {
+  if (value !== null) requiredCount(value);
+}

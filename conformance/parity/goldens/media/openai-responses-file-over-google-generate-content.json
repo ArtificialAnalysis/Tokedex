@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/openai-responses-file-over-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "input": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_file",
+                  "file_id": "file-fixture"
+                }
+              ]
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "e61a820706ff7c7d853d0e0c62206c159519a398ffddf3d1912fec965a56c704"
+}

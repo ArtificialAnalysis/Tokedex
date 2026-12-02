@@ -1,0 +1,19 @@
+{
+  "provider": "google",
+  "suite": "streaming",
+  "request": {
+    "model": "gemini-2.0-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "basicStreamingSseBody": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello\"}]},\"index\":0}],\"modelVersion\":\"gemini-2.0-flash\"}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"!\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":8,\"candidatesTokenCount\":2,\"totalTokenCount\":10},\"modelVersion\":\"gemini-2.0-flash\"}\n\n",
+  "midStreamErrorSseBody": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"partial\"}]},\"index\":0}],\"modelVersion\":\"gemini-2.0-flash\"}\n\ndata: {\"error\":{\"code\":503,\"status\":\"UNAVAILABLE\",\"message\":\"The service is currently unavailable.\"}}\n",
+  "midStreamErrorExpected": {
+    "subkind": "ServerError",
+    "message": "google stream: upstream sent an error payload"
+  }
+}

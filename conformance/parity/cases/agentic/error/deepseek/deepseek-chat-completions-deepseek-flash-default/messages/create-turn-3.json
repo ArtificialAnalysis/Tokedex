@@ -1,0 +1,195 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/deepseek/deepseek-chat-completions-deepseek-flash-default/messages/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/deepseek-chat-completions--deepseek-flash--default anthropic.messages turn 3",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-messages",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Both errored, told to retry with same key. Retry."
+              },
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                "content": "A23CB 52"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                "content": "B68E5 26"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "deepseek"
+      ],
+      "headers": {
+        "x-tokedex-provider": "deepseek"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "24c1cf42-e4f5-44eb-84db-5ec35d309404",
+        "object": "chat.completion",
+        "created": 1795929816,
+        "model": "deepseek-flash",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "A23CB 52-B68E5 26",
+              "reasoning_content": ""
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 569,
+          "completion_tokens": 12,
+          "total_tokens": 581,
+          "prompt_tokens_details": {
+            "cached_tokens": 384
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 384,
+          "prompt_cache_miss_tokens": 185
+        },
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

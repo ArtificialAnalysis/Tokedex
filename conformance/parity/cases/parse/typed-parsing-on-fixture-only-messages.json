@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "parse/typed-parsing-on-fixture-only-messages",
+  "source": "typed parsing uses the gateway Responses contract in both modes > typed parsing on fixture-only-messages",
+  "authority": "native-parse",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.parse",
+      "body": {
+        "model": "fixture-only-messages",
+        "input": "Report readiness.",
+        "store": false,
+        "max_output_tokens": 64,
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "response",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ready"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

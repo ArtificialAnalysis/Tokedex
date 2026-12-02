@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing-count-tokens/count-tokens-escapes-the-wire-model-as-one-url-segment-and-sends-its-full-name-in-the-body",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > count tokens escapes the wire model as one URL segment and sends its full name in the body",
+  "authority": "differential-routing-count-tokens",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.count_tokens",
+      "body": {
+        "model": "google/gemini-3.5-flash-lite",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Count this."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "totalTokens": 17
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

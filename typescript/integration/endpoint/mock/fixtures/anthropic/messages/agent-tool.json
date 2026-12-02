@@ -1,0 +1,412 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "anthropic",
+  "responses": {
+    "claude-fable-5-1+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_018RVTqDxEzqtU1tpJTd2EDT",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print a fixed marker string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_523a328363b93668",
+        "model": "claude-fable-5-1",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1289
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "status": 200
+    },
+    "claude-haiku-5-5": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Mfjpd4Qf557sZTNRvev3ri",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print the requested marker string"
+            },
+            "name": "bash",
+            "type": "tool_use"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_d34efab903216812",
+        "model": "claude-haiku-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 110
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "status": 200
+    },
+    "claude-haiku-5-5+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012Li8BJ2Pc4XF9tXrQzAzFq",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print test marker string to stdout"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_d34efab903216812",
+        "model": "claude-haiku-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1284
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "status": 200
+    },
+    "claude-opus-5": {
+      "body": {
+        "content": [
+          {
+            "text": "I'll run that command.",
+            "type": "text"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_015t3JSaaR9QbR8hoDPp5a1G",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print a test string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_b6c83ff84bab1085",
+        "model": "claude-opus-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "status": 200
+    },
+    "claude-opus-5-5": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01C51LjTk6HXvWL14hGhviyS",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_0a3d1a0f84fe6b5a",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 637
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "claude-opus-5-5+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01XDANRaseeaKibvB3o4WQhx",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print the test marker string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_0a3d1a0f84fe6b5a",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1314
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    },
+    "claude-sonnet-5": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Ueb8or6KckixuJs1Ma58XS",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_2b054e859922ca9a",
+        "model": "claude-sonnet-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "status": 200
+    },
+    "claude-sonnet-5-5": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01BpnHivs9n3CSxmSSRW5tJU",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print marker string"
+            },
+            "name": "bash",
+            "type": "tool_use"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_2bd0095a6cd5b700",
+        "model": "claude-sonnet-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 110
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "status": 200
+    },
+    "claude-sonnet-5-5+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_0188iccbw92sUBFmEgDSxie3",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print a fixed marker string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_2bd0095a6cd5b700",
+        "model": "claude-sonnet-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1284
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

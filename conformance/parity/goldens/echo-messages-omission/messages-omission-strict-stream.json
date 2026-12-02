@@ -1,0 +1,369 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "echo-messages-omission/messages-omission-strict-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture/echo",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Can you check?"
+            },
+            {
+              "role": "assistant",
+              "content": "Yes.",
+              "reasoning_content": "I checked."
+            },
+            {
+              "role": "user",
+              "content": "Again?"
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-haiku-4-5-20251001--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.chat.reasoning_echo_omitted\",\"path\":\"$.messages\",\"feature\":\"unsigned assistant reasoning echo\",\"action\":\"omit\",\"source\":\"chat.unsigned-reasoning-echo\",\"reason\":\"The Chat history carries plain reasoning text without the state needed to replay it on this target; the assistant answer is retained and its unsigned reasoning echo is omitted.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-haiku-4-5-20251001",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "reasoning_content": "Visible thought."
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 0,
+                "total_tokens": 3
+              }
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture/echo",
+              "choices": [],
+              "x-tokedex-fidelity-v1": {
+                "policy": "strict",
+                "providerProfileId": "anthropic:messages",
+                "fidelity": "lossy_transform",
+                "degradations": [
+                  {
+                    "code": "provider.degradation.chat.reasoning_echo_omitted",
+                    "path": "$.messages",
+                    "feature": "unsigned assistant reasoning echo",
+                    "action": "omit",
+                    "source": "chat.unsigned-reasoning-echo",
+                    "reason": "The Chat history carries plain reasoning text without the state needed to replay it on this target; the assistant answer is retained and its unsigned reasoning echo is omitted."
+                  },
+                  {
+                    "code": "provider.degradation.anthropic.thinking_signature_omitted",
+                    "path": "$.reasoning",
+                    "feature": "Anthropic thinking signature",
+                    "action": "omit",
+                    "source": "anthropic.thinking",
+                    "reason": "Chat has no carrier for the signature on Anthropic thinking; visible thinking and summaries are preserved without signed replay state."
+                  }
+                ],
+                "issues": [
+                  {
+                    "code": "provider.max_output_tokens.provider_default",
+                    "path": "$.maxOutputTokens",
+                    "feature": "maximum output tokens",
+                    "fidelity": "native",
+                    "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                    "providerProfileId": "anthropic:messages"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-haiku-4-5-20251001",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Can you check?",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Yes."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Again?"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64000,
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "reasoning_content": "Visible thought."
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 3,
+          "total_tokens": 3
+        }
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture/echo",
+        "object": "chat.completion.chunk",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [
+            {
+              "action": "omit",
+              "code": "provider.degradation.chat.reasoning_echo_omitted",
+              "feature": "unsigned assistant reasoning echo",
+              "path": "$.messages",
+              "reason": "The Chat history carries plain reasoning text without the state needed to replay it on this target; the assistant answer is retained and its unsigned reasoning echo is omitted.",
+              "source": "chat.unsigned-reasoning-echo"
+            },
+            {
+              "action": "omit",
+              "code": "provider.degradation.anthropic.thinking_signature_omitted",
+              "feature": "Anthropic thinking signature",
+              "path": "$.reasoning",
+              "reason": "Chat has no carrier for the signature on Anthropic thinking; visible thinking and summaries are preserved without signed replay state.",
+              "source": "anthropic.thinking"
+            }
+          ],
+          "fidelity": "lossy_transform",
+          "issues": [
+            {
+              "code": "provider.max_output_tokens.provider_default",
+              "feature": "maximum output tokens",
+              "fidelity": "native",
+              "path": "$.maxOutputTokens",
+              "providerProfileId": "anthropic:messages",
+              "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+            }
+          ],
+          "policy": "strict",
+          "providerProfileId": "anthropic:messages"
+        }
+      }
+    ]
+  },
+  "caseDigest": "d303d0d0011b1ba5cc9759f8efd8b15d89b60b8a1734722aba66275d749d7988"
+}

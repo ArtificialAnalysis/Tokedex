@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/google/google-generate-content-gemini-3-8-flash-default/chat-completions/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "tokedex_public_tool_f9da445c-1802-4037-8add-094c1e7db631_0",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                },
+                {
+                  "id": "tokedex_public_tool_f9da445c-1802-4037-8add-094c1e7db631_1",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "tokedex_public_tool_f9da445c-1802-4037-8add-094c1e7db631_0",
+              "content": "A1EBC 47"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "tokedex_public_tool_f9da445c-1802-4037-8add-094c1e7db631_1",
+              "content": "B371B 61"
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "previous_response_not_found",
+            "message": "previous_response_id is missing, expired, or outside this continuation authority",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "previous_response_not_found",
+      "message": "previous_response_id is missing, expired, or outside this continuation authority",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "c3fc030691b5a799165cc0e48fd84bd7d7e35d65be59f8dd0f9c096d66763a0f"
+}

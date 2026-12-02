@@ -1,0 +1,240 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "zai",
+  "responses": {
+    "glm-4.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Target identifier to find: \"AA_MATRIX_ONE_SHOT_419\".\n    *   Context message: \"AA_MATRIX_ONE_SHOT_419\" (The prompt itself says \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\").\n    *   Constraints: Answer in one short sentence. Do not call tools.\n\n2.  **Analyze the Input:**\n    *   The message provided in the prompt is exactly the string \"AA_MATRIX_ONE_SHOT_419\".\n\n3.  **Formulate the Answer:**\n    *   The identifier appearing in the message is \"AA_MATRIX_ONE_SHOT_419\".\n    *   Make it one short sentence: The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.\n\n4.  **Refine to strictly meet constraints:**\n    *   \"The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\" (12 words, one sentence, no tools).\n\n5.  **Final check:** Does it answer the prompt directly and accurately? Yes. Does it violate constraints? No.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_10d5cfdab2950f6b",
+        "model": "glm-4.6",
+        "object": "chat.completion",
+        "request_id": "req_mock_10d5cfdab2950f6b",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-4.7": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Target identifier in the message: \"AA_MATRIX_ONE_SHOT_419\"\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n    *   Constraint 3: Identify which identifier appears in the message.\n\n2.  **Analyze the Message:**\n    *   Message: \"AA_MATRIX_ONE_SHOT_419\"\n\n3.  **Identify the Identifier:**\n    *   The identifier present is \"AA_MATRIX_ONE_SHOT_419\".\n\n4.  **Formulate the Output:**\n    *   \"The identifier in this message is AA_MATRIX_ONE_SHOT_419.\"\n    *   Check constraints: One short sentence? Yes. No tools called? Yes. Correct identifier? Yes.\n\n5.  **Finalize Output:**\n    The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_61cf6394c7e0ef6a",
+        "model": "glm-4.7",
+        "object": "chat.completion",
+        "request_id": "req_mock_61cf6394c7e0ef6a",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Target: Identify the identifier in the given message \"AA_MATRIX_ONE_SHOT_419\".\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n\n2.  **Analyze the Message:**\n    *   Message: \"AA_MATRIX_ONE_SHOT_419\"\n    *   Identifiers usually look like specific tags, codes, or system variables. \"AA_MATRIX_ONE_SHOT_419\" itself appears to be the identifier, or it contains it. Given the phrasing \"Which identifier appears in this message:\", the identifier is the text provided.\n\n3.  **Formulate the Answer:**\n    *   Draft 1: The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.\n    *   Draft 2: The identifier is AA_MATRIX_ONE_SHOT_419. (Shorter, meets constraints).\n\n4.  **Final Review against Constraints:**\n    *   Does it answer the question? Yes.\n    *   Is it one short sentence? Yes.\n    *   Are no tools called? Yes.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2a4dc903ae4d55a4",
+        "model": "glm-5",
+        "object": "chat.completion",
+        "request_id": "req_mock_2a4dc903ae4d55a4",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.1": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Input message: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n\n2.  **Identify the target identifier:**\n    *   The text contains the string \"AA_MATRIX_ONE_SHOT_419\".\n    *   The user asks \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n    *   The identifier is \"AA_MATRIX_ONE_SHOT_419\".\n\n3.  **Draft the response:**\n    *   \"The identifier is AA_MATRIX_ONE_SHOT_419.\"\n\n4.  **Check constraints:**\n    *   One short sentence? Yes.\n    *   No tools called? Yes.\n    *   Accurate? Yes.\n\n5.  **Final Output Generation:**\n    *   \"The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.\" or simpler \"The identifier is AA_MATRIX_ONE_SHOT_419.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5b13fe1e1fd81ebe",
+        "model": "glm-5.1",
+        "object": "chat.completion",
+        "request_id": "req_mock_5b13fe1e1fd81ebe",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier in the message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Message provided: \"AA_MATRIX_ONE_SHOT_419\"\n    *   Task: Identify which identifier appears in this message.\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n\n2.  **Analyze the Message:**\n    *   The entire message is \"AA_MATRIX_ONE_SHOT_419\".\n    *   Is there a specific \"identifier\" in this string? The string itself is an identifier, or a specific token within it might be considered an identifier (like \"419\", \"AA_MATRIX\", etc.).\n    *   Wait, the prompt asks \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n    *   The most straightforward answer is that the identifier appearing in the message is \"AA_MATRIX_ONE_SHOT_419\".\n\n3.  **Formulate the Answer:**\n    *   \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\"\n    *   Make it one short sentence.\n\n4.  **Refine the Answer:**\n    *   \"The identifier in the message is AA_MATRIX_ONE_SHOT_419.\" (10 words) - meets all constraints perfectly.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4b28b05eb08f82dc",
+        "model": "glm-5.2",
+        "object": "chat.completion",
+        "request_id": "req_mock_4b28b05eb08f82dc",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier that appears in this message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "The user is asking about the identifier \"AA_MATRIX_ONE_SHOT_419\" that appears in their message. They want me to answer in one short sentence without calling tools.\n\nThe identifier that appears in the message is \"AA_MATRIX_ONE_SHOT_419\" itself. The user has literally written out the identifier in their question. So the answer is simply that the identifier is AA_MATRIX_ONE_SHOT_419.\n\nThis seems like a simple question - they're asking which identifier appears in the message, and the message contains \"AA_MATRIX_ONE_SHOT_419\". So the answer is that identifier.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a10dc1bbedaae32b",
+        "model": "glm-5.3",
+        "object": "chat.completion",
+        "request_id": "req_mock_a10dc1bbedaae32b",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier **AA_MATRIX_ONE_SHOT_419** appears in the message — an uppercase snake_case code ending with the number 419.",
+              "reasoning_content": "The user is asking me to identify an identifier in the message \"AA_MATRIX_ONE_SHOT_419\". They want a short one-sentence answer and told me not to call tools.\n\nLooking at the string \"AA_MATRIX_ONE_SHOT_419\", the identifier that appears is literally \"AA_MATRIX_ONE_SHOT_419\" itself. Or perhaps they're asking what identifier is contained within it. The whole string is the identifier — it looks like an uppercase snake_case identifier with a numeric suffix 419.\n\nThe answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in the message (an uppercase snake_case code ending in 419).",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b25b68701c8c24f1",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "request_id": "req_mock_b25b68701c8c24f1",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

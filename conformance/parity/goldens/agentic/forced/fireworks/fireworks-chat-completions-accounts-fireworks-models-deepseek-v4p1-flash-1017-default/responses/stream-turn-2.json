@@ -1,0 +1,996 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "fireworks"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "message",
+              "id": "msg_7534bfd3da67444da71a95c71db98fd9",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": " ",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "call_9e85803daa964184ae615ad47000b5d8",
+              "status": "completed",
+              "call_id": "call_b15864dc0d8343b58882703f",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_918a8b78740044aa8f7b2d4184d23a78",
+              "status": "completed",
+              "call_id": "call_57138c9cd9c14f5bbb841d2d",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_b15864dc0d8343b58882703f",
+              "output": "AE7B6 48"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_57138c9cd9c14f5bbb841d2d",
+              "output": "B4AFC 55"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "fireworks:openai-chat",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929821,
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 3,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "The"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 4,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " values"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 5,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " are \"AE7"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 6,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "B6 48"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 7,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "\" and \"B"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 8,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "4AFC "
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 9,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "55\". Join with"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 10,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " hyphen: \""
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 11,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "AE7B6"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 12,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " 48-B4"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 13,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "AFC 55"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 14,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "\".\n\nReply"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 15,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " with just"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 16,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " that"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 17,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "."
+            }
+          },
+          {
+            "event": "response.reasoning_text.done",
+            "data": {
+              "type": "response.reasoning_text.done",
+              "sequence_number": 18,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that."
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 19,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that."
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 20,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that."
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 21,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 22,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 23,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "AE7",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 24,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "B6 48",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 25,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "-B4AFC",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 26,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": " 55",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.done",
+            "data": {
+              "type": "response.output_text.done",
+              "sequence_number": 27,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "text": "AE7B6 48-B4AFC 55",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 28,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "AE7B6 48-B4AFC 55",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 29,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "AE7B6 48-B4AFC 55",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 30,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929821,
+                "completed_at": 1767225600,
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_tokedex_00000000000000000000000000000001",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "reasoning_text",
+                        "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that."
+                      }
+                    ],
+                    "summary": []
+                  },
+                  {
+                    "type": "message",
+                    "id": "$identity-2",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "AE7B6 48-B4AFC 55",
+                        "annotations": []
+                      }
+                    ]
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 440,
+                  "output_tokens": 57,
+                  "total_tokens": 497,
+                  "input_tokens_details": {
+                    "cached_tokens": 310,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 43
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": " ",
+            "tool_calls": [
+              {
+                "id": "call_b15864dc0d8343b58882703f",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_57138c9cd9c14f5bbb841d2d",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b15864dc0d8343b58882703f",
+            "content": "AE7B6 48"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_57138c9cd9c14f5bbb841d2d",
+            "content": "B4AFC 55"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1795929821,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "fireworks:openai-chat"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "in_progress",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "The",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " values",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " are \"AE7",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 5,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "B6 48",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "\" and \"B",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 7,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "4AFC ",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 8,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "55\". Join with",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " hyphen: \"",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 10,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "AE7B6",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 11,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " 48-B4",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 12,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "AFC 55",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 13,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "\".\n\nReply",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 14,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " with just",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 15,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " that",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 16,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ".",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 17,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 18,
+        "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that.",
+        "type": "response.reasoning_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that.",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 19,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 20,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 21,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 22,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "AE7",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 23,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "B6 48",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 24,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "-B4AFC",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 25,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " 55",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 26,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 27,
+        "text": "AE7B6 48-B4AFC 55",
+        "type": "response.output_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "AE7B6 48-B4AFC 55",
+          "type": "output_text"
+        },
+        "sequence_number": 28,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "AE7B6 48-B4AFC 55",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 29,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1795929821,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "text": "The values are \"AE7B6 48\" and \"B4AFC 55\". Join with hyphen: \"AE7B6 48-B4AFC 55\".\n\nReply with just that.",
+                  "type": "reasoning_text"
+                }
+              ],
+              "id": "router-reasoning:$identity-1",
+              "status": "completed",
+              "summary": [],
+              "type": "reasoning"
+            },
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "AE7B6 48-B4AFC 55",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 440,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 310
+            },
+            "output_tokens": 57,
+            "output_tokens_details": {
+              "reasoning_tokens": 43
+            },
+            "total_tokens": 497
+          }
+        },
+        "sequence_number": 30,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "d91296d541ca0e64da9446a47a1be86723a728fb9390e2f3c7dcea9727bb1752"
+}

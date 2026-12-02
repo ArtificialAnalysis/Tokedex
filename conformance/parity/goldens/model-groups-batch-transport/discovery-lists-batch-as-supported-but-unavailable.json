@@ -1,0 +1,1600 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups-batch-transport/discovery-lists-batch-as-supported-but-unavailable",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "anthropic/claude-fable-5.1",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "anthropic/claude-fable-5.2",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "anthropic/claude-haiku-5.5",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "deepseek/deepseek-v4-flash-0731",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/ordered",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/pinnable",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/fixture-walk-first",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/fixture-walk-nested",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/fallback-root",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/fixture-walk-sibling",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "openai/gpt-chat-latest",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "x-ai/grok-4.20",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "xai"
+              ]
+            },
+            {
+              "id": "fixture/authored-file",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai",
+                "xai"
+              ]
+            },
+            {
+              "id": "fixture/batch",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture/confined-fallback",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                },
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 262144,
+              "max_input_tokens": 262144,
+              "provider_ids": [
+                "anthropic",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/cost-per-task",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture/cost-per-task-strict",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture/intersection",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 262144,
+              "max_input_tokens": 262144,
+              "provider_ids": [
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/order-router",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                },
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 262144,
+              "max_input_tokens": 262144,
+              "provider_ids": [
+                "anthropic",
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/overflow",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture/permitted-retry",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 262144,
+              "max_input_tokens": 262144,
+              "provider_ids": [
+                "baseten",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/pin-narrowed",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                },
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 262144,
+              "max_input_tokens": 262144,
+              "provider_ids": [
+                "anthropic",
+                "baseten",
+                "coreweave",
+                "deepinfra",
+                "novita"
+              ]
+            },
+            {
+              "id": "fixture/price-boundary",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture/time-per-task",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture/time-per-task-strict",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            }
+          ],
+          "models": [
+            {
+              "slug": "anthropic/claude-fable-5.1",
+              "display_name": "anthropic/claude-fable-5.1",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "anthropic/claude-fable-5.2",
+              "display_name": "anthropic/claude-fable-5.2",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "anthropic/claude-haiku-5.5",
+              "display_name": "anthropic/claude-haiku-5.5",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "deepseek/deepseek-v4-flash-0731",
+              "display_name": "deepseek/deepseek-v4-flash-0731",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture/ordered",
+              "display_name": "fixture/ordered",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture/pinnable",
+              "display_name": "fixture/pinnable",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture/fixture-walk-first",
+              "display_name": "fixture/fixture-walk-first",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture/fixture-walk-nested",
+              "display_name": "fixture/fixture-walk-nested",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture/fallback-root",
+              "display_name": "fixture/fallback-root",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture/fixture-walk-sibling",
+              "display_name": "fixture/fixture-walk-sibling",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "openai/gpt-chat-latest",
+              "display_name": "openai/gpt-chat-latest",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "x-ai/grok-4.20",
+              "display_name": "x-ai/grok-4.20",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/authored-file",
+              "display_name": "fixture/authored-file",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture/batch",
+              "display_name": "fixture/batch",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/confined-fallback",
+              "display_name": "fixture/confined-fallback",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                },
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 262144,
+              "max_context_window": 262144,
+              "auto_compact_token_limit": 144179
+            },
+            {
+              "slug": "fixture/cost-per-task",
+              "display_name": "fixture/cost-per-task",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/cost-per-task-strict",
+              "display_name": "fixture/cost-per-task-strict",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/intersection",
+              "display_name": "fixture/intersection",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 262144,
+              "max_context_window": 262144,
+              "auto_compact_token_limit": 144179
+            },
+            {
+              "slug": "fixture/order-router",
+              "display_name": "fixture/order-router",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                },
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 262144,
+              "max_context_window": 262144,
+              "auto_compact_token_limit": 144179
+            },
+            {
+              "slug": "fixture/overflow",
+              "display_name": "fixture/overflow",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/permitted-retry",
+              "display_name": "fixture/permitted-retry",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 262144,
+              "max_context_window": 262144,
+              "auto_compact_token_limit": 144179
+            },
+            {
+              "slug": "fixture/pin-narrowed",
+              "display_name": "fixture/pin-narrowed",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                },
+                {
+                  "operation": "chat.completions",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 262144,
+              "max_context_window": 262144,
+              "auto_compact_token_limit": 144179
+            },
+            {
+              "slug": "fixture/price-boundary",
+              "display_name": "fixture/price-boundary",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/time-per-task",
+              "display_name": "fixture/time-per-task",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture/time-per-task-strict",
+              "display_name": "fixture/time-per-task-strict",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "anthropic/claude-fable-5.1",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "anthropic/claude-fable-5.2",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "messages",
+            "status": "supported",
+            "unavailableReason": "batch-configuration-unavailable"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "anthropic/claude-haiku-5.5",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "deepseek/deepseek-v4-flash-0731",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture/ordered",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture/pinnable",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture/fixture-walk-first",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture/fixture-walk-nested",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture/fallback-root",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture/fixture-walk-sibling",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 400000,
+        "created": 0,
+        "id": "openai/gpt-chat-latest",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "x-ai/grok-4.20",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unverified",
+            "unavailableReason": "unverified"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "xai"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture/authored-file",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unverified",
+            "unavailableReason": "unverified"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai",
+          "xai"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/batch",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "messages",
+            "status": "supported",
+            "unavailableReason": "batch-configuration-unavailable"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 262144,
+        "created": 0,
+        "id": "fixture/confined-fallback",
+        "max_input_tokens": 262144,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          },
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unverified",
+            "unavailableReason": "unverified"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/cost-per-task",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/cost-per-task-strict",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "messages",
+            "status": "supported",
+            "unavailableReason": "batch-configuration-unavailable"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 262144,
+        "created": 0,
+        "id": "fixture/intersection",
+        "max_input_tokens": 262144,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unverified",
+            "unavailableReason": "unverified"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 262144,
+        "created": 0,
+        "id": "fixture/order-router",
+        "max_input_tokens": 262144,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          },
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic",
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/overflow",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 262144,
+        "created": 0,
+        "id": "fixture/permitted-retry",
+        "max_input_tokens": 262144,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unverified",
+            "unavailableReason": "unverified"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "baseten",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 262144,
+        "created": 0,
+        "id": "fixture/pin-narrowed",
+        "max_input_tokens": 262144,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          },
+          {
+            "available": true,
+            "operation": "chat.completions",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic",
+          "baseten",
+          "coreweave",
+          "deepinfra",
+          "novita"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/price-boundary",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/time-per-task",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture/time-per-task-strict",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "messages",
+            "status": "supported",
+            "unavailableReason": "batch-configuration-unavailable"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      }
+    ]
+  },
+  "caseDigest": "e4bf18b2bb1b1cf67aee67ccb88982fe3c6f15e35f15c64838c6d7ca34260bff"
+}

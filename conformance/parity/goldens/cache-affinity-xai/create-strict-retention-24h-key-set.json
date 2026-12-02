@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cache-affinity-xai/create-strict-retention-24h-key-set",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "x-ai/grok-4.20",
+          "input": "Hello",
+          "prompt_cache_key": "会話 fixture",
+          "prompt_cache_retention": "24h"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.promptCache",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.promptCache",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "d4220006f940dedf8edc99d50a7b14b3ee579cfb33bee8f5095a0557e7b33d8c"
+}

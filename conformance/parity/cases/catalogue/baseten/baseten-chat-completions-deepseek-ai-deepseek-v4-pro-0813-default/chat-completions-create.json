@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/baseten/baseten-chat-completions-deepseek-ai-deepseek-v4-pro-0813-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > baseten-chat-completions--deepseek-ai/DeepSeek-V4-Pro-0813--default chat.completions.create",
+  "authority": "catalogue-baseten",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-aed1b104840086bdde69a196639c5539",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "deepseek-ai/DeepSeek-V4-Pro-0813"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

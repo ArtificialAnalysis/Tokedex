@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-errors/a-missing-job-keeps-its-status-after-the-error-stream-breaks",
+  "source": "Batch clients preserve definite provider errors and expose gateway file metadata > a missing job keeps its status after the error stream breaks",
+  "authority": "differential-batches-errors",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+        "operation": "responses",
+        "items": [
+          {
+            "customId": "row",
+            "body": {
+              "input": "Ready?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "operation": "batches.retrieve",
+      "body": {
+        "id": "$batch"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-input"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-job",
+        "output_file_id": "fixture-output"
+      }
+    },
+    {
+      "status": 404,
+      "text": "{\"error\":",
+      "disconnectAtByte": 2
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 3,
+    "status": 404
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

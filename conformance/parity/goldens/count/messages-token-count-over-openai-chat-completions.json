@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "count/messages-token-count-over-openai-chat-completions",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Count fixture text."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-token-count": "estimated"
+        },
+        "body": {
+          "input_tokens": 12
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": true,
+      "input_tokens": 12
+    }
+  },
+  "caseDigest": "417cc9415b1da06c5c24e462491288d85919155420cf435387c6c3788ef0b4d5"
+}

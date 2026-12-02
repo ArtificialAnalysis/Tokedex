@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "unlisted-provider-effort/chat-to-responses-with-effort-stream",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/responses",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "stream": true,
+        "store": false,
+        "reasoning": {
+          "effort": "low"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-provider-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "fixture reply"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-provider-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-provider-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-provider-responses",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "7479cde1fb1853ed3720c948a90b0763ad34ad82526c10f0452b66064e1f5dcb"
+}

@@ -1,0 +1,353 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/togetherai/togetherai-chat-completions-deepseek-ai-deepseek-v4-1-flash-default/responses/create-turn-3",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "togetherai"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_da1bc0cfda6247e6a00b5981ed1994bf",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Let me call both."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "function_call",
+              "id": "call_109f2671ae6e413f8125e981e1d945c9",
+              "status": "completed",
+              "call_id": "call_01a225c291967ce28c568c6c",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_9496ecb470db4a0a9e76e8d6f2d5c09f",
+              "status": "completed",
+              "call_id": "call_01a225c291967ce28c568c74",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_01a225c291967ce28c568c6c",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_01a225c291967ce28c568c74",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_707d291fb38b4f4baee278b2f2f10956",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Both errored, retry with same keys."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "function_call",
+              "id": "call_31a5cbcf6cc445109519e4e2b25a6a24",
+              "status": "completed",
+              "call_id": "call_01a225c297c77f30b59445b2",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_26b12e6174154bc5b30878ca1662cc53",
+              "status": "completed",
+              "call_id": "call_01a225c297c77f30b59445ca",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_01a225c297c77f30b59445b2",
+              "output": "AA67A 33"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_01a225c297c77f30b59445ca",
+              "output": "B6138 45"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1795929840,
+          "model": "deepseek/deepseek-v4.1-flash",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Values: \"AA67A 33\" and \"B6138 45\". Joined by hyphen.\n\nThe tool outputs have keys? Usually lookup returns value only. So values are \"AA67A 33\" and \"B6138 45\". Join with hyphen: \"AA67A 33-B6138 45\". Hmm, but maybe the returned string includes key. I'll just use the values as shown.\n\nOutput nothing else."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "AA67A 33-B6138 45",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 574,
+            "output_tokens": 103,
+            "total_tokens": 677,
+            "input_tokens_details": {
+              "cached_tokens": 512,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 91
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "togetherai:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.together.ai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": "Let me call both.",
+            "tool_calls": [
+              {
+                "id": "call_01a225c291967ce28c568c6c",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_01a225c291967ce28c568c74",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c291967ce28c568c6c",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c291967ce28c568c74",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": "Both errored, retry with same keys.",
+            "tool_calls": [
+              {
+                "id": "call_01a225c297c77f30b59445b2",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_01a225c297c77f30b59445ca",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c297c77f30b59445b2",
+            "content": "AA67A 33"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c297c77f30b59445ca",
+            "content": "B6138 45"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1795929840,
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "Values: \"AA67A 33\" and \"B6138 45\". Joined by hyphen.\n\nThe tool outputs have keys? Usually lookup returns value only. So values are \"AA67A 33\" and \"B6138 45\". Join with hyphen: \"AA67A 33-B6138 45\". Hmm, but maybe the returned string includes key. I'll just use the values as shown.\n\nOutput nothing else.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "AA67A 33-B6138 45",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 574,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 512
+        },
+        "output_tokens": 103,
+        "output_tokens_details": {
+          "reasoning_tokens": 91
+        },
+        "total_tokens": 677
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "togetherai:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "95f8a44f518096f2ef1169acc5cbabf9894c1f28f3ae5906c28fd5a9e683c997"
+}

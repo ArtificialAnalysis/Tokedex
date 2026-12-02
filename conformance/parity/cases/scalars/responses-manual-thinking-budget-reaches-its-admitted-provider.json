@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "scalars/responses-manual-thinking-budget-reaches-its-admitted-provider",
+  "source": "native scalar controls match gateway admission and upstream values > Responses manual thinking budget reaches its admitted provider",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-google",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 4096,
+        "reasoning": {
+          "mode": "manual",
+          "budget_tokens": 2048
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemini-3.1-pro-preview",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

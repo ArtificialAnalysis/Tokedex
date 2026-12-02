@@ -1,0 +1,240 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "zai",
+  "responses": {
+    "glm-4.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Goal: Identify the project codename mentioned earlier by the user.\n    *   Constraint: Answer in exactly *one short sentence*.\n    *   Context from previous turn: The user provided the codename \"violet-731\".\n\n2.  **Retrieve Information:**\n    *   Codename: violet-731.\n\n3.  **Draft the Response:**\n    *   *Draft 1:* The project codename you mentioned earlier is violet-731. (11 words)\n    *   *Draft 2:* You mentioned the project codename violet-731. (7 words)\n\n4.  **Evaluate against constraints:**\n    *   Draft 1 and Draft 2 are both one short sentence. Draft 2 is very concise. Let's go with Draft 2 for maximum brevity, or Draft 1 for clarity. \"The project codename you mentioned earlier is violet-731.\" is perfect.\n\n5.  **Final Polish:** The project codename you mentioned is violet-731.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b1a651050a233c88",
+        "model": "glm-4.6",
+        "object": "chat.completion",
+        "request_id": "req_mock_b1a651050a233c88",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-4.7": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "1.  **Analyze the Request:** The user is asking for the project codename mentioned in the previous turn. The constraint is to answer in one short sentence.\n2.  **Retrieve Context:** In the previous turn, the user explicitly stated: \"Some context for later in this conversation: the project codename is violet-731.\"\n3.  **Formulate the Answer:** The codename is \"violet-731\".\n4.  **Apply Constraints:** Make it one short sentence. Example: \"The project codename you mentioned is violet-731.\"\n5.  **Final Polish:** Ensure accuracy and brevity.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_33b9be919c6b194d",
+        "model": "glm-4.7",
+        "object": "chat.completion",
+        "request_id": "req_mock_33b9be919c6b194d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Target: Extract the project codename mentioned earlier in the conversation.\n    *   Constraint: Answer in one short sentence.\n\n2.  **Retrieve Context:**\n    *   Review previous turns in the conversation.\n    *   Turn 1: User says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n    *   Turn 2: AI acknowledges.\n\n3.  **Formulate the Answer:**\n    *   The codename is \"violet-731\".\n    *   Construct a single, short sentence containing this information.\n    *   Draft 1: The project codename you mentioned earlier is violet-731. (Perfect, 9 words, one sentence).\n\n4.  **Final Verification:**\n    *   Does it answer the prompt? Yes.\n    *   Is it one short sentence? Yes.\n    *   Is it accurate? Yes.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_07a88dc0fa9f8935",
+        "model": "glm-5",
+        "object": "chat.completion",
+        "request_id": "req_mock_07a88dc0fa9f8935",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.1": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "1.  **Analyze the Request:** The user is asking for the project codename mentioned earlier in the conversation and wants the answer in exactly one short sentence.\n2.  **Retrieve Context:** In the first turn, the user provided the context: \"Some context for later in this conversation: the project codename is violet-731.\"\n3.  **Formulate the Response:**\n    *   Core information: The codename is violet-731.\n    *   Constraint: One short sentence.\n4.  **Drafting options:**\n    *   Option 1: The project codename you mentioned earlier is violet-731. (Good, accurate)\n    *   Option 2: You mentioned the project codename violet-731. (Shorter)\n    *   Option 3: The project codename you mentioned earlier is \"violet-731\". (Adding quotes for clarity)\n5.  **Selecting the best option:** Option 3 (or 1) is perfect. Let's go with: \"The project codename you mentioned earlier is violet-731.\"\n6.  **Final check against constraints:** One sentence? Yes. Short? Yes. Accurate? Yes.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_544083770eb8f02d",
+        "model": "glm-5.1",
+        "object": "chat.completion",
+        "request_id": "req_mock_544083770eb8f02d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Input: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n    *   Context: Previous turn established the codename as \"violet-731\".\n    *   Constraint: Answer in exactly one short sentence.\n\n2.  **Formulate the Response:**\n    *   Identify the codename: violet-731.\n    *   Construct a short sentence: \"The project codename you mentioned earlier is violet-731.\"\n\n3.  **Review against constraints:**\n    *   Does it answer the question? Yes.\n    *   Is it one short sentence? Yes.\n\n4.  **Final Output Generation:** \"The project codename you mentioned earlier is violet-731.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a88e9a1c17f97237",
+        "model": "glm-5.2",
+        "object": "chat.completion",
+        "request_id": "req_mock_a88e9a1c17f97237",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "Simple recall question. The codename mentioned was violet-731. One short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_742cf6b5b760ea96",
+        "model": "glm-5.3",
+        "object": "chat.completion",
+        "request_id": "req_mock_742cf6b5b760ea96",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned at the start of the conversation. This is a simple memory check. The codename was violet-731. I should answer in one short sentence as requested.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4f58fac31311fa34",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "request_id": "req_mock_4f58fac31311fa34",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

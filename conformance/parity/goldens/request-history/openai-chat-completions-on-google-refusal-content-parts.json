@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/openai-chat-completions-on-google-refusal-content-parts",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "refusal",
+                  "refusal": "No"
+                },
+                {
+                  "type": "refusal",
+                  "refusal": "pe"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Again"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0]",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0]",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "fb9ba77f6c1c79fe58c14801f1c0b7058b1dda74f29863bf871f5f440df3cf83"
+}

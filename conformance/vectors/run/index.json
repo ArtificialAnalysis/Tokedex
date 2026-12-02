@@ -1,0 +1,8 @@
+{
+  "suite": "run",
+  "files": [
+    "behavior.json",
+    "terminal-output.json",
+    "stream-events.json"
+  ]
+}

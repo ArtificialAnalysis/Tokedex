@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gateway-only/batch-cancel-by-get-is-not-served",
+  "source": "every gateway route that no SDK method reaches answers curl as pinned > Batch cancel by GET is not served",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "gateway.batches.cancel-get",
+      "body": {
+        "id": "fixture-batch"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 404
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": []
+}

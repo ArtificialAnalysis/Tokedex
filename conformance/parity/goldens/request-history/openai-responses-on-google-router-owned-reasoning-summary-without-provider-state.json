@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/openai-responses-on-google-router-owned-reasoning-summary-without-provider-state",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_0123456789abcdef0123456789abcdef",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "detail"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Again"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[1].summary",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[1].summary",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "ae2e8905beb457f8ced19299f3e96340eed0545ec384d5f27cc2a98c390f4e77"
+}

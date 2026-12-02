@@ -1,0 +1,583 @@
+{
+  "note": "The deployments one call tries in one DeploymentGroup. members are the Group's serving members in base order. Refuse an order, then a pin, naming an id outside known (unknown-provider: 400 invalid_request with param); stable-sort the members by their provider's position in order, unnamed providers after in base order; keep only the pin's providers (provider-not-served: 422 when none is left); a continuation bound to a deployment tries that deployment alone, whatever the order.",
+  "cases": [
+    {
+      "name": "no caller order keeps the base order",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": null,
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "alpha-1",
+          "beta-1",
+          "gamma-1"
+        ]
+      }
+    },
+    {
+      "name": "a full caller order replaces the base order",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "gamma",
+        "alpha",
+        "beta"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "gamma-1",
+          "alpha-1",
+          "beta-1"
+        ]
+      }
+    },
+    {
+      "name": "named providers come first and the rest keep the base order",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        },
+        {
+          "deploymentId": "delta-1",
+          "providerId": "delta"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "delta",
+        "beta"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "delta-1",
+          "beta-1",
+          "alpha-1",
+          "gamma-1"
+        ]
+      }
+    },
+    {
+      "name": "a provider's deployments keep their base order at its rank",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "alpha-2",
+          "providerId": "alpha"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "alpha"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "alpha-1",
+          "alpha-2",
+          "beta-1"
+        ]
+      }
+    },
+    {
+      "name": "naming a later provider moves it ahead of every deployment of an earlier one",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "alpha-2",
+          "providerId": "alpha"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "beta"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "beta-1",
+          "alpha-1",
+          "alpha-2"
+        ]
+      }
+    },
+    {
+      "name": "a provider here that does not serve the Group is ignored",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "epsilon",
+        "gamma"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "gamma-1",
+          "alpha-1",
+          "beta-1"
+        ]
+      }
+    },
+    {
+      "name": "an order naming only providers that do not serve keeps the base order",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "epsilon"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "alpha-1",
+          "beta-1",
+          "gamma-1"
+        ]
+      }
+    },
+    {
+      "name": "an order naming an id that is no provider here is refused",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "gamma",
+        "zeta"
+      ],
+      "pin": null,
+      "continuation": null,
+      "expected": {
+        "refused": "unknown-provider",
+        "param": "x-tokedex-provider-order"
+      }
+    },
+    {
+      "name": "the order is checked before the pin",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "zeta"
+      ],
+      "pin": [
+        "eta"
+      ],
+      "continuation": null,
+      "expected": {
+        "refused": "unknown-provider",
+        "param": "x-tokedex-provider-order"
+      }
+    },
+    {
+      "name": "a pin naming an id that is no provider here is refused under the pin header",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "gamma"
+      ],
+      "pin": [
+        "zeta"
+      ],
+      "continuation": null,
+      "expected": {
+        "refused": "unknown-provider",
+        "param": "x-tokedex-provider"
+      }
+    },
+    {
+      "name": "the pin filters and the order ranks",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        },
+        {
+          "deploymentId": "delta-1",
+          "providerId": "delta"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "delta",
+        "gamma"
+      ],
+      "pin": [
+        "beta",
+        "delta"
+      ],
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "delta-1",
+          "beta-1"
+        ]
+      }
+    },
+    {
+      "name": "the order of ids in a pin is no preference",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": null,
+      "pin": [
+        "gamma",
+        "beta"
+      ],
+      "continuation": null,
+      "expected": {
+        "deployments": [
+          "beta-1",
+          "gamma-1"
+        ]
+      }
+    },
+    {
+      "name": "a pin that leaves nothing to serve is refused whatever the order",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "alpha"
+      ],
+      "pin": [
+        "epsilon"
+      ],
+      "continuation": null,
+      "expected": {
+        "refused": "provider-not-served",
+        "param": "x-tokedex-provider"
+      }
+    },
+    {
+      "name": "a continuation bound to a deployment ignores the order",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "gamma",
+        "alpha"
+      ],
+      "pin": null,
+      "continuation": "beta-1",
+      "expected": {
+        "deployments": [
+          "beta-1"
+        ]
+      }
+    },
+    {
+      "name": "a continuation the pin leaves out is refused",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": null,
+      "pin": [
+        "alpha"
+      ],
+      "continuation": "beta-1",
+      "expected": {
+        "refused": "provider-not-served",
+        "param": "x-tokedex-provider"
+      }
+    },
+    {
+      "name": "an order naming an id that is no provider here is refused on a continuation too",
+      "members": [
+        {
+          "deploymentId": "alpha-1",
+          "providerId": "alpha"
+        },
+        {
+          "deploymentId": "beta-1",
+          "providerId": "beta"
+        },
+        {
+          "deploymentId": "gamma-1",
+          "providerId": "gamma"
+        }
+      ],
+      "known": [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon"
+      ],
+      "order": [
+        "zeta"
+      ],
+      "pin": null,
+      "continuation": "beta-1",
+      "expected": {
+        "refused": "unknown-provider",
+        "param": "x-tokedex-provider-order"
+      }
+    }
+  ]
+}

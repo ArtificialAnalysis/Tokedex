@@ -1,0 +1,81 @@
+{
+  "provider": "google",
+  "suite": "structured",
+  "request": {
+    "model": "gemini-2.0-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Give me city info for Tokyo."
+      }
+    ],
+    "responseFormat": {
+      "name": "city_info",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "population": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "city",
+          "population"
+        ],
+        "additionalProperties": false
+      },
+      "strict": true
+    }
+  },
+  "nativeRequestSubset": {
+    "generationConfig": {
+      "responseMimeType": "application/json",
+      "responseJsonSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "population": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "city",
+          "population"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "nativeResponse": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\"city\":\"Tokyo\",\"population\":37400068}"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 12,
+      "candidatesTokenCount": 9,
+      "totalTokenCount": 21
+    },
+    "modelVersion": "gemini-2.0-flash",
+    "responseId": "resp_structured_1"
+  },
+  "expectedParsed": {
+    "city": "Tokyo",
+    "population": 37400068
+  }
+}

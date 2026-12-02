@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "output-projection/chat-token-alternatives-on-openai-chat-completions",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply yes."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "chat-latest",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "fixture-chat",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "yes"
+              },
+              "finish_reason": "stop",
+              "logprobs": {
+                "content": [
+                  {
+                    "token": "yes",
+                    "logprob": -0.12,
+                    "bytes": [
+                      121,
+                      101,
+                      115
+                    ],
+                    "top_logprobs": [
+                      {
+                        "token": "yes",
+                        "logprob": -0.12,
+                        "bytes": [
+                          121,
+                          101,
+                          115
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "refusal": null
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/chat/completions",
+      "body": {
+        "model": "chat-latest",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply yes."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": {
+            "content": [
+              {
+                "bytes": [
+                  121,
+                  101,
+                  115
+                ],
+                "logprob": -0.12,
+                "token": "yes",
+                "top_logprobs": [
+                  {
+                    "bytes": [
+                      121,
+                      101,
+                      115
+                    ],
+                    "logprob": -0.12,
+                    "token": "yes"
+                  }
+                ]
+              }
+            ],
+            "refusal": null
+          },
+          "message": {
+            "content": "yes",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture-chat",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "fc56cbe5f83e848dc2db821afabfe36ff3a4260d65333bde722890635f0eba3d"
+}

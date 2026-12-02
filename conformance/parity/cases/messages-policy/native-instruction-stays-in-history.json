@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "messages-policy/native-instruction-stays-in-history",
+  "source": "Messages deployments preserve native policy and keep translated instructions in history order > native instruction stays in history",
+  "authority": "differential-messages-policy",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "anthropic/claude-fable-5.1",
+        "max_tokens": 8192,
+        "messages": [
+          {
+            "role": "user",
+            "content": "First"
+          },
+          {
+            "role": "assistant",
+            "content": "Acknowledged"
+          },
+          {
+            "role": "system",
+            "content": "Keep it brief."
+          },
+          {
+            "role": "user",
+            "content": "Continue"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

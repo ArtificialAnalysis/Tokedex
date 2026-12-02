@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "echo-responses-replay/responses-replay-strict-buffered",
+  "source": "all SDK paths follow the selected Group’s unsigned Chat reasoning echo contract > Responses replay strict buffered",
+  "authority": "differential-echo-responses-replay",
+  "credentials": {
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture/echo",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Can you check?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked."
+          },
+          {
+            "role": "user",
+            "content": "Again?"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "grok-4.20-0309-reasoning",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

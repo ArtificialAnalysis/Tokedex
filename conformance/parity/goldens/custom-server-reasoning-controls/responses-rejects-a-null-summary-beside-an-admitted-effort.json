@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-server-reasoning-controls/responses-rejects-a-null-summary-beside-an-admitted-effort",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: This custom model requires a value for an explicit reasoning control"
+    }
+  },
+  "caseDigest": "981185897c21db398d33fdea163d8e142bd7643cc5fc29536db93291951247c2"
+}

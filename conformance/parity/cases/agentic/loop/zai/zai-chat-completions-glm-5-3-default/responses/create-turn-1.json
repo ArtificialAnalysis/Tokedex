@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/zai/zai-chat-completions-glm-5-3-default/responses/create-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/zai-chat-completions--glm-5.3--default openai.responses turn 1",
+  "authority": "agentic-deepinfra-glm-5-3-responses",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "INCO_API_KEY": "obvious-offline-fixture-key",
+    "COMPACTIFAI_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "z-ai/glm-5.3",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "zai"
+      ],
+      "headers": {
+        "x-tokedex-provider": "zai"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "json": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user wants me to look up two keys, \"alpha\" and \"beta\", and these are independent calls, so I should make them both at once in the same block. Then reply with the two values joined by a hyphen and nothing else.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"key\": \"alpha\"}",
+                    "name": "lookup"
+                  },
+                  "id": "call_-7038466132646293512",
+                  "index": 0,
+                  "type": "function"
+                },
+                {
+                  "function": {
+                    "arguments": "{\"key\": \"beta\"}",
+                    "name": "lookup"
+                  },
+                  "id": "call_-7038466132646293511",
+                  "index": 1,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1795929841,
+        "id": "20261129132400dbb5af4f9b9d4d3a",
+        "model": "glm-5.3",
+        "object": "chat.completion",
+        "request_id": "20261129132400dbb5af4f9b9d4d3a",
+        "usage": {
+          "completion_tokens": 70,
+          "completion_tokens_details": {
+            "reasoning_tokens": 51
+          },
+          "prompt_tokens": 209,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 279
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

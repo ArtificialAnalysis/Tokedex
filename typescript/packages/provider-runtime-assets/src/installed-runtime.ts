@@ -1,0 +1,68 @@
+import catalogueRuntime from "../generated/runtime.v1.json" with { type: "json" };
+import { assertSecretFreeArtifact, type JsonValue } from "@tokedex/provider-configuration";
+import { assertArtifactDigest } from "@tokedex/provider-configuration/artifact-digests";
+import { CATALOGUE_RUNTIME_SCHEMA_VERSION, readCatalogueRuntime, type CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
+import { ModelGroupStrategyRegistrySnapshotSchema, type ModelGroupStrategyRegistrySnapshot } from "@tokedex/provider-configuration/schemas";
+import type { ModelMetadataArtifact } from "@tokedex/provider-configuration/model-metadata";
+
+type InstalledCatalogueRuntime = CatalogueRuntime & {
+  readonly registries: CatalogueRuntime['registries'] & { readonly modelGroupStrategy: ModelGroupStrategyRegistrySnapshot };
+  readonly modelMetadata: ModelMetadataArtifact;
+};
+
+function freeze<Value>(value: Value): Value {
+  if (value !== null && typeof value === "object") {
+    for (const child of Object.values(value)) freeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+let runtime: InstalledCatalogueRuntime | undefined;
+let modelGroupStrategies: ModelGroupStrategyRegistrySnapshot | undefined;
+
+/** Validate the complete installed authority before any production factory uses it. */
+export function getInstalledRuntime(): InstalledCatalogueRuntime {
+  if (runtime !== undefined) return runtime;
+  try {
+    const reviewed = readCatalogueRuntime(catalogueRuntime);
+    const strategies = reviewed.registries.modelGroupStrategy;
+    const metadata = reviewed.modelMetadata;
+    if (strategies === undefined || metadata === undefined) {
+      throw new Error("installed catalogue lacks its ModelGroup strategy registry or model metadata");
+    }
+    if (modelGroupStrategies !== undefined && modelGroupStrategies.contentDigest !== strategies.contentDigest) {
+      throw new Error("installed ModelGroup strategies changed after their first read");
+    }
+    modelGroupStrategies ??= freeze(strategies);
+    runtime = freeze({
+      ...reviewed,
+      registries: { ...reviewed.registries, modelGroupStrategy: modelGroupStrategies },
+      modelMetadata: metadata,
+    });
+    return runtime;
+  } catch (error) {
+    // Validation messages can include input values; emit only a bounded class.
+    console.error(JSON.stringify({
+      event: 'catalogue_admission_failed',
+      errorClass: error instanceof Error ? error.name === 'ZodError' ? 'ZodError' : 'Error' : 'UnknownError',
+    }));
+    throw error;
+  }
+}
+
+/** Admin choices need only this sealed section; serving still validates the complete runtime. */
+export function getInstalledModelGroupStrategies(): ModelGroupStrategyRegistrySnapshot {
+  if (modelGroupStrategies !== undefined) return modelGroupStrategies;
+  if (catalogueRuntime.schemaVersion !== CATALOGUE_RUNTIME_SCHEMA_VERSION) {
+    throw new Error("installed catalogue has an unsupported runtime schema");
+  }
+  const reviewed = ModelGroupStrategyRegistrySnapshotSchema.parse(catalogueRuntime.registries.modelGroupStrategy);
+  assertArtifactDigest("model-group-strategy-registry-snapshot.v1", reviewed);
+  assertSecretFreeArtifact(reviewed as unknown as JsonValue);
+  if (reviewed.contentDigest !== (catalogueRuntime.compiled.revisionInputs as { readonly modelGroupStrategyRegistryDigest?: string }).modelGroupStrategyRegistryDigest) {
+    throw new Error("catalogue file compiled ModelGroup strategy registry digest does not match its sibling section");
+  }
+  modelGroupStrategies = freeze(reviewed);
+  return modelGroupStrategies;
+}

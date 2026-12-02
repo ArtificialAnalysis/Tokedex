@@ -1,0 +1,103 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M3": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer identifier appears in message: AA_MATRIX_ONE_SHOT_419. Need one short sentence. Likely \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Need no tools.",
+              "reasoning_details": [
+                {
+                  "format": "MiniMax-response-v1",
+                  "id": "reasoning-text-1",
+                  "index": 0,
+                  "text": "We need answer identifier appears in message: AA_MATRIX_ONE_SHOT_419. Need one short sentence. Likely \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Need no tools.",
+                  "type": "reasoning.text"
+                }
+              ],
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d4d4397c0a252867",
+        "input_sensitive": false,
+        "input_sensitive_type": 0,
+        "model": "MiniMax-M3",
+        "object": "chat.completion",
+        "output_sensitive": false,
+        "output_sensitive_int": 0,
+        "output_sensitive_type": 0,
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer one short sentence. They ask which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Clearly identifier is AA_MATRIX_ONE_SHOT_419. Need perhaps \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_83db0f9f5d25a562",
+        "input_sensitive": false,
+        "input_sensitive_type": 0,
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "output_sensitive": false,
+        "output_sensitive_int": 0,
+        "output_sensitive_type": 0,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-admission/metadata",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "WireParseError",
+      "message": "$.metadata.fixture_extra: expected a string"
+    }
+  },
+  "caseDigest": "b91e94cafd3c801d42d07c96f5b5c388cdb8e9944e5f287b35f647e03decfc2f"
+}

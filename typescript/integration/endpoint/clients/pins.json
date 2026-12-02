@@ -1,0 +1,8 @@
+{
+  "schema": "aa-router.endpoint-client-pins/v1",
+  "clients": {
+    "codex": { "package": "@openai/codex", "version": "0.152.0" },
+    "claude": { "package": "@anthropic-ai/claude-code", "version": "2.1.280" },
+    "copilot": { "package": "@github/copilot", "version": "1.0.82" }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini/gemini-rejects-an-unknown-control-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:streamGenerateContent?alt=sse",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "fixtureUnknown": true
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "invalid request body: $.generationConfig.fixtureUnknown: parameter is not installed on this gateway"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": 400,
+      "status": "INVALID_ARGUMENT",
+      "message": "invalid request body: $.generationConfig.fixtureUnknown: parameter is not installed on this gateway"
+    }
+  },
+  "caseDigest": "f706ceb7f48b072a52ac8ef8b2810f16311ace37744b1346cabe05e6cb163987"
+}

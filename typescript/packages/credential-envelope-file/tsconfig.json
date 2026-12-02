@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
+    // UNLIKE the core and the AWS adapter, this package DOES take Node types —
+    // it exists to own a file, and a filesystem is the one thing a Cloudflare
+    // Worker does not have. That is precisely why it is a separate package
+    // rather than a module inside `credential-envelope`: adding a `node:fs`
+    // import there would have meant enabling Node globals for the whole core,
+    // silently retiring the "a stray `node:` import fails the build" guard that
+    // keeps the core Worker-safe.
+    "types": ["node"]
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test-d.ts", "src/**/*.fixtures.ts"],
+  "references": [{ "path": "../credential-envelope" }]
+}

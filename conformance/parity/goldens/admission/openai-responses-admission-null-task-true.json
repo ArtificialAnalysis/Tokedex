@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/openai-responses-admission-null-task-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "task_type": null,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "task_type must be a string",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "task_type must be a string",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "eef612c02770443a202bd1a1cef86bb16d3ea06006413027ff4978cb39a00df5"
+}

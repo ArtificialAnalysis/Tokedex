@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-sonnet-4-6-default/messages-create-refused-beta-prompt-caching-scope-2026-01-05",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "anthropic-beta": "prompt-caching-scope-2026-01-05"
+        },
+        "body": {
+          "model": "sdk-qualification-384e351d9316af02586f21396061acd3",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.headers.anthropic-beta"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.headers.anthropic-beta"
+    }
+  },
+  "caseDigest": "3a1fbddddc009d8d0f20e0942e63698b2054e8176758563c8a35d79461441810"
+}

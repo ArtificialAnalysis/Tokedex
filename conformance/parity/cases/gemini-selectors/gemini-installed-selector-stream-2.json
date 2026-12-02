@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini-selectors/gemini-installed-selector-stream-2",
+  "source": "gateway-mode clients preserve model discovery and all native HTTP dialects > Gemini installed selector .. stream",
+  "authority": "native-selectors",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.stream",
+      "body": {
+        "model": "..",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "task_type": "general"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 404
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

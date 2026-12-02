@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/stored/deepseek/deepseek-chat-completions-deepseek-flash-default/responses-create",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/deepseek-chat-completions--deepseek-flash--default stored on Responses",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-responses",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "store": true,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "deepseek"
+      ],
+      "headers": {
+        "x-tokedex-provider": "deepseek"
+      }
+    },
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "store": true,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "previous_response_id": "$previous",
+        "input": [
+          {
+            "type": "function_call_output",
+            "call_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+            "output": "A8BAC 56"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+            "output": "B9EBD 45"
+          }
+        ]
+      },
+      "providers": [
+        "deepseek"
+      ],
+      "headers": {
+        "x-tokedex-provider": "deepseek"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "08185bb4-92a8-4e4b-879c-39ef20946679",
+        "object": "chat.completion",
+        "created": 1795929814,
+        "model": "deepseek-flash",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "I'll look up both keys.",
+              "reasoning_content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"alpha\"}"
+                  }
+                },
+                {
+                  "index": 1,
+                  "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"beta\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 342,
+          "completion_tokens": 72,
+          "total_tokens": 414,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 214
+        },
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6"
+      }
+    },
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "65bf8839-5506-4b12-bbeb-ba7732903115",
+        "object": "chat.completion",
+        "created": 1795929815,
+        "model": "deepseek-flash",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "A8BAC 56-B9EBD 45",
+              "reasoning_content": ""
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 444,
+          "completion_tokens": 12,
+          "total_tokens": 456,
+          "prompt_tokens_details": {
+            "cached_tokens": 256
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 256,
+          "prompt_cache_miss_tokens": 188
+        },
+        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

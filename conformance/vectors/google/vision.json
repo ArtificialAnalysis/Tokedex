@@ -1,0 +1,53 @@
+{
+  "provider": "google",
+  "suite": "vision",
+  "request": {
+    "model": "gemini-2.0-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "describe"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "bytes",
+              "mediaType": "image/png",
+              "data": [
+                72,
+                105
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "nativeResponse": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Hello!"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 8,
+      "candidatesTokenCount": 3,
+      "totalTokenCount": 11
+    },
+    "modelVersion": "gemini-2.0-flash",
+    "responseId": "resp_contract_1"
+  },
+  "base64WireMarker": "\"inlineData\":\\{[^}]*\"data\":\"[A-Za-z0-9+/]+=*\""
+}

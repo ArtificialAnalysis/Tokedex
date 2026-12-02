@@ -1,0 +1,107 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "parasail",
+  "responses": {
+    "parasail-llama-4-maverick-instruct-fp8": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "### Task Summary\n\n#### Task Overview\nThe main goal is to execute a specific command using the `exec_command` function and then call the `finish` tool to signal task completion.\n\n#### Progress Made\n- The `exec_command` function was used with the command `printf AA_MATRIX_TOOL_731`.\n- The task is now ready to call the `finish` tool.\n\n#### Current State\n- The `exec_command` function has been successfully executed with the given command.\n- The output of the command is `AA_MATRIX_TOOL_731`.\n\n#### Next Steps\n- Call the `finish` tool with the appropriate reason and paths.\n\n#### Important Context\n- The reason for finishing should include `AA_MATRIX_TOOL_731`.\n- The list of paths is expected to be empty.\n\nBy following this summary, the task can be completed by calling the `finish` tool with the required parameters.",
+              "function_call": null,
+              "reasoning": null,
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_72665467dcd32cb4",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "parasail-llama-4-maverick-instruct-fp8",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user's task is a simple, scripted exercise with strict constraints:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool.\n- The `finish` reason **must include the string `AA_MATRIX_TOOL_731`**.\n- Retain the harmless filler text (`context-filler-731` repeated many times) in context until native compaction occurs — this is only noise and carries no semantic meaning.\n\n### 2. Progress Made\n- ✅ `exec_command` was called exactly once with `printf AA_MATRIX_TOOL_731`.\n- ✅ Output received: `AA_MATRIX_TOOL_731`.\n- ✅ No other tool calls have been made (correct — only one exec allowed).\n- **No files were created or modified** — the task involves no file work.\n\n### 3. Current State\n- The single required `exec_command` invocation is complete and its output confirmed.\n- Nothing has been tested beyond echoing the token; that was the full scope of the exec step.\n- No side effects exist in the filesystem.\n\n### 4. Next Steps\n- **Immediately call the `finish` tool** with:\n  - `reason`: a string that includes `AA_MATRIX_TOOL_731` (e.g., \"Task complete: executed the required printf command and confirmed output AA_MATRIX_TOOL_731.\").\n  - `paths`: an empty list (`[]`), since no files were created or modified.\n- After `finish`, the task is done. No further actions should be taken.\n\n### 5. Important Context\n- Constraint compliance so far: exactly one `exec_command` used — do not call it again.\n- `finish` must be the final step and requires a separate turn (per tool description).\n- The required token to embed in the finish reason: **`AA_MATRIX_TOOL_731`** (exact string, uppercase with underscores).\n- The `context-filler-731` repetitions are deliberate filler only and should not influence reasoning or be included in the finish reason.\n- No dependencies, configurations, environment specifics, or edge cases are relevant to this task.",
+              "function_call": null,
+              "reasoning": "The user wants a concise summary. The task: call exec_command once with printf AA_MATRIX_TOOL_731 (done, output was AA_MATRIX_TOOL_731), then call finish tool and include AA_MATRIX_TOOL_731 in the reason. No files created. Next step: call finish with reason including AA_MATRIX_TOOL_731.\n\nLet me write the summary.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": 154827,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_9aea08fe57cab85f",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

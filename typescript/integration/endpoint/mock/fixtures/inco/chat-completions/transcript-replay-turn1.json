@@ -1,0 +1,41 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "inco",
+  "responses": {
+    "glm-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Noted — the project codename is violet-731. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user is telling me some context for later in the conversation: the project codename is \"violet-731\". They're asking me to acknowledge briefly.\n\nThis is a simple acknowledgment request. I should keep my response brief as requested. There's nothing complicated here — just confirm I've noted the codename for reference later in our conversation.\n\nI should be brief and not over-elaborate. A short acknowledgment is what's asked for.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dfb1b69f3eeba16a",
+        "model": "glm-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

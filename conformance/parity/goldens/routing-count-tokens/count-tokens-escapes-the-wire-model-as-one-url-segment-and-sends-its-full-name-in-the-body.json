@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing-count-tokens/count-tokens-escapes-the-wire-model-as-one-url-segment-and-sends-its-full-name-in-the-body",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.5-flash-lite",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Count this."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "input_tokens": 17
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/tenant%2Ffixture:countTokens",
+      "body": {
+        "generateContentRequest": {
+          "model": "models/tenant/fixture",
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Count this."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": false,
+      "input_tokens": 17
+    }
+  },
+  "caseDigest": "c4aa81d40be435e84d6e75eb2b8098395e85f2e736834b8223da2a2866c60405"
+}

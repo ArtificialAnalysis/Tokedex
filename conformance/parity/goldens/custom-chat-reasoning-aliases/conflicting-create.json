@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-chat-reasoning-aliases/conflicting-create",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://custom.example.test/prefix/v1/chat/completions",
+      "body": {
+        "model": "fixture-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "ServerError",
+      "message": "operator: upstream returned a malformed canonical response (shape)"
+    }
+  },
+  "caseDigest": "28d337975d83da2045db7276ac43ea96666fb7841748f81f02d63bed91e4cb89"
+}

@@ -1,0 +1,795 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "fireworks"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "function_call",
+              "id": "call_1c116b0369ab41c09ff9504ab5532914",
+              "status": "completed",
+              "call_id": "call_c445e34e98bd4387ad06a22f",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_596697e8fea7498bb350078e35e26651",
+              "status": "completed",
+              "call_id": "call_08d9d9a273704ab586eac7b6",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_c445e34e98bd4387ad06a22f",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_08d9d9a273704ab586eac7b6",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "fireworks:openai-chat",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929822,
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 3,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Ret"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 4,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "ry."
+            }
+          },
+          {
+            "event": "response.reasoning_text.done",
+            "data": {
+              "type": "response.reasoning_text.done",
+              "sequence_number": 5,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "Retry."
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 6,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": "Retry."
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 7,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "Retry."
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 8,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "in_progress",
+                "call_id": "call_382baa00eb5d456b80634f9f",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 9,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "{\"key\":\""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 10,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "alpha"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 11,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "\""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 12,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "}"
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 13,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "in_progress",
+                "call_id": "call_175aa2c27b214010b6ad01a5",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 14,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "{\"key\":\""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 15,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "beta"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 16,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "\""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 17,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 18,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 19,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "completed",
+                "call_id": "call_382baa00eb5d456b80634f9f",
+                "name": "lookup",
+                "arguments": "{\"key\":\"alpha\"}"
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 20,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 21,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "completed",
+                "call_id": "call_175aa2c27b214010b6ad01a5",
+                "name": "lookup",
+                "arguments": "{\"key\":\"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 22,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929822,
+                "completed_at": 1767225600,
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_tokedex_00000000000000000000000000000001",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "reasoning_text",
+                        "text": "Retry."
+                      }
+                    ],
+                    "summary": []
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-2",
+                    "status": "completed",
+                    "call_id": "call_382baa00eb5d456b80634f9f",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-3",
+                    "status": "completed",
+                    "call_id": "call_175aa2c27b214010b6ad01a5",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 458,
+                  "output_tokens": 70,
+                  "total_tokens": 528,
+                  "input_tokens_details": {
+                    "cached_tokens": 328,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 3
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_c445e34e98bd4387ad06a22f",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_08d9d9a273704ab586eac7b6",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_c445e34e98bd4387ad06a22f",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_08d9d9a273704ab586eac7b6",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1795929822,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "fireworks:openai-chat"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "in_progress",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "Ret",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "ry.",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 5,
+        "text": "Retry.",
+        "type": "response.reasoning_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "Retry.",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 6,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "Retry.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 7,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_382baa00eb5d456b80634f9f",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 8,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\":\"",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "alpha",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 10,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "\"",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 11,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "}",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 12,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_175aa2c27b214010b6ad01a5",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 13,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\":\"",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 14,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "beta",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 15,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "\"",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 16,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "}",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 17,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"alpha\"}",
+        "item_id": "$identity-2",
+        "name": "lookup",
+        "output_index": 1,
+        "sequence_number": 18,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"alpha\"}",
+          "call_id": "call_382baa00eb5d456b80634f9f",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 19,
+        "type": "response.output_item.done"
+      },
+      {
+        "arguments": "{\"key\":\"beta\"}",
+        "item_id": "$identity-3",
+        "name": "lookup",
+        "output_index": 2,
+        "sequence_number": 20,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"beta\"}",
+          "call_id": "call_175aa2c27b214010b6ad01a5",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 21,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1795929822,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "text": "Retry.",
+                  "type": "reasoning_text"
+                }
+              ],
+              "id": "router-reasoning:$identity-1",
+              "status": "completed",
+              "summary": [],
+              "type": "reasoning"
+            },
+            {
+              "arguments": "{\"key\":\"alpha\"}",
+              "call_id": "call_382baa00eb5d456b80634f9f",
+              "id": "$identity-2",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            },
+            {
+              "arguments": "{\"key\":\"beta\"}",
+              "call_id": "call_175aa2c27b214010b6ad01a5",
+              "id": "$identity-3",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 458,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 328
+            },
+            "output_tokens": 70,
+            "output_tokens_details": {
+              "reasoning_tokens": 3
+            },
+            "total_tokens": 528
+          }
+        },
+        "sequence_number": 22,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "5ea192656495efb39d7ead7c554d771c5b75c4b4fbbe8eae489131d77a207a73"
+}

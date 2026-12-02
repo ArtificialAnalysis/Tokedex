@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/google/google-generate-content-gemini-3-8-flash-default/chat-completions/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/google-generate-content--gemini-3.8-flash--default openai.chat-completions turn 2",
+  "authority": "agentic-google-gemini-3-8-flash-chat-completions",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "tokedex_public_tool_f575f442-93da-4730-9f83-1ca30481094e_0",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "tokedex_public_tool_f575f442-93da-4730-9f83-1ca30481094e_1",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "tokedex_public_tool_f575f442-93da-4730-9f83-1ca30481094e_0",
+            "content": "A978F 18"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "tokedex_public_tool_f575f442-93da-4730-9f83-1ca30481094e_1",
+            "content": "B44F2 66"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/strict-refusal-reports-the-first-authored-candidate-issue",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/ordered-refusal",
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_file",
+                  "filename": "fixture.pdf",
+                  "file_data": "data:application/pdf;base64,JVBERi0xLjcKJSVFT0Y="
+                }
+              ]
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 128001
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.maxOutputTokens",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.maxOutputTokens",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "0e64dad77368cfa39958928088d08d8761b14b67e552f37ec0042294cf043928"
+}

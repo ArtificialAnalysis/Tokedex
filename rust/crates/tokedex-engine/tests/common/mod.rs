@@ -1,0 +1,340 @@
+//! Scoped engine fixture for routing and canonical execution integration tests.
+#![allow(dead_code)]
+use futures::StreamExt;
+use tokedex_core::{
+    ir::{CanonicalResponse, CanonicalResponseRequest},
+    types::{ChatRequest, ChatResponse},
+};
+use tokedex_engine::{CallOptions, CanonicalStream, CompiledEngine, EngineError, EngineOptions};
+
+/// Adapt reviewed catalogue facts to caller-owned fixture groups, never reserved aliases.
+pub fn model_group_fixture(catalogue: &tokedex_catalogue::Catalogue) -> serde_json::Value {
+    use serde_json::json;
+    use tokedex_catalogue::content_digest;
+    let mut compiled = catalogue.compiled().clone();
+    let registry = &catalogue.registries()["modelGroupStrategy"];
+    let mut groups = catalogue.model_groups().to_vec();
+    for group in &mut groups {
+        let id = group["publicModelId"].as_str().unwrap();
+        if let Some(suffix) = id.strip_prefix("aa/") {
+            group["publicModelId"] = json!(format!("fixture/{suffix}"));
+            if !registry["strategies"].as_array().unwrap().iter().any(|s| {
+                s["id"] == group["modelGroupStrategy"]["modelGroupStrategyId"]
+                    && s["version"] == group["modelGroupStrategy"]["modelGroupStrategyVersion"]
+            }) {
+                let facts = &group["modelGroupStrategy"]["facts"];
+                let fact = if facts.get("intelligence").is_some() {
+                    Some("intelligence")
+                } else if facts.get("cost-per-task").is_some() {
+                    Some("price")
+                } else {
+                    None
+                };
+                adopt_installed_strategy(group, |strategy| match fact {
+                    Some(fact) => strategy["facts"].get(fact).is_some(),
+                    None => strategy["strategy"]["pipeline"]
+                        .as_array()
+                        .is_some_and(Vec::is_empty),
+                });
+            }
+        }
+    }
+    compiled["modelGroups"] = json!(groups);
+    compiled["modelGroupStrategies"] = json!(
+        groups
+            .iter()
+            .map(|g| &g["modelGroupStrategy"])
+            .collect::<Vec<_>>()
+    );
+    compiled["revisionInputs"]["modelGroupStrategyRegistryDigest"] =
+        registry["contentDigest"].clone();
+    let domain = "compiled-provider-configuration.v1";
+    compiled["revision"] = json!(content_digest(
+        &format!("{domain}/revision"),
+        &compiled["revisionInputs"]
+    ));
+    compiled.as_object_mut().unwrap().remove("contentDigest");
+    compiled["contentDigest"] = json!(content_digest(&format!("{domain}/content"), &compiled));
+    compiled
+}
+
+#[derive(Clone)]
+pub struct FixtureEngine {
+    engine: CompiledEngine,
+    options: CallOptions,
+}
+impl FixtureEngine {
+    pub fn new(options: EngineOptions) -> Result<Self, EngineError> {
+        Ok(Self {
+            engine: CompiledEngine::new(options)?,
+            options: CallOptions::default(),
+        })
+    }
+    pub fn models(&self) -> Vec<String> {
+        self.engine.models()
+    }
+    pub fn with_options(&self, options: CallOptions) -> Self {
+        Self {
+            engine: self.engine.clone(),
+            options,
+        }
+    }
+    pub async fn respond(
+        &self,
+        request: CanonicalResponseRequest,
+    ) -> Result<CanonicalResponse, EngineError> {
+        self.engine
+            .respond(request, self.options.clone(), false)
+            .await
+    }
+    pub fn stream(&self, request: CanonicalResponseRequest) -> CanonicalStream {
+        self.engine.stream(request, self.options.clone(), false)
+    }
+    pub async fn chat_create(&self, request: ChatRequest) -> Result<ChatResponse, EngineError> {
+        let request = tokedex_codecs::canonical::chat::request(&request)?;
+        let (response, fidelity) = self
+            .engine
+            .respond_with_fidelity(request, self.options.clone(), true)
+            .await?;
+        Ok(tokedex_codecs::canonical::chat::response(
+            &response,
+            Some(fidelity),
+        )?)
+    }
+    pub fn chat_stream(
+        &self,
+        request: ChatRequest,
+    ) -> std::pin::Pin<
+        Box<dyn futures::Stream<Item = Result<tokedex_core::types::ChatDelta, EngineError>> + Send>,
+    > {
+        let engine = self.engine.clone();
+        let options = self.options.clone();
+        Box::pin(async_stream::try_stream! {
+            let request = tokedex_codecs::canonical::chat::request(&request)?;
+            let mut events = engine.stream_with_fidelity(request, options, true);
+            let mut projection = tokedex_codecs::canonical::chat::ChatProjection::default();
+            while let Some(event) = events.next().await { let event = event?; if let Some(delta) = projection.push(&event.event, event.fidelity)? { yield delta; } }
+        })
+    }
+    pub fn chat_text(
+        &self,
+        request: ChatRequest,
+    ) -> std::pin::Pin<Box<dyn futures::Stream<Item = Result<String, EngineError>> + Send>> {
+        let engine = self.engine.clone();
+        let options = self.options.clone();
+        Box::pin(async_stream::try_stream! {
+            let request = tokedex_codecs::canonical::chat::request(&request)?;
+            let mut events = engine.stream_text_with_fidelity(request, options);
+            while let Some(event) = events.next().await { if let Some(text) = tokedex_codecs::canonical::chat::delta(&event?.event)?.and_then(|delta| delta.text).filter(|s| !s.is_empty()) { yield text; } }
+        })
+    }
+}
+
+/// Rebinds a compiled ModelGroup to the installed reviewed strategy that `matches`
+/// selects, in the shape the catalogue resolves a strategy reference into.
+pub fn adopt_installed_strategy(
+    model_group: &mut serde_json::Value,
+    matches: impl Fn(&serde_json::Value) -> bool,
+) {
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    let mut strategy = catalogue.registries()["modelGroupStrategy"]["strategies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|strategy| matches(strategy))
+        .expect("an installed reviewed ModelGroup strategy")
+        .clone();
+    let fields = strategy.as_object_mut().unwrap();
+    let id = fields.remove("id").unwrap();
+    let version = fields.remove("version").unwrap();
+    let digest = tokedex_catalogue::content_digest("strategy-tree.v1", &strategy);
+    let fields = strategy.as_object_mut().unwrap();
+    fields.insert("modelGroupStrategyId".into(), id);
+    fields.insert("modelGroupStrategyVersion".into(), version);
+    fields.insert("strategyDigest".into(), serde_json::Value::String(digest));
+    model_group["modelGroupStrategy"] = strategy;
+}
+
+/// A Group's fidelity as the compiler derives it, an independent oracle for
+/// tests: each member narrowed to the projection's ceiling, then the union,
+/// with decisions merged at their (degradation, dialect, carrier) identity.
+pub fn group_fidelity(
+    members: &[&serde_json::Value],
+    projection: &serde_json::Value,
+    exact: &std::collections::BTreeSet<String>,
+) -> (serde_json::Value, serde_json::Value) {
+    use serde_json::{Value, json};
+    let rows = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let ceiling = &projection["fidelityCeiling"];
+    let allowed = |decision: &Value| {
+        rows(&ceiling["allowedDegradationIds"]).contains(&decision["degradationId"])
+            && rows(&ceiling["reportCarriers"]).iter().any(|carrier| {
+                carrier["clientDialectId"] == decision["clientDialectId"]
+                    && carrier["reportCarrierId"] == decision["reportCarrierId"]
+            })
+    };
+    let promised = |d: &Value| {
+        d["when"]["semanticFeatureId"]
+            .as_str()
+            .is_some_and(|feature| exact.contains(feature))
+    };
+    let key = |d: &Value| {
+        ["degradationId", "clientDialectId", "reportCarrierId"]
+            .map(|k| d[k].as_str().unwrap_or("").to_owned())
+    };
+    let merge = |into: &mut Vec<Value>, from: Vec<Value>| {
+        for decision in from {
+            match into.iter_mut().find(|e| key(e) == key(&decision)) {
+                None => into.push(decision),
+                Some(existing) if decision["defaultEligible"] != false => *existing = decision,
+                Some(_) => {}
+            }
+        }
+        into.sort_by_key(key);
+    };
+    let (mut strict, mut best, mut default_best) = (false, false, false);
+    let mut decisions = Vec::new();
+    for member in members {
+        let admission = &member["fidelityAdmission"];
+        let modes: Vec<_> = rows(&admission["requestModes"])
+            .into_iter()
+            .filter(|mode| rows(&ceiling["allowedRequestModes"]).contains(mode))
+            .collect();
+        let own: Vec<_> = if modes.contains(&json!("best_effort")) {
+            rows(&admission["degradationDecisions"])
+                .into_iter()
+                .filter(|d| allowed(d) && !promised(d))
+                .collect()
+        } else {
+            vec![]
+        };
+        strict |= modes.contains(&json!("strict"));
+        best |= !own.is_empty();
+        default_best |= admission["defaultMode"] == "best_effort"
+            && own.iter().any(|d| d["defaultEligible"] != false);
+        merge(&mut decisions, own);
+    }
+    let modes: Vec<_> = [("strict", strict), ("best_effort", best)]
+        .into_iter()
+        .filter(|(_, on)| *on)
+        .map(|(mode, _)| json!(mode))
+        .collect();
+    let mut approvals = Vec::new();
+    merge(
+        &mut approvals,
+        members
+            .iter()
+            .flat_map(|m| rows(&m["reviewedDegradationApprovals"]))
+            .filter(|d| {
+                d["clientDialectId"] == projection["clientDialectId"] && allowed(d) && !promised(d)
+            })
+            .collect(),
+    );
+    (
+        json!({"defaultMode": if default_best {"best_effort"} else {"strict"}, "requestModes": modes, "degradationDecisions": decisions}),
+        if approvals.is_empty() {
+            Value::Null
+        } else {
+            json!(approvals)
+        },
+    )
+}
+
+/// The bundled authority with every Group's fidelity derived as the union of
+/// its members', resealed, as a regenerated catalogue would carry it.
+pub fn union_authority(catalogue: &tokedex_catalogue::Catalogue) -> serde_json::Value {
+    let mut authority = catalogue.compiled().clone();
+    rederive(catalogue, &mut authority);
+    authority
+}
+
+/// Re-derive every Group's fidelity in `authority` from its members, and reseal.
+pub fn rederive(catalogue: &tokedex_catalogue::Catalogue, authority: &mut serde_json::Value) {
+    use serde_json::json;
+    let deployments = authority["deployments"].clone();
+    for group in authority["deploymentGroups"].as_array_mut().unwrap() {
+        let members: Vec<_> = group["deploymentIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| {
+                deployments
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|d| d["deploymentId"] == *id)
+                    .unwrap()["operations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|o| o["operationId"] == group["operation"]["operationId"])
+                    .unwrap()
+            })
+            .collect();
+        let exact = exact_features(catalogue, &group["operation"]["effectiveBehaviorBindings"]);
+        let (admission, approvals) = group_fidelity(&members, &group["projectionContract"], &exact);
+        group["operation"]["fidelityAdmission"] = admission;
+        let operation = group["operation"].as_object_mut().unwrap();
+        if approvals.is_null() {
+            operation.remove("reviewedDegradationApprovals");
+        } else {
+            operation.insert("reviewedDegradationApprovals".into(), approvals);
+        }
+    }
+    authority.as_object_mut().unwrap().remove("contentDigest");
+    authority["contentDigest"] = json!(tokedex_catalogue::content_digest(
+        "compiled-provider-configuration.v1/content",
+        authority
+    ));
+}
+
+/// The request features a Group's Chat controls bind to the EXACT domain alone.
+pub fn exact_features(
+    catalogue: &tokedex_catalogue::Catalogue,
+    bindings: &serde_json::Value,
+) -> std::collections::BTreeSet<String> {
+    let registry = &catalogue.registries()["behaviorContract"];
+    let features = [
+        (
+            "tools.named-function-choice",
+            "operational.named-tool-choice",
+        ),
+        ("tools.required-choice", "operational.required-tool-choice"),
+        (
+            "tools.parallel-calls-disabled",
+            "operational.parallel-tool-calls-false",
+        ),
+        ("output.json-object", "operational.json-object-format"),
+        ("output.json-schema", "operational.json-schema-format"),
+    ];
+    let mut exact = std::collections::BTreeSet::new();
+    for binding in bindings.as_array().into_iter().flatten() {
+        let capability = registry["behaviorContracts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["behaviorContractId"] == binding["behaviorContractId"])
+            .map(|d| d["capabilityId"].clone());
+        let Some((_, feature)) = features
+            .iter()
+            .find(|(cap, _)| capability.as_ref().is_some_and(|c| c == cap))
+        else {
+            continue;
+        };
+        let parameters = binding["parameterBindings"].as_array();
+        if parameters.is_some_and(|p| p.len() == 1)
+            && registry["parameterDomains"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| {
+                    d["parameterDomainId"] == binding["parameterBindings"][0]["parameterDomainId"]
+                        && d["domain"]["kind"] == "enum"
+                        && d["domain"]["values"] == serde_json::json!(["EXACT"])
+                })
+        {
+            exact.insert((*feature).to_owned());
+        }
+    }
+    exact
+}

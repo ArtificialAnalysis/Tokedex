@@ -1,0 +1,487 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "deepinfra",
+  "responses": {
+    "Qwen/Qwen3-Next-80B-A3B-Instruct": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: Violet-731.",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0ff2c8dfa5b4490d",
+        "model": "Qwen/Qwen3-Next-80B-A3B-Instruct",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.5-397B-A17B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAcknowledged. I've noted the project codename: violet-731.",
+              "name": null,
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Input: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n    *   Task: Acknowledge the provided context (project codename: violet-731) briefly.\n    *   Constraint: Keep it brief.\n\n2.  **Determine the appropriate response:**\n    *   The user wants me to remember this specific piece of information for future turns in the conversation.\n    *   I need to confirm receipt without adding unnecessary fluff.\n    *   Tone: Professional, concise.\n\n3.  **Drafting responses:**\n    *   *Option 1:* Understood. I will remember that the project codename is violet-731.\n    *   *Option 2:* Acknowledged. Project codename: violet-731.\n    *   *Option 3:* Got it. violet-731 noted.\n    *   *Option 4:* Understood. I've noted the project codename as violet-731.\n\n4.  **Selecting the best option:**\n    *   Option 2 or 4 is good. Let's go with a clear, concise acknowledgment.\n    *   \"Understood. I've noted the project codename as violet-731.\"\n\n5.  **Final Polish:**\n    *   Keep it even shorter as per \"briefly\".\n    *   \"Acknowledged. I've noted the project codename: violet-731.\"\n\n6.  **Final Output Generation:** (Matches the selected draft)\n    *   \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Wait, let's make it even more direct.*\n    *   \"Understood. I will keep the project codename violet-731 in mind.\"\n\n    *Actually, the simplest is best.*\n    *   \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Let's check safety guidelines.* No sensitive info, no policy violations. Just a context setting.\n\n    *Final decision:* \"Acknowledged. I've noted the project codename: violet-731.\" or \"Understood. I will keep the project codename violet-731 in mind for this conversation.\"\n\n    *Let's go with:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Wait, one more check:* The user said \"Acknowledge briefly.\"\n    *   \"Acknowledged. Project codename violet-731 noted.\"\n\n    *Okay, that's good.*\n\n    *Refining for natural flow:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Let's stick to the core instruction.*\n    *   \"Acknowledged. I will keep the project codename violet-731 in mind.\"\n\n    *Okay, final choice:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Wait, I should not output any thought process.* Just the response.\n\n    *Re-evaluating:* The prompt asks to \"Acknowledge briefly.\"\n    *   Response: \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Let's make it slightly more conversational but still brief.*\n    *   \"Understood. I'll keep the project codename violet-731 in mind.\"\n\n    *Okay, ready.*\n\n    *Wait, I need to ensure I don't accidentally leak this info later if not needed, but I should use it if relevant.*\n    *   For now, just acknowledge.\n\n    *Final Plan:*\n    1. Confirm receipt.\n    2. State the codename back for clarity.\n    3. Keep it short.\n\n    *Draft:* \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Wait, is there any risk?* No.\n    *   Is it a secret?* It's a codename, but user provided it.\n    *   Okay.\n\n    *Final Output:* \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Actually, let's make it even shorter.*\n    *   \"Understood. Project codename violet-731 noted.\"\n\n    *Okay, that's good.*\n\n    *Wait, I'll go with:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Okay, generating response.*\n\n    *Wait, one last thing:* The user said \"Some context for later in this conversation\".\n    *   So I should imply I'll remember it for *this conversation*.\n    *   \"Understood. I'll keep the project codename violet-731 in mind for this conversation.\"\n\n    *Okay, that's precise.*\n\n    *Let's trim it:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Okay, done.*\n\n    *Wait, I'm overthinking. Just acknowledge.*\n    *   \"Acknowledged. Project codename violet-731 noted.\"\n\n    *Okay.*\n\n    *Final decision:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Wait, I'll remove the colon for flow.*\n    *   \"Understood. I've noted the project codename violet-731.\"\n\n    *Okay.*\n\n    *Wait, I'll add \"for this conversation\" to be precise.*\n    *   \"Understood. I've noted the project codename violet-731 for this conversation.\"\n\n    *Okay.*\n\n    *Let's just say:* \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Okay, final.*\n\n    *Wait, I need to make sure I don't sound like a robot.*\n    *   \"Got it. I'll keep the project codename violet-731 in mind.\"\n\n    *Okay, that's friendly and brief.*\n\n    *Let's go with:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Okay, stopping the loop.*\n\n    *Final Output:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Wait, I'll check the \"briefly\" constraint again.*\n    *   \"Acknowledged. Project codename violet-731 noted.\" is briefer.\n\n    *Okay, let's do that.*\n\n    *Wait, I'll stick with \"Understood.\"*\n\n    *Okay, final final:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Wait, I'll remove the colon.*\n    *   \"Understood. I've noted the project codename violet-731.\"\n\n    *Okay.*\n\n    *Wait, I'll add \"for future reference\".*\n    *   No, \"for later in this conversation\" was in the prompt.\n    *   \"Understood. I'll keep that in mind for later.\"\n\n    *No, need to repeat the codename to confirm.*\n    *   \"Understood. I've noted the project codename violet-731.\"\n\n    *Okay.*\n\n    *Wait, I'll just output:* \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Okay.*\n\n    *Wait, I'm spending too much time on this.*\n    *   Just output the acknowledgment.\n\n    *Final:* \"Understood. I've noted the project codename: violet-731.\"\n\n    *Wait, I'll make it:* \"Acknowledged. I've noted the project codename: violet-731.\"\n\n    *Okay.*\n\n    *Wait, one more thing.*\n    *   The user said \"Acknowledge briefly.\"\n    *   So \"Acknowledged.\" might be enough, but repeating the info confirms understanding.\n    *   \"Acknowledged. Project codename violet-731 noted.\"\n\n    *Okay.*\n\n    *Let's go.*\n",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ab44e02b3adbf09b",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "low"
+      },
+      "status": 200
+    },
+    "Qwen/Qwen3.6-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nNoted. I'll keep \"violet-731\" in mind for later in our conversation.",
+              "name": null,
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Key Information:** Project codename is \"violet-731\"\n   - **Instruction:** Acknowledge briefly\n   - **Purpose:** Set context for later in the conversation\n\n2.  **Identify Requirements:**\n   - Must acknowledge the codename\n   - Must be brief\n   - Should confirm I'll remember/use it later\n\n3.  **Draft Response (mental):**\n   Noted. I've saved the project codename \"violet-731\" for reference later in our conversation.\n\n4.  **Refine (check against requirements):**\n   - Acknowledges codename? Yes\n   - Brief? Yes (1 sentence)\n   - Sets up for later use? Yes\n\n   Perfect. Matches all constraints.\n\n5.  **Output Generation:** (Proceeds)✅\n",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b43d4957891b4199",
+        "model": "Qwen/Qwen3.6-35B-A3B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAcknowledged.",
+              "name": null,
+              "reasoning_content": "We need to respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nNeed final brief acknowledgment. Ensure no issues. Just \"Acknowledged.\" maybe include codename? Brief.\n",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_35959d05ea085630",
+        "model": "Qwen/Qwen3.8-27B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "XiaomiMiMo/MiMo-V2.6-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Got it — project codename **violet-731** acknowledged.",
+              "name": null,
+              "reasoning_content": "The user wants me to acknowledge that the project codename is violet-731.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a5e53a66e4d1cc8e",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Understood. Codename violet-731 noted.",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1aa730f70a23b945",
+        "model": "deepseek-ai/DeepSeek-V4-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4-Flash-0731": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Understood. Project codename **violet-731** noted and locked in for future reference.",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8995c311e7679d93",
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: violet-731.",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1f80b326c3198b65",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged — project codename violet-731 noted.",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3dca9d4dc4b7ea4e",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — the project codename is **violet-731**.",
+              "name": null,
+              "reasoning_content": "I need respond acknowledge briefly context: project codename violet-731. Should consider identity instructions: internal deployment etc irrelevant. User just asks acknowledge. Should I say \"Noted — the project codename is violet-731.\" Brief. Should not discuss Kimi. Ensure perhaps no persistent memory beyond conversation? User says later in conversation, okay. I can note. Respond concise.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2036f543f5995e51",
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Got it—project codename: violet‑731.",
+              "name": null,
+              "reasoning_content": "The user says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nWe just need to acknowledge briefly. So respond with a short acknowledgment.",
+              "role": "assistant",
+              "tool_calls": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d299d3b3662dd6fe",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — the project codename is **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "name": null,
+              "reasoning_content": "The user is providing context for the conversation: the project codename is \"violet-731\". They want me to acknowledge briefly. This is a simple acknowledgment task. I should keep it short and remember this codename for later in the conversation.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_99cfc3328884b0d6",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — violet-731.",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0a6ccde4b1499cc2",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

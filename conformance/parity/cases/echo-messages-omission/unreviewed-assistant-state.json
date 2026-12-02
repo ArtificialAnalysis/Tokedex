@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "echo-messages-omission/unreviewed-assistant-state",
+  "source": "all SDK paths follow the selected Group’s unsigned Chat reasoning echo contract > unreviewed assistant state",
+  "authority": "differential-echo-messages-omission",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture/echo",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked.",
+            "reasoning_opaque": "fixture-opaque"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.messages"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-server-reasoning-controls/messages-manual-thinking-budget",
+  "source": "server URL models forward native reasoning controls across all three SDKs > messages manual thinking budget",
+  "authority": "differential-custom-server-reasoning-controls",
+  "reference": "typescript",
+  "credentials": {},
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-custom",
+        "baseUrl": "https://custom.example.test/prefix/v1/",
+        "protocol": "anthropic.messages",
+        "upstreamModel": "fixture-upstream",
+        "apiKey": "obvious-fixture-key",
+        "messages": {
+          "apiVersion": "2023-06-01",
+          "maxOutputTokens": 4096
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-custom",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 4096,
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 2048
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "fixture-upstream",
+        "content": [
+          {
+            "type": "text",
+            "text": "fixture reply"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "thinking": {
+        "type": "enabled",
+        "budget_tokens": 2048
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

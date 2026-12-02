@@ -1,0 +1,51 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "thinking-machines",
+  "responses": {
+    "thinkingmachines/Inkling-2-Mini:peft:262144": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "name": null,
+              "reasoning_content": "The task is clear. The summary says exec_command was already called exactly once and the output was received. Now I need to call the finish tool with reason including AA_MATRIX_TOOL_731. No files were created, so paths is empty array.",
+              "role": "assistant",
+              "tool_call_id": null,
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"Task completed: printf AA_MATRIX_TOOL_731 was run via exec_command exactly once and returned the expected output AA_MATRIX_TOOL_731. No files were created or modified.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_da71c9d34ef3a6fc_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_da71c9d34ef3a6fc",
+        "model": "thinkingmachines/Inkling-2-Mini:peft:262144",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

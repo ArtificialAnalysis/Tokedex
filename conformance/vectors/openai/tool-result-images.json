@@ -1,0 +1,407 @@
+{
+  "provider": "openai",
+  "suite": "tool-result-images",
+  "cases": [
+    {
+      "name": "single_text_and_image",
+      "request": {
+        "model": "gpt-4o",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run the query."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_A",
+                "name": "run_query",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_A",
+            "content": [
+              {
+                "type": "text",
+                "text": "36 rows"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    72,
+                    105
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "continue"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run the query."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_A",
+                "type": "function",
+                "function": {
+                  "name": "run_query",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_A",
+            "content": "36 rows\n[tool returned 1 image(s); see the following user message]"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Images returned by tool call call_A:"
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,SGk="
+                }
+              },
+              {
+                "type": "text",
+                "text": "continue"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "multi_tool_one_turn_no_interleaving",
+      "request": {
+        "model": "gpt-4o",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_A",
+                "name": "run_a",
+                "arguments": {}
+              },
+              {
+                "id": "call_B",
+                "name": "run_b",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_A",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_B",
+            "content": [
+              {
+                "type": "text",
+                "text": "ok"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/jpeg",
+                  "data": [
+                    4,
+                    5,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "next"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_A",
+                "type": "function",
+                "function": {
+                  "name": "run_a",
+                  "arguments": "{}"
+                }
+              },
+              {
+                "id": "call_B",
+                "type": "function",
+                "function": {
+                  "name": "run_b",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_A",
+            "content": "[tool returned 1 image(s); see the following user message]"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_B",
+            "content": "ok\n[tool returned 1 image(s); see the following user message]"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Images returned by tool call call_A:"
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,AQID"
+                }
+              },
+              {
+                "type": "text",
+                "text": "Images returned by tool call call_B:"
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/jpeg;base64,BAUG"
+                }
+              },
+              {
+                "type": "text",
+                "text": "next"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "text_only_array_flattens",
+      "request": {
+        "model": "gpt-4o",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run it."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_A",
+                "name": "run_query",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_A",
+            "content": [
+              {
+                "type": "text",
+                "text": "part1"
+              },
+              {
+                "type": "text",
+                "text": "part2"
+              }
+            ]
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run it."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_A",
+                "type": "function",
+                "function": {
+                  "name": "run_query",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_A",
+            "content": "part1part2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "text_image_text_keeps_order",
+      "request": {
+        "model": "gpt-4o",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Inspect it."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_A",
+                "name": "inspect",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "call_A",
+            "content": [
+              {
+                "type": "text",
+                "text": "before"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    72,
+                    105
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "text": "after"
+              }
+            ]
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Inspect it."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_A",
+                "type": "function",
+                "function": {
+                  "name": "inspect",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_A",
+            "content": "[tool returned 3 content part(s); see the following user message]"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Content returned by tool call call_A, in order:"
+              },
+              {
+                "type": "text",
+                "text": "before"
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,SGk="
+                }
+              },
+              {
+                "type": "text",
+                "text": "after"
+              },
+              {
+                "type": "text",
+                "text": "End of content returned by tool call call_A."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

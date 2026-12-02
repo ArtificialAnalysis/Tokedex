@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "discovery/model-list",
+  "source": "gateway-mode clients preserve model discovery and all native HTTP dialects > model list",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-offline-receipt-secret"
+    }
+  },
+  "steps": [
+    {
+      "operation": "models.list",
+      "body": {}
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": true,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "supplied": [
+    "fixture-chat",
+    "fixture-fallback",
+    "fixture-gemini",
+    "fixture-google",
+    "fixture-messages",
+    "fixture-responses"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

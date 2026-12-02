@@ -1,0 +1,63 @@
+[package]
+name = "tokedex"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tokedex SDK: async Router clients, typed responses, streaming and tool workflows."
+readme = "README.md"
+
+[features]
+arbitrary-precision = ["serde_json/arbitrary_precision"]
+
+[dependencies]
+tokedex-credential-envelope.workspace = true
+aes-gcm.workspace = true
+base64.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+tokedex-core = { workspace = true, features = ["provider-http"] }
+tokedex-engine = { workspace = true }
+tokedex-codecs = { workspace = true }
+tokedex-telemetry = { workspace = true }
+async-trait = { workspace = true }
+async-stream = { workspace = true }
+futures = { workspace = true }
+indexmap.workspace = true
+reqwest = { workspace = true }
+percent-encoding.workspace = true
+serde = { workspace = true }
+serde_json.workspace = true
+schemars = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+thiserror = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+tokedex-catalogue = { workspace = true }
+bytes = { workspace = true }
+jsonschema = { workspace = true }
+libtest-mimic = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+wiremock = { workspace = true }
+tokedex-test-suite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+futures = { workspace = true }
+
+tokedex-openai = { workspace = true }
+tokedex-anthropic = { workspace = true }
+tokedex-google = { workspace = true }
+tokedex-openai-compatible = { workspace = true }
+tokedex-local-llm = { workspace = true }
+tokedex-stream-utils = { workspace = true }
+
+# One libtest-mimic trial per conformance/parity case and mode; parity.yml runs it.
+[[test]]
+name = "parity"
+harness = false

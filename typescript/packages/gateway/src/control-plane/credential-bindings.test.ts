@@ -1,0 +1,137 @@
+import { describe, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { PROVIDER_DESCRIPTORS, type ProviderDescriptor } from '@tokedex/engine';
+import { sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
+
+import { listCredentialBindings, type CredentialBinding } from './credential-bindings.js';
+import { testEnv } from '../test-env.fixtures.js';
+import type { StoreState } from '../config/store-state.js';
+import { testCatalogueInstalledAuthority as defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
+import { unopenedEnvelope } from './credential-custody.fixtures.js';
+
+// The defect these pin: a listing built from stored names alone reported
+// "No keys yet" on a container gateway that was routing live traffic, because
+// every credential it had came from the process environment and nothing writes
+// those to the store. The compiled tenant document names the credential authority.
+
+const VERIFIER = 'hmac1:v1:1f2e3d4c5b6a798807162534435261708f9e0d1c2b3a49586776859403a2b1c0';
+
+// The binding fields most tests pin; `providerInfo` has its own tests below.
+function rows(bindings: ReadonlyArray<CredentialBinding>) {
+  return bindings.map(({ name, source, providers }) => ({ name, source, providers }));
+}
+
+function compiled(sealed: readonly string[] = []): StoreState {
+  return {
+
+    compiledAuthoring: defaultTestAuthority().authoring,
+    config: {  server: { port: 0, masterKeyVerifier: VERIFIER } },
+    ...(sealed.length === 0 ? {} : { sealedKeys: Object.fromEntries(sealed.map((name) => [name, unopenedEnvelope(name)])) }),
+  };
+}
+
+describe('credential bindings — gateway', () => {
+  it('reads the tenant document, not model_list', () => {
+    // GEMINI_API_KEY is the case that proves it: `servableModelList` projects
+    // only the OpenAI and Anthropic rows, so a model_list-based listing would
+    // have hidden the Google credential while Google routes served traffic.
+    const bindings = listCredentialBindings(
+      compiled(),
+      testEnv({ OPENAI_API_KEY: 'sk-o', ANTHROPIC_API_KEY: 'sk-a', GEMINI_API_KEY: 'sk-g', XAI_API_KEY: 'sk-x', FIREWORKS_API_KEY: 'sk-f', DEEPINFRA_API_KEY: 'sk-d', DEEPSEEK_API_KEY: 'sk-ds', LEGACY_ONLY_API_KEY: 'sk-l' }),
+    );
+    // The provider ids come from the tenant document itself, so the dashboard
+    // no longer has to guess the mapping from model_list plus descriptor
+    // defaults — which cannot see an operator-chosen compiled reference.
+    assert.deepEqual(rows(bindings), [
+      { name: 'ANTHROPIC_API_KEY', source: 'environment', providers: ['anthropic'] },
+      { name: 'DEEPINFRA_API_KEY', source: 'environment', providers: ['deepinfra'] },
+      { name: 'FIREWORKS_API_KEY', source: 'environment', providers: ['fireworks'] },
+      { name: 'GEMINI_API_KEY', source: 'environment', providers: ['google'] },
+      { name: 'OPENAI_API_KEY', source: 'environment', providers: ['openai'] },
+      { name: 'XAI_API_KEY', source: 'environment', providers: ['xai'] },
+    ]);
+  });
+
+  it('reports a bound credential nothing supplies as unset', () => {
+    const bindings = listCredentialBindings(compiled(), testEnv({ OPENAI_API_KEY: 'sk-o' }));
+    assert.deepEqual(bindings.filter((b) => b.source === 'unset').map((b) => b.name), ['ANTHROPIC_API_KEY', 'DEEPINFRA_API_KEY', 'FIREWORKS_API_KEY', 'GEMINI_API_KEY', 'XAI_API_KEY']);
+  });
+
+  it('includes an explicit Novita credential binding in the inventory', () => {
+    const state = compiled();
+    const authoring = state.compiledAuthoring!;
+    const { revision: _revision, contentDigest: _digest, ...tenant } = TenantConfigurationSchema.parse(authoring.tenantConfiguration);
+    const withNovita = { ...state, compiledAuthoring: { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, providerTenants: [...tenant.providerTenants, {
+      providerTenantId: 'fixture-novita-tenant', providerId: 'novita',
+      credentialResolverRef: { kind: 'environment' as const, reference: 'NOVITA_API_KEY' },
+      enabledEndpointIds: ['fixture-novita-endpoint'],
+    }] }) } };
+    const bindings = listCredentialBindings(withNovita, testEnv({ NOVITA_API_KEY: 'synthetic-novita-key' }));
+    assert.deepEqual(rows(bindings).find(({ name }) => name === 'NOVITA_API_KEY'), { name: 'NOVITA_API_KEY', source: 'environment', providers: ['novita'] });
+    assert.equal(bindings.length, 7);
+  });
+
+
+  it('reports the alias spelling the environment actually holds', () => {
+    // A Gemini key kept as GOOGLE_AI_API_KEY satisfies the GEMINI_API_KEY
+    // binding HERE, because the compiled credential resolver really does walk
+    // `credentialSpellings` at execution time.
+    const bindings = listCredentialBindings(compiled(), testEnv({ GOOGLE_AI_API_KEY: 'sk-g' }));
+    assert.deepEqual(rows(bindings).find((b) => b.source === 'environment'), { name: 'GOOGLE_AI_API_KEY', source: 'environment', providers: ['google'] });
+    assert.ok(!bindings.some((b) => b.name === 'GEMINI_API_KEY'), 'the unsatisfied primary spelling must not also appear');
+  });
+
+  it('reports only stored credentials when a compiled store carries no authoring', () => {
+    // A static installed authority the control plane cannot enumerate from
+    // state. Falling back to `model_list` would describe routes this gateway
+    // does not serve.
+    const { compiledAuthoring: _authoring, ...staticAuthority } = compiled(['SPARE_API_KEY']);
+    assert.deepEqual(
+      listCredentialBindings(staticAuthority, testEnv({ LEGACY_ONLY_API_KEY: 'sk-l' })),
+      [{ name: 'SPARE_API_KEY', source: 'store', providers: [], providerInfo: [] }],
+    );
+  });
+
+});
+
+describe('credential bindings — provider info', () => {
+  it('names each provider from the catalogue and links a key page from the engine descriptor', () => {
+    const state = compiled();
+    const catalogue = state.compiledAuthoring!.catalogue as { providers: { providerId: string; displayName: string }[] };
+    const displayNames = new Map(catalogue.providers.map((provider) => [provider.providerId, provider.displayName]));
+    const descriptors = PROVIDER_DESCRIPTORS as Readonly<Record<string, ProviderDescriptor | undefined>>;
+    const bindings = listCredentialBindings(state, testEnv({}));
+    assert.ok(bindings.length > 0);
+    for (const binding of bindings) {
+      assert.deepEqual(binding.providerInfo.map(({ id }) => id), binding.providers, 'aligned with providers');
+      for (const info of binding.providerInfo) {
+        assert.equal(info.displayName, displayNames.get(info.id) ?? info.id);
+        assert.equal(info.apiKeyUrl, descriptors[info.id]?.apiKeyUrl ?? null);
+      }
+    }
+    // At least one provider with a descriptor URL and one without, so both
+    // branches above ran.
+    const infos = bindings.flatMap((binding) => binding.providerInfo);
+    assert.ok(infos.some((info) => info.apiKeyUrl !== null));
+    assert.ok(infos.some((info) => info.apiKeyUrl === null));
+  });
+
+  it('falls back to the provider id when the catalogue does not name it', () => {
+    const state = compiled();
+    const authoring = state.compiledAuthoring!;
+    const unnamed = { ...state, compiledAuthoring: { ...authoring, catalogue: { ...(authoring.catalogue as object), providers: [] } } };
+    for (const binding of listCredentialBindings(unnamed, testEnv({}))) {
+      for (const info of binding.providerInfo) assert.equal(info.displayName, info.id);
+    }
+  });
+});
+
+describe('credential bindings — redaction', () => {
+  it('never carries a value', () => {
+    const bindings = listCredentialBindings(
+      compiled(['OPENAI_API_KEY']),
+      testEnv({ OPENAI_API_KEY: 'sk-also-secret' }),
+    );
+    assert.ok(!JSON.stringify(bindings).includes('sk-'), 'a binding listing must be secret-free');
+  });
+});

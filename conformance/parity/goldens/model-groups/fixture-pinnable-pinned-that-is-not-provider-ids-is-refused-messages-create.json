@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-pinnable-pinned-that-is-not-provider-ids-is-refused-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "Fireworks AI"
+        },
+        "body": {
+          "model": "fixture/pinnable",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "x-tokedex-provider must be provider ids separated by commas, such as fireworks or fireworks, deepinfra"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "x-tokedex-provider must be provider ids separated by commas, such as fireworks or fireworks, deepinfra"
+    }
+  },
+  "caseDigest": "868a5b32c5d5b2c73c4d71ffa3accfd95f2b4862b66a4218b34bce794129f4a2"
+}

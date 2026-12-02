@@ -1,0 +1,52 @@
+{
+  "name": "@tokedex/llm-replay",
+  "version": "0.0.1",
+  "description": "Record/replay loopback double for LLM provider wire traffic: provider-native auth swap, SSE synthesis and reassembly, volatile-field normalization, and serve-time templating.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@tokedex/core": "workspace:*",
+    "@tokedex/openai-compatible": "workspace:*",
+    "@tokedex/provider-configuration": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepack": "tsc -b",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/llm-replay"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "llm",
+    "ai",
+    "record-replay",
+    "mock",
+    "fixtures",
+    "sse",
+    "openai",
+    "anthropic",
+    "google",
+    "tokedex",
+    "artificial-analysis"
+  ]
+}

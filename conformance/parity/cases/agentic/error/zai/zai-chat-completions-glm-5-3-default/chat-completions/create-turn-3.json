@@ -1,0 +1,180 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/zai/zai-chat-completions-glm-5-3-default/chat-completions/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/zai-chat-completions--glm-5.3--default openai.chat-completions turn 3",
+  "authority": "agentic-deepinfra-glm-5-3-chat-completions",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "INCO_API_KEY": "obvious-offline-fixture-key",
+    "COMPACTIFAI_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "z-ai/glm-5.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "reasoning_content": "The user wants me to look up two keys: \"alpha\" and \"beta\". These are independent calls, so I should make them both at once in the same block.",
+            "tool_calls": [
+              {
+                "id": "call_-7038469018864318413",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_-7038469018864318412",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_-7038469018864318413",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_-7038469018864318412",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "assistant",
+            "reasoning_content": "Both calls failed with a busy error. I need to retry them. Let me try again.",
+            "tool_calls": [
+              {
+                "id": "call_-7038466510603411970",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_-7038466510603411969",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_-7038466510603411970",
+            "content": "AA2AF 29"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_-7038466510603411969",
+            "content": "B4223 48"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "providers": [
+        "zai"
+      ],
+      "headers": {
+        "x-tokedex-provider": "zai"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "json": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "AA2AF 29-B4223 48",
+              "reasoning_content": "The values are \"AA2AF 29\" and \"B4223 48\". The user wants them joined by a hyphen, and nothing else.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1795929845,
+        "id": "20261129132404a31229b322ea40db",
+        "model": "glm-5.3",
+        "object": "chat.completion",
+        "request_id": "20261129132404a31229b322ea40db",
+        "usage": {
+          "completion_tokens": 45,
+          "completion_tokens_details": {
+            "reasoning_tokens": 33
+          },
+          "prompt_tokens": 358,
+          "prompt_tokens_details": {
+            "cached_tokens": 256
+          },
+          "total_tokens": 403
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

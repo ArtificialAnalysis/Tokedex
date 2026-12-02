@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "provider-order/fixture-ordered-that-is-not-provider-ids-is-refused-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider-order": "Fireworks AI"
+        },
+        "body": {
+          "model": "fixture/ordered",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "x-tokedex-provider-order must be provider ids separated by commas, such as fireworks or fireworks, deepinfra"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "x-tokedex-provider-order must be provider ids separated by commas, such as fireworks or fireworks, deepinfra"
+    }
+  },
+  "caseDigest": "5960244c0ec14647d19264f84f850043cb0f24732d2a0e7356e94efc6a93a014"
+}

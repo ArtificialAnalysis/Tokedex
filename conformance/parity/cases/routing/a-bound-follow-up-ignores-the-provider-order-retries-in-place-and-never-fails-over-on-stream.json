@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing/a-bound-follow-up-ignores-the-provider-order-retries-in-place-and-never-fails-over-on-stream",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > a bound follow-up ignores the provider order, retries in place and never fails over on stream",
+  "authority": "differential-routing",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture/follow-up",
+        "input": "Hello",
+        "store": true
+      }
+    },
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "fixture/follow-up",
+        "input": "Hello",
+        "store": false,
+        "previous_response_id": "$previous"
+      },
+      "headers": {
+        "x-tokedex-provider-order": "novita"
+      },
+      "providerOrder": [
+        "novita"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    },
+    {
+      "status": 503,
+      "json": {
+        "error": {
+          "message": "temporarily unavailable"
+        }
+      },
+      "headers": {
+        "retry-after": "0"
+      }
+    },
+    {
+      "status": 503,
+      "json": {
+        "error": {
+          "message": "temporarily unavailable"
+        }
+      },
+      "headers": {
+        "retry-after": "0"
+      }
+    },
+    {
+      "status": 503,
+      "json": {
+        "error": {
+          "message": "temporarily unavailable"
+        }
+      },
+      "headers": {
+        "retry-after": "0"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 4
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

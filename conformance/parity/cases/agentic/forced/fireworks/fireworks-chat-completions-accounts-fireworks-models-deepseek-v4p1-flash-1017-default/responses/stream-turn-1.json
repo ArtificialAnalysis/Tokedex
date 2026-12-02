@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/responses/stream-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default openai.responses turn 1 streamed",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-responses",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "name": "lookup"
+        }
+      },
+      "providers": [
+        "fireworks"
+      ],
+      "headers": {
+        "x-tokedex-provider": "fireworks"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_bbbdca0e37ac4d01a4cc9934\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"key\\\":\\\"\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"alpha\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_7ea62db5d9564940a7c06ac3\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{\\\"key\\\":\\\"\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"beta\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"\\\"\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\"},\"finish_reason\":null,\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"object\":\"chat.completion.chunk\",\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\",\"raw_output\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-c9b09242\",\"choices\":[],\"created\":1795929820,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"service_tier\":null,\"system_fingerprint\":null,\"object\":\"chat.completion.chunk\",\"usage\":{\"prompt_tokens\":342,\"completion_tokens\":66,\"total_tokens\":408,\"prompt_tokens_details\":{\"audio_tokens\":null,\"cached_tokens\":212},\"completion_tokens_details\":{\"accepted_prediction_tokens\":null,\"audio_tokens\":null,\"reasoning_tokens\":0,\"rejected_prediction_tokens\":null}}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

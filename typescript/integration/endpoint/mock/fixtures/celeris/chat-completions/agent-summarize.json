@@ -1,0 +1,43 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "celeris",
+  "responses": {
+    "celeris-1": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe user requested the execution of a specific shell command followed by a formatted response based on the output. The goal was to verify tool usage and provide a specific string and mathematical assertion.\n</overview>\n<history>\n1. The user asked me to run `printf AA_MATRIX_TOOL_731` exactly once using the shell tool.\n   - I executed the command.\n   - I captured the output `AA_MATRIX_TOOL_731`.\n   - I prepared the final response containing the output and the required statement.\n</history>\n<work_done>\nWork completed:\n- [x] Executed `printf` command.\n- [x] Formatted and delivered requested output.\n</work_done>\n<technical_details>\n- The task was a straightforward test of tool execution and the ability to process standard output.\n</technical_details>\n<important_files>\n- No files were modified or created during this task.\nimportant_files>\n<next_steps>\nRemaining work:\n- No next steps are needed.\n</next_steps>\n\n<checkpoint_title>Executing shell command and verification</checkpoint_title>",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_83b37c64304db61c",
+        "model": "celeris-1",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-5-5-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "amazon-bedrock"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                  "content": "A5C95 59"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                  "content": "BC1BE 72"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5-5--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "global.anthropic.claude-opus-5-5",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "anthropic/claude-opus-5.5",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "CAQS8QQKEggUEAEYAjgBQgh0aGlua2luZxIM3WBGr9FQhmVUT+t4GgyuLWYCIQkkXepE7pYiMHisRIBAsk47baCK17kakSQIldqqXuzKgOJ/JXHm4seOPj6zkBoPdNPbNoCWryySyyqMBJ4nL5tA76VR3V7XeUFW2ngFMEShlxrc5FdFO94pPzdlJq1+t72Dzr+538dAfIn9YoZg/zYJujc9ETtMfEvIs07cfxOYqFC2hPKEwwnQvZMlLd8yt1plslnUt/wtYH4kjn+Va04oeeAhbPHlZHY6UaZFKfk7jm8a6MlBFLru7OIAkSTgjaDiTktf1xIP1cToXuIGkp+xj8ywRQ76DgeuiqoowwQyRXJ8eu+bz8dcvPBrTe501SurNNiRo6HzN7nh/xRVzcbTHUy+kgdW5pQleAJcW48AKbeu3iA3Inkl/tTatqHZyOuRC0uOuziBpJy6EiXH4t6ECnW8IYVkz9pFT+d+21nUnErYsPzBNEohY1ICPH+kUD19TRLo5KL6Dz1lBVhVZLm9yF+Ks7DDQrA6lKcio3/VT37zrPE6DsvpaUJP0ZLfRJkx0sATrJ7mb/ZwHVt1O+vfF6oivVdVwVEP9JTozipbwpJIlGnxdm3gnkIgni59oKQl0ZGah3hz3Z4a6c4N+6DdGpfAxhrnteBcYNqTIPYlfPMKm3ro2EzEg6T8olK4QKDcvFPqHZTGzvD3E0x+FzUERgqlp93oXmX3UG/4U5LAPOxIWfs+zQrVxKoNY+eqhrNqlS291W982JY51/0Rtb7xeneRH5g1qoO37RJw/Vu03D2oFmRNdC9EhzdOSFWkvN/LvIz7hOBwGAE="
+            },
+            {
+              "type": "text",
+              "text": "A5C95 59-BC1BE 72"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 597,
+            "output_tokens": 79,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 63
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/global.anthropic.claude-opus-5-5/invoke",
+      "body": {
+        "anthropic_version": "bedrock-2023-05-31",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                "content": "A5C95 59"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                "content": "BC1BE 72"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "signature": "CAQS8QQKEggUEAEYAjgBQgh0aGlua2luZxIM3WBGr9FQhmVUT+t4GgyuLWYCIQkkXepE7pYiMHisRIBAsk47baCK17kakSQIldqqXuzKgOJ/JXHm4seOPj6zkBoPdNPbNoCWryySyyqMBJ4nL5tA76VR3V7XeUFW2ngFMEShlxrc5FdFO94pPzdlJq1+t72Dzr+538dAfIn9YoZg/zYJujc9ETtMfEvIs07cfxOYqFC2hPKEwwnQvZMlLd8yt1plslnUt/wtYH4kjn+Va04oeeAhbPHlZHY6UaZFKfk7jm8a6MlBFLru7OIAkSTgjaDiTktf1xIP1cToXuIGkp+xj8ywRQ76DgeuiqoowwQyRXJ8eu+bz8dcvPBrTe501SurNNiRo6HzN7nh/xRVzcbTHUy+kgdW5pQleAJcW48AKbeu3iA3Inkl/tTatqHZyOuRC0uOuziBpJy6EiXH4t6ECnW8IYVkz9pFT+d+21nUnErYsPzBNEohY1ICPH+kUD19TRLo5KL6Dz1lBVhVZLm9yF+Ks7DDQrA6lKcio3/VT37zrPE6DsvpaUJP0ZLfRJkx0sATrJ7mb/ZwHVt1O+vfF6oivVdVwVEP9JTozipbwpJIlGnxdm3gnkIgni59oKQl0ZGah3hz3Z4a6c4N+6DdGpfAxhrnteBcYNqTIPYlfPMKm3ro2EzEg6T8olK4QKDcvFPqHZTGzvD3E0x+FzUERgqlp93oXmX3UG/4U5LAPOxIWfs+zQrVxKoNY+eqhrNqlS291W982JY51/0Rtb7xeneRH5g1qoO37RJw/Vu03D2oFmRNdC9EhzdOSFWkvN/LvIz7hOBwGAE=",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "text": "A5C95 59-BC1BE 72",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "anthropic/claude-opus-5.5",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "input_tokens": 597,
+        "output_tokens": 79,
+        "output_tokens_details": {
+          "thinking_tokens": 63
+        }
+      }
+    }
+  },
+  "caseDigest": "df7221d0003ba48ecc9fed2f6f211740903571754c94af491bc96810d375bba1"
+}

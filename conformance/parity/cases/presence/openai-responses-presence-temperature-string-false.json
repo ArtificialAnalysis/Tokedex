@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "presence/openai-responses-presence-temperature-string-false",
+  "source": "native input presence and defaults match the gateway without coercing delivery modes > openai.responses presence temperature string false",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-responses",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 64,
+        "temperature": "0.5"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "@tokedex/provider-runtime-config",
+  "private": true,
+  "description": "Runtime manifest for the reviewed ProviderAPI set, projected from the compiled provider configuration.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./projection": {
+      "types": "./dist/projection.d.ts",
+      "import": "./dist/projection.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "config:check": "node --import tsx src/check-generated.ts",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/anthropic": "workspace:*",
+    "@tokedex/codecs": "workspace:*",
+    "@tokedex/core": "workspace:*",
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/google": "workspace:*",
+    "@tokedex/openai": "workspace:*",
+    "@tokedex/provider-runtime-assets": "workspace:*",
+    "@tokedex/provider-configuration": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

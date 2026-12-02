@@ -1,0 +1,481 @@
+//! Native public resources retain their wire grammar over canonical execution.
+use async_trait::async_trait;
+use futures::StreamExt;
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
+use tokedex::Router;
+use tokedex::RouterCustomModel;
+use tokedex::RouterCustomProtocol;
+use tokedex::RouterOptions;
+use tokedex::wire;
+use tokedex_core::errors::RouterError;
+use tokedex_core::provider::RequestContext;
+use tokedex_core::transport::HttpRequest;
+use tokedex_core::transport::HttpResponse;
+use tokedex_core::transport::HttpTransport;
+
+struct Fixture {
+    bytes: String,
+    requests: Mutex<Vec<HttpRequest>>,
+}
+#[async_trait]
+impl HttpTransport for Fixture {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        _: RequestContext,
+    ) -> Result<HttpResponse, RouterError> {
+        self.requests.lock().unwrap().push(request);
+        Ok(HttpResponse::bytes(200, self.bytes.clone()))
+    }
+}
+fn router(protocol: &str, stream: bool) -> (Router, Arc<Fixture>) {
+    router_for_owner(protocol, stream, None)
+}
+fn router_for_owner(protocol: &str, stream: bool, owner: Option<&str>) -> (Router, Arc<Fixture>) {
+    let vectors: Value = serde_json::from_str(include_str!(
+        "../../../../conformance/sdk-runtime/custom-endpoints.v1.json"
+    ))
+    .unwrap();
+    let fixture = &vectors["responses"][protocol][if stream { "streamed" } else { "buffered" }];
+    let transport = Arc::new(Fixture {
+        bytes: fixture["text"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| fixture["json"].to_string()),
+        requests: Mutex::new(vec![]),
+    });
+    let mut model = RouterCustomModel::new("fixture-public", "https://fixture.invalid/v1");
+    model.upstream_model = Some("fixture-native".into());
+    model.protocol = Some(match protocol {
+        "openai.responses" => RouterCustomProtocol::Responses,
+        "anthropic.messages" => RouterCustomProtocol::Messages {
+            api_version: "2023-06-01".into(),
+            max_output_tokens: 127,
+        },
+        _ => RouterCustomProtocol::ChatCompletions,
+    });
+    let router = Router::new(RouterOptions {
+        custom_models: vec![model],
+        continuation: tokedex::RouterContinuationOptions {
+            owner_key: owner.map(str::to_owned),
+            ..Default::default()
+        },
+        transport: Some(transport.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    (router, transport)
+}
+
+#[tokio::test]
+async fn native_messages_server_preserves_effort_with_disabled_thinking() {
+    for streaming in [false, true] {
+        let (router, transport) = router("anthropic.messages", streaming);
+        let request: wire::MessagesRequest = serde_json::from_value(json!({
+            "model":"fixture-public", "messages":[{"role":"user","content":"hi"}],
+            "thinking":{"type":"disabled"}, "output_config":{"effort":"high"},
+        }))
+        .unwrap();
+        let messages = router.messages();
+        if streaming {
+            let mut events = messages.stream(request);
+            while let Some(event) = events.next().await {
+                event.unwrap();
+            }
+        } else {
+            messages.create(request).await.unwrap();
+        }
+        let sent = transport.requests.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].body["thinking"], json!({"type":"disabled"}));
+        assert_eq!(sent[0].body["output_config"], json!({"effort":"high"}));
+    }
+}
+
+#[tokio::test]
+async fn embedded_gemini_resolves_exact_namespaced_models_and_preserves_native_wire_ids() {
+    use tokedex_catalogue::{Catalogue, content_digest};
+
+    for model in ["maker/model.v1.2", "custom-atom"] {
+        for streaming in [false, true] {
+            let mut authority = Catalogue::bundled().unwrap().compiled().clone();
+            let groups = authority["deploymentGroups"].as_array().unwrap();
+            let index = groups
+                .iter()
+                .position(|group| {
+                    group["enabled"] == true
+                        && group["addressable"] != false
+                        && group["clientDialectId"] == "google.generate-content"
+                        && group["operation"]["providerDialectId"] == "google.generate-content"
+                        && group["deploymentIds"].as_array().unwrap().len() == 1
+                })
+                .unwrap();
+            let deployment_id = groups[index]["deploymentIds"][0].clone();
+            let native = authority["deployments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|deployment| deployment["deploymentId"] == deployment_id)
+                .unwrap()["upstreamModelId"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            authority["deploymentGroups"][index]["publicModelId"] = json!(model);
+            authority.as_object_mut().unwrap().remove("contentDigest");
+            authority["contentDigest"] = json!(content_digest(
+                "compiled-provider-configuration.v1/content",
+                &authority
+            ));
+            let reply = json!({"responseId":"fixture-response","modelVersion":"native-wire-model","candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"hello"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":2,"candidatesTokenCount":1,"totalTokenCount":3}});
+            let transport = Arc::new(Fixture {
+                bytes: if streaming {
+                    format!("data: {reply}\n\n")
+                } else {
+                    reply.to_string()
+                },
+                requests: Mutex::new(vec![]),
+            });
+            let router = Router::builder()
+                .authority(authority)
+                .credentials(Arc::new(|_| Some("synthetic-gemini-key".into())))
+                .transport(transport.clone())
+                .build()
+                .unwrap();
+            let input = || {
+                serde_json::from_value::<wire::GeminiRequest>(
+                    json!({"contents":[{"role":"user","parts":[{"text":"hello"}]}]}),
+                )
+                .unwrap()
+            };
+            if streaming {
+                let chunks = router
+                    .generate_content()
+                    .stream(model, input())
+                    .collect::<Vec<_>>()
+                    .await;
+                assert!(!chunks.is_empty());
+                for chunk in chunks {
+                    chunk.unwrap();
+                }
+            } else {
+                router
+                    .generate_content()
+                    .create(model, input())
+                    .await
+                    .unwrap();
+            }
+            for invalid in [
+                "model.v1.2",
+                "maker%2Fmodel.v1.2",
+                "maker/model.v1.2/extra",
+                "maker/.",
+                "maker/..",
+                ".",
+                "..",
+                "",
+                "other/model.v1.2",
+            ] {
+                assert!(
+                    router
+                        .generate_content()
+                        .create(invalid, input())
+                        .await
+                        .is_err(),
+                    "{invalid}"
+                );
+                let chunks = router
+                    .generate_content()
+                    .stream(invalid, input())
+                    .collect::<Vec<_>>()
+                    .await;
+                assert_eq!(chunks.len(), 1, "{invalid}");
+                assert!(chunks[0].is_err(), "{invalid}");
+            }
+            let requests = transport.requests.lock().unwrap();
+            assert_eq!(
+                requests.len(),
+                1,
+                "invalid and retired selectors never dispatch"
+            );
+            let request = &requests[0];
+            let url = reqwest::Url::parse(&request.url).unwrap();
+            let suffix = if streaming {
+                ":streamGenerateContent"
+            } else {
+                ":generateContent"
+            };
+            let encoded =
+                reqwest::Url::parse(&format!("https://fixture.invalid/models/{native}{suffix}"))
+                    .unwrap();
+            assert!(url.path().ends_with(encoded.path()), "{}", request.url);
+            assert!(request.body.get("model").is_none());
+            assert!(request.body.get("contents").is_some());
+        }
+    }
+}
+
+#[tokio::test]
+async fn router_cache_scope_is_local_unless_explicit() {
+    for streaming in [false, true] {
+        let mut affinities = Vec::new();
+        for owner in [None, None, Some("fixture-owner"), Some("fixture-owner")] {
+            let (router, transport) = router_for_owner("openai.responses", streaming, owner);
+            for _ in 0..2 {
+                let mut request = wire::ResponsesRequest::new("fixture-public", "hello");
+                request.prompt_cache_key =
+                    tokedex_core::ir::Presence::Value("fixture-cache".into());
+                if streaming {
+                    let mut events = router.responses().stream(request);
+                    while let Some(event) = events.next().await {
+                        event.unwrap();
+                    }
+                } else {
+                    router.responses().create(request).await.unwrap();
+                }
+            }
+            let requests = transport.requests.lock().unwrap();
+            let first = requests[0].body["prompt_cache_key"].as_str().unwrap();
+            assert_eq!(first.len(), 64);
+            assert_eq!(first, requests[1].body["prompt_cache_key"]);
+            affinities.push(first.to_owned());
+        }
+        assert_ne!(affinities[0], affinities[1]);
+        assert_eq!(affinities[2], affinities[3]);
+    }
+}
+#[tokio::test]
+async fn native_buffered_resources_return_their_public_wire_shapes() {
+    let (router, transport) = router("openai.responses", false);
+    let response = router
+        .responses()
+        .create(wire::ResponsesRequest::new("fixture-public", "hello"))
+        .await
+        .unwrap();
+    assert!(!response.output_text().is_empty());
+    assert_eq!(response.object, "response");
+    assert_eq!(response.model, "fixture-public");
+    assert!(
+        transport.requests.lock().unwrap()[0]
+            .url
+            .ends_with("/responses")
+    );
+    let (router, _) = self::router("anthropic.messages", false);
+    let response = router
+        .messages()
+        .create(wire::MessagesRequest::new(
+            "fixture-public",
+            vec![wire::Message::user("hello")],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.kind, "message");
+    assert!(matches!(
+        response.content[0],
+        wire::ContentBlock::Text { .. }
+    ));
+    assert_eq!(response.stop_reason.as_deref(), Some("end_turn"));
+    let (router, _) = self::router("openai.chat-completions", false);
+    let response = router
+        .chat()
+        .completions()
+        .create(wire::ChatCompletionsRequest::new(
+            "fixture-public",
+            vec![wire::Message::user("hello")],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.object, "chat.completion");
+    assert_eq!(response.choices[0].message.role, "assistant");
+}
+#[tokio::test]
+async fn native_streams_return_dialect_events_and_successful_terminal_usage() {
+    let (router, _) = router("openai.responses", true);
+    let events: Vec<_> = router
+        .responses()
+        .stream(wire::ResponsesRequest::new("fixture-public", "hello"))
+        .collect()
+        .await;
+    let events = events.into_iter().collect::<Result<Vec<_>, _>>().unwrap();
+    assert_eq!(events.last().unwrap().kind, "response.completed");
+    let (router, _) = self::router("anthropic.messages", true);
+    let events: Vec<_> = router
+        .messages()
+        .stream(wire::MessagesRequest::new(
+            "fixture-public",
+            vec![wire::Message::user("hello")],
+        ))
+        .collect()
+        .await;
+    let events = events.into_iter().collect::<Result<Vec<_>, _>>().unwrap();
+    assert_eq!(events.first().unwrap().kind, "message_start");
+    assert_eq!(events.last().unwrap().kind, "message_stop");
+    let (router, _) = self::router("openai.chat-completions", true);
+    let mut request =
+        wire::ChatCompletionsRequest::new("fixture-public", vec![wire::Message::user("hello")]);
+    request
+        .fields
+        .insert("stream_options".into(), json!({"include_usage":true}));
+    let events: Vec<_> = router.chat().completions().stream(request).collect().await;
+    let events = events.into_iter().collect::<Result<Vec<_>, _>>().unwrap();
+    assert_eq!(
+        events[0].choices[0].delta.role,
+        Some(tokedex::wire::AssistantRole::Assistant)
+    );
+    assert!(events.last().unwrap().choices.is_empty());
+}
+
+#[tokio::test]
+async fn native_messages_refuses_null_tool_discriminators_before_dispatch() {
+    for streaming in [false, true] {
+        let (router, transport) = router("anthropic.messages", streaming);
+        let mut body = json!({"model":"fixture-public","messages":[{"role":"user","content":"hello"}],"tools":[{"type":null,"name":"lookup","input_schema":{"type":"object"}}]});
+        assert!(serde_json::from_value::<wire::MessagesRequest>(body.clone()).is_err());
+        body["tools"][0].as_object_mut().unwrap().remove("type");
+        let mut input: wire::MessagesRequest = serde_json::from_value(body).unwrap();
+        let wire::Tool::Messages(tool) = &mut input.tools.as_mut().unwrap()[0] else {
+            panic!("expected a Messages function tool");
+        };
+        tool.fields.insert("type".into(), Value::Null);
+        if streaming {
+            assert!(
+                router
+                    .messages()
+                    .stream(input)
+                    .collect::<Vec<_>>()
+                    .await
+                    .into_iter()
+                    .collect::<Result<Vec<_>, _>>()
+                    .is_err()
+            );
+        } else {
+            assert!(router.messages().create(input).await.is_err());
+        }
+        assert!(transport.requests.lock().unwrap().is_empty());
+        let mut valid =
+            wire::MessagesRequest::new("fixture-public", vec![wire::Message::user("hello")]);
+        valid.tools = Some(vec![
+            serde_json::from_value(json!({"name":"lookup","input_schema":{"type":"object"}}))
+                .unwrap(),
+        ]);
+        if streaming {
+            router
+                .messages()
+                .stream(valid)
+                .collect::<Vec<_>>()
+                .await
+                .into_iter()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+        } else {
+            router.messages().create(valid).await.unwrap();
+        }
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+    }
+}
+#[tokio::test]
+async fn native_resource_refuses_a_custom_model_installed_on_another_dialect() {
+    let (router, transport) = router("openai.chat-completions", false);
+    assert!(
+        router
+            .responses()
+            .create(wire::ResponsesRequest::new("fixture-public", "hello"))
+            .await
+            .is_err()
+    );
+    assert!(transport.requests.lock().unwrap().is_empty());
+    assert!(
+        router
+            .chat()
+            .completions()
+            .create(wire::ChatCompletionsRequest::new(
+                "fixture-public",
+                vec![wire::Message::user("hello")]
+            ))
+            .await
+            .is_ok()
+    );
+}
+#[tokio::test]
+async fn native_responses_keeps_local_continuation_and_replays_native_items() {
+    let (router, transport) = router("openai.responses", false);
+    let first = router
+        .responses()
+        .create(wire::ResponsesRequest::new("fixture-public", "hello"))
+        .await
+        .unwrap();
+    let mut followup = wire::ResponsesRequest::new("fixture-public", "again");
+    followup.previous_response_id = tokedex_core::ir::Presence::Value(first.id);
+    router.responses().create(followup).await.unwrap();
+    let requests = transport.requests.lock().unwrap();
+    assert!(requests[1].body["input"].as_array().unwrap().len() > 1);
+    assert!(requests[1].body.get("previous_response_id").is_none());
+    assert_eq!(requests[1].body["store"], false);
+}
+
+#[tokio::test]
+async fn native_messages_headers_are_admitted_before_transport_and_never_replace_authentication() {
+    let (router, transport) = router("anthropic.messages", false);
+    let invalid = router.with_options(
+        tokedex::RequestOptions::default()
+            .headers([("Anthropic-Version".into(), "unsupported-fixture".into())]),
+    );
+    assert!(
+        invalid
+            .messages()
+            .create(wire::MessagesRequest::new(
+                "fixture-public",
+                vec![wire::Message::user("hello")]
+            ))
+            .await
+            .is_err()
+    );
+    assert!(transport.requests.lock().unwrap().is_empty());
+    let valid = router.with_options(tokedex::RequestOptions::default().headers([
+        ("anthropic-version".into(), "2023-06-01".into()),
+        ("authorization".into(), "must-not-be-forwarded".into()),
+    ]));
+    valid
+        .messages()
+        .create(
+            wire::MessagesRequest::new("fixture-public", vec![wire::Message::user("hello")])
+                .max_tokens(32),
+        )
+        .await
+        .unwrap();
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests[0].headers["anthropic-version"], "2023-06-01");
+    assert!(!requests[0].headers.contains_key("authorization"));
+}
+
+#[tokio::test]
+async fn explicit_null_reasoning_controls_require_custom_endpoint_authority() {
+    for streaming in [false, true] {
+        for (field, reason) in [
+            ("effort", "$.reasoning.effort"),
+            ("summary", "$.reasoning.summary"),
+        ] {
+            let (router, transport) = router("openai.responses", streaming);
+            let request:wire::ResponsesRequest=serde_json::from_value(json!({"model":"fixture-public","input":"hello","store":false,"reasoning":{field:null}})).unwrap();
+            if streaming {
+                let mut stream = router.responses().stream(request);
+                let error = stream.next().await.unwrap().unwrap_err();
+                assert!(error.to_string().contains(reason));
+                assert!(stream.next().await.is_none());
+            } else {
+                let error = router.responses().create(request).await.unwrap_err();
+                assert!(error.to_string().contains(reason));
+            }
+            assert!(transport.requests.lock().unwrap().is_empty());
+        }
+    }
+    for reasoning in [Value::Null, json!({})] {
+        let (router, transport) = router("openai.responses", false);
+        let request: wire::ResponsesRequest = serde_json::from_value(
+            json!({"model":"fixture-public","input":"hello","store":false,"reasoning":reasoning}),
+        )
+        .unwrap();
+        router.responses().create(request).await.unwrap();
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+    }
+}

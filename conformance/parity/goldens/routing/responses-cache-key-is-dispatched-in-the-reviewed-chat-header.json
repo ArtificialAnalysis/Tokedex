@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/responses-cache-key-is-dispatched-in-the-reviewed-chat-header",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "nvidia/nemotron-3.5-lightning",
+          "input": "Hello",
+          "store": false,
+          "prompt_cache_key": "fixture-client-key"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "nvidia/nemotron-3.5-lightning",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json",
+        "x-session-affinity": "034c6c85cdf13de709f6448121deb601d4f6d6d583aa222756920145fe394c35"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-session-affinity"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "nvidia/nemotron-3.5-lightning",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "0137659395be7d0f0cbf7eb22a897cafc657c3f62fc85d6f05aab671ee18eccd"
+}

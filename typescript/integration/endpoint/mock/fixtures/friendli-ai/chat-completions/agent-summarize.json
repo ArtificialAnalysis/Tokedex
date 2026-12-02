@@ -1,0 +1,40 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Conversation Summary\n\n**1. Task Overview**\nThe task requires two specific sequential actions:\n- Use the `exec_command` tool **exactly once** with the command `printf AA_MATRIX_TOOL_731`\n- After reading its output, call the `finish` tool with a reason that includes the string `AA_MATRIX_TOOL_731`\n\nThe task prompt also included a large block of repeated harmless filler text (\"context-filler-731\" repeated many times) with a note to retain it until native compaction occurs — this does not require any action on my part beyond completing the stated tool actions.\n\n**2. Progress Made**\n- Called `exec_command` once with the exact command: `printf AA_MATRIX_TOOL_731`\n- Tool output confirmed: `AA_MATRIX_TOOL_731`\n- No files were created or modified (the command only printed a string to stdout)\n\n**3. Current State**\n- The `exec_command` requirement is **fully satisfied** — it has been run exactly once, never more\n- The output `AA_MATRIX_TOOL_731` was successfully read and verified\n- Nothing remains in the tool-execution phase\n\n**4. Next Steps**\n- The **only remaining action** is to call the `finish` tool\n- The `finish` tool's `reason` field must include the string `AA_MATRIX_TOOL_731`\n- The `paths` field should be empty (or omitted) since no files were created or modified\n- **Critical constraint:** Do NOT call `exec_command` again — the requirement of \"exactly once\" has already been met\n\n**5. Important Context**\n- Tool signature for finishing: `finish(reason: str, paths: list[str])` — reason is required, paths should not include directories\n- The exact token to include in the reason: `AA_MATRIX_TOOL_731`\n- The HMAC/finish note states a separate turn may be needed to finish; this summary turn was inserted by the system for compaction, and the next assistant turn should proceed directly to calling `finish`\n- No dependencies, configurations, or edge cases beyond the above — the task is a simple tool-invocation verification exercise",
+              "reasoning": "The user is asking me to create a concise summary of the conversation so far. But wait — there's something important here. The task itself contains an instruction to \"Retain this harmless filler until native compaction occurs\" — meaning the filler content should survive until a native compaction happens. However, the system is now telling me the context window is approaching its limit and asking me to summarize.\n\nActually, looking at this more carefully, this message appears to be a request for me to summarize the conversation. This could be an attempt at a compaction prompt. Let me just provide the summary as requested, including the key information.\n\nKey facts:\n1. Task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\n2. Progress: I executed the command once with the exact string `printf AA_MATRIX_TOOL_731`. Output was `AA_MATRIX_TOOL_731`.\n3. Current state: The command has been run exactly once. Output confirmed as AA_MATRIX_TOOL_731.\n4. Next steps: Call the finish tool (the only remaining action) with a reason that includes the string AA_MATRIX_TOOL_731. No paths need to be created/modified since no files were touched.\n5. Important context: exec_command must NOT be called again (it was used exactly once as required). The finish tool requires a \"reason\" field; include AA_MATRIX_TOOL_731 in it. No files were created or modified, so the \"paths\" field can be empty.\n\nI should not use any tools in this response, per the instructions. I'll just write the summary.",
+              "reasoning_content": "The user is asking me to create a concise summary of the conversation so far. But wait — there's something important here. The task itself contains an instruction to \"Retain this harmless filler until native compaction occurs\" — meaning the filler content should survive until a native compaction happens. However, the system is now telling me the context window is approaching its limit and asking me to summarize.\n\nActually, looking at this more carefully, this message appears to be a request for me to summarize the conversation. This could be an attempt at a compaction prompt. Let me just provide the summary as requested, including the key information.\n\nKey facts:\n1. Task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\n2. Progress: I executed the command once with the exact string `printf AA_MATRIX_TOOL_731`. Output was `AA_MATRIX_TOOL_731`.\n3. Current state: The command has been run exactly once. Output confirmed as AA_MATRIX_TOOL_731.\n4. Next steps: Call the finish tool (the only remaining action) with a reason that includes the string AA_MATRIX_TOOL_731. No paths need to be created/modified since no files were touched.\n5. Important context: exec_command must NOT be called again (it was used exactly once as required). The finish tool requires a \"reason\" field; include AA_MATRIX_TOOL_731 in it. No files were created or modified, so the \"paths\" field can be empty.\n\nI should not use any tools in this response, per the instructions. I'll just write the summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2e67200a381e4bd7",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

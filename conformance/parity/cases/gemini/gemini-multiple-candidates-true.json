@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini/gemini-multiple-candidates-true",
+  "source": "embedded Gemini matches the gateway native binding > Gemini multiple candidates true",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.stream",
+      "body": {
+        "model": "fixture-gemini",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "candidateCount": 2
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"responseId\":\"google_fixture\",\"modelVersion\":\"gemini-3.1-pro-preview\",\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5},\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ready λ\"}]},\"finishReason\":\"STOP\"},{\"index\":4,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"alternative\"}]},\"finishReason\":\"STOP\"}]}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

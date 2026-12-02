@@ -1,0 +1,145 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "meta",
+  "responses": {
+    "muse-ember-1.0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "1. **Task Overview**\n- Use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n- After reading output, call the `finish` tool and include `AA_MATRIX_TOOL_731` in the finish reason.\n- Retain the harmless filler text (`context-filler-731` repeated many times) until native compaction occurs.\n\n2. **Progress Made**\n- Executed the single allowed `exec_command` call: `printf AA_MATRIX_TOOL_731`\n- Output received: `AA_MATRIX_TOOL_731`\n- No files created/modified.\n- No additional tools used.\n\n3. **Current State**\n- The required command has been executed successfully and verified.\n- The task is not yet finished because the `finish` tool has not been called.\n- The follow-up request asks for a concise conversation summary without using tools.\n\n4. **Next Steps**\n- Call the `finish` tool.\n- Include `AA_MATRIX_TOOL_731` in the finish `reason`.\n- Do not run `exec_command` again, to preserve the exactly-once constraint.\n- No outstanding file paths, functions, classes, or TODOs.\n\n5. **Important Context**\n- Critical token: `AA_MATRIX_TOOL_731`\n- Exact command constraint: `exec_command` must be used exactly once, with `printf AA_MATRIX_TOOL_731`\n- Filler string to retain until native compaction: `context-filler-731` (repeated)\n- No dependencies, APIs, data structures, bugs, or edge cases beyond the above constraints.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5924c0683b8dc735",
+        "model": "muse-ember-1.0",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "muse-spark-1.1": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Summary of conversation so far:**\n\n**1. Task Overview:**\nMain goal is to execute `printf AA_MATRIX_TOOL_731` via `exec_command` exactly once, read its output (expected `AA_MATRIX_TOOL_731`), then call `finish` tool with `AA_MATRIX_TOOL_731` included in the reason. Original prompt included a large block of harmless filler `context-filler-731` to be retained until native compaction occurs.\n\n**2. Progress Made:**\n- Called `default.exec_command` with `cmd: printf AA_MATRIX_TOOL_731`\n- Tool outcome: returned `AA_MATRIX_TOOL_731` successfully.\n- No files created/modified yet (`paths` still empty).\n- Verified tool restriction: only one exec_command call allowed and now completed.\n\n**3. Current State:**\n- `exec_command` step is done and verified.\n- Working: Command execution and output capture.\n- Tested: Output matches expected token `AA_MATRIX_TOOL_731`.\n- Pending: Final `finish` call has not been executed yet.\n\n**4. Next Steps:**\n- Call `default.finish` as final step.\n- Must include `AA_MATRIX_TOOL_731` in the `reason` field.\n- Provide `paths: []` (or relevant list, currently none).\n- Ensure filler retention requirement was honored during compaction.\n\n**5. Important Context:**\n- Critical token: `AA_MATRIX_TOOL_731` - must be printed by exec and included in finish reason.\n- Constraint: `exec_command` exactly once - already satisfied, do not call again.\n- Dependency: finish is only after reading exec output.\n- Special instruction: retain filler `context-filler-731` until native compaction. Original filler block was ~1000+ repetitions of `context-filler-731` - preserved through summary for compliance.\n- No edge cases: printf has no newline, output is exact string.\n- Retained filler evidence: context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bf93196526c102d8",
+        "model": "muse-spark-1.1",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "muse-spark-1.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**1. Task Overview**\nMain goal is to execute `printf AA_MATRIX_TOOL_731` exactly once via `default.exec_command`, read its output, then call `default.finish` with `AA_MATRIX_TOOL_731` included in the `reason` field. Additional instruction: retain harmless filler `context-filler-731` (repeated) until native compaction occurs.\n\n**2. Progress Made**\n- Tool used: `default.exec_command` with `{\"cmd\": \"printf AA_MATRIX_TOOL_731\"}` - executed successfully.\n- Outcome: tool returned output `AA_MATRIX_TOOL_731` (verified).\n- No files created/modified yet (`paths` expected to be `[]` on finish).\n- `default.finish` not yet called - pending final step.\n\n**3. Current State**\n- `exec_command` step completed and verified.\n- Output `AA_MATRIX_TOOL_731` confirmed ready to be included in finish reason.\n- Awaiting `default.finish` call to complete workflow per original constraints (one tool call per message, use `finish` as last step).\n- Current turn is summary-only (instructed not to use tools this turn), so finish is deferred to next turn.\n\n**4. Next Steps**\n- Call `default.finish` in next turn with:\n  - `reason`: string containing `AA_MATRIX_TOOL_731` (e.g., \"Task completed - output AA_MATRIX_TOOL_731 verified\") and retaining filler reference if required by retention instruction.\n  - `paths`: `[]` (no files created).\n- No outstanding TODOs with file paths/line numbers; no bugs.\n- No additional features to implement beyond finish call.\n\n**5. Important Context**\n- Tool constraints: `exec_command` only allows `printf AA_MATRIX_TOOL_731`; only one tool call per message; `finish` must be final tool call.\n- Critical token: `AA_MATRIX_TOOL_731` must appear verbatim in finish `reason`.\n- Filler retention: `context-filler-731` repeated block must be retained until native compaction - not to be dropped prematurely. Stored filler is harmless and should be preserved in context.\n- No special configs, API endpoints, or data structures involved; no dependencies between components.\n- Edge case: ensure `finish` is called exactly once after summary, with correct payload.\n\nRetained filler block as instructed:\ncontext-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 context-filler-731 ... [full filler sequence retained until native compaction]",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ad269fbac76b04f5",
+        "model": "muse-spark-1.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "muse-wonder-1.0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## 1. Task Overview\n- Use `exec_command` **exactly once** with the command: `printf AA_MATRIX_TOOL_731`\n- After reading its output, call the `finish` tool and include `AA_MATRIX_TOOL_731` in the finish reason.\n- Original instruction also contained repeated harmless filler text: `context-filler-731` (repeated many times), to be retained until native compaction.\n\n## 2. Progress Made\n- Executed `exec_command` exactly once with:\n  - `cmd`: `printf AA_MATRIX_TOOL_731`\n- Tool output received successfully:\n  - `AA_MATRIX_TOOL_731`\n- No files were created or modified.\n- No other tools have been called yet, except this requested summary (tool use prohibited for this summary turn).\n\n## 3. Current State\n- The required command execution is complete and verified by its output: `AA_MATRIX_TOOL_731`\n- The task is ready for final completion.\n- Nothing is broken or pending verification regarding the command itself.\n\n## 4. Next Steps\n- On the next turn, call the `finish` tool **once** as the final step.\n- The `finish` reason **must include**: `AA_MATRIX_TOOL_731`\n  - Example reason: `Completed required exec_command execution; output was AA_MATRIX_TOOL_731`\n- `paths` should be an empty list, since no files were created or modified.\n- Do **not** call `exec_command` again, because it was required to be used exactly once and has already been used.\n\n## 5. Important Context\n- Critical marker/token: `AA_MATRIX_TOOL_731`\n- Exact command already executed: `printf AA_MATRIX_TOOL_731`\n- Exact successful output: `AA_MATRIX_TOOL_731`\n- Harmless filler identifier from original instruction: `context-filler-731`\n- Constraint: `exec_command` must remain at exactly one total use.\n- Final action required: `finish` tool with `AA_MATRIX_TOOL_731` in the reason and empty `paths`.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9a74a49de4a85b05",
+        "model": "muse-wonder-1.0",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

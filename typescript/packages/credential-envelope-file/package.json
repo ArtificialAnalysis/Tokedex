@@ -1,0 +1,45 @@
+{
+  "name": "@tokedex/credential-envelope-file",
+  "version": "0.0.1",
+  "description": "Local-file KEK custody behind the Tokedex KeyWrapper port — the OSS default, which needs no configuration, so BYOK envelopes survive a restart with no key-management service. Node 20+ only (it owns a file).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/credential-envelope": "workspace:*"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/credential-envelope-file"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "tokedex",
+    "envelope-encryption",
+    "byok",
+    "kek",
+    "key-custody",
+    "self-hosted"
+  ]
+}

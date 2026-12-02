@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/batch-list-is-not-served",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/batches",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "text/plain; charset=UTF-8"
+        },
+        "text": "404 Not Found"
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "message": "404 Not Found"
+    }
+  },
+  "caseDigest": "399bd93bfd237d238475b03e76c6240592053249d762debb75e1f63e7314082c"
+}

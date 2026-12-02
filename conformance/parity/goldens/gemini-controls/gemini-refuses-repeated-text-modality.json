@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-controls/gemini-refuses-repeated-text-modality",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "responseModalities": [
+              "TEXT",
+              "TEXT"
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "invalid request body: $.generationConfig.responseModalities: this gateway returns text only, so only [\"TEXT\"] is installed"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": 400,
+      "status": "INVALID_ARGUMENT",
+      "message": "invalid request body: $.generationConfig.responseModalities: this gateway returns text only, so only [\"TEXT\"] is installed"
+    }
+  },
+  "caseDigest": "88f189e081459ef00253906c73dfcc10d9586004b3dd81a569790394fc102356"
+}

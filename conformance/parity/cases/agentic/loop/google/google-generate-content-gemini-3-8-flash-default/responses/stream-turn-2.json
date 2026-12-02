@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/google/google-generate-content-gemini-3-8-flash-default/responses/stream-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/google-generate-content--gemini-3.8-flash--default openai.responses turn 2 streamed",
+  "authority": "agentic-google-gemini-3-8-flash-responses",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "function_call",
+            "id": "call_b5cfafc7254d47a0a63e2fd212a32d96",
+            "status": "completed",
+            "call_id": "call_3423837468404005117",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}",
+            "extra_content": {
+              "google": {
+                "thought_signature": "EuwCCukCAVjVB3s9xKjFMikLZ6R3Aq2gFVCJIOx1nQoE7Usgujc13izOXqrA8MxWknIqh+IYUfattLC+1QYwWDbuAYLbtA+cHtmdtoslAZY/Ndl6xE8POvF3kTzf9aU4AMm7vU6C/N4oOjdFqoT6DCDwmRFMA1wGhxu9Y4LozNUYww2QFNH+dKemlCFovrxIrxheQe4+uez6tmFVl1X8XLZ+zBpUI+7VBKD3G6FNMwOw89qOb4mRCwDWtb7Ob+XK/7bZXbSIi2Plm8BvfYvNEAfdjpTcKXYcBQBPGqzC8x8qiylfBEkCrgdYHA35khwAHqQn1K1J/UTTrja2yvZ/T0JJDfqxNRzpyXs0UoB3VKEEq1U87abEZuIBGv74YEzLRgTFHC4Hnr1kC/N2Cx6ITtUu6UmatPOMjX4Ai+fMWhtlkIh29cxJM7p8gwxhiqyF+7P8Yj/cwwdXkO7vgMOpwa69DF7OlXORR+TNfOYfRA=="
+              }
+            }
+          },
+          {
+            "type": "function_call",
+            "id": "call_dc9e6714cf264d718c913011b01a1beb",
+            "status": "completed",
+            "call_id": "call_3423837468404004268",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_3423837468404005117",
+            "output": "A978F 18"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_3423837468404004268",
+            "output": "B44F2 66"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"A978F 18-B44F2 66\"}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 218,\"candidatesTokenCount\": 17,\"totalTokenCount\": 310,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 218}],\"thoughtsTokenCount\": 75,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"H7kLa_yIFbO_694PqPHT6Ao\"}\r\n\r\ndata: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"\",\"thoughtSignature\": \"EpEDCo4DAVjVB3vRew+u0sLEa8CpzbBoAIuX9/ciUaYsL18tJ9zR0CY2AOZpF/O2dkTpucyHWUCZdiOerl6jc3+/7l8H8fViBhU3Ai56mbWCM46UwxVxBPj99bgf5LG5fo3sw/KmoUjJdPcU/U6/u/P37e2vARE+bzlP49O24r4c3yAc6UfudRC6typcB92Oge5DeZee9T11D38R/vlPYwwYz+/gkpWaYM+x3y2HBlOr3aNWkZf2iwhC61hxTgK9Q1URTpud6DAUdrEMYgQHB/CdoJyyBtjWkcfOB5r5Lz4zRKwktwsU7/48t7VoAXz3bE+pymofQGqu6UpUH3E1t/RlN0I/6Hr94kAaqZmokQMlj8Zp0esggLmZL0ERIilA7ktn1x9sln7ybjDE5zmT7GJUUIZg2Pjar8+5ALArlnrR02UBtRV04muAMo2SVulyDotyeUawRl+2C2jie773pnJyHe2CQSpCo6RIo3NoHYikYDTa85zSXecSSrFWzmiQugIr6PqSPJFxoooh7hO1moEQfQo=\"}],\"role\": \"model\"},\"finishReason\": \"STOP\",\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 218,\"candidatesTokenCount\": 17,\"totalTokenCount\": 310,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 218}],\"thoughtsTokenCount\": 75,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"H7kLa_yIFbO_694PqPHT6Ao\"}\r\n\r\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

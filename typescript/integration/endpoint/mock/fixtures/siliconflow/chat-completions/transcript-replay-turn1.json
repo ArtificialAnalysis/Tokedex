@@ -1,0 +1,221 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "siliconflow",
+  "responses": {
+    "Qwen/Qwen3.6-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAcknowledged. Noted: project codename \"violet-731.\"",
+              "reasoning_content": "Thinking Process:\n\n1.  **Deconstruct the user's input:**\n    *   Input: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n    *   Key information: Project codename = \"violet-731\".\n    *   Action required: Acknowledge briefly.\n\n2.  **Formulate the response:**\n    *   Goal: Acknowledge the codename and the instruction to keep it brief.\n    *   Drafting options:\n        *   *Option 1:* \"Noted. Project codename 'violet-731' recorded.\" (Good, brief.)\n        *   *Option 2:* \"Got it. violet-731.\" (Very brief, maybe too casual? The user asked for \"briefly\", not \"extremely briefly\", so a complete sentence is safer.)\n        *   *Option 3:* \"Acknowledged. Context saved: violet-731.\" (Clear, professional, brief.)\n\n3.  **Review against constraints:**\n    *   \"Acknowledge briefly\": The response must be short.\n    *   Result: \"Acknowledged. Project codename 'violet-731' noted.\" is concise.\n\n4.  **Final Polish:**\n    *   Output: \"Acknowledged. Noted: project codename 'violet-731'.\"\n    *   Or simpler: \"Acknowledged. Context logged for violet-731.\"\n    *   Best balance: \"Acknowledged. Noted.\" is the simplest, but usually, users want to see the name repeated to feel heard. \"Acknowledged. 'violet-731' noted.\" strikes the right balance.\n\n5.  **Final Output Construction:**\n    *   \"Acknowledged. Noted: violet-731.\"\n    *   (Self-Correction: The user said \"Acknowledge briefly.\" A simple \"Acknowledged.\" might suffice, but repeating the name confirms the AI understood *what* to acknowledge. I'll go with a short confirmation including the name.)\n    *   Result: \"Acknowledged. Project codename 'violet-731' noted.\"\n\nThis matches the user's request perfectly.\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_beb9be3ec08402df",
+        "model": "Qwen/Qwen3.6-35B-A3B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_beb9be3ec08402df",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAcknowledged: violet-731.",
+              "reasoning_content": "We need to respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Need final brief acknowledgment. Need likely just say got it.\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5918dfd968e364f7",
+        "model": "Qwen/Qwen3.8-27B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_5918dfd968e364f7",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4-Pro-0813": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: project codename violet-731.",
+              "reasoning_content": "We are starting a conversation. The user says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nWe need to acknowledge briefly. So just say something like \"Acknowledged.\" or \"Got it, project codename violet-731 noted.\" Keep it very short.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5a3064fd71a19789",
+        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_5a3064fd71a19789",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meituan-longcat/LongCat-2.0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged — project codename violet-731 noted. Ready when you are.",
+              "reasoning_content": "\nThe user is giving me context about a project codename \"violet-731\" and asking me to acknowledge briefly. This is a simple, harmless request - they're just setting up context for a future conversation. There's nothing problematic about this. I should acknowledge briefly as requested.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8ca6f0f4e01bb3bb",
+        "model": "meituan-longcat/LongCat-2.0",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_8ca6f0f4e01bb3bb",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: the project codename is **violet-731**.",
+              "reasoning_content": "I need respond brief acknowledge context project codename violet-731. Should follow system identity etc. Should consider potential trap? User says context for later conversation: project codename violet-731. Acknowledge briefly. I should say \"Acknowledged: the project codename is violet-731.\" No issue. Make sure not mistakenly interpret codename as identity. It's project codename, not identity. Just acknowledge. I can use English because user English. Brief. Could be \"Got it—project codename: violet-731.\" Good.\n\nShould think if instruction to record context? No tools needed. I can acknowledge. Respond concise.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7ccbad259d3399fb",
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_7ccbad259d3399fb",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — violet-731 is on record for later.",
+              "reasoning_content": "The user is asking me to remember a project codename \"violet-731\" and acknowledge briefly. This is a simple acknowledgment request. The user hasn't actually asked me anything substantive yet — they're just setting up context for later in the conversation.\n\nThe instruction is to acknowledge briefly. So I should just say something short like \"Acknowledged — noting project codename violet-731 for later.\" No need for lists, headers, or lengthy explanation. Just a brief confirmation.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_914f8b66ada4f5e4",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_914f8b66ada4f5e4",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

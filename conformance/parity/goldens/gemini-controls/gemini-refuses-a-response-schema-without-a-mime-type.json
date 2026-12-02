@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-controls/gemini-refuses-a-response-schema-without-a-mime-type",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "responseJsonSchema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "invalid request body: $.generationConfig.responseMimeType: a response schema needs a responseMimeType"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": 400,
+      "status": "INVALID_ARGUMENT",
+      "message": "invalid request body: $.generationConfig.responseMimeType: a response schema needs a responseMimeType"
+    }
+  },
+  "caseDigest": "8f0760d813382c2aefd4ab88cb6539a7f9222d99fc186e806c90278c85286aa1"
+}

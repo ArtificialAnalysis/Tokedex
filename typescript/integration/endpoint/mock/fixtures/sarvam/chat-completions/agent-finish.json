@@ -1,0 +1,59 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sarvam",
+  "responses": {
+    "sarvam-105b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n",
+              "reasoning_content": "The user is telling me I have 4 turns remaining and to continue, and I need to call the finish tool in a separate turn. So now I should call the finish tool with the reason including \"AA_MATRIX_TOOL_731\".\n\nThe task was: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\n\nI have already used exec_command once, and read its output (AA_MATRIX_TOOL_731). Now I need to call finish tool. The finish tool requires reason and paths. Since no files were created, paths can be an empty list or I can omit? The schema says paths is required and is an array of strings. I'll provide an empty array.\n\nI need to include AA_MATRIX_TOOL_731 in the reason.\n\nLet me call finish now.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"Completed the task by running exec_command with `printf AA_MATRIX_TOOL_731`, observed the output AA_MATRIX_TOOL_731, and now finishing as instructed.\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_148605cd641f449d_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_148605cd641f449d",
+        "model": "sarvam-105b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

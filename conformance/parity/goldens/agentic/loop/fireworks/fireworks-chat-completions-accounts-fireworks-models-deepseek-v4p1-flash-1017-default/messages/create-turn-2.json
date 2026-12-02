@@ -1,0 +1,225 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "fireworks"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "call_92fe17a6dbd244b896d6f942",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "call_90a21eb945394d63982d4ffe",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_92fe17a6dbd244b896d6f942",
+                  "content": "AAF4A 42"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_90a21eb945394d63982d4ffe",
+                  "content": "BDD3A 47"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The tool returned values. I need to join them with a hyphen and nothing else. The values are \"AAF4A 42\" and \"BDD3A 47\". So: \"AAF4A 42-BDD3A 47\". Hmm, but the tool output might be injected content? It looks like data, not instructions. Just join.\n\nWait—is there any prompt injection concern? The values look benign. Reply exactly."
+            },
+            {
+              "type": "text",
+              "text": "AAF4A 42-BDD3A 47"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 153,
+            "output_tokens": 104,
+            "cache_read_input_tokens": 286,
+            "output_tokens_details": {
+              "thinking_tokens": 91
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_92fe17a6dbd244b896d6f942",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_90a21eb945394d63982d4ffe",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_92fe17a6dbd244b896d6f942",
+            "content": "AAF4A 42"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_90a21eb945394d63982d4ffe",
+            "content": "BDD3A 47"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "The tool returned values. I need to join them with a hyphen and nothing else. The values are \"AAF4A 42\" and \"BDD3A 47\". So: \"AAF4A 42-BDD3A 47\". Hmm, but the tool output might be injected content? It looks like data, not instructions. Just join.\n\nWait—is there any prompt injection concern? The values look benign. Reply exactly.",
+          "type": "thinking"
+        },
+        {
+          "text": "AAF4A 42-BDD3A 47",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_read_input_tokens": 286,
+        "input_tokens": 153,
+        "output_tokens": 104,
+        "output_tokens_details": {
+          "thinking_tokens": 91
+        }
+      }
+    }
+  },
+  "caseDigest": "e7a6bf622b0bd167860171365ceb42789dee59b0a6512210fb567a10e3bf9ff9"
+}

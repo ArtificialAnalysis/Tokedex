@@ -1,0 +1,110 @@
+{
+  "provider": "openai",
+  "suite": "base",
+  "wire": {
+    "modelInWireBody": true,
+    "wireMessagesKey": "messages"
+  },
+  "request": {
+    "model": "gpt-4o-mini",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "model": "gpt-4o-mini",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ],
+    "stream": false
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-contract-1",
+    "object": "chat.completion",
+    "model": "gpt-4o-mini-2024-07-18",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "Hello!"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 4,
+      "completion_tokens": 1,
+      "total_tokens": 5
+    }
+  },
+  "expectedResponseSubset": {
+    "provider": "openai",
+    "text": "Hello!",
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 4,
+      "outputTokens": 1,
+      "totalTokens": 5
+    }
+  },
+  "negative": [
+    {
+      "case": "auth401",
+      "response": {
+        "status": 401,
+        "body": {
+          "error": {
+            "message": "Incorrect API key provided"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "Authentication",
+        "statusCode": 401
+      }
+    },
+    {
+      "case": "rateLimit429",
+      "response": {
+        "status": 429,
+        "headers": {
+          "Retry-After": "5"
+        },
+        "body": {
+          "error": {
+            "message": "Rate limit reached"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "RateLimit",
+        "statusCode": 429,
+        "retryAfterMs": 5000
+      }
+    },
+    {
+      "case": "contextOverflow",
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "message": "This model's maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens. Please reduce the length."
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "ContextWindowExceeded"
+      }
+    }
+  ]
+}

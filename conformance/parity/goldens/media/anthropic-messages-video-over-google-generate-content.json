@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/anthropic-messages-video-over-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "video",
+                  "source": {
+                    "type": "url",
+                    "url": "https://media.example.test/fixture.mp4"
+                  }
+                }
+              ]
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.messages[0].content[0]: unsupported user content block type \"video\""
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.messages[0].content[0]: unsupported user content block type \"video\""
+    }
+  },
+  "caseDigest": "7530ca21dd83bdcc88b281ac15b3adc5d4be84af95ca24e186d8a9e5a504ff53"
+}

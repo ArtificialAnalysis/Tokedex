@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-responses-reasoning/reasoning-effort-null",
+  "source": "nullable Responses reasoning fields cannot disappear before custom capability admission > reasoning effort null",
+  "authority": "differential-custom-responses-reasoning",
+  "reference": "typescript",
+  "credentials": {},
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-custom",
+        "baseUrl": "https://custom.example.test/prefix/v1/",
+        "protocol": "openai.responses",
+        "upstreamModel": "fixture-upstream",
+        "apiKey": "obvious-fixture-key"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-custom",
+        "input": "hello",
+        "store": false,
+        "reasoning": {
+          "effort": null
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "fixture-upstream",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "fixture reply",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

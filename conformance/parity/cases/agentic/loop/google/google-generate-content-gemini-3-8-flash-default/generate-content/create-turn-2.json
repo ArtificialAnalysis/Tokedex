@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/google/google-generate-content-gemini-3-8-flash-default/generate-content/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/google-generate-content--gemini-3.8-flash--default google.generate-content turn 2",
+  "authority": "agentic-google-gemini-3-8-flash-generate-content",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.create",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "functionCall": {
+                  "id": "call_3423837468404005117",
+                  "name": "lookup",
+                  "args": {
+                    "key": "alpha"
+                  }
+                },
+                "thoughtSignature": "EuwCCukCAVjVB3s9xKjFMikLZ6R3Aq2gFVCJIOx1nQoE7Usgujc13izOXqrA8MxWknIqh+IYUfattLC+1QYwWDbuAYLbtA+cHtmdtoslAZY/Ndl6xE8POvF3kTzf9aU4AMm7vU6C/N4oOjdFqoT6DCDwmRFMA1wGhxu9Y4LozNUYww2QFNH+dKemlCFovrxIrxheQe4+uez6tmFVl1X8XLZ+zBpUI+7VBKD3G6FNMwOw89qOb4mRCwDWtb7Ob+XK/7bZXbSIi2Plm8BvfYvNEAfdjpTcKXYcBQBPGqzC8x8qiylfBEkCrgdYHA35khwAHqQn1K1J/UTTrja2yvZ/T0JJDfqxNRzpyXs0UoB3VKEEq1U87abEZuIBGv74YEzLRgTFHC4Hnr1kC/N2Cx6ITtUu6UmatPOMjX4Ai+fMWhtlkIh29cxJM7p8gwxhiqyF+7P8Yj/cwwdXkO7vgMOpwa69DF7OlXORR+TNfOYfRA=="
+              },
+              {
+                "functionCall": {
+                  "id": "call_3423837468404004268",
+                  "name": "lookup",
+                  "args": {
+                    "key": "beta"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_3423837468404005117",
+                  "name": "lookup",
+                  "response": {
+                    "result": "A978F 18"
+                  }
+                }
+              },
+              {
+                "functionResponse": {
+                  "id": "call_3423837468404004268",
+                  "name": "lookup",
+                  "response": {
+                    "result": "B44F2 66"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "json": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "A978F 18-B44F2 66",
+                  "thoughtSignature": "Ep4CCpsCAVjVB3u90r6xowrFF1ceqgAT1pEvb8+cHnS9GEC1YzptNhm+aKRz28/4ku8q2mGuJRTvMkYthqkiy5jrYfT3goyNzY2NH9rwsfsgMMIr6GWbJyGQFtHF/PSlti/L7a8tb7Xae6V7J5FI710zkhobnBHR7kaZTf4jB5lkimMBFhNJIY6j/KF1/ObySxg/3XrmMG7Ah0vKwVdqXO9pdqnV91kha9vb4PLaFSCkjn+tVKuUeoqoropIBzaCnG2/srzYszTxMhSBMffK4Qm0hElPYHHZBN9vPnFbDbcvk90YJVQstSHQCTx4Uppi6IHhHAUS4uALcjdWYL3wE/F6TknwaVGGrG2MJaXX4HEQtpMAX19syTUJfBbQ8M/9tQ=="
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 218,
+          "candidatesTokenCount": 17,
+          "totalTokenCount": 297,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 218
+            }
+          ],
+          "thoughtsTokenCount": 62,
+          "serviceTier": "standard"
+        },
+        "modelVersion": "gemini-3.8-flash",
+        "responseId": "GbkLa_DwK8X1z7sP4KPqwQw"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

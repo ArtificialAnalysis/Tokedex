@@ -1,0 +1,58 @@
+"""A model whose Messages wire record refuses a forced tool choice is refused before dispatch.
+
+The TypeScript reference is ``codecs/src/anthropic/ignored-wire-controls.test.ts``.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from tokedex.catalogue import load_provider_facts
+from tokedex.codecs.canonical import MESSAGES, encode_request
+from tokedex.core.ir import FidelityError
+
+_WIRE: dict[str, str] = {
+    "midConversationSystem": "accepted",
+    "thinkingBlock": "absent",
+    "adaptiveThinking": "accepted",
+    "outputEffort": "accepted",
+    "disabledThinking": "refused",
+    "toolChoice": "refused",
+}
+_TOOL: dict[str, Any] = {
+    "type": "function",
+    "name": "lookup",
+    "parameters": {"type": "object", "properties": {}},
+}
+
+
+def _encode(tool_choice: Any) -> dict[str, Any]:
+    request: dict[str, Any] = {
+        "model": "fixture-refusing-model",
+        "input": "Look it up.",
+        "maxOutputTokens": 256,
+        "tools": [_TOOL],
+        "toolChoice": tool_choice,
+    }
+    deployment = {
+        "providerId": "anthropic",
+        "upstreamModelId": "fixture-refusing-model",
+        "operation": {"providerDialectId": MESSAGES},
+        "limits": {"maxOutputTokens": 4096},
+        "native": {"messagesWire": _WIRE},
+    }
+    return encode_request(request, deployment, load_provider_facts())
+
+
+@pytest.mark.parametrize("tool_choice", ["required", {"type": "function", "name": "lookup"}])
+def test_a_forced_choice_is_refused(tool_choice: Any) -> None:
+    with pytest.raises(FidelityError) as raised:
+        _encode(tool_choice)
+    assert raised.value.issues[0].path == "$.toolChoice"
+
+
+@pytest.mark.parametrize("tool_choice", ["auto", "none"])
+def test_auto_and_none_reach_the_wire(tool_choice: str) -> None:
+    assert _encode(tool_choice)["tool_choice"] == {"type": tool_choice}

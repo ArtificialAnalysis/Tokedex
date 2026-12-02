@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/openai-responses-video-over-openai-responses",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_video",
+                  "video_url": "https://media.example.test/fixture.mp4"
+                }
+              ]
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: $.input[0].content[0].type: unsupported Responses input content part input_video",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: $.input[0].content[0].type: unsupported Responses input content part input_video",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "bc9f12707cb7f835419499875623b59a16bf9ddef6444d1b78b562a75806cce4"
+}

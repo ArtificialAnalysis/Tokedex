@@ -1,0 +1,169 @@
+{
+  "description": "AWS Signature Version 4 signing cases. The first ten are AWS's published test suite (aws-sig-v4-test-suite, as botocore ships it); the last two are Bedrock-shaped requests signed offline by botocore's SigV4Auth: a JSON POST with a session token, and a path whose segment is already percent-encoded, which every service but S3 signs encoded twice. Every SDK's signer reproduces each authorization exactly. `headers` excludes host and x-amz-date, which the signer derives. The credentials and tokens are AWS's documented examples or obvious fakes, never real keys.",
+  "credentials": {
+    "accessKeyId": "AKIDEXAMPLE",
+    "secretAccessKey": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+  },
+  "cases": [
+    {
+      "name": "get-vanilla",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/get-vanilla",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": {},
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31"
+    },
+    {
+      "name": "post-vanilla",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/post-vanilla",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": {},
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=5da7c1a2acd57cee7505fc6676e4e544621c30862966e37dddb68e92efbe5d6b"
+    },
+    {
+      "name": "post-vanilla-query",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/post-vanilla-query",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "POST",
+      "url": "https://example.amazonaws.com/?Param1=value1",
+      "headers": {},
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=28038455d6de14eafc1f9222cf5aa6f1a96197d7deb8263271d420d138af7f11"
+    },
+    {
+      "name": "get-vanilla-query-order-key-case",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/get-vanilla-query-order-key-case",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "GET",
+      "url": "https://example.amazonaws.com/?Param2=value2&Param1=value1",
+      "headers": {},
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=b97d918cfa904a5beff61c982a1b6f458b799221646efd99d3219ec94cdf2500"
+    },
+    {
+      "name": "post-header-key-sort",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/post-header-key-sort",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": {
+        "My-Header1": "value1"
+      },
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;my-header1;x-amz-date, Signature=c5410059b04c1ee005303aed430f6e6645f61f4dc9e1461ec8f8916fdf18852c"
+    },
+    {
+      "name": "post-header-value-case",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/post-header-value-case",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": {
+        "My-Header1": "VALUE1"
+      },
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;my-header1;x-amz-date, Signature=cdbc9802e29d2942e5e10b5bccfdd67c5f22c7c4e8ae67b53629efa58b974b7d"
+    },
+    {
+      "name": "get-header-value-trim",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/get-header-value-trim",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": {
+        "My-Header1": " value1",
+        "My-Header2": " \"a   b   c\""
+      },
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;my-header1;my-header2;x-amz-date, Signature=acc3ed3afb60bb290fc8d2dd0098b9911fcaa05412b367055dee359757a9c736"
+    },
+    {
+      "name": "post-x-www-form-urlencoded",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/post-x-www-form-urlencoded",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "Param1=value1",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ff11897932ad3f4e8b18135d722051e5ac45fc38421b1da7b9d196a0fe09473a"
+    },
+    {
+      "name": "get-slash",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/normalize-path/get-slash",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "GET",
+      "url": "https://example.amazonaws.com//",
+      "headers": {},
+      "body": "",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31"
+    },
+    {
+      "name": "post-sts-header-before",
+      "source": "https://github.com/boto/botocore/tree/develop/tests/unit/auth/aws4_testsuite/post-sts-token/post-sts-header-before",
+      "region": "us-east-1",
+      "service": "service",
+      "signingTime": "2015-08-30T12:36:00Z",
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": {},
+      "body": "",
+      "sessionToken": "AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqwAeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKwT38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=85d96828115b5dc0cfc3bd16ad9e210dd772bbebba041836c64533a82be05ead"
+    },
+    {
+      "name": "bedrock-mantle-chat-session-token",
+      "source": "botocore SigV4Auth, computed offline with these inputs (no request sent)",
+      "region": "us-west-2",
+      "service": "bedrock-mantle",
+      "signingTime": "2026-11-26T06:49:16Z",
+      "method": "POST",
+      "url": "https://bedrock-mantle.us-west-2.api.aws/openai/v1/chat/completions",
+      "headers": {
+        "content-type": "application/json",
+        "accept": "text/event-stream"
+      },
+      "body": "{\"model\":\"example-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Hi\"}],\"stream\":true}",
+      "sessionToken": "EXAMPLESESSIONTOKEN/+=",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261126/us-west-2/bedrock-mantle/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date;x-amz-security-token, Signature=ce1bf8909835e202d6d02545cbe2e9355590ba8db4b34a903a3248154fd1071c"
+    },
+    {
+      "name": "encoded-path-segment",
+      "source": "botocore SigV4Auth, computed offline with these inputs (no request sent)",
+      "region": "eu-central-1",
+      "service": "bedrock",
+      "signingTime": "2026-11-26T06:49:16Z",
+      "method": "POST",
+      "url": "https://bedrock-runtime.eu-central-1.amazonaws.com/model/example.model-v1%3A0/invoke",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"max_tokens\":16}",
+      "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261126/eu-central-1/bedrock/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=8581ee1d0fe80f0201b4c1a76426e73040a04c4530a97f6f0fa94c5481a19590"
+    }
+  ]
+}

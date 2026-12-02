@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-errors/an-ambiguous-submission-retains-the-input",
+  "source": "Batch clients preserve definite provider errors and expose gateway file metadata > an ambiguous submission retains the input",
+  "authority": "differential-batches-errors",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+        "operation": "responses",
+        "items": [
+          {
+            "customId": "row",
+            "body": {
+              "input": "Ready?"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-input"
+      }
+    },
+    {
+      "status": 503,
+      "text": "{\"error\":",
+      "disconnectAtByte": 2
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 2,
+    "status": 502
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

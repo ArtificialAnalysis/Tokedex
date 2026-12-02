@@ -1,0 +1,2283 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/compiled-groups-for-the-operator",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/compiled/groups",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "dialect_bindings_digest": "sha256:6e12e2b8df1673ed082b590c3f9dfadab63e4601a00bb861b0fc39245e677ba1",
+          "data": [
+            {
+              "providerIds": [
+                "openai"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "openai.chat-completions"
+                ],
+                "reasoningEfforts": [
+                  "medium"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 400000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-chat-openai.chat-completions",
+              "clientDialectId": "openai.chat-completions",
+              "publicModelId": "fixture-chat",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "openai.chat-completions.create",
+              "continuationDomainId": "openai.chat-completions.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.chat-completions.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-chat.v5",
+              "projectionContractVersion": "5.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+              "trustedProjectionImplementationVersion": "5.0.0",
+              "deploymentIds": [
+                "openai-chat-completions--chat-latest--default"
+              ],
+              "contextWindowTokens": 400000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "openai"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "openai"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "openai.chat-completions"
+                ],
+                "reasoningEfforts": [
+                  "medium"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 400000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-chat-openai.responses",
+              "clientDialectId": "openai.responses",
+              "publicModelId": "fixture-chat",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "openai.chat-completions.create",
+              "continuationDomainId": "openai.chat-completions.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.responses.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-responses.v2",
+              "projectionContractVersion": "2.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+              "trustedProjectionImplementationVersion": "2.0.0",
+              "deploymentIds": [
+                "openai-chat-completions--chat-latest--default"
+              ],
+              "contextWindowTokens": 400000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "openai"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "openai"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "openai.chat-completions"
+                ],
+                "reasoningEfforts": [
+                  "medium"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 400000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-chat-anthropic.messages",
+              "clientDialectId": "anthropic.messages",
+              "publicModelId": "fixture-chat",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "openai.chat-completions.create",
+              "continuationDomainId": "openai.chat-completions.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "anthropic.messages.request.v2",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.anthropic-messages.v4",
+              "projectionContractVersion": "4.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+              "trustedProjectionImplementationVersion": "4.0.0",
+              "deploymentIds": [
+                "openai-chat-completions--chat-latest--default"
+              ],
+              "contextWindowTokens": 400000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "openai"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "openai"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "openai.responses"
+                ],
+                "reasoningEfforts": [],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 400000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-responses-openai.chat-completions",
+              "clientDialectId": "openai.chat-completions",
+              "publicModelId": "fixture-responses",
+              "addressable": true,
+              "semanticOperationId": "responses",
+              "nativeOperationId": "openai.responses.create",
+              "continuationDomainId": "openai.responses.conversation",
+              "continuationPolicyId": "preserve-provider-state",
+              "requestContractId": "openai.chat-completions.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-chat.v5",
+              "projectionContractVersion": "5.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+              "trustedProjectionImplementationVersion": "5.0.0",
+              "deploymentIds": [
+                "openai-responses--gpt-5.3-codex--default"
+              ],
+              "contextWindowTokens": 400000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "openai"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "openai"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "openai.responses"
+                ],
+                "reasoningEfforts": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ],
+                "reasoningModes": [],
+                "reasoningSummaries": [
+                  "auto",
+                  "concise",
+                  "detailed"
+                ],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 400000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-responses-openai.responses",
+              "clientDialectId": "openai.responses",
+              "publicModelId": "fixture-responses",
+              "addressable": true,
+              "semanticOperationId": "responses",
+              "nativeOperationId": "openai.responses.create",
+              "continuationDomainId": "openai.responses.conversation",
+              "continuationPolicyId": "preserve-provider-state",
+              "requestContractId": "openai.responses.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-responses.v2",
+              "projectionContractVersion": "2.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+              "trustedProjectionImplementationVersion": "2.0.0",
+              "deploymentIds": [
+                "openai-responses--gpt-5.3-codex--default"
+              ],
+              "contextWindowTokens": 400000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "openai"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "openai"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "openai.responses"
+                ],
+                "reasoningEfforts": [
+                  "high",
+                  "low",
+                  "medium"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 400000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-responses-anthropic.messages",
+              "clientDialectId": "anthropic.messages",
+              "publicModelId": "fixture-responses",
+              "addressable": true,
+              "semanticOperationId": "responses",
+              "nativeOperationId": "openai.responses.create",
+              "continuationDomainId": "openai.responses.conversation",
+              "continuationPolicyId": "preserve-provider-state",
+              "requestContractId": "anthropic.messages.request.v2",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.anthropic-messages.v4",
+              "projectionContractVersion": "4.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+              "trustedProjectionImplementationVersion": "4.0.0",
+              "deploymentIds": [
+                "openai-responses--gpt-5.3-codex--default"
+              ],
+              "contextWindowTokens": 400000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "openai"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "anthropic"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "anthropic.messages"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "reasoningModes": [
+                  "adaptive"
+                ],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 1000000,
+                "maxOutputTokens": 128000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-messages-openai.chat-completions",
+              "clientDialectId": "openai.chat-completions",
+              "publicModelId": "fixture-messages",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "anthropic.messages.create",
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.chat-completions.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-chat.v5",
+              "projectionContractVersion": "5.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+              "trustedProjectionImplementationVersion": "5.0.0",
+              "deploymentIds": [
+                "anthropic-messages--claude-fable-5-1--default"
+              ],
+              "contextWindowTokens": 1000000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "anthropic"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "anthropic"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "anthropic.messages"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "reasoningModes": [
+                  "adaptive"
+                ],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 1000000,
+                "maxOutputTokens": 128000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-messages-openai.responses",
+              "clientDialectId": "openai.responses",
+              "publicModelId": "fixture-messages",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "anthropic.messages.create",
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.responses.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-responses.v2",
+              "projectionContractVersion": "2.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+              "trustedProjectionImplementationVersion": "2.0.0",
+              "deploymentIds": [
+                "anthropic-messages--claude-fable-5-1--default"
+              ],
+              "contextWindowTokens": 1000000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "anthropic"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "anthropic"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "anthropic.messages"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "reasoningModes": [
+                  "adaptive"
+                ],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 1000000,
+                "maxOutputTokens": 128000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-messages-anthropic.messages",
+              "clientDialectId": "anthropic.messages",
+              "publicModelId": "fixture-messages",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "anthropic.messages.create",
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "anthropic.messages.request.v2",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.anthropic-messages.v4",
+              "projectionContractVersion": "4.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+              "trustedProjectionImplementationVersion": "4.0.0",
+              "deploymentIds": [
+                "anthropic-messages--claude-fable-5-1--default"
+              ],
+              "providerManagedFallback": {
+                "targetModelIds": [
+                  "aa-release:claude-opus-5"
+                ],
+                "defaultEnabled": true
+              },
+              "contextWindowTokens": 1000000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "anthropic"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "anthropic"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "anthropic.messages"
+                ],
+                "reasoningEfforts": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "reasoningModes": [
+                  "adaptive"
+                ],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 1000000,
+                "maxOutputTokens": 128000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-fallback-openai.chat-completions",
+              "clientDialectId": "openai.chat-completions",
+              "publicModelId": "fixture-fallback",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "anthropic.messages.create",
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.chat-completions.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-chat.v5",
+              "projectionContractVersion": "5.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+              "trustedProjectionImplementationVersion": "5.0.0",
+              "deploymentIds": [
+                "anthropic-messages--claude-opus-5--default"
+              ],
+              "contextWindowTokens": 1000000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "anthropic"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "anthropic"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "anthropic.messages"
+                ],
+                "reasoningEfforts": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "reasoningModes": [
+                  "adaptive"
+                ],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 1000000,
+                "maxOutputTokens": 128000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-fallback-openai.responses",
+              "clientDialectId": "openai.responses",
+              "publicModelId": "fixture-fallback",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "anthropic.messages.create",
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.responses.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-responses.v2",
+              "projectionContractVersion": "2.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+              "trustedProjectionImplementationVersion": "2.0.0",
+              "deploymentIds": [
+                "anthropic-messages--claude-opus-5--default"
+              ],
+              "contextWindowTokens": 1000000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "anthropic"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "anthropic"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "anthropic.messages"
+                ],
+                "reasoningEfforts": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "reasoningModes": [
+                  "adaptive"
+                ],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 1000000,
+                "maxOutputTokens": 128000
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-fallback-anthropic.messages",
+              "clientDialectId": "anthropic.messages",
+              "publicModelId": "fixture-fallback",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "anthropic.messages.create",
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "anthropic.messages.request.v2",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.anthropic-messages.v4",
+              "projectionContractVersion": "4.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+              "trustedProjectionImplementationVersion": "4.0.0",
+              "deploymentIds": [
+                "anthropic-messages--claude-opus-5--default"
+              ],
+              "contextWindowTokens": 1000000,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "anthropic"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "google"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "google.generate-content"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 1048576
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-google-openai.chat-completions",
+              "clientDialectId": "openai.chat-completions",
+              "publicModelId": "fixture-google",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "google.generate-content.create",
+              "continuationDomainId": "google.generate-content.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.chat-completions.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-chat.custom.v5",
+              "projectionContractVersion": "5.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-chat.custom.v5",
+              "trustedProjectionImplementationVersion": "5.0.0",
+              "deploymentIds": [
+                "google-generate-content--gemini-3.1-pro-preview--default"
+              ],
+              "contextWindowTokens": 1048576,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "google"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "google"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "google.generate-content"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 1048576
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-google-openai.responses",
+              "clientDialectId": "openai.responses",
+              "publicModelId": "fixture-google",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "google.generate-content.create",
+              "continuationDomainId": "google.generate-content.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "openai.responses.request.v1",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.openai-responses.v2",
+              "projectionContractVersion": "2.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+              "trustedProjectionImplementationVersion": "2.0.0",
+              "deploymentIds": [
+                "google-generate-content--gemini-3.1-pro-preview--default"
+              ],
+              "contextWindowTokens": 1048576,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "google"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "google"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "google.generate-content"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict",
+                  "best_effort"
+                ],
+                "contextWindowTokens": 1048576
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-google-anthropic.messages",
+              "clientDialectId": "anthropic.messages",
+              "publicModelId": "fixture-google",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "google.generate-content.create",
+              "continuationDomainId": "google.generate-content.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "anthropic.messages.request.v2",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.anthropic-messages.v4",
+              "projectionContractVersion": "4.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+              "trustedProjectionImplementationVersion": "4.0.0",
+              "deploymentIds": [
+                "google-generate-content--gemini-3.1-pro-preview--default"
+              ],
+              "contextWindowTokens": 1048576,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "google"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            },
+            {
+              "providerIds": [
+                "google"
+              ],
+              "routingStrategyId": "routing.single.v1",
+              "clientProfile": {
+                "providerDialectIds": [
+                  "google.generate-content"
+                ],
+                "reasoningEfforts": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "reasoningModes": [],
+                "fidelityModes": [
+                  "strict"
+                ],
+                "contextWindowTokens": 1048576
+              },
+              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "tenantId": "production",
+              "groupId": "fixture-native-gemini",
+              "clientDialectId": "google.generate-content",
+              "publicModelId": "fixture-gemini",
+              "addressable": true,
+              "semanticOperationId": "chat.completions",
+              "nativeOperationId": "google.generate-content.create",
+              "continuationDomainId": "google.generate-content.conversation",
+              "continuationPolicyId": "canonical-history",
+              "requestContractId": "google.generate-content.request.v2",
+              "enabled": true,
+              "listed": true,
+              "projectionContractId": "gateway.google-generate-content.v3",
+              "projectionContractVersion": "3.0.0",
+              "trustedProjectionImplementationId": "projection.gateway.google-generate-content.v3",
+              "trustedProjectionImplementationVersion": "3.0.0",
+              "deploymentIds": [
+                "google-generate-content--gemini-3.1-pro-preview--default"
+              ],
+              "contextWindowTokens": 1048576,
+              "gatewayStatus": "routeable",
+              "available": true,
+              "readyProviderIds": [
+                "google"
+              ],
+              "nativeBatch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ]
+            }
+          ],
+          "model_groups": [],
+          "unreviewed": [],
+          "unreviewed_routes": [],
+          "deployments": [
+            {
+              "deploymentId": "openai-chat-completions--chat-latest--default",
+              "providerId": "openai",
+              "providerApiId": "openai-chat-completions",
+              "endpointId": "openai-chat-completions--chat-latest",
+              "upstreamModelId": "chat-latest",
+              "ready": true,
+              "contextWindowTokens": 400000,
+              "reasoningEfforts": [
+                "medium"
+              ],
+              "nativeBatch": false,
+              "groups": [
+                {
+                  "groupId": "fixture-chat-openai.chat-completions",
+                  "publicModelId": "fixture-chat",
+                  "clientDialectId": "openai.chat-completions",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-chat-openai.responses",
+                  "publicModelId": "fixture-chat",
+                  "clientDialectId": "openai.responses",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-chat-anthropic.messages",
+                  "publicModelId": "fixture-chat",
+                  "clientDialectId": "anthropic.messages",
+                  "addressable": true
+                }
+              ]
+            },
+            {
+              "deploymentId": "openai-responses--gpt-5.3-codex--default",
+              "providerId": "openai",
+              "providerApiId": "openai-responses",
+              "endpointId": "openai-responses--gpt-5.3-codex",
+              "upstreamModelId": "gpt-5.3-codex",
+              "ready": true,
+              "contextWindowTokens": 400000,
+              "reasoningEfforts": [
+                "none",
+                "low",
+                "medium",
+                "high",
+                "xhigh"
+              ],
+              "nativeBatch": false,
+              "groups": [
+                {
+                  "groupId": "fixture-responses-openai.chat-completions",
+                  "publicModelId": "fixture-responses",
+                  "clientDialectId": "openai.chat-completions",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-responses-openai.responses",
+                  "publicModelId": "fixture-responses",
+                  "clientDialectId": "openai.responses",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-responses-anthropic.messages",
+                  "publicModelId": "fixture-responses",
+                  "clientDialectId": "anthropic.messages",
+                  "addressable": true
+                }
+              ]
+            },
+            {
+              "deploymentId": "anthropic-messages--claude-fable-5-1--default",
+              "providerId": "anthropic",
+              "providerApiId": "anthropic-messages",
+              "endpointId": "anthropic-messages--claude-fable-5-1",
+              "upstreamModelId": "claude-fable-5-1",
+              "ready": true,
+              "contextWindowTokens": 1000000,
+              "maxOutputTokens": 128000,
+              "reasoningEfforts": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "nativeBatch": true,
+              "groups": [
+                {
+                  "groupId": "fixture-messages-openai.chat-completions",
+                  "publicModelId": "fixture-messages",
+                  "clientDialectId": "openai.chat-completions",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-messages-openai.responses",
+                  "publicModelId": "fixture-messages",
+                  "clientDialectId": "openai.responses",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-messages-anthropic.messages",
+                  "publicModelId": "fixture-messages",
+                  "clientDialectId": "anthropic.messages",
+                  "addressable": true
+                }
+              ]
+            },
+            {
+              "deploymentId": "anthropic-messages--claude-opus-5--default",
+              "providerId": "anthropic",
+              "providerApiId": "anthropic-messages",
+              "endpointId": "anthropic-messages--claude-opus-5",
+              "upstreamModelId": "claude-opus-5",
+              "ready": true,
+              "contextWindowTokens": 1000000,
+              "maxOutputTokens": 128000,
+              "reasoningEfforts": [
+                "none",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "nativeBatch": true,
+              "groups": [
+                {
+                  "groupId": "fixture-fallback-openai.chat-completions",
+                  "publicModelId": "fixture-fallback",
+                  "clientDialectId": "openai.chat-completions",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-fallback-openai.responses",
+                  "publicModelId": "fixture-fallback",
+                  "clientDialectId": "openai.responses",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-fallback-anthropic.messages",
+                  "publicModelId": "fixture-fallback",
+                  "clientDialectId": "anthropic.messages",
+                  "addressable": true
+                }
+              ]
+            },
+            {
+              "deploymentId": "google-generate-content--gemini-3.1-pro-preview--default",
+              "providerId": "google",
+              "providerApiId": "google-generate-content",
+              "endpointId": "google-generate-content--gemini-3.1-pro-preview",
+              "upstreamModelId": "gemini-3.1-pro-preview",
+              "ready": true,
+              "contextWindowTokens": 1048576,
+              "reasoningEfforts": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "nativeBatch": true,
+              "groups": [
+                {
+                  "groupId": "fixture-google-openai.chat-completions",
+                  "publicModelId": "fixture-google",
+                  "clientDialectId": "openai.chat-completions",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-google-openai.responses",
+                  "publicModelId": "fixture-google",
+                  "clientDialectId": "openai.responses",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-google-anthropic.messages",
+                  "publicModelId": "fixture-google",
+                  "clientDialectId": "anthropic.messages",
+                  "addressable": true
+                },
+                {
+                  "groupId": "fixture-native-gemini",
+                  "publicModelId": "fixture-gemini",
+                  "clientDialectId": "google.generate-content",
+                  "addressable": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "data": [
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.chat-completions",
+          "clientProfile": {
+            "contextWindowTokens": 400000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "providerDialectIds": [
+              "openai.chat-completions"
+            ],
+            "reasoningEfforts": [
+              "medium"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 400000,
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "openai-chat-completions--chat-latest--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-chat-openai.chat-completions",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": false,
+              "operation": "chat.completions",
+              "status": "unsupported",
+              "unavailableReason": "unsupported"
+            }
+          ],
+          "nativeOperationId": "openai.chat-completions.create",
+          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractVersion": "5.0.0",
+          "providerIds": [
+            "openai"
+          ],
+          "publicModelId": "fixture-chat",
+          "readyProviderIds": [
+            "openai"
+          ],
+          "requestContractId": "openai.chat-completions.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+          "trustedProjectionImplementationVersion": "5.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.responses",
+          "clientProfile": {
+            "contextWindowTokens": 400000,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "providerDialectIds": [
+              "openai.chat-completions"
+            ],
+            "reasoningEfforts": [
+              "medium"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 400000,
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "openai-chat-completions--chat-latest--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-chat-openai.responses",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": false,
+              "operation": "chat.completions",
+              "status": "unsupported",
+              "unavailableReason": "unsupported"
+            }
+          ],
+          "nativeOperationId": "openai.chat-completions.create",
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0",
+          "providerIds": [
+            "openai"
+          ],
+          "publicModelId": "fixture-chat",
+          "readyProviderIds": [
+            "openai"
+          ],
+          "requestContractId": "openai.responses.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+          "trustedProjectionImplementationVersion": "2.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "anthropic.messages",
+          "clientProfile": {
+            "contextWindowTokens": 400000,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "providerDialectIds": [
+              "openai.chat-completions"
+            ],
+            "reasoningEfforts": [
+              "medium"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 400000,
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "openai-chat-completions--chat-latest--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-chat-anthropic.messages",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": false,
+              "operation": "chat.completions",
+              "status": "unsupported",
+              "unavailableReason": "unsupported"
+            }
+          ],
+          "nativeOperationId": "openai.chat-completions.create",
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0",
+          "providerIds": [
+            "openai"
+          ],
+          "publicModelId": "fixture-chat",
+          "readyProviderIds": [
+            "openai"
+          ],
+          "requestContractId": "anthropic.messages.request.v2",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+          "trustedProjectionImplementationVersion": "4.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.chat-completions",
+          "clientProfile": {
+            "contextWindowTokens": 400000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "providerDialectIds": [
+              "openai.responses"
+            ],
+            "reasoningEfforts": [],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 400000,
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "deploymentIds": [
+            "openai-responses--gpt-5.3-codex--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-responses-openai.chat-completions",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": false,
+              "operation": "responses",
+              "status": "unsupported",
+              "unavailableReason": "unsupported"
+            }
+          ],
+          "nativeOperationId": "openai.responses.create",
+          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractVersion": "5.0.0",
+          "providerIds": [
+            "openai"
+          ],
+          "publicModelId": "fixture-responses",
+          "readyProviderIds": [
+            "openai"
+          ],
+          "requestContractId": "openai.chat-completions.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "responses",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+          "trustedProjectionImplementationVersion": "5.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.responses",
+          "clientProfile": {
+            "contextWindowTokens": 400000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "providerDialectIds": [
+              "openai.responses"
+            ],
+            "reasoningEfforts": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "reasoningModes": [],
+            "reasoningSummaries": [
+              "auto",
+              "concise",
+              "detailed"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 400000,
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "deploymentIds": [
+            "openai-responses--gpt-5.3-codex--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-responses-openai.responses",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": false,
+              "operation": "responses",
+              "status": "unsupported",
+              "unavailableReason": "unsupported"
+            }
+          ],
+          "nativeOperationId": "openai.responses.create",
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0",
+          "providerIds": [
+            "openai"
+          ],
+          "publicModelId": "fixture-responses",
+          "readyProviderIds": [
+            "openai"
+          ],
+          "requestContractId": "openai.responses.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "responses",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+          "trustedProjectionImplementationVersion": "2.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "anthropic.messages",
+          "clientProfile": {
+            "contextWindowTokens": 400000,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "providerDialectIds": [
+              "openai.responses"
+            ],
+            "reasoningEfforts": [
+              "high",
+              "low",
+              "medium"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 400000,
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "deploymentIds": [
+            "openai-responses--gpt-5.3-codex--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-responses-anthropic.messages",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": false,
+              "operation": "responses",
+              "status": "unsupported",
+              "unavailableReason": "unsupported"
+            }
+          ],
+          "nativeOperationId": "openai.responses.create",
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0",
+          "providerIds": [
+            "openai"
+          ],
+          "publicModelId": "fixture-responses",
+          "readyProviderIds": [
+            "openai"
+          ],
+          "requestContractId": "anthropic.messages.request.v2",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "responses",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+          "trustedProjectionImplementationVersion": "4.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.chat-completions",
+          "clientProfile": {
+            "contextWindowTokens": 1000000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "maxOutputTokens": 128000,
+            "providerDialectIds": [
+              "anthropic.messages"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "reasoningModes": [
+              "adaptive"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1000000,
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "anthropic-messages--claude-fable-5-1--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-messages-openai.chat-completions",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "messages",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "anthropic.messages.create",
+          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractVersion": "5.0.0",
+          "providerIds": [
+            "anthropic"
+          ],
+          "publicModelId": "fixture-messages",
+          "readyProviderIds": [
+            "anthropic"
+          ],
+          "requestContractId": "openai.chat-completions.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+          "trustedProjectionImplementationVersion": "5.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.responses",
+          "clientProfile": {
+            "contextWindowTokens": 1000000,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "maxOutputTokens": 128000,
+            "providerDialectIds": [
+              "anthropic.messages"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "reasoningModes": [
+              "adaptive"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1000000,
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "anthropic-messages--claude-fable-5-1--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-messages-openai.responses",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "messages",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "anthropic.messages.create",
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0",
+          "providerIds": [
+            "anthropic"
+          ],
+          "publicModelId": "fixture-messages",
+          "readyProviderIds": [
+            "anthropic"
+          ],
+          "requestContractId": "openai.responses.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+          "trustedProjectionImplementationVersion": "2.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "anthropic.messages",
+          "clientProfile": {
+            "contextWindowTokens": 1000000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "maxOutputTokens": 128000,
+            "providerDialectIds": [
+              "anthropic.messages"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "reasoningModes": [
+              "adaptive"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1000000,
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "anthropic-messages--claude-fable-5-1--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-messages-anthropic.messages",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "messages",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "anthropic.messages.create",
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0",
+          "providerIds": [
+            "anthropic"
+          ],
+          "providerManagedFallback": {
+            "defaultEnabled": true,
+            "targetModelIds": [
+              "aa-release:claude-opus-5"
+            ]
+          },
+          "publicModelId": "fixture-messages",
+          "readyProviderIds": [
+            "anthropic"
+          ],
+          "requestContractId": "anthropic.messages.request.v2",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+          "trustedProjectionImplementationVersion": "4.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.chat-completions",
+          "clientProfile": {
+            "contextWindowTokens": 1000000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "maxOutputTokens": 128000,
+            "providerDialectIds": [
+              "anthropic.messages"
+            ],
+            "reasoningEfforts": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "reasoningModes": [
+              "adaptive"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1000000,
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "anthropic-messages--claude-opus-5--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-fallback-openai.chat-completions",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "messages",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "anthropic.messages.create",
+          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractVersion": "5.0.0",
+          "providerIds": [
+            "anthropic"
+          ],
+          "publicModelId": "fixture-fallback",
+          "readyProviderIds": [
+            "anthropic"
+          ],
+          "requestContractId": "openai.chat-completions.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+          "trustedProjectionImplementationVersion": "5.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.responses",
+          "clientProfile": {
+            "contextWindowTokens": 1000000,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "maxOutputTokens": 128000,
+            "providerDialectIds": [
+              "anthropic.messages"
+            ],
+            "reasoningEfforts": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "reasoningModes": [
+              "adaptive"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1000000,
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "anthropic-messages--claude-opus-5--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-fallback-openai.responses",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "messages",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "anthropic.messages.create",
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0",
+          "providerIds": [
+            "anthropic"
+          ],
+          "publicModelId": "fixture-fallback",
+          "readyProviderIds": [
+            "anthropic"
+          ],
+          "requestContractId": "openai.responses.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+          "trustedProjectionImplementationVersion": "2.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "anthropic.messages",
+          "clientProfile": {
+            "contextWindowTokens": 1000000,
+            "fidelityModes": [
+              "strict"
+            ],
+            "maxOutputTokens": 128000,
+            "providerDialectIds": [
+              "anthropic.messages"
+            ],
+            "reasoningEfforts": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "reasoningModes": [
+              "adaptive"
+            ]
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1000000,
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "anthropic-messages--claude-opus-5--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-fallback-anthropic.messages",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "messages",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "anthropic.messages.create",
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0",
+          "providerIds": [
+            "anthropic"
+          ],
+          "publicModelId": "fixture-fallback",
+          "readyProviderIds": [
+            "anthropic"
+          ],
+          "requestContractId": "anthropic.messages.request.v2",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+          "trustedProjectionImplementationVersion": "4.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.chat-completions",
+          "clientProfile": {
+            "contextWindowTokens": 1048576,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "providerDialectIds": [
+              "google.generate-content"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1048576,
+          "continuationDomainId": "google.generate-content.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "google-generate-content--gemini-3.1-pro-preview--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-google-openai.chat-completions",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "generateContent",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "google.generate-content.create",
+          "projectionContractId": "gateway.openai-chat.custom.v5",
+          "projectionContractVersion": "5.0.0",
+          "providerIds": [
+            "google"
+          ],
+          "publicModelId": "fixture-google",
+          "readyProviderIds": [
+            "google"
+          ],
+          "requestContractId": "openai.chat-completions.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-chat.custom.v5",
+          "trustedProjectionImplementationVersion": "5.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "openai.responses",
+          "clientProfile": {
+            "contextWindowTokens": 1048576,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "providerDialectIds": [
+              "google.generate-content"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1048576,
+          "continuationDomainId": "google.generate-content.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "google-generate-content--gemini-3.1-pro-preview--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-google-openai.responses",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "generateContent",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "google.generate-content.create",
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0",
+          "providerIds": [
+            "google"
+          ],
+          "publicModelId": "fixture-google",
+          "readyProviderIds": [
+            "google"
+          ],
+          "requestContractId": "openai.responses.request.v1",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
+          "trustedProjectionImplementationVersion": "2.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "anthropic.messages",
+          "clientProfile": {
+            "contextWindowTokens": 1048576,
+            "fidelityModes": [
+              "strict",
+              "best_effort"
+            ],
+            "providerDialectIds": [
+              "google.generate-content"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1048576,
+          "continuationDomainId": "google.generate-content.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "google-generate-content--gemini-3.1-pro-preview--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-google-anthropic.messages",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "generateContent",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "google.generate-content.create",
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0",
+          "providerIds": [
+            "google"
+          ],
+          "publicModelId": "fixture-google",
+          "readyProviderIds": [
+            "google"
+          ],
+          "requestContractId": "anthropic.messages.request.v2",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
+          "trustedProjectionImplementationVersion": "4.0.0"
+        },
+        {
+          "addressable": true,
+          "available": true,
+          "clientDialectId": "google.generate-content",
+          "clientProfile": {
+            "contextWindowTokens": 1048576,
+            "fidelityModes": [
+              "strict"
+            ],
+            "providerDialectIds": [
+              "google.generate-content"
+            ],
+            "reasoningEfforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "reasoningModes": []
+          },
+          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "contextWindowTokens": 1048576,
+          "continuationDomainId": "google.generate-content.conversation",
+          "continuationPolicyId": "canonical-history",
+          "deploymentIds": [
+            "google-generate-content--gemini-3.1-pro-preview--default"
+          ],
+          "enabled": true,
+          "gatewayStatus": "routeable",
+          "groupId": "fixture-native-gemini",
+          "listed": true,
+          "nativeBatch": [
+            {
+              "available": true,
+              "operation": "generateContent",
+              "status": "supported"
+            }
+          ],
+          "nativeOperationId": "google.generate-content.create",
+          "projectionContractId": "gateway.google-generate-content.v3",
+          "projectionContractVersion": "3.0.0",
+          "providerIds": [
+            "google"
+          ],
+          "publicModelId": "fixture-gemini",
+          "readyProviderIds": [
+            "google"
+          ],
+          "requestContractId": "google.generate-content.request.v2",
+          "routingStrategyId": "routing.single.v1",
+          "semanticOperationId": "chat.completions",
+          "tenantId": "production",
+          "trustedProjectionImplementationId": "projection.gateway.google-generate-content.v3",
+          "trustedProjectionImplementationVersion": "3.0.0"
+        }
+      ],
+      "deployments": [
+        {
+          "contextWindowTokens": 400000,
+          "deploymentId": "openai-chat-completions--chat-latest--default",
+          "endpointId": "openai-chat-completions--chat-latest",
+          "groups": [
+            {
+              "addressable": true,
+              "clientDialectId": "openai.chat-completions",
+              "groupId": "fixture-chat-openai.chat-completions",
+              "publicModelId": "fixture-chat"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "openai.responses",
+              "groupId": "fixture-chat-openai.responses",
+              "publicModelId": "fixture-chat"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "anthropic.messages",
+              "groupId": "fixture-chat-anthropic.messages",
+              "publicModelId": "fixture-chat"
+            }
+          ],
+          "nativeBatch": false,
+          "providerApiId": "openai-chat-completions",
+          "providerId": "openai",
+          "ready": true,
+          "reasoningEfforts": [
+            "medium"
+          ],
+          "upstreamModelId": "chat-latest"
+        },
+        {
+          "contextWindowTokens": 400000,
+          "deploymentId": "openai-responses--gpt-5.3-codex--default",
+          "endpointId": "openai-responses--gpt-5.3-codex",
+          "groups": [
+            {
+              "addressable": true,
+              "clientDialectId": "openai.chat-completions",
+              "groupId": "fixture-responses-openai.chat-completions",
+              "publicModelId": "fixture-responses"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "openai.responses",
+              "groupId": "fixture-responses-openai.responses",
+              "publicModelId": "fixture-responses"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "anthropic.messages",
+              "groupId": "fixture-responses-anthropic.messages",
+              "publicModelId": "fixture-responses"
+            }
+          ],
+          "nativeBatch": false,
+          "providerApiId": "openai-responses",
+          "providerId": "openai",
+          "ready": true,
+          "reasoningEfforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "upstreamModelId": "gpt-5.3-codex"
+        },
+        {
+          "contextWindowTokens": 1000000,
+          "deploymentId": "anthropic-messages--claude-fable-5-1--default",
+          "endpointId": "anthropic-messages--claude-fable-5-1",
+          "groups": [
+            {
+              "addressable": true,
+              "clientDialectId": "openai.chat-completions",
+              "groupId": "fixture-messages-openai.chat-completions",
+              "publicModelId": "fixture-messages"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "openai.responses",
+              "groupId": "fixture-messages-openai.responses",
+              "publicModelId": "fixture-messages"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "anthropic.messages",
+              "groupId": "fixture-messages-anthropic.messages",
+              "publicModelId": "fixture-messages"
+            }
+          ],
+          "maxOutputTokens": 128000,
+          "nativeBatch": true,
+          "providerApiId": "anthropic-messages",
+          "providerId": "anthropic",
+          "ready": true,
+          "reasoningEfforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstreamModelId": "claude-fable-5-1"
+        },
+        {
+          "contextWindowTokens": 1000000,
+          "deploymentId": "anthropic-messages--claude-opus-5--default",
+          "endpointId": "anthropic-messages--claude-opus-5",
+          "groups": [
+            {
+              "addressable": true,
+              "clientDialectId": "openai.chat-completions",
+              "groupId": "fixture-fallback-openai.chat-completions",
+              "publicModelId": "fixture-fallback"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "openai.responses",
+              "groupId": "fixture-fallback-openai.responses",
+              "publicModelId": "fixture-fallback"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "anthropic.messages",
+              "groupId": "fixture-fallback-anthropic.messages",
+              "publicModelId": "fixture-fallback"
+            }
+          ],
+          "maxOutputTokens": 128000,
+          "nativeBatch": true,
+          "providerApiId": "anthropic-messages",
+          "providerId": "anthropic",
+          "ready": true,
+          "reasoningEfforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstreamModelId": "claude-opus-5"
+        },
+        {
+          "contextWindowTokens": 1048576,
+          "deploymentId": "google-generate-content--gemini-3.1-pro-preview--default",
+          "endpointId": "google-generate-content--gemini-3.1-pro-preview",
+          "groups": [
+            {
+              "addressable": true,
+              "clientDialectId": "openai.chat-completions",
+              "groupId": "fixture-google-openai.chat-completions",
+              "publicModelId": "fixture-google"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "openai.responses",
+              "groupId": "fixture-google-openai.responses",
+              "publicModelId": "fixture-google"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "anthropic.messages",
+              "groupId": "fixture-google-anthropic.messages",
+              "publicModelId": "fixture-google"
+            },
+            {
+              "addressable": true,
+              "clientDialectId": "google.generate-content",
+              "groupId": "fixture-native-gemini",
+              "publicModelId": "fixture-gemini"
+            }
+          ],
+          "nativeBatch": true,
+          "providerApiId": "google-generate-content",
+          "providerId": "google",
+          "ready": true,
+          "reasoningEfforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "upstreamModelId": "gemini-3.1-pro-preview"
+        }
+      ],
+      "dialect_bindings_digest": "sha256:6e12e2b8df1673ed082b590c3f9dfadab63e4601a00bb861b0fc39245e677ba1",
+      "model_groups": [],
+      "unreviewed": [],
+      "unreviewed_routes": []
+    }
+  },
+  "caseDigest": "e3d7de6f1b7eb07fdb5a6fca36cd47f1f25d68b1c4df8f871b0024b2763d5551"
+}

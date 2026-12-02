@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-5-5-default/responses/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5-5--default openai.responses turn 3",
+  "authority": "agentic-openai-responses-claude-opus-5-5",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "anthropic/claude-opus-5.5",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "function_call",
+            "id": "call_216c8aaa751043adadfce5d4213c4935",
+            "status": "completed",
+            "call_id": "toolu_bdrk_015Z8c3EwWErN7pgF5sdWErL",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_19e5025745d14934b335d6a5b6122276",
+            "status": "completed",
+            "call_id": "toolu_bdrk_016iNPc4Hzk2bbb5DESSwHuY",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_bdrk_015Z8c3EwWErN7pgF5sdWErL",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_bdrk_016iNPc4Hzk2bbb5DESSwHuY",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "function_call",
+            "id": "call_7d656f701b764a5785212bb679217c99",
+            "status": "completed",
+            "call_id": "toolu_bdrk_012g9zXGR9JEZf3K1tK2hVRo",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_fab8dcd9b97c481aa424149db623179a",
+            "status": "completed",
+            "call_id": "toolu_bdrk_01YUbTmDK3p2G7tWgAdRTfbX",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_bdrk_012g9zXGR9JEZf3K1tK2hVRo",
+            "output": "A3647 21"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_bdrk_01YUbTmDK3p2G7tWgAdRTfbX",
+            "output": "BB78D 44"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "amazon-bedrock"
+      ],
+      "headers": {
+        "x-tokedex-provider": "amazon-bedrock"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "model": "claude-opus-5-5",
+        "id": "msg_bdrk_esvkcfbrt2ec6ted2qsrtvqmdumkiu2ll76toticjuaivwd5arfq",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "A3647 21-BB78D 44"
+          }
+        ],
+        "container": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 791,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 14,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

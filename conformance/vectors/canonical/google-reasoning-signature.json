@@ -1,0 +1,2454 @@
+{
+  "cases": [
+    {
+      "name": "empty/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[1].content[0].providerState",
+              "relatedPaths": [
+                "$.input[1].assistantMessageId",
+                "$.input[1].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "signed/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "t",
+                  "thought": true,
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "absent/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "t"
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "t",
+                  "thought": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "earlier thought"
+              },
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[2].content[1].providerState",
+              "relatedPaths": [
+                "$.input[2].assistantMessageId",
+                "$.input[2].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "signed/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "earlier thought"
+              },
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier thought",
+                  "thought": true
+                },
+                {
+                  "text": "t",
+                  "thought": true,
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "absent/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "earlier thought"
+              },
+              {
+                "type": "reasoning_text",
+                "text": "t"
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier thought",
+                  "thought": true
+                },
+                {
+                  "text": "t",
+                  "thought": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[1].content[0].providerState",
+              "relatedPaths": [
+                "$.input[1].assistantMessageId",
+                "$.input[1].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "signed/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "t",
+                  "thought": true,
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "absent/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "t"
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "t",
+                  "thought": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "earlier thought"
+              },
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[2].content[1].providerState",
+              "relatedPaths": [
+                "$.input[2].assistantMessageId",
+                "$.input[2].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "signed/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "earlier thought"
+              },
+              {
+                "type": "reasoning_text",
+                "text": "t",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ]
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier thought",
+                  "thought": true
+                },
+                {
+                  "text": "t",
+                  "thought": true,
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "absent/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "earlier thought"
+              },
+              {
+                "type": "reasoning_text",
+                "text": "t"
+              }
+            ],
+            "summary": []
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier thought",
+                  "thought": true
+                },
+                {
+                  "text": "t",
+                  "thought": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/empty/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[1].content[0].providerState",
+              "relatedPaths": [
+                "$.input[1].assistantMessageId",
+                "$.input[1].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/signed/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/absent/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/empty/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[2].content[1].providerState",
+              "relatedPaths": [
+                "$.input[2].assistantMessageId",
+                "$.input[2].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/signed/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/absent/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/empty/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[1].content[0].providerState",
+              "relatedPaths": [
+                "$.input[1].assistantMessageId",
+                "$.input[1].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/signed/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/absent/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/empty/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[2].content[1].providerState",
+              "relatedPaths": [
+                "$.input[2].assistantMessageId",
+                "$.input[2].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/signed/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text/absent/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/empty/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[1].content[0].providerState",
+              "relatedPaths": [
+                "$.input[1].assistantMessageId",
+                "$.input[1].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/signed/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/absent/first/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/empty/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[2].content[1].providerState",
+              "relatedPaths": [
+                "$.input[2].assistantMessageId",
+                "$.input[2].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/signed/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/absent/shifted/strict",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "strict",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/empty/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[1].content[0].providerState",
+              "relatedPaths": [
+                "$.input[1].assistantMessageId",
+                "$.input[1].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/signed/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/absent/first/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "a"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/empty/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": {
+          "name": "FidelityError",
+          "issues": [
+            {
+              "code": "provider.fidelity.google.thought_signature_replay",
+              "path": "$.input[2].content[1].providerState",
+              "relatedPaths": [
+                "$.input[2].assistantMessageId",
+                "$.input[2].id"
+              ],
+              "feature": "Google thought-signature replay",
+              "fidelity": "unsupported",
+              "reason": "the replay state is not a valid Google thoughtSignature carrier"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/signed/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "providerState": [
+                  {
+                    "type": "google.thought_signature",
+                    "signature": "c2ln",
+                    "encoding": "base64"
+                  }
+                ],
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a",
+                  "thoughtSignature": "c2ln"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "output-text-before-call/absent/shifted/best_effort",
+      "request": {
+        "model": "fixture-google",
+        "fidelity": "best_effort",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Continue."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Another question."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "earlier text",
+                "annotations": []
+              },
+              {
+                "type": "output_text",
+                "text": "a",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "assistantMessageId": "assistant-fixture",
+            "callId": "call-fixture",
+            "callIdSource": "router",
+            "name": "lookup",
+            "arguments": "{}",
+            "providerState": [
+              {
+                "type": "google.thought_signature",
+                "signature": "c2ln",
+                "encoding": "base64"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Continue."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Another question."
+                }
+              ]
+            },
+            {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "earlier text"
+                },
+                {
+                  "text": "a"
+                },
+                {
+                  "functionCall": {
+                    "name": "lookup",
+                    "args": {}
+                  },
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

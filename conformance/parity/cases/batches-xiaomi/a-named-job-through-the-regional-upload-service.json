@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-xiaomi/a-named-job-through-the-regional-upload-service",
+  "source": "embedded Batch clients submit a named job to the Xiaomi regional upload service > a named job through the regional upload service",
+  "authority": "differential-batches-xiaomi",
+  "reference": "typescript",
+  "credentials": {
+    "XIAOMI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt",
+      "xiaomiBatchOrigin": "https://batch-api-fixture.xiaomimimo.com"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-942d517383a4a1f992b3c88bf2c9af74",
+        "operation": "chat.completions",
+        "items": [
+          {
+            "customId": "item",
+            "body": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Hello"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "input-file"
+      }
+    },
+    {
+      "json": {
+        "id": "native-job",
+        "status": "validating"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

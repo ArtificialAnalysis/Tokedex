@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "stream-projection/responses-content-filter-streamed-on-anthropic-messages",
+  "source": "all SDK paths match gateway streaming projections of mixed content and provider stops > Responses content filter streamed on anthropic.messages",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "fixture-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply yes."
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: response.created\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"in_progress\",\"output\":[],\"usage\":null}}\n\nevent: response.output_item.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.added\",\"sequence_number\":1,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"in_progress\",\"content\":[]}}\n\nevent: response.content_part.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.added\",\"sequence_number\":2,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"\",\"annotations\":[]}}\n\nevent: response.output_text.delta\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.delta\",\"sequence_number\":3,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"delta\":\"yes\",\"logprobs\":[]}\n\nevent: response.output_text.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.done\",\"sequence_number\":4,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"text\":\"yes\",\"logprobs\":[]}\n\nevent: response.content_part.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.done\",\"sequence_number\":5,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"yes\",\"annotations\":[]}}\n\nevent: response.output_item.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.done\",\"sequence_number\":6,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"yes\",\"annotations\":[]}]}}\n\nevent: response.incomplete\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.incomplete\",\"sequence_number\":7,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"incomplete\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"yes\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5},\"incomplete_details\":{\"reason\":\"content_filter\"}}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

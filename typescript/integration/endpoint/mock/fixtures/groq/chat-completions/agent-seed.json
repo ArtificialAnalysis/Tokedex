@@ -1,0 +1,85 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "groq",
+  "responses": {
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning": "The user says: \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\" So we just need to respond with \"READY\". No tool calls needed.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c8ebfae9bf7e33ca",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_c8ebfae9bf7e33ca",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "openai/gpt-oss-20b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning": "The user just sent inert data and said \"Reply with only READY\". So just output READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9629a96fd88c0844",
+        "model": "openai/gpt-oss-20b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_9629a96fd88c0844",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

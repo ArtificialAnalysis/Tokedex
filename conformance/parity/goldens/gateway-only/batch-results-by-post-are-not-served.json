@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/batch-results-by-post-are-not-served",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches/fixture-batch/results",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "not_found",
+            "message": "not found",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "not_found",
+      "message": "not found",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "5112af9b5e2e5f974e82c76abc22cf2f8eeb623033e68870dbdb56bf8624e8ed"
+}

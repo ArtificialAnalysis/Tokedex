@@ -1,0 +1,473 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/google/google-generate-content-gemini-3-8-flash-default/responses/stream-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "function",
+            "name": "lookup"
+          },
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "google:ai-studio:gemini",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "google/gemini-3.8-flash",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-1",
+                "status": "in_progress",
+                "call_id": "call_10461595432370459928",
+                "name": "lookup",
+                "arguments": "",
+                "extra_content": {
+                  "google": {
+                    "thought_signature": "EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "delta": "{\"key\":\"alpha\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 4,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-1",
+                "status": "completed",
+                "call_id": "call_10461595432370459928",
+                "name": "lookup",
+                "arguments": "{\"key\":\"alpha\"}",
+                "extra_content": {
+                  "google": {
+                    "thought_signature": "EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 5,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "in_progress",
+                "call_id": "call_10461595432370460565",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 6,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "{\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 7,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 8,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "completed",
+                "call_id": "call_10461595432370460565",
+                "name": "lookup",
+                "arguments": "{\"key\":\"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 9,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "google/gemini-3.8-flash",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "function_call",
+                    "id": "$identity-1",
+                    "status": "completed",
+                    "call_id": "call_10461595432370459928",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}",
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+"
+                      }
+                    }
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-2",
+                    "status": "completed",
+                    "call_id": "call_10461595432370460565",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 98,
+                  "output_tokens": 89,
+                  "total_tokens": 187,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 61
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "toolConfig": {
+          "functionCallingConfig": {
+            "mode": "ANY",
+            "allowedFunctionNames": [
+              "lookup"
+            ]
+          }
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "google/gemini-3.8-flash",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "google:ai-studio:gemini"
+        }
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_10461595432370459928",
+          "extra_content": {
+            "google": {
+              "thought_signature": "EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+"
+            }
+          },
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\":\"alpha\"}",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 2,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"alpha\"}",
+        "item_id": "$identity-1",
+        "name": "lookup",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"alpha\"}",
+          "call_id": "call_10461595432370459928",
+          "extra_content": {
+            "google": {
+              "thought_signature": "EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+"
+            }
+          },
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_10461595432370460565",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 5,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\":\"beta\"}",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 6,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"beta\"}",
+        "item_id": "$identity-2",
+        "name": "lookup",
+        "output_index": 1,
+        "sequence_number": 7,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"beta\"}",
+          "call_id": "call_10461595432370460565",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 8,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "google/gemini-3.8-flash",
+          "object": "response",
+          "output": [
+            {
+              "arguments": "{\"key\":\"alpha\"}",
+              "call_id": "call_10461595432370459928",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EqoDCqcDAVjVB3v5isr64wuYBqw8miTFsa/Tf6rwKdh0PkNzjZDn+aHwXoQzpOkK2PG11vjnFKV7mI2hCNDHceyO/jymtxrQs3ZCaQIccP15k9aKSemmJ8Y1khFUT3wa1b/WsYwj+PhhrK+T9q2H1U97UD9yaU1NQ99glUOpqrEbALYIV2qU2GosDPkMBX3AYkrpNmD49Fcj5S55sKiw+2M5ZlmjngGrwyR5IR9ur67UWdmxhD5cIGSKUclunLA7/atIUIGbjOTQmo6x+b1uI/mSvuTWg5EGD0QOmv5HgBK0QaMwJiCHSA6qKPeV6w+8x2nC1CT4TppUPQ7r8SBOhIZpxadsPDTrhrDfEaSj8B5Hu36r3ajaX9Wt71eXDeDe5/q5HTCI3xnRL5nGwijWyfA8BsZ7zDyE/p3IjwNXc7fYzoD71kRSQzPlJN5+XTwCq9keiwe4zvoeFbQ1fN7rNEDKMyATkqIRUvJUCM93U47GLVdUSZE9gr70CGub3kJcYEyKTQf6kLdcI/6B135pdk65L6g1qHaaq4FYKhcg91+YycwgLPOQMD7nt1l+"
+                }
+              },
+              "id": "$identity-1",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            },
+            {
+              "arguments": "{\"key\":\"beta\"}",
+              "call_id": "call_10461595432370460565",
+              "id": "$identity-2",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 98,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 89,
+            "output_tokens_details": {
+              "reasoning_tokens": 61
+            },
+            "total_tokens": 187
+          }
+        },
+        "sequence_number": 9,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "4ffa09bf8a7665f30cbfe73880e92223f4f90a239f8a5e47c19520078226b776"
+}

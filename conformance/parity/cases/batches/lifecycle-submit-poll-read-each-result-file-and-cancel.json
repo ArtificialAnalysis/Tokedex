@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches/lifecycle-submit-poll-read-each-result-file-and-cancel",
+  "source": "three public Batch clients preserve the actual gateway lifecycle and result bytes > lifecycle: submit, poll, read each result file and cancel",
+  "authority": "batches-openai",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+        "clientDialectId": "openai.responses",
+        "operation": "responses",
+        "items": [
+          {
+            "customId": "valid-item",
+            "body": {
+              "input": "Reply ready.",
+              "max_output_tokens": 64
+            }
+          },
+          {
+            "customId": "invalid-item",
+            "body": {
+              "input": "Reply ready.",
+              "max_output_tokens": -1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "operation": "batches.retrieve",
+      "body": {
+        "id": "$batch"
+      }
+    },
+    {
+      "operation": "batches.results",
+      "body": {
+        "id": "$batch"
+      }
+    },
+    {
+      "operation": "batches.results",
+      "body": {
+        "id": "$batch",
+        "file": "output"
+      }
+    },
+    {
+      "operation": "batches.results",
+      "body": {
+        "id": "$batch",
+        "file": "errors"
+      }
+    },
+    {
+      "operation": "batches.cancel",
+      "body": {
+        "id": "$batch"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-input-file"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-upstream-job",
+        "status": "validating"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-upstream-job",
+        "status": "completed",
+        "output_file_id": "fixture-output-file",
+        "error_file_id": "fixture-error-file"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-upstream-job",
+        "status": "completed",
+        "output_file_id": "fixture-output-file",
+        "error_file_id": "fixture-error-file"
+      }
+    },
+    {
+      "text": "{\"id\":\"fixture-line-valid-item\",\"custom_id\":\"valid-item\",\"response\":{\"status_code\":200,\"request_id\":\"fixture-request-valid-item\",\"body\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-4.1-2025-04-14\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}},\"error\":null}\n",
+      "headers": {
+        "content-type": "application/x-ndjson"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-upstream-job",
+        "status": "completed",
+        "output_file_id": "fixture-output-file",
+        "error_file_id": "fixture-error-file"
+      }
+    },
+    {
+      "text": "{\"id\":\"fixture-line-valid-item\",\"custom_id\":\"valid-item\",\"response\":{\"status_code\":200,\"request_id\":\"fixture-request-valid-item\",\"body\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-4.1-2025-04-14\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}},\"error\":null}\n",
+      "headers": {
+        "content-type": "application/x-ndjson"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-upstream-job",
+        "status": "completed",
+        "output_file_id": "fixture-output-file",
+        "error_file_id": "fixture-error-file"
+      }
+    },
+    {
+      "text": "{\"id\":\"fixture-line-invalid-item\",\"custom_id\":\"invalid-item\",\"response\":{\"status_code\":400,\"request_id\":\"fixture-request-invalid-item\",\"body\":{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"integer_below_min_value\",\"param\":\"max_output_tokens\",\"message\":\"max_output_tokens is below the minimum.\"}}},\"error\":null}\n",
+      "headers": {
+        "content-type": "application/x-ndjson"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-upstream-job",
+        "status": "cancelling"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 10
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

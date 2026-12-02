@@ -1,0 +1,65 @@
+{
+  "name": "@tokedex/provider-runtime-assets",
+  "version": "0.0.1",
+  "description": "Packable sealed compiled provider authority for portable router hosts.",
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./compiled-authority": {
+      "types": "./dist/compiled-authority.d.ts",
+      "import": "./dist/compiled-authority.js"
+    },
+    "./compiled-runtime-authority": {
+      "types": "./dist/compiled-runtime-authority.d.ts",
+      "import": "./dist/compiled-runtime-authority.js"
+    },
+    "./installed-runtime": {
+      "types": "./dist/installed-runtime.d.ts",
+      "import": "./dist/installed-runtime.js"
+    },
+    "./worker-runtime": {
+      "types": "./dist/worker-runtime.d.ts",
+      "import": "./dist/worker-runtime.js"
+    },
+    "./build-worker-artifact": {
+      "types": "./dist/build-worker-artifact.d.ts",
+      "import": "./dist/build-worker-artifact.js"
+    },
+    "./installed-authoring": {
+      "types": "./dist/installed-authoring.d.ts",
+      "import": "./dist/installed-authoring.js"
+    },
+    "./model-metadata": {
+      "types": "./dist/model-metadata.d.ts",
+      "import": "./dist/model-metadata.js"
+    },
+    "./trusted-composition": {
+      "types": "./dist/trusted-composition.d.ts",
+      "import": "./dist/trusted-composition.js"
+    }
+  },
+  "files": [
+    "dist",
+    "generated"
+  ],
+  "scripts": {
+    "build": "node scripts/sync-compiled-authority.mjs && tsc -b && node scripts/sync-compiled-authority.mjs --validate",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/anthropic": "workspace:*",
+    "@tokedex/codecs": "workspace:*",
+    "@tokedex/bedrock": "workspace:*",
+    "@tokedex/cohere": "workspace:*",
+    "@tokedex/core": "workspace:*",
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/google": "workspace:*",
+    "@tokedex/openai": "workspace:*",
+    "@tokedex/openai-compatible": "workspace:*",
+    "@tokedex/provider-configuration": "workspace:*"
+  }
+}

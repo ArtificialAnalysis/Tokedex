@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini/gemini-provider-unknown-populated-part",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 502,
+            "status": "UNAVAILABLE",
+            "message": "upstream returned an invalid response"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:generateContent",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": 502,
+      "status": "UNAVAILABLE",
+      "message": "upstream returned an invalid response"
+    }
+  },
+  "caseDigest": "fdd7b516ed32efa9127fae6a8469f56390582685f2e01a23b09dab2131783a1d"
+}

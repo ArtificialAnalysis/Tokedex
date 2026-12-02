@@ -1,0 +1,661 @@
+// Catalogue routing and operator ModelGroups: invented aliases, fallback rules
+// and strategies over installed deployments, compiled into their own authority.
+// Converted from scripts/sdk-runtime/catalogue-routing.test.mjs and
+// model-group-differential.test.mjs. Each case's `checkGateway` holds the
+// reference to the attempt sequence the scenario states; the SDK drivers then
+// reproduce its upstream requests and outcome.
+/* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
+import assert from 'node:assert/strict';
+
+import { OPENAI_COMPATIBLE_HOSTS } from '@tokedex/openai-compatible';
+import { compileProviderConfiguration, sealArtifact } from '@tokedex/provider-configuration';
+
+import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, type Authority } from './authority.fixtures.js';
+import { FIXTURE_PROVIDER_KEY } from './corpus.fixtures.js';
+import type { DifferentialFamily } from './differential-cases.fixtures.js';
+import type { ReferenceRun } from './gateway.fixtures.js';
+import { pickSpanningResponsesGroup } from './selection.js';
+import { nativeFixture } from './upstream.fixtures.js';
+
+const chat = 'openai.chat-completions';
+const responses = 'openai.responses';
+const messages = 'anthropic.messages';
+const google = 'google.generate-content';
+const tools = ['alpha', 'beta'].map((name) => ({ type: 'function', function: { name, parameters: { type: 'object', properties: {} } } }));
+const unavailable = { status: 503, json: { error: { message: 'temporarily unavailable' } } };
+const limited = { status: 429, json: { error: { message: 'rate limit' } } };
+const PDF = 'data:application/pdf;base64,JVBERi0xLjcKJSVFT0Y=';
+// One attempt per Group and no follow-up retries: the strategy of the Groups a cross-group fallback walks.
+const SINGLE_STRATEGY = { routingStrategyId: 'routing.single.v1', routingStrategyVersion: '1.0.0' };
+
+function unseal({ revision: _revision, contentDigest: _digest, ...fields }: any): any {
+  return fields;
+}
+
+const origin = (url: string): string => new URL(url).origin;
+
+/** The reference made exactly these attempts, in order, at these deployments' origins. */
+function attempts(expected: readonly any[], check: (run: ReferenceRun) => void = () => {}): (run: ReferenceRun) => void {
+  return (run) => {
+    assert.deepEqual(run.upstream.map(({ url }) => origin(url)), expected.map((deployment) => origin(deployment.providerApiOrigin)), 'upstream attempt origins');
+    check(run);
+  };
+}
+
+const outcomeText = (run: ReferenceRun): string => JSON.stringify(run.golden.outcome);
+const refusedWith = ({ golden: { outcome } }: ReferenceRun): number | undefined => (outcome.accepted ? undefined : outcome.status);
+
+interface RoutingCases {
+  readonly routing: ReturnType<DifferentialFamily['build']>;
+  readonly countTokens: ReturnType<DifferentialFamily['build']>;
+}
+
+let built: RoutingCases | undefined;
+
+/** Compile the invented aliases and ModelGroups once; both families draw on them. */
+function routingCases(): RoutingCases {
+  if (built !== undefined) return built;
+  const source = installedCatalogue();
+  const { compiled, registries, modelMetadata } = source;
+  const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
+  const hosts = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id));
+  const available = compiled.deploymentGroups.filter((g: any) => g.enabled && g.addressable !== false && hosts(g).every((d) => d.enabled && !Object.keys(d.slots ?? {}).length));
+  function select(dialect: string, predicate: (group: any, hosted: any[]) => boolean): any {
+    const group = available.find((g: any) => g.clientDialectId === dialect && predicate(g, hosts(g)));
+    assert.ok(group, `missing installed binding for ${dialect} ${predicate}`);
+    return group;
+  }
+  const retained = new Set<string>();
+  const modelGroups: any[] = [];
+  const strategies: Record<string, any> = {};
+  const tenant = structuredClone(unseal(source.tenantConfiguration));
+  // ModelGroup candidates on one dialect share a projection contract.
+  const projectionOf = (g: any): string => JSON.stringify(tenant.deploymentGroups.find((entry: any) => entry.groupId === g.groupId).projectionContractRef);
+  const sameProjection = (a: any, b: any): boolean => projectionOf(a) === projectionOf(b);
+  // A reviewed strategy stays installed after the ModelGroups that used it are gone.
+  function reviewedStrategy(id: string): any {
+    const strategy = registries.modelGroupStrategy.strategies.find((entry: any) => entry.id === id);
+    assert.ok(strategy, `missing reviewed strategy ${id}`);
+    return { modelGroupStrategyId: strategy.id, modelGroupStrategyVersion: strategy.version };
+  }
+  function modelGroup(name: string, groups: readonly any[], { facts = {}, pipeline = [], fallback = [], strategyRef, providers }: any = {}): string {
+    const id = `fixture-${name}`;
+    if (!strategyRef) {
+      strategyRef = { operator: id };
+      strategies[id] = { language: 'strategy-tree.v1', strategy: { pipeline }, facts, maximumNativeAttempts: 2, fallbackEligibleFailureClasses: fallback };
+    }
+    modelGroups.push({ modelGroupId: id, publicModelId: `fixture/${name}`, enabled: true, discovery: { listed: true }, strategyRef,
+      maxRequestNativeAttempts: fallback.length ? 2 : 1, fallbackEligibleFailureClasses: fallback, ...(providers ? { providers } : {}),
+      models: groups.map((g) => ({ modelId: g.canonicalModelId, deploymentGroups: [{ groupId: g.groupId, clientDialectId: g.clientDialectId }] })) });
+    return `fixture/${name}`;
+  }
+  function alias(group: any, name: string, routing: any, deploymentIds = group.deploymentIds): any {
+    const original = tenant.deploymentGroups.find((g: any) => g.groupId === group.groupId);
+    const copy = { ...original, groupId: `fixture-${name}`, publicModelId: `fixture/${name}`, deploymentIds, routing: { ...original.routing, ...routing } };
+    tenant.deploymentGroups.push(copy);
+    retained.add(copy.groupId);
+    return { ...group, ...copy };
+  }
+  const cases: any[] = [];
+  const success = (g: any, i = 0, stream = false): any => nativeFixture({ dialect: g.operation.providerDialectId, upstreamModelId: hosts(g)[i].upstreamModelId }, stream);
+  const respond = (model: string, fields: any = {}): any => ({ operation: 'responses.create', input: { model, input: 'Hello', store: false, ...fields } });
+  const chatCall = (model: string, fields: any = {}): any => ({ operation: 'chat.completions.create', input: { model, messages: [{ role: 'user', content: 'Hello' }], ...fields } });
+  const scenario = (name: string, call: any, accepted: boolean, expected: readonly any[], check?: (run: ReferenceRun) => void, more: any = {}): void => {
+    cases.push({ name, ...call, accepted, calls: expected.length, checkGateway: attempts(expected, check), ...more });
+  };
+
+  const multi = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length >= 3
+    && g.routingStrategy.routingStrategyId === 'routing.ordered.v1' && new Set(ds.map((d) => d.providerId)).size === ds.length);
+  // Cross-group fallback is not combined with follow-up retries, so the siblings use a strategy without them.
+  const siblings = ['first', 'second', 'third'].map((name, i) => alias(multi, name, { routingStrategyRef: SINGLE_STRATEGY, maxTotalNativeAttempts: 1,
+    ...(i === 0 ? { maxRequestNativeAttempts: 3, fallbackRules: [{ failureClassId: 'provider-unavailable', fallbackGroupIds: ['fixture-second', 'fixture-third'] }] } : {}),
+  }, [...multi.deploymentIds.slice(i), ...multi.deploymentIds.slice(0, i)]));
+  const next = alias(multi, 'one-attempt', { maxTotalNativeAttempts: 1 });
+  const other = select(responses, (g) => g.canonicalModelId !== multi.canonicalModelId && g.operation.providerDialectId === responses);
+  const pinned = modelGroup('pinned', [siblings[0], other], { fallback: ['provider-unavailable'] });
+  for (const delivery of ['create', 'stream']) {
+    const operation = `responses.${delivery}`;
+    scenario(`changed failure class stops sibling fallback on ${delivery}`, { ...respond(siblings[0].publicModelId), operation, fixtures: [unavailable, limited] },
+      false, hosts(multi).slice(0, 2), (run) => assert.match(outcomeText(run), /rate.limit|429/iu));
+    scenario(`a pinned follow-up attempts its deployment once on ${delivery}`, {
+      steps: [respond(pinned, { store: true }), { ...respond(pinned, { previous_response_id: '$previous' }), operation }],
+      fixtures: [success(multi), unavailable],
+    }, false, [hosts(multi)[0], hosts(multi)[0]], (run) => assert.match(outcomeText(run), /unavailable|503/iu));
+  }
+
+  // A caller's provider order: curl sends the header, the SDKs the option, naming the same providers.
+  const ordering = (order: readonly string[]): any => ({ nativeHeaders: { 'x-tokedex-provider-order': order.join(', ') }, providerOrder: order });
+  const followUp = alias(multi, 'follow-up', { maxTotalNativeAttempts: 2 });
+  const last = hosts(multi).at(-1);
+  scenario("a Responses call in the caller's provider order serves its first named provider", { ...respond(followUp.publicModelId), ...ordering([last.providerId]),
+    fixtures: [success(multi, hosts(multi).length - 1)] }, true, [last]);
+  // A follow-up bound to the deployment that stored its turn stays there whatever order it names, retries it in
+  // place, and never fails over. Retry-After: 0 replaces the strategy's backoff.
+  const busy = { ...unavailable, headers: { 'retry-after': '0' } };
+  for (const delivery of ['create', 'stream']) {
+    scenario(`a bound follow-up ignores the provider order, retries in place and never fails over on ${delivery}`, {
+      steps: [respond(followUp.publicModelId, { store: true }),
+        { ...respond(followUp.publicModelId, { previous_response_id: '$previous' }), operation: `responses.${delivery}`, ...ordering([last.providerId]) }],
+      fixtures: [success(multi), busy, busy, busy],
+    }, false, Array(4).fill(hosts(multi)[0]), (run) => assert.match(outcomeText(run), /unavailable|503/iu));
+  }
+  const chatOrdered = select(chat, (g, ds) => g.operation.providerDialectId === chat && g.routingStrategy.routingStrategyId === 'routing.ordered.v1'
+    && new Set(ds.map((d) => d.providerId)).size >= 2);
+  retained.add(chatOrdered.groupId);
+  // The first deployment of the last provider that is not the Group's first.
+  const chatLastProvider = hosts(chatOrdered).filter((d) => d.providerId !== hosts(chatOrdered)[0].providerId).at(-1).providerId;
+  const chatLast = hosts(chatOrdered).find((d) => d.providerId === chatLastProvider);
+  scenario("a Chat call in the caller's provider order serves its first named provider", { ...chatCall(chatOrdered.publicModelId), ...ordering([chatLast.providerId]),
+    fixtures: [success(chatOrdered, hosts(chatOrdered).indexOf(chatLast))] }, true, [chatLast]);
+
+  // The pin also binds a follow-up: one whose stored turn the first provider served stays there.
+  const away = hosts(multi)[1].providerId;
+  scenario('a follow-up pinned away from the provider that answered names that provider', {
+    steps: [respond(next.publicModelId, { store: true }), { ...respond(next.publicModelId, { previous_response_id: '$previous' }), nativeHeaders: { 'x-tokedex-provider': away }, providers: [away] }],
+    fixtures: [success(multi), success(multi, 1)],
+  }, false, [hosts(multi)[0]], (run) => assert.match(outcomeText(run), new RegExp(`provider_not_served[\\s\\S]*${hosts(multi)[0].providerId}`, 'u')), { errorStatus: 422 });
+
+  const hidden = select(chat, (g) => g.routing.capabilityRoutes?.some((r: any) => r.capabilityId === 'input.file') && !g.capabilities.includes('input.file'));
+  const pdf = select(chat, (g) => g.canonicalModelId !== hidden.canonicalModelId && g.capabilities.includes('input.file')
+    && !g.routing.capabilityRoutes?.length && g.operation.providerDialectId === chat && hosts(g)[0].trustedImplementationId === 'openai.direct'
+    && sameProjection(g, hidden));
+  const fileModel = modelGroup('document', [hidden, pdf]);
+  scenario('ModelGroup members use only their own file bindings', { ...chatCall(fileModel, { messages: [{ role: 'user',
+    content: [{ type: 'file', file: { filename: 'fixture.pdf', file_data: PDF } }] }] }), fixtures: [success(pdf)] }, true, [hosts(pdf)[0]]);
+
+  const prices = new Map<string, any>(modelMetadata.endpoints.map((e: any) => [e.endpointId, e.prices]));
+  // These decimal rates put the binary64 blend immediately below 0.34.
+  const boundary = select(messages, (g, ds) => ds.length === 1 && g.operation.providerDialectId === messages
+    && prices.get(ds[0].endpointId)?.input === '0.1' && prices.get(ds[0].endpointId)?.output === '0.5');
+  const above = select(messages, (g, ds) => ds.length === 1 && g.operation.providerDialectId === messages
+    && g.canonicalModelId !== boundary.canonicalModelId && Number(prices.get(ds[0].endpointId)?.input) > 1);
+  const priceModel = modelGroup('price-blend', [boundary, above], { facts: { price: { source: 'token-blend', priceBlend: { inputWeight: 2, outputWeight: 3 } } },
+    pipeline: [{ filter: { price: { '>=': 0.34 } } }] });
+  scenario('token-blend filter preserves binary64 boundary', { operation: 'messages.create',
+    input: { model: priceModel, max_tokens: 64, messages: [{ role: 'user', content: 'Hello' }] }, fixtures: [success(above)] }, true, [hosts(above)[0]]);
+
+  const variants = new Map<string, any>(modelMetadata.models.map((m: any) => [m.modelId, m.variants]));
+  const domains = new Map<string, any>(compiled.parameterDomainDefinitions.map((p: any) => [p.parameterDomainId, p.domain]));
+  function accepts(g: any, d: any, effort: string): boolean {
+    return d.operations.find((op: any) => op.operationId === g.operation.operationId)?.effectiveBehaviorBindings
+      .flatMap((binding: any) => binding.parameterBindings).some((p: any) => p.parameterId === 'reasoning.effort' && domains.get(p.parameterDomainId)?.values?.includes(effort));
+  }
+  const reviewed = reviewedStrategy('model-group.quality.v1');
+  const ranked = select(responses, (g, ds) => {
+    const measured = variants.get(g.canonicalModelId);
+    return measured?.length === 1 && measured[0].intelligenceIndex && measured[0].effort
+      && ds.some((d) => accepts(g, d, measured[0].effort)) && ds.some((d) => !accepts(g, d, measured[0].effort));
+  });
+  const effort = variants.get(ranked.canonicalModelId)[0].effort;
+  const allowed = hosts(ranked).find((d) => accepts(ranked, d, effort));
+  const rankedModel = modelGroup('effort-intersection', [ranked], { strategyRef: reviewed, providers: [allowed.providerId] });
+  scenario('provider filter cannot widen the Group effort domain', { ...respond(rankedModel), fixtures: [] }, false, [],
+    (run) => assert.equal(refusedWith(run), 404, outcomeText(run)), { errorStatus: 404 });
+
+  const bestEffort = select(responses, (g) => g.operation.providerDialectId === google && g.operation.fidelityAdmission?.defaultMode === 'best_effort'
+    && g.operation.fidelityAdmission.degradationDecisions.some((d: any) => d.degradationId === 'drop-reasoning-summary'));
+  const strictModel = modelGroup('strict', [bestEffort]);
+  const summary = respond(strictModel, { reasoning: { summary: 'auto' } });
+  scenario('ModelGroup defaults to strict summary admission', { ...summary, fixtures: [] }, false, [], (run) => assert.match(outcomeText(run), /summary/iu));
+  scenario('explicit best-effort admits the same summary', { ...summary, fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' }, fixtures: [success(bestEffort)] }, true, [hosts(bestEffort)[0]]);
+
+  const noKey = modelGroup('missing-credential', [bestEffort], { strategyRef: reviewedStrategy('model-group.ordered.v1') });
+  scenario('a reviewed ModelGroup without credentials rejects before dispatch', { ...respond(noKey), fixtures: [] }, false, [],
+    (run) => assert.equal(refusedWith(run), 404, outcomeText(run)), { credentials: {}, errorStatus: 404 });
+  const limitedGroup = select(responses, (g, ds) => ds.length === 1 && ds[0].limits.maxOutputTokens > 0
+    && g.operation.providerDialectId === messages && g.capabilities.includes('input.file'));
+  const noFiles = select(responses, (g) => g.operation.providerDialectId === chat && !g.capabilities.includes('input.file')
+    && g.canonicalModelId !== limitedGroup.canonicalModelId);
+  const ordered = modelGroup('ordered-refusal', [limitedGroup, noFiles]);
+  scenario('strict refusal reports the first authored candidate issue', { ...respond(ordered, {
+    max_output_tokens: hosts(limitedGroup)[0].limits.maxOutputTokens + 1,
+    input: [{ type: 'message', role: 'user', content: [{ type: 'input_file', filename: 'fixture.pdf', file_data: PDF }] }],
+  }), fixtures: [] }, false, [], undefined, { issuePath: '$.maxOutputTokens' });
+  scenario('an oversized stored turn refuses before dispatch', { ...respond(next.publicModelId, { store: true, input: { $repeat: 'a', count: 1_500_001 } }),
+    fixtures: [] }, false, [], (run) => assert.match(outcomeText(run), /too large|413/iu));
+
+  const conventions = new Map<string, any>(OPENAI_COMPATIBLE_HOSTS.map((host: any) => [host.providerId, host]));
+  const named = select(chat, (g, ds) => ds.length === 1 && conventions.get(ds[0].providerId)?.namedToolChoiceAsRequired && g.capabilities.includes('tools.named-function-choice'));
+  retained.add(named.groupId);
+  scenario('named tool is the only required upstream declaration', { ...chatCall(named.publicModelId, { tools, tool_choice: { type: 'function', function: { name: 'beta' } } }),
+    fixtures: [success(named)] }, true, hosts(named), ({ upstream }) => {
+    const body = upstream[0]!.body as any;
+    assert.equal(body.tool_choice, 'required');
+    assert.deepEqual(body.tools.map((tool: any) => tool.function.name), ['beta']);
+  });
+  const cache = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length === 1 && conventions.get(ds[0].providerId)?.promptCacheKeyHeader === 'x-session-affinity');
+  retained.add(cache.groupId);
+  scenario('Responses cache key is dispatched in the reviewed Chat header', { ...respond(cache.publicModelId, { prompt_cache_key: 'fixture-client-key' }), fixtures: [success(cache)] },
+    true, hosts(cache), ({ upstream }) => {
+      assert.ok(new Headers(upstream[0]!.headers as Record<string, string>).has(conventions.get(hosts(cache)[0].providerId).promptCacheKeyHeader));
+      assert.equal(Object.hasOwn(upstream[0]!.body as object, 'prompt_cache_key'), false);
+    });
+  // Two Responses hosts that refuse each other's encrypted reasoning hold separate
+  // continuation domains in one Group. A member's refusal of a replayed item is
+  // retried on the other domain's member, the host that may have issued it; any
+  // other 400 is not. Every Responses host scopes the caller's cache key.
+  // Both members must take Responses reasoning: the replay carries an encrypted reasoning item.
+  const spanning = pickSpanningResponsesGroup(compiled, responses);
+  assert.ok(spanning, 'missing installed Responses Group spanning two continuation domains');
+  retained.add(spanning.groupId);
+  const replay = respond(spanning.publicModelId, { prompt_cache_key: 'fixture-client-key', include: ['reasoning.encrypted_content'], input: [
+    { type: 'message', role: 'user', content: 'Hello' },
+    { type: 'reasoning', id: 'rs_fixture', summary: [], encrypted_content: 'Zml4dHVyZS1lbmNyeXB0ZWQtcmVhc29uaW5n' },
+    { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Hi.' }] },
+    { type: 'message', role: 'user', content: 'Again.' },
+  ] });
+  const refusal = (code: string) => ({ status: 400, json: { error: { type: 'invalid_request_error', code, param: null, message: 'The encrypted content for item rs_fixture could not be verified.' } } });
+  scenario('a refused encrypted reasoning item is retried on the other continuation domain', { ...replay,
+    // A templated origin is dispatched with the fixture tenant its slot resolves to.
+    fixtures: [refusal('invalid_encrypted_content'), success(spanning, 1)] }, true, hosts(spanning).map((d) => ({ providerApiOrigin: d.providerApiOrigin.replace(/\{\w+\}/gu, 'fixture-tenant') })), ({ upstream }) => {
+    for (const { body } of upstream) {
+      assert.equal((body as any).input[1].encrypted_content, 'Zml4dHVyZS1lbmNyeXB0ZWQtcmVhc29uaW5n');
+      assert.match((body as any).prompt_cache_key, /^[0-9a-f]{64}$/u);
+    }
+    assert.notEqual((upstream[0]!.body as any).prompt_cache_key, (upstream[1]!.body as any).prompt_cache_key);
+  });
+  scenario('another 400 on a Group spanning continuation domains is not retried', { ...replay,
+    fixtures: [refusal('invalid_value')] }, false, [hosts(spanning)[0]], (run) => assert.equal(refusedWith(run), 400, outcomeText(run)), { errorStatus: 400 });
+  const count = select(messages, (g, ds) => ds.length === 1 && g.operation.providerDialectId === google);
+  retained.add(count.groupId);
+
+  const authority: Authority = retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
+    ...tenant, modelGroups, modelGroupStrategies: strategies,
+  }) as never, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
+  projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
+  modelGroupStrategyRegistry: registries.modelGroupStrategy, modelMetadata } as never), [...retained]);
+  const wire = structuredClone(unseal(authority));
+  const target = wire.deployments.find((d: any) => d.deploymentId === count.deploymentIds[0]);
+  target.wireModelId = 'tenant/fixture';
+  delete target.nativeBatch;
+  built = {
+    routing: { authority, cases },
+    countTokens: {
+      authority: sealArtifact('compiled-provider-configuration.v1', wire),
+      cases: [{
+        name: 'count tokens escapes the wire model as one URL segment and sends its full name in the body', operation: 'messages.count_tokens',
+        input: { model: count.publicModelId, messages: [{ role: 'user', content: 'Count this.' }] }, fixtures: [{ json: { totalTokens: 17 } }], accepted: true,
+        checkGateway: attempts(hosts(count), ({ results, upstream }) => {
+          assert.equal((results[0] as any).input_tokens, 17);
+          assert.match(upstream[0]!.url, /\/models\/tenant%2Ffixture:countTokens$/u);
+          assert.equal((upstream[0]!.body as any).generateContentRequest.model, 'models/tenant/fixture');
+        }),
+      }],
+    },
+  };
+  return built;
+}
+
+const POLICY_DIALECT = 'anthropic.messages';
+const RECEIPTS = { batch: { receiptSecret: 'obvious-fixture-receipt' } };
+
+/** Every public address an authority lists: discovery answers them verbatim. */
+function publicIds(authority: Authority): string[] {
+  return [...new Set([...authority.deploymentGroups, ...(authority.modelGroups ?? [])].map((row: any) => row.publicModelId).filter(Boolean))].sort();
+}
+
+interface PolicyCases {
+  readonly policy: ReturnType<DifferentialFamily['build']>;
+  readonly transport: ReturnType<DifferentialFamily['build']>;
+  readonly order: ReturnType<DifferentialFamily['build']>;
+}
+
+let policyBuilt: PolicyCases | undefined;
+
+// Invent operator policy and public addresses; keep the installed deployment
+// bindings and the independently published measurements the SDKs read.
+function policyCases(): PolicyCases {
+  if (policyBuilt !== undefined) return policyBuilt;
+  const source = installedCatalogue();
+  const { compiled, registries, modelMetadata } = source;
+  const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
+  const metrics = new Map<string, any>(modelMetadata.models.map((row: any) => [row.modelId, row.variants]));
+  const prices = new Map<string, any>(modelMetadata.endpoints.map((row: any) => [row.endpointId, row.prices]));
+  const groups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.clientDialectId === POLICY_DIALECT);
+  const hosts = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id)).filter((row: any) => row.enabled);
+  const member = (group: any, extra: any = {}): any => ({ modelId: group.canonicalModelId,
+    deploymentGroups: [{ clientDialectId: group.clientDialectId, groupId: group.groupId }], ...extra });
+  const strategies: Record<string, any> = {};
+  const modelGroups: any[] = [];
+  const cases: any[] = [];
+  const batchCases: any[] = [];
+  function add(name: string, members: any[], { facts = {}, pipeline = [], providers, fallback = [] }: any = {}): string {
+    const strategy = `fixture-policy-${name}`;
+    const model = `fixture/${name}`;
+    strategies[strategy] = { language: 'strategy-tree.v1', strategy: { pipeline }, facts, maximumNativeAttempts: 2, fallbackEligibleFailureClasses: fallback };
+    modelGroups.push({ modelGroupId: `fixture-${name}`, publicModelId: model, enabled: true, discovery: { listed: true },
+      strategyRef: { operator: strategy }, ...(providers === undefined ? {} : { providers }), maxRequestNativeAttempts: fallback.length ? 2 : 1,
+      fallbackEligibleFailureClasses: fallback, models: members });
+    return model;
+  }
+  const success = (host: any, group: any): any => nativeFixture({ dialect: group.operation.providerDialectId, upstreamModelId: host.upstreamModelId }, false);
+  /** A generation (or Batch) case: the reference attempts these hosts, in order, with their upstream models. */
+  const policyCase = ({ model, expected, fixtures, refusal, scenario, operation = 'messages.create', body, batch }: any): any => {
+    const request = body ?? { messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 64 };
+    const input = batch ? { model, clientDialectId: POLICY_DIALECT, operation: 'messages', items: [{ customId: 'item', body: request }] } : { model, ...request };
+    return {
+      name: [model, scenario, batch ? 'batches.create' : operation].filter(Boolean).join(' '),
+      operation: batch ? 'batches.create' : operation, input, fixtures, accepted: refusal === undefined, calls: expected.length,
+      ...(batch ? RECEIPTS : {}),
+      checkGateway: (run: ReferenceRun) => {
+        const made = run.upstream.map(({ url, body: sent }: any) => [origin(url), batch ? sent.requests[0].params.model : sent.model]);
+        assert.deepEqual(made, expected.map((host: any) => [origin(host.providerApiOrigin), host.upstreamModelId]), 'reference provider attempt sequence');
+        if (refusal !== undefined) assert.match(outcomeText(run), refusal);
+      },
+    };
+  };
+  const multi = groups.find((group: any) => {
+    const candidates = hosts(group);
+    const rates = candidates.map((host) => prices.get(host.endpointId));
+    return group.operation.providerDialectId === 'openai.chat-completions'
+      && group.routing.maxTotalNativeAttempts >= 2 && group.routing.withinGroupRetryableFailureClasses.includes('rate-limited')
+      && candidates.length >= 4 && candidates.every((host) => !Object.keys(host.slots ?? {}).length)
+      && new Set(candidates.map((host) => host.providerId)).size === candidates.length
+      && rates.every((rate) => rate?.input != null && rate?.output != null)
+      && new Set(rates.map((rate) => JSON.stringify([rate.input, rate.output]))).size > 1;
+  });
+  assert.ok(multi, 'same model on four differently priced Chat hosts');
+  const [a, b, c, permitted] = hosts(multi);
+  const selected = add('intersection', [member(multi, { providers: [a.providerId, b.providerId, permitted.providerId] })], {
+    providers: [b.providerId, c.providerId, permitted.providerId],
+    pipeline: [{ filter: { and: [{ provider: { in: [a.providerId, c.providerId, permitted.providerId] } }, { price: { '>=': 0 } }] } }],
+    facts: { price: { source: 'token-blend', priceBlend: { inputWeight: 1, outputWeight: 1 } } },
+  });
+  cases.push({ model: selected, expected: [permitted], fixtures: [success(permitted, multi)] });
+  const retry = add('permitted-retry', [member(multi, { providers: [b.providerId, permitted.providerId] })], {
+    providers: [b.providerId, c.providerId, permitted.providerId], fallback: ['rate-limited'],
+  });
+  cases.push({ model: retry, expected: [b, permitted], fixtures: [{ status: 429, json: { error: { message: 'fixture rate limit' } } }, success(permitted, multi)] });
+
+  const direct = groups.filter((group: any) => hosts(group).length === 1 && hosts(group)[0].trustedImplementationId === 'anthropic.direct'
+    && group.operation.providerDialectId === POLICY_DIALECT && hosts(group)[0].nativeBatch?.status === 'supported');
+  const blend = (group: any): number => {
+    const { input, output } = prices.get(hosts(group)[0].endpointId);
+    return (Number(input) * 2 + Number(output) * 3) / 5;
+  };
+  const boundary = direct.find((group: any) => blend(group) < Number(blend(group).toPrecision(15)));
+  assert.ok(boundary, 'a token blend that falls just below its decimal threshold');
+  const threshold = Number(blend(boundary).toPrecision(15));
+  const above = direct.find((group: any) => blend(group) > threshold);
+  assert.ok(above);
+  const priceModel = add('price-boundary', [member(boundary), member(above)], {
+    facts: { price: { source: 'token-blend', priceBlend: { inputWeight: 2, outputWeight: 3 } } },
+    pipeline: [{ filter: { price: { '>=': threshold } } }],
+  });
+  cases.push({ model: priceModel, expected: hosts(above), fixtures: [success(hosts(above)[0], above)] });
+
+  const chatGroups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.clientDialectId === 'openai.chat-completions'
+    && group.operation.providerDialectId === group.clientDialectId && hosts(group).length === 1);
+  const helper = chatGroups.find((group: any) => !group.capabilities.includes('input.file')
+    && group.routing.capabilityRoutes?.some((route: any) => route.capabilityId === 'input.file'));
+  // A ModelGroup's candidates on one client dialect must share a projection contract.
+  const capable = chatGroups.find((group: any) => group.capabilities.includes('input.file') && hosts(group)[0].trustedImplementationId === 'openai.direct' && group.canonicalModelId !== helper?.canonicalModelId
+    && group.projectionContract.projectionContractId === helper?.projectionContract.projectionContractId
+    && group.projectionContract.projectionContractVersion === helper?.projectionContract.projectionContractVersion);
+  assert.ok(helper && capable, 'Chat groups with indirect and direct file support');
+  const pdfModel = add('authored-file', [member(helper), member(capable)]);
+  for (const file of [{ filename: 'fixture.pdf', file_data: PDF }, { file_id: 'file-fixture' }]) {
+    cases.push({ model: pdfModel, scenario: 'file_id' in file ? 'provider file ID' : 'inline PDF', operation: 'chat.completions.create',
+      body: { messages: [{ role: 'user', content: [{ type: 'file', file }] }] }, expected: hosts(capable), fixtures: [success(hosts(capable)[0], capable)] });
+  }
+  const measured = direct.flatMap((group: any) => {
+    const variant = metrics.get(group.canonicalModelId)?.find((row: any) => row.costPerTask && row.timePerTask);
+    return variant ? [{ group, variant, host: hosts(group)[0] }] : [];
+  });
+  const primary = measured[0];
+  const next = measured.find(({ group, variant }: any) => group.canonicalModelId !== primary.group.canonicalModelId
+    && variant.costPerTask.usd !== primary.variant.costPerTask.usd && variant.timePerTask.seconds !== primary.variant.timePerTask.seconds);
+  assert.ok(next, 'two native Messages models with distinct published task metrics');
+  const pair = [primary, next];
+  const facts: [string, (variant: any) => number][] = [
+    ['cost-per-task', (variant) => Number(variant.costPerTask.usd)],
+    ['time-per-task', (variant) => variant.timePerTask.seconds],
+  ];
+  for (const [fact, value] of facts) {
+    const [lower, higher] = [...pair].sort((left, right) => value(left.variant) - value(right.variant));
+    const missing = direct.find((group: any) => !pair.some((row: any) => row.group.canonicalModelId === group.canonicalModelId));
+    assert.ok(missing);
+    const model = add(fact, [member(missing), ...[lower, higher].map(({ group, variant }: any) => member(group, { rankingVariantId: variant.variantId }))], {
+      facts: { [fact]: { metric: modelMetadata.qualityMetric } },
+      pipeline: [{ filter: { [fact]: { '>=': value(lower.variant) } } }, { sort: [{ [fact]: 'desc' }] }],
+      fallback: ['rate-limited'],
+    });
+    const strict = add(`${fact}-strict`, [lower, higher].map(({ group, variant }: any) => member(group, { rankingVariantId: variant.variantId })), {
+      facts: { [fact]: { metric: modelMetadata.qualityMetric } }, pipeline: [{ filter: { [fact]: { '>': value(lower.variant) } } }],
+    });
+    cases.push({ model: strict, expected: [higher.host], fixtures: [success(higher.host, higher.group)] });
+    cases.push({ model, expected: [higher.host, lower.host], fixtures: [
+      { status: 429, json: { type: 'error', error: { type: 'rate_limit_error', message: 'fixture rate limit' } } }, success(lower.host, lower.group),
+    ] });
+  }
+  const overflow = add('overflow', pair.map(({ group }: any) => member(group)), { fallback: ['context-length-exceeded'] });
+  const invalid = (message: string): any => ({ status: 400, json: { type: 'error', error: { type: 'invalid_request_error', message } } });
+  cases.push({ model: overflow, expected: pair.map(({ host }: any) => host), fixtures: [invalid('prompt is too long: 8000 tokens > 4096 maximum'), success(next.host, next.group)] });
+  cases.push({ model: overflow, scenario: 'not a context overflow', expected: [primary.host], fixtures: [invalid('max_tokens must be a positive integer')],
+    refusal: /max_tokens must be a positive integer/u });
+  const confinedFallback = add('confined-fallback', [member(primary.group), member(multi, { providers: [permitted.providerId] })], {
+    providers: [primary.host.providerId, a.providerId, permitted.providerId], fallback: ['context-length-exceeded'],
+  });
+  cases.push({ model: confinedFallback, expected: [primary.host, permitted], fixtures: [invalid('prompt is too long: 8000 tokens > 4096 maximum'), success(permitted, multi)] });
+  const empty = add('empty', [member(primary.group, { providers: [] })], { providers: [primary.host.providerId] });
+  cases.push({ model: empty, expected: [], fixtures: [], refusal: /provider limit|provider.confined/iu });
+
+  // A router the request's pin narrows: its first candidate is on no provider the pin names.
+  assert.ok(![a, b, c, permitted].some((host: any) => host.providerId === primary.host.providerId), 'a router candidate on a provider the multi-provider Group lacks');
+  const narrowed = add('pin-narrowed', [member(primary.group), member(multi)]);
+  // The multi-provider Group at an invented address, so pinned cases name no catalogue model.
+  const pinnable = 'fixture/pinnable';
+  // A router whose first candidate is the multi-provider Group: a caller's order sorts that Group's providers, never the candidates.
+  const orderRouter = add('order-router', [member(multi), member(primary.group)]);
+
+  const batch = add('batch', [member(primary.group, { providers: [] }), member(next.group)]);
+  batchCases.push({ model: batch, expected: [next.host], fixtures: [{ json: { id: 'fixture-policy-job', processing_status: 'in_progress' } }], batch: true });
+  batchCases.push({ model: empty, expected: [], fixtures: [], refusal: /batch_provider_error/u, batch: true });
+
+  const tenant = structuredClone(unseal(source.tenantConfiguration));
+  // The first fallback has its own rule. A different downstream failure must
+  // stop the walk, while the same class may return to the root's next sibling.
+  const sourceGroup = tenant.deploymentGroups.find((group: any) => group.groupId === multi.groupId);
+  const fallbackIds = ['root', 'first', 'sibling', 'nested'].map((part) => `fixture-walk-${part}`);
+  const fallbackModel = 'fixture/fallback-root';
+  const helperGroups = fallbackIds.map((id, index) => ({ ...sourceGroup, groupId: id,
+    publicModelId: index ? `fixture/${id}` : fallbackModel, deploymentIds: [...sourceGroup.deploymentIds.slice(index), ...sourceGroup.deploymentIds.slice(0, index)],
+    // One attempt per Group, so each failure moves the walk on. A strategy without follow-up retries: those are not
+    // combined with cross-group fallback.
+    routing: { ...sourceGroup.routing, routingStrategyRef: SINGLE_STRATEGY, maxTotalNativeAttempts: 1,
+      ...(index < 2 ? { maxRequestNativeAttempts: index === 0 ? 4 : 2, fallbackRules: [{ failureClassId: 'provider-unavailable',
+        fallbackGroupIds: index === 0 ? fallbackIds.slice(1, 3) : fallbackIds.slice(3) }] } : { fallbackRules: [] }) },
+  }));
+  helperGroups.push({ ...sourceGroup, groupId: 'fixture-pinnable', publicModelId: pinnable });
+  // An In order Group walks its members in the order they are compiled: here the reverse of the source Group's.
+  const ordered = 'fixture/ordered';
+  const orderedIds = [...sourceGroup.deploymentIds].reverse();
+  const orderedHosts = orderedIds.map((id: string) => deployments.get(id)).filter((row: any) => row?.enabled);
+  helperGroups.push({ ...sourceGroup, groupId: 'fixture-ordered', publicModelId: ordered, deploymentIds: orderedIds,
+    routing: { ...sourceGroup.routing, maxTotalNativeAttempts: 2 } });
+  const down = { status: 503, json: { error: { message: 'fixture unavailable' } } };
+  for (const operation of ['messages.create', 'messages.stream']) {
+    cases.push({ model: fallbackModel, scenario: 'a different downstream failure stops the walk', operation, expected: [a, b],
+      fixtures: [down, { status: 429, json: { error: { message: 'fixture rate limit' } } }], refusal: /rate.limit/iu });
+  }
+  cases.push({ model: fallbackModel, scenario: 'the same failure returns to the next sibling', expected: [a, b, permitted, c], fixtures: [down, down, down, success(c, multi)] });
+  const authority: Authority = retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
+    ...tenant, deploymentGroups: [...tenant.deploymentGroups, ...helperGroups], modelGroups, modelGroupStrategies: strategies,
+  }) as never, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
+  projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
+  modelGroupStrategyRegistry: registries.modelGroupStrategy, modelMetadata } as never), [multi.groupId, fallbackIds[0]!, 'fixture-pinnable', 'fixture-ordered']);
+
+  // A request's own provider pin, as curl sends it in x-tokedex-provider and
+  // the SDKs as their providers option: both name the same providers.
+  const pinCase = ({ scenario, model = pinnable, pin, header = pin?.join(', '), expected, fixtures = [], refusal, status, credentials }: any): any => ({
+    name: `${model} pinned ${scenario} messages.create`,
+    operation: 'messages.create', input: { model, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 64 },
+    nativeHeaders: { 'x-tokedex-provider': header }, ...(pin === undefined ? {} : { providers: pin }),
+    fixtures, accepted: refusal === undefined, calls: expected.length,
+    ...(status === undefined ? {} : { errorStatus: status }), ...(credentials === undefined ? {} : { credentials }),
+    checkGateway: (run: ReferenceRun) => {
+      const made = run.upstream.map(({ url, body: sent }: any) => [origin(url), sent.model]);
+      assert.deepEqual(made, expected.map((host: any) => [origin(host.providerApiOrigin), host.upstreamModelId]), 'reference provider attempt sequence');
+      if (refusal !== undefined) assert.match(outcomeText(run), refusal);
+    },
+  });
+  const rateLimited = { status: 429, json: { error: { message: 'fixture rate limit' } } };
+  const keyed = fixtureCredentials(authority, FIXTURE_PROVIDER_KEY);
+  const withoutB = Object.fromEntries(Object.entries(keyed).filter(([reference]) => reference !== b.credentialResolverRef.reference));
+  const pinCases = [
+    pinCase({ scenario: 'to one provider serves there', pin: [b.providerId], expected: [b], fixtures: [success(b, multi)] }),
+    // The order inside the pin is no preference: the Group's own routing orders the providers it allows.
+    pinCase({ scenario: 'to two providers moves only between them', pin: [c.providerId, b.providerId], expected: [b, c], fixtures: [rateLimited, success(c, multi)] }),
+    pinCase({ scenario: 'to one provider never fails over outside it', pin: [b.providerId], expected: [b], fixtures: [rateLimited], refusal: /rate.limit|429/iu }),
+    pinCase({ scenario: 'to an id that is no provider is refused', pin: ['nowhere'], expected: [], refusal: /nowhere/u, status: 400 }),
+    pinCase({ scenario: 'that is not provider ids is refused', header: 'Fireworks AI', expected: [], refusal: /provider ids/u, status: 400 }),
+    pinCase({ scenario: 'to a provider that does not serve the model names those that do', pin: [primary.host.providerId], expected: [],
+      refusal: new RegExp(`does not serve[\\s\\S]*${[a, b, c, permitted].map((host) => host.providerId).sort().join(', ')}`, 'u'), status: 422 }),
+    pinCase({ scenario: 'to a provider without a key names those with one', pin: [b.providerId], expected: [], credentials: withoutB,
+      refusal: new RegExp(`not configured[\\s\\S]*${[a, c, permitted].map((host) => host.providerId).sort().join(', ')}`, 'u'), status: 422 }),
+    pinCase({ scenario: 'narrows a router to the candidates it serves', model: narrowed, pin: [b.providerId], expected: [b], fixtures: [success(b, multi)] }),
+    // A model's details list the providers this caller can be routed to, leaving out one without a key.
+    {
+      name: `${pinnable} details list the providers with a key`, operation: 'models.retrieve', input: { model: pinnable }, fixtures: [], accepted: true, calls: 0,
+      // Provider ids are catalogue facts the case names, not host-minted identities.
+      credentials: withoutB, supplied: [pinnable, ...[a, b, c, permitted].map((host: any) => host.providerId)],
+      checkGateway: ({ results }: ReferenceRun) => {
+        const detail = results[0] as any;
+        // Results are normalized, so provider ids read as placeholders: three of the four, B without its key left out.
+        assert.equal(detail.provider_ids.length, 3, JSON.stringify(detail.provider_ids));
+        assert.deepEqual(detail.providers.map((provider: any) => provider.id), detail.provider_ids);
+        assert.equal(detail.routing.set_by, 'catalogue');
+      },
+    },
+    // In order serves the first authored provider and moves to the next on a retryable failure.
+    pinCase({ scenario: 'by no pin serves in the authored order', model: ordered, expected: [orderedHosts[0]], fixtures: [success(orderedHosts[0], multi)] }),
+    pinCase({ scenario: 'by no pin moves to the next authored provider', model: ordered, expected: orderedHosts.slice(0, 2),
+      fixtures: [rateLimited, success(orderedHosts[1], multi)] }),
+    {
+      // The catalogue authored this order; only an operator's source edit would make it the operator's.
+      name: `${ordered} details report the catalogue's provider order`, operation: 'models.retrieve', input: { model: ordered }, fixtures: [], accepted: true, calls: 0,
+      supplied: [ordered, ...[a, b, c, permitted].map((host: any) => host.providerId)],
+      checkGateway: ({ results }: ReferenceRun) => {
+        const detail = results[0] as any;
+        assert.equal(detail.routing.strategy, 'routing.ordered.v1');
+        assert.equal(detail.routing.set_by, 'catalogue');
+        assert.equal(detail.routing.order.length, orderedHosts.length, JSON.stringify(detail.routing));
+      },
+    },
+    {
+      name: 'details of a model this router does not serve are refused', operation: 'models.retrieve', input: { model: 'fixture/nowhere' },
+      fixtures: [], accepted: false, calls: 0, errorStatus: 404,
+      checkGateway: (run: ReferenceRun) => assert.equal(refusedWith(run), 404, outcomeText(run)),
+    },
+  ];
+
+  // A request's own provider order, as curl sends it in x-tokedex-provider-order
+  // and the SDKs as their providerOrder option, or as a Router derives it from
+  // its per-model config. `fixture/ordered` lists the providers in reverse,
+  // standing for an operator's order, which the caller's order beats.
+  const orderCase = ({ scenario, model = ordered, order, header = order?.join(', '), routerOrder, pin, operation = 'messages.create',
+    messages: turns = [{ role: 'user', content: 'Ready?' }], expected, fixtures = [], refusal, status }: any): any => {
+    const derived = header === undefined ? routerOrder?.[model] : undefined;
+    const nativeHeaders = { ...(header === undefined ? {} : { 'x-tokedex-provider-order': header }), ...(pin === undefined ? {} : { 'x-tokedex-provider': pin.join(', ') }) };
+    return {
+      name: `${model} ${scenario} ${operation}`,
+      operation, input: { model, messages: turns, max_tokens: 64 },
+      ...(Object.keys(nativeHeaders).length === 0 ? {} : { nativeHeaders }),
+      ...(order === undefined ? {} : { providerOrder: order }), ...(pin === undefined ? {} : { providers: pin }),
+      ...(routerOrder === undefined ? {} : { router: { providerOrder: routerOrder } }),
+      ...(derived === undefined ? {} : { curlHeaders: { 'x-tokedex-provider-order': derived.join(', ') } }),
+      fixtures, accepted: refusal === undefined, calls: expected.length, ...(status === undefined ? {} : { errorStatus: status }),
+      checkGateway: (run: ReferenceRun) => {
+        const made = run.upstream.map(({ url, body: sent }: any) => [origin(url), sent.model]);
+        assert.deepEqual(made, expected.map((host: any) => [origin(host.providerApiOrigin), host.upstreamModelId]), 'reference provider attempt sequence');
+        if (refusal !== undefined) assert.match(outcomeText(run), refusal);
+      },
+    };
+  };
+  const [first, second] = orderedHosts;
+  assert.ok(![b, c].includes(first), 'the reversed Group starts on a provider the caller orders behind');
+  const answer = (host: any, stream = false): any => nativeFixture({ dialect: multi.operation.providerDialectId, upstreamModelId: host.upstreamModelId }, stream);
+  const followUp = [{ role: 'user', content: 'Ready?' }, { role: 'assistant', content: 'Ready.' }, { role: 'user', content: 'Go on.' }];
+  // Retry-After: 0 replaces the backoff, so these retries do not wait; one case waits out the strategy's backoff.
+  const busy = (status: number, retryAfter: string | undefined = '0'): any => ({ status, ...(retryAfter === undefined ? {} : { headers: { 'retry-after': retryAfter } }),
+    json: { error: { message: status === 429 ? 'fixture rate limit' : 'fixture unavailable' } } });
+  const orderCases = [
+    // A first turn makes one attempt per provider, in the caller's order.
+    orderCase({ scenario: "in the caller's order serves its first named provider", order: [c.providerId, a.providerId], expected: [c], fixtures: [answer(c)] }),
+    orderCase({ scenario: "naming some providers puts the rest in the Group's order", order: [b.providerId], expected: [b, first],
+      fixtures: [busy(429), answer(first)] }),
+    orderCase({ scenario: "fails over in the caller's order", order: [c.providerId, a.providerId], expected: [c, a], fixtures: [busy(429), answer(a)] }),
+    orderCase({ scenario: 'naming a provider that does not serve the model is ignored', order: [primary.host.providerId, c.providerId], expected: [c],
+      fixtures: [answer(c)] }),
+    orderCase({ scenario: 'naming an id that is no provider is refused', order: ['nowhere'], expected: [], refusal: /nowhere/u, status: 400 }),
+    orderCase({ scenario: 'that is not provider ids is refused', header: 'Fireworks AI', expected: [], refusal: /provider ids/u, status: 400 }),
+    // The pin filters and the order ranks what the pin leaves; the order inside the pin is still no preference.
+    orderCase({ scenario: 'with a pin is ranked by the order among the pinned providers', model: pinnable, pin: [b.providerId, permitted.providerId],
+      order: [permitted.providerId, b.providerId], expected: [permitted, b], fixtures: [busy(429), answer(b)] }),
+    orderCase({ scenario: "in the Router's order for this model serves its first provider", routerOrder: { [ordered]: [c.providerId] }, expected: [c],
+      fixtures: [answer(c)] }),
+    orderCase({ scenario: "in a call's own order overrides the Router's", routerOrder: { [ordered]: [a.providerId] }, order: [c.providerId], expected: [c],
+      fixtures: [answer(c)] }),
+    orderCase({ scenario: "keeps its own order when the Router orders another model", routerOrder: { [pinnable]: [c.providerId] }, expected: [first],
+      fixtures: [answer(first)] }),
+    orderCase({ scenario: "orders a router member's providers, not the router's members", model: orderRouter,
+      order: [primary.host.providerId, c.providerId], expected: [c], fixtures: [answer(c)] }),
+    // A follow-up turn retries its provider in place before it fails over, so the provider's prompt cache is kept.
+    ...['messages.create', 'messages.stream'].map((operation) => orderCase({ scenario: 'a follow-up retries its provider then fails over', operation,
+      messages: followUp, expected: [first, first, first, second],
+      // The buffered call waits out the strategy's backoff; the stream's Retry-After: 0 replaces it.
+      fixtures: [...Array(3).fill(busy(503, operation === 'messages.create' ? undefined : '0')), answer(second, operation === 'messages.stream')] })),
+    orderCase({ scenario: 'a follow-up in the caller order retries its first named provider', order: [c.providerId], messages: followUp,
+      expected: [c, c], fixtures: [busy(429), answer(c)] }),
+    orderCase({ scenario: 'a follow-up with a credential fault moves on at once', messages: followUp, expected: [first, second],
+      fixtures: [{ status: 401, json: { error: { message: 'fixture invalid key' } } }, answer(second)] }),
+    orderCase({ scenario: 'a follow-up whose Retry-After exceeds the cap moves on', messages: followUp, expected: [first, second],
+      fixtures: [busy(429, '11'), answer(second)] }),
+    orderCase({ scenario: 'a first turn makes one attempt per provider', expected: [first, second], fixtures: [busy(429), answer(second)] }),
+  ];
+
+  // A deployment without its native Batch transport: submission refuses, and discovery shows Batch supported but unavailable.
+  const fields = structuredClone(unseal(authority));
+  delete fields.deployments.find((host: any) => host.deploymentId === next.host.deploymentId).nativeBatchTransport;
+  const withoutTransport: Authority = sealArtifact('compiled-provider-configuration.v1', fields);
+  const listing = (result: any): any => result.find((row: any) => row.id === batch && row.client_dialect_id === POLICY_DIALECT)?.native_batch;
+  policyBuilt = {
+    policy: { authority, cases: [...[...cases, ...batchCases].map(policyCase), ...pinCases] },
+    order: { authority, cases: orderCases },
+    transport: {
+      authority: withoutTransport,
+      cases: [
+        policyCase({ model: batch, expected: [], fixtures: [], refusal: /batch_unsupported/u, batch: true }),
+        {
+          name: 'discovery lists Batch as supported but unavailable', operation: 'models.list', input: {}, fixtures: [], accepted: true, calls: 0,
+          supplied: publicIds(withoutTransport),
+          checkGateway: ({ results }: ReferenceRun) => {
+            assert.ok(listing(results[0])?.some((op: any) => op.operation === 'messages' && op.status === 'supported' && !op.available), JSON.stringify(listing(results[0])));
+          },
+        },
+      ],
+    },
+  };
+  return policyBuilt;
+}
+
+/** The routing authority with one defect; every SDK must refuse to serve it, before any request. */
+function defective(defect: 'zero native-attempt ceiling' | 'duplicate Group identity'): ReturnType<DifferentialFamily['build']> {
+  const fields = structuredClone(unseal(routingCases().routing.authority));
+  if (defect === 'zero native-attempt ceiling') fields.deploymentGroups[0].totalNativeAttemptCeiling = 0;
+  else fields.deploymentGroups.push(fields.deploymentGroups[0]);
+  return {
+    authority: sealArtifact('compiled-provider-configuration.v1', fields),
+    cases: [{ name: defect, operation: 'models.list', input: {}, fixtures: [], accepted: false, calls: 0, reference: 'typescript', modes: ['embedded'] }],
+  };
+}
+
+export const ROUTING_FAMILIES: readonly DifferentialFamily[] = [
+  { family: 'routing', modes: ['embedded', 'gateway-client'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => routingCases().routing },
+  { family: 'routing-count-tokens', modes: ['embedded', 'gateway-client'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => routingCases().countTokens },
+  { family: 'routing-zero-attempt-ceiling', modes: ['embedded'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => defective('zero native-attempt ceiling') },
+  { family: 'routing-duplicate-group', modes: ['embedded'], test: 'embedded catalogue routing agrees with the TypeScript public SDK', build: () => defective('duplicate Group identity') },
+  { family: 'model-groups', modes: ['embedded', 'gateway-client'], test: 'operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes', build: () => policyCases().policy },
+  { family: 'provider-order', modes: ['embedded', 'gateway-client'], test: "callers order a model's providers, and follow-up turns retry in place, in both SDK modes", build: () => policyCases().order },
+  { family: 'model-groups-batch-transport', modes: ['embedded', 'gateway-client'], test: 'operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes', build: () => policyCases().transport },
+];

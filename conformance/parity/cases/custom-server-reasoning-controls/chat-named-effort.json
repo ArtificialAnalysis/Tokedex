@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-server-reasoning-controls/chat-named-effort",
+  "source": "server URL models forward native reasoning controls across all three SDKs > chat named effort",
+  "authority": "differential-custom-server-reasoning-controls",
+  "reference": "typescript",
+  "credentials": {},
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-custom",
+        "baseUrl": "https://custom.example.test/prefix/v1/",
+        "protocol": "openai.chat-completions",
+        "upstreamModel": "fixture-upstream",
+        "apiKey": "obvious-fixture-key"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture-custom",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "reasoning_effort": "high"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "fixture-upstream",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "fixture reply"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "reasoning_effort": "high"
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

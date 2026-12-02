@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "provider-order/fixture-pinnable-with-a-pin-is-ranked-by-the-order-among-the-pinned-providers-messages-create",
+  "source": "callers order a model's providers, and follow-up turns retry in place, in both SDK modes > fixture/pinnable with a pin is ranked by the order among the pinned providers messages.create",
+  "authority": "differential-provider-order",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture/pinnable",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "x-tokedex-provider-order": "novita, baseten",
+        "x-tokedex-provider": "baseten, novita"
+      },
+      "providers": [
+        "baseten",
+        "novita"
+      ],
+      "providerOrder": [
+        "novita",
+        "baseten"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "status": 429,
+      "headers": {
+        "retry-after": "0"
+      },
+      "json": {
+        "error": {
+          "message": "fixture rate limit"
+        }
+      }
+    },
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

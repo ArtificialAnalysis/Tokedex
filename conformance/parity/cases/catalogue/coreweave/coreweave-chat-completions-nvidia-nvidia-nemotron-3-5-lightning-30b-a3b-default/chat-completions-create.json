@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/coreweave/coreweave-chat-completions-nvidia-nvidia-nemotron-3-5-lightning-30b-a3b-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B--default chat.completions.create",
+  "authority": "catalogue-coreweave",
+  "credentials": {
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-94add1f85d57d991877800271e8e14f2",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

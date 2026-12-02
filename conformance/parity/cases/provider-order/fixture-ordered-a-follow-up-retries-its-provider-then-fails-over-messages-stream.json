@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "provider-order/fixture-ordered-a-follow-up-retries-its-provider-then-fails-over-messages-stream",
+  "source": "callers order a model's providers, and follow-up turns retry in place, in both SDK modes > fixture/ordered a follow-up retries its provider then fails over messages.stream",
+  "authority": "differential-provider-order",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "fixture/ordered",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          },
+          {
+            "role": "assistant",
+            "content": "Ready."
+          },
+          {
+            "role": "user",
+            "content": "Go on."
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 503,
+      "headers": {
+        "retry-after": "0"
+      },
+      "json": {
+        "error": {
+          "message": "fixture unavailable"
+        }
+      }
+    },
+    {
+      "status": 503,
+      "headers": {
+        "retry-after": "0"
+      },
+      "json": {
+        "error": {
+          "message": "fixture unavailable"
+        }
+      }
+    },
+    {
+      "status": 503,
+      "headers": {
+        "retry-after": "0"
+      },
+      "json": {
+        "error": {
+          "message": "fixture unavailable"
+        }
+      }
+    },
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek-ai/DeepSeek-V4-Flash-0731\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek-ai/DeepSeek-V4-Flash-0731\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek-ai/DeepSeek-V4-Flash-0731\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 4
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

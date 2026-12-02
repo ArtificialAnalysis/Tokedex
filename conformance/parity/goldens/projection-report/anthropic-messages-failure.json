@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "projection-report/anthropic-messages-failure",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_tokens": 64,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "message_start",
+            "data": {
+              "type": "message_start",
+              "message": {
+                "id": "$identity-0",
+                "type": "message",
+                "role": "assistant",
+                "model": "fixture-responses",
+                "content": [],
+                "stop_reason": null,
+                "stop_sequence": null,
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 0
+                }
+              }
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 0,
+              "content_block": {
+                "type": "text",
+                "text": "",
+                "citations": []
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "text_delta",
+                "text": "ready λ"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 0
+            }
+          },
+          {
+            "event": "error",
+            "data": {
+              "type": "error",
+              "error": {
+                "type": "api_error",
+                "message": "stream failed: internal error"
+              },
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "openai:responses",
+                "fidelity": "lossy_transform",
+                "degradations": [
+                  {
+                    "code": "provider.degradation.response.encrypted_reasoning_omitted",
+                    "path": "$.output[*].encryptedContent",
+                    "feature": "encrypted Responses reasoning",
+                    "action": "omit",
+                    "source": "reasoning.encryptedContent",
+                    "target": "public_response_without_encrypted_reasoning",
+                    "reason": "The public Chat or Messages response omits encrypted Responses reasoning; visible reasoning and summaries are preserved. No lossless replay custody is provided."
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.3-codex",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true,
+        "max_output_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 200,
+    "error": {
+      "type": "api_error",
+      "message": "stream failed: internal error",
+      "projectionReport": {
+        "policy": "best_effort",
+        "providerProfileId": "openai:responses",
+        "fidelity": "lossy_transform",
+        "degradations": [
+          {
+            "code": "provider.degradation.response.encrypted_reasoning_omitted",
+            "path": "$.output[*].encryptedContent",
+            "feature": "encrypted Responses reasoning",
+            "action": "omit",
+            "source": "reasoning.encryptedContent",
+            "target": "public_response_without_encrypted_reasoning",
+            "reason": "The public Chat or Messages response omits encrypted Responses reasoning; visible reasoning and summaries are preserved. No lossless replay custody is provided."
+          }
+        ]
+      }
+    }
+  },
+  "caseDigest": "70905e10b603bdecaa10c8980fb0462b06af3f473576a4a9f9ebeba39dcd98a4"
+}

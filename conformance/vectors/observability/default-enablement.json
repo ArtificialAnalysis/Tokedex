@@ -1,0 +1,148 @@
+{
+  "note": "Global observability enablement conformance golden. Locks the default-ON resolution and the built-in default < config file < TOKEDEX_* env precedence for the observability master switch. `configEnabled: null` means the config key is ABSENT (TS undefined / Rust None / Python None) — NOT the boolean false. Each port asserts resolveObservabilityEnabled(case.env, case.configEnabled) deep-equals case.expected. `truthy`/`falsy` pin the accepted boolean tokens; an unrecognized non-empty env value resolves to enabled=false and MUST emit exactly one startup warning. Generated from the TypeScript canonical resolver in packages/_test-suite/src/export-conformance.ts. See conformance/VECTORS.md.",
+  "envVar": "TOKEDEX_OBSERVABILITY",
+  "envVarAlias": "TOKEDEX_OBSERVABILITY_STORE",
+  "configKey": "server.observability.enabled",
+  "truthy": [
+    "1",
+    "true",
+    "yes",
+    "on"
+  ],
+  "falsy": [
+    "0",
+    "false",
+    "no",
+    "off"
+  ],
+  "cases": [
+    {
+      "name": "fresh-default-no-env-no-config",
+      "env": {},
+      "configEnabled": null,
+      "expected": {
+        "enabled": true,
+        "source": "default"
+      }
+    },
+    {
+      "name": "config-false-opts-out",
+      "env": {},
+      "configEnabled": false,
+      "expected": {
+        "enabled": false,
+        "source": "config"
+      }
+    },
+    {
+      "name": "config-true-is-explicit-on",
+      "env": {},
+      "configEnabled": true,
+      "expected": {
+        "enabled": true,
+        "source": "config"
+      }
+    },
+    {
+      "name": "env-falsy-opts-out",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "0"
+      },
+      "configEnabled": null,
+      "expected": {
+        "enabled": false,
+        "source": "env"
+      }
+    },
+    {
+      "name": "env-falsy-overrides-config-true",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "false"
+      },
+      "configEnabled": true,
+      "expected": {
+        "enabled": false,
+        "source": "env"
+      }
+    },
+    {
+      "name": "env-truthy-overrides-config-false",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "on"
+      },
+      "configEnabled": false,
+      "expected": {
+        "enabled": true,
+        "source": "env"
+      }
+    },
+    {
+      "name": "alias-env-falsy-still-works",
+      "env": {
+        "TOKEDEX_OBSERVABILITY_STORE": "off"
+      },
+      "configEnabled": null,
+      "expected": {
+        "enabled": false,
+        "source": "env"
+      }
+    },
+    {
+      "name": "canonical-env-wins-over-alias",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "1",
+        "TOKEDEX_OBSERVABILITY_STORE": "0"
+      },
+      "configEnabled": null,
+      "expected": {
+        "enabled": true,
+        "source": "env"
+      }
+    },
+    {
+      "name": "empty-env-falls-through-to-config",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": ""
+      },
+      "configEnabled": false,
+      "expected": {
+        "enabled": false,
+        "source": "config"
+      }
+    },
+    {
+      "name": "whitespace-env-falls-through-to-default",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "   "
+      },
+      "configEnabled": null,
+      "expected": {
+        "enabled": true,
+        "source": "default"
+      }
+    },
+    {
+      "name": "padded-env-value-is-trimmed",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "  TRUE  "
+      },
+      "configEnabled": null,
+      "expected": {
+        "enabled": true,
+        "source": "env"
+      }
+    },
+    {
+      "name": "unrecognized-env-value-disables-and-warns",
+      "env": {
+        "TOKEDEX_OBSERVABILITY": "treu"
+      },
+      "configEnabled": true,
+      "expected": {
+        "enabled": false,
+        "source": "env",
+        "warns": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "reka-ai",
+  "responses": {
+    "reka-flash-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "The project codename mentioned earlier is violet-731.\n\n",
+              "function_call": null,
+              "reasoning": null,
+              "reasoning_content": "The user is asking for the project codename they mentioned earlier. Let me check the history.\n\nIn the previous conversation, the user said, \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Then I responded by acknowledging it. Now the user wants to confirm what the codename was. They specified to answer in one short sentence. \n\nI need to make sure I get the exact name right. The user mentioned \"violet-731\" and I acknowledged it as \"violet-731\". The answer should just repeat that without extra words. Let me double-check to avoid any typos. Yep, \"violet-731\" is correct. Alright, time to respond.\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": " <sep>",
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_36d6817da793ce5e",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "reka-flash-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_36d6817da793ce5e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

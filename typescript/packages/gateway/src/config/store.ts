@@ -1,0 +1,64 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { ConfigStore as PortConfigStore, ConfigStoreWriteGuard, ConfigStoreWriteOptions } from '@tokedex/ports';
+import { GatewayError } from '@tokedex/engine';
+import type { StoreState } from './store-state.js';
+import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
+import type { PreparedCatalogueRebuild, CatalogueReplacement, PreparedCatalogueUpgrade, CatalogueStartupInspection } from './split-store.js';
+
+export { CredentialVersionRegressionError, StoreGenerationConflictError, createStoreDocumentCodec } from './store-document.js';
+
+/**
+ * A precondition checked against durable state at publish time; throwing aborts
+ * publication. The split store owns the critical section. A caller guard
+ * composes on top of the store's credential-version floor.
+ * `undefined` means no document exists yet.
+ */
+export type StoreWriteGuard = ConfigStoreWriteGuard<StoreState>;
+export interface StoreWriteOptions extends ConfigStoreWriteOptions<StoreState> {
+  /**
+   * The effective detached router plan digest an operator settings-only write
+   * approves. The split store publishes it with the settings only when it is
+   * exactly the plan those settings produce.
+   */
+  readonly approvedDetachedPlan?: string;
+}
+
+/**
+ * A safe whole-document compare-and-swap guard for a state derived from a
+ * previously read snapshot.  It intentionally reports no field or value from
+ * either document: both can contain credential envelopes and legacy secrets.
+ */
+export function unchangedStoreStateGuard(expected: StoreState): StoreWriteGuard {
+  return (durable) => {
+    if (!isDeepStrictEqual(durable, expected)) {
+      // A snapshot can differ at the same generation (for example at a legacy
+      // or exact-recovery boundary), so do not invent generation details here.
+      // The documents can contain credential envelopes and legacy secrets; the
+      // client gets a stable recovery action without learning either document.
+      throw new GatewayError(
+        'Conflict',
+        'durable state changed after it was read. Nothing was changed — reload the current state and rerun the mutation.'
+      );
+    }
+  };
+}
+
+/** State persistence used by runtime and control-plane mutations. */
+export interface StateStore extends PortConfigStore<StoreState> {
+  write(state: StoreState, options?: StoreWriteOptions): Promise<void>;
+  readAtStartup?(adopt?: (upgrade: PreparedCatalogueUpgrade) => Promise<StoreState>): Promise<StoreState | undefined>;
+  /** Read-only installed-lineage classification, shared by boot and catalogue status. */
+  inspectCatalogueStartup?(): Promise<CatalogueStartupInspection | undefined>;
+  /** Independently validated operator bind setting, without loading catalogue or credentials. */
+  readStartupPort?(): Promise<number>;
+}
+
+/** Catalogue commands require a store that prepares document replacement. */
+export interface ConfigStore extends StateStore {
+  readonly catalogueLocation: string;
+  prepareCatalogueReplacement(authoring?: CompiledGatewayAuthoring, approval?: string): Promise<CatalogueReplacement>;
+  /** Plans replacement of an unreadable catalogue; only persist backs up and writes the acknowledged bytes. */
+  prepareCatalogueRebuild(acknowledgment: string): Promise<PreparedCatalogueRebuild>;
+}
+
+export { defaultStorePath } from './store-path.js';

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "discovery/models-discover-refuses-an-unknown-inference-key",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_api_key",
+            "message": "authentication failed",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 401,
+    "error": {
+      "code": "invalid_api_key",
+      "message": "authentication failed",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "bd08d774404ebac757234283b104d679571e21c5e717b67b91402d5846e6062a"
+}

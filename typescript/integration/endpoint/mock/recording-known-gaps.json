@@ -1,0 +1,284 @@
+[
+  {
+    "provider": "google",
+    "wire": "generate-content",
+    "key": "one-shot",
+    "model": "gemma-4-26b-a4b-it"
+  },
+  {
+    "provider": "google",
+    "wire": "generate-content",
+    "key": "one-shot",
+    "model": "gemma-4-31b-it"
+  },
+  {
+    "provider": "openai",
+    "wire": "chat-completions",
+    "key": "one-shot",
+    "model": "o3-2025-04-16"
+  },
+  {
+    "provider": "openai",
+    "wire": "chat-completions",
+    "key": "one-shot",
+    "model": "gpt-5.6-sol"
+  },
+  {
+    "provider": "openai",
+    "wire": "responses",
+    "key": "one-shot",
+    "model": "o3-2025-04-16"
+  },
+  {
+    "provider": "baseten",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "zai-org/GLM-5.3-Flash",
+    "reason": "Baseten GLM-5.3-Flash returns no reasoning_content under tool_choice required with no effort (2/2 on 2026-11-03, and #750's recording)"
+  },
+  {
+    "provider": "wafer",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "GLM-5.3",
+    "reason": "Wafer GLM-5.3 returns no reasoning_content on agent-tool turns (0 reasoning tokens in 7/7 recorded responses on 2026-11-02 with tool_choice auto or omitted, and 4/4 under tool_choice required with no effort on 2026-10-28 and 2026-11-02)"
+  },
+  {
+    "provider": "wafer",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "GLM-5.3-Flash",
+    "reason": "Wafer GLM-5.3-Flash returns no reasoning_content on agent-tool turns (null or absent in 7/7 recorded responses on 2026-11-02 with tool_choice auto or omitted, at most 1 reasoning token)"
+  },
+  {
+    "provider": "digitalocean",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "glm-5.3",
+    "reason": "DigitalOcean GLM-5.3 omits reasoning_content on some agent-tool turns (absent in 3/9 recorded responses on 2026-11-03: 2/3 with tool_choice omitted and effort medium, 1/4 with tool_choice auto, 0/2 under tool_choice required with no effort); the fold keeps the first response, which has none"
+  },
+  {
+    "provider": "fireworks",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "accounts/fireworks/models/minimax-m3p1-flash",
+    "reason": "Fireworks MiniMax M3.1 Flash omits reasoning_content on some agent-tool turns (absent in 5/9 recorded responses on 2026-11-04: 2/3 with tool_choice omitted and effort medium, 3/4 with tool_choice auto, 0/2 under tool_choice required with no effort); the fold keeps the first response, which has none"
+  },
+  {
+    "provider": "novita",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "reason": "Novita DeepSeek V4.1 Flash 1017 omits reasoning_content on some agent-tool turns (none in 3/9 recorded responses on 2026-11-04: 2/3 with tool_choice omitted and effort medium, 0/4 with tool_choice auto, 1/2 under tool_choice required with no effort, where it is null); the fold keeps the first response, which has none"
+  },
+  {
+    "provider": "crusoe",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "zai-org/GLM-5.3-Flash",
+    "reason": "Crusoe GLM-5.3-Flash omits reasoning on some agent-tool turns (0 reasoning tokens in 1/9 recorded responses on 2026-11-05: the streamed copilot-cli first turn with 16 tools; the other 8, under tool_choice auto or required, reason)"
+  },
+  {
+    "provider": "novita",
+    "wire": "chat-completions",
+    "key": "agent-seed-post-tool",
+    "model": "moonshotai/kimi-k2.6",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the seed exchanges are only forwarded once a client compacts natively, and neither client did for this model. codex-cli reported 'Model metadata for moonshotai/kimi-k2.6 not found' and claude-cli emitted no native compaction event over two runs (compaction_attempted false), so this key never reached Novita."
+  },
+  {
+    "provider": "novita",
+    "wire": "chat-completions",
+    "key": "agent-seed-summarize",
+    "model": "moonshotai/kimi-k2.6",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the seed exchanges are only forwarded once a client compacts natively, and neither client did for this model. codex-cli reported 'Model metadata for moonshotai/kimi-k2.6 not found' and claude-cli emitted no native compaction event over two runs (compaction_attempted false), so this key never reached Novita."
+  },
+  {
+    "provider": "novita",
+    "wire": "chat-completions",
+    "key": "agent-seed-tool",
+    "model": "moonshotai/kimi-k2.6",
+    "reason": "Recorded live on 2026-12-02 and not obtained: Novita answered the seeded tool request with HTTP 400 invalid_request_error, so no 200 exchange exists for this key. scan.mjs found no credential anywhere in the run's output."
+  },
+  {
+    "provider": "novita",
+    "wire": "chat-completions",
+    "key": "agent-summarize",
+    "model": "moonshotai/kimi-k2.6",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the summarize turn is only forwarded once a client compacts natively, and neither client did for this model. codex-cli reported 'Model metadata for moonshotai/kimi-k2.6 not found' (classification inconclusive) and claude-cli reported client_compaction_unavailable over two runs, so this key never reached Novita."
+  },
+  {
+    "provider": "openai",
+    "wire": "responses",
+    "key": "one-shot",
+    "model": "gpt-5.5",
+    "reason": "Carried to batch 5: the gpt-5.5 Responses floor Group has an Azure member as well as OpenAI's, so the approved --slugs overlay, which records a Group's OpenAI member, cannot reach it. Recording it needs the Azure-aware path batch 5 brings. The overlay recorded the other 14 OpenAI coordinates."
+  },
+  {
+    "provider": "parasail",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "parasail-llama-4-maverick-instruct-fp8",
+    "reason": "Recorded live on 2026-12-02 and not obtained: codex-cli's compaction run ended with no native tool execution and no post-tool final answer for meta-llama/llama-4-maverick, and claude-cli's own compaction failed with compact_error 'too_few_groups', so this key never reached Parasail."
+  },
+  {
+    "provider": "parasail",
+    "wire": "chat-completions",
+    "key": "agent-seed",
+    "model": "parasail-llama-4-maverick-instruct-fp8",
+    "reason": "Recorded live on 2026-12-02 and not obtained: Parasail answered with HTTP 400, so no 200 exchange exists for this key."
+  },
+  {
+    "provider": "xai",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "grok-4.20-0309-reasoning",
+    "reason": "Recorded live on 2026-12-02 three times and not obtained. The third run, on the narrowed custody scan, passed every gate - 23 exchanges, all HTTP 200, gitleaks clean over the recordings and scan.mjs with no hit in any of the run's 11 files - and it covered 18 of this host's 24 coordinates, but no exchange classified to this key, and the recorder exited non-zero with cells short of their dispositions. The launcher scans the vitest run log and deletes it unread, so the client-side cause is not recorded here. To be re-recorded in a later top-up."
+  },
+  {
+    "provider": "xai",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "grok-4.3",
+    "reason": "Recorded live on 2026-12-02 three times and not obtained. The third run, on the narrowed custody scan, passed every gate - 23 exchanges, all HTTP 200, gitleaks clean over the recordings and scan.mjs with no hit in any of the run's 11 files - and it covered 18 of this host's 24 coordinates, but no exchange classified to this key, and the recorder exited non-zero with cells short of their dispositions. The launcher scans the vitest run log and deletes it unread, so the client-side cause is not recorded here. To be re-recorded in a later top-up."
+  },
+  {
+    "provider": "xai",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "grok-4.5",
+    "reason": "Recorded live on 2026-12-02 three times and not obtained. The third run, on the narrowed custody scan, passed every gate - 23 exchanges, all HTTP 200, gitleaks clean over the recordings and scan.mjs with no hit in any of the run's 11 files - and it covered 18 of this host's 24 coordinates, but no exchange classified to this key, and the recorder exited non-zero with cells short of their dispositions. The launcher scans the vitest run log and deletes it unread, so the client-side cause is not recorded here. To be re-recorded in a later top-up."
+  },
+  {
+    "provider": "xai",
+    "wire": "chat-completions",
+    "key": "agent-seed",
+    "model": "grok-4.20-0309-reasoning",
+    "reason": "Recorded live on 2026-12-02 three times and not obtained. The third run, on the narrowed custody scan, passed every gate - 23 exchanges, all HTTP 200, gitleaks clean over the recordings and scan.mjs with no hit in any of the run's 11 files - and it covered 18 of this host's 24 coordinates, but no exchange classified to this key, and the recorder exited non-zero with cells short of their dispositions. The launcher scans the vitest run log and deletes it unread, so the client-side cause is not recorded here. To be re-recorded in a later top-up."
+  },
+  {
+    "provider": "xai",
+    "wire": "chat-completions",
+    "key": "agent-seed",
+    "model": "grok-4.3",
+    "reason": "Recorded live on 2026-12-02 three times and not obtained. The third run, on the narrowed custody scan, passed every gate - 23 exchanges, all HTTP 200, gitleaks clean over the recordings and scan.mjs with no hit in any of the run's 11 files - and it covered 18 of this host's 24 coordinates, but no exchange classified to this key, and the recorder exited non-zero with cells short of their dispositions. The launcher scans the vitest run log and deletes it unread, so the client-side cause is not recorded here. To be re-recorded in a later top-up."
+  },
+  {
+    "provider": "xai",
+    "wire": "chat-completions",
+    "key": "agent-seed",
+    "model": "grok-4.5",
+    "reason": "Recorded live on 2026-12-02 three times and not obtained. The third run, on the narrowed custody scan, passed every gate - 23 exchanges, all HTTP 200, gitleaks clean over the recordings and scan.mjs with no hit in any of the run's 11 files - and it covered 18 of this host's 24 coordinates, but no exchange classified to this key, and the recorder exited non-zero with cells short of their dispositions. The launcher scans the vitest run log and deletes it unread, so the client-side cause is not recorded here. To be re-recorded in a later top-up."
+  },
+  {
+    "provider": "xai",
+    "wire": "responses",
+    "key": "agent-finish",
+    "model": "grok-4.5",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the two compaction cells that forward this key were both refused with 422. The gateway refuses codex-cli's default reasoning.summary for grok-4.5, which is correct per the catalogue ('reasoning.summary is not supported by this model'), and xAI itself answered stirrup-agent with 422 'request is not supported'. The run's other 13 coordinates were recorded."
+  },
+  {
+    "provider": "xai",
+    "wire": "responses",
+    "key": "agent-seed-post-tool",
+    "model": "grok-4.5",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the two compaction cells that forward this key were both refused with 422. The gateway refuses codex-cli's default reasoning.summary for grok-4.5, which is correct per the catalogue ('reasoning.summary is not supported by this model'), and xAI itself answered stirrup-agent with 422 'request is not supported'. The run's other 13 coordinates were recorded."
+  },
+  {
+    "provider": "xai",
+    "wire": "responses",
+    "key": "agent-seed-summarize",
+    "model": "grok-4.5",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the two compaction cells that forward this key were both refused with 422. The gateway refuses codex-cli's default reasoning.summary for grok-4.5, which is correct per the catalogue ('reasoning.summary is not supported by this model'), and xAI itself answered stirrup-agent with 422 'request is not supported'. The run's other 13 coordinates were recorded."
+  },
+  {
+    "provider": "xai",
+    "wire": "responses",
+    "key": "agent-seed-tool",
+    "model": "grok-4.5",
+    "reason": "Recorded live on 2026-12-02 and not obtained: the two compaction cells that forward this key were both refused with 422. The gateway refuses codex-cli's default reasoning.summary for grok-4.5, which is correct per the catalogue ('reasoning.summary is not supported by this model'), and xAI itself answered stirrup-agent with 422 'request is not supported'. The run's other 13 coordinates were recorded."
+  },
+  {
+    "provider": "groq",
+    "wire": "chat-completions",
+    "key": "agent-summarize",
+    "model": "openai/gpt-oss-20b",
+    "reason": "Groq gpt-oss-20b ends the agent-summarize stream with no finish_reason, usage or content when the request offers a tool under tool_choice none (3/3 Copilot CLI compaction requests)"
+  },
+  {
+    "provider": "groq",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "openai/gpt-oss-20b",
+    "reason": "Groq gpt-oss-20b spends the stirrup-agent client's output budget on reasoning on the agent-tool turn (finish_reason length, empty content, no tool call; 2/2 strict and best_effort), so the tool chain never reaches this turn"
+  },
+  {
+    "provider": "groq",
+    "wire": "chat-completions",
+    "key": "agent-finish",
+    "model": "openai/gpt-oss-20b",
+    "reason": "Groq gpt-oss-20b spends the stirrup-agent client's output budget on reasoning on the agent-tool turn (finish_reason length, empty content, no tool call; 2/2 strict and best_effort), so the tool chain never reaches this turn"
+  },
+  {
+    "provider": "mistral",
+    "wire": "chat-completions",
+    "key": "one-shot",
+    "model": "ministral-3b-2512",
+    "reason": "Ministral 3B shortens the one-shot marker identifier (answers AA_MATRIX_ONE_SHOT for AA_MATRIX_ONE_SHOT_419 on curl and stirrup, strict and best_effort), so no one-shot exchange carries the marker"
+  },
+  {
+    "provider": "mistral",
+    "wire": "chat-completions",
+    "key": "one-shot",
+    "model": "ministral-14b-2512",
+    "reason": "Ministral 14B shortens the one-shot marker identifier (answers AA_MATRIX for AA_MATRIX_ONE_SHOT_419 on curl and stirrup, strict and best_effort), so no one-shot exchange carries the marker"
+  },
+  {
+    "provider": "nebius",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "reason": "Recorded live on 2026-12-02 and not obtained: no reasoning returned on a forced tool turn without an effort. In the scanned recording, nebius answered the curl agent-tool turn (tool_choice required, no reasoning effort sent) with a valid bash call carrying the exact marker command but with reasoning and reasoning_content both null, so reasoning-tool.ts refused before the post-tool turn. The same model returned reasoning on Stirrup's agent-tool turn."
+  },
+  {
+    "provider": "nebius",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "Qwen/Qwen3.8-27B",
+    "reason": "Recorded live on 2026-12-02 and not obtained: Copilot CLI cell ended before dispatch; rerun pending. The scanned recording has no exchange from agent-tool-turn::copilot-cli::chat-completions::qwen/qwen3.8-27b::best_effort (every agent-tool row carries the curl or Stirrup tool set), so the cell failed before any provider call. Its cause is not recorded here; the cell reruns once in the next reviewed run, and this gap is replaced if it passes."
+  },
+  {
+    "provider": "nebius",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "Qwen/Qwen3.8-27B",
+    "reason": "Nebius Qwen3.8-27B returned no reasoning on its agent-tool turn (1/1, Stirrup, tool_choice auto) on 2026-12-02"
+  },
+  {
+    "provider": "nebius",
+    "wire": "chat-completions",
+    "key": "agent-summarize",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "reason": "Nebius DeepSeek V4.1 Flash 1017 answered the Stirrup summarize turn with a finish tool call instead of a summary (1/1, 2026-12-02)"
+  },
+  {
+    "provider": "togetherai",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "reason": "Recorded live on 2026-12-03 and not obtained: no reasoning returned on a forced tool turn without an effort. In the scanned recording, togetherai answered the curl agent-tool turn (tool_choice required, no reasoning effort sent) with a valid bash call but with reasoning_content null, so reasoning-tool.ts refused before the post-tool turn; the spend ledger has no forward for it. Reproduced offline: reasoningToolTurn on the recorded response, with the cell's allowAbsentReasoning false, throws after one request. Its agent-tool turn with tool_choice auto in the same run also had reasoning_content null."
+  },
+  {
+    "provider": "togetherai",
+    "wire": "chat-completions",
+    "key": "agent-post-tool",
+    "model": "thinkingmachines/Inkling-2-Small",
+    "reason": "Recorded live on 2026-12-03 and not obtained: no reasoning returned on a forced tool turn without an effort. In the scanned recording, togetherai answered the curl agent-tool turn (tool_choice required, no reasoning effort sent) with a valid bash call but with reasoning_content null, so reasoning-tool.ts refused before the post-tool turn; the spend ledger has no forward for it. Reproduced offline: reasoningToolTurn on the recorded response, with the cell's allowAbsentReasoning false, throws after one request. Its agent-tool turn with tool_choice auto in the same run returned reasoning."
+  },
+  {
+    "provider": "togetherai",
+    "wire": "chat-completions",
+    "key": "agent-tool",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "reason": "Recorded live on 2026-12-03 and not obtained as reasoning evidence: togetherai answered both agent-tool turns in the scanned recording (Stirrup, tool_choice auto, and curl, tool_choice required, no reasoning effort sent on either) with a valid tool call but reasoning_content null, so the fixture authority's required reasoning recording for this coordinate is missing. The run's other DeepSeek V4.1 Flash 1017 keys on togetherai were recorded."
+  }
+]

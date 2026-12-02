@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "shared-custom-provider-route/reports-the-selected-member-loss-in-best-effort",
+  "source": "one embedded custom id routes across different provider APIs in all three SDKs > reports the selected member loss in best effort",
+  "authority": "differential-shared-custom-provider-route",
+  "reference": "typescript",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-shared-hosted",
+        "provider": "agnes-ng",
+        "protocol": "openai.chat-completions",
+        "upstreamModel": "fixture-shared-chat",
+        "price": {
+          "input": "0.1",
+          "output": "0.2"
+        }
+      },
+      {
+        "model": "fixture-shared-hosted",
+        "provider": "minimax",
+        "protocol": "anthropic.messages",
+        "upstreamModel": "fixture-shared-messages",
+        "messages": {
+          "maxOutputTokens": 127
+        },
+        "price": {
+          "input": "0.2",
+          "output": "0.4"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-shared-hosted",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 64,
+        "metadata": {
+          "user_id": "fixture-user"
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "fixture-upstream",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "fixture reply"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

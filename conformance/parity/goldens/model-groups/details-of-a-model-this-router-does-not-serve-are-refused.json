@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/details-of-a-model-this-router-does-not-serve-are-refused",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models/fixture%2Fnowhere",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "model_not_found",
+            "message": "model is not available on this gateway",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "model_not_found",
+      "message": "model is not available on this gateway",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "b35a51d798c50ce5b52351902d20efbac182152ef09d2d60a8c5151dd418d3b8"
+}

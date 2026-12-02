@@ -1,0 +1,54 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The identifier that appears in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning_content": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence.\"\n\nThe identifier is AA_MATRIX_ONE_SHOT_419 itself. This seems like a simple extraction question. Answer in one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a72c12b3d03651c5",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 75,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "request_id": "req_mock_a72c12b3d03651c5",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

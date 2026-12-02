@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "limits/limits-after-a-billed-request",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture%2Ffixture-google-no-context-window:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "hi"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "google-generate-content--fixture-google-no-context-window--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "fixture-google-no-context-window",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "candidates": [
+            {
+              "index": 0,
+              "content": {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "hi there"
+                  }
+                ]
+              },
+              "finishReason": "STOP"
+            }
+          ],
+          "modelVersion": "fixture-google-no-context-window",
+          "responseId": "google-1",
+          "usageMetadata": {
+            "promptTokenCount": 5,
+            "candidatesTokenCount": 2,
+            "totalTokenCount": 7
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/limits",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "object": "limits",
+          "key_id": "$identity-0",
+          "budgets": [
+            {
+              "scope": "key",
+              "window": "total",
+              "applies_via": "explicit",
+              "resets_at": null,
+              "exhausted": false,
+              "limit_usd": "20.000000",
+              "spent_usd": "7.000000",
+              "remaining_usd": "13.000000"
+            },
+            {
+              "scope": "org",
+              "window": "month",
+              "applies_via": "explicit",
+              "resets_at": "2026-10-01T00:00:00.000Z",
+              "exhausted": false
+            }
+          ],
+          "rate_limits": [
+            {
+              "scope": "key",
+              "requests_per_minute": 60,
+              "remaining": 59,
+              "reset_ms": 1000
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "hi there"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "fixture-google-no-context-window",
+        "responseId": "google-1",
+        "usageMetadata": {
+          "candidatesTokenCount": 2,
+          "promptTokenCount": 5,
+          "totalTokenCount": 7
+        }
+      },
+      {
+        "budgets": [
+          {
+            "applies_via": "explicit",
+            "exhausted": false,
+            "limit_usd": "20.000000",
+            "remaining_usd": "13.000000",
+            "resets_at": null,
+            "scope": "key",
+            "spent_usd": "7.000000",
+            "window": "total"
+          },
+          {
+            "applies_via": "explicit",
+            "exhausted": false,
+            "resets_at": "2026-10-01T00:00:00.000Z",
+            "scope": "org",
+            "window": "month"
+          }
+        ],
+        "key_id": "$identity-0",
+        "object": "limits",
+        "rate_limits": [
+          {
+            "remaining": 59,
+            "requests_per_minute": 60,
+            "reset_ms": 1000,
+            "scope": "key"
+          }
+        ]
+      }
+    ]
+  },
+  "caseDigest": "2fe954e14350e8201a184dc84c334c6d4952415bf63f51f7e6191d145248fa0e"
+}

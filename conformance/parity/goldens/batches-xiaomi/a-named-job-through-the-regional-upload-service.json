@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-xiaomi/a-named-job-through-the-regional-upload-service",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://batch-api-fixture.xiaomimimo.com/v1/files",
+      "body": {
+        "$multipart": [
+          {
+            "name": "purpose",
+            "text": "batch"
+          },
+          {
+            "name": "file",
+            "filename": "requests.jsonl",
+            "contentType": "application/jsonl",
+            "text": "{\"custom_id\":\"item\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"model\":\"mimo-v2.6-flash\"}}\n"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "multipart/form-data; boundary=$boundary"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://batch-api-fixture.xiaomimimo.com/v1/batches",
+      "body": {
+        "input_file_id": "input-file",
+        "endpoint": "/v1/chat/completions",
+        "completion_window": "24h",
+        "name": "tokedex"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "id": "$identity-0",
+      "native": {
+        "id": "native-job",
+        "status": "validating"
+      }
+    }
+  },
+  "caseDigest": "b3b649c8d553039c700d48c3043020d8db646cdd421ecee9dc02e36236a53b66"
+}

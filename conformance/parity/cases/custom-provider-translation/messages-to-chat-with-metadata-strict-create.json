@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-provider-translation/messages-to-chat-with-metadata-strict-create",
+  "source": "a custom model from a provider answers every client API through its own across all three languages > messages to chat with metadata strict create",
+  "authority": "differential-custom-provider-translation",
+  "reference": "typescript",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-provider-chat",
+        "provider": "agnes-ng",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "openai.chat-completions"
+      },
+      {
+        "model": "fixture-provider-messages",
+        "provider": "minimax",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "anthropic.messages",
+        "messages": {
+          "maxOutputTokens": 127
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-provider-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 64,
+        "metadata": {
+          "user_id": "fixture-user"
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

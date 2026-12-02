@@ -1,0 +1,1678 @@
+{
+  "note": "User Management control-event conformance golden: its vocabulary, actors and security events. Same contract as events.json: each `valid[].event` must be accepted and each `invalid[].event` rejected. TypeScript-only for now: the Rust and Python ports have not taken this vocabulary (docs/ts-first-ledger.md). Generated from packages/_test-suite/src/export-conformance.ts against gateway-dashboard control-event types.",
+  "schema": "schemas/ts-compiled/control-events/control-event.schema.json",
+  "schemaVersion": 1,
+  "vocabulary": {
+    "actorKinds": [
+      "management_key",
+      "user"
+    ],
+    "authMethods": [
+      "session"
+    ],
+    "auditEventTypes": [
+      "control.auth.succeeded",
+      "control.session.revoked"
+    ],
+    "authSucceededMethods": [
+      "password",
+      "oidc",
+      "master_key",
+      "management_key",
+      "invite",
+      "reset",
+      "bootstrap"
+    ],
+    "sessionRevokedReasons": [
+      "self",
+      "admin",
+      "sign_out_all",
+      "sign_out_everyone",
+      "user_disabled",
+      "credential_rotated"
+    ],
+    "resourceTypes": [
+      "inference_key",
+      "management_key",
+      "user",
+      "invite",
+      "session",
+      "identity_settings",
+      "role_assignment",
+      "budget",
+      "price_override",
+      "alert_channel",
+      "alert_slack_app",
+      "workspace",
+      "workspace_rules",
+      "policy"
+    ],
+    "actions": [
+      "inference_key.create",
+      "inference_key.update",
+      "inference_key.disable",
+      "inference_key.enable",
+      "inference_key.rotate",
+      "inference_key.secret_retire",
+      "inference_key.revoke",
+      "inference_key.purge",
+      "inference_key.pickup",
+      "management_key.create",
+      "management_key.update",
+      "management_key.disable",
+      "management_key.enable",
+      "management_key.rotate",
+      "management_key.secret_retire",
+      "management_key.revoke",
+      "management_key.purge",
+      "user.create",
+      "user.update",
+      "user.disable",
+      "user.enable",
+      "user.deprovision",
+      "user.roles_set",
+      "user.password_set",
+      "user.password_reset_link",
+      "user.identity_link",
+      "user.identity_unlink",
+      "user.sign_out_all",
+      "invite.create",
+      "invite.revoke",
+      "invite.accept",
+      "session.revoke",
+      "identity_settings.update",
+      "identity_settings.sign_out_everyone",
+      "budget.create",
+      "budget.update",
+      "budget.delete",
+      "budget.adjust",
+      "price_override.set",
+      "price_override.delete",
+      "price_override.reprice",
+      "alert_channel.create",
+      "alert_channel.update",
+      "alert_channel.delete",
+      "alert_channel.test",
+      "alert_slack_app.set",
+      "alert_slack_app.delete",
+      "workspace.create",
+      "workspace.update",
+      "workspace.guardrail_update",
+      "workspace.pause",
+      "workspace.resume",
+      "workspace.archive",
+      "workspace.restore",
+      "workspace.idp_bindings_update",
+      "workspace_rules.update",
+      "policy.org_update",
+      "policy.apply"
+    ],
+    "changedFields": [
+      "name",
+      "description",
+      "status",
+      "expiresAt",
+      "secretGeneration",
+      "owner",
+      "heldBy",
+      "grants",
+      "limits",
+      "tags",
+      "displayName",
+      "roleAssignments",
+      "password",
+      "identities",
+      "breakGlass",
+      "authEpoch",
+      "sessionEpoch",
+      "identitySettings",
+      "inviteTarget",
+      "budgetLimit",
+      "unknownPrice",
+      "alertThresholds",
+      "price",
+      "alertChannelName",
+      "alertChannelEnabled",
+      "alertFilter",
+      "alertRecipients",
+      "alertDestination",
+      "alertSlackApp",
+      "alertSlackAppSecret",
+      "workspaceName",
+      "workspaceSlug",
+      "workspaceStatus",
+      "guardrail",
+      "workspaceRules",
+      "idpBindings",
+      "orgPolicy"
+    ]
+  },
+  "idPatterns": {
+    "managementKeyId": "^[0-9A-HJKMNP-TV-Z]{26}$",
+    "userId": "^usr_[0-9A-HJKMNP-TV-Z]{26}$",
+    "sessionId": "^ses_[0-9A-HJKMNP-TV-Z]{26}$",
+    "credentialId": "^(ses_[0-9A-HJKMNP-TV-Z]{26}|[0-9A-HJKMNP-TV-Z]{26})$",
+    "fingerprint": "^[0-9a-f]{64}$"
+  },
+  "valid": [
+    {
+      "name": "change-completed-management-key-actor-inference-key-create",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": "01J9ZX00000000000000000MK1",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "change-requested-user-session-actor-roles-set",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000002",
+        "journalId": "jnl_conformance",
+        "sequence": 301,
+        "occurredAt": "2026-09-29T09:01:00.000Z",
+        "recordedAt": "2026-09-29T09:01:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.requested",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_2",
+          "requestId": "req_um_2"
+        },
+        "resource": {
+          "type": "user",
+          "id": "usr_01J9ZX000000000000000000A2"
+        },
+        "data": {
+          "action": "user.roles_set",
+          "changedFields": [
+            "roleAssignments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "change-completed-user-personal-token-actor-management-key-rotate",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000003",
+        "journalId": "jnl_conformance",
+        "sequence": 302,
+        "occurredAt": "2026-09-29T09:02:00.000Z",
+        "recordedAt": "2026-09-29T09:02:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "bearer",
+          "credentialId": "01J9ZX000000000000000000PT"
+        },
+        "correlation": {
+          "operationId": "op_um_3"
+        },
+        "resource": {
+          "type": "management_key",
+          "id": "01J9ZX000000000000000000PT"
+        },
+        "data": {
+          "action": "management_key.rotate",
+          "outcome": "committed",
+          "changedFields": [
+            "secretGeneration"
+          ]
+        }
+      }
+    },
+    {
+      "name": "change-completed-master-key-session-actor-identity-settings-update",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000004",
+        "journalId": "jnl_conformance",
+        "sequence": 303,
+        "occurredAt": "2026-09-29T09:03:00.000Z",
+        "recordedAt": "2026-09-29T09:03:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "master_key",
+          "id": "b8706fa2df77a7eef1ca29c53da1932f5afae24bccc8dbf8237d655b15b9ed2e",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S2"
+        },
+        "correlation": {
+          "operationId": "op_um_4"
+        },
+        "resource": {
+          "type": "identity_settings",
+          "id": "set_default"
+        },
+        "data": {
+          "action": "identity_settings.update",
+          "outcome": "committed",
+          "changedFields": [
+            "identitySettings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "change-completed-invite-accept-by-the-new-user",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000005",
+        "journalId": "jnl_conformance",
+        "sequence": 304,
+        "occurredAt": "2026-09-29T09:04:00.000Z",
+        "recordedAt": "2026-09-29T09:04:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A3",
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_5"
+        },
+        "resource": {
+          "type": "invite",
+          "id": "inv_01J9ZX000000000000000000V1"
+        },
+        "data": {
+          "action": "invite.accept",
+          "outcome": "committed",
+          "changedFields": [
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "change-completed-workspace-create-scoped",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000008",
+        "journalId": "jnl_conformance",
+        "sequence": 305,
+        "occurredAt": "2026-09-29T09:07:00.000Z",
+        "recordedAt": "2026-09-29T09:07:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": "ws_01J9ZX000000000000000000W1"
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_8"
+        },
+        "resource": {
+          "type": "workspace",
+          "id": "ws_01J9ZX000000000000000000W1"
+        },
+        "data": {
+          "action": "workspace.create",
+          "outcome": "committed",
+          "changedFields": [
+            "workspaceName",
+            "workspaceSlug"
+          ]
+        }
+      }
+    },
+    {
+      "name": "change-reconciled-access-store-intent",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000009",
+        "journalId": "jnl_conformance",
+        "sequence": 306,
+        "occurredAt": "2026-09-29T09:08:00.000Z",
+        "recordedAt": "2026-09-29T09:08:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.reconciled",
+        "category": "audit",
+        "severity": "info",
+        "source": "reconciler",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "system",
+          "id": null,
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "causationEventId": "e1000000-0000-4000-8000-000000000001"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "priorEventId": "e1000000-0000-4000-8000-000000000001",
+          "resolution": "committed"
+        }
+      }
+    },
+    {
+      "name": "auth-succeeded-password-session",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000010",
+        "journalId": "jnl_conformance",
+        "sequence": 307,
+        "occurredAt": "2026-09-29T09:09:00.000Z",
+        "recordedAt": "2026-09-29T09:09:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.succeeded",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_10",
+          "requestId": "req_um_10"
+        },
+        "data": {
+          "method": "password"
+        }
+      }
+    },
+    {
+      "name": "auth-succeeded-oidc-with-provider",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000011",
+        "journalId": "jnl_conformance",
+        "sequence": 308,
+        "occurredAt": "2026-09-29T09:10:00.000Z",
+        "recordedAt": "2026-09-29T09:10:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.succeeded",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_11"
+        },
+        "data": {
+          "method": "oidc",
+          "providerId": "okta"
+        }
+      }
+    },
+    {
+      "name": "session-revoked-by-an-admin",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000012",
+        "journalId": "jnl_conformance",
+        "sequence": 309,
+        "occurredAt": "2026-09-29T09:11:00.000Z",
+        "recordedAt": "2026-09-29T09:11:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.session.revoked",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_12"
+        },
+        "resource": {
+          "type": "session",
+          "id": "ses_01J9ZX000000000000000000S3"
+        },
+        "data": {
+          "reasonCode": "admin"
+        }
+      }
+    },
+    {
+      "name": "auth-denied-coalesced-anonymous",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000013",
+        "journalId": "jnl_conformance",
+        "sequence": 310,
+        "occurredAt": "2026-09-29T09:13:00.000Z",
+        "recordedAt": "2026-09-29T09:13:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.denied",
+        "category": "audit",
+        "severity": "warning",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "system",
+          "id": null,
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_13"
+        },
+        "data": {
+          "routeTemplate": "/auth/v1/session",
+          "reasonCode": "invalid_credentials",
+          "count": 1873,
+          "firstAt": "2026-09-29T09:12:00.101Z",
+          "lastAt": "2026-09-29T09:12:59.874Z"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "management-key-actor-with-a-user-id",
+      "reason": "a management_key actor is recorded by its bare key id",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "user-actor-with-a-bare-key-id",
+      "reason": "a user actor is recorded by its usr_ id",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "01J9ZX00000000000000000MK1",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "user-actor-with-a-fingerprint",
+      "reason": "a user actor is recorded by its public id, never a fingerprint",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "2a59d59e3809f827ce709d3815e3950eef4a6a93af5557a93a7fdfba71460843",
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "management-key-actor-with-a-null-id",
+      "reason": "a management_key actor always names its key",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": null,
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "master-key-actor-with-a-non-fingerprint-id",
+      "reason": "a master_key actor id is null or a fingerprint",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "master_key",
+          "id": "principal_hmac_conformance",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "unknown-actor-kind",
+      "reason": "actor.kind is a closed enum",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "service",
+          "id": null,
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "unknown-auth-method",
+      "reason": "actor.authMethod is a closed enum",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": "01J9ZX00000000000000000MK1",
+          "authMethod": "cookie"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "malformed-credential-id",
+      "reason": "credentialId is a ses_ id or a bare key id",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "key_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "session-actor-without-a-credential-id",
+      "reason": "a session actor names its ses_ credentialId",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "session-credential-on-a-bearer-actor",
+      "reason": "a ses_ credentialId belongs to a session actor",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": "01J9ZX00000000000000000MK1",
+          "authMethod": "bearer",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "personal-token-credential-on-a-management-key",
+      "reason": "a key-id credentialId is a user's personal token",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": "01J9ZX00000000000000000MK1",
+          "authMethod": "bearer",
+          "credentialId": "01J9ZX000000000000000000PT"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "credential-id-on-an-operator",
+      "reason": "an operator carries no credentialId",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "operator",
+          "id": null,
+          "authMethod": "none",
+          "credentialId": "01J9ZX000000000000000000PT"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "unknown-actor-key-email",
+      "reason": "the actor is a strict allowlist; an email never rides it",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1",
+          "email": "priya@example.com"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "unknown-user-management-action",
+      "reason": "action not in the audit-action enum",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "management_key",
+          "id": "01J9ZX00000000000000000MK1",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "user.nuke",
+          "outcome": "committed"
+        }
+      }
+    },
+    {
+      "name": "auth-succeeded-unknown-method",
+      "reason": "data.method is a closed enum",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000010",
+        "journalId": "jnl_conformance",
+        "sequence": 307,
+        "occurredAt": "2026-09-29T09:09:00.000Z",
+        "recordedAt": "2026-09-29T09:09:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.succeeded",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_10",
+          "requestId": "req_um_10"
+        },
+        "data": {
+          "method": "magic_link"
+        }
+      }
+    },
+    {
+      "name": "auth-succeeded-carries-an-email",
+      "reason": "sign-in data names only its method and provider",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000010",
+        "journalId": "jnl_conformance",
+        "sequence": 307,
+        "occurredAt": "2026-09-29T09:09:00.000Z",
+        "recordedAt": "2026-09-29T09:09:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.succeeded",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_10",
+          "requestId": "req_um_10"
+        },
+        "data": {
+          "method": "password",
+          "email": "priya@example.com"
+        }
+      }
+    },
+    {
+      "name": "auth-succeeded-on-the-operational-plane",
+      "reason": "a security event is an audit event",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000010",
+        "journalId": "jnl_conformance",
+        "sequence": 307,
+        "occurredAt": "2026-09-29T09:09:00.000Z",
+        "recordedAt": "2026-09-29T09:09:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.succeeded",
+        "category": "operational",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_10",
+          "requestId": "req_um_10"
+        },
+        "data": {
+          "method": "password"
+        }
+      }
+    },
+    {
+      "name": "session-revoked-unknown-reason",
+      "reason": "data.reasonCode is a closed enum",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000012",
+        "journalId": "jnl_conformance",
+        "sequence": 309,
+        "occurredAt": "2026-09-29T09:11:00.000Z",
+        "recordedAt": "2026-09-29T09:11:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.session.revoked",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_12"
+        },
+        "resource": {
+          "type": "session",
+          "id": "ses_01J9ZX000000000000000000S3"
+        },
+        "data": {
+          "reasonCode": "expired"
+        }
+      }
+    },
+    {
+      "name": "session-revoked-without-its-session",
+      "reason": "a revoked session names itself as the resource",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000012",
+        "journalId": "jnl_conformance",
+        "sequence": 309,
+        "occurredAt": "2026-09-29T09:11:00.000Z",
+        "recordedAt": "2026-09-29T09:11:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.session.revoked",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_12"
+        },
+        "resource": {
+          "type": "user",
+          "id": "usr_01J9ZX000000000000000000A1"
+        },
+        "data": {
+          "reasonCode": "admin"
+        }
+      }
+    },
+    {
+      "name": "auth-denied-request-path-with-an-email",
+      "reason": "a denial names its route template, never the request path",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000013",
+        "journalId": "jnl_conformance",
+        "sequence": 310,
+        "occurredAt": "2026-09-29T09:13:00.000Z",
+        "recordedAt": "2026-09-29T09:13:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.denied",
+        "category": "audit",
+        "severity": "warning",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "system",
+          "id": null,
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_13"
+        },
+        "data": {
+          "routeTemplate": "/auth/v1/reset/priya@example.com",
+          "reasonCode": "invalid_credentials",
+          "count": 1873,
+          "firstAt": "2026-09-29T09:12:00.101Z",
+          "lastAt": "2026-09-29T09:12:59.874Z"
+        }
+      }
+    },
+    {
+      "name": "auth-denied-free-text-reason",
+      "reason": "a denial reason is a snake_case code",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000013",
+        "journalId": "jnl_conformance",
+        "sequence": 310,
+        "occurredAt": "2026-09-29T09:13:00.000Z",
+        "recordedAt": "2026-09-29T09:13:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.auth.denied",
+        "category": "audit",
+        "severity": "warning",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "system",
+          "id": null,
+          "authMethod": "none"
+        },
+        "correlation": {
+          "operationId": "op_um_13"
+        },
+        "data": {
+          "routeTemplate": "/auth/v1/session",
+          "reasonCode": "Wrong password for priya",
+          "count": 1873,
+          "firstAt": "2026-09-29T09:12:00.101Z",
+          "lastAt": "2026-09-29T09:12:59.874Z"
+        }
+      }
+    }
+  ]
+}

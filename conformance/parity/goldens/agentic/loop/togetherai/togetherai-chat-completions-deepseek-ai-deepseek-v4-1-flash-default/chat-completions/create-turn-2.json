@@ -1,0 +1,232 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/togetherai/togetherai-chat-completions-deepseek-ai-deepseek-v4-1-flash-default/chat-completions/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "togetherai"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "reasoning_content": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls at once.",
+              "tool_calls": [
+                {
+                  "id": "call_01a225c288ce78e3b1a1009e",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                },
+                {
+                  "id": "call_01a225c288ce78e3b1a100a5",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_01a225c288ce78e3b1a1009e",
+              "content": "A7EB1 43"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_01a225c288ce78e3b1a100a5",
+              "content": "B2C08 50"
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "69e33db55b5141dfb7d5be3ca52566ee-aws_as1",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "deepseek/deepseek-v4.1-flash",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "A7EB1 43-B2C08 50",
+                "reasoning_content": "The values are \"A7EB1 43\" and \"B2C08 50\". Wait, the outputs have a space. Hmm, \"A7EB1 43\" — that seems odd. Maybe the value is \"A7EB1 43\"? Or perhaps there are hidden characters. Let me just join them with a hyphen.\n\nThe values appear to be \"A7EB1 43\" and \"B2C08 50\". Joined: \"A7EB1 43-B2C08 50\".\n\nHmm, but perhaps the space is a separator artifact. Actually the output format is \"A7EB1 43\" which likely means the value is literally \"A7EB1 43\". I'll join as-is.\n\nWait—maybe there's a missing character rendering. The result shows \"A7EB1 43\" with a space, and \"B2C08 50\" with a space. Possibly the actual values contain non-printing characters. Hard to know. I'll go with the literal text."
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 466,
+            "completion_tokens": 230,
+            "total_tokens": 696,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 216
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.together.ai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls at once.",
+            "tool_calls": [
+              {
+                "id": "call_01a225c288ce78e3b1a1009e",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_01a225c288ce78e3b1a100a5",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c288ce78e3b1a1009e",
+            "content": "A7EB1 43"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c288ce78e3b1a100a5",
+            "content": "B2C08 50"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              },
+              "strict": false
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "A7EB1 43-B2C08 50",
+            "reasoning_content": "The values are \"A7EB1 43\" and \"B2C08 50\". Wait, the outputs have a space. Hmm, \"A7EB1 43\" — that seems odd. Maybe the value is \"A7EB1 43\"? Or perhaps there are hidden characters. Let me just join them with a hyphen.\n\nThe values appear to be \"A7EB1 43\" and \"B2C08 50\". Joined: \"A7EB1 43-B2C08 50\".\n\nHmm, but perhaps the space is a separator artifact. Actually the output format is \"A7EB1 43\" which likely means the value is literally \"A7EB1 43\". I'll join as-is.\n\nWait—maybe there's a missing character rendering. The result shows \"A7EB1 43\" with a space, and \"B2C08 50\" with a space. Possibly the actual values contain non-printing characters. Hard to know. I'll go with the literal text.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "69e33db55b5141dfb7d5be3ca52566ee-aws_as1",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 230,
+        "completion_tokens_details": {
+          "reasoning_tokens": 216
+        },
+        "prompt_tokens": 466,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 696
+      }
+    }
+  },
+  "caseDigest": "a27288f89b1675a179862824766d815cbebab82b2150e688c6193b238903e54b"
+}

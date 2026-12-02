@@ -1,0 +1,121 @@
+{
+  "provider": "google",
+  "suite": "base",
+  "wire": {
+    "modelInWireBody": false,
+    "wireMessagesKey": "contents"
+  },
+  "request": {
+    "model": "gemini-2.0-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Hi"
+          }
+        ]
+      }
+    ]
+  },
+  "nativeResponse": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Hello!"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 8,
+      "candidatesTokenCount": 3,
+      "totalTokenCount": 11
+    },
+    "modelVersion": "gemini-2.0-flash",
+    "responseId": "resp_contract_1"
+  },
+  "expectedResponseSubset": {
+    "provider": "google",
+    "text": "Hello!",
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 8,
+      "outputTokens": 3,
+      "totalTokens": 11
+    }
+  },
+  "negative": [
+    {
+      "case": "auth401",
+      "response": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": 401,
+            "status": "UNAUTHENTICATED",
+            "message": "API key not valid. Please pass a valid API key."
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "Authentication",
+        "statusCode": 401
+      }
+    },
+    {
+      "case": "rateLimit429",
+      "response": {
+        "status": 429,
+        "headers": {
+          "Retry-After": "5"
+        },
+        "body": {
+          "error": {
+            "code": 429,
+            "status": "RESOURCE_EXHAUSTED",
+            "message": "Resource has been exhausted (e.g. check quota)."
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "RateLimit",
+        "statusCode": 429,
+        "retryAfterMs": 5000
+      }
+    },
+    {
+      "case": "contextOverflow",
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "The input token count (1052480) exceeds the maximum number of tokens allowed (1048576)."
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "ContextWindowExceeded"
+      }
+    }
+  ]
+}

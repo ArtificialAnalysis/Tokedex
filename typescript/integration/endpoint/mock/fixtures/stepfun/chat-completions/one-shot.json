@@ -1,0 +1,42 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "stepfun",
+  "responses": {
+    "step-5-preview": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning": "We need answer user: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nNeed answer in one short sentence. The identifier appears in message: AA_MATRIX_ONE_SHOT_419. So answer: The identifier is AA_MATRIX_ONE_SHOT_419. Need maybe no tools. Final one short sentence.",
+              "reasoning_content": "We need answer user: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nNeed answer in one short sentence. The identifier appears in message: AA_MATRIX_ONE_SHOT_419. So answer: The identifier is AA_MATRIX_ONE_SHOT_419. Need maybe no tools. Final one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4183043b4c239650",
+        "model": "step-5-preview",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

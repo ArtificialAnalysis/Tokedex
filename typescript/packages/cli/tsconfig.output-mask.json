@@ -1,0 +1,10 @@
+// Builds only src/output-mask.ts, references no project, and imports nothing beyond Node built-ins.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./tsconfig.output-mask.tsbuildinfo"
+  },
+  "files": ["src/output-mask.ts"]
+}

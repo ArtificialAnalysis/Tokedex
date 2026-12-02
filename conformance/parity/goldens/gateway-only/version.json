@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/version",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/version",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "release": {
+            "environment": "local"
+          },
+          "service": "tokedex"
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "release": {
+        "environment": "local"
+      },
+      "service": "tokedex"
+    }
+  },
+  "caseDigest": "b2789861bf9e064677fc68f525ef20d69ebeb41d037a05d6c3856634532a9f1e"
+}

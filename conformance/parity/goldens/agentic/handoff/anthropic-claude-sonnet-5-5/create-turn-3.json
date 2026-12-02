@@ -1,0 +1,280 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/handoff/anthropic-claude-sonnet-5-5/create-turn-3",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure"
+        },
+        "body": {
+          "model": "anthropic/claude-sonnet-5.5",
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is 4817 × 2963? After that, call the lookup tool for the key \"alpha\", and once you have its result call it for the key \"beta\". Each value is a code followed by a number. Finally reply with three lines: the two codes joined by a hyphen, the product of the two numbers the tool returned, and 4817 × 2963."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "",
+                  "signature": "CAQSqAUKEggUEAEYAjgBQgh0aGlua2luZxIMEkAuj1v8ZtfFBHndGgz1YaIQnk6lCOKSWvMiMLBfQ0uiE5cCEezBT+b2mMBQZoqHdg6d9+WTlA6l3Q7PomXuL4myvfYBMN9ExY0ptirDBGDYKDSjTGe7DYNADql7KdfEx/NhRqDJWcKgDEbRM2I4bm8wNwRvnVSstWuNE7VnD5tim3YYrYUA/tvJq2BRdlvPcKEH0XUD323KZOZN9jxJazm8fL7C9/MJ3G7ej5EeJ71vYwRBUcfZ+ulii7hywkprNRpzmRwYWqqo6IOLQn0lpWHhZXWTB4O0QaaSenwjEht2o9Ysz4I6r8ridFIS2Jg3h/fQTttduBAsnQGsHUx19WgZ6P/5dHmEEC6dn3Uee0U2nJ559+3cFSsdUwUispiiekWoEDWdq+N/vfhHxW5vqr73yG6EHzsrEradesgUhL52t2qwaVgckRRqPbK3QAaO5Dzm+6UFOmxUSNsqMyaEIhfy6QM+S5VPpUo5K5GpoeZO6jxH01lGsVWe168PDHE1Q21JTyG6W0I/Bm4Egeji317whW+I3CyXoDXZe35IxyhrbkzEBPq3moSXy4Rn8OBpQI5QUJUBYQy57wAdIzwMIvrC+hZA4PKvN0CjO9BY86nbnuZgyN2zZ0FO9nVWc7rgbEZuxyozHkP8sj6vJ/IYG+I+3RyF5HajPSojSZBzImX2WU5V+xud0E0t8OstHqaO/IfPV6cVquu1HZOfQhYPPmFruXP4OrwpGD4tqLuzCtH6C1CPA4nd9kzBk/RhaRlMWqsEAeKgpu8OKmMVwhXeIHc6xB+mrkxpuizw7MS4QTsxfcvJm6v2eeQO9o7Tzm0xwUHgWP0YF7n4MMeES/cpq821j9ZsZr7BkwSBJR2xxKo8CBgB"
+                },
+                {
+                  "type": "text",
+                  "text": "4817 × 2963 = 14,272,771. Next I'll look up \"alpha\"."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_bdrk_01RdE3BjEBpEMZZQn1et4quD",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_bdrk_01RdE3BjEBpEMZZQn1et4quD",
+                  "content": "AD282 27"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_01BUVs4mzWFFqoC2fWwziktC",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_01BUVs4mzWFFqoC2fWwziktC",
+                  "content": "B8B1E 53"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "thinking": {
+            "type": "adaptive"
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "azure-foundry-messages--claude-sonnet-5-5--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-sonnet-5-5",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "anthropic/claude-sonnet-5.5",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "CAQSygUKEAgUGAI4AUIIdGhpbmtpbmcSDJSQnWeDHh/Icb+d8BoM2bU/NY6qtUHf7MmuIjBdNJ5gaf7i3ACTJqJRIV6LfzKa3ljXKIwxfaZ5vvOmPNkAz11DMYEZrdMkGep0I9Eq5wS0EgRkun1xl1rsovswax6o6i78Vp+LqRPErAKJ+5D+r01k4NASORWowU4KUHtuM885t85W+sxg4bB7RssN493O/hBBBSi5hqdsCuSA29BhQ5UEDaXYGyDxIzYkYB0V7SMAeQjC9MRWRcDdVOnwEgw32DMd6JcUdF4K+136vbncoPUMTjc/097IJe/8Pfkrrv4r9W9cv0EIRyxVDjEW1M7xKq6p6f2XH8lTEoV87f3dW8lA35UQcHSTbFzvNKu4bDxEA3Eglb9aiCYkYt6ZLUWb44KHrBtesmP/ZWeITCjWgIQ2nSii2s7BUN2quGQ7v10s0hISc6ypxj5oEsBMtJZPrq8xwMFz4lj5kXHCcAIcGmeIzl4k/EMVZ+0D/+AKHc+aZ09LqWUA7MlZ33mOCmsj3IIFYj4qDCIWyGtkn0+r38pX5I32El/YhRpxjEdh0N8LbKPzyqz+JFyzLWJloEfTgZXo4pvJoswd/Iz4SFJWhVwFnpkyxv8xbKJ37TVUQY/4y1xgTOJRG9Rx+AIxBY6a87rlffmXIFQ9rATa7qg1vz88PQ8GIF2YAe2Sc0v9fs4Ni1X0zVIKOjecmmzjYt5At6yNnMDkOhwGJH/amm/+J4vOUdMZTec7cJEtBSaoxGyCbc2FV01M9ZpSv5mXykkZOEkp48+a7g71hkDWkc9s4KkS41mic4OPS9/TE/YbdnnM8Bm19xXIM2kOJzc3rT+IQfwQL81e5NOEH8JzFfEM7esk0JVzhoHL+88dvuHyNFN2Uz5Veaj4m1zbt2+Lfdw9g79OW9y9TCDvDb+fsjurI5/8gFtI/i0YAQ=="
+            },
+            {
+              "type": "text",
+              "text": "AD282-B8B1E\n1431\n14272771"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 628,
+            "output_tokens": 74,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 56
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://fixture-tenant.services.ai.azure.com/anthropic/v1/messages",
+      "body": {
+        "model": "claude-sonnet-5-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is 4817 × 2963? After that, call the lookup tool for the key \"alpha\", and once you have its result call it for the key \"beta\". Each value is a code followed by a number. Finally reply with three lines: the two codes joined by a hyphen, the product of the two numbers the tool returned, and 4817 × 2963."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "",
+                "signature": "CAQSqAUKEggUEAEYAjgBQgh0aGlua2luZxIMEkAuj1v8ZtfFBHndGgz1YaIQnk6lCOKSWvMiMLBfQ0uiE5cCEezBT+b2mMBQZoqHdg6d9+WTlA6l3Q7PomXuL4myvfYBMN9ExY0ptirDBGDYKDSjTGe7DYNADql7KdfEx/NhRqDJWcKgDEbRM2I4bm8wNwRvnVSstWuNE7VnD5tim3YYrYUA/tvJq2BRdlvPcKEH0XUD323KZOZN9jxJazm8fL7C9/MJ3G7ej5EeJ71vYwRBUcfZ+ulii7hywkprNRpzmRwYWqqo6IOLQn0lpWHhZXWTB4O0QaaSenwjEht2o9Ysz4I6r8ridFIS2Jg3h/fQTttduBAsnQGsHUx19WgZ6P/5dHmEEC6dn3Uee0U2nJ559+3cFSsdUwUispiiekWoEDWdq+N/vfhHxW5vqr73yG6EHzsrEradesgUhL52t2qwaVgckRRqPbK3QAaO5Dzm+6UFOmxUSNsqMyaEIhfy6QM+S5VPpUo5K5GpoeZO6jxH01lGsVWe168PDHE1Q21JTyG6W0I/Bm4Egeji317whW+I3CyXoDXZe35IxyhrbkzEBPq3moSXy4Rn8OBpQI5QUJUBYQy57wAdIzwMIvrC+hZA4PKvN0CjO9BY86nbnuZgyN2zZ0FO9nVWc7rgbEZuxyozHkP8sj6vJ/IYG+I+3RyF5HajPSojSZBzImX2WU5V+xud0E0t8OstHqaO/IfPV6cVquu1HZOfQhYPPmFruXP4OrwpGD4tqLuzCtH6C1CPA4nd9kzBk/RhaRlMWqsEAeKgpu8OKmMVwhXeIHc6xB+mrkxpuizw7MS4QTsxfcvJm6v2eeQO9o7Tzm0xwUHgWP0YF7n4MMeES/cpq821j9ZsZr7BkwSBJR2xxKo8CBgB"
+              },
+              {
+                "type": "text",
+                "text": "4817 × 2963 = 14,272,771. Next I'll look up \"alpha\"."
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01RdE3BjEBpEMZZQn1et4quD",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01RdE3BjEBpEMZZQn1et4quD",
+                "content": "AD282 27"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_01BUVs4mzWFFqoC2fWwziktC",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01BUVs4mzWFFqoC2fWwziktC",
+                "content": "B8B1E 53"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "output_config": {
+          "effort": "high"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "signature": "CAQSygUKEAgUGAI4AUIIdGhpbmtpbmcSDJSQnWeDHh/Icb+d8BoM2bU/NY6qtUHf7MmuIjBdNJ5gaf7i3ACTJqJRIV6LfzKa3ljXKIwxfaZ5vvOmPNkAz11DMYEZrdMkGep0I9Eq5wS0EgRkun1xl1rsovswax6o6i78Vp+LqRPErAKJ+5D+r01k4NASORWowU4KUHtuM885t85W+sxg4bB7RssN493O/hBBBSi5hqdsCuSA29BhQ5UEDaXYGyDxIzYkYB0V7SMAeQjC9MRWRcDdVOnwEgw32DMd6JcUdF4K+136vbncoPUMTjc/097IJe/8Pfkrrv4r9W9cv0EIRyxVDjEW1M7xKq6p6f2XH8lTEoV87f3dW8lA35UQcHSTbFzvNKu4bDxEA3Eglb9aiCYkYt6ZLUWb44KHrBtesmP/ZWeITCjWgIQ2nSii2s7BUN2quGQ7v10s0hISc6ypxj5oEsBMtJZPrq8xwMFz4lj5kXHCcAIcGmeIzl4k/EMVZ+0D/+AKHc+aZ09LqWUA7MlZ33mOCmsj3IIFYj4qDCIWyGtkn0+r38pX5I32El/YhRpxjEdh0N8LbKPzyqz+JFyzLWJloEfTgZXo4pvJoswd/Iz4SFJWhVwFnpkyxv8xbKJ37TVUQY/4y1xgTOJRG9Rx+AIxBY6a87rlffmXIFQ9rATa7qg1vz88PQ8GIF2YAe2Sc0v9fs4Ni1X0zVIKOjecmmzjYt5At6yNnMDkOhwGJH/amm/+J4vOUdMZTec7cJEtBSaoxGyCbc2FV01M9ZpSv5mXykkZOEkp48+a7g71hkDWkc9s4KkS41mic4OPS9/TE/YbdnnM8Bm19xXIM2kOJzc3rT+IQfwQL81e5NOEH8JzFfEM7esk0JVzhoHL+88dvuHyNFN2Uz5Veaj4m1zbt2+Lfdw9g79OW9y9TCDvDb+fsjurI5/8gFtI/i0YAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "text": "AD282-B8B1E\n1431\n14272771",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "input_tokens": 628,
+        "output_tokens": 74,
+        "output_tokens_details": {
+          "thinking_tokens": 56
+        }
+      }
+    }
+  },
+  "caseDigest": "ce605237c7c2e7b5f2e970405af9c28736e8c06f247652c642740613e4e781c1"
+}

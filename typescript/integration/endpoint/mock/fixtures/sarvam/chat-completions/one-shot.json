@@ -1,0 +1,50 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sarvam",
+  "responses": {
+    "sarvam-105b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nThe identifier AA_MATRIX_ONE_SHOT_419 appears in the message.",
+              "reasoning_content": "The user wants me to identify which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". The answer should be one short sentence. Do not call tools.\n\nThe message contains the identifier: AA_MATRIX_ONE_SHOT_419.\n\nI need to answer in one short sentence. Something like: The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\n\nWait, the user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" So I should just state the identifier or say that the identifier is AA_MATRIX_ONE_SHOT_419.\n\nOne short sentence. No tool calls.\n\nLet's craft: The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\n\nOr simply: AA_MATRIX_ONE_SHOT_419 is the identifier in the message.\n\nMake sure it's one short sentence.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fc0f1179f659053c",
+        "model": "sarvam-105b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

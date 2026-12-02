@@ -1,0 +1,195 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/kimi/kimi-chat-completions-kimi-k3-1-pro-default/messages/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "kimi"
+        },
+        "body": {
+          "model": "moonshotai/kimi-k3.1-pro",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "tool",
+            "name": "lookup"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai_compatible.named_tool_choice_as_required\",\"path\":\"$.toolChoice\",\"feature\":\"named tool choice\",\"fidelity\":\"lossless_transform\",\"reason\":\"This host refuses a named tool_choice, so the choice is sent as \\\"required\\\" with the named tool the only one declared.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"kimi:openai-chat\"}",
+          "x-tokedex-model": "kimi-k3.1-pro",
+          "x-tokedex-provider": "kimi",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "moonshotai/kimi-k3.1-pro",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I need respond by calling lookup for alpha beta, can parallel via wrapper. Should then respond values joined hyphen nothing else. Make sure tools. I'll do parallel."
+            },
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "tool_use",
+              "id": "lookup_0_6a6fc7cb",
+              "name": "lookup",
+              "input": {
+                "key": "alpha"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "lookup_1_96a1d244",
+              "name": "lookup",
+              "input": {
+                "key": "beta"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 251,
+            "output_tokens": 112,
+            "cache_creation_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 33
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.moonshot.ai/v1/chat/completions",
+      "body": {
+        "model": "kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "tool_choice": "required",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "I need respond by calling lookup for alpha beta, can parallel via wrapper. Should then respond values joined hyphen nothing else. Make sure tools. I'll do parallel.",
+          "type": "thinking"
+        },
+        {
+          "text": "",
+          "type": "text"
+        },
+        {
+          "id": "lookup_0_6a6fc7cb",
+          "input": {
+            "key": "alpha"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        {
+          "id": "lookup_1_96a1d244",
+          "input": {
+            "key": "beta"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "role": "assistant",
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "input_tokens": 251,
+        "output_tokens": 112,
+        "output_tokens_details": {
+          "thinking_tokens": 33
+        }
+      }
+    }
+  },
+  "caseDigest": "491519e84f3b21a82ef88870a5fbb87603a794f2428bbda69506441bfaa52c94"
+}

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-policy/responses-refuses-a-strict-rewrite",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "anthropic/claude-fable-5",
+          "max_output_tokens": 8192,
+          "store": false,
+          "input": [
+            {
+              "role": "user",
+              "content": "First"
+            },
+            {
+              "role": "assistant",
+              "content": "Acknowledged"
+            },
+            {
+              "role": "system",
+              "content": "Keep it brief."
+            },
+            {
+              "role": "user",
+              "content": "Continue"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "ec83fe902300a3801d3f6bcf9664d3edfa86697082035e0e0c361ae86e5977b2"
+}

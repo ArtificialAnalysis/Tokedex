@@ -1,0 +1,21 @@
+[package]
+name = "tokedex-cohere"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Cohere v2 Chat provider for Tokedex."
+
+[dependencies]
+tokedex-core = { workspace = true, features = ["provider-http"] }
+tokedex-codecs = { workspace = true }
+serde_json = { workspace = true }
+regex = { workspace = true }
+async-trait = { workspace = true }
+
+[dev-dependencies]
+bytes = { workspace = true }
+wiremock = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }

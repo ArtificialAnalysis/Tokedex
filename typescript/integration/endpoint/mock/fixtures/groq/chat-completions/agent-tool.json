@@ -1,0 +1,111 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "groq",
+  "responses": {
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning": "User wants us to run a shell command exactly once: `printf AA_MATRIX_TOOL_731`. Then read stdout, then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. So we need to execute the command using the bash tool, capture output, and then respond.\n\nWe must use the shell tool exactly once. We'll call functions.bash with command `printf AA_MATRIX_TOOL_731` description.\n\nWe'll get output \"AA_MATRIX_TOOL_731\". Then reply with that string and the statement that 97 is prime.\n\nProceed.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print token\",\"mode\":\"sync\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_30c3045d1cdb36bb_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_30c3045d1cdb36bb",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_30c3045d1cdb36bb",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "openai/gpt-oss-20b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning": "We need to run shell tool once: bash. Command: printf AA_MATRIX_TOOL_731. Then read output. Then reply with output and statement \"97 is prime.\" Use only one shell call. So we will do multi_tool_use.parallel? but only one call. Use bash tool.\n\nWe need to read stdout. We can use mode sync default.\n\nWe'll call bash with command \"printf AA_MATRIX_TOOL_731\" description. Then after output, respond with \"AA_MATRIX_TOOL_731\\n97 is prime.\" Probably on separate lines. Should include both. Use <commentary> channel. Then final message with answer.\n\nLet's proceed.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Run printf to output string\",\"mode\":\"sync\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_80774159f5ed6a2f_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_80774159f5ed6a2f",
+        "model": "openai/gpt-oss-20b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_80774159f5ed6a2f",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,2197 @@
+"""Gateway dialect ingress and egress over the canonical execution contract.
+
+These projections are independent of HTTP framing and of provider selection.
+Application JSON is opaque; only protocol-owned fields change spelling.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import json
+import math
+import re
+import time
+import uuid
+from collections.abc import Mapping
+from typing import Any
+
+from pydantic import PrivateAttr
+
+from tokedex.codecs.anthropic.fallback import validate_request as validate_fallback_request
+from tokedex.codecs.anthropic.history import place_system_messages
+from tokedex.codecs.canonical import (
+    MESSAGES,
+    RESPONSES,
+    ChatStreamProjector,
+    chat_request,
+    output_item_types,
+    refuse,
+    refuse_output,
+    to_chat,
+)
+from tokedex.codecs.native_wire import admit_native_request
+from tokedex.codecs.openai_chat.decode_request import decode_request as decode_chat
+from tokedex.codecs.openai_chat.encode import encode_response as encode_chat
+from tokedex.codecs.openai_chat.encode import serialize_usage
+from tokedex.codecs.shared.tool_call_signature import tool_call_signature_field
+from tokedex.core._internal.json import is_array, is_object
+from tokedex.core.codec import EncodeMeta
+from tokedex.core.ir import (
+    CanonicalResponse,
+    CanonicalResponseRequest,
+    CanonicalStreamEvent,
+    FidelityDecision,
+    FidelityError,
+    FidelityIssue,
+    InvocationSecretRegistry,
+    assert_json_structure_bounds,
+    request_dict,
+)
+
+Json = dict[str, Any]
+_OPAQUE = {
+    "parameters",
+    "schema",
+    "metadata",
+    "variables",
+    "arguments",
+    "input_schema",
+    "filters",
+    "data",
+    "payload",
+    "citation",
+    "outputSchema",
+    "output_schema",
+}
+_INTERNAL = {"idSource", "assistantMessageId", "callIdSource", "argumentsMalformed"}
+_ENVELOPES = {
+    "anthropic.thinking": "tokedex.anthropic-thinking.v1:",
+    "minimax.thinking": "tokedex.minimax-thinking.v1:",
+    "anthropic.redacted_thinking": "tokedex.anthropic-redacted-thinking.v1:",
+    "xai.reasoning": "tokedex.xai-reasoning.v1:",
+    "bedrock.reasoning": "tokedex.bedrock-reasoning.v1:",
+    "bedrock.redacted_reasoning": "tokedex.bedrock-redacted-reasoning.v1:",
+}
+# The field each enveloped state carries on the Responses wire.
+_ENVELOPE_FIELDS = {
+    "anthropic.thinking": "signature",
+    "minimax.thinking": "signature",
+    "anthropic.redacted_thinking": "data",
+    "xai.reasoning": "encryptedContent",
+    "bedrock.reasoning": "signature",
+    "bedrock.redacted_reasoning": "data",
+}
+_ASSISTANT_ITEMS = {
+    "reasoning",
+    "function_call",
+    "custom_tool_call",
+    "file_search_call",
+    "web_search_call",
+    "computer_call",
+    "code_interpreter_call",
+    "image_generation_call",
+    "mcp_call",
+    "mcp_list_tools",
+    "mcp_approval_request",
+    "local_shell_call",
+    "shell_call",
+    "apply_patch_call",
+    "tool_search_call",
+    "program",
+    "compaction",
+    "context_compaction",
+}
+
+
+_DIRECT = {
+    "background",
+    "store",
+    "previous_response_id",
+    "conversation",
+    "prompt",
+    "truncation",
+    "context_management",
+    "user",
+    "parallel_tool_calls",
+    "max_tool_calls",
+    "temperature",
+    "top_p",
+    "max_output_tokens",
+    "include",
+    "metadata",
+    "service_tier",
+    "modalities",
+    "audio",
+    "seed",
+}
+
+
+# These are protocol field names, not a casing convention for arbitrary JSON.
+_WIRE_KEYS = {
+    "call_id",
+    "server_label",
+    "container_id",
+    "approval_request_id",
+    "pending_safety_checks",
+    "acknowledged_safety_checks",
+    "max_output_length",
+    "created_by",
+    "vector_store_ids",
+    "max_num_results",
+    "ranking_options",
+    "user_location",
+    "search_context_size",
+    "display_width",
+    "display_height",
+    "output_format",
+    "output_compression",
+    "input_fidelity",
+    "server_url",
+    "connector_id",
+    "file_ids",
+    "encrypted_content",
+    "allowed_tools",
+    "require_approval",
+    "file_id",
+    "media_type",
+    "top_logprobs",
+    "text_offset",
+    "start_index",
+    "end_index",
+    "output_schema",
+    "allowed_callers",
+    "defer_loading",
+    "expires_at",
+    "is_error",
+    "tool_choice",
+    "budget_tokens",
+    "include_thoughts",
+    "stream_options",
+    "include_usage",
+    "include_obfuscation",
+    "safety_identifier",
+    "output_config",
+    "prompt_cache_breakpoint",
+    "created_at",
+    "completed_at",
+    "input_tokens",
+    "output_tokens",
+    "total_tokens",
+    "input_tokens_details",
+    "output_tokens_details",
+    "cached_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "answer_tokens",
+    "incomplete_details",
+    "sequence_number",
+    "response_id",
+    "item_id",
+    "output_index",
+    "content_index",
+    "summary_index",
+    "annotation_index",
+    "native_event_type",
+    "native_type",
+    "native_reason",
+    "stop_sequence",
+    "extra_content",
+    "thought_signature",
+    "original_comparator",
+    "authorization_token",
+    "tool_configuration",
+    "allowed_tools",
+} | _DIRECT
+_TO_CANONICAL = {
+    key: re.sub(r"_([a-z])", lambda match: match[1].upper(), key) for key in _WIRE_KEYS
+}
+_TO_WIRE = {canonical: wire for wire, canonical in _TO_CANONICAL.items()}
+
+
+def _camel(key: str) -> str:
+    return _TO_CANONICAL.get(key, key)
+
+
+def _snake(key: str) -> str:
+    return _TO_WIRE.get(key, key)
+
+
+def _extension(value: Json, raw: Json, known: set[str]) -> Json:
+    residual = {key: copy.deepcopy(child) for key, child in raw.items() if key not in known}
+    if residual:
+        value["extensions"] = {RESPONSES: residual}
+    return value
+
+
+def _keys(value: Any, *, wire: bool = False) -> Any:
+    if is_array(value):
+        return [_keys(child, wire=wire) for child in value]
+    if not is_object(value):
+        return value
+    result: Json = {}
+    for key, child in value.items():
+        if wire and (key in _INTERNAL or key in {"extensions", "providerState"}):
+            continue
+        if wire and key == "annotations" and value.get("type") == "output_text":
+            result[key] = [_responses_annotation_to_wire(annotation) for annotation in child]
+            continue
+        result[_snake(key) if wire else _camel(key)] = (
+            copy.deepcopy(child) if key in _OPAQUE else _keys(child, wire=wire)
+        )
+    if wire:
+        for key, child in value.get("extensions", {}).get(RESPONSES, {}).items():
+            if key in result and result[key] != child:
+                refuse("$.extensions", "extension overrides a public protocol field")
+            result[key] = copy.deepcopy(child)
+    return result
+
+
+def _source(value: Json, family: str) -> Json:
+    if "file_id" in value:
+        return {
+            "type": "file_id",
+            "fileId": value["file_id"],
+            **({"mediaType": value["media_type"]} if "media_type" in value else {}),
+        }
+    url = value.get("image_url" if family == "image" else "file_url")
+    if isinstance(url, str) and not url.startswith("data:"):
+        return {
+            "type": "url",
+            "url": url,
+            **({"mediaType": value["media_type"]} if "media_type" in value else {}),
+        }
+    data = url if url is not None else value.get("file_data")
+    if not isinstance(data, str):
+        raise ValueError(f"input_{family}: expected a URL, file ID, or base64 payload")
+    if data.startswith("data:"):
+        match = re.fullmatch(r"data:([^;,]+);base64,(.*)", data, re.DOTALL)
+        if match is None:
+            raise ValueError("expected a base64 data URL")
+        return {"type": "base64", "mediaType": match[1], "data": match[2]}
+    return {
+        "type": "base64",
+        "mediaType": value.get("media_type", "application/octet-stream"),
+        "data": data,
+    }
+
+
+def _response_part(value: Json) -> Json:
+    kind = value["type"]
+    if kind in {"input_image", "input_file"}:
+        result = {"type": kind, "source": _source(value, kind.removeprefix("input_"))}
+        result.update({key: value[key] for key in ("detail", "filename") if key in value})
+    elif kind == "input_audio":
+        audio = value["input_audio"]
+        result = {
+            "type": kind,
+            "format": audio["format"],
+            "source": {
+                "type": "base64",
+                "data": audio["data"],
+                "mediaType": "audio/" + audio["format"],
+            },
+        }
+    else:
+        result = _keys(value)
+        if kind == "output_text":
+            result.setdefault("annotations", [])
+    if "prompt_cache_breakpoint" in value:
+        if value["prompt_cache_breakpoint"] != {"mode": "explicit"}:
+            raise ValueError("prompt_cache_breakpoint must be {mode: explicit}")
+        result["promptCacheBreakpoint"] = {"type": "prompt_cache_breakpoint"}
+    known = {
+        "input_text": {"type", "text", "prompt_cache_breakpoint"},
+        "input_image": {
+            "type",
+            "image_url",
+            "file_id",
+            "media_type",
+            "detail",
+            "prompt_cache_breakpoint",
+        },
+        "input_file": {
+            "type",
+            "file_url",
+            "file_id",
+            "file_data",
+            "media_type",
+            "filename",
+            "detail",
+        },
+        "input_audio": {"type", "input_audio"},
+        "output_text": {"type", "text", "annotations", "logprobs"},
+        "reasoning_text": {"type", "text"},
+        "refusal": {"type", "refusal"},
+    }.get(kind)
+    if known is not None:
+        result = {
+            key: child
+            for key, child in result.items()
+            if key in {_camel(k) for k in known} or key == "source"
+        }
+        return _extension(result, value, known)
+    raise ValueError(f"unsupported Responses content part {kind}")
+
+
+def _response_item(
+    raw: Json, assistant: str, secrets: InvocationSecretRegistry | None = None
+) -> Json:
+    value = copy.deepcopy(raw)
+    kind = value.get("type", "message" if "role" in value else None)
+    value["type"] = kind
+    item: Json = _keys(value)
+    if kind == "additional_tools":
+        item["tools"] = [_response_tool(tool, secrets) for tool in value["tools"]]
+    elif kind == "tool_search_output" and isinstance(value.get("tools"), list):
+        item["tools"] = [_response_tool(tool, secrets) for tool in value["tools"]]
+    if kind == "opaque":
+        raise ValueError("opaque is canonical-only; use the native Responses item type")
+    if kind == "message":
+        content = value.get("content", [])
+        item["content"] = (
+            content if isinstance(content, str) else [_response_part(part) for part in content]
+        )
+        if value.get("role") == "assistant":
+            item["assistantMessageId"] = assistant
+    elif kind == "reasoning":
+        item.setdefault("content", [])
+        item.setdefault("summary", [])
+        item["assistantMessageId"] = assistant
+        encrypted = value.get("encrypted_content")
+        for state, prefix in _ENVELOPES.items():
+            if isinstance(encrypted, str) and encrypted.startswith(prefix):
+                carried = encrypted[len(prefix) :]
+                if state.startswith("bedrock.") and not carried:
+                    raise ValueError(f"$.encrypted_content: empty {state} envelope")
+                item["providerState"] = [{"type": state, _ENVELOPE_FIELDS[state]: carried}]
+                item.pop("encryptedContent", None)
+                break
+        else:
+            item_id = value.get("id")
+            if isinstance(item_id, str) and (
+                isinstance(encrypted, str) or not re.fullmatch(r"rs_tokedex_[0-9a-f]{32}", item_id)
+            ):
+                item["providerState"] = [
+                    {
+                        "type": "openai.reasoning",
+                        "itemId": value["id"],
+                        **({"encryptedContent": encrypted} if isinstance(encrypted, str) else {}),
+                    }
+                ]
+    elif kind in {"function_call", "custom_tool_call"}:
+        item.update(assistantMessageId=assistant, callIdSource="provider")
+        extra = value.get("extra_content")
+        if extra is not None:
+            signature = extra.get("google", {}).get("thought_signature")
+            if (
+                not isinstance(signature, str)
+                or not signature
+                or extra != {"google": {"thought_signature": signature}}
+            ):
+                refuse("$.input.extra_content", "function replay carrier")
+            item.pop("extraContent", None)
+            item["providerState"] = [
+                {"type": "google.thought_signature", "signature": signature, "encoding": "base64"}
+            ]
+    elif kind in {"function_call_output", "custom_tool_call_output"}:
+        if isinstance(value.get("output"), list):
+            item["output"] = [_response_part(part) for part in value["output"]]
+    known = {
+        "message": {
+            "type",
+            "role",
+            "content",
+            "name",
+            "phase",
+            *({"id"} if value.get("id") is not None else set[str]()),
+        },
+        "reasoning": {"type", "id", "content", "summary", "encrypted_content", "status"},
+        "function_call": {
+            "type",
+            "id",
+            "call_id",
+            "name",
+            "arguments",
+            "namespace",
+            "caller",
+            "status",
+            "extra_content",
+        },
+        "custom_tool_call": {
+            "type",
+            "id",
+            "call_id",
+            "name",
+            "input",
+            "namespace",
+            "caller",
+            "status",
+        },
+        "function_call_output": {
+            "type",
+            "id",
+            "call_id",
+            "output",
+            "is_error",
+            "name",
+            "namespace",
+            "caller",
+            "status",
+        },
+        "custom_tool_call_output": {
+            "type",
+            "id",
+            "call_id",
+            "output",
+            "is_error",
+            "name",
+            "namespace",
+            "caller",
+            "status",
+        },
+        "item_reference": {"type", "id"},
+    }.get(kind)
+    if known is not None:
+        item = {
+            key: child
+            for key, child in item.items()
+            if key in {_camel(k) for k in known}
+            or key in {"assistantMessageId", "callIdSource", "providerState"}
+        }
+        return _extension(item, value, known)
+    if kind in _ASSISTANT_ITEMS or (
+        kind == "tool_search_output" and value.get("execution") == "server"
+    ):
+        item["assistantMessageId"] = assistant
+    if kind not in output_item_types() and kind not in {"additional_tools", "compaction_trigger"}:
+        return {
+            "type": "opaque",
+            "dialect": RESPONSES,
+            "nativeType": kind,
+            "data": copy.deepcopy(value),
+            **({"id": value["id"]} if "id" in value else {}),
+        }
+    return item
+
+
+def _response_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -> Json:
+    kind = raw["type"]
+    if kind == "mcp" and ("authorization" in raw or "headers" in raw):
+        if secrets is None:
+            raise ValueError("Responses sensitive request fields require an invocation scope")
+        raw = copy.deepcopy(raw)
+        if "authorization" in raw:
+            raw["authorization"] = secrets.store(raw["authorization"])
+        if "headers" in raw:
+            if not is_object(raw["headers"]):
+                raise ValueError("MCP headers must be a string map")
+            raw["headers"] = {key: secrets.store(value) for key, value in raw["headers"].items()}
+    if kind in {"namespace", "tool_search", "deferred"}:
+        if "config" in raw and set(raw) - {"type", "config"}:
+            raise ValueError("cannot combine config with top-level configured-tool fields")
+        config = copy.deepcopy(
+            raw.get("config", {key: child for key, child in raw.items() if key != "type"})
+        )
+        nested = config.pop("tools", None)
+        mapped = {_camel(key): copy.deepcopy(child) for key, child in config.items()}
+        if nested is not None:
+            mapped["tools"] = [_response_tool(child, secrets) for child in nested]
+        return {"type": kind, "config": mapped}
+    known = {
+        "function": {
+            "type",
+            "name",
+            "description",
+            "parameters",
+            "strict",
+            "output_schema",
+            "allowed_callers",
+            "defer_loading",
+        },
+        "custom": {"type", "name", "description", "format"},
+    }.get(kind)
+    if known is not None:
+        return _extension(
+            _keys({key: child for key, child in raw.items() if key in known}), raw, known
+        )
+    return _keys(raw)
+
+
+def responses_request(body: Json, secrets: InvocationSecretRegistry | None = None) -> Json:
+    """Decode the native Responses request without the flat Chat bridge."""
+    assert_json_structure_bounds(body)
+    body = dict(body)
+    for field in ("input", "instructions"):
+        value = body.get(field)
+        if is_array(value):
+            # The gateway treats every non-string, non-array message content as
+            # empty, before validating individual content parts. Leave all other
+            # item fields and application-owned JSON for their normal admission.
+            body[field] = [
+                {**item, "content": []}
+                if is_object(item)
+                and item.get("type", "message" if "role" in item else None) == "message"
+                and not isinstance(item.get("content"), str | list)
+                else item
+                for item in value
+            ]
+    body = admit_native_request("ResponseRequest", body)
+    known = _DIRECT | {
+        "model",
+        "input",
+        "instructions",
+        "stream",
+        "stream_options",
+        "tools",
+        "text",
+        "reasoning",
+        "tool_choice",
+        "top_logprobs",
+        "prompt_cache_key",
+        "prompt_cache_retention",
+        "prompt_cache_options",
+        "moderation",
+        "safety_identifier",
+    }
+    result: Json = {"model": body["model"], "input": body.get("input", [])}
+    for key in ("input", "instructions"):
+        if key in body:
+            value = body[key]
+            if not is_array(value):
+                result[key] = value
+            else:
+                result[key] = []
+                assistant: str | None = None
+                for item in value:
+                    is_assistant = (
+                        item.get("role") == "assistant"
+                        or item.get("type") in _ASSISTANT_ITEMS
+                        or (
+                            item.get("type") == "tool_search_output"
+                            and item.get("execution") == "server"
+                        )
+                    )
+                    if is_assistant and assistant is None:
+                        assistant = "msg_" + uuid.uuid4().hex
+                    elif not is_assistant:
+                        assistant = None
+                    result[key].append(_response_item(item, assistant or "", secrets))
+    for key in _DIRECT | {"stream", "text", "reasoning", "tool_choice"}:
+        if key in {"text", "reasoning"} and is_object(body.get(key)):
+            allowed = (
+                {"format", "verbosity"}
+                if key == "text"
+                else {"mode", "budget_tokens", "context", "effort", "summary"}
+            )
+            native = body[key]
+            if key == "reasoning" and native.keys() - allowed:
+                raise ValueError("unsupported Responses reasoning field")
+            if key == "reasoning" and "effort" in native and native["effort"] is None:
+                raise ValueError("reasoning.effort must be a supported effort")
+            result[key] = _extension(
+                _keys({k: v for k, v in native.items() if k in allowed}), native, allowed
+            )
+        elif key in body:
+            result[_camel(key)] = (
+                _keys(body[key])
+                if key in {"text", "reasoning", "tool_choice"}
+                else copy.deepcopy(body[key])
+            )
+    if "stream_options" in body:
+        options = body["stream_options"]
+        if options is not None and set(options) - {"include_obfuscation", "include_usage"}:
+            raise ValueError("unsupported Responses stream_options field")
+        result["streamOptions"] = _keys(options)
+    if "tools" in body:
+        result["tools"] = (
+            None if body["tools"] is None else [_response_tool(t, secrets) for t in body["tools"]]
+        )
+    # A null top_logprobs is OpenAI's unset default: it asks for no logprobs.
+    top_logprobs = body.get("top_logprobs")
+    if top_logprobs is not None or "message.output_text.logprobs" in (body.get("include") or []):
+        result["logprobs"] = {
+            "enabled": True,
+            **({"topLogprobs": top_logprobs} if top_logprobs is not None else {}),
+        }
+    cache: Json = {}
+    for wire, name in (("prompt_cache_key", "key"), ("prompt_cache_retention", "retention")):
+        if wire in body:
+            cache[name] = body[wire]
+    if "prompt_cache_options" in body:
+        options = body["prompt_cache_options"]
+        if not is_object(options):
+            raise ValueError("prompt_cache_options must be an object")
+        cache.update({key: options[key] for key in ("mode", "ttl") if key in options})
+        residual = {key: child for key, child in options.items() if key not in {"mode", "ttl"}}
+        if residual:
+            cache["extensions"] = {RESPONSES: residual}
+    if cache:
+        result["promptCache"] = cache
+    provider = {
+        _camel(key): body[key] for key in ("moderation", "safety_identifier") if key in body
+    }
+    if provider:
+        result["providerOptions"] = {"openai": provider}
+    residual = {key: copy.deepcopy(value) for key, value in body.items() if key not in known}
+    if residual:
+        result["extensions"] = {RESPONSES: residual}
+    return result
+
+
+def _cache(block: Json) -> Json:
+    cache = block.get("cache_control")
+    if "cache_control" not in block:
+        return {}
+    if (
+        not is_object(cache)
+        or cache.get("type") != "ephemeral"
+        or (set(cache) - {"type", "ttl"})
+        or ("ttl" in cache and not isinstance(cache["ttl"], str))
+    ):
+        raise ValueError("invalid Messages cache_control")
+    return {
+        "promptCacheBreakpoint": {
+            "type": "prompt_cache_breakpoint",
+            **({"ttl": cache["ttl"]} if "ttl" in cache else {}),
+        }
+    }
+
+
+def _only(value: Json, allowed: set[str], path: str) -> None:
+    unexpected = set(value) - allowed
+    if unexpected:
+        raise ValueError(
+            f"{path}.{sorted(unexpected)[0]}: parameter is not installed on this gateway"
+        )
+
+
+def _thinking_state(signature: str) -> Json:
+    for kind in ("anthropic.thinking", "minimax.thinking"):
+        prefix = _ENVELOPES[kind]
+        if signature.startswith(prefix):
+            try:
+                decoded: Any = json.loads(signature[len(prefix) :])
+            except ValueError as error:
+                raise ValueError("invalid Messages thinking origin envelope") from error
+            if not isinstance(decoded, str) or not decoded:
+                raise ValueError("invalid Messages thinking origin envelope")
+            return {"type": kind, "signature": decoded}
+    if signature.startswith(("tokedex.anthropic-thinking.", "tokedex.minimax-thinking.")):
+        raise ValueError("invalid Messages thinking origin envelope")
+    return {"type": "anthropic.thinking", "signature": signature}
+
+
+def _thinking_signature(state: Json) -> str:
+    signature = state["signature"]
+    if state["type"] == "minimax.thinking" or signature.startswith(
+        ("tokedex.anthropic-thinking.", "tokedex.minimax-thinking.")
+    ):
+        return _ENVELOPES[state["type"]] + json.dumps(
+            signature, ensure_ascii=False, separators=(",", ":")
+        )
+    return signature
+
+
+def _message_parts(block: Json) -> list[Json]:
+    kind = block["type"]
+    if kind == "text":
+        _only(block, {"type", "text", "cache_control"}, "$.content")
+        return [{"type": "input_text", "text": block["text"], **_cache(block)}]
+    if kind not in {"image", "document"}:
+        raise ValueError(f"unsupported Messages content block {kind}")
+    _only(
+        block,
+        {"type", "source", "cache_control"}
+        | ({"title", "context", "citations"} if kind == "document" else set[str]()),
+        "$.content",
+    )
+    fields: Json = {}
+    if block.get("context") is not None:
+        if not isinstance(block["context"], str):
+            raise ValueError("document.context must be a string")
+        fields["context"] = block["context"]
+    if block.get("citations") is not None:
+        citations = block["citations"]
+        _only(citations, {"enabled"}, "$.content.citations")
+        if "enabled" in citations and not isinstance(citations["enabled"], bool):
+            raise ValueError("document.citations.enabled must be a boolean")
+        fields["citations"] = citations
+    title = block.get("title")
+    if title is not None and not isinstance(title, str):
+        raise ValueError("document.title must be a string")
+    raw_source = block["source"]
+    if kind == "document" and raw_source["type"] == "content":
+        _only(raw_source, {"type", "content"}, "$.content.source")
+        content = raw_source["content"]
+        if not isinstance(content, str) and (not is_array(content) or not content):
+            raise ValueError("document source.content must be text or a non-empty block array")
+        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
+        parts: list[Json] = []
+        for index, child in enumerate(blocks):
+            place = {"block": index, "blocks": len(blocks)}
+            if isinstance(content, str):
+                place["text"] = True
+            if child.get("type") == "text":
+                _only(child, {"type", "text"}, "$.content.source.content")
+                part: Json = {
+                    "type": "input_file",
+                    "source": _text_document_source(child["text"]),
+                    **({"filename": title} if title is not None else {}),
+                }
+            elif child.get("type") == "image":
+                _only(child, {"type", "source"}, "$.content.source.content")
+                part = _message_parts(child)[0]
+            else:
+                raise ValueError("document source.content requires text or image blocks")
+            part["extensions"] = {
+                MESSAGES: {
+                    "contentSource": place,
+                    **(
+                        {**fields, **({"title": title} if title is not None else {})}
+                        if index == 0
+                        else {}
+                    ),
+                }
+            }
+            if index == len(blocks) - 1:
+                part.update(_cache(block))
+            parts.append(part)
+        return parts
+    source = _keys(raw_source)
+    if kind == "document" and source["type"] == "text":
+        _only(raw_source, {"type", "media_type", "data"}, "$.content.source")
+        if raw_source.get("media_type") != "text/plain":
+            raise ValueError("text document source.media_type must be text/plain")
+        source = _text_document_source(raw_source["data"])
+    if source["type"] == "url" and kind == "document":
+        source["mediaType"] = "application/pdf"
+    if source["type"] == "file":
+        source["type"] = "file_id"
+        source["provider"] = "anthropic"
+        if kind == "document":
+            source["mediaType"] = "application/pdf"
+    part = {
+        "type": "input_image" if kind == "image" else "input_file",
+        "source": source,
+        **_cache(block),
+    }
+    if title is not None:
+        part["filename"] = title
+    if fields:
+        part["extensions"] = {MESSAGES: fields}
+    return [part]
+
+
+def _text_document_source(text: Any) -> Json:
+    if not isinstance(text, str):
+        raise ValueError("text document content must be a string")
+    return {
+        "type": "base64",
+        "mediaType": "text/plain",
+        "data": base64.b64encode(text.encode()).decode(),
+    }
+
+
+class _MessagesRequest(CanonicalResponseRequest):
+    """A request-local native snapshot, never a serialized canonical field."""
+
+    _public_body: Json = PrivateAttr(default_factory=dict)
+    _public_canonical: Json = PrivateAttr(default_factory=dict)
+    _betas: list[str] = PrivateAttr(default_factory=list)
+
+    def retain(self, body: Json, headers: Mapping[str, str] | None) -> None:
+        admitted_headers = {key.lower(): value for key, value in (headers or {}).items()}
+        if admitted_headers.get("anthropic-version", "2023-06-01") != "2023-06-01":
+            raise ValueError("unsupported anthropic-version on this gateway")
+        if "anthropic-beta" in admitted_headers:
+            betas = [beta.strip() for beta in admitted_headers["anthropic-beta"].split(",")]
+            if len(betas) > 16 or any(
+                len(beta) > 64 or not re.fullmatch(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+", beta)
+                for beta in betas
+            ):
+                raise ValueError("anthropic-beta must contain bounded header tokens")
+            self._betas = betas
+        self._public_body = copy.deepcopy(body)
+        self._public_canonical = request_dict(self)
+        validate_fallback_request(body, self._betas)
+
+    def admit(self, deployment: Json, capabilities: set[str]) -> None:
+        if request_dict(self) != self._public_canonical:
+            refuse("$", "native Messages request changed during admission")
+        if deployment["operation"]["providerDialectId"] != MESSAGES:
+            if (
+                self._public_body.get("fallbacks") is not None
+                or self._public_body.get("fallback_credit_token") is not None
+            ):
+                refuse("$.fallbacks", "provider-managed fallback requires native Messages")
+            if self._betas:
+                refuse(
+                    "$.headers.anthropic-beta", "cross-dialect target has no beta header carrier"
+                )
+            if self._public_body.keys() & {
+                "top_k",
+                "service_tier",
+                "speed",
+                "cache_control",
+                "container",
+            }:
+                refuse("$", "native Messages control has no cross-dialect carrier")
+            eager = [
+                FidelityIssue(
+                    path=f"$.tools[{index}].eager_input_streaming",
+                    feature="Anthropic eager input streaming on a cross-dialect Group",
+                )
+                for index, tool in enumerate(self._public_body.get("tools", []))
+                if "eager_input_streaming" in tool
+            ]
+            if eager:
+                raise FidelityError(eager, "request")
+        if self.has_message_effort and (
+            deployment["operation"]["providerDialectId"] != MESSAGES
+            or "reasoning.per-message-effort" not in capabilities
+        ):
+            refuse("$.messages.output_config", "per-message effort is not admitted by this target")
+        # A provider-hosted model answers through the reviewed Messages projection, as a
+        # catalogue model does; only a model on a server URL is held to the custom profile.
+        if not deployment.get("_custom") or deployment.get("_providerHosted"):
+            return
+        if self._betas:
+            refuse("$.headers.anthropic-beta", "custom Messages accepts no beta controls")
+        body = self._public_body
+        _only(
+            body,
+            {
+                "model",
+                "system",
+                "messages",
+                "temperature",
+                "top_p",
+                "max_tokens",
+                "stream",
+                "stop_sequences",
+                "tools",
+                "tool_choice",
+                "metadata",
+                "thinking",
+                "output_config",
+            },
+            "$",
+        )
+        if "output_config" in body:
+            _only(body["output_config"], {"effort"}, "$.output_config")
+
+        def content(value: Any) -> None:
+            if value is None or isinstance(value, str):
+                return
+            for block in value:
+                kind = block.get("type")
+                _only(
+                    block,
+                    {
+                        "text": {"type", "text"},
+                        "tool_use": {"type", "id", "name", "input"},
+                        "tool_result": {"type", "tool_use_id", "content", "is_error"},
+                    }.get(kind, set()),
+                    "$.content",
+                )
+                if kind == "tool_result":
+                    content(block.get("content"))
+
+        content(body.get("system"))
+        for message in body["messages"]:
+            content(message["content"])
+        for tool in body.get("tools", []):
+            _only(tool, {"name", "input_schema", "description", "strict"}, "$.tools")
+
+    def betas(self) -> list[str]:
+        betas = list(self._betas)
+        if self.has_message_effort and "mid-conversation-output-config-2026-07-01" not in betas:
+            betas.append("mid-conversation-output-config-2026-07-01")
+        if self._public_body.get("fallbacks") is not None and not any(
+            beta.startswith("server-side-fallback-") for beta in betas
+        ):
+            betas.append("server-side-fallback-2026-07-01")
+        if self._public_body.get("fallback_credit_token") is not None and not any(
+            beta.startswith("fallback-credit-") for beta in betas
+        ):
+            betas.append("fallback-credit-2026-07-01")
+        if len(betas) > 16:
+            refuse("$.headers.anthropic-beta", "required beta headers exceed bounded capacity")
+        return betas
+
+    @property
+    def has_message_effort(self) -> bool:
+        return any("output_config" in message for message in self._public_body.get("messages", []))
+
+    def snapshot(self) -> Json:
+        if request_dict(self) != self._public_canonical:
+            refuse("$", "native Messages request changed during admission")
+        return copy.deepcopy(self._public_body)
+
+    def native_body(
+        self, admitted: Json, deployment: Json, encoded: Json, *, stream: bool
+    ) -> Json | None:
+        if deployment["operation"]["providerDialectId"] != MESSAGES:
+            return None
+        expected = {
+            key: child
+            for key, child in self._public_canonical.items()
+            if key not in {"model", "stream", "fidelity"}
+        }
+        actual = {
+            key: child
+            for key, child in admitted.items()
+            if key not in {"model", "stream", "fidelity"}
+        }
+        if actual != expected or request_dict(self) != self._public_canonical:
+            refuse("$", "native Messages request changed during admission")
+        body = copy.deepcopy(self._public_body)
+        body["model"] = deployment.get("wireModelId", deployment["upstreamModelId"])
+        for message in body.get("messages", []):
+            if message["role"] == "assistant" and isinstance(message["content"], list):
+                for block in message["content"]:
+                    if block.get("type") == "thinking" and block.get("signature"):
+                        block["signature"] = _thinking_state(block["signature"])["signature"]
+        wire = deployment.get("native", {}).get("messagesWire", {})
+        thinking: Json = body.get("thinking") or {}
+        config: Json = body.get("output_config") or {}
+        manual = wire.get("thinkingBlock") == "accepted" and (
+            (thinking.get("type") == "adaptive" and wire.get("adaptiveThinking") == "absent")
+            or (not thinking and "effort" in config and wire.get("outputEffort") == "absent")
+        )
+        if manual:
+            body["thinking"] = encoded["thinking"]
+            if wire.get("outputEffort") == "absent":
+                config.pop("effort", None)
+                if not config:
+                    body.pop("output_config", None)
+        elif wire.get("omittedReasoning") == "adaptive":
+            body.setdefault("thinking", {"type": "adaptive"})
+        if wire.get("midConversationSystem") == "absent":
+            place_system_messages(body)
+        if self._public_body.get("fallback_credit_token") is not None and any(
+            body.get(key) != self._public_body.get(key)
+            for key in ("thinking", "output_config", "system", "messages")
+        ):
+            refuse("$.messages", "native rewrite changes a fallback-credit matched field")
+        if stream:
+            body["stream"] = True
+        return body
+
+
+def admit_native_messages(
+    value: Any, deployment: Json, capabilities: set[str] | None = None
+) -> bool:
+    """Check native-only facts and report whether a request-local snapshot is available."""
+    if isinstance(value, _MessagesRequest):
+        value.admit(deployment, capabilities or set())
+        return True
+    return False
+
+
+def native_messages_betas(value: Any) -> list[str]:
+    """Return only the validated Messages beta header tokens."""
+    return value.betas() if isinstance(value, _MessagesRequest) else []
+
+
+def native_messages_snapshot(value: Any) -> Json | None:
+    """Return validated native state only from an intact request-local snapshot."""
+    if not isinstance(value, _MessagesRequest):
+        return None
+    return value.snapshot()
+
+
+def native_messages_body(
+    value: Any, admitted: Json, deployment: Json, encoded: Json, *, stream: bool
+) -> Json | None:
+    """Reuse checked native syntax only while it expresses the admitted request."""
+    return (
+        value.native_body(admitted, deployment, encoded, stream=stream)
+        if isinstance(value, _MessagesRequest)
+        else None
+    )
+
+
+def messages_request(
+    body: Json,
+    headers: Mapping[str, str] | None = None,
+    secrets: InvocationSecretRegistry | None = None,
+) -> CanonicalResponseRequest:
+    """Decode native Messages history, preserving reasoning and tool block order."""
+    assert_json_structure_bounds(body)
+    for index, message in enumerate(
+        body.get("messages", []) if is_array(body.get("messages")) else []
+    ):
+        if (
+            not is_object(message)
+            or message.get("role") != "assistant"
+            or not is_array(message.get("content"))
+        ):
+            continue
+        for block_index, block in enumerate(message["content"]):
+            if not is_object(block) or block.get("type") != "tool_use":
+                continue
+            path = f"$.messages[{index}].content[{block_index}]"
+            if "caller" in block:
+                caller = block["caller"]
+                if is_object(caller):
+                    _only(caller, {"type"}, path + ".caller")
+                if not is_object(caller) or caller.get("type") != "direct":
+                    raise ValueError(path + ".caller: expected direct caller metadata")
+            if block.get("toolset_name") is not None:
+                raise ValueError(path + ".toolset_name: only null toolset metadata is admitted")
+    body = admit_native_request("MessageRequest", body)
+    allowed = {
+        "model",
+        "messages",
+        "system",
+        "temperature",
+        "top_p",
+        "top_k",
+        "service_tier",
+        "speed",
+        "cache_control",
+        "container",
+        "max_tokens",
+        "stream",
+        "stop_sequences",
+        "tools",
+        "tool_choice",
+        "thinking",
+        "output_config",
+        "metadata",
+        "context_management",
+        "fallbacks",
+        "fallback_credit_token",
+        "mcp_servers",
+    }
+    if set(body) - allowed:
+        raise ValueError("Anthropic provider parameters are not installed on this gateway")
+    if body.get("top_k") is not None and (
+        not isinstance(body["top_k"], (int, float))
+        or isinstance(body["top_k"], bool)
+        or not math.isfinite(body["top_k"])
+    ):
+        raise ValueError("top_k must be a finite number")
+    if not isinstance(body.get("messages"), list) or not body["messages"]:
+        raise ValueError("messages must be a non-empty array")
+    items: list[Json] = []
+
+    def add_system(system: Any) -> None:
+        if isinstance(system, str):
+            if system:
+                items.append({"type": "message", "role": "system", "content": system})
+        elif is_array(system):
+            for block in system:
+                _only(block, {"type", "text", "cache_control"}, "$.system")
+                if block.get("type") != "text" or not isinstance(block.get("text"), str):
+                    raise ValueError("$.system: expected a text block")
+                items.append(
+                    {
+                        "type": "message",
+                        "role": "system",
+                        "content": block["text"]
+                        if block.get("cache_control") is None
+                        else _message_parts(block),
+                    }
+                )
+
+    add_system(body.get("system"))
+    for message in body["messages"]:
+        message: Json
+        _only(message, {"role", "content", "output_config"}, "$.messages")
+        role, content = message["role"], message["content"]
+        if role not in {"user", "assistant", "system"}:
+            raise ValueError("unsupported Messages role")
+        if "output_config" in message:
+            config = message["output_config"]
+            _only(config, {"effort"}, "$.messages.output_config")
+            if role != "system" or config.get("effort") not in {
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+            }:
+                raise ValueError("per-message output_config requires a system message and effort")
+        if role == "system":
+            add_system(content)
+            continue
+        if isinstance(content, str) and role != "assistant":
+            items.append({"type": "message", "role": role, "content": content})
+            continue
+        assistant = "msg_" + uuid.uuid4().hex
+        if isinstance(content, str):
+            items.append(
+                {
+                    "type": "message",
+                    "role": "assistant",
+                    "assistantMessageId": assistant,
+                    "content": [{"type": "output_text", "text": content, "annotations": []}],
+                }
+            )
+            continue
+        parts: list[Json] = []
+
+        def flush() -> None:
+            if parts:
+                items.append({"type": "message", "role": role, "content": list(parts)})
+                parts.clear()
+
+        for block in content:
+            block: Json
+            kind = block["type"]
+            if role != "assistant":
+                if kind == "tool_result":
+                    _only(
+                        block,
+                        {"type", "tool_use_id", "content", "is_error", "cache_control"},
+                        "$.messages.content",
+                    )
+                    _cache(block)
+                    flush()
+                    output = block.get("content", "")
+                    if is_array(output):
+                        output = (
+                            [part for child in output for part in _message_parts(child)]
+                            if any(part["type"] in {"image", "document"} for part in output)
+                            else "".join(part["text"] for part in output)
+                        )
+                    items.append(
+                        {
+                            "type": "function_call_output",
+                            "callId": block["tool_use_id"],
+                            "output": output,
+                            **({"isError": block["is_error"]} if "is_error" in block else {}),
+                        }
+                    )
+                else:
+                    parts.extend(_message_parts(block))
+                continue
+            identity: Json = {
+                "assistantMessageId": assistant,
+                "idSource": "router",
+                "id": "item_" + uuid.uuid4().hex,
+            }
+            _only(
+                block,
+                {
+                    "text": {"type", "text", "citations", "cache_control"},
+                    "thinking": {"type", "thinking", "signature"},
+                    "redacted_thinking": {"type", "data"},
+                    "tool_use": {
+                        "type",
+                        "id",
+                        "name",
+                        "input",
+                        "signature",
+                        "cache_control",
+                        "caller",
+                        "toolset_name",
+                    },
+                    "fallback": {"type", "from", "to", "trigger"},
+                }.get(kind, set()),
+                "$.messages.content",
+            )
+            _cache(block)
+            if kind == "text":
+                item = {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [
+                        {
+                            "type": "output_text",
+                            "text": block["text"],
+                            "annotations": [
+                                {
+                                    "type": "provider_citation",
+                                    "dialect": MESSAGES,
+                                    "citation": citation,
+                                }
+                                for citation in block.get("citations") or list[Any]()
+                            ],
+                        }
+                    ],
+                }
+            elif kind == "thinking":
+                item = {
+                    "type": "reasoning",
+                    "content": [{"type": "reasoning_text", "text": block["thinking"]}],
+                    "summary": [],
+                }
+                if block.get("signature"):
+                    item["providerState"] = [_thinking_state(block["signature"])]
+            elif kind == "redacted_thinking":
+                item = {
+                    "type": "reasoning",
+                    "content": [],
+                    "summary": [],
+                    "providerState": [
+                        {"type": "anthropic.redacted_thinking", "data": block["data"]}
+                    ],
+                }
+            elif kind == "tool_use":
+                item = {
+                    "type": "function_call",
+                    "callId": block["id"],
+                    "callIdSource": "provider",
+                    "name": block["name"],
+                    "arguments": json.dumps(
+                        block.get("input", {}), separators=(",", ":"), ensure_ascii=False
+                    ),
+                }
+                if block.get("signature"):
+                    item["providerState"] = [
+                        {
+                            "type": "google.thought_signature",
+                            "encoding": "base64",
+                            "signature": block["signature"],
+                        }
+                    ]
+            elif kind == "fallback":
+                for key in ("from", "to"):
+                    _only(block[key], {"model"}, "$.messages.content.fallback." + key)
+                    if not isinstance(block[key].get("model"), str) or not block[key]["model"]:
+                        raise ValueError("fallback history requires a model identity")
+                item = {
+                    "type": "opaque",
+                    "dialect": MESSAGES,
+                    "nativeType": "fallback",
+                    "data": copy.deepcopy(block),
+                }
+            else:
+                raise ValueError(f"unsupported assistant content block {kind}")
+            items.append({**item, **identity})
+        flush()
+    result: Json = {"model": body["model"], "input": items}
+    for wire, canonical in (
+        ("temperature", "temperature"),
+        ("top_p", "topP"),
+        ("max_tokens", "maxOutputTokens"),
+        ("stream", "stream"),
+        ("stop_sequences", "stop"),
+        ("metadata", "metadata"),
+    ):
+        if wire in body:
+            result[canonical] = body[wire]
+    if "tools" in body:
+        for tool in body["tools"]:
+            _only(
+                tool,
+                {
+                    "name",
+                    "input_schema",
+                    "description",
+                    "strict",
+                    "cache_control",
+                    "eager_input_streaming",
+                },
+                "$.tools",
+            )
+            if "eager_input_streaming" in tool and not isinstance(
+                tool["eager_input_streaming"], bool
+            ):
+                raise ValueError("eager_input_streaming must be a boolean")
+            if tool.get("input_schema", {}).get("type") != "object":
+                raise ValueError("Messages input_schema.type must be object")
+        result["tools"] = [
+            {
+                "type": "function",
+                "name": tool["name"],
+                "parameters": tool["input_schema"],
+                **{key: tool[key] for key in ("description", "strict") if key in tool},
+                **_cache(tool),
+            }
+            for tool in body["tools"]
+        ]
+    choice = body.get("tool_choice")
+    if choice is not None:
+        _only(
+            choice,
+            {"type", "disable_parallel_tool_use"}
+            | ({"name"} if choice.get("type") == "tool" else set[str]()),
+            "$.tool_choice",
+        )
+        kind = choice["type"]
+        if kind not in {"tool", "auto", "none", "any"}:
+            raise ValueError("invalid Messages tool_choice.type")
+        if "disable_parallel_tool_use" in choice and not isinstance(
+            choice["disable_parallel_tool_use"], bool
+        ):
+            raise ValueError("disable_parallel_tool_use must be a boolean")
+        result["toolChoice"] = (
+            {"type": "function", "name": choice["name"]}
+            if kind == "tool"
+            else ("required" if kind == "any" else kind)
+        )
+        if "disable_parallel_tool_use" in choice:
+            result["parallelToolCalls"] = not choice["disable_parallel_tool_use"]
+    output = body.get("output_config", {})
+    _only(output, {"effort", "format"}, "$.output_config")
+    effort = output.get("effort")
+    if effort is not None and effort not in {"low", "medium", "high", "xhigh", "max"}:
+        raise ValueError("unsupported Messages output_config.effort")
+    thinking = body.get("thinking")
+    reasoning: Json = {"effort": effort} if effort is not None else {}
+    if thinking is not None:
+        _only(thinking, {"type", "budget_tokens", "display"}, "$.thinking")
+        kind = thinking["type"]
+        if kind != "enabled" and "budget_tokens" in thinking:
+            raise ValueError("thinking.budget_tokens must be omitted unless enabled")
+        if kind == "disabled":
+            reasoning = {"effort": "none"}
+            if effort is not None:
+                result["providerOptions"] = {"anthropic": {"outputConfig": {"effort": effort}}}
+        elif kind == "enabled":
+            if effort is not None:
+                raise ValueError("output_config.effort cannot combine with manual thinking budget")
+            reasoning = {"mode": "manual", "budgetTokens": thinking["budget_tokens"]}
+        elif kind == "adaptive":
+            reasoning["mode"] = "adaptive"
+        else:
+            raise ValueError("invalid thinking.type")
+        if "display" in thinking:
+            reasoning["display"] = thinking["display"]
+    if reasoning:
+        result["reasoning"] = reasoning
+    if "format" in output:
+        _only(output["format"], {"type", "schema"}, "$.output_config.format")
+        if (
+            output["format"].get("type") != "json_schema"
+            or output["format"].get("schema", {}).get("type") != "object"
+        ):
+            raise ValueError("Messages output_config.format requires an object JSON schema")
+        result["text"] = {"format": {**output["format"], "name": "response"}}
+    if "context_management" in body:
+        result["contextManagement"] = (
+            None if body["context_management"] is None else body["context_management"]["edits"]
+        )
+    if "mcp_servers" in body:
+        if secrets is None:
+            raise ValueError("Messages MCP servers require an invocation scope")
+        body = copy.deepcopy(body)
+        servers = body["mcp_servers"]
+        if not is_array(servers):
+            raise ValueError("mcp_servers must be an array")
+        canonical_servers: list[Json] = []
+        for server in servers:
+            _only(
+                server,
+                {"type", "name", "url", "authorization_token", "tool_configuration"},
+                "$.mcp_servers",
+            )
+            if server.get("tool_configuration") is None:
+                server.pop("tool_configuration", None)
+            if "authorization_token" in server:
+                server["authorization_token"] = secrets.store(server["authorization_token"])
+            canonical_servers.append(_keys(server))
+        result.setdefault("providerOptions", {}).setdefault("anthropic", {})["mcpServers"] = (
+            canonical_servers
+        )
+    request = _MessagesRequest.model_validate(result)
+    request.retain(body, headers)
+    return request
+
+
+def chat_completions_request(body: Json) -> Json:
+    """Decode Chat Completions using the gateway's existing Chat grammar."""
+    assert_json_structure_bounds(body)
+    body = admit_native_request("ChatCompletionRequest", body)
+    stream_options = body.get("stream_options")
+    if stream_options is not None:
+        if not is_object(stream_options) or set(stream_options) - {"include_usage"}:
+            raise ValueError("unsupported Chat stream_options field")
+        if "include_usage" in stream_options and not isinstance(
+            stream_options["include_usage"], bool
+        ):
+            raise ValueError("stream_options.include_usage must be a boolean")
+    normalized = copy.deepcopy(
+        {key: value for key, value in body.items() if key != "stream_options"}
+    )
+    custom_calls: dict[str, Json] = {}
+    seen_calls: set[str] = set()
+    for message in normalized.get("messages", []):
+        content = message.get("content")
+        if is_array(content) and any(
+            is_object(part) and part.get("type") == "video_url" for part in content
+        ):
+            raise ValueError("unsupported user content part type video_url")
+        for call in message.get("tool_calls", []):
+            call_id = call.get("id")
+            if call_id in seen_calls:
+                raise ValueError("ambiguous assistant tool call identity")
+            seen_calls.add(call_id)
+            if call.get("type") == "custom":
+                custom = call["custom"]
+                _only(custom, {"name", "input"}, "$.messages.tool_calls.custom")
+                if not isinstance(custom.get("input"), str):
+                    raise ValueError("custom tool input must be a string")
+                custom_calls[call_id] = copy.deepcopy(custom)
+                call.clear()
+                call.update(
+                    id=call_id,
+                    type="function",
+                    function={
+                        "name": custom["name"],
+                        "arguments": custom["input"],
+                    },
+                )
+    custom_tools: dict[str, Json] = {}
+    for tool in normalized.get("tools") or list[Any]():
+        if tool.get("type") == "custom":
+            custom = tool["custom"]
+            _only(custom, {"name", "description", "format"}, "$.tools.custom")
+            custom_tools[custom["name"]] = {"type": "custom", **copy.deepcopy(custom)}
+            tool.clear()
+            tool.update(
+                type="function", function={"name": custom["name"], "parameters": {"type": "object"}}
+            )
+    choice = normalized.get("tool_choice")
+    if is_object(choice) and choice.get("type") == "custom":
+        normalized["tool_choice"] = {
+            "type": "function",
+            "function": {"name": choice["custom"]["name"]},
+        }
+    decoded = decode_chat(normalized)
+    if decoded.provider_params:
+        raise ValueError("OpenAI Chat provider parameters are not installed on this gateway")
+    result = chat_request(decoded.request)
+    ingress: Json = {}
+    admitted = {"role", "content", "refusal", "tool_calls"}
+    for message in body["messages"]:
+        if message["role"] != "assistant":
+            continue
+        extra = set(message) - admitted
+        if not extra:
+            continue
+        if not extra <= {"reasoning_content", "reasoning_text", "reasoning_wire_field"} or any(
+            not isinstance(message[field], str) for field in extra
+        ):
+            ingress = {"unrepresentableAssistantFields": True}
+            break
+        ingress["unsignedReasoningEcho"] = True
+        ingress["replayable"] = ingress.get("replayable", True) and extra == {"reasoning_content"}
+    if ingress:
+        result.setdefault("extensions", {})["tokedex.chat-public"] = ingress
+        for item in result["input"]:
+            if item["type"] == "reasoning":
+                item.setdefault("extensions", {})["tokedex.chat-public"] = {
+                    "reasoningContentEcho": True
+                }
+    available: set[str] = set()
+    for item in result.get("input", []):
+        custom = custom_calls.get(item.get("callId"))
+        if custom is not None and item["type"] == "function_call":
+            item.pop("arguments", None)
+            item.update(type="custom_tool_call", **custom)
+            available.add(item["callId"])
+        elif custom is not None and item["type"] == "function_call_output":
+            if item["callId"] not in available:
+                raise ValueError("custom tool result precedes its assistant call")
+            item["type"] = "custom_tool_call_output"
+    for original, tool in zip(normalized.get("tools") or [], result.get("tools") or []):
+        if original.get("type") == "function":
+            if "parameters" not in original["function"]:
+                tool.pop("parameters", None)
+            elif original["function"]["parameters"] is None:
+                tool["parameters"] = None
+    if custom_tools:
+        result["tools"] = [
+            custom_tools.get(tool.get("name"), tool) for tool in result.get("tools", [])
+        ]
+    if is_object(choice) and choice.get("type") == "custom":
+        result["toolChoice"] = {"type": "custom", "name": choice["custom"]["name"]}
+    if stream_options is not None:
+        result["streamOptions"] = _keys(stream_options)
+    return result
+
+
+def responses_public_item(item: Json) -> Json:
+    """Project an item onto the public Responses wire, retaining its replay carriers."""
+    if item["type"] == "opaque":
+        if item["dialect"] != RESPONSES:
+            refuse("$.output", "foreign opaque output on Responses")
+        return {**item["data"], "type": item["nativeType"], "id": item["id"]}
+    wire: Json = _keys(item, wire=True)
+    states = item.get("providerState", [])
+    if item["type"] == "reasoning" and states:
+        state = states[0]
+        kind = state["type"]
+        if kind == "openai.reasoning":
+            if "encryptedContent" in state:
+                wire["encrypted_content"] = state["encryptedContent"]
+        elif kind in _ENVELOPES:
+            wire["encrypted_content"] = _ENVELOPES[kind] + state[_ENVELOPE_FIELDS[kind]]
+            if kind in {"anthropic.thinking", "minimax.thinking"} and not wire.get("summary"):
+                wire["summary"] = [
+                    {"type": "summary_text", "text": part["text"]} for part in item["content"]
+                ]
+        else:
+            refuse("$.output.providerState", "unsupported Responses replay carrier")
+    elif item["type"] == "function_call" and states:
+        if states[0]["type"] != "google.thought_signature":
+            refuse("$.output.providerState", "unsupported function replay carrier")
+        wire["extra_content"] = {"google": {"thought_signature": states[0]["signature"]}}
+    return wire
+
+
+def responses_history_text(part: Json) -> Json:
+    """Encode assistant text replayed on Responses, omitting Anthropic-specific citations."""
+    annotations = [
+        annotation
+        for annotation in part.get("annotations", [])
+        if not (annotation["type"] == "provider_citation" and annotation["dialect"] == MESSAGES)
+    ]
+    # The request encoder merges native extensions after encoding the admitted fields.
+    fields = {key: part[key] for key in ("type", "text", "logprobs") if key in part}
+    return _keys({**fields, "annotations": annotations}, wire=True)
+
+
+def _responses_annotation_to_wire(annotation: Json) -> Json:
+    if annotation["type"] != "provider_citation":
+        return _keys(annotation, wire=True)
+    if annotation["dialect"] != RESPONSES:
+        refuse_output("$.annotation", "foreign citation has no Responses carrier")
+    return copy.deepcopy(annotation["citation"])
+
+
+def responses_response(response: CanonicalResponse, model: str) -> Json:
+    """Project a canonical response into the public Responses result."""
+    raw: Json = response.model_dump(by_alias=True, exclude_unset=True)
+    excluded = {
+        "output",
+        "termination",
+        "fidelity",
+        "invocation",
+        "extensions",
+        "continuation",
+        "provider",
+        "providerResponseId",
+        "providerOptions",
+    }
+    wire = _keys({key: value for key, value in raw.items() if key not in excluded}, wire=True)
+    wire.update(
+        object="response",
+        model=model,
+        output=[responses_public_item(item) for item in raw["output"]],
+    )
+    if raw.get("usage") is not None:
+        usage = raw["usage"]
+        input_details: Json = usage.get("inputTokensDetails") or {}
+        output_details: Json = usage.get("outputTokensDetails") or {}
+        for details, allowed in (
+            (input_details, {"cachedTokens", "cacheWriteTokens"}),
+            (output_details, {"reasoningTokens", "answerTokens"}),
+        ):
+            if any(key not in allowed and child != 0 for key, child in details.items()):
+                refuse("$.usage", "usage detail without a Responses wire carrier")
+        reasoning = output_details.get("reasoningTokens", 0)
+        if output_details.get("answerTokens", usage["outputTokens"] - reasoning) != (
+            usage["outputTokens"] - reasoning
+        ):
+            refuse("$.usage", "incoherent Responses answer token details")
+        wire["usage"] = {
+            "input_tokens": usage["inputTokens"],
+            "output_tokens": usage["outputTokens"],
+            "total_tokens": usage["totalTokens"],
+            "input_tokens_details": {
+                "cached_tokens": input_details.get("cachedTokens", 0),
+                "cache_write_tokens": input_details.get("cacheWriteTokens", 0),
+            },
+            "output_tokens_details": {"reasoning_tokens": reasoning},
+        }
+    if response.status == "incomplete":
+        termination = raw.get("termination", {})
+        wire["incomplete_details"] = {
+            "reason": termination.get("nativeReason")
+            or (
+                "max_output_tokens"
+                if termination.get("reason") == "length"
+                else termination.get("reason", "unknown")
+            )
+        }
+    decision = getattr(response, "_fidelity", None)
+    fidelity = (
+        decision.model_dump(by_alias=True, exclude_unset=True)
+        if isinstance(decision, FidelityDecision)
+        else raw.get("fidelity")
+    )
+    if fidelity and fidelity.get("policy") == "best_effort":
+        wire["x-tokedex-fidelity-v1"] = fidelity
+    return wire
+
+
+def _message_blocks(output: list[Json]) -> list[Json]:
+    blocks: list[Json] = []
+    for item in output:
+        kind = item["type"]
+        state = next(iter(item.get("providerState", [])), None)
+        if kind == "message":
+            for part in item["content"]:
+                if part["type"] != "output_text" or part.get("logprobs"):
+                    refuse("$.output.content", "non-native Messages assistant content")
+                citations: list[Json] = []
+                for annotation in part.get("annotations", []):
+                    if (
+                        annotation.get("type") != "provider_citation"
+                        or annotation.get("dialect") != MESSAGES
+                    ):
+                        refuse("$.output.content.annotations", "non-native Messages citation")
+                    citations.append(annotation["citation"])
+                blocks.append(
+                    {
+                        "type": "text",
+                        "text": part["text"],
+                        **({"citations": citations} if citations else {}),
+                    }
+                )
+        elif kind == "reasoning":
+            if state and state["type"] == "anthropic.redacted_thinking":
+                blocks.append({"type": "redacted_thinking", "data": state["data"]})
+            else:
+                if state and state["type"] not in {"anthropic.thinking", "minimax.thinking"}:
+                    refuse("$.output.providerState", "non-Messages reasoning replay state")
+                text = "".join(part["text"] for part in item["content"] or item["summary"])
+                if text or state:
+                    blocks.append(
+                        {
+                            "type": "thinking",
+                            "thinking": text,
+                            **({"signature": _thinking_signature(state)} if state else {}),
+                        }
+                    )
+        elif kind == "function_call":
+            if "namespace" in item or "caller" in item:
+                refuse("$.output", "Messages has no function-call metadata carrier")
+            if state and state["type"] != "google.thought_signature":
+                refuse("$.output.providerState", "non-Google function replay state")
+            arguments = json.loads(item["arguments"] or "{}")
+            if not isinstance(arguments, dict):
+                refuse("$.output.arguments", "Messages tool input must be an object")
+            blocks.append(
+                {
+                    "type": "tool_use",
+                    "id": item["callId"],
+                    "name": item["name"],
+                    "input": arguments,
+                    **({"signature": state["signature"]} if state else {}),
+                }
+            )
+        else:
+            refuse("$.output", f"unsupported Messages output item {kind}")
+    return blocks
+
+
+def messages_response(response: CanonicalResponse, model: str, identity: str | None = None) -> Json:
+    """Project canonical output as ordered Messages blocks and native usage."""
+    native = getattr(response, "_native_messages_wire", None)
+    if native is not None:
+        return copy.deepcopy(native)
+    raw: Json = response.model_dump(by_alias=True, exclude_unset=True)
+    usage: Json = raw.get("usage") or {"inputTokens": 0, "outputTokens": 0}
+    details: Json = usage.get("inputTokensDetails") or {}
+    cached, written = details.get("cachedTokens"), details.get("cacheWriteTokens")
+    inp = usage["inputTokens"] - (cached or 0) - (written or 0)
+    if inp < 0:
+        refuse("$.usage", "invalid Anthropic cache usage")
+    output_details: Json = usage.get("outputTokensDetails") or {}
+    wire_usage: Json = {"input_tokens": inp, "output_tokens": usage["outputTokens"]}
+    if cached is not None:
+        wire_usage["cache_read_input_tokens"] = cached
+    if written is not None:
+        wire_usage["cache_creation_input_tokens"] = written
+    if output_details.get("reasoningTokens") is not None:
+        wire_usage["output_tokens_details"] = {"thinking_tokens": output_details["reasoningTokens"]}
+    termination: Json = raw.get("termination") or {}
+    native = termination.get("nativeReason")
+    reason = termination.get("reason")
+    mapped = {
+        "stop": "end_turn",
+        "length": "max_tokens",
+        "tool_calls": "tool_use",
+        "content_filter": "refusal",
+    }.get(reason or "")
+    stop = (
+        native
+        if native
+        in {
+            "end_turn",
+            "max_tokens",
+            "stop_sequence",
+            "tool_use",
+            "pause_turn",
+            "refusal",
+            "model_context_window_exceeded",
+        }
+        else mapped
+    )
+    sequence = termination.get(
+        "stopSequence", raw.get("extensions", {}).get(MESSAGES, {}).get("stopSequence")
+    )
+    if sequence is not None:
+        stop = "stop_sequence"
+    return {
+        "id": identity or "msg_" + uuid.uuid4().hex,
+        "type": "message",
+        "role": "assistant",
+        "model": model,
+        "content": _message_blocks(raw["output"]),
+        "stop_reason": stop,
+        "stop_sequence": sequence,
+        **(
+            {"stop_details": termination["details"]}
+            if native == "refusal" and "details" in termination
+            else {}
+        ),
+        "usage": wire_usage,
+    }
+
+
+def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
+    """Encode the gateway's Chat Completions result shape."""
+    raw: Json = response.model_dump(by_alias=True, exclude_unset=True)
+    previous_lane = 0
+    for index, item in enumerate(raw["output"]):
+        kind = item["type"]
+        path = f"$.responses[0].output[{index}]"
+        if kind == "reasoning":
+            if previous_lane:
+                refuse_output(path, "interleaved reasoning")
+            if any(
+                state["type"] not in {"anthropic.thinking", "minimax.thinking"}
+                for state in item.get("providerState", [])
+            ):
+                refuse_output(path + ".providerState", "reasoning replay state")
+        elif kind == "message":
+            if previous_lane == 2:
+                refuse_output(path, "message after tool call")
+            previous_lane = 1
+        elif kind in {"function_call", "custom_tool_call"}:
+            previous_lane = 2
+    ordinary = response.model_copy(
+        update={"output": [item for item in response.output if item["type"] != "custom_tool_call"]}
+    )
+    wire = encode_chat(
+        to_chat(ordinary, model), EncodeMeta(id=response.id, model=model, created=int(time.time()))
+    )
+    functions = iter(wire["choices"][0]["message"].get("tool_calls", []))
+    calls: list[Json] = []
+    for item in raw["output"]:
+        if item["type"] == "function_call":
+            calls.append(next(functions))
+        elif item["type"] == "custom_tool_call":
+            calls.append(
+                {
+                    "id": item["callId"],
+                    "type": "custom",
+                    "custom": {"name": item["name"], "input": item["input"]},
+                }
+            )
+    if calls:
+        choice = wire["choices"][0]
+        choice["message"]["tool_calls"] = calls
+        if choice["message"]["content"] == "":
+            choice["message"]["content"] = None
+        if choice["finish_reason"] == "stop" and raw.get("termination", {}).get("reason") not in {
+            "error",
+            "cancelled",
+        }:
+            choice["finish_reason"] = "tool_calls"
+    return wire
+
+
+def responses_event(event: CanonicalStreamEvent, model: str) -> list[Json]:
+    """Encode a native Responses JSON event (without SSE transport framing)."""
+    raw: Json = event.model_dump(by_alias=True, exclude_unset=True)
+    kind = raw["type"]
+    decision = getattr(event, "_fidelity", None)
+    fidelity = (
+        decision.model_dump(by_alias=True, exclude_unset=True)
+        if isinstance(decision, FidelityDecision)
+        else raw.get("fidelity")
+    )
+    metadata = (
+        {"x-tokedex-fidelity-v1": fidelity}
+        if kind == "response.created" and fidelity and fidelity.get("policy") == "best_effort"
+        else {}
+    )
+    base = {"type": kind, "sequence_number": raw["sequenceNumber"], **metadata}
+    if "response" in raw:
+        return [
+            {
+                **base,
+                "response": responses_response(
+                    CanonicalResponse.model_validate(raw["response"]), model
+                ),
+            }
+        ]
+    if kind == "response.provider_replay_state.added":
+        if raw["state"]["type"] not in _ENVELOPES:
+            refuse("$.event.state", "detached replay state has no Responses carrier")
+        return []
+    if kind == "response.hosted_tool.progress":
+        return [
+            {
+                **raw.get("payload", {}),
+                **base,
+                "type": raw["nativeEventType"],
+                "item_id": raw["itemId"],
+                "output_index": raw["outputIndex"],
+            }
+        ]
+    wire = _keys(
+        {
+            key: child
+            for key, child in raw.items()
+            if key not in {"responseId", "fidelity", "invocation", "continuation", "usage"}
+        },
+        wire=True,
+    )
+    wire.update(metadata)
+    if kind == "response.output_text.annotation.added":
+        wire["annotation"] = _responses_annotation_to_wire(raw["annotation"])
+    if "item" in raw:
+        wire["item"] = responses_public_item(raw["item"])
+    if kind.startswith("response.output_text.") and kind.endswith((".delta", ".done")):
+        wire.setdefault("logprobs", [])
+    if "summary_text" in kind:
+        wire["summary_index"] = wire.pop("content_index", raw.get("summaryIndex", 0))
+    if "value" in raw:
+        wire.pop("value", None)
+        wire["arguments" if "arguments" in kind else "input" if "input" in kind else "code"] = raw[
+            "value"
+        ]
+    if kind.startswith("response.audio."):
+        wire["response_id"] = raw["responseId"]
+    if kind == "error":
+        wire = {**base, **wire["error"]}
+    return [wire]
+
+
+def _response_projection_report(event: CanonicalStreamEvent) -> Json:
+    decision = getattr(event, "_response_projection_report", None)
+    if isinstance(decision, FidelityDecision):
+        return {"x-tokedex-fidelity-v1": decision.model_dump(by_alias=True, exclude_unset=True)}
+    return {}
+
+
+class MessagesProjector:
+    """One request's canonical-to-Messages streaming block state."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+        self.identity = "msg_" + uuid.uuid4().hex
+        self.blocks: dict[tuple[str, int], int] = {}
+        self.active: set[int] = set()
+        self.thinking: set[int] = set()
+        # Thinking blocks that have carried text or a signature.
+        self.carried: set[int] = set()
+
+    def __call__(self, event: CanonicalStreamEvent) -> list[Json]:
+        raw: Json = event.model_dump(by_alias=True, exclude_unset=True)
+        kind = raw["type"]
+        if kind == "response.created":
+            message = messages_response(
+                CanonicalResponse.model_validate(raw["response"]), self.model, self.identity
+            )
+            # message_start reports no output yet; message_delta carries the final count.
+            usage = {
+                key: value
+                for key, value in message["usage"].items()
+                if key != "output_tokens_details"
+            }
+            message.update(
+                content=[],
+                stop_reason=None,
+                stop_sequence=None,
+                usage={**usage, "output_tokens": 0},
+            )
+            return [{"type": "message_start", "message": message}]
+        if kind in {"response.completed", "response.incomplete", "response.failed"}:
+            termination: Json = raw["response"].get("termination") or {}
+            if kind == "response.failed" or termination.get("reason") in {
+                "error",
+                "cancelled",
+                "unknown",
+            }:
+                refuse("$.stream", "unsuccessful terminal has no Messages success carrier")
+            response = messages_response(
+                CanonicalResponse.model_validate(raw["response"]), self.model, self.identity
+            )
+            output: list[Json] = [
+                {"type": "content_block_stop", "index": index} for index in sorted(self.active)
+            ]
+            self.active.clear()
+            output.extend(
+                [
+                    {
+                        "type": "message_delta",
+                        "delta": {
+                            "stop_reason": response["stop_reason"],
+                            "stop_sequence": response["stop_sequence"],
+                            **(
+                                {"stop_details": response["stop_details"]}
+                                if "stop_details" in response
+                                else {}
+                            ),
+                        },
+                        "usage": response["usage"],
+                        **_response_projection_report(event),
+                    },
+                    {"type": "message_stop"},
+                ]
+            )
+            return output
+        item_id = raw.get("itemId", raw.get("item", {}).get("id", ""))
+        content_index = raw.get("contentIndex", 0)
+        key = (item_id, content_index)
+        if kind == "response.output_item.added" and raw["item"]["type"] == "function_call":
+            item = raw["item"]
+            return self._start(
+                key, {"type": "tool_use", "id": item["callId"], "name": item["name"], "input": {}}
+            )
+        if kind == "response.content_part.added":
+            part = raw["part"]
+            if part["type"] == "output_text":
+                return self._start(key, {"type": "text", "text": "", "citations": []})
+            if part["type"] == "reasoning_text":
+                return self._start(key, {"type": "thinking", "thinking": "", "signature": ""})
+        delta_kind = {
+            "response.output_text.delta": ("text_delta", "text"),
+            "response.reasoning_text.delta": ("thinking_delta", "thinking"),
+            "response.reasoning_summary_text.delta": ("thinking_delta", "thinking"),
+            "response.function_call_arguments.delta": ("input_json_delta", "partial_json"),
+        }.get(kind)
+        if delta_kind:
+            thinking = delta_kind[0] == "thinking_delta"
+            # An empty thinking delta carries nothing until its block has shown thinking.
+            if thinking and raw["delta"] == "" and self.blocks.get(key) not in self.carried:
+                return []
+            output = []
+            if key not in self.blocks:
+                output = self._start(
+                    key,
+                    {"type": "thinking", "thinking": "", "signature": ""}
+                    if thinking
+                    else {"type": "text", "text": ""},
+                )
+            if thinking:
+                self.carried.add(self.blocks[key])
+            return [
+                *output,
+                {
+                    "type": "content_block_delta",
+                    "index": self.blocks[key],
+                    "delta": {"type": delta_kind[0], delta_kind[1]: raw["delta"]},
+                },
+            ]
+        if kind == "response.output_text.annotation.added":
+            annotation = raw["annotation"]
+            if annotation["type"] != "provider_citation" or annotation["dialect"] != MESSAGES:
+                refuse("$.event.annotation", "Messages has no non-native citation carrier")
+            if key not in self.blocks:
+                refuse("$.event.annotation", "citation has no open text block")
+            return [
+                {
+                    "type": "content_block_delta",
+                    "index": self.blocks[key],
+                    "delta": {"type": "citations_delta", "citation": annotation["citation"]},
+                }
+            ]
+        if kind == "response.provider_replay_state.added":
+            state = raw["state"]
+            if state["type"] in {"anthropic.thinking", "minimax.thinking"}:
+                output = (
+                    []
+                    if key in self.blocks
+                    else self._start(key, {"type": "thinking", "thinking": "", "signature": ""})
+                )
+                self.carried.add(self.blocks[key])
+                return [
+                    *output,
+                    {
+                        "type": "content_block_delta",
+                        "index": self.blocks[key],
+                        "delta": {
+                            "type": "signature_delta",
+                            "signature": _thinking_signature(state),
+                        },
+                    },
+                ]
+            if state["type"] == "anthropic.redacted_thinking":
+                return self._start(key, {"type": "redacted_thinking", "data": state["data"]})
+        if kind in {"response.content_part.done", "response.output_item.done"}:
+            indices = [
+                index
+                for (identity, _), index in self.blocks.items()
+                if identity == item_id
+                and index in self.active
+                and (
+                    kind == "response.output_item.done"
+                    or (
+                        (identity, content_index) in self.blocks
+                        and index == self.blocks[(identity, content_index)]
+                        and index not in self.thinking
+                    )
+                )
+            ]
+            self.active.difference_update(indices)
+            return [{"type": "content_block_stop", "index": index} for index in indices]
+        if kind in {"response.in_progress", "response.queued"} or kind.endswith(".done"):
+            return []
+        if kind == "response.output_item.added":
+            if raw["item"]["type"] in {"message", "reasoning"}:
+                return []
+        if kind == "response.reasoning_summary_part.added":
+            return []
+        if kind == "error":
+            return [{"type": "error", "error": raw["error"], **_response_projection_report(event)}]
+        refuse("$.event", f"Messages has no event carrier for {kind}")
+
+    def _start(self, key: tuple[str, int], block: Json) -> list[Json]:
+        if key in self.blocks:
+            return []
+        index = len(self.blocks)
+        self.blocks[key] = index
+        self.active.add(index)
+        if block["type"] in {"thinking", "redacted_thinking"}:
+            self.thinking.add(index)
+        return [{"type": "content_block_start", "index": index, "content_block": block}]
+
+
+class ChatCompletionsProjector:
+    """One request's native Chat Completions chunk projection."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+        self.identity = "chatcmpl_" + uuid.uuid4().hex
+        self.created = int(time.time())
+        self.projector = ChatStreamProjector()
+        self.tool_indices: dict[int, int] = {}
+        self.custom_indices: set[int] = set()
+
+    def __call__(self, event: CanonicalStreamEvent) -> list[Json]:
+        raw: Json = event.model_dump(by_alias=True, exclude_unset=True)
+        chunks: list[Json] = []
+        if raw["type"] in {"response.completed", "response.incomplete", "response.failed"}:
+            termination: Json = raw["response"].get("termination") or {}
+            if (
+                raw["type"] == "response.failed"
+                or termination.get("reason") in {"error", "cancelled", "pause", "unknown"}
+                or (raw["type"] == "response.incomplete" and not termination.get("reason"))
+            ):
+                refuse("$.stream", "unsuccessful terminal has no Chat completion carrier")
+        kind = raw["type"]
+        item: Json = raw.get("item") or {}
+        if kind == "response.output_item.added" and item.get("type") in {
+            "function_call",
+            "custom_tool_call",
+        }:
+            index = raw["outputIndex"]
+            self.tool_indices[index] = len(self.tool_indices)
+            if item["type"] == "custom_tool_call":
+                self.custom_indices.add(index)
+                return [
+                    self._chunk(
+                        {
+                            "tool_calls": [
+                                {
+                                    "index": self.tool_indices[index],
+                                    "id": item["callId"],
+                                    "type": "custom",
+                                    "custom": {"name": item["name"]},
+                                }
+                            ]
+                        },
+                        None,
+                    )
+                ]
+        if kind == "response.custom_tool_call_input.delta":
+            return [
+                self._chunk(
+                    {
+                        "tool_calls": [
+                            {
+                                "index": self.tool_indices[raw["outputIndex"]],
+                                "custom": {"input": raw["delta"]},
+                            }
+                        ]
+                    },
+                    None,
+                )
+            ]
+        if (
+            kind in {"response.output_item.done", "response.custom_tool_call_input.done"}
+            and raw.get("outputIndex") in self.custom_indices
+        ):
+            return []
+        if "response" in raw and self.custom_indices:
+            raw["response"]["output"] = [
+                item for item in raw["response"]["output"] if item["type"] != "custom_tool_call"
+            ]
+        if kind == "response.created":
+            chunks.append(self._chunk({"role": "assistant"}, None))
+        for delta in self.projector.project(raw):
+            data: Json = delta.model_dump(by_alias=True, exclude_none=True)
+            wire: Json = {}
+            for source, target in (
+                ("text", "content"),
+                ("reasoning", "reasoning_content"),
+                ("refusal", "refusal"),
+            ):
+                if source in data:
+                    wire[target] = data[source]
+            if "toolCallDelta" in data:
+                tool = data["toolCallDelta"]
+                wire["tool_calls"] = [
+                    {
+                        "index": self.tool_indices.get(raw.get("outputIndex", -1), tool["index"]),
+                        **({"id": tool["id"], "type": "function"} if tool.get("id") else {}),
+                        **tool_call_signature_field(tool.get("signature")),
+                        "function": {
+                            ("arguments" if key == "argumentsChunk" else key): tool[key]
+                            for key in ("name", "argumentsChunk")
+                            if key in tool
+                        },
+                    }
+                ]
+            if wire:
+                chunks.append(self._chunk(wire, None))
+            if data.get("logprobs") is not None:
+                chunk = self._chunk({}, None)
+                chunk["choices"][0]["logprobs"] = data["logprobs"]
+                chunks.append(chunk)
+            if data.get("finishReason"):
+                chunks.append(
+                    self._chunk(
+                        {},
+                        "tool_calls"
+                        if data["finishReason"] == "stop" and self.custom_indices
+                        else data["finishReason"],
+                    )
+                )
+            if delta.usage is not None:
+                chunks.append(
+                    {
+                        **self._base(),
+                        "choices": [],
+                        "usage": serialize_usage(delta.usage),
+                    }
+                )
+        if kind in {"response.completed", "response.incomplete"}:
+            report = _response_projection_report(event)
+            if report:
+                chunks.append({**self._base(), "choices": [], **report})
+        return chunks
+
+    def _base(self) -> Json:
+        return {
+            "id": self.identity,
+            "object": "chat.completion.chunk",
+            "model": self.model,
+            "created": self.created,
+        }
+
+    def _chunk(self, delta: Json, finish: str | None) -> Json:
+        return {**self._base(), "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}

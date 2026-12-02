@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/openai-responses-invalid-fidelity-header",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "unknown"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "x-tokedex-fidelity-policy must be strict or best_effort",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "x-tokedex-fidelity-policy must be strict or best_effort",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "13466c15ab9294052acca493ececc5b9437aa298e2e4a363adc1f32e87d96a93"
+}

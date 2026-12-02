@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-translation/messages-to-chat-with-metadata-strict-stream",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "FidelityError",
+      "message": "Canonical mapping is unsupported ($.metadata: metadata)",
+      "phase": "request",
+      "issues": [
+        {
+          "code": "provider.degradation.openai.request_metadata_omitted",
+          "path": "$.metadata",
+          "feature": "metadata",
+          "fidelity": "unsupported"
+        }
+      ]
+    }
+  },
+  "caseDigest": "d45425251a265f68a83a3acdf17a149a56854f436edbba88734768a3f00ea128"
+}

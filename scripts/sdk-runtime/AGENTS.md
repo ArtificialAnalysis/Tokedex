@@ -1,0 +1,35 @@
+# SDK Runtime Tooling Guidelines
+
+Cross-language checks that drive the TypeScript, Python and Rust SDKs through one harness and compare them. Consumers wrap each SDK behind a stdin/stdout JSON protocol:
+- `typescript-consumer.mjs` drives the public `Router`;
+- `engine-consumer.mjs` drives the internal engine, never the public SDK;
+- `gateway-consumer.mjs` drives an in-process gateway;
+- `parity.mjs` spawns `python/scripts/{sdk,engine}_consumer.py` (from `python/.venv`) and `rust/target/debug/examples/{sdk,engine}_consumer`.
+
+`consumer-runner.mjs` is the shared transport. Offline it refuses any request it has no recording for; live, it calls the real provider. `TOKEDEX_SDK_PYTHON`, `TOKEDEX_SDK_RUST_CONSUMER` and `TOKEDEX_ENGINE_RUST_CONSUMER` point at other builds.
+
+## Running the Tests
+
+The Vitest project `sdk-runtime` (every `*.test.mjs` here) sits outside the workspace run and needs all three SDKs built:
+
+```sh
+pnpm -C typescript build:refs
+(cd python && uv sync --locked --all-extras)
+(cd rust && cargo build --locked -p tokedex -p tokedex-engine --example sdk_consumer --example engine_consumer)
+cd typescript && pnpm exec vitest run --config ../scripts/sdk-runtime/vitest.config.mts [file]
+```
+
+The native-wire schema test also needs the endpoint suite's installed dependencies (it loads `ajv` from `typescript/integration/endpoint/node_modules`). The Python tests for `export-evidence.py` and the catalogue distribution run with `python3 -m unittest scripts.tests.test_sdk_export_evidence scripts.tests.test_sdk_catalogue_distribution` from the repository root.
+
+## Committed Contracts
+
+These tests check committed files rather than write them:
+- `conformance/sdk-runtime/export-contract.v1.json` maps every `@tokedex/sdk` export, and every public type it exposes, to its Python and Rust equivalents and to tests that prove each. A new export needs a row, and every test it cites must exist under that exact title. Keep a test's title when you move it (root `AGENTS.md`). A new deferred option variant is a change to the gate, not an automatic exemption.
+- `conformance/sdk-runtime/generic-authority.v1.json` must equal what `generic-authority.mjs` writes; `effort-ranking.v1.json` is checked the same way.
+- `native-wire-schema.test.mjs` verifies Responses input and output semantics against the committed `conformance/native-wire.v1.json`. The upstream repository checks the schema and generated SDK files for drift.
+
+## Live Runs
+
+`live/providers.test.mjs` runs through `vitest.live.config.mts`. Set `TOKEDEX_LIVE=live` to call providers. The default run replays recorded answers. Local paid runs and full-matrix paid runs need separate authorization.
+
+Paid runs are started only by the maintainers; provider keys being present does not authorize one. `CONTRIBUTING.md`, under **Live provider tests**, describes what the suite checks.

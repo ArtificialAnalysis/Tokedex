@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/deepseek/deepseek-chat-completions-deepseek-flash-default/messages/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "deepseek"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepseek-chat-completions--deepseek-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "deepseek-flash",
+          "x-tokedex-provider": "deepseek",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "content": [
+            {
+              "type": "text",
+              "text": "I'll look up both keys."
+            },
+            {
+              "type": "tool_use",
+              "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+              "name": "lookup",
+              "input": {
+                "key": "alpha"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+              "name": "lookup",
+              "input": {
+                "key": "beta"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 214,
+            "output_tokens": 72,
+            "cache_read_input_tokens": 128,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepseek.com/v1/chat/completions",
+      "body": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "I'll look up both keys.",
+          "type": "text"
+        },
+        {
+          "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+          "input": {
+            "key": "alpha"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        {
+          "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+          "input": {
+            "key": "beta"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "role": "assistant",
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_read_input_tokens": 128,
+        "input_tokens": 214,
+        "output_tokens": 72,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      }
+    }
+  },
+  "caseDigest": "64fb1f311d2309e26e79706b5436cf273614d0ecd68fa50e4a15710821e9a925"
+}

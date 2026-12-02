@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "count/messages-token-count-over-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Count fixture text."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "input_tokens": 17
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:countTokens",
+      "body": {
+        "generateContentRequest": {
+          "model": "models/gemini-3.1-pro-preview",
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Count fixture text."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": false,
+      "input_tokens": 17
+    }
+  },
+  "caseDigest": "e0671dcbb878d594136384dc35183b9635c40110bed6c0cb6faf2d79d87c4b0c"
+}

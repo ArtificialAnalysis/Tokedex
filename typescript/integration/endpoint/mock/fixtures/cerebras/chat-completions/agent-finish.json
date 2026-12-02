@@ -1,0 +1,62 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cerebras",
+  "responses": {
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "reasoning": "The user gave a request: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\"\n\nWe have already executed exec_command. The output is \"AA_MATRIX_TOOL_731\". So we need to call the finish tool now, providing reason containing AA_MATRIX_TOOL_731. In the finish tool, we need to provide Reason: some string that includes AA_MATRIX_TOOL_731. Also provide paths: list of file paths created or modified; we haven't created any files, so an empty list is okay. Must include paths array; if no files, pass empty list.\n\nThus our next action is to call functions.finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"The task is complete: AA_MATRIX_TOOL_731\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_c5c8ef7414532009_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c5c8ef7414532009",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_c5c8ef7414532009",
+        "time_info": {
+          "completion_time": 0.080946117,
+          "created": 1795778313.2081509,
+          "prompt_time": 0.021078692,
+          "queue_time": 0.005149011000000009,
+          "total_time": 0.11007928848266602
+        },
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

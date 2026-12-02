@@ -1,0 +1,143 @@
+{
+  "note": "Verifier-root normalisation vector. THE single source for the rule: trim leading/trailing U+0009 TAB, U+000A LF, U+000D CR, U+0020 SPACE and nothing else; whatever survives must contain no whitespace and no control character at all, else REJECT; only then apply the 64-lowercase-hex format check. U+0085 NEL and U+FEFF BOM are NEGATIVES on purpose — TS `.trim()` stripped U+FEFF and kept U+0085, Rust `str::trim` and Python `.strip()` did the exact opposite, so the same configured root produced different HMAC keys and tokens minted on one gateway were rejected by another. Rejecting cannot mean two things. EVERY CODEPOINT HERE IS AN INTEGER, NEVER A LITERAL CHARACTER: this vector is about invisible characters, and a raw U+FEFF in JSON is indistinguishable from nothing in every editor and diff, so a whitespace cleanup could silently delete the thing under test. Same reason the ports build them with String.fromCodePoint / char::from_u32 / chr. `stored` is the digest TypeScript produced for `token` under `root`; it predates the normalisation rule (it is the literal the virtual-key vector already pinned for the unpadded root), so the accepted cases asserting it ARE the digest-preservation check rather than an argument for it. Every case runs through BOTH the env override and the root FILE in all three languages, except where `envPathUnsupported` says a language physically cannot. See conformance/VECTORS.md.",
+  "root": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "token": "tokedex_vk_01J8XKQ2M3N4P5R6S7T8V9W0XY_TESTSECRETVALUE0123456789abcdefghijkl",
+  "stored": "hmac1:v1:41bf110636683bbdca27aead2cfb5132b6df58889604bec7a0f439d61d32f98a",
+  "trimmedCodepoints": [9, 10, 13, 32],
+  "accepted": [
+    {
+      "name": "trailing LF (what `echo` appends)",
+      "prefix": [],
+      "suffix": [10]
+    },
+    {
+      "name": "trailing CRLF (a Windows editor)",
+      "prefix": [],
+      "suffix": [13, 10]
+    },
+    {
+      "name": "leading and trailing TAB",
+      "prefix": [9],
+      "suffix": [9]
+    },
+    {
+      "name": "leading and trailing SPACE",
+      "prefix": [32, 32],
+      "suffix": [32, 32]
+    },
+    {
+      "name": "mixed CRLF + SPACE on both ends",
+      "prefix": [13, 10, 32],
+      "suffix": [32, 13, 10]
+    },
+    {
+      "name": "no padding at all (the identity case)",
+      "prefix": [],
+      "suffix": []
+    }
+  ],
+  "rejected": [
+    {
+      "name": "trailing U+0085 NEL",
+      "prefix": [],
+      "suffix": [133],
+      "offendingCodepoint": 133,
+      "position": 64
+    },
+    {
+      "name": "leading U+0085 NEL",
+      "prefix": [133],
+      "suffix": [],
+      "offendingCodepoint": 133,
+      "position": 0
+    },
+    {
+      "name": "trailing U+FEFF BOM",
+      "prefix": [],
+      "suffix": [65279],
+      "offendingCodepoint": 65279,
+      "position": 64
+    },
+    {
+      "name": "leading U+FEFF BOM",
+      "prefix": [65279],
+      "suffix": [],
+      "offendingCodepoint": 65279,
+      "position": 0
+    },
+    {
+      "name": "trailing U+000B VERTICAL TAB",
+      "prefix": [],
+      "suffix": [11],
+      "offendingCodepoint": 11,
+      "position": 64
+    },
+    {
+      "name": "trailing U+00A0 NO-BREAK SPACE",
+      "prefix": [],
+      "suffix": [160],
+      "offendingCodepoint": 160,
+      "position": 64
+    },
+    {
+      "name": "trailing U+2028 LINE SEPARATOR",
+      "prefix": [],
+      "suffix": [8232],
+      "offendingCodepoint": 8232,
+      "position": 64
+    },
+    {
+      "name": "trailing U+3000 IDEOGRAPHIC SPACE",
+      "prefix": [],
+      "suffix": [12288],
+      "offendingCodepoint": 12288,
+      "position": 64
+    },
+    {
+      "name": "interior NUL",
+      "prefix": [],
+      "suffix": [],
+      "interiorIndex": 32,
+      "interior": [0],
+      "offendingCodepoint": 0,
+      "position": 32,
+      "envPathUnsupported": ["rust"],
+      "envPathUnsupportedReason": "Rust reads the REAL process environment and `std::env::set_var` panics on a value containing NUL, because a POSIX environment block cannot hold one. That is the OS's rule, not ours. TypeScript and Python thread an ordinary in-memory map, so they DO exercise it on the env path. Every language still exercises it through the root FILE, which is a byte stream and can carry a NUL — so the case is never skipped outright anywhere."
+    },
+    {
+      "name": "interior SPACE",
+      "prefix": [],
+      "suffix": [],
+      "interiorIndex": 32,
+      "interior": [32],
+      "offendingCodepoint": 32,
+      "position": 32
+    }
+  ],
+  "malformedOverrides": [
+    {
+      "name": "a passphrase",
+      "value": "changeme"
+    },
+    {
+      "name": "UPPERCASE hex - a DIFFERENT HMAC key from the lowercase spelling",
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "63 hex characters (a truncated copy-paste)",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "65 hex characters",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "64 characters, one of them not hex",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz"
+    },
+    {
+      "name": "a quoted value the shell did not strip",
+      "value": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+    }
+  ]
+}

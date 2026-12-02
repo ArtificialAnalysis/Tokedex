@@ -1,0 +1,817 @@
+{
+  "note": "After one failed native call, whether to retry the same deployment (action retry, after waitMs) or move on to the failover rules that apply without retries. The rules apply in the order spec/failover.md lists them.",
+  "maxNativeCallsPerRequest": 16,
+  "cases": [
+    {
+      "name": "a follow-up that fails once waits the first backoff",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "the second failure on a deployment waits the second backoff",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 2,
+      "nativeCalls": 2,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 1000
+      }
+    },
+    {
+      "name": "the last try on a deployment moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 3,
+      "nativeCalls": 3,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a policy of four tries waits each backoff in turn",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 4,
+        "backoffMs": [
+          100,
+          200,
+          400
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 3,
+      "nativeCalls": 3,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 400
+      }
+    },
+    {
+      "name": "a first turn moves on after one try",
+      "operation": "create",
+      "followUp": false,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a strategy without a follow-up retry moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": null,
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a stream that has not committed retries in place",
+      "operation": "stream",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "a committed stream is never retried",
+      "operation": "stream",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": true,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "token counting is never retried in place",
+      "operation": "count-tokens",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a Batch submission is never retried in place",
+      "operation": "batch-create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a rate limit retries",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "a timeout retries",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "timeout"
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "a transport error retries",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "transport-error"
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "a failure outside the four classes moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": null,
+        "statusCode": 400,
+        "subkind": "BadRequest"
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a context-length refusal moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": null,
+        "statusCode": 400,
+        "subkind": "ContextWindowExceeded"
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a rejected signed state moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": null,
+        "statusCode": 400,
+        "subkind": "BadRequest",
+        "signedStateRejected": true
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a 401 moves on at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 401,
+        "subkind": "Authentication"
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a 403 moves on at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 403,
+        "subkind": "PermissionDenied"
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a 402 moves on at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 402
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a 412 moves on at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 412
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "an authentication failure without a status moves on at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "subkind": "Authentication"
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "the credential fault marker wins over a retryable class",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "credentialFault": true
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a Retry-After replaces the backoff",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 2000
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 2000
+      }
+    },
+    {
+      "name": "a Retry-After shorter than the backoff replaces it too",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 2,
+      "nativeCalls": 2,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 300
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 300
+      }
+    },
+    {
+      "name": "a Retry-After of zero retries at once",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 0
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 0
+      }
+    },
+    {
+      "name": "a Retry-After at the cap is waited out",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 10000
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 10000
+      }
+    },
+    {
+      "name": "a Retry-After above the cap moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 10001
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a Retry-After on the last try still moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 3,
+      "nativeCalls": 3,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 0
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a wait that fits the time left is waited",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": 500,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "a wait longer than the time left moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": 499,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "a Retry-After longer than the time left moves on",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 1,
+      "committed": false,
+      "remainingMs": 1000,
+      "failure": {
+        "class": "rate-limited",
+        "statusCode": 429,
+        "retryAfterMs": 2000
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    },
+    {
+      "name": "the fifteenth native call of a request may still be retried",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 15,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "retry",
+        "waitMs": 500
+      }
+    },
+    {
+      "name": "the sixteenth native call of a request is never retried",
+      "operation": "create",
+      "followUp": true,
+      "policy": {
+        "attemptsPerDeployment": 3,
+        "backoffMs": [
+          500,
+          1000
+        ],
+        "maxRetryAfterMs": 10000
+      },
+      "triesOnDeployment": 1,
+      "nativeCalls": 16,
+      "committed": false,
+      "remainingMs": null,
+      "failure": {
+        "class": "provider-unavailable",
+        "statusCode": 503
+      },
+      "expected": {
+        "action": "move-on"
+      }
+    }
+  ]
+}

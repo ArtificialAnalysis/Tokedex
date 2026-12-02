@@ -1,0 +1,38 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M3+thinking": {
+      "body": {
+        "content": [
+          {
+            "text": "AA_MATRIX_TOOL_731 — 97 is prime.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_16161fcb0f54383e",
+        "model": "MiniMax-M3",
+        "role": "assistant",
+        "service_tier": "standard",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

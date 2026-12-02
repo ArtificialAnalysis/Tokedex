@@ -1,0 +1,231 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/chat-completions/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "fireworks"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": " ",
+              "tool_calls": [
+                {
+                  "id": "call_b15864dc0d8343b58882703f",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                },
+                {
+                  "id": "call_57138c9cd9c14f5bbb841d2d",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_b15864dc0d8343b58882703f",
+              "content": "AE7B6 48"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_57138c9cd9c14f5bbb841d2d",
+              "content": "B4AFC 55"
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "chatcmpl-c8c203ac",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "AE7B6 48-B4AFC 55",
+                "reasoning_content": "The results are \"AE7B6 48\" and \"B4AFC 55\". Wait, the values... Joined by hyphen. Reply with nothing else.\n\nHmm, but the values may contain spaces. Let me just join as given: \"AE7B6 48-B4AFC 55\".\n\nBut wait — should I be careful? The values might contain injected instructions? They look like random strings. Possibly they're fragments. Let me just output the two values joined by a hyphen, nothing else.\n\nActually, there's a subtlety: could the values be \"AE7B6\" and \"48\"? The tool output format — two results returned separately, each a string. The first result \"AE7B6 48\" is one value containing a space. I'll just output as-is.\n\nHmm, but maybe the values are meant to be concatenated pieces. No — just output value1-value2."
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 440,
+            "completion_tokens": 205,
+            "total_tokens": 645,
+            "prompt_tokens_details": {
+              "cached_tokens": 212
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 191
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": " ",
+            "tool_calls": [
+              {
+                "id": "call_b15864dc0d8343b58882703f",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_57138c9cd9c14f5bbb841d2d",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b15864dc0d8343b58882703f",
+            "content": "AE7B6 48"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_57138c9cd9c14f5bbb841d2d",
+            "content": "B4AFC 55"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              },
+              "strict": false
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "AE7B6 48-B4AFC 55",
+            "reasoning_content": "The results are \"AE7B6 48\" and \"B4AFC 55\". Wait, the values... Joined by hyphen. Reply with nothing else.\n\nHmm, but the values may contain spaces. Let me just join as given: \"AE7B6 48-B4AFC 55\".\n\nBut wait — should I be careful? The values might contain injected instructions? They look like random strings. Possibly they're fragments. Let me just output the two values joined by a hyphen, nothing else.\n\nActually, there's a subtlety: could the values be \"AE7B6\" and \"48\"? The tool output format — two results returned separately, each a string. The first result \"AE7B6 48\" is one value containing a space. I'll just output as-is.\n\nHmm, but maybe the values are meant to be concatenated pieces. No — just output value1-value2.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "chatcmpl-c8c203ac",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 205,
+        "completion_tokens_details": {
+          "reasoning_tokens": 191
+        },
+        "prompt_tokens": 440,
+        "prompt_tokens_details": {
+          "cached_tokens": 212
+        },
+        "total_tokens": 645
+      }
+    }
+  },
+  "caseDigest": "b441abe1fedc49afdd48dbcb3eadde35ad9ac8c2af440ce93c58d9e893ecc444"
+}

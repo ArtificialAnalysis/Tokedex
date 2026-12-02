@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "context-fit/text-the-smaller-window-misses-after-the-larger-fails",
+  "source": "context fit prefers a larger eligible window only when the text request needs it > text the smaller window misses after the larger fails",
+  "authority": "differential-context-fit",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-context-fixture-key",
+    "NEBIUS_API_KEY": "obvious-context-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": {
+              "$repeat": "a",
+              "count": 512000
+            }
+          }
+        ],
+        "max_completion_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 503,
+      "json": {
+        "error": {
+          "message": "fixture unavailable"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

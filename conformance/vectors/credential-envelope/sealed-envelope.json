@@ -1,0 +1,126 @@
+{
+  "note": "CROSS-LANGUAGE SEALED ENVELOPES. Produced by the TypeScript canon and committed so every port can prove the property that actually gates the release: an envelope sealed by one language OPENS IN ANOTHER. The AAD vector pins the bytes that go INTO the AEAD tag; this pins the whole stack on top of them — AES-256-GCM, the DEK wrap, HKDF over the canonical encryption context, the base64 storage shape, and the rewrap path. A port that reproduces the AAD hex but derives its wrapping key differently passes that vector and fails this one. Regenerate ONLY by re-running the generator against the TS canon; hand-editing a byte here makes the case unopenable and the failure will look like a port bug.",
+  "generator": "typescript/packages/credential-envelope — InMemoryKeyWrapper({kekId, devSeed}) + sealEnvelope/rewrapEnvelope",
+  "wrapper": {
+    "kind": "in-memory-dev-seeded",
+    "note": "The seeded InMemoryKeyWrapper derives generation N as SHA-256(seed || UTF-8(\"tokedex/in-memory-kek/v\" + N)), then HKDF-SHA256(that, salt=empty, info=canonical encryption context) for the wrapping key, AES-256-GCM with a 12-byte nonce prefixed to the wrapped blob. A port must reproduce all of it to open these. NEVER a production custody mode: the seed is public here.",
+    "kekId": "urn:tokedex:in-memory-kek:conformance",
+    "devSeedHex": "5ec3e7a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d"
+  },
+  "stringParts": "Same rule as aad-canonicalization.json: strings are ARRAYS OF PARTS, a printable-ASCII literal or an integer CODEPOINT, so no exotic character is ever a literal or a backslash escape in this file.",
+  "aad": {
+    "tenantId": {
+      "string": [
+        "acme-",
+        233,
+        "quipe"
+      ]
+    },
+    "credentialBindingId": {
+      "string": [
+        "b-",
+        128512
+      ]
+    },
+    "providerSlot": {
+      "string": [
+        "openai/api-key"
+      ]
+    },
+    "credentialVersion": {
+      "uint": 7
+    },
+    "schemaVersion": {
+      "uint": 1
+    }
+  },
+  "expectedPlaintext": {
+    "string": [
+      "sk-live-CROSSLANG-0123456789-provider-key"
+    ]
+  },
+  "cases": [
+    {
+      "name": "sealed_v1",
+      "description": "Sealed under KEK generation 1. The baseline: deserialize, then open under the AAD above.",
+      "kekVersion": 1,
+      "stored": {
+        "schemaVersion": 1,
+        "ciphertext": "ZFjWn3J37GEzP1UuV45QD2WDXb3fF95fiKzb6w2ud+ohXjh3S8SOvT/2aM0LGJtMMJ282zBUCCE8",
+        "nonce": "ZSv3c2vOd6PiGFfZ",
+        "algorithm": "AES-256-GCM",
+        "wrappedDek": "keUd4G6RYP4y3nZ63qPeBOfgsOaBhSuztEX3ZmxzjtzyaFgxG6Di3FmF+avT46BpQuGbVWSiR3j4OucU",
+        "kekId": "urn:tokedex:in-memory-kek:conformance",
+        "kekVersion": 1,
+        "aad": {
+          "tenantId": "acme-équipe",
+          "credentialBindingId": "b-😀",
+          "providerSlot": "openai/api-key",
+          "credentialVersion": 7,
+          "schemaVersion": 1
+        },
+        "createdAt": "2026-08-05T02:42:28.570Z",
+        "rewrappedAt": null
+      }
+    },
+    {
+      "name": "rewrapped_v2",
+      "description": "The SAME envelope after a KEK rotation and a re-wrap. The ciphertext and nonce are byte-identical to sealed_v1 — that identity is the whole point of the rotation walk — while wrappedDek and kekVersion moved. A port must open this too, and must agree that the ciphertext did not change.",
+      "kekVersion": 2,
+      "stored": {
+        "schemaVersion": 1,
+        "ciphertext": "ZFjWn3J37GEzP1UuV45QD2WDXb3fF95fiKzb6w2ud+ohXjh3S8SOvT/2aM0LGJtMMJ282zBUCCE8",
+        "nonce": "ZSv3c2vOd6PiGFfZ",
+        "algorithm": "AES-256-GCM",
+        "wrappedDek": "72bgD7wQJDFlJpFGl7Jw4E8VKE4K3Qqfk0UARNhJ0Fac1X0qh1DOXCjg+LeDAK1VquP5e5D3luyXIX0I",
+        "kekId": "urn:tokedex:in-memory-kek:conformance",
+        "kekVersion": 2,
+        "aad": {
+          "tenantId": "acme-équipe",
+          "credentialBindingId": "b-😀",
+          "providerSlot": "openai/api-key",
+          "credentialVersion": 7,
+          "schemaVersion": 1
+        },
+        "createdAt": "2026-08-05T02:42:28.570Z",
+        "rewrappedAt": "2026-08-05T02:42:28.572Z"
+      }
+    }
+  ],
+  "mustReject": [
+    {
+      "name": "corrupted_ciphertext",
+      "description": "sealed_v1 with one ciphertext byte flipped. The DEK still unwraps (it is this row's own DEK, under this row's own context) but the ciphertext is no longer authentic under this AAD, so the failure lands on the AEAD layer. Expect the DECRYPTION error, NOT the not-authentic error — the two are separate types precisely because one is a tamper alarm on the stored blob and the other is a tamper alarm on the wrap.",
+      "expect": "EnvelopeDecryptionError",
+      "mutate": {
+        "field": "ciphertext",
+        "from": "sealed_v1",
+        "flipByteAtIndex": 0
+      }
+    },
+    {
+      "name": "forged_kek_version",
+      "description": "sealed_v1 claiming kekVersion 2. Generation 2 exists after the rotation, so this is a plausible lie — and the DEK was wrapped under a context naming generation 1, so it cannot unwrap. Expect the not-authentic error, NOT the decryption error.",
+      "expect": "DataKeyNotAuthenticError",
+      "mutate": {
+        "field": "kekVersion",
+        "from": "sealed_v1",
+        "setTo": 2
+      }
+    },
+    {
+      "name": "rewritten_aad_tenant",
+      "description": "sealed_v1 with tenantId rewritten in BOTH the stored aad block and the caller expectation, so the equality check passes. The DEK was wrapped under the original tenant's encryption context. Expect the not-authentic error.",
+      "expect": "DataKeyNotAuthenticError",
+      "mutate": {
+        "field": "aad.tenantId",
+        "from": "sealed_v1",
+        "setTo": {
+          "string": [
+            "evil-corp"
+          ]
+        }
+      }
+    }
+  ]
+}

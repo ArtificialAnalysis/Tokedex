@@ -1,0 +1,1564 @@
+{
+  "messages claude-haiku-4-5-20251001 adaptive-low buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 adaptive-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 adaptive-low streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 adaptive-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": [
+      "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 adaptive buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 adaptive buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 adaptive streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 adaptive streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": [
+      "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 enabled-2048 buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 enabled-2048 buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 enabled-2048 streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 enabled-2048 streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 disabled buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 disabled buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 disabled streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 disabled streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 trailing-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 trailing-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 trailing-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 trailing-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-between-turns buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-between-turns buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-between-turns streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-between-turns streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-before-prefill buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-before-prefill buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-before-prefill streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-before-prefill streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-before-tool-result buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-before-tool-result buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}],\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-before-tool-result streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-before-tool-result streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}]}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 leading-system-message buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 leading-system-message buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 leading-system-message streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 leading-system-message streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 consecutive-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 consecutive-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 consecutive-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 consecutive-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-before-image-turn buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-before-image-turn buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 system-before-image-turn streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 system-before-image-turn streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 claude-code buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 claude-code buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"},\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted",
+      "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    ]
+  },
+  "messages claude-haiku-4-5-20251001 claude-code streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-haiku-4-5-20251001 claude-code streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"}}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted",
+      "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+    ]
+  },
+  "messages claude-sonnet-5 adaptive-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 adaptive streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 enabled-2048 buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 enabled-2048 buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 enabled-2048 streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 enabled-2048 streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 disabled buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 disabled buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 disabled streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 disabled streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 trailing-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 trailing-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 trailing-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 trailing-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-between-turns buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-between-turns buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-between-turns streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-between-turns streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-before-prefill buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-before-prefill buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-before-prefill streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-before-prefill streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-before-tool-result buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-before-tool-result buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}],\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-before-tool-result streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-before-tool-result streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}]}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 leading-system-message buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 leading-system-message buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 leading-system-message streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 leading-system-message streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-sonnet-5 consecutive-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 consecutive-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 consecutive-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 consecutive-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-before-image-turn buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-before-image-turn buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 system-before-image-turn streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 system-before-image-turn streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 claude-code buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 claude-code buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"},\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-sonnet-5 claude-code streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-sonnet-5 claude-code streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"}}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 adaptive-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 adaptive streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 enabled-2048 buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"medium\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 enabled-2048 buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"medium\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 enabled-2048 streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"medium\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 enabled-2048 streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"medium\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 disabled buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 disabled buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 disabled streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 disabled streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "messages claude-opus-5 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-opus-5 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-opus-5 trailing-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 trailing-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 trailing-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 trailing-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-between-turns buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-between-turns buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-between-turns streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-between-turns streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-before-prefill buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-before-prefill buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-before-prefill streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-before-prefill streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-before-tool-result buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-before-tool-result buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}],\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-before-tool-result streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-before-tool-result streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}]}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 leading-system-message buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 leading-system-message buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-opus-5 leading-system-message streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-opus-5 leading-system-message streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-opus-5 consecutive-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 consecutive-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 consecutive-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 consecutive-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-before-image-turn buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-before-image-turn buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 system-before-image-turn streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 system-before-image-turn streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 claude-code buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 claude-code buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"},\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-opus-5 claude-code streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-opus-5 claude-code streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"}}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 adaptive-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 adaptive streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 enabled-2048 buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 enabled-2048 buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048},\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 enabled-2048 streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 enabled-2048 streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":2048}}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 disabled buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 disabled buffered best_effort": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 disabled streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 disabled streamed best_effort": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 trailing-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 trailing-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 trailing-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 trailing-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Reminder.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-between-turns buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-between-turns buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-between-turns streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-between-turns streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Again\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-before-prefill buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-before-prefill buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-before-prefill streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-before-prefill streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"Mid.\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Pre\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-before-tool-result buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-before-tool-result buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}],\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-before-tool-result streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-before-tool-result streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"},{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"text\",\"text\":\"Go on\"}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"lookup\",\"description\":\"\",\"input_schema\":{\"type\":\"object\"},\"strict\":false}]}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 leading-system-message buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 leading-system-message buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 leading-system-message streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 leading-system-message streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"system\":[{\"type\":\"text\",\"text\":\"Lead.\"}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "messages claude-fable-5-1 consecutive-system buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 consecutive-system buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 consecutive-system streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 consecutive-system streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"},{\"type\":\"text\",\"text\":\"First.\"},{\"type\":\"text\",\"text\":\"Second.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-before-image-turn buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-before-image-turn buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 system-before-image-turn streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 system-before-image-turn streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Mid.\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"iVBORw0KGgo=\"}},{\"type\":\"text\",\"text\":\"Look\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 claude-code buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 claude-code buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"},\"stream\":false}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "messages claude-fable-5-1 claude-code streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "messages claude-fable-5-1 claude-code streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"system\":[{\"type\":\"text\",\"text\":\"x-anthropic-billing-header: cc_version=2.1.278.877; cc_entrypoint=sdk-cli;\"},{\"type\":\"text\",\"text\":\"You are a Claude agent, built on Anthropic's Claude Agent SDK.\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\nYou are an interactive agent that helps users with software engineering tasks.\\n\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<system-reminder>\\nFixture reminder.\\n</system-reminder>\"},{\"type\":\"text\",\"text\":\"Run the shell command 'echo hi' with the Bash tool, then reply done.\"},{\"type\":\"text\",\"text\":\"# Environment\\nFixture environment.\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"max_tokens\":32000,\"stream\":true,\"tools\":[{\"name\":\"Bash\",\"description\":\"Executes a bash command and returns its output.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"command\":{\"description\":\"The command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Optional timeout in milliseconds (max 600000)\",\"type\":\"number\"},\"description\":{\"description\":\"Clear, concise description of what this command does in active voice.\",\"type\":\"string\"},\"run_in_background\":{\"description\":\"Set to true to run this command in the background.\",\"type\":\"boolean\"},\"dangerouslyDisableSandbox\":{\"description\":\"Set this to true to dangerously override sandbox mode.\",\"type\":\"boolean\"}},\"required\":[\"command\"],\"additionalProperties\":false},\"strict\":false},{\"name\":\"Read\",\"description\":\"Reads a file from the local filesystem.\",\"input_schema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"file_path\":{\"description\":\"The absolute path to the file to read\",\"type\":\"string\"},\"offset\":{\"description\":\"The line number to start reading from. Only provide if the file is too large to read at once\",\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991},\"limit\":{\"description\":\"The number of lines to read. Only provide if the file is too large to read at once.\",\"type\":\"integer\",\"exclusiveMinimum\":0,\"maximum\":9007199254740991},\"pages\":{\"description\":\"Page range for PDF files (e.g., \\\"1-5\\\", \\\"3\\\", \\\"10-20\\\"). Only applicable to PDF files. Maximum 20 pages per request.\",\"type\":\"string\"}},\"required\":[\"file_path\"],\"additionalProperties\":false},\"strict\":false}],\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"metadata\":{\"user_id\":\"{\\\"device_id\\\":\\\"fixture-device\\\",\\\"account_uuid\\\":\\\"\\\",\\\"session_id\\\":\\\"fixture-session\\\"}\"}}",
+    "degradations": [
+      "provider.degradation.anthropic.non_leading_instruction_hoisted"
+    ]
+  },
+  "chat claude-haiku-4-5-20251001 effort-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-none buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-none buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-none streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 effort-none streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-haiku-4-5-20251001 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-haiku-4-5-20251001\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-none buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-none buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-none streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 effort-none streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-sonnet-5 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-sonnet-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"low\"}}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"high\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"adaptive\"},\"output_config\":{\"effort\":\"high\"}}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-none buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-none buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"disabled\"},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-none streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "chat claude-opus-5 effort-none streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"disabled\"}}",
+    "degradations": []
+  },
+  "chat claude-opus-5 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-opus-5 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-opus-5 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-opus-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-low buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-low buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-low streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-low streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024}}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-high buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-high buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384},\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-high streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-high streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true,\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":16384}}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-none buffered strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-none buffered best_effort": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-none streamed strict": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "chat claude-fable-5-1 effort-none streamed best_effort": {
+    "status": 400,
+    "upstream": null,
+    "degradations": []
+  },
+  "chat claude-fable-5-1 plain buffered strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 plain buffered best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":false}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 plain streamed strict": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  },
+  "chat claude-fable-5-1 plain streamed best_effort": {
+    "status": 200,
+    "upstream": "{\"model\":\"claude-fable-5-1\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"max_tokens\":32000,\"stream\":true}",
+    "degradations": []
+  }
+}

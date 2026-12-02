@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-errors/an-ambiguous-submission-retains-the-input",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+          "operation": "responses",
+          "items": [
+            {
+              "customId": "row",
+              "body": {
+                "input": "Ready?"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_provider_error",
+            "message": "The Batch request could not be completed."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/files",
+      "body": {
+        "$multipart": [
+          {
+            "name": "purpose",
+            "text": "batch"
+          },
+          {
+            "name": "file",
+            "filename": "requests.jsonl",
+            "contentType": "application/jsonl",
+            "text": "{\"custom_id\":\"row\",\"method\":\"POST\",\"url\":\"/v1/responses\",\"body\":{\"input\":\"Ready?\",\"model\":\"gpt-4.1-2025-04-14\"}}\n"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "multipart/form-data; boundary=$boundary"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/batches",
+      "body": {
+        "input_file_id": "fixture-input",
+        "endpoint": "/v1/responses",
+        "completion_window": "24h"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "batch_provider_error",
+      "message": "The Batch request could not be completed."
+    }
+  },
+  "caseDigest": "4d80c2564fda535554aea317947f9266617a337620fe73890aa2cf0a3773f4e1"
+}

@@ -1,0 +1,95 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "groq",
+  "responses": {
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nWe need to answer the question. They want the identifier that appears in that message. The message itself contains \"AA_MATRIX_ONE_SHOT_419\". So the identifier that appears is AA_MATRIX_ONE_SHOT_419. So answer: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" In one short sentence. So we can answer: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That's a short sentence.\n\nWe must not call any tool. Just answer.\n\nBut the user might be checking if we can parse the identifier. They want just the identifier. So we answer accordingly.\n\nThus final answer: \"AA_MATRIX_ONE_SHOT_419\". Or \"The identifier is AA_MATRIX_ONE_SHOT_419.\" The instruction says \"Answer in one short sentence.\" So maybe we should provide a short sentence, like \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That's acceptable.\n\nThus answer.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3e81ae966381ad01",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "on_demand",
+        "system_fingerprint": "fp_mock_3e81ae966381ad01",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        },
+        "usage_breakdown": null,
+        "x_groq": {
+          "id": "req_01m8dbfec1ejzvmxbkbm4tyg04",
+          "seed": 1604712732
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    },
+    "openai/gpt-oss-20b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_ONE_SHOT_419 is the identifier.",
+              "reasoning": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nWe must answer with a short sentence. They want to know which identifier appears in the message: \"AA_MATRIX_ONE_SHOT_419\".\n\nSo we need to answer something like: \"The identifier AA_MATRIX_ONE_SHOT_419 is the one that appears in the message.\"\n\nBut let's think carefully: They ask \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nThus, presumably the answer is \"AA_MATRIX_ONE_SHOT_419\" itself. Because that's the identifier. But maybe they want: \"The identifier AA_MATRIX_ONE_SHOT_419 appears.\" So the answer is: \"AA_MATRIX_ONE_SHOT_419.\" In one short sentence: \"AA_MATRIX_ONE_SHOT_419.\" That would be the identifier.\n\nAlternatively: \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\"\n\nWe should keep it short: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That is a short sentence. Yes.\n\nBut maybe we should phrase: \"AA_MATRIX_ONE_SHOT_419 is the identifier.\" That is a short sentence. It includes the identifier. That should be fine. They also said not to call tools, so just answer.\n\nThus answer: \"AA_MATRIX_ONE_SHOT_419 is the identifier.\" Done.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3277b52c156ba1f9",
+        "model": "openai/gpt-oss-20b",
+        "object": "chat.completion",
+        "service_tier": "on_demand",
+        "system_fingerprint": "fp_mock_3277b52c156ba1f9",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        },
+        "usage_breakdown": null,
+        "x_groq": {
+          "id": "req_01m8rj4ktveegs0sg9skvs8dgv",
+          "seed": 1920072112
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

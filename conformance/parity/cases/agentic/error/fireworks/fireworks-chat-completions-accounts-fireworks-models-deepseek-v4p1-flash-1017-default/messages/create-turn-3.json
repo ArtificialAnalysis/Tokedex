@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/messages/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default anthropic.messages turn 3",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-messages",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "call_c445e34e98bd4387ad06a22f",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "call_08d9d9a273704ab586eac7b6",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_c445e34e98bd4387ad06a22f",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_08d9d9a273704ab586eac7b6",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Both errored, retry."
+              },
+              {
+                "type": "tool_use",
+                "id": "call_60a356cc29044b5cb3ae9967",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "call_8b8c3bd075984e519f555c20",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_60a356cc29044b5cb3ae9967",
+                "content": "A0247 19"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_8b8c3bd075984e519f555c20",
+                "content": "BE82D 44"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "fireworks"
+      ],
+      "headers": {
+        "x-tokedex-provider": "fireworks"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "chatcmpl-a5d34344",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "content": "A0247 19-BE82D 44",
+              "role": "assistant",
+              "reasoning_content": "The values are \"A0247 19\" and \"BE82D 44\". Join with a hyphen and nothing else.\n\nHmm, the values contain spaces. Just output them joined by hyphen.\n\n\"A0247 19-BE82D 44\"\n\nBut \"nothing else\" — should I include quotes? No, just the text."
+            },
+            "finish_reason": "stop",
+            "logprobs": null,
+            "raw_output": null
+          }
+        ],
+        "created": 1795929821,
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "object": "chat.completion",
+        "usage": {
+          "prompt_tokens": 560,
+          "completion_tokens": 83,
+          "total_tokens": 643,
+          "prompt_tokens_details": {
+            "cached_tokens": 328
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 70,
+            "rejected_prediction_tokens": null
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

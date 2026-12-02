@@ -1,0 +1,178 @@
+{{- if eq .Values.redis.mode "bundled" }}
+{{- $config := .Values.redis.bundled }}
+{{- $name := printf "%s-redis" (include "tokedex.fullname" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  clusterIP: None
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+  selector:
+    {{- include "tokedex.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "tokedex.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: redis
+  template:
+    metadata:
+      labels:
+        {{- include "tokedex.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: redis
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: {{ include "tokedex.image" $config.image | quote }}
+          imagePullPolicy: {{ $config.image.pullPolicy }}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              case "$REDIS_PASSWORD" in
+                ''|*[!A-Za-z0-9._~-]*)
+                  echo 'The bundled Redis password must contain only URI-unreserved characters.' >&2
+                  exit 1
+                  ;;
+              esac
+              umask 077
+              password_hash=$(printf '%s' "$REDIS_PASSWORD" | sha256sum)
+              printf 'user default on #%s ~* +@read +@write +@connection +@transaction -@dangerous +info +eval +evalsha +script|load\n' \
+                "${password_hash%% *}" > /run/redis/users.acl
+              unset REDIS_PASSWORD
+              exec redis-server --dir /data --aclfile /run/redis/users.acl \
+                --protected-mode yes --appendonly yes --appendfsync everysec --maxmemory-policy noeviction
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "redis.bundled.secretName is required in bundled mode" $config.secretName | quote }}
+                  key: password
+          ports:
+            - name: redis
+              containerPort: 6379
+          startupProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - test "$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw ping)" = PONG
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - test "$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw ping)" = PONG
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - test "$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw ping)" = PONG
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml $config.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: acl
+              mountPath: /run/redis
+      volumes:
+        - name: acl
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+      {{- with $config.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $config.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $config.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- if ne $config.persistence.storageClass nil }}
+        storageClassName: {{ $config.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $config.persistence.size | quote }}
+{{- if .Values.networkPolicy.bundledBackends }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tokedex.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tokedex.selectorLabels" . | nindent 14 }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [gateway, migration]
+      ports:
+        - port: 6379
+          protocol: TCP
+{{- end }}
+{{- end }}

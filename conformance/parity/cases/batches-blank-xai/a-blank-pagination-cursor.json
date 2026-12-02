@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-blank-xai/a-blank-pagination-cursor",
+  "source": "Batch clients reject blank provider job IDs and pagination cursors at the same request as the gateway > a blank pagination cursor",
+  "authority": "differential-batches-blank-xai",
+  "credentials": {
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
+        "operation": "chat.completions",
+        "items": [
+          {
+            "customId": "row",
+            "body": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Ready?"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "operation": "batches.results",
+      "body": {
+        "id": "$batch"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-file"
+      }
+    },
+    {
+      "json": {
+        "batch_id": "fixture-job"
+      }
+    },
+    {
+      "json": {
+        "results": [],
+        "pagination_token": " ﻿"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 3,
+    "status": 502
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

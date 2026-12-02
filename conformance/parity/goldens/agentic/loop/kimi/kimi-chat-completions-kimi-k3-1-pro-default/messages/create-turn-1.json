@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/kimi/kimi-chat-completions-kimi-k3-1-pro-default/messages/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "kimi"
+        },
+        "body": {
+          "model": "moonshotai/kimi-k3.1-pro",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "kimi-k3.1-pro",
+          "x-tokedex-provider": "kimi",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "moonshotai/kimi-k3.1-pro",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I need call the lookup tool for alpha and beta, can parallel. I'll respond exactly values joined hyphen nothing else. Should call the tool. Use multi_tool parallel two lookup."
+            },
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "tool_use",
+              "id": "lookup_0_35c52a45",
+              "name": "lookup",
+              "input": {
+                "key": "alpha"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "lookup_1_cefd8ca9",
+              "name": "lookup",
+              "input": {
+                "key": "beta"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 215,
+            "output_tokens": 115,
+            "cache_creation_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 36
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.moonshot.ai/v1/chat/completions",
+      "body": {
+        "model": "kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "I need call the lookup tool for alpha and beta, can parallel. I'll respond exactly values joined hyphen nothing else. Should call the tool. Use multi_tool parallel two lookup.",
+          "type": "thinking"
+        },
+        {
+          "text": "",
+          "type": "text"
+        },
+        {
+          "id": "lookup_0_35c52a45",
+          "input": {
+            "key": "alpha"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        {
+          "id": "lookup_1_cefd8ca9",
+          "input": {
+            "key": "beta"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "role": "assistant",
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "input_tokens": 215,
+        "output_tokens": 115,
+        "output_tokens_details": {
+          "thinking_tokens": 36
+        }
+      }
+    }
+  },
+  "caseDigest": "ee2183ae6b83051fa7a6d59eb071e67dc76d253584371ae3b3959de390ef6b47"
+}

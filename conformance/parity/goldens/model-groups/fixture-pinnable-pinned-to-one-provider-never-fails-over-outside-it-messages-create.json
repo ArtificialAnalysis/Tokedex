@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-pinnable-pinned-to-one-provider-never-fails-over-outside-it-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "baseten"
+        },
+        "body": {
+          "model": "fixture/pinnable",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"baseten:openai-chat\"}"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "rate_limited",
+            "type": "rate_limit_error",
+            "message": "request rate limited"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.baseten.co/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 429,
+    "error": {
+      "code": "rate_limited",
+      "type": "rate_limit_error",
+      "message": "request rate limited"
+    }
+  },
+  "caseDigest": "d21fdcb550296d33fc03e2ac923500deeb921fce2e8afde3e1227598ee82fea2"
+}

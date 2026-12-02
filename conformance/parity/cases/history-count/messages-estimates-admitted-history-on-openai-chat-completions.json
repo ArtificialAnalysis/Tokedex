@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "history-count/messages-estimates-admitted-history-on-openai-chat-completions",
+  "source": "all SDK paths match the gateway count for admitted Messages history > Messages estimates admitted history on openai.chat-completions",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.count_tokens",
+      "body": {
+        "model": "fixture-chat",
+        "system": [
+          {
+            "type": "text",
+            "text": "Be brief."
+          },
+          {
+            "type": "text",
+            "text": "Use tools.",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "promptCacheBreakpoint": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "role": "assistant",
+            "content": "Ready"
+          },
+          {
+            "role": "user",
+            "content": "Look it up"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Checking"
+              },
+              {
+                "type": "tool_use",
+                "id": "call_one",
+                "name": "lookup",
+                "input": {}
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_one",
+                "content": "Found"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": true,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

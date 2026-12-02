@@ -1,0 +1,88 @@
+# Secret scanning configuration.
+#
+# This replaces four hand-written regexes that an earlier repository check
+# applied: Cloudflare token, GitHub token, AWS access key, and private key
+# block. Those had no false positives, but also no coverage beyond the four
+# patterns. gitleaks' default rule set is far wider.
+#
+# The cost is that two of its low-precision rules fire on this repository's test
+# sentinels, documentation examples and generated access-token vectors. The
+# allowlists below narrow only those two rules, and only in test, documentation
+# and generated-vector paths, plus one weak-password blocklist. The rule regexes are not restated here, so they
+# keep tracking upstream; every other rule -- including the four the earlier
+# check carried -- stays active everywhere, which means a real Cloudflare, GitHub, or
+# AWS credential is still caught inside a test file.
+#
+# One rule is this repository's own: the tokedex access-token format, which
+# no upstream rule knows.
+
+[extend]
+useDefault = true
+
+# Sentinel strings such as 'ENV-sentinel-Zx6' and UUID cache keys in recorded
+# protocol fixtures. The SigV4 vectors hold AWS's published example signatures
+# beside `x-amz-security-token`. The access-token vectors are synthetic by construction, and
+# their field names (`token`, `secret`, `keyId`) are this rule's keywords; the
+# access-token rule below still scans them. The password policy's blocklist of
+# well-known weak passwords is a list of `password…` literals, each of which
+# reads to this rule as a keyword followed by the next entry as its value.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Synthetic values in tests, recorded fixtures and token vectors, and the weak-password blocklist."
+  paths = [
+    '''.*\.test\.ts$''',
+    '''^python/tests/.*''',
+    '''^conformance/fixtures/.*''',
+    '''^conformance/vectors/access-token/.*''',
+    '''^conformance/vectors/aws-sigv4/.*''',
+    '''^docs/.*\.md$''',
+    '''^typescript/packages/gateway/src/access/identity/password-policy\.ts$''',
+  ]
+
+  # The generated parity corpus records sha256 digests: the manifest's file
+  # digests (some keyed by case ids that contain "key") and the prompt-cache
+  # affinity digests the gateway sends upstream. Only a bare 64-hex digest is
+  # exempt, and only in those files, so a real key recorded into a golden
+  # still fails.
+  [[rules.allowlists]]
+  description = "sha256 digests in the generated parity corpus."
+  condition = "AND"
+  paths = ['''^conformance/parity/(?:manifest\.v1\.json|goldens/.*)$''']
+  regexTarget = "secret"
+  regexes = ['''^[0-9a-f]{64}$''']
+
+# Documented request examples such as a localhost curl against /v1/chat/completions.
+[[rules]]
+id = "curl-auth-header"
+
+  [rules.allowlist]
+  description = "Documentation request examples."
+  paths = ['''^docs/.*\.md$''']
+
+# tokedex access tokens: inference and management keys, and the session,
+# invite and reset secrets that share their format (docs/user-management/
+# access-keys.md). The regex and allowlist are the grammar module's
+# ACCESS_TOKEN_SCANNER_PATTERN and ACCESS_TOKEN_TEST_ALLOWLIST_PATTERN
+# (typescript/packages/gateway-dashboard/src/access-token-grammar.ts);
+# access-token-scanner.test.ts holds this block to them. The leading boundary consumes a character because `\b` never fires after
+# `_`, so the token is capture group 1. The rule is live in test paths too: test
+# tokens are minted at time 0, and only that keyId form is allowlisted.
+[[rules]]
+id = "tokedex-access-token"
+description = "tokedex access token (tokedex_ik_, tokedex_mk_, tokedex_ss_, tokedex_iv_, tokedex_rs_), checksummed v2 format"
+regex = '''(?:^|[^0-9A-Za-z])(tokedex_(?:ik|mk|ss|iv|rs)_[0-9A-HJKMNP-TV-Z]{26}_[0-9A-Za-z]{49})'''
+secretGroup = 1
+keywords = ["tokedex_ik_", "tokedex_mk_", "tokedex_ss_", "tokedex_iv_", "tokedex_rs_"]
+
+  [rules.allowlist]
+  description = "Test tokens are minted at time 0, so their keyId starts with ten zeros; real keys never do."
+  regexes = ['''^tokedex_(?:ik|mk|ss|iv|rs)_0000000000''']
+
+# Gitignored developer state. These paths cannot reach a commit, so scanning
+# them only makes a local run disagree with CI, where a fresh checkout does not
+# contain them.
+[allowlist]
+description = "Gitignored local runtime state."
+paths = ['''(^|/)\.local/''']

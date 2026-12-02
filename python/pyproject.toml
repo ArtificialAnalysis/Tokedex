@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tokedex"
+dynamic = ["version"]
+description = "Tokedex Python SDK for multi-provider LLM routing."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Artificial Analysis", email = "support@artificialanalysis.ai" }]
+keywords = ["llm", "ai", "tokedex", "router", "failover", "streaming"]
+dependencies = [
+    "pydantic>=2.11",
+    "typing-extensions>=4.6",
+    "jsonschema>=4.23",
+    "cryptography>=42",
+    "httpx2>=2.16.2,<3",
+]
+
+[project.optional-dependencies]
+telemetry = [
+    "opentelemetry-api>=1.27",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
+    "opentelemetry-sdk>=1.27",
+]
+all = [
+    "opentelemetry-api>=1.27",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
+    "opentelemetry-sdk>=1.27",
+]
+
+[tool.hatch.version]
+path = "src/tokedex/_version.py"
+
+[dependency-groups]
+dev = [
+    "hatchling>=1.27",
+    "ruff>=0.6",
+    "pyright>=1.1.400",
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "pytest-xdist>=3.6",
+    "types-jsonschema>=4.23",
+    "pytest-rerunfailures>=16.7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tokedex"]
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/tokedex", "/README.md", "/ARCHITECTURE.md", "/hatch_build.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "D100", "D101", "D102", "D103", "D104"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+# Every public class, method and function of the SDK facade, and of the core it
+# re-exports, carries a docstring.
+"!src/tokedex/{sdk,core}/**" = ["D100", "D101", "D102", "D103", "D104"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tokedex"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# importlib import-mode lets parallel test dirs share basenames (e.g.
+# tests/codecs/openai_chat/test_translator.py + tests/codecs/anthropic/test_translator.py)
+# without __init__.py files — which we must avoid, since a `tests/codecs/__init__.py`
+# would put a `codecs` package on sys.path and shadow the stdlib `codecs` module.
+addopts = '-q --import-mode=importlib -m "not manual"'
+markers = ["manual: opt-in test that depends on real timing"]

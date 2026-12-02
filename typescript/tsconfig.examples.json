@@ -1,0 +1,15 @@
+// Public runnable examples consume built package declarations, just like SDK
+// applications. Run build:refs before this check so those declarations are fresh.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "incremental": false
+  },
+  "include": ["examples/*.ts"],
+  "exclude": ["examples/*.fixture.ts"]
+}

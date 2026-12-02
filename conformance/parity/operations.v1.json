@@ -1,0 +1,471 @@
+{
+  "schemaVersion": "parity-operations.v1",
+  "description": "Every inference operation the self-hosted gateway serves to curl and each SDK exposes as a method. A corpus case names one of these ids per step. `wire` names the conformance/native-wire.v1.json definition an accepted result (or each streamed event) validates against; a parsed operation's result is `{ \"response\": <wire>, \"output_parsed\": <the JSON of its output text> }` and `wire` applies to `response`. `gatewayOnly` lists every other route the gateway serves; each has curl-only cases. `requires` names a gateway composition without which the route is not served. An `embeddedErrors: \"http\"` operation refuses with the gateway's HTTP status, code and message in embedded mode too. A `batch-results` result is `{ \"kind\": \"file\", \"body\": <text> }` for a file answer.",
+  "operations": [
+    {
+      "id": "responses.create",
+      "route": {
+        "method": "POST",
+        "path": "/v1/responses"
+      },
+      "streaming": false,
+      "wire": "ResponseObject",
+      "sdk": {
+        "typescript": "router.responses.create(body, options)",
+        "python": "router.responses.create(**body)",
+        "rust": "router.responses().create(body)"
+      }
+    },
+    {
+      "id": "responses.stream",
+      "route": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "body": {
+          "stream": true
+        }
+      },
+      "streaming": true,
+      "wire": "ResponseStreamEvent",
+      "sdk": {
+        "typescript": "router.responses.stream(body, options)",
+        "python": "router.responses.stream(**body)",
+        "rust": "router.responses().stream(body)"
+      }
+    },
+    {
+      "id": "responses.parse",
+      "route": {
+        "method": "POST",
+        "path": "/v1/responses"
+      },
+      "streaming": false,
+      "wire": "ResponseObject",
+      "parsed": true,
+      "sdk": {
+        "typescript": "router.responses.parse({ ...body, textFormat }, options)",
+        "python": "router.responses.parse(text_format=Model, **body)",
+        "rust": "router.responses().parse::<T>(body)"
+      }
+    },
+    {
+      "id": "messages.create",
+      "route": {
+        "method": "POST",
+        "path": "/v1/messages"
+      },
+      "streaming": false,
+      "wire": "MessageResponse",
+      "sdk": {
+        "typescript": "router.messages.create(body, options)",
+        "python": "router.messages.create(**body)",
+        "rust": "router.messages().create(body)"
+      }
+    },
+    {
+      "id": "messages.stream",
+      "route": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "body": {
+          "stream": true
+        }
+      },
+      "streaming": true,
+      "wire": "MessageStreamEvent",
+      "sdk": {
+        "typescript": "router.messages.stream(body, options)",
+        "python": "router.messages.stream(**body)",
+        "rust": "router.messages().stream(body)"
+      }
+    },
+    {
+      "id": "messages.count_tokens",
+      "route": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens"
+      },
+      "streaming": false,
+      "wire": "MessageTokenCount",
+      "sdk": {
+        "typescript": "router.messages.countTokens(body, options)",
+        "python": "router.messages.count_tokens(**body)",
+        "rust": "router.messages().count_tokens(body)"
+      }
+    },
+    {
+      "id": "chat.completions.create",
+      "route": {
+        "method": "POST",
+        "path": "/v1/chat/completions"
+      },
+      "streaming": false,
+      "wire": "ChatCompletion",
+      "sdk": {
+        "typescript": "router.chat.completions.create(body, options)",
+        "python": "router.chat.completions.create(**body)",
+        "rust": "router.chat().completions().create(body)"
+      }
+    },
+    {
+      "id": "chat.completions.stream",
+      "route": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "body": {
+          "stream": true
+        }
+      },
+      "streaming": true,
+      "wire": "ChatCompletionChunk",
+      "sdk": {
+        "typescript": "router.chat.completions.stream(body, options)",
+        "python": "router.chat.completions.stream(**body)",
+        "rust": "router.chat().completions().stream(body)"
+      }
+    },
+    {
+      "id": "generate_content.create",
+      "route": {
+        "method": "POST",
+        "path": "/v1/models/{model}:generateContent"
+      },
+      "streaming": false,
+      "wire": "GeminiResponse",
+      "sdk": {
+        "typescript": "router.generateContent.create(body, options)",
+        "python": "router.generate_content.create(**body)",
+        "rust": "router.generate_content().create(model, body)"
+      }
+    },
+    {
+      "id": "generate_content.stream",
+      "route": {
+        "method": "POST",
+        "path": "/v1/models/{model}:streamGenerateContent",
+        "query": "alt=sse"
+      },
+      "streaming": true,
+      "wire": "GeminiResponse",
+      "sdk": {
+        "typescript": "router.generateContent.stream(body, options)",
+        "python": "router.generate_content.stream(**body)",
+        "rust": "router.generate_content().stream(model, body)"
+      }
+    },
+    {
+      "id": "models.list",
+      "route": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "streaming": false,
+      "result": "data",
+      "sdk": {
+        "typescript": "router.models.list()",
+        "python": "router.models.list()",
+        "rust": "router.models().list()"
+      }
+    },
+    {
+      "id": "models.discover",
+      "route": {
+        "method": "GET",
+        "path": "/v1/models"
+      },
+      "streaming": false,
+      "sdk": {
+        "typescript": "router.models.discover()",
+        "python": "router.models.discover()",
+        "rust": "router.models().discover()"
+      }
+    },
+    {
+      "id": "models.retrieve",
+      "route": {
+        "method": "GET",
+        "path": "/v1/models/{model+}"
+      },
+      "streaming": false,
+      "sdk": {
+        "typescript": "router.models.retrieve(model)",
+        "python": "router.models.retrieve(model)",
+        "rust": "router.models().retrieve(model)"
+      }
+    },
+    {
+      "id": "limits.retrieve",
+      "route": {
+        "method": "GET",
+        "path": "/v1/limits"
+      },
+      "streaming": false,
+      "embedded": "not-served",
+      "sdk": {
+        "typescript": "router.limits.retrieve()",
+        "python": "router.limits.retrieve()",
+        "rust": "router.limits().retrieve()"
+      },
+      "requires": "user-management"
+    },
+    {
+      "id": "batches.create",
+      "route": {
+        "method": "POST",
+        "path": "/v1/batches"
+      },
+      "streaming": false,
+      "sdk": {
+        "typescript": "router.batches.create(body, options)",
+        "python": "router.batches.create(model=..., operation=..., items=[...])",
+        "rust": "router.batches().create(request)"
+      },
+      "embeddedErrors": "http"
+    },
+    {
+      "id": "batches.retrieve",
+      "route": {
+        "method": "GET",
+        "path": "/v1/batches/{id}"
+      },
+      "streaming": false,
+      "sdk": {
+        "typescript": "router.batches.retrieve(id, options)",
+        "python": "router.batches.retrieve(id)",
+        "rust": "router.batches().retrieve(id)"
+      },
+      "embeddedErrors": "http"
+    },
+    {
+      "id": "batches.cancel",
+      "route": {
+        "method": "POST",
+        "path": "/v1/batches/{id}/cancel"
+      },
+      "streaming": false,
+      "sdk": {
+        "typescript": "router.batches.cancel(id, options)",
+        "python": "router.batches.cancel(id)",
+        "rust": "router.batches().cancel(id)"
+      },
+      "embeddedErrors": "http"
+    },
+    {
+      "id": "batches.results",
+      "route": {
+        "method": "GET",
+        "path": "/v1/batches/{id}/results"
+      },
+      "streaming": false,
+      "sdk": {
+        "typescript": "router.batches.results(id, { file })",
+        "python": "router.batches.results(id, file=...)",
+        "rust": "router.batches().results(id, file)"
+      },
+      "embeddedErrors": "http",
+      "result": "batch-results"
+    }
+  ],
+  "gatewayOnly": [
+    {
+      "id": "gateway.healthz",
+      "route": {
+        "method": "GET",
+        "path": "/healthz"
+      },
+      "reason": "Liveness probe for operators and orchestrators."
+    },
+    {
+      "id": "gateway.readyz",
+      "route": {
+        "method": "GET",
+        "path": "/readyz"
+      },
+      "reason": "Readiness probe for operators and orchestrators."
+    },
+    {
+      "id": "gateway.version",
+      "route": {
+        "method": "GET",
+        "path": "/version"
+      },
+      "reason": "Release identity of the running gateway."
+    },
+    {
+      "id": "gateway.hello",
+      "route": {
+        "method": "GET",
+        "path": "/api/hello"
+      },
+      "reason": "Dashboard connectivity check."
+    },
+    {
+      "id": "gateway.models.retrieve",
+      "route": {
+        "method": "GET",
+        "path": "/v1/models/*"
+      },
+      "reason": "A Gemini model resource (models.get); the SDKs list models instead."
+    },
+    {
+      "id": "gateway.compiled.groups",
+      "route": {
+        "method": "GET",
+        "path": "/v1/compiled/groups"
+      },
+      "reason": "Operator view of the served compiled Groups."
+    },
+    {
+      "id": "gateway.compiled.custom-models",
+      "route": {
+        "method": "GET",
+        "path": "/v1/compiled/custom-models"
+      },
+      "reason": "Operator view of custom models."
+    },
+    {
+      "id": "gateway.batches.list",
+      "route": {
+        "method": "GET",
+        "path": "/v1/batches"
+      },
+      "reason": "The Batch route answers this method; the SDKs have no list."
+    },
+    {
+      "id": "gateway.batches.retrieve-post",
+      "route": {
+        "method": "POST",
+        "path": "/v1/batches/:id"
+      },
+      "reason": "The Batch route answers this method; the SDKs retrieve with GET."
+    },
+    {
+      "id": "gateway.batches.cancel-get",
+      "route": {
+        "method": "GET",
+        "path": "/v1/batches/:id/cancel"
+      },
+      "reason": "The Batch route answers this method; the SDKs cancel with POST."
+    },
+    {
+      "id": "gateway.batches.results-post",
+      "route": {
+        "method": "POST",
+        "path": "/v1/batches/:id/results"
+      },
+      "reason": "The Batch route answers this method; the SDKs read results with GET."
+    },
+    {
+      "id": "gateway.files.list",
+      "route": {
+        "method": "GET",
+        "path": "/v1/files"
+      },
+      "reason": "Provider file storage the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.files.create",
+      "route": {
+        "method": "POST",
+        "path": "/v1/files"
+      },
+      "reason": "Provider file storage the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.files.delete-all",
+      "route": {
+        "method": "DELETE",
+        "path": "/v1/files"
+      },
+      "reason": "Provider file storage the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.files.retrieve",
+      "route": {
+        "method": "GET",
+        "path": "/v1/files/*"
+      },
+      "reason": "Provider file storage the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.files.post",
+      "route": {
+        "method": "POST",
+        "path": "/v1/files/*"
+      },
+      "reason": "Provider file storage the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.files.delete",
+      "route": {
+        "method": "DELETE",
+        "path": "/v1/files/*"
+      },
+      "reason": "Provider file storage the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.gemini-upload.get",
+      "route": {
+        "method": "GET",
+        "path": "/upload/v1beta/files"
+      },
+      "reason": "Gemini resumable file upload the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.gemini-upload.start",
+      "route": {
+        "method": "POST",
+        "path": "/upload/v1beta/files"
+      },
+      "reason": "Gemini resumable file upload the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.gemini-upload.delete",
+      "route": {
+        "method": "DELETE",
+        "path": "/upload/v1beta/files"
+      },
+      "reason": "Gemini resumable file upload the gateway relays; the SDKs have no files API."
+    },
+    {
+      "id": "gateway.v1beta.get",
+      "route": {
+        "method": "GET",
+        "path": "/v1beta/*"
+      },
+      "reason": "Gemini v1beta paths, answered with a pointer to /v1."
+    },
+    {
+      "id": "gateway.v1beta.delete",
+      "route": {
+        "method": "DELETE",
+        "path": "/v1beta/*"
+      },
+      "reason": "Gemini v1beta paths, answered with a pointer to /v1."
+    },
+    {
+      "id": "gateway.v1beta.patch",
+      "route": {
+        "method": "PATCH",
+        "path": "/v1beta/*"
+      },
+      "reason": "Gemini v1beta paths, answered with a pointer to /v1."
+    },
+    {
+      "id": "gateway.v1beta.put",
+      "route": {
+        "method": "PUT",
+        "path": "/v1beta/*"
+      },
+      "reason": "Gemini v1beta paths, answered with a pointer to /v1."
+    },
+    {
+      "id": "gateway.generate_content.count_tokens",
+      "route": {
+        "method": "POST",
+        "path": "/v1/models/{model}:countTokens"
+      },
+      "reason": "Gemini token counting; the SDKs count tokens through Messages only."
+    }
+  ]
+}

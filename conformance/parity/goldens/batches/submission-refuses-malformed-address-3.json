@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches/submission-refuses-malformed-address-3",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+          "clientDialectId": "🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉",
+          "operation": "responses",
+          "items": [
+            {
+              "customId": "valid-item",
+              "body": {
+                "input": "Reply ready.",
+                "max_output_tokens": 64
+              }
+            },
+            {
+              "customId": "invalid-item",
+              "body": {
+                "input": "Reply ready.",
+                "max_output_tokens": -1
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "Batch requires a model, native operation, and items with customId and body."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "Batch requires a model, native operation, and items with customId and body."
+    }
+  },
+  "caseDigest": "88f5cdc5fe95a397cd1d90b102e0496ded0f0a88f4abf3cf260967c339591f49"
+}

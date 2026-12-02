@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/groq/groq-chat-completions-openai-gpt-oss-120b-default/messages/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/groq-chat-completions--openai/gpt-oss-120b--default anthropic.messages turn 3",
+  "authority": "agentic-groq-gpt-oss-120b-messages",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "CEREBRAS_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID": "feedfacefeedfacefeedfacefeedface",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GROQ_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "We need to call the lookup function for key \"alpha\" and \"beta\". Use the functions namespace. Let's call lookup twice."
+              },
+              {
+                "type": "tool_use",
+                "id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+                "content": "A37A1 22"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Now lookup beta."
+              },
+              {
+                "type": "tool_use",
+                "id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+                "content": "B4570 34"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "groq"
+      ],
+      "headers": {
+        "x-tokedex-provider": "groq"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "chatcmpl-8a85e954-352c-453c-954e-9e968816adfd",
+        "object": "chat.completion",
+        "created": 1795929821,
+        "model": "openai/gpt-oss-120b",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "A37A1 22-B4570 34"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "queue_time": 0.053958036,
+          "prompt_tokens": 269,
+          "prompt_time": 0.014489601,
+          "completion_tokens": 15,
+          "completion_time": 0.034990953,
+          "total_tokens": 284,
+          "total_time": 0.049480554
+        },
+        "usage_breakdown": null,
+        "system_fingerprint": "fp_998410db10",
+        "x_groq": {
+          "id": "req_01m8jw4mcpezk9tgjkzg6cys0x",
+          "seed": 1064171289
+        },
+        "service_tier": "on_demand"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-headers/create-malformed-beta",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "WireParseError",
+      "message": "anthropic-beta must contain bounded header tokens"
+    }
+  },
+  "caseDigest": "b7f2dc0dee43d1747d55b08867f1397adc541e4bbd469785727e216659e379c3"
+}

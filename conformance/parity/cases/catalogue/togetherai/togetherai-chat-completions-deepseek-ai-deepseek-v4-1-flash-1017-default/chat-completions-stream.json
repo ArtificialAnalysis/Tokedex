@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/togetherai/togetherai-chat-completions-deepseek-ai-deepseek-v4-1-flash-1017-default/chat-completions-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default chat.completions.stream",
+  "authority": "catalogue-togetherai",
+  "credentials": {
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "sdk-qualification-85fba5d1fb1cdbff5f86bb67c334e925",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek-ai/DeepSeek-V4.1-Flash-1017\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek-ai/DeepSeek-V4.1-Flash-1017\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek-ai/DeepSeek-V4.1-Flash-1017\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

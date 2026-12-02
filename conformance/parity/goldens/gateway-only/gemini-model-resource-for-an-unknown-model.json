@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-model-resource-for-an-unknown-model",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models/fixture-unknown",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "model_not_found",
+            "message": "model is not available on this gateway",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "model_not_found",
+      "message": "model is not available on this gateway",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "fb8c5777683eea528accd043d7b42b5bb25be3c4a4b2745cd1b4c88cdac53d10"
+}

@@ -1,0 +1,868 @@
+{
+  "note": "JSON-Schema strict-patch goldens. See conformance/VECTORS.md.",
+  "cases": [
+    {
+      "name": "closed_object_single_prop",
+      "description": "Closed object → additionalProperties:false + required lists the property.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "closed_object_two_props",
+      "description": "required auto-populated with every property name, in declaration order.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "country"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city",
+            "country"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "city_info",
+      "description": "The structured-output fixture schema shared by every provider.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "population": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "city",
+          "population"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "population": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "city",
+            "population"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "nested_objects",
+      "description": "Recurses into nested object schemas — every level gets additionalProperties:false.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "object",
+                "properties": {
+                  "street": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "street"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "address"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "user": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "street": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "street"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "name",
+                "address"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "user"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "array_of_objects",
+      "description": "Recurses into array item schemas.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "open_record",
+      "description": "z.record → additionalProperties:<schema>; strict-incompatible (not patched).",
+      "input": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "strictCompatible": false
+      }
+    },
+    {
+      "name": "default_value",
+      "description": ".default() is always in the parsed output, so it is required; default preserved.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "unit": {
+            "default": "c",
+            "type": "string",
+            "enum": [
+              "c",
+              "f"
+            ]
+          }
+        },
+        "required": [
+          "city",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "unit": {
+              "default": "c",
+              "type": "string",
+              "enum": [
+                "c",
+                "f"
+              ]
+            }
+          },
+          "required": [
+            "city",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "optional_prop",
+      "description": ".optional() property; strict-incompatible, NOT silently promoted to required.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "a"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "a"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": false
+      }
+    },
+    {
+      "name": "discriminated_union",
+      "description": "z.discriminatedUnion is written as anyOf (Zod writes oneOf, which strict modes refuse); each branch closed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "circle"
+                    ]
+                  },
+                  "radius": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "radius"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "square"
+                    ]
+                  },
+                  "side": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "side"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "shape"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "shape": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "circle"
+                      ]
+                    },
+                    "radius": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "square"
+                      ]
+                    },
+                    "side": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "side"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "shape"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "intersection_merged_object",
+      "description": "z.intersection of two objects merges into one closed object → strict-compatible.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "intersection_allof",
+      "description": "z.intersection that cannot merge emits allOf; strict mode has no AND combinator → incompatible.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "allOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "string",
+                "maxLength": 5
+              }
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "allOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "string",
+                  "maxLength": 5
+                }
+              ]
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": false
+      }
+    },
+    {
+      "name": "recursive_ref",
+      "description": "z.lazy self-reference ($ref: \"#\"); strict mode rejects recursive refs → incompatible.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#"
+            }
+          }
+        },
+        "required": [
+          "value",
+          "children"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#"
+              }
+            }
+          },
+          "required": [
+            "value",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": false
+      }
+    }
+  ],
+  "patcherCases": [
+    {
+      "name": "open_object_gets_additional_properties_false",
+      "description": "Complete `required`, no `additionalProperties` (schemars shape) → patcher adds false.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "country"
+        ]
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city",
+            "country"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "open_nested_objects_closed_recursively",
+      "description": "Nested objects without `additionalProperties` → every level closed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "object",
+                "properties": {
+                  "street": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "street"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address"
+            ]
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "user": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "street": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "street"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "name",
+                "address"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "user"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "open_array_items_closed",
+      "description": "Array of open objects → item schema closed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "top_level_dollar_schema_stripped",
+      "description": "Top-level `$schema` removed (OpenAI strict rejects unknown root keys).",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "x"
+        ]
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "x"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
+      "name": "partial_required_is_incompatible",
+      "description": "`required` missing a property → strict-incompatible; NOT patched (no silent promotion).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "a"
+        ]
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "a"
+          ]
+        },
+        "strictCompatible": false
+      }
+    },
+    {
+      "name": "additional_properties_true_is_incompatible",
+      "description": "`additionalProperties:true` → strict-incompatible; left untouched.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "x"
+        ],
+        "additionalProperties": true
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "x"
+          ],
+          "additionalProperties": true
+        },
+        "strictCompatible": false
+      }
+    },
+    {
+      "name": "ref_sibling_is_incompatible",
+      "description": "`$ref` alongside other keys → strict-incompatible; left untouched.",
+      "input": {
+        "$ref": "#/$defs/Thing",
+        "description": "a thing"
+      },
+      "expected": {
+        "jsonSchema": {
+          "$ref": "#/$defs/Thing",
+          "description": "a thing"
+        },
+        "strictCompatible": false
+      }
+    }
+  ]
+}

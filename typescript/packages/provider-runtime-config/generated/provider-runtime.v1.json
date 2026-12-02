@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic"
+    },
+    {
+      "id": "google",
+      "name": "Google"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI"
+    }
+  ],
+  "providerApis": [
+    {
+      "id": "anthropic-messages",
+      "providerId": "anthropic",
+      "origin": "https://api.anthropic.com",
+      "auth": {
+        "type": "api-key",
+        "header": "x-api-key"
+      },
+      "protocol": "anthropic.messages",
+      "trustedAdapter": "anthropic",
+      "requiredHeaders": {
+        "anthropic-version": "2023-06-01"
+      },
+      "operations": [
+        {
+          "id": "create",
+          "method": "POST",
+          "pathTemplate": "/v1/messages",
+          "responseMode": "buffered"
+        },
+        {
+          "id": "stream",
+          "method": "POST",
+          "pathTemplate": "/v1/messages",
+          "responseMode": "streaming"
+        }
+      ]
+    },
+    {
+      "id": "google-generate-content",
+      "providerId": "google",
+      "origin": "https://generativelanguage.googleapis.com",
+      "auth": {
+        "type": "api-key",
+        "header": "x-goog-api-key"
+      },
+      "protocol": "google.generate-content",
+      "trustedAdapter": "google",
+      "requiredHeaders": {},
+      "operations": [
+        {
+          "id": "generate-content",
+          "method": "POST",
+          "pathTemplate": "/v1beta/models/{model}:generateContent",
+          "responseMode": "buffered"
+        },
+        {
+          "id": "stream-generate-content",
+          "method": "POST",
+          "pathTemplate": "/v1beta/models/{model}:streamGenerateContent?alt=sse",
+          "responseMode": "streaming"
+        }
+      ]
+    },
+    {
+      "id": "openai-chat-completions",
+      "providerId": "openai",
+      "origin": "https://api.openai.com",
+      "auth": {
+        "type": "bearer",
+        "header": "authorization"
+      },
+      "protocol": "openai.chat-completions",
+      "trustedAdapter": "openai",
+      "requiredHeaders": {},
+      "operations": [
+        {
+          "id": "create",
+          "method": "POST",
+          "pathTemplate": "/v1/chat/completions",
+          "responseMode": "buffered"
+        },
+        {
+          "id": "stream",
+          "method": "POST",
+          "pathTemplate": "/v1/chat/completions",
+          "responseMode": "streaming"
+        }
+      ]
+    },
+    {
+      "id": "openai-responses",
+      "providerId": "openai",
+      "origin": "https://api.openai.com",
+      "auth": {
+        "type": "bearer",
+        "header": "authorization"
+      },
+      "protocol": "openai.responses",
+      "trustedAdapter": "openai",
+      "requiredHeaders": {},
+      "operations": [
+        {
+          "id": "create",
+          "method": "POST",
+          "pathTemplate": "/v1/responses",
+          "responseMode": "buffered"
+        },
+        {
+          "id": "stream",
+          "method": "POST",
+          "pathTemplate": "/v1/responses",
+          "responseMode": "streaming"
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "id": "claude-sonnet-5"
+    },
+    {
+      "id": "gemini-2.5-flash"
+    },
+    {
+      "id": "gpt-5.6-luna"
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "anthropic-messages--claude-sonnet-5",
+      "modelId": "claude-sonnet-5",
+      "providerApiId": "anthropic-messages",
+      "providerModelId": "claude-sonnet-5"
+    },
+    {
+      "id": "google-generate-content--gemini-2.5-flash",
+      "modelId": "gemini-2.5-flash",
+      "providerApiId": "google-generate-content",
+      "providerModelId": "gemini-2.5-flash"
+    },
+    {
+      "id": "openai-chat-completions--gpt-5.6-luna",
+      "modelId": "gpt-5.6-luna",
+      "providerApiId": "openai-chat-completions",
+      "providerModelId": "gpt-5.6-luna"
+    },
+    {
+      "id": "openai-responses--gpt-5.6-luna",
+      "modelId": "gpt-5.6-luna",
+      "providerApiId": "openai-responses",
+      "providerModelId": "gpt-5.6-luna"
+    }
+  ],
+  "providerTenants": [
+    {
+      "id": "anthropic-default",
+      "providerId": "anthropic",
+      "credential": {
+        "source": "environment",
+        "name": "ANTHROPIC_API_KEY"
+      },
+      "endpointIds": [
+        "anthropic-messages--claude-sonnet-5"
+      ]
+    },
+    {
+      "id": "google-default",
+      "providerId": "google",
+      "credential": {
+        "source": "environment",
+        "name": "GEMINI_API_KEY"
+      },
+      "endpointIds": [
+        "google-generate-content--gemini-2.5-flash"
+      ]
+    },
+    {
+      "id": "openai-default",
+      "providerId": "openai",
+      "credential": {
+        "source": "environment",
+        "name": "OPENAI_API_KEY"
+      },
+      "endpointIds": [
+        "openai-chat-completions--gpt-5.6-luna",
+        "openai-responses--gpt-5.6-luna"
+      ]
+    }
+  ],
+  "deployments": [
+    {
+      "id": "anthropic-messages--claude-sonnet-5--default",
+      "endpointId": "anthropic-messages--claude-sonnet-5",
+      "providerTenantId": "anthropic-default",
+      "publicModelId": "claude-sonnet-5",
+      "limits": {
+        "maxNativeAttempts": 1,
+        "maxOutputTokens": 128000
+      }
+    },
+    {
+      "id": "google-generate-content--gemini-2.5-flash--default",
+      "endpointId": "google-generate-content--gemini-2.5-flash",
+      "providerTenantId": "google-default",
+      "publicModelId": "gemini-2.5-flash",
+      "limits": {
+        "maxNativeAttempts": 1
+      }
+    },
+    {
+      "id": "openai-chat-completions--gpt-5.6-luna--default",
+      "endpointId": "openai-chat-completions--gpt-5.6-luna",
+      "providerTenantId": "openai-default",
+      "publicModelId": "gpt-5.6-luna",
+      "limits": {
+        "maxNativeAttempts": 1
+      }
+    },
+    {
+      "id": "openai-responses--gpt-5.6-luna--default",
+      "endpointId": "openai-responses--gpt-5.6-luna",
+      "providerTenantId": "openai-default",
+      "publicModelId": "gpt-5.6-luna",
+      "limits": {
+        "maxNativeAttempts": 1
+      }
+    }
+  ]
+}

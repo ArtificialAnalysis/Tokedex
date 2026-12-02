@@ -1,0 +1,131 @@
+{
+  "provider": "amazon-bedrock",
+  "suite": "base",
+  "wire": {
+    "modelInWireBody": false,
+    "wireMessagesKey": "messages"
+  },
+  "request": {
+    "model": "fixture.converse-model-v1",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "text": "Hi"
+          }
+        ]
+      }
+    ]
+  },
+  "nativeResponse": {
+    "output": {
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "text": "Hello!"
+          }
+        ]
+      }
+    },
+    "stopReason": "end_turn",
+    "usage": {
+      "inputTokens": 8,
+      "outputTokens": 3,
+      "totalTokens": 11
+    },
+    "metrics": {
+      "latencyMs": 120
+    }
+  },
+  "expectedResponseSubset": {
+    "provider": "amazon-bedrock",
+    "text": "Hello!",
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 8,
+      "outputTokens": 3,
+      "totalTokens": 11
+    }
+  },
+  "negative": [
+    {
+      "case": "auth401",
+      "response": {
+        "status": 401,
+        "headers": {
+          "x-amzn-ErrorType": "UnrecognizedClientException"
+        },
+        "body": {
+          "message": "The security token included in the request is invalid."
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "Authentication",
+        "statusCode": 401
+      }
+    },
+    {
+      "case": "rateLimit429",
+      "response": {
+        "status": 429,
+        "headers": {
+          "Retry-After": "5",
+          "x-amzn-ErrorType": "ThrottlingException"
+        },
+        "body": {
+          "message": "Too many requests, please wait before trying again."
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "RateLimit",
+        "statusCode": 429,
+        "retryAfterMs": 5000
+      }
+    },
+    {
+      "case": "contextOverflow",
+      "response": {
+        "status": 400,
+        "headers": {
+          "x-amzn-ErrorType": "ValidationException"
+        },
+        "body": {
+          "message": "Input is too long for requested model."
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "ContextWindowExceeded"
+      }
+    },
+    {
+      "case": "untypedBadRequest",
+      "response": {
+        "status": 400,
+        "headers": {
+          "x-amzn-ErrorType": "ValidationException"
+        },
+        "body": {
+          "message": "The provided model identifier is invalid."
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "BadRequest",
+        "statusCode": 400
+      }
+    }
+  ]
+}

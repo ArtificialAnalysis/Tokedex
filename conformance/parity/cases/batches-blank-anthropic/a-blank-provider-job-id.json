@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-blank-anthropic/a-blank-provider-job-id",
+  "source": "Batch clients reject blank provider job IDs and pagination cursors at the same request as the gateway > a blank provider job id",
+  "authority": "differential-batches-blank-anthropic",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
+        "operation": "messages",
+        "items": [
+          {
+            "customId": "row",
+            "body": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Ready?"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": " ﻿"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 1,
+    "status": 502
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

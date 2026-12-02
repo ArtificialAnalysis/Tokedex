@@ -1,0 +1,58 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "reka-ai",
+  "responses": {
+    "reka-flash-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.\n\n",
+              "function_call": null,
+              "reasoning": null,
+              "reasoning_content": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". First, I need to make sure I understand the question correctly. They want the identifier from that string. Identifiers are typically names used in programming to identify variables, functions, classes, etc. They usually follow certain naming conventions, like camelCase or snake_case.\n\nLooking at the string AA_ MATRIX_ ONE_ SHOT_419. Wait, the spaces might be just typos or formatting issues. The actual string is probably AA_MATRIX_ONE_SHOT_419. So the identifier here is the entire string. Maybe they want to know what type of identifier it is. But the question is phrased as \"Which identifier appears in this message?\" So the answer should be the identifier itself. But maybe the user is asking for a specific part of it. Let me check again.\n\nThe example given is AA_...419. Maybe the user is confused about the structure. The whole string is one identifier, following the convention of using underscores to separate words and numbers at the end. So the identifier is AA_MATRIX_ONE_SHOT_419. But the question is phrased as \"which identifier appears\", so perhaps they want to know the name of the identifier, but in the message, it's presented as part of a string. Wait, the user provided the message as \"AA_ MATRIX_ ONE_ SHOT_419\" but likely meant it's a single string without spaces. Maybe the spaces were just formatting here. So the identifier in the message is AA_MATRIX_ONE_SHOT_419. The answer is to state that identifier. The user wants a short sentence, so \"The identifier is AA_MATRIX_ONE_SHOT_419.\" But maybe there's a trick here. Let me think again. Sometimes in coding, identifiers can have certain parts. For example, AA might be a prefix, MATRIX and ONE_SHOT are descriptors, 419 is a number. But the entire thing is the identifier. The user is asking for the identifier present, so the answer is the entire string. So I think the correct answer is that the identifier is AA_MATRIX_ONE_SHOT_419.\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": " <sep>",
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_0b5d41d58ced6a0d",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "reka-flash-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_0b5d41d58ced6a0d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

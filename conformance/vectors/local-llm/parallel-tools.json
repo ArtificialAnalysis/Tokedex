@@ -1,0 +1,67 @@
+{
+  "provider": "local-llm",
+  "suite": "parallel-tools",
+  "request": {
+    "model": "qwen2.5-coder-7b-instruct",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-local-parallel-1",
+    "object": "chat.completion",
+    "model": "qwen2.5-coder-7b-instruct",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_a",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            },
+            {
+              "id": "call_b",
+              "type": "function",
+              "function": {
+                "name": "get_time",
+                "arguments": "{\"tz\":\"JST\"}"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 20,
+      "completion_tokens": 18,
+      "total_tokens": 38
+    }
+  },
+  "expectedToolCalls": [
+    {
+      "id": "call_a",
+      "name": "get_weather",
+      "arguments": {
+        "city": "Tokyo"
+      }
+    },
+    {
+      "id": "call_b",
+      "name": "get_time",
+      "arguments": {
+        "tz": "JST"
+      }
+    }
+  ]
+}

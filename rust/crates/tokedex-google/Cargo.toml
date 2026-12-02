@@ -1,0 +1,25 @@
+[package]
+name = "tokedex-google"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Google Gemini provider for Tokedex."
+
+[dependencies]
+tokedex-core = { workspace = true, features = ["provider-http"] }
+tokedex-catalogue = { workspace = true }
+tokedex-codecs = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+async-trait = { workspace = true }
+futures = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tokedex-test-suite = { workspace = true }
+wiremock = { workspace = true }
+bytes = { workspace = true }
+serde_json = { workspace = true }

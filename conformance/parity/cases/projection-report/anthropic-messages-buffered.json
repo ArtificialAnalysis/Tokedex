@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "projection-report/anthropic-messages-buffered",
+  "source": "Chat and Messages preserve the gateway disclosure when Responses output contains encrypted reasoning > anthropic.messages buffered",
+  "authority": "differential-projection-report",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-5.3-codex",
+        "status": "completed",
+        "output": [
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Visible plan."
+              }
+            ],
+            "encrypted_content": "invented-private-reasoning"
+          },
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "sensitiveValues": [
+    "invented-private-reasoning"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "unlisted-provider-reasoning-controls/responses-summary-and-context-without-an-effort",
+  "source": "hosted models preserve exact native reasoning controls across all three SDKs > responses summary and context without an effort",
+  "authority": "differential-unlisted-provider-reasoning-controls",
+  "reference": "typescript",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-provider-responses",
+        "provider": "openai",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "openai.responses"
+      },
+      {
+        "model": "fixture-provider-messages",
+        "provider": "minimax",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "anthropic.messages",
+        "messages": {
+          "maxOutputTokens": 4096
+        }
+      },
+      {
+        "model": "fixture-provider-gemini",
+        "provider": "google",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "google.generate-content"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "fixture-provider-responses",
+        "input": "hello",
+        "store": false,
+        "max_output_tokens": 64,
+        "reasoning": {
+          "summary": "detailed",
+          "context": "current_turn"
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: response.created\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"fixture-upstream\",\"status\":\"in_progress\",\"output\":[],\"usage\":null}}\n\nevent: response.output_item.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.added\",\"sequence_number\":1,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"in_progress\",\"content\":[]}}\n\nevent: response.content_part.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.added\",\"sequence_number\":2,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"\",\"annotations\":[]}}\n\nevent: response.output_text.delta\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.delta\",\"sequence_number\":3,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"delta\":\"fixture reply\",\"logprobs\":[]}\n\nevent: response.output_text.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.done\",\"sequence_number\":4,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"text\":\"fixture reply\",\"logprobs\":[]}\n\nevent: response.content_part.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.done\",\"sequence_number\":5,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"fixture reply\",\"annotations\":[]}}\n\nevent: response.output_item.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.done\",\"sequence_number\":6,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"fixture reply\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.completed\",\"sequence_number\":7,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"fixture-upstream\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"fixture reply\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "reasoning": {
+        "summary": "detailed",
+        "context": "current_turn"
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

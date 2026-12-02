@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/mistral/mistral-chat-completions-mistral-small-2603-default/chat-completions/create-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/mistral-chat-completions--mistral-small-2603--default openai.chat-completions turn 1",
+  "authority": "agentic-mistral-mistral-small-2603-chat-completions",
+  "credentials": {
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "mistralai/mistral-small-2603",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "f471aa7d3b7b49719e26840d25f07ec8",
+        "created": 1795929832,
+        "model": "mistral-small-2603",
+        "usage": {
+          "prompt_tokens": 129,
+          "total_tokens": 148,
+          "completion_tokens": 19,
+          "prompt_tokens_details": {
+            "cached_tokens": 112
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "service_tier": "standard"
+        },
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "tool_calls",
+            "message": {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "w4kEdEQlh",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"alpha\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "JCL7eKLDF",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"beta\"}"
+                  },
+                  "index": 1
+                }
+              ],
+              "content": ""
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

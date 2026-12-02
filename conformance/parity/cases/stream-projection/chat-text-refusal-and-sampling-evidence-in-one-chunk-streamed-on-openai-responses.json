@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "stream-projection/chat-text-refusal-and-sampling-evidence-in-one-chunk-streamed-on-openai-responses",
+  "source": "all SDK paths match gateway streaming projections of mixed content and provider stops > Chat text, refusal and sampling evidence in one chunk streamed on openai.responses",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "fixture-chat",
+        "input": "Reply yes."
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"chat-latest\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"yes\",\"refusal\":\"Declined.\"},\"finish_reason\":null,\"logprobs\":{\"content\":[{\"token\":\"yes\",\"logprob\":-0.2,\"top_logprobs\":[]}]}}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"chat-latest\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"chat-latest\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

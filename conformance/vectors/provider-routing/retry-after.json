@@ -1,0 +1,283 @@
+{
+  "note": "A provider's Retry-After header value as the milliseconds it asks to wait, read at now (milliseconds since the epoch). Unsigned decimal seconds (digits, with an optional fraction of at least one digit) round to the millisecond, after trimming surrounding space; an HTTP date in IMF-fixdate, RFC 850 or asctime form, case-sensitive and in GMT, counts from now, and a date already past is 0. Any other value, null included, is no Retry-After: expectedMs is null and the backoff applies.",
+  "now": 1793954970000,
+  "cases": [
+    {
+      "value": "5",
+      "expectedMs": 5000
+    },
+    {
+      "value": "0",
+      "expectedMs": 0
+    },
+    {
+      "value": " 7 ",
+      "expectedMs": 7000
+    },
+    {
+      "value": "1.5",
+      "expectedMs": 1500
+    },
+    {
+      "value": "0.5",
+      "expectedMs": 500
+    },
+    {
+      "value": "0.0004",
+      "expectedMs": 0
+    },
+    {
+      "value": "86400",
+      "expectedMs": 86400000
+    },
+    {
+      "value": "0.0005",
+      "expectedMs": 1
+    },
+    {
+      "value": "0.5005",
+      "expectedMs": 501
+    },
+    {
+      "value": "0.00049999999999999999",
+      "expectedMs": 0
+    },
+    {
+      "value": "Fri, 06 Nov 2026 08:49:37 GMT",
+      "expectedMs": 7000
+    },
+    {
+      "value": "Friday, 06-Nov-26 08:49:37 GMT",
+      "expectedMs": 7000
+    },
+    {
+      "value": "Fri Nov  6 08:49:37 2026",
+      "expectedMs": 7000
+    },
+    {
+      "value": "Fri Nov 06 08:49:37 2026",
+      "expectedMs": 7000
+    },
+    {
+      "value": "Thu, 05 Nov 2026 08:49:37 GMT",
+      "expectedMs": 0
+    },
+    {
+      "value": "Sunday, 06-Nov-94 08:49:37 GMT",
+      "expectedMs": 0
+    },
+    {
+      "value": "Thursday, 06-Nov-70 08:49:37 GMT",
+      "expectedMs": 1388534407000
+    },
+    {
+      "value": "Friday, 06-Nov-76 08:49:30 GMT",
+      "expectedMs": 1577923200000
+    },
+    {
+      "value": "Friday, 06-Nov-76 08:49:31 GMT",
+      "expectedMs": 0
+    },
+    {
+      "value": "Fri, 31 Dec 9999 23:59:60 GMT",
+      "expectedMs": 251608345830000
+    },
+    {
+      "value": "Tue, 29 Feb 0000 00:00:00 GMT",
+      "expectedMs": 0
+    },
+    {
+      "value": "Mon, 06 Nov 2026 08:49:37 GMT",
+      "expectedMs": 7000
+    },
+    {
+      "value": null,
+      "expectedMs": null
+    },
+    {
+      "value": "",
+      "expectedMs": null
+    },
+    {
+      "value": "   ",
+      "expectedMs": null
+    },
+    {
+      "value": "-1",
+      "expectedMs": null
+    },
+    {
+      "value": "-0",
+      "expectedMs": null
+    },
+    {
+      "value": "+5",
+      "expectedMs": null
+    },
+    {
+      "value": "1e1",
+      "expectedMs": null
+    },
+    {
+      "value": "1e3",
+      "expectedMs": null
+    },
+    {
+      "value": "0x10",
+      "expectedMs": null
+    },
+    {
+      "value": ".5",
+      "expectedMs": null
+    },
+    {
+      "value": "5.",
+      "expectedMs": null
+    },
+    {
+      "value": "1_0",
+      "expectedMs": null
+    },
+    {
+      "value": "Infinity",
+      "expectedMs": null
+    },
+    {
+      "value": "NaN",
+      "expectedMs": null
+    },
+    {
+      "value": "5 s",
+      "expectedMs": null
+    },
+    {
+      "value": "soon",
+      "expectedMs": null
+    },
+    {
+      "value": "foo 1",
+      "expectedMs": null
+    },
+    {
+      "value": "fri, 06 Nov 2026 08:49:37 GMT",
+      "expectedMs": null
+    },
+    {
+      "value": "Fri, 30 Feb 2026 08:49:37 GMT",
+      "expectedMs": null
+    },
+    {
+      "value": "Fri, 00 Nov 2026 08:49:37 GMT",
+      "expectedMs": null
+    },
+    {
+      "value": "Fri, 06 Nov 2026 24:00:00 GMT",
+      "expectedMs": null
+    },
+    {
+      "value": "Friday, 06-Nov-26T08:49:37 GMT",
+      "expectedMs": null
+    },
+    {
+      "value": "Fri, 06 Nov 2026 08:49:37",
+      "expectedMs": null
+    },
+    {
+      "value": "Fri, 06 Nov 2026 08:49:37 +0000",
+      "expectedMs": null
+    },
+    {
+      "value": "06 Nov 2026 08:49:37 GMT",
+      "expectedMs": null
+    },
+    {
+      "value": "2026-11-06T08:49:37Z",
+      "expectedMs": null
+    }
+  ],
+  "retryAfterMs": {
+    "note": "Anthropic's retry-after-ms header value as milliseconds to wait: the same unsigned decimals, after trimming surrounding space, rounded to the millisecond. Any other value, null included, is no hint (expectedMs null), and Retry-After is read instead.",
+    "cases": [
+      {
+        "value": "7",
+        "expectedMs": 7
+      },
+      {
+        "value": "0",
+        "expectedMs": 0
+      },
+      {
+        "value": " 250 ",
+        "expectedMs": 250
+      },
+      {
+        "value": "1.5",
+        "expectedMs": 2
+      },
+      {
+        "value": "0.4",
+        "expectedMs": 0
+      },
+      {
+        "value": "2.5",
+        "expectedMs": 3
+      },
+      {
+        "value": "0.49999999999999999",
+        "expectedMs": 0
+      },
+      {
+        "value": null,
+        "expectedMs": null
+      },
+      {
+        "value": "",
+        "expectedMs": null
+      },
+      {
+        "value": "-1",
+        "expectedMs": null
+      },
+      {
+        "value": "-0",
+        "expectedMs": null
+      },
+      {
+        "value": "+5",
+        "expectedMs": null
+      },
+      {
+        "value": "1e1",
+        "expectedMs": null
+      },
+      {
+        "value": "5.",
+        "expectedMs": null
+      },
+      {
+        "value": ".5",
+        "expectedMs": null
+      },
+      {
+        "value": "1_0",
+        "expectedMs": null
+      },
+      {
+        "value": "0x10",
+        "expectedMs": null
+      },
+      {
+        "value": "Infinity",
+        "expectedMs": null
+      },
+      {
+        "value": "NaN",
+        "expectedMs": null
+      },
+      {
+        "value": "5 ms",
+        "expectedMs": null
+      }
+    ]
+  }
+}

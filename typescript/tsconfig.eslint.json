@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "incremental": false,
+    "jsx": "preserve"
+  },
+  "include": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "../docker/verify-compiled-gateway-image*.ts", "../docker/gateway-entrypoint.ts", "../docker/in-container/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.local/**",
+    "**/.next/**",
+    "**/frontend/out/**",
+    "**/.wrangler/**",
+    ".tmp/**"
+  ]
+}

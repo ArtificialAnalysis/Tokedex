@@ -1,0 +1,214 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/google/google-generate-content-gemini-3-8-flash-default/generate-content/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/google%2Fgemini-3.8-flash:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 2048
+          },
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "name": "lookup",
+                  "description": "Look up the value stored under a key.",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "The key to look up."
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "candidates": [
+            {
+              "index": 0,
+              "content": {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "id": "call_2120431927958482799",
+                      "name": "lookup",
+                      "args": {
+                        "key": "alpha"
+                      }
+                    },
+                    "thoughtSignature": "Ev0CCvoCAVjVB3tkX6elNqiccSxyhKAa2GpMuL4aLPnDb/tVCAjTn2va33UZMtO6GptbeXPRGQLXckcpPPuIcVmLbJQSrDHRnO7VvcIKR7xGV8n+3Bj++qoRldREwKL3JkVJHACdzW82gLso1RV8WXNYAzujIflVXj4GW3pGBLt615ezAt+7ryVbw/4sAV2cpEXiP5MwkxoNprPkqlhIhoZNe4MLiwCWf4Uu5M06IkStzyPYyu/tCVKziVpkMzlazBN6D6LAMIDnC2VMRMuQ2OVqf2biBdwWO/Xq+hPVEADFq/FGsz6dGFrdu/YM4UrvfsKhzYYIi5hyb5AXMWKb8Z+MQuyCV+VoqlJZRfn9ZtbmBraJdgg4/r32+Ua8hNc/VgkeeVFXiu2ZW+/o0wrGyT3MzJpNsRunlehumgxZXRJGdr2IQpbsItonGqsEv8MeayUo1BOyB6EDxSFacqinrNOvxImMJMnzg3VNudRc5ImucxGaTWVUsZ8evRcTephi"
+                  },
+                  {
+                    "functionCall": {
+                      "id": "call_2120431927958478936",
+                      "name": "lookup",
+                      "args": {
+                        "key": "beta"
+                      }
+                    }
+                  }
+                ]
+              },
+              "finishReason": "STOP",
+              "finishMessage": "Model generated function call(s)."
+            }
+          ],
+          "modelVersion": "gemini-3.8-flash",
+          "responseId": "FbkLa4b_LYL8694Pqu23yAo",
+          "usageMetadata": {
+            "promptTokenCount": 98,
+            "candidatesTokenCount": 28,
+            "thoughtsTokenCount": 62,
+            "totalTokenCount": 188,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 98
+              }
+            ],
+            "serviceTier": "standard"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "candidates": [
+        {
+          "content": {
+            "parts": [
+              {
+                "functionCall": {
+                  "args": {
+                    "key": "alpha"
+                  },
+                  "id": "call_2120431927958482799",
+                  "name": "lookup"
+                },
+                "thoughtSignature": "Ev0CCvoCAVjVB3tkX6elNqiccSxyhKAa2GpMuL4aLPnDb/tVCAjTn2va33UZMtO6GptbeXPRGQLXckcpPPuIcVmLbJQSrDHRnO7VvcIKR7xGV8n+3Bj++qoRldREwKL3JkVJHACdzW82gLso1RV8WXNYAzujIflVXj4GW3pGBLt615ezAt+7ryVbw/4sAV2cpEXiP5MwkxoNprPkqlhIhoZNe4MLiwCWf4Uu5M06IkStzyPYyu/tCVKziVpkMzlazBN6D6LAMIDnC2VMRMuQ2OVqf2biBdwWO/Xq+hPVEADFq/FGsz6dGFrdu/YM4UrvfsKhzYYIi5hyb5AXMWKb8Z+MQuyCV+VoqlJZRfn9ZtbmBraJdgg4/r32+Ua8hNc/VgkeeVFXiu2ZW+/o0wrGyT3MzJpNsRunlehumgxZXRJGdr2IQpbsItonGqsEv8MeayUo1BOyB6EDxSFacqinrNOvxImMJMnzg3VNudRc5ImucxGaTWVUsZ8evRcTephi"
+              },
+              {
+                "functionCall": {
+                  "args": {
+                    "key": "beta"
+                  },
+                  "id": "call_2120431927958478936",
+                  "name": "lookup"
+                }
+              }
+            ],
+            "role": "model"
+          },
+          "finishMessage": "Model generated function call(s).",
+          "finishReason": "STOP",
+          "index": 0
+        }
+      ],
+      "modelVersion": "gemini-3.8-flash",
+      "responseId": "FbkLa4b_LYL8694Pqu23yAo",
+      "usageMetadata": {
+        "candidatesTokenCount": 28,
+        "promptTokenCount": 98,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 98
+          }
+        ],
+        "serviceTier": "standard",
+        "thoughtsTokenCount": 62,
+        "totalTokenCount": 188
+      }
+    }
+  },
+  "caseDigest": "9e2658c2362760b013f8e77a5ca1b2860cabadeb333e3beb71fc823eb449b713"
+}

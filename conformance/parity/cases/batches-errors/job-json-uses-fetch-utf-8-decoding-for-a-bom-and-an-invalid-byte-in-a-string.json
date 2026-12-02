@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-errors/job-json-uses-fetch-utf-8-decoding-for-a-bom-and-an-invalid-byte-in-a-string",
+  "source": "Batch clients preserve definite provider errors and expose gateway file metadata > job JSON uses Fetch UTF-8 decoding for a BOM and an invalid byte in a string",
+  "authority": "differential-batches-errors",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+        "operation": "responses",
+        "items": [
+          {
+            "customId": "row",
+            "body": {
+              "input": "Ready?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "operation": "batches.retrieve",
+      "body": {
+        "id": "$batch"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-input"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-job",
+        "output_file_id": "fixture-output"
+      }
+    },
+    {
+      "base64": "77u/eyJpZCI6ImZpeHR1cmUtam9iIiwic3RhdHVzIjoi/yJ9"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 3
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

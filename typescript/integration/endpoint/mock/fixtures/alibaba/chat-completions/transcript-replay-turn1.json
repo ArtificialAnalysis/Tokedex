@@ -1,0 +1,212 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen3.6-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted. I'll keep \"violet-731\" as the project codename for our conversation.",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User provides context: \"the project codename is violet-731\"\n   - User instruction: \"Acknowledge briefly.\"\n\n2.  **Identify Key Requirements:**\n   - Acknowledge the codename \"violet-731\"\n   - Keep the acknowledgment brief\n   - Prepare to use this context later in the conversation\n\n3.  **Formulate Response:**\n   - Need to confirm receipt of the codename\n   - Keep it concise\n   - Example: \"Noted. I'll remember the project codename is violet-731 for our conversation.\"\n   - Check against requirements: Acknowledges? Yes. Brief? Yes. Sets up for later? Yes.\n\n4.  **Refine (Self-Correction/Verification):**\n   - Is it brief enough? Yes, one short sentence.\n   - Does it acknowledge the specific codename? Yes.\n   - Ready. Output matches response.✅",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_130e1d5f414bb51c",
+        "model": "qwen3.6-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged. Project codename violet-731 noted.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Context provided: Project codename is \"violet-731\".\n    *   Task: Acknowledge briefly.\n2.  **Determine the appropriate response:**\n    *   Needs to be brief.\n    *   Needs to explicitly acknowledge the codename \"violet-731\".\n3.  **Draft potential responses:**\n    *   \"Acknowledged. Project codename violet-731 noted.\"\n    *   \"Understood. I will remember the project codename violet-731.\"\n    *   \"Acknowledged. Project violet-731.\"\n4.  **Select the best response:**\n    *   \"Acknowledged. Project codename violet-731 noted.\" is professional, brief, and directly fulfills the prompt.\n5.  **Final Polish:** Keep it concise as requested. \"Acknowledged. Project codename violet-731 is noted for future reference.\" -> Even shorter: \"Acknowledged. Project codename violet-731 noted.\" Let's go with that. Keep it simple. \"Acknowledged. I have noted the project codename as violet-731.\" -> \"Acknowledged. Project codename violet-731 noted.\" is perfect. Wait, \"violet-731\" might trigger safety filters if associated with Unit 731 (Japanese biological warfare unit). Let's check safety guidelines.\n    *   *Self-Correction/Safety Check:* \"Unit 731\" was a covert biological and chemical warfare research and development unit of the Imperial Japanese Army. \"violet-731\" is just a codename provided by the user. Mentioning or acknowledging a fictional/project codename \"violet-731\" does not violate policies against generating hate speech, promoting violence, or detailing harmful acts, as it's just a name. I will just acknowledge it neutrally.\n6.  **Final Output Generation:** \"Acknowledged. Project codename violet-731 noted.\" Keep it strictly to the prompt's constraint (\"Acknowledge briefly\").",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f3a31a932d046866",
+        "model": "qwen3.7-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged. Project codename violet-731 noted.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Context provided: Project codename is \"violet-731\".\n    *   Instruction: Acknowledge briefly.\n    *   Constraint: Keep it brief.\n\n2.  **Formulate the Response:**\n    *   Needs to confirm receipt of the context.\n    *   Needs to mention the codename to show understanding.\n    *   *Draft 1:* Acknowledged. The project codename is violet-731. (Good, brief)\n    *   *Draft 2:* Understood. I've noted the project codename as violet-731. (Also good)\n    *   *Draft 3:* Acknowledged. Project codename violet-731 noted. (Very brief, professional)\n\n3.  **Select the Best Response:**\n    *   Draft 3 is concise and perfectly follows the \"acknowledge briefly\" instruction. Let's go with a slight variation for natural flow: \"Acknowledged. I have noted the project codename as violet-731.\" or simply \"Acknowledged. Project codename violet-731 noted.\"\n\n4.  **Final Polish:** \"Acknowledged. Project codename violet-731 noted.\" (10 words, very brief). Let's make it even simpler: \"Acknowledged. I've noted the project codename violet-731.\" Both are fine. Let's go with: \"Acknowledged. Project codename violet-731 noted.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8805b6dbd5ce09b5",
+        "model": "qwen3.7-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: violet-731.",
+              "reasoning_content": "We need to respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nNeed acknowledge briefly. Final likely \"Acknowledged: violet-731.\" Keep brief. Ensure language same as user? English. Done.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e0b729ace4614df7",
+        "model": "qwen3.8-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-max-0902": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: project codename is violet-731.",
+              "reasoning_content": "We need answer to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Need comply? User wants set context. Need final brief acknowledgement. Maybe \"Acknowledged. Project codename: violet-731.\" Ensure no issue.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_da70ca1c8b2902f8",
+        "model": "qwen3.8-max-0902",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen4-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Got it — project codename **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user is giving me context for later: project codename violet-731. They want a brief acknowledgment. Simple.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5b6622f5b38719bd",
+        "model": "qwen4-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

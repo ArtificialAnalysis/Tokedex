@@ -1,0 +1,41 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "inco",
+  "responses": {
+    "glm-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier **AA_MATRIX_ONE_SHOT_419** appears in the message.",
+              "reasoning_content": "The user is asking about an identifier \"AA_MATRIX_ONE_SHOT_419\" and wants to know which identifier appears in a message. But there's no message provided here. The question seems to reference a message that isn't included in the conversation.\n\nWait, let me re-read: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" — the user seems to be treating \"AA_MATRIX_ONE_SHOT_419\" as the message itself, and asking which identifier appears in it. In that case, the identifier would be \"AA_MATRIX_ONE_SHOT_419\" itself.\n\nSo the answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in the message. That's a bit tautological, but the question likely comes from some test format where the answer is simply the identifier string.\n\nAnswer in one short sentence: \"The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d5e057feca7ce94e",
+        "model": "glm-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,631 @@
+{
+  "note": "Gateway-dialect tool-call signature vectors. Pins, per SERVER dialect, that (1) a signed tool call survives wire→IR→wire, (2) an unsigned one emits a byte-identical no-key wire, and (3) an empty-string signature is absent in both directions. Emitted through the real TS codecs. Language-neutral: `egress.response` is canonical IR, `ingress.wireRequest` is a complete dialect request body. See conformance/VECTORS.md.",
+  "suite": "gateway-dialects",
+  "name": "tool-call-signature",
+  "meta": {
+    "id": "gwsig_0",
+    "model": "gemini-3-pro",
+    "created": 1700000000
+  },
+  "signature": "c2lnLTEyMw==",
+  "dialects": [
+    {
+      "dialect": "openai-chat",
+      "signatureWirePath": "tool_call.extra_content.google.thought_signature",
+      "toolCallWirePath": "choices[0].message.tool_calls[0]",
+      "echoShape": "messages[] entry { role: \"assistant\", content: null, tool_calls: [<toolCallWire>] }",
+      "cases": [
+        {
+          "name": "signed_survives_wire_to_ir_to_wire",
+          "description": "A signed tool call emits the dialect signature key on egress; echoing that exact wire object back on the next turn restores `ToolCall.signature` verbatim — a fixed point.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  },
+                  "signature": "c2lnLTEyMw=="
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "id": "call_0",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              },
+              "extra_content": {
+                "google": {
+                  "thought_signature": "c2lnLTEyMw=="
+                }
+              }
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "messages": [
+                {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [
+                    {
+                      "id": "call_0",
+                      "type": "function",
+                      "function": {
+                        "name": "get_weather",
+                        "arguments": "{\"city\":\"Tokyo\"}"
+                      },
+                      "extra_content": {
+                        "google": {
+                          "thought_signature": "c2lnLTEyMw=="
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}",
+                "signature": "c2lnLTEyMw=="
+              }
+            ]
+          }
+        },
+        {
+          "name": "unsigned_emits_no_signature_key",
+          "description": "An unsigned tool call emits NO signature key anywhere on the wire object — byte-identical to the wire before per-call signatures existed. Ingress of that object yields an IR tool call with no `signature`.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  }
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "id": "call_0",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "messages": [
+                {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [
+                    {
+                      "id": "call_0",
+                      "type": "function",
+                      "function": {
+                        "name": "get_weather",
+                        "arguments": "{\"city\":\"Tokyo\"}"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty_signature_is_absent_in_both_directions",
+          "description": "An empty-string `ToolCall.signature` is ABSENT: egress emits the same key-less wire object as the unsigned case, and an ingress wire object carrying an explicit empty signature decodes to an IR tool call with no `signature`.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  },
+                  "signature": ""
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "id": "call_0",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "messages": [
+                {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [
+                    {
+                      "id": "call_0",
+                      "type": "function",
+                      "function": {
+                        "name": "get_weather",
+                        "arguments": "{\"city\":\"Tokyo\"}"
+                      },
+                      "extra_content": {
+                        "google": {
+                          "thought_signature": ""
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "dialect": "responses",
+      "signatureWirePath": "function_call.extra_content.google.thought_signature",
+      "toolCallWirePath": "output[<type=\"function_call\">]",
+      "echoShape": "input[] entry: the function_call item, replayed verbatim",
+      "cases": [
+        {
+          "name": "signed_survives_wire_to_ir_to_wire",
+          "description": "A signed tool call emits the dialect signature key on egress; echoing that exact wire object back on the next turn restores `ToolCall.signature` verbatim — a fixed point.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  },
+                  "signature": "c2lnLTEyMw=="
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "type": "function_call",
+              "id": "gwsig_0-fc-0",
+              "call_id": "call_0",
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Tokyo\"}",
+              "status": "completed",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "c2lnLTEyMw=="
+                }
+              }
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "input": [
+                {
+                  "type": "function_call",
+                  "id": "gwsig_0-fc-0",
+                  "call_id": "call_0",
+                  "name": "get_weather",
+                  "arguments": "{\"city\":\"Tokyo\"}",
+                  "status": "completed",
+                  "extra_content": {
+                    "google": {
+                      "thought_signature": "c2lnLTEyMw=="
+                    }
+                  }
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}",
+                "signature": "c2lnLTEyMw=="
+              }
+            ]
+          }
+        },
+        {
+          "name": "unsigned_emits_no_signature_key",
+          "description": "An unsigned tool call emits NO signature key anywhere on the wire object — byte-identical to the wire before per-call signatures existed. Ingress of that object yields an IR tool call with no `signature`.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  }
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "type": "function_call",
+              "id": "gwsig_0-fc-0",
+              "call_id": "call_0",
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Tokyo\"}",
+              "status": "completed"
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "input": [
+                {
+                  "type": "function_call",
+                  "id": "gwsig_0-fc-0",
+                  "call_id": "call_0",
+                  "name": "get_weather",
+                  "arguments": "{\"city\":\"Tokyo\"}",
+                  "status": "completed"
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty_signature_is_absent_in_both_directions",
+          "description": "An empty-string `ToolCall.signature` is ABSENT: egress emits the same key-less wire object as the unsigned case, and an ingress wire object carrying an explicit empty signature decodes to an IR tool call with no `signature`.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  },
+                  "signature": ""
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "type": "function_call",
+              "id": "gwsig_0-fc-0",
+              "call_id": "call_0",
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Tokyo\"}",
+              "status": "completed"
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "input": [
+                {
+                  "type": "function_call",
+                  "id": "gwsig_0-fc-0",
+                  "call_id": "call_0",
+                  "name": "get_weather",
+                  "arguments": "{\"city\":\"Tokyo\"}",
+                  "status": "completed",
+                  "extra_content": {
+                    "google": {
+                      "thought_signature": ""
+                    }
+                  }
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\"}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "dialect": "anthropic",
+      "signatureWirePath": "tool_use.signature",
+      "toolCallWirePath": "content[<type=\"tool_use\">]",
+      "echoShape": "messages[] entry { role: \"assistant\", content: [<toolCallWire>] }",
+      "cases": [
+        {
+          "name": "signed_survives_wire_to_ir_to_wire",
+          "description": "A signed tool call emits the dialect signature key on egress; echoing that exact wire object back on the next turn restores `ToolCall.signature` verbatim — a fixed point.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  },
+                  "signature": "c2lnLTEyMw=="
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "type": "tool_use",
+              "id": "call_0",
+              "name": "get_weather",
+              "input": {
+                "city": "Tokyo"
+              },
+              "signature": "c2lnLTEyMw=="
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "messages": [
+                {
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "tool_use",
+                      "id": "call_0",
+                      "name": "get_weather",
+                      "input": {
+                        "city": "Tokyo"
+                      },
+                      "signature": "c2lnLTEyMw=="
+                    }
+                  ]
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": {
+                  "city": "Tokyo"
+                },
+                "signature": "c2lnLTEyMw=="
+              }
+            ]
+          }
+        },
+        {
+          "name": "unsigned_emits_no_signature_key",
+          "description": "An unsigned tool call emits NO signature key anywhere on the wire object — byte-identical to the wire before per-call signatures existed. Ingress of that object yields an IR tool call with no `signature`.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  }
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "type": "tool_use",
+              "id": "call_0",
+              "name": "get_weather",
+              "input": {
+                "city": "Tokyo"
+              }
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "messages": [
+                {
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "tool_use",
+                      "id": "call_0",
+                      "name": "get_weather",
+                      "input": {
+                        "city": "Tokyo"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": {
+                  "city": "Tokyo"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty_signature_is_absent_in_both_directions",
+          "description": "An empty-string `ToolCall.signature` is ABSENT: egress emits the same key-less wire object as the unsigned case, and an ingress wire object carrying an explicit empty signature decodes to an IR tool call with no `signature`.",
+          "egress": {
+            "response": {
+              "id": "gwsig_0",
+              "provider": "google",
+              "model": "gemini-3-pro",
+              "text": "",
+              "toolCalls": [
+                {
+                  "id": "call_0",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  },
+                  "signature": ""
+                }
+              ],
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "expectedToolCallWire": {
+              "type": "tool_use",
+              "id": "call_0",
+              "name": "get_weather",
+              "input": {
+                "city": "Tokyo"
+              }
+            }
+          },
+          "ingress": {
+            "wireRequest": {
+              "model": "gemini-3-pro",
+              "messages": [
+                {
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "tool_use",
+                      "id": "call_0",
+                      "name": "get_weather",
+                      "input": {
+                        "city": "Tokyo"
+                      },
+                      "signature": ""
+                    }
+                  ]
+                }
+              ]
+            },
+            "expectedToolCalls": [
+              {
+                "id": "call_0",
+                "name": "get_weather",
+                "arguments": {
+                  "city": "Tokyo"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "provider": "anthropic",
+  "suite": "cache-control",
+  "request": {
+    "model": "claude-3-5-haiku-latest",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a long-lived assistant with a large, stable system preamble."
+      },
+      {
+        "role": "user",
+        "content": "First question"
+      },
+      {
+        "role": "assistant",
+        "content": "First answer"
+      },
+      {
+        "role": "user",
+        "content": "Second question"
+      }
+    ]
+  },
+  "nativeResponse": {
+    "id": "msg_contract_1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-3-5-haiku-20241022",
+    "content": [
+      {
+        "type": "text",
+        "text": "Hello!"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 3
+    }
+  },
+  "expectedWireMarkers": [
+    "cache_control",
+    "ephemeral"
+  ]
+}

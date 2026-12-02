@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-responses-reasoning/reasoning-summary-null",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: This custom model requires a value for an explicit reasoning control"
+    }
+  },
+  "caseDigest": "a503577563e9b76c2d4b72fa21f9a59f16f1b1ff97823c4d562a54f35a0d8240"
+}

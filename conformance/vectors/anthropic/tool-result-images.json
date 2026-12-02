@@ -1,0 +1,238 @@
+{
+  "provider": "anthropic",
+  "suite": "tool-result-images",
+  "cases": [
+    {
+      "name": "single_text_and_image",
+      "request": {
+        "model": "claude-3-5-haiku-latest",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run the query."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "toolu_a",
+                "name": "run_query",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "toolu_a",
+            "content": [
+              {
+                "type": "text",
+                "text": "36 rows"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    72,
+                    105
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "continue"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run the query."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_a",
+                "name": "run_query",
+                "input": {}
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_a",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "36 rows"
+                  },
+                  {
+                    "type": "image",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "image/png",
+                      "data": "SGk="
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "continue"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two_tool_results_coalesce",
+      "request": {
+        "model": "claude-3-5-haiku-latest",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "toolu_a",
+                "name": "run_a",
+                "arguments": {}
+              },
+              {
+                "id": "toolu_b",
+                "name": "run_b",
+                "arguments": {}
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "toolu_a",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/png",
+                  "data": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "toolu_b",
+            "content": [
+              {
+                "type": "text",
+                "text": "ok"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "image/jpeg",
+                  "data": [
+                    4,
+                    5,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "next"
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_a",
+                "name": "run_a",
+                "input": {}
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_b",
+                "name": "run_b",
+                "input": {}
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_a",
+                "content": [
+                  {
+                    "type": "image",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "image/png",
+                      "data": "AQID"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_b",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "ok"
+                  },
+                  {
+                    "type": "image",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "image/jpeg",
+                      "data": "BAUG"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "next"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test-d.ts",
+    "src/**/*.fixtures.ts"
+  ],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../codecs"
+    },
+    {
+      "path": "../custom-models"
+    },
+    {
+      "path": "../engine"
+    },
+    {
+      "path": "../provider-configuration"
+    },
+    {
+      "path": "../provider-runtime-assets"
+    },
+    {
+      "path": "../telemetry"
+    }
+  ]
+}

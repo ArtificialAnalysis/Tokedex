@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-v1beta-patch-points-to-v1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "PATCH",
+        "path": "/v1beta/files/fixture-file",
+        "headers": {
+          "x-goog-api-key": "$api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
+    }
+  },
+  "caseDigest": "2149b06a8e357a6cdf5b3b790bfecb17cee99d1e516d19d914ac11ca1e0aeb68"
+}

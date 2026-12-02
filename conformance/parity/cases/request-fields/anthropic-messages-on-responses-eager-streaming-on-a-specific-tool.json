@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-fields/anthropic-messages-on-responses-eager-streaming-on-a-specific-tool",
+  "source": "all SDK paths match gateway admission and provider request fields > anthropic.messages on responses: eager streaming on a specific tool",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "max_tokens": 128,
+        "tools": [
+          {
+            "name": "read",
+            "input_schema": {
+              "type": "object"
+            }
+          },
+          {
+            "name": "write",
+            "input_schema": {
+              "type": "object"
+            },
+            "eager_input_streaming": true
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.tools[1].eager_input_streaming"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

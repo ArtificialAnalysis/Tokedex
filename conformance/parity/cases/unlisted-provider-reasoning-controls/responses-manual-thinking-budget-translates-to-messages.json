@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "unlisted-provider-reasoning-controls/responses-manual-thinking-budget-translates-to-messages",
+  "source": "hosted models preserve exact native reasoning controls across all three SDKs > responses manual thinking budget translates to messages",
+  "authority": "differential-unlisted-provider-reasoning-controls",
+  "reference": "typescript",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-provider-responses",
+        "provider": "openai",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "openai.responses"
+      },
+      {
+        "model": "fixture-provider-messages",
+        "provider": "minimax",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "anthropic.messages",
+        "messages": {
+          "maxOutputTokens": 4096
+        }
+      },
+      {
+        "model": "fixture-provider-gemini",
+        "provider": "google",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "google.generate-content"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-provider-messages",
+        "input": "hello",
+        "store": false,
+        "max_output_tokens": 4096,
+        "reasoning": {
+          "mode": "manual",
+          "budget_tokens": 2048
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "fixture-upstream",
+        "content": [
+          {
+            "type": "text",
+            "text": "fixture reply"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "thinking": {
+        "type": "enabled",
+        "budget_tokens": 2048
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

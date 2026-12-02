@@ -1,0 +1,446 @@
+{
+  "note": "Access-token v2 grammar golden. A token is tokedex_<type>_<keyId>_<secret><checksum>, exactly 87 ASCII characters: a registered type, a 26-character uppercase Crockford ULID, 43 base62 characters and a 6-character checksum. The checksum is CRC-32/ISO-HDLC (zlib crc32) of the ASCII bytes before it, base62-encoded big-endian over base62Alphabet and left-padded with \"0\" to 6 characters. Each port asserts parse(case.token, case.accept) == case.expected (null for every malformation, never a throw), isWellFormed(case.token) == case.wellFormed (parse under every registered type), and classify(case.token) == case.family (prefix-only routing: a registered type, \"vk\" or \"other\"). For each valid entry it asserts the checksum and crc32 of tokedex_<type>_<keyId>_<secret>, the preview, and verifier == \"hmac1:v1:\" + hex(HMAC-SHA-256(root, token)). Session, invite and reset secrets (ss, iv, rs) parse only where the caller accepts their type, never as bearers (bearerTypes). Tokens use time-0 keyIds, the form testAllowlistPattern exempts from scannerPattern. Synthetic values. See conformance/VECTORS.md.",
+  "root": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "length": 87,
+  "types": [
+    "ik",
+    "mk",
+    "ss",
+    "iv",
+    "rs"
+  ],
+  "bearerTypes": [
+    "ik",
+    "mk"
+  ],
+  "base62Alphabet": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+  "scannerPattern": "(?:^|[^0-9A-Za-z])(tokedex_(?:ik|mk|ss|iv|rs)_[0-9A-HJKMNP-TV-Z]{26}_[0-9A-Za-z]{49})",
+  "testAllowlistPattern": "^tokedex_(?:ik|mk|ss|iv|rs)_0000000000",
+  "checksumCheck": {
+    "input": "123456789",
+    "crc32": 3421780262,
+    "checksum": "3jZRME"
+  },
+  "valid": [
+    {
+      "name": "inference-key",
+      "type": "ik",
+      "keyId": "0000000000A1B2C3D4E5F6G7H1",
+      "secret": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg",
+      "crc32": 2895919603,
+      "checksum": "39yyyh",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh",
+      "preview": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_…",
+      "verifier": "hmac1:v1:0b4ec70ff857e695ec1910666ddffdd9f2eb4da4771135045a254d8a360e0b0c"
+    },
+    {
+      "name": "management-key",
+      "type": "mk",
+      "keyId": "0000000000A1B2C3D4E5F6G7H2",
+      "secret": "BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr",
+      "crc32": 1060882391,
+      "checksum": "19nLyJ",
+      "token": "tokedex_mk_0000000000A1B2C3D4E5F6G7H2_BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr19nLyJ",
+      "preview": "tokedex_mk_0000000000A1B2C3D4E5F6G7H2_…",
+      "verifier": "hmac1:v1:dd0edcbaffc7259f5d3aea19fe4901fecfd892f3acad43d2432b3596a814afaa"
+    },
+    {
+      "name": "session-secret",
+      "type": "ss",
+      "keyId": "0000000000A1B2C3D4E5F6G7H3",
+      "secret": "MNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012",
+      "crc32": 1925070701,
+      "checksum": "26HOpR",
+      "token": "tokedex_ss_0000000000A1B2C3D4E5F6G7H3_MNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01226HOpR",
+      "preview": "tokedex_ss_0000000000A1B2C3D4E5F6G7H3_…",
+      "verifier": "hmac1:v1:8dc570924d95f6ceae566e7912f157c59840d3b5aa38728e13641f0e13586d44"
+    },
+    {
+      "name": "invite-secret",
+      "type": "iv",
+      "keyId": "0000000000A1B2C3D4E5F6G7H4",
+      "secret": "XYZabcdefghijklmnopqrstuvwxyz0123456789ABCD",
+      "crc32": 3890800314,
+      "checksum": "4FJOtm",
+      "token": "tokedex_iv_0000000000A1B2C3D4E5F6G7H4_XYZabcdefghijklmnopqrstuvwxyz0123456789ABCD4FJOtm",
+      "preview": "tokedex_iv_0000000000A1B2C3D4E5F6G7H4_…",
+      "verifier": "hmac1:v1:2a0e785556922f826e165242b168935dbccbd3b0bf77466ecb8dbe48f3aadd16"
+    },
+    {
+      "name": "reset-secret",
+      "type": "rs",
+      "keyId": "0000000000A1B2C3D4E5F6G7H5",
+      "secret": "ijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNO",
+      "crc32": 2171021924,
+      "checksum": "2MvNye",
+      "token": "tokedex_rs_0000000000A1B2C3D4E5F6G7H5_ijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNO2MvNye",
+      "preview": "tokedex_rs_0000000000A1B2C3D4E5F6G7H5_…",
+      "verifier": "hmac1:v1:87f188f07390c6548abbf523a53a9f896e84f36150229fb08c830e2ed4110d19"
+    }
+  ],
+  "cases": [
+    {
+      "name": "inference-key-as-its-own-type",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh",
+      "accept": [
+        "ik"
+      ],
+      "expected": {
+        "type": "ik",
+        "keyId": "0000000000A1B2C3D4E5F6G7H1",
+        "secret": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg"
+      },
+      "wellFormed": true,
+      "family": "ik"
+    },
+    {
+      "name": "management-key-as-its-own-type",
+      "token": "tokedex_mk_0000000000A1B2C3D4E5F6G7H2_BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr19nLyJ",
+      "accept": [
+        "mk"
+      ],
+      "expected": {
+        "type": "mk",
+        "keyId": "0000000000A1B2C3D4E5F6G7H2",
+        "secret": "BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr"
+      },
+      "wellFormed": true,
+      "family": "mk"
+    },
+    {
+      "name": "session-secret-as-its-own-type",
+      "token": "tokedex_ss_0000000000A1B2C3D4E5F6G7H3_MNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01226HOpR",
+      "accept": [
+        "ss"
+      ],
+      "expected": {
+        "type": "ss",
+        "keyId": "0000000000A1B2C3D4E5F6G7H3",
+        "secret": "MNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012"
+      },
+      "wellFormed": true,
+      "family": "ss"
+    },
+    {
+      "name": "invite-secret-as-its-own-type",
+      "token": "tokedex_iv_0000000000A1B2C3D4E5F6G7H4_XYZabcdefghijklmnopqrstuvwxyz0123456789ABCD4FJOtm",
+      "accept": [
+        "iv"
+      ],
+      "expected": {
+        "type": "iv",
+        "keyId": "0000000000A1B2C3D4E5F6G7H4",
+        "secret": "XYZabcdefghijklmnopqrstuvwxyz0123456789ABCD"
+      },
+      "wellFormed": true,
+      "family": "iv"
+    },
+    {
+      "name": "reset-secret-as-its-own-type",
+      "token": "tokedex_rs_0000000000A1B2C3D4E5F6G7H5_ijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNO2MvNye",
+      "accept": [
+        "rs"
+      ],
+      "expected": {
+        "type": "rs",
+        "keyId": "0000000000A1B2C3D4E5F6G7H5",
+        "secret": "ijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNO"
+      },
+      "wellFormed": true,
+      "family": "rs"
+    },
+    {
+      "name": "inference-key-as-bearer",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh",
+      "accept": [
+        "ik",
+        "mk"
+      ],
+      "expected": {
+        "type": "ik",
+        "keyId": "0000000000A1B2C3D4E5F6G7H1",
+        "secret": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg"
+      },
+      "wellFormed": true,
+      "family": "ik"
+    },
+    {
+      "name": "management-key-as-bearer",
+      "token": "tokedex_mk_0000000000A1B2C3D4E5F6G7H2_BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr19nLyJ",
+      "accept": [
+        "ik",
+        "mk"
+      ],
+      "expected": {
+        "type": "mk",
+        "keyId": "0000000000A1B2C3D4E5F6G7H2",
+        "secret": "BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr"
+      },
+      "wellFormed": true,
+      "family": "mk"
+    },
+    {
+      "name": "session-secret-as-bearer",
+      "token": "tokedex_ss_0000000000A1B2C3D4E5F6G7H3_MNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01226HOpR",
+      "accept": [
+        "ik",
+        "mk"
+      ],
+      "expected": null,
+      "wellFormed": true,
+      "family": "ss"
+    },
+    {
+      "name": "invite-secret-as-bearer",
+      "token": "tokedex_iv_0000000000A1B2C3D4E5F6G7H4_XYZabcdefghijklmnopqrstuvwxyz0123456789ABCD4FJOtm",
+      "accept": [
+        "ik",
+        "mk"
+      ],
+      "expected": null,
+      "wellFormed": true,
+      "family": "iv"
+    },
+    {
+      "name": "reset-secret-as-bearer",
+      "token": "tokedex_rs_0000000000A1B2C3D4E5F6G7H5_ijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNO2MvNye",
+      "accept": [
+        "ik",
+        "mk"
+      ],
+      "expected": null,
+      "wellFormed": true,
+      "family": "rs"
+    },
+    {
+      "name": "management-key-on-the-inference-plane",
+      "token": "tokedex_mk_0000000000A1B2C3D4E5F6G7H2_BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr19nLyJ",
+      "accept": [
+        "ik"
+      ],
+      "expected": null,
+      "wellFormed": true,
+      "family": "mk"
+    },
+    {
+      "name": "inference-key-on-the-control-plane",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh",
+      "accept": [
+        "mk"
+      ],
+      "expected": null,
+      "wellFormed": true,
+      "family": "ik"
+    },
+    {
+      "name": "bad-checksum",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyA",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "substituted-secret-character",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456A89ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "transposed-secret-characters",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_1023456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "lowercase-key-id",
+      "token": "tokedex_ik_0000000000a1b2c3d4e5f6g7h1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg211EhC",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "key-id-with-excluded-crockford-letter",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7HU_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg41m0Em",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "86-characters",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0s7XmU",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "88-characters",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgz1INJ6e",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "wrong-type-separator",
+      "token": "tokedex-ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg1F0Fdm",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "other"
+    },
+    {
+      "name": "wrong-key-id-separator",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg4XmQST",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "non-base62-secret",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJ-LMNOPQRSTUVWXYZabcdefg1I13bd",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "unregistered-type",
+      "token": "tokedex_zz_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg1iFrDn",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "other"
+    },
+    {
+      "name": "uppercase-prefix",
+      "token": "TOKEDEX_IK_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg0XoeKS",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "other"
+    },
+    {
+      "name": "legacy-virtual-key",
+      "token": "tokedex_vk_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "vk"
+    },
+    {
+      "name": "trailing-newline",
+      "token": "tokedex_ik_0000000000A1B2C3D4E5F6G7H1_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg39yyyh\n",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "ik"
+    },
+    {
+      "name": "empty",
+      "token": "",
+      "accept": [
+        "ik",
+        "mk",
+        "ss",
+        "iv",
+        "rs"
+      ],
+      "expected": null,
+      "wellFormed": false,
+      "family": "other"
+    }
+  ]
+}

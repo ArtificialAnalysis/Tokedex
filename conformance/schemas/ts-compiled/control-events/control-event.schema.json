@@ -1,0 +1,1200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tokedex.dev/schemas/ts-compiled/control-events/control-event.schema.json",
+  "title": "ControlEvent",
+  "description": "OBS0 control-plane event envelope. Strict allowlist at every level: producers cannot attach a request body, argv, headers, prompt/response, config diff, exception, or attributes bag. TypeScript compiled host contract. Rust and Python retain the frozen legacy schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventType",
+    "eventVersion",
+    "eventId",
+    "journalId",
+    "sequence",
+    "occurredAt",
+    "recordedAt",
+    "category",
+    "severity",
+    "source",
+    "node",
+    "scope",
+    "actor",
+    "correlation",
+    "data"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "const": "control.auth.succeeded"
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "password",
+                  "oidc",
+                  "master_key",
+                  "management_key",
+                  "invite",
+                  "reset",
+                  "bootstrap"
+                ]
+              },
+              "providerId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "method"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "const": "control.session.revoked"
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "required": [
+          "resource"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "self",
+                  "admin",
+                  "sign_out_all",
+                  "sign_out_everyone",
+                  "user_disabled",
+                  "credential_rotated"
+                ]
+              }
+            },
+            "required": [
+              "reasonCode"
+            ]
+          },
+          "resource": {
+            "properties": {
+              "type": {
+                "const": "session"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "control.auth.denied",
+        "control.read.sensitive",
+        "control.change.requested",
+        "control.change.completed",
+        "control.change.reconciled",
+        "control.approval.requested",
+        "control.approval.resolved",
+        "control.auth.succeeded",
+        "control.session.revoked",
+        "control.runtime.started",
+        "control.runtime.ready",
+        "control.runtime.stopping",
+        "control.runtime.stopped",
+        "control.config.loaded",
+        "control.config.rejected",
+        "control.prepare.started",
+        "control.prepare.succeeded",
+        "control.prepare.rejected",
+        "control.prepare.failed",
+        "control.persist.started",
+        "control.persist.succeeded",
+        "control.persist.failed",
+        "control.activate.succeeded",
+        "control.activate.failed",
+        "control.journal.opened",
+        "control.journal.closed",
+        "control.journal.recovered",
+        "control.journal.rotated",
+        "control.journal.retention_pruned",
+        "control.journal.degraded",
+        "control.journal.recovered_health",
+        "control.exporter.started",
+        "control.exporter.stopped",
+        "control.exporter.delivery_succeeded",
+        "control.exporter.delivery_failed",
+        "control.exporter.backpressure",
+        "control.exporter.recovered",
+        "control.projection.received",
+        "control.projection.verified",
+        "control.projection.applied",
+        "control.projection.rejected",
+        "control.cell.ready",
+        "control.cell.unready"
+      ]
+    },
+    "eventVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "eventId": {
+      "type": "string"
+    },
+    "journalId": {
+      "type": "string"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "audit",
+        "operational"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "error",
+        "critical"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "control_http",
+        "control_cli",
+        "wizard",
+        "reconciler",
+        "runtime",
+        "journal",
+        "exporter"
+      ]
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeId": {
+          "type": "string"
+        },
+        "replicaId": {
+          "type": "string"
+        },
+        "cellId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "nodeId",
+        "replicaId",
+        "cellId",
+        "region"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tenantId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspaceId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "tenantId",
+        "workspaceId"
+      ]
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "master_key",
+            "operator",
+            "system",
+            "management_key",
+            "user"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authMethod": {
+          "type": "string",
+          "enum": [
+            "bearer",
+            "none",
+            "session"
+          ]
+        },
+        "credentialId": {
+          "type": "string",
+          "pattern": "^(ses_[0-9A-HJKMNP-TV-Z]{26}|[0-9A-HJKMNP-TV-Z]{26})$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "authMethod"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "management_key"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "user"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^usr_[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "master_key",
+                  "operator"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "operator",
+                  "system"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "credentialId"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "credentialId": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            },
+            "required": [
+              "credentialId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "user"
+              },
+              "authMethod": {
+                "const": "bearer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "authMethod": {
+                "const": "session"
+              }
+            },
+            "required": [
+              "authMethod"
+            ]
+          },
+          "then": {
+            "required": [
+              "credentialId"
+            ],
+            "properties": {
+              "credentialId": {
+                "type": "string",
+                "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "credentialId"
+              ],
+              "properties": {
+                "credentialId": {
+                  "type": "string",
+                  "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operationId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "correlationId": {
+          "type": "string"
+        },
+        "causationEventId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operationId"
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "provider_deployment",
+            "credential_binding",
+            "virtual_key",
+            "config",
+            "server_settings",
+            "public_exposure_group",
+            "model_group_strategy",
+            "master_key",
+            "inference_key",
+            "management_key",
+            "user",
+            "invite",
+            "session",
+            "identity_settings",
+            "role_assignment",
+            "budget",
+            "price_override",
+            "alert_channel",
+            "alert_slack_app",
+            "workspace",
+            "workspace_rules",
+            "policy"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ]
+    },
+    "revisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "type": "string"
+        },
+        "candidate": {
+          "type": "string"
+        },
+        "active": {
+          "type": "string"
+        },
+        "durable": {
+          "type": "string"
+        }
+      },
+      "required": []
+    },
+    "data": {
+      "description": "Strict per-variant allowlist. No forbidden secret/text keys: body, argv, headers, header, cookie, cookies, authorization, token, secret, apiKey, api_key, password, prompt, prompts, messages, message, completion, response, request, tool, tools, toolCalls, tool_calls, schema, attributes, config, diff, env, stack, stackTrace, ip, url, path",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "provider.create",
+                "provider.update",
+                "provider.enable",
+                "provider.disable",
+                "provider.delete",
+                "compiled_group.create",
+                "compiled_group.enable",
+                "compiled_group.disable",
+                "compiled_group.update",
+                "compiled_group.delete",
+                "catalogue.release.apply",
+                "catalogue.release.rollback",
+                "credential.set",
+                "credential.rotate",
+                "credential.delete",
+                "virtual_key.create",
+                "virtual_key.delete",
+                "observability.enable",
+                "observability.disable",
+                "config.initialize",
+                "master_key.rotate",
+                "inference_key.create",
+                "inference_key.update",
+                "inference_key.disable",
+                "inference_key.enable",
+                "inference_key.rotate",
+                "inference_key.secret_retire",
+                "inference_key.revoke",
+                "inference_key.purge",
+                "inference_key.pickup",
+                "management_key.create",
+                "management_key.update",
+                "management_key.disable",
+                "management_key.enable",
+                "management_key.rotate",
+                "management_key.secret_retire",
+                "management_key.revoke",
+                "management_key.purge",
+                "user.create",
+                "user.update",
+                "user.disable",
+                "user.enable",
+                "user.deprovision",
+                "user.roles_set",
+                "user.password_set",
+                "user.password_reset_link",
+                "user.identity_link",
+                "user.identity_unlink",
+                "user.sign_out_all",
+                "invite.create",
+                "invite.revoke",
+                "invite.accept",
+                "session.revoke",
+                "identity_settings.update",
+                "identity_settings.sign_out_everyone",
+                "budget.create",
+                "budget.update",
+                "budget.delete",
+                "budget.adjust",
+                "price_override.set",
+                "price_override.delete",
+                "price_override.reprice",
+                "alert_channel.create",
+                "alert_channel.update",
+                "alert_channel.delete",
+                "alert_channel.test",
+                "alert_slack_app.set",
+                "alert_slack_app.delete",
+                "workspace.create",
+                "workspace.update",
+                "workspace.guardrail_update",
+                "workspace.pause",
+                "workspace.resume",
+                "workspace.archive",
+                "workspace.restore",
+                "workspace.idp_bindings_update",
+                "workspace_rules.update",
+                "policy.org_update",
+                "policy.apply"
+              ]
+            },
+            "changedFields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "enabled",
+                  "modelId",
+                  "originId",
+                  "credentialBindingId",
+                  "allowedModelIds",
+                  "compiledAuthoring",
+                  "adminConfiguration",
+                  "virtualKeys",
+                  "observabilityEnabled",
+                  "masterKeyVerifier",
+                  "name",
+                  "description",
+                  "status",
+                  "expiresAt",
+                  "secretGeneration",
+                  "owner",
+                  "heldBy",
+                  "grants",
+                  "limits",
+                  "tags",
+                  "displayName",
+                  "roleAssignments",
+                  "password",
+                  "identities",
+                  "breakGlass",
+                  "authEpoch",
+                  "sessionEpoch",
+                  "identitySettings",
+                  "inviteTarget",
+                  "budgetLimit",
+                  "unknownPrice",
+                  "alertThresholds",
+                  "price",
+                  "alertChannelName",
+                  "alertChannelEnabled",
+                  "alertFilter",
+                  "alertRecipients",
+                  "alertDestination",
+                  "alertSlackApp",
+                  "alertSlackAppSecret",
+                  "workspaceName",
+                  "workspaceSlug",
+                  "workspaceStatus",
+                  "guardrail",
+                  "workspaceRules",
+                  "idpBindings",
+                  "orgPolicy"
+                ]
+              }
+            },
+            "idempotencyKeyHash": {
+              "type": "string"
+            },
+            "previousPlanDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "provider.create",
+                "provider.update",
+                "provider.enable",
+                "provider.disable",
+                "provider.delete",
+                "compiled_group.create",
+                "compiled_group.enable",
+                "compiled_group.disable",
+                "compiled_group.update",
+                "compiled_group.delete",
+                "catalogue.release.apply",
+                "catalogue.release.rollback",
+                "credential.set",
+                "credential.rotate",
+                "credential.delete",
+                "virtual_key.create",
+                "virtual_key.delete",
+                "observability.enable",
+                "observability.disable",
+                "config.initialize",
+                "master_key.rotate",
+                "inference_key.create",
+                "inference_key.update",
+                "inference_key.disable",
+                "inference_key.enable",
+                "inference_key.rotate",
+                "inference_key.secret_retire",
+                "inference_key.revoke",
+                "inference_key.purge",
+                "inference_key.pickup",
+                "management_key.create",
+                "management_key.update",
+                "management_key.disable",
+                "management_key.enable",
+                "management_key.rotate",
+                "management_key.secret_retire",
+                "management_key.revoke",
+                "management_key.purge",
+                "user.create",
+                "user.update",
+                "user.disable",
+                "user.enable",
+                "user.deprovision",
+                "user.roles_set",
+                "user.password_set",
+                "user.password_reset_link",
+                "user.identity_link",
+                "user.identity_unlink",
+                "user.sign_out_all",
+                "invite.create",
+                "invite.revoke",
+                "invite.accept",
+                "session.revoke",
+                "identity_settings.update",
+                "identity_settings.sign_out_everyone",
+                "budget.create",
+                "budget.update",
+                "budget.delete",
+                "budget.adjust",
+                "price_override.set",
+                "price_override.delete",
+                "price_override.reprice",
+                "alert_channel.create",
+                "alert_channel.update",
+                "alert_channel.delete",
+                "alert_channel.test",
+                "alert_slack_app.set",
+                "alert_slack_app.delete",
+                "workspace.create",
+                "workspace.update",
+                "workspace.guardrail_update",
+                "workspace.pause",
+                "workspace.resume",
+                "workspace.archive",
+                "workspace.restore",
+                "workspace.idp_bindings_update",
+                "workspace_rules.update",
+                "policy.org_update",
+                "policy.apply"
+              ]
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "committed",
+                "rejected",
+                "failed",
+                "partial",
+                "cancelled"
+              ]
+            },
+            "changedFields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "enabled",
+                  "modelId",
+                  "originId",
+                  "credentialBindingId",
+                  "allowedModelIds",
+                  "compiledAuthoring",
+                  "adminConfiguration",
+                  "virtualKeys",
+                  "observabilityEnabled",
+                  "masterKeyVerifier",
+                  "name",
+                  "description",
+                  "status",
+                  "expiresAt",
+                  "secretGeneration",
+                  "owner",
+                  "heldBy",
+                  "grants",
+                  "limits",
+                  "tags",
+                  "displayName",
+                  "roleAssignments",
+                  "password",
+                  "identities",
+                  "breakGlass",
+                  "authEpoch",
+                  "sessionEpoch",
+                  "identitySettings",
+                  "inviteTarget",
+                  "budgetLimit",
+                  "unknownPrice",
+                  "alertThresholds",
+                  "price",
+                  "alertChannelName",
+                  "alertChannelEnabled",
+                  "alertFilter",
+                  "alertRecipients",
+                  "alertDestination",
+                  "alertSlackApp",
+                  "alertSlackAppSecret",
+                  "workspaceName",
+                  "workspaceSlug",
+                  "workspaceStatus",
+                  "guardrail",
+                  "workspaceRules",
+                  "idpBindings",
+                  "orgPolicy"
+                ]
+              }
+            },
+            "reasonCode": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "outcome"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "provider.create",
+                "provider.update",
+                "provider.enable",
+                "provider.disable",
+                "provider.delete",
+                "compiled_group.create",
+                "compiled_group.enable",
+                "compiled_group.disable",
+                "compiled_group.update",
+                "compiled_group.delete",
+                "catalogue.release.apply",
+                "catalogue.release.rollback",
+                "credential.set",
+                "credential.rotate",
+                "credential.delete",
+                "virtual_key.create",
+                "virtual_key.delete",
+                "observability.enable",
+                "observability.disable",
+                "config.initialize",
+                "master_key.rotate",
+                "inference_key.create",
+                "inference_key.update",
+                "inference_key.disable",
+                "inference_key.enable",
+                "inference_key.rotate",
+                "inference_key.secret_retire",
+                "inference_key.revoke",
+                "inference_key.purge",
+                "inference_key.pickup",
+                "management_key.create",
+                "management_key.update",
+                "management_key.disable",
+                "management_key.enable",
+                "management_key.rotate",
+                "management_key.secret_retire",
+                "management_key.revoke",
+                "management_key.purge",
+                "user.create",
+                "user.update",
+                "user.disable",
+                "user.enable",
+                "user.deprovision",
+                "user.roles_set",
+                "user.password_set",
+                "user.password_reset_link",
+                "user.identity_link",
+                "user.identity_unlink",
+                "user.sign_out_all",
+                "invite.create",
+                "invite.revoke",
+                "invite.accept",
+                "session.revoke",
+                "identity_settings.update",
+                "identity_settings.sign_out_everyone",
+                "budget.create",
+                "budget.update",
+                "budget.delete",
+                "budget.adjust",
+                "price_override.set",
+                "price_override.delete",
+                "price_override.reprice",
+                "alert_channel.create",
+                "alert_channel.update",
+                "alert_channel.delete",
+                "alert_channel.test",
+                "alert_slack_app.set",
+                "alert_slack_app.delete",
+                "workspace.create",
+                "workspace.update",
+                "workspace.guardrail_update",
+                "workspace.pause",
+                "workspace.resume",
+                "workspace.archive",
+                "workspace.restore",
+                "workspace.idp_bindings_update",
+                "workspace_rules.update",
+                "policy.org_update",
+                "policy.apply"
+              ]
+            },
+            "priorEventId": {
+              "type": "string"
+            },
+            "resolution": {
+              "type": "string",
+              "enum": [
+                "committed",
+                "not_committed",
+                "unknown"
+              ]
+            },
+            "observedDurableRevision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "priorEventId",
+            "resolution"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "routeTemplate": {
+              "type": "string",
+              "pattern": "^(?:\\/(?:[a-z0-9][a-z0-9._-]*|:[A-Za-z][A-Za-z0-9]*))+$"
+            },
+            "reasonCode": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "firstAt": {
+              "type": "string"
+            },
+            "lastAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "routeTemplate",
+            "reasonCode"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "resourceType": {
+              "type": "string",
+              "enum": [
+                "provider_deployment",
+                "credential_binding",
+                "virtual_key",
+                "config",
+                "server_settings",
+                "public_exposure_group",
+                "model_group_strategy",
+                "master_key",
+                "inference_key",
+                "management_key",
+                "user",
+                "invite",
+                "session",
+                "identity_settings",
+                "role_assignment",
+                "budget",
+                "price_override",
+                "alert_channel",
+                "alert_slack_app",
+                "workspace",
+                "workspace_rules",
+                "policy"
+              ]
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "succeeded",
+                "rejected"
+              ]
+            }
+          },
+          "required": [
+            "resourceType",
+            "outcome"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policyId": {
+              "type": "string"
+            },
+            "policyVersion": {
+              "type": "string"
+            },
+            "approverRole": {
+              "type": "string"
+            }
+          },
+          "required": []
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "decision": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "rejected",
+                "expired"
+              ]
+            },
+            "actorId": {
+              "type": "string"
+            },
+            "policyVersion": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "decision"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "type": "string",
+              "enum": [
+                "password",
+                "oidc",
+                "master_key",
+                "management_key",
+                "invite",
+                "reset",
+                "bootstrap"
+              ]
+            },
+            "providerId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stage": {
+              "type": "string",
+              "enum": [
+                "prepare",
+                "persist",
+                "activate"
+              ]
+            },
+            "reasonCode": {
+              "type": "string"
+            },
+            "durationMs": {
+              "type": "number"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "build": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "local-required",
+                "local-best-effort",
+                "off"
+              ]
+            },
+            "generation": {
+              "type": "integer"
+            },
+            "fromSequence": {
+              "type": "integer"
+            },
+            "toSequence": {
+              "type": "integer"
+            },
+            "byteCount": {
+              "type": "integer"
+            },
+            "droppedCount": {
+              "type": "integer"
+            },
+            "truncatedBytes": {
+              "type": "integer"
+            },
+            "incompleteIntents": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "firstAt": {
+              "type": "string"
+            },
+            "lastAt": {
+              "type": "string"
+            },
+            "exporterId": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "queueDepth": {
+              "type": "integer"
+            },
+            "lagSeconds": {
+              "type": "number"
+            },
+            "projectionId": {
+              "type": "string"
+            },
+            "projectionVersion": {
+              "type": "string"
+            },
+            "checksum": {
+              "type": "string"
+            }
+          },
+          "required": []
+        }
+      ]
+    }
+  }
+}

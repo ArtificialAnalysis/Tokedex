@@ -1,0 +1,296 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/azure/azure-foundry-messages-claude-opus-5-5-default/responses/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "function_call",
+              "id": "call_ed145fe2589a4d7286cbc0904822db7d",
+              "status": "completed",
+              "call_id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_87caade90fed47a48e07546e53a88b20",
+              "status": "completed",
+              "call_id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+              "output": "AF3DF 60"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+              "output": "B5C05 46"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "azure-foundry-messages--claude-opus-5-5--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "claude-opus-5-5",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "anthropic/claude-opus-5.5",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": ""
+                }
+              ],
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": ""
+                }
+              ],
+              "encrypted_content": "tokedex.anthropic-thinking.v1:CAQSpgUKEAgUGAI4AUIIdGhpbmtpbmcSDAsoJGUw6tZKDo2Q+RoM+k92N9+5VRVYpDH/IjBirKgGPOeBCDGXtqWrjcJ0llJMk50TdacY39Gr8YYCGuzE2GBX3ivlD3XhmfOGG20qwwQn4N01uWs3HiKRvTvBM6yDWBdYsMAFqAfGtRQ/jZ41yAvLqeMeeIWlmTL4u4YU9iLpZhW8zVwj2VMzINYoTf2UQzMFBIKkS1jh05ijrAkJONkAmNNTWFTyLHiYastUcyLoK1AM/3ig9PJN+cHXh7Hqhd9/vzSix6YqUzbG6tB8NbmG7T+0uF43K36hoqbo+0TCgIn8gXB5YzwIhga6+ZgymS4RM7p2keS9Fhs298gbPcdHiHE379nCfjp87qeh8T50xVLwy8bhHlWmNcR8VJcg9d5G3pvdFnrQoqTHrPoD9QaRRvCozmoo1jF4nw5BzZyqCkJshSbTkdwa2P+PbyPJrMrzXDQqlW6nN2fJA1xIDkeXZHcH1BPZthVyke347UoZcOzM6niE2KVPAht57DCxXuAM2symfjSml3cII9l3ssEwlbziCZRRl9EVhrJpfo6wsmUt/7Un3WNwiAono61V7X117SfRdVBv5p6UAV+LrdyixkxZc24n+ensP9pjQAV/3qEFHD6iXWn+xwZ76DgZBeFDQse8+VxoPobc4zTOsZkx2MnTbfJIiwMIXPadGhlo5HvYc9vx0/vA/WAzw6x6AmZtRFBm1F5lVKAPyBSo+kmsMxBpgSrLVPlVoqBF2ovqX3Pl3sLO2vuSByd93NSX2Csz5fFxPdf7NRvs6dENJfyJdfXXGuIwm0US853NRdpAjb2O0J50hnlr4TTdMw52WiY1cK6pTeLgeaTU5Wlfe2a+/kE0JDiE72oUlEBMIq4TPO4YAQ=="
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "AF3DF 60-B5C05 46",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 597,
+            "output_tokens": 57,
+            "total_tokens": 654,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 41
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://fixture-tenant.services.ai.azure.com/anthropic/v1/messages",
+      "body": {
+        "model": "claude-opus-5-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+                "content": "AF3DF 60"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+                "content": "B5C05 46"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "anthropic/claude-opus-5.5",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "encrypted_content": "tokedex.anthropic-thinking.v1:CAQSpgUKEAgUGAI4AUIIdGhpbmtpbmcSDAsoJGUw6tZKDo2Q+RoM+k92N9+5VRVYpDH/IjBirKgGPOeBCDGXtqWrjcJ0llJMk50TdacY39Gr8YYCGuzE2GBX3ivlD3XhmfOGG20qwwQn4N01uWs3HiKRvTvBM6yDWBdYsMAFqAfGtRQ/jZ41yAvLqeMeeIWlmTL4u4YU9iLpZhW8zVwj2VMzINYoTf2UQzMFBIKkS1jh05ijrAkJONkAmNNTWFTyLHiYastUcyLoK1AM/3ig9PJN+cHXh7Hqhd9/vzSix6YqUzbG6tB8NbmG7T+0uF43K36hoqbo+0TCgIn8gXB5YzwIhga6+ZgymS4RM7p2keS9Fhs298gbPcdHiHE379nCfjp87qeh8T50xVLwy8bhHlWmNcR8VJcg9d5G3pvdFnrQoqTHrPoD9QaRRvCozmoo1jF4nw5BzZyqCkJshSbTkdwa2P+PbyPJrMrzXDQqlW6nN2fJA1xIDkeXZHcH1BPZthVyke347UoZcOzM6niE2KVPAht57DCxXuAM2symfjSml3cII9l3ssEwlbziCZRRl9EVhrJpfo6wsmUt/7Un3WNwiAono61V7X117SfRdVBv5p6UAV+LrdyixkxZc24n+ensP9pjQAV/3qEFHD6iXWn+xwZ76DgZBeFDQse8+VxoPobc4zTOsZkx2MnTbfJIiwMIXPadGhlo5HvYc9vx0/vA/WAzw6x6AmZtRFBm1F5lVKAPyBSo+kmsMxBpgSrLVPlVoqBF2ovqX3Pl3sLO2vuSByd93NSX2Csz5fFxPdf7NRvs6dENJfyJdfXXGuIwm0US853NRdpAjb2O0J50hnlr4TTdMw52WiY1cK6pTeLgeaTU5Wlfe2a+/kE0JDiE72oUlEBMIq4TPO4YAQ==",
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [
+            {
+              "text": "",
+              "type": "summary_text"
+            }
+          ],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "AF3DF 60-B5C05 46",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 597,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 57,
+        "output_tokens_details": {
+          "reasoning_tokens": 41
+        },
+        "total_tokens": 654
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "980762a8c5a8437bc972c73826c8ebfad95d44a67f3cc7f5b7f39cdd60609976"
+}

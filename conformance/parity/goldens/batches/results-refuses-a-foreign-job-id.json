@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches/results-refuses-a-foreign-job-id",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/batches/fixture-foreign-job/results",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_not_found",
+            "message": "The Batch job is unavailable."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "batch_not_found",
+      "message": "The Batch job is unavailable."
+    }
+  },
+  "caseDigest": "033f433b5fee5b60e51d62e1c3fcd4a00f00093cbfa59cce549a39b4ab9ae96f"
+}

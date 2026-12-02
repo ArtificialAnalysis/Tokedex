@@ -1,0 +1,966 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "discovery/model-list",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "object": "list",
+          "data": [
+            {
+              "id": "fixture-chat",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "fixture-chat",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.responses",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "fixture-chat",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "fixture-responses",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "fixture-responses",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.responses",
+              "native_batch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "fixture-responses",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_input_tokens": 400000,
+              "provider_ids": [
+                "openai"
+              ]
+            },
+            {
+              "id": "fixture-messages",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture-messages",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.responses",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture-messages",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture-fallback",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture-fallback",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.responses",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture-fallback",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_input_tokens": 1000000,
+              "provider_ids": [
+                "anthropic"
+              ]
+            },
+            {
+              "id": "fixture-google",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.chat-completions",
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "google"
+              ]
+            },
+            {
+              "id": "fixture-google",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "openai.responses",
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "google"
+              ]
+            },
+            {
+              "id": "fixture-google",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "google"
+              ]
+            },
+            {
+              "id": "fixture-gemini",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "google.generate-content",
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "google"
+              ]
+            }
+          ],
+          "models": [
+            {
+              "slug": "fixture-chat",
+              "display_name": "fixture-chat",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture-chat",
+              "display_name": "fixture-chat",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.responses",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture-chat",
+              "display_name": "fixture-chat",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture-responses",
+              "display_name": "fixture-responses",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture-responses",
+              "display_name": "fixture-responses",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.responses",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture-responses",
+              "display_name": "fixture-responses",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "responses",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
+                }
+              ],
+              "context_window": 400000,
+              "max_context_window": 400000,
+              "auto_compact_token_limit": 220000
+            },
+            {
+              "slug": "fixture-messages",
+              "display_name": "fixture-messages",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture-messages",
+              "display_name": "fixture-messages",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.responses",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture-messages",
+              "display_name": "fixture-messages",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture-fallback",
+              "display_name": "fixture-fallback",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture-fallback",
+              "display_name": "fixture-fallback",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.responses",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture-fallback",
+              "display_name": "fixture-fallback",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1000000,
+              "max_context_window": 1000000,
+              "auto_compact_token_limit": 550000
+            },
+            {
+              "slug": "fixture-google",
+              "display_name": "fixture-google",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.chat-completions",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture-google",
+              "display_name": "fixture-google",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "openai.responses",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture-google",
+              "display_name": "fixture-google",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
+            {
+              "slug": "fixture-gemini",
+              "display_name": "fixture-gemini",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "google.generate-content",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "generateContent",
+                  "status": "supported",
+                  "available": true
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture-chat",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.responses",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture-chat",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture-chat",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture-responses",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "responses",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.responses",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture-responses",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "responses",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 400000,
+        "created": 0,
+        "id": "fixture-responses",
+        "max_input_tokens": 400000,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "responses",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "openai"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture-messages",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.responses",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture-messages",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture-messages",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture-fallback",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.responses",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture-fallback",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1000000,
+        "created": 0,
+        "id": "fixture-fallback",
+        "max_input_tokens": 1000000,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "messages",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "anthropic"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.chat-completions",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture-google",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "generateContent",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "google"
+        ]
+      },
+      {
+        "client_dialect_id": "openai.responses",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture-google",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "generateContent",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "google"
+        ]
+      },
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture-google",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "generateContent",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "google"
+        ]
+      },
+      {
+        "client_dialect_id": "google.generate-content",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "fixture-gemini",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": true,
+            "operation": "generateContent",
+            "status": "supported"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "google"
+        ]
+      }
+    ]
+  },
+  "caseDigest": "d373dd040f80532026e2ee3d2c77d123ed9301df0db6b91e32465c694e09f6e6"
+}

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-batch-batches-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/batch",
+          "clientDialectId": "anthropic.messages",
+          "operation": "messages",
+          "items": [
+            {
+              "customId": "item",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Ready?"
+                  }
+                ],
+                "max_tokens": 64
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "$identity-0",
+          "native": {
+            "id": "fixture-policy-job",
+            "processing_status": "in_progress"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages/batches",
+      "body": {
+        "requests": [
+          {
+            "custom_id": "item",
+            "params": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Ready?"
+                }
+              ],
+              "max_tokens": 64,
+              "model": "claude-fable-5-2"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "id": "$identity-0",
+      "native": {
+        "id": "fixture-policy-job",
+        "processing_status": "in_progress"
+      }
+    }
+  },
+  "caseDigest": "74c2270e6112b208de331199b00ae6ad2dc789dc473cb4246fb949488779b00d"
+}

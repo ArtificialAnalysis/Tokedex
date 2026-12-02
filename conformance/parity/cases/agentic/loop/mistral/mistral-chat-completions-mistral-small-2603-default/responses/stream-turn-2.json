@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/mistral/mistral-chat-completions-mistral-small-2603-default/responses/stream-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/mistral-chat-completions--mistral-small-2603--default openai.responses turn 2 streamed",
+  "authority": "agentic-mistral-mistral-small-2603-responses",
+  "credentials": {
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "mistralai/mistral-small-2603",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "message",
+            "id": "msg_1143fa24baf64f83b1f831381990ed29",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "call_e56e49d995e743c7a13c7ac95985a41f",
+            "status": "completed",
+            "call_id": "n0wuEc8eV",
+            "name": "lookup",
+            "arguments": "{\"key\": \"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_983fe6d5bf80482e926b5884d2b881b4",
+            "status": "completed",
+            "call_id": "S0EhBSeX7",
+            "name": "lookup",
+            "arguments": "{\"key\": \"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "n0wuEc8eV",
+            "output": "AA074 27"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "S0EhBSeX7",
+            "output": "BD286 39"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream; charset=utf-8"
+      },
+      "text": "data: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BD\"},\"finish_reason\":null}],\"p\":\"abcdefghijklmnopqrstuvwxyz01234\"}\n\ndata: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"286 \"},\"finish_reason\":null}],\"p\":\"abcdefghijklmnopqrs\"}\n\ndata: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"39-A\"},\"finish_reason\":null}],\"p\":\"abcdefghij\"}\n\ndata: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"A\"},\"finish_reason\":null}],\"p\":\"ab\"}\n\ndata: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"074\"},\"finish_reason\":null}],\"p\":\"abcdefghijklmnopqrstuvwxyz012345678\"}\n\ndata: {\"id\":\"0fb6966eafe84d2388d86b893dbf72c7\",\"object\":\"chat.completion.chunk\",\"created\":1795929832,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" 27\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":166,\"total_tokens\":182,\"completion_tokens\":16,\"prompt_tokens_details\":{\"cached_tokens\":144},\"completion_tokens_details\":{\"reasoning_tokens\":0},\"service_tier\":\"standard\"},\"p\":\"abcdefghijklmnopqrstu\"}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

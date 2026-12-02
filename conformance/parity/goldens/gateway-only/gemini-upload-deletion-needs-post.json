@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-upload-deletion-needs-post",
+  "exchanges": [
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/upload/v1beta/files",
+        "headers": {
+          "x-goog-api-key": "$api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "Upload with POST."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "Upload with POST."
+    }
+  },
+  "caseDigest": "ce81c7efadb1ba1e200baf475c56c2764651a71a1322d083fa09f4942590f351"
+}

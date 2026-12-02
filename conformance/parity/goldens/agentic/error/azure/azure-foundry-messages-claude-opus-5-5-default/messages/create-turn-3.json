@@ -1,0 +1,306 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/azure/azure-foundry-messages-claude-opus-5-5-default/messages/create-turn-3",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_01LX8GYr7E5ckGDMTEPoUnPr",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_01JxsiCQnkvHNEDMkvH3RFPP",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_01LX8GYr7E5ckGDMTEPoUnPr",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_01JxsiCQnkvHNEDMkvH3RFPP",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_01DLq8gniJJ5XmLWoPC1Gy9U",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_016tZWa3DaeYnNNfBFQ5PEG5",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_01DLq8gniJJ5XmLWoPC1Gy9U",
+                  "content": "A5B0D 58"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_016tZWa3DaeYnNNfBFQ5PEG5",
+                  "content": "B404D 36"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "azure-foundry-messages--claude-opus-5-5--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-opus-5-5",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "anthropic/claude-opus-5.5",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "CAQSowUKEAgUGAI4AUIIdGhpbmtpbmcSDMybzJVLh6dZpacUGxoM6y4UTxXfGpxZ/p9OIjAifkSrV8pSr/DCI+3cMorJiBiVrqdB/9OrHCT73yRtEnc7DMGABeshJ3i5KOnlen8qwARSLhkUJce2z17hMqtbkBsed8V+QjrK+9pmLgTEolnPQ5OY/+cL48LhwOkhrOIvK8KuvUZXkjL7QOApT3C6YC0S+ODIO8invq2rM31ow5DeHMcJLhZeJzCQMxZMjEsv1Ox3CYE8IBeDrIP6+eS9HmRDgLruneJnAtnbmBQPxLPUT1FXdfBSva7eHiETmowZ0yfmBL3UPFs1AvMhidkPYp9Jz76mTQsYbty5x5TsKaD76soztCbQ0xrt7vshUd6Pyjj8S4GkPHUiKtTDTG2nXnEHFGZlje43mQC33gMTPQNT8NOwMF9ZBjCIJcn60rTam3d5hud+Nm2oyN/lMSVlzp7658rfLidrXzmhU7/iIlhfZLp1UI6D29+oIfprCcTBJl3JcOZOAVSF7G+WMLW66nsSCwh9sZsrcL7dQIDPBZC3s1LNs/I1s+qBAy/foDD9EYqvnIuwCJFX54v8vQGHbOy87n4FfG3MgqRslhRaEK3HcOt2JdR817tWu+/AP1o+0/Zuq1W+qLF9Kbe3TEMQkIiWnpmfknLkjxBmlM20RyMRI5PSJMipOVrnGnA/E5+5GbRwdB+hN47rFDUquNKS/XqpcwgkVFB5PHl0Q7yAMtHEjt1ZZ+M2PSdMHErvy2PdU2JQyeGKsii85TQOi+9Ao8wFEpnpab0bQM+y4g1hpM3ppipAthIjYiiKiKkDp5Eeiv7pYQVp2mKN0iF1tuVcg26+ZD8HEIiG4lNpEHEaHdT/+a4HqXQWyy9XnLh3t5pe4R0YAQ=="
+            },
+            {
+              "type": "text",
+              "text": "A5B0D 58-B404D 36"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 792,
+            "output_tokens": 48,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 33
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://fixture-tenant.services.ai.azure.com/anthropic/v1/messages",
+      "body": {
+        "model": "claude-opus-5-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_01LX8GYr7E5ckGDMTEPoUnPr",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_01JxsiCQnkvHNEDMkvH3RFPP",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01LX8GYr7E5ckGDMTEPoUnPr",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01JxsiCQnkvHNEDMkvH3RFPP",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_01DLq8gniJJ5XmLWoPC1Gy9U",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_016tZWa3DaeYnNNfBFQ5PEG5",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01DLq8gniJJ5XmLWoPC1Gy9U",
+                "content": "A5B0D 58"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_016tZWa3DaeYnNNfBFQ5PEG5",
+                "content": "B404D 36"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "signature": "CAQSowUKEAgUGAI4AUIIdGhpbmtpbmcSDMybzJVLh6dZpacUGxoM6y4UTxXfGpxZ/p9OIjAifkSrV8pSr/DCI+3cMorJiBiVrqdB/9OrHCT73yRtEnc7DMGABeshJ3i5KOnlen8qwARSLhkUJce2z17hMqtbkBsed8V+QjrK+9pmLgTEolnPQ5OY/+cL48LhwOkhrOIvK8KuvUZXkjL7QOApT3C6YC0S+ODIO8invq2rM31ow5DeHMcJLhZeJzCQMxZMjEsv1Ox3CYE8IBeDrIP6+eS9HmRDgLruneJnAtnbmBQPxLPUT1FXdfBSva7eHiETmowZ0yfmBL3UPFs1AvMhidkPYp9Jz76mTQsYbty5x5TsKaD76soztCbQ0xrt7vshUd6Pyjj8S4GkPHUiKtTDTG2nXnEHFGZlje43mQC33gMTPQNT8NOwMF9ZBjCIJcn60rTam3d5hud+Nm2oyN/lMSVlzp7658rfLidrXzmhU7/iIlhfZLp1UI6D29+oIfprCcTBJl3JcOZOAVSF7G+WMLW66nsSCwh9sZsrcL7dQIDPBZC3s1LNs/I1s+qBAy/foDD9EYqvnIuwCJFX54v8vQGHbOy87n4FfG3MgqRslhRaEK3HcOt2JdR817tWu+/AP1o+0/Zuq1W+qLF9Kbe3TEMQkIiWnpmfknLkjxBmlM20RyMRI5PSJMipOVrnGnA/E5+5GbRwdB+hN47rFDUquNKS/XqpcwgkVFB5PHl0Q7yAMtHEjt1ZZ+M2PSdMHErvy2PdU2JQyeGKsii85TQOi+9Ao8wFEpnpab0bQM+y4g1hpM3ppipAthIjYiiKiKkDp5Eeiv7pYQVp2mKN0iF1tuVcg26+ZD8HEIiG4lNpEHEaHdT/+a4HqXQWyy9XnLh3t5pe4R0YAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "text": "A5B0D 58-B404D 36",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "anthropic/claude-opus-5.5",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "input_tokens": 792,
+        "output_tokens": 48,
+        "output_tokens_details": {
+          "thinking_tokens": 33
+        }
+      }
+    }
+  },
+  "caseDigest": "d948b9e863fb97836ab232df66c6a48dc7ce5be3d21127287ad077af89f21003"
+}

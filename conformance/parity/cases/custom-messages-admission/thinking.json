@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-messages-admission/thinking",
+  "source": "native Messages rejects unreviewed nested fields before any upstream dispatch > thinking",
+  "authority": "differential-custom-messages-admission",
+  "reference": "typescript",
+  "credentials": {},
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-custom",
+        "baseUrl": "https://custom.example.test/prefix/v1/",
+        "protocol": "anthropic.messages",
+        "upstreamModel": "fixture-upstream",
+        "apiKey": "obvious-fixture-key",
+        "messages": {
+          "apiVersion": "2023-06-01",
+          "maxOutputTokens": 127
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-custom",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 64,
+        "thinking": {
+          "type": "disabled",
+          "budget_tokens": 1
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "fixture-upstream",
+        "content": [
+          {
+            "type": "text",
+            "text": "fixture reply"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/file-retrieval-without-provider-file-storage",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/files/fixture-file",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "text/plain; charset=UTF-8"
+        },
+        "text": "404 Not Found"
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "message": "404 Not Found"
+    }
+  },
+  "caseDigest": "a81e1a642ca309c73ec6baa8e7c56385a43ffb11b7d03cbca0797d9a6eb7327a"
+}

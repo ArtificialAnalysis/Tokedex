@@ -1,0 +1,18 @@
+# Workspace-wide Clippy configuration.
+#
+# `RouterError` (tokedex-core::errors) is an intentionally rich, struct-variant
+# enum carrying classification fields users match on directly (provider/model/
+# status/subkind/…). It is returned by value across the whole library
+# (`Result<_, RouterError>` on every provider/runner/codec/gateway surface). At
+# ~150 bytes it trips `clippy::result_large_err` (default threshold 128). Boxing
+# it (`Result<_, Box<RouterError>>`) or boxing every variant payload would churn
+# the public match ergonomics for no real benefit on the cold error path, so we
+# raise the threshold instead. Reviewed as a deliberate, project-wide choice.
+large-error-threshold = 256
+
+# Future lint policy: do not enable aggressive workspace `[workspace.lints]` yet.
+# Denying `clippy::unwrap_used` / `expect_used` would cause massive fallout in
+# tests and construction paths. Prefer cargo clippy defaults + this threshold
+# override for CI green builds. When expanding later, start with a small
+# warn-level set that is already clean, only after
+# `cargo clippy --workspace --all-targets` is green.

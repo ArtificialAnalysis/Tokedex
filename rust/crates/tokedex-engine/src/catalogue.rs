@@ -1,0 +1,860 @@
+//! Admission of sealed catalogue definitions and installed authority.
+use crate::error::{EngineError, config};
+use crate::tenant_slots;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use tokedex_catalogue::Catalogue;
+
+fn installed_definition_rows<'a>(
+    compiled: &'a Value,
+    installed: &Value,
+    field: &str,
+    registry: &str,
+    identity: &str,
+) -> Result<BTreeMap<&'a str, &'a Value>, EngineError> {
+    let rows = compiled[field]
+        .as_array()
+        .ok_or_else(|| config("compiled authority lacks installed capability definitions"))?;
+    let installed = installed[registry]
+        .as_array()
+        .ok_or_else(|| config("installed capability definitions are unavailable"))?
+        .iter()
+        .filter_map(|row| row[identity].as_str().map(|id| (id, row)))
+        .collect::<BTreeMap<_, _>>();
+    let mut selected = BTreeMap::new();
+    for row in rows {
+        let id = row[identity]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| config("compiled capability definition lacks an identity"))?;
+        if selected.insert(id, row).is_some() {
+            return Err(config("compiled authority repeats a capability definition"));
+        }
+        if installed.get(id).copied() != Some(row) {
+            return Err(config(
+                "compiled authority changes an installed capability definition",
+            ));
+        }
+    }
+    Ok(selected)
+}
+
+fn validate_compiled_definition_closure(
+    compiled: &Value,
+    installed: &Value,
+) -> Result<(), EngineError> {
+    let contracts = installed_definition_rows(
+        compiled,
+        installed,
+        "behaviorContractDefinitions",
+        "behaviorContracts",
+        "behaviorContractId",
+    )?;
+    let domains = installed_definition_rows(
+        compiled,
+        installed,
+        "parameterDomainDefinitions",
+        "parameterDomains",
+        "parameterDomainId",
+    )?;
+    for contract in contracts.values() {
+        for dependency in contract["requiredBehaviorContractIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            if !dependency
+                .as_str()
+                .is_some_and(|id| contracts.contains_key(id))
+            {
+                return Err(config(
+                    "compiled authority omits a required behavior definition",
+                ));
+            }
+        }
+    }
+    let validate_bindings = |bindings: &Value| -> Result<(), EngineError> {
+        for binding in bindings
+            .as_array()
+            .ok_or_else(|| config("compiled authority lacks binding definitions"))?
+        {
+            if !binding["behaviorContractId"]
+                .as_str()
+                .is_some_and(|id| contracts.contains_key(id))
+            {
+                return Err(config(
+                    "compiled binding references a missing behavior definition",
+                ));
+            }
+            for parameter in binding["parameterBindings"]
+                .as_array()
+                .ok_or_else(|| config("compiled binding lacks parameter definitions"))?
+            {
+                let domain = parameter["parameterDomainId"]
+                    .as_str()
+                    .and_then(|id| domains.get(id))
+                    .ok_or_else(|| {
+                        config("compiled binding references a missing parameter definition")
+                    })?;
+                if domain["parameterId"] != parameter["parameterId"] {
+                    return Err(config(
+                        "compiled binding changes an installed parameter definition",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    };
+    for deployment in compiled["deployments"].as_array().into_iter().flatten() {
+        for operation in deployment["operations"].as_array().into_iter().flatten() {
+            validate_bindings(&operation["effectiveBehaviorBindings"])?;
+        }
+    }
+    for group in compiled["deploymentGroups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        validate_bindings(&group["operation"]["effectiveBehaviorBindings"])?;
+        validate_bindings(&group["projectionContract"]["behaviorCeiling"])?;
+    }
+    for projection in compiled["projectionContracts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        validate_bindings(&projection["behaviorCeiling"])?;
+    }
+    Ok(())
+}
+
+/// The only client lanes reviewed for a provider dialect whose signed replay
+/// state other lanes can't carry. Bedrock Converse signs its reasoning; the
+/// Chat and Messages projections have no carrier or disclosure for that state,
+/// so a Group there would drop the signature unreported, as TypeScript's
+/// compiler refuses too.
+pub(crate) fn signed_state_lane(
+    client_dialect: Option<&str>,
+    provider_dialect: Option<&str>,
+) -> bool {
+    match provider_dialect {
+        Some("bedrock.converse") => client_dialect == Some("openai.responses"),
+        _ => true,
+    }
+}
+
+pub(crate) fn validate_operation_tuple(
+    group: &Value,
+    catalogue: &Catalogue,
+) -> Result<(), EngineError> {
+    let fail = || config("operation tuple is not derived from its members");
+    let operation = &group["operation"];
+    let projection = &group["projectionContract"];
+    let members = group["deploymentIds"]
+        .as_array()
+        .ok_or_else(fail)?
+        .iter()
+        .map(|id| {
+            catalogue
+                .deployment(id.as_str().ok_or_else(fail)?)
+                .and_then(|deployment| deployment["operations"].as_array())
+                .and_then(|operations| {
+                    operations
+                        .iter()
+                        .find(|member| member["operationId"] == operation["operationId"])
+                })
+                .ok_or_else(fail)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let first = members.first().ok_or_else(fail)?;
+    if !signed_state_lane(
+        operation["clientDialectId"].as_str(),
+        first["providerDialectId"].as_str(),
+    ) {
+        return Err(config(
+            "a Group serves Bedrock Converse on a lane that can't carry its signed reasoning state",
+        ));
+    }
+    // Gemini on Google AI Studio and on Vertex hold separate continuation
+    // domains, and one Group may serve both.
+    let mixes_domains = operation["providerDialectId"]
+        .as_str()
+        .is_some_and(crate::vertex_hosts::mixes_continuation_domains);
+    if (operation["operationId"] != projection["semanticOperationId"]
+        && !projection["targetOperationIds"]
+            .as_array()
+            .is_some_and(|ids| ids.contains(&operation["operationId"])))
+        || operation["clientDialectId"] != projection["clientDialectId"]
+        || [
+            "providerDialectId",
+            "nativeOperationId",
+            "requestContractId",
+            "responseContractId",
+            "streamContractId",
+            "replayContractId",
+            "replayRetentionMs",
+            "errorContractId",
+            "continuationDomainId",
+            "continuationPolicyId",
+        ]
+        .iter()
+        .filter(|key| !(mixes_domains && **key == "continuationDomainId"))
+        .any(|key| {
+            members
+                .iter()
+                .any(|member| operation.get(key) != member.get(key))
+        })
+    {
+        return Err(fail());
+    }
+    // A Chat control the Group binds EXACT excludes members that honour it
+    // only lossily, for that control only: their loss never joins the Group.
+    let exact = exact_chat_control_features(catalogue, &operation["effectiveBehaviorBindings"]);
+    let (admission, approvals) = group_fidelity(&members, projection, &exact).ok_or_else(fail)?;
+    if operation["fidelityAdmission"] != admission
+        || operation["reviewedDegradationApprovals"] != approvals
+    {
+        return Err(fail());
+    }
+    Ok(())
+}
+
+/// A Group's fidelity admission and its degradation approvals (null when it has
+/// none), derived from its member operations under its projection, as the
+/// compiler derives them. A Group admits what any member admits within its
+/// projection: each member narrowed to the ceiling, then the union. A member
+/// never narrows another; per request the engine skips a member that cannot
+/// honour it. `exact` names the request features the Group's Chat controls
+/// promise to honour exactly; a member's loss for one is left out. None when a
+/// member admits no strict mode or members disagree on a decision.
+pub(crate) fn group_fidelity(
+    members: &[&Value],
+    projection: &Value,
+    exact: &BTreeSet<&str>,
+) -> Option<(Value, Value)> {
+    let ceiling = &projection["fidelityCeiling"];
+    let rows = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let allowed = |decision: &Value| {
+        rows(&ceiling["allowedDegradationIds"]).contains(&decision["degradationId"])
+            && rows(&ceiling["reportCarriers"]).iter().any(|carrier| {
+                carrier["clientDialectId"] == decision["clientDialectId"]
+                    && carrier["reportCarrierId"] == decision["reportCarrierId"]
+            })
+    };
+    let promised_exact = |decision: &Value| {
+        decision["when"]["semanticFeatureId"]
+            .as_str()
+            .is_some_and(|feature| exact.contains(feature))
+    };
+    let strict = json!("strict");
+    let best_effort = json!("best_effort");
+    let mut admitted_modes = BTreeSet::new();
+    let mut best_effort_default = false;
+    let mut decisions = Vec::new();
+    for member in members {
+        let admission = &member["fidelityAdmission"];
+        let mut modes: Vec<_> = rows(&admission["requestModes"])
+            .into_iter()
+            .filter(|mode| rows(&ceiling["allowedRequestModes"]).contains(mode))
+            .collect();
+        if !modes.contains(&strict) {
+            return None;
+        }
+        let own: Vec<_> = if modes.contains(&best_effort) {
+            rows(&admission["degradationDecisions"])
+                .into_iter()
+                .filter(|decision| allowed(decision) && !promised_exact(decision))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if modes.contains(&best_effort) && own.is_empty() {
+            modes = vec![strict.clone()];
+        }
+        best_effort_default |= admission["defaultMode"] == best_effort
+            && modes.contains(&best_effort)
+            && own
+                .iter()
+                .any(|decision| decision["defaultEligible"] != false);
+        admitted_modes.extend(modes.iter().filter_map(Value::as_str).map(str::to_owned));
+        merge_member_decisions(&mut decisions, own)?;
+    }
+    let modes: Vec<_> = ["strict", "best_effort"]
+        .into_iter()
+        .filter(|mode| admitted_modes.contains(*mode))
+        .map(|mode| json!(mode))
+        .collect();
+    let default = if best_effort_default {
+        best_effort
+    } else {
+        strict
+    };
+    let mut approvals = Vec::new();
+    merge_member_decisions(
+        &mut approvals,
+        members
+            .iter()
+            .flat_map(|member| rows(&member["reviewedDegradationApprovals"]))
+            .filter(|decision| {
+                decision["clientDialectId"] == projection["clientDialectId"]
+                    && allowed(decision)
+                    && !promised_exact(decision)
+            }),
+    )?;
+    let approvals = if approvals.is_empty() {
+        Value::Null
+    } else {
+        json!(approvals)
+    };
+    Some((
+        json!({"defaultMode":default,"requestModes":modes,"degradationDecisions":decisions}),
+        approvals,
+    ))
+}
+
+/// The request feature each classified Chat control honours, by capability.
+const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
+    (
+        "tools.named-function-choice",
+        "operational.named-tool-choice",
+    ),
+    ("tools.required-choice", "operational.required-tool-choice"),
+    (
+        "tools.parallel-calls-disabled",
+        "operational.parallel-tool-calls-false",
+    ),
+    ("output.json-object", "operational.json-object-format"),
+    ("output.json-schema", "operational.json-schema-format"),
+];
+
+/// The classified Chat controls `bindings` bind to the EXACT domain alone, as
+/// (capability, semantic feature) pairs.
+pub(crate) fn exact_chat_controls(
+    catalogue: &Catalogue,
+    bindings: &Value,
+) -> Vec<(&'static str, &'static str)> {
+    let registry = &catalogue.registries()["behaviorContract"];
+    CHAT_CONTROL_SEMANTIC_FEATURES
+        .into_iter()
+        .filter(|(capability, _)| {
+            bindings.as_array().into_iter().flatten().any(|binding| {
+                let parameters = binding["parameterBindings"].as_array();
+                registry["behaviorContracts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|definition| {
+                        definition["behaviorContractId"] == binding["behaviorContractId"]
+                            && definition["capabilityId"] == *capability
+                    })
+                    && parameters.is_some_and(|parameters| parameters.len() == 1)
+                    && registry["parameterDomains"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|domain| {
+                            domain["parameterDomainId"]
+                                == binding["parameterBindings"][0]["parameterDomainId"]
+                                && domain["domain"]["kind"] == "enum"
+                                && domain["domain"]["values"] == json!(["EXACT"])
+                        })
+            })
+        })
+        .collect()
+}
+
+/// The request features a Group's Chat controls promise to honour exactly.
+pub(crate) fn exact_chat_control_features(
+    catalogue: &Catalogue,
+    bindings: &Value,
+) -> BTreeSet<&'static str> {
+    exact_chat_controls(catalogue, bindings)
+        .into_iter()
+        .map(|(_, feature)| feature)
+        .collect()
+}
+
+/// Members' decisions merged at their (degradation, dialect, carrier)
+/// identity, which is all a catalogue reference carries. Members agreeing on
+/// everything but default eligibility merge to the eligible one; any other
+/// disagreement is refused. The result is sorted, so member order never
+/// changes it.
+fn merge_member_decisions(
+    merged: &mut Vec<Value>,
+    decisions: impl IntoIterator<Item = Value>,
+) -> Option<()> {
+    let identity = |decision: &Value| {
+        ["degradationId", "clientDialectId", "reportCarrierId"]
+            .map(|key| decision[key].as_str().unwrap_or("").to_owned())
+    };
+    let rule = |decision: &Value| {
+        let mut rule = decision.clone();
+        rule.as_object_mut()?.remove("defaultEligible");
+        Some(rule)
+    };
+    for decision in decisions {
+        match merged
+            .iter_mut()
+            .find(|existing| identity(existing) == identity(&decision))
+        {
+            None => merged.push(decision),
+            Some(existing) => {
+                if rule(existing)? != rule(&decision)? {
+                    return None;
+                }
+                if decision["defaultEligible"] != false {
+                    *existing = decision;
+                }
+            }
+        }
+    }
+    merged.sort_by_key(identity);
+    Some(())
+}
+
+// Projected from TypeScript's trusted bindings, including descriptor aliases.
+pub(super) fn trusted_native_bindings(catalogue: &Catalogue) -> impl Iterator<Item = &Value> {
+    catalogue.facts()["reservedCredentials"]
+        .as_array()
+        .into_iter()
+        .flatten()
+}
+
+/// The compiler adds one Group's capacity to the largest reachable fallback list.
+fn validate_request_budgets(compiled: &Value, model_groups: &[Value]) -> Result<(), EngineError> {
+    let invalid = || config("invalid compiled Group request attempt budget");
+    let groups: BTreeMap<_, _> = compiled["deploymentGroups"]
+        .as_array()
+        .ok_or_else(invalid)?
+        .iter()
+        .filter_map(|group| Some((group["groupId"].as_str()?, group)))
+        .collect();
+    fn capacity<'a>(
+        id: &'a str,
+        groups: &BTreeMap<&str, &'a Value>,
+        path: &mut Vec<&'a str>,
+        checked: &mut BTreeMap<&'a str, u64>,
+    ) -> Option<u64> {
+        if path.len() >= 16 || path.contains(&id) {
+            return None;
+        }
+        if let Some(verified) = checked.get(id) {
+            return Some(*verified);
+        }
+        let group = groups.get(id)?;
+        let own = group["totalNativeAttemptCeiling"].as_u64()?;
+        path.push(id);
+        let mut largest = 0;
+        for rule in group["routing"]["fallbackRules"].as_array()? {
+            let mut sum = 0;
+            for target in rule["fallbackGroupIds"].as_array()? {
+                let child = target.as_str()?;
+                sum += capacity(child, groups, path, checked)?;
+                if sum + own > 16 {
+                    return None;
+                }
+            }
+            largest = largest.max(sum);
+        }
+        path.pop();
+        checked.insert(id, own + largest);
+        Some(own + largest)
+    }
+    let mut checked = BTreeMap::new();
+    for (&id, group) in &groups {
+        let routing = &group["routing"];
+        let budget = routing.get("maxRequestNativeAttempts");
+        if budget.is_some_and(|v| v.as_u64().is_none_or(|n| !(1..=16).contains(&n))) {
+            return Err(invalid());
+        }
+        if routing["fallbackRules"]
+            .as_array()
+            .is_some_and(|rules| !rules.is_empty())
+        {
+            let expected =
+                capacity(id, &groups, &mut Vec::new(), &mut checked).ok_or_else(invalid)?;
+            if budget.and_then(Value::as_u64) != Some(expected) {
+                return Err(invalid());
+            }
+        }
+    }
+    for group in model_groups {
+        let budget = group["maxRequestNativeAttempts"]
+            .as_u64()
+            .filter(|n| (1..=16).contains(n))
+            .ok_or_else(invalid)?;
+        for dialect in group["clientDialects"].as_array().ok_or_else(invalid)? {
+            let mut available = 0;
+            for candidate in dialect["candidates"].as_array().ok_or_else(invalid)? {
+                let id = candidate["groupId"].as_str().ok_or_else(invalid)?;
+                let member = groups.get(id).ok_or_else(invalid)?;
+                available += member["totalNativeAttemptCeiling"]
+                    .as_u64()
+                    .ok_or_else(invalid)?;
+            }
+            if budget > available {
+                return Err(invalid());
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_catalogue(authority: Option<Value>) -> Result<Catalogue, EngineError> {
+    let bundled = Catalogue::bundled().map_err(|e| config(&e.to_string()))?;
+    validate_catalogue_with_bundled(authority, bundled)
+}
+
+pub(super) fn validate_catalogue_with_bundled(
+    authority: Option<Value>,
+    bundled: &Catalogue,
+) -> Result<Catalogue, EngineError> {
+    if bundled.facts()["reservedCredentials"]
+        .as_array()
+        .is_none_or(Vec::is_empty)
+    {
+        return Err(config("bundled provider facts lack reserved credentials"));
+    }
+    let catalogue = if let Some(authority) = authority {
+        bundled
+            .with_compiled(authority)
+            .map_err(|e| config(&e.to_string()))?
+    } else {
+        bundled.clone()
+    };
+    // Before any credential is read: the reviewed Vertex rows and their reserved key.
+    crate::vertex_hosts::assert_vertex_bindings(&catalogue).map_err(config)?;
+    // And Snowflake's reviewed row and its reserved key and user.
+    crate::snowflake_hosts::assert_snowflake_bindings(&catalogue).map_err(config)?;
+    crate::bedrock_converse::assert_converse_bindings(&catalogue).map_err(config)?;
+    // And Cohere's reviewed binding and its reserved key.
+    crate::cohere_direct::assert_cohere_bindings(&catalogue).map_err(config)?;
+    // A compiled document may retain only its dependency closure. Every retained
+    // definition still belongs to the installed registry, and every reference
+    // must resolve within that exact selection.
+    validate_compiled_definition_closure(
+        catalogue.compiled(),
+        &bundled.registries()["behaviorContract"],
+    )?;
+    if catalogue.compiled().get("upstreamCapabilityDefinitions")
+        != bundled.compiled().get("upstreamCapabilityDefinitions")
+    {
+        return Err(config(
+            "compiled authority changes installed upstream capability definitions",
+        ));
+    }
+    for group in catalogue.compiled()["deploymentGroups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        validate_operation_tuple(group, &catalogue)?;
+        for (field, registry, rows, id, version) in [
+            (
+                "projectionContract",
+                "projectionContract",
+                "contracts",
+                "projectionContractId",
+                "projectionContractVersion",
+            ),
+            (
+                "routingStrategy",
+                "routingStrategy",
+                "strategies",
+                "routingStrategyId",
+                "routingStrategyVersion",
+            ),
+        ] {
+            let installed = bundled.registries()[registry][rows]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|entry| {
+                    entry[id] == group[field][id] && entry[version] == group[field][version]
+                });
+            if installed != Some(&group[field]) {
+                return Err(config(
+                    "compiled Group changes an installed projection or routing strategy",
+                ));
+            }
+        }
+        let own_limit = group["totalNativeAttemptCeiling"].as_u64();
+        let capacity: u64 = group["deploymentIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|id| catalogue.deployment(id.as_str()?))
+            .filter_map(|deployment| deployment["limits"]["maxNativeAttempts"].as_u64())
+            .fold(0, u64::saturating_add);
+        if own_limit.is_none_or(|limit| {
+            !(1..=16).contains(&limit)
+                || Some(limit) != group["routing"]["maxTotalNativeAttempts"].as_u64()
+                || limit > capacity
+                || limit
+                    > group["routingStrategy"]["maximumNativeAttempts"]
+                        .as_u64()
+                        .unwrap_or_default()
+        }) {
+            return Err(config(
+                "compiled Group exceeds its installed attempt ceiling",
+            ));
+        }
+        // A follow-up turn's in-place retries stay inside the strategy's
+        // attempt maximum and are not combined with cross-group fallback.
+        let follow_up_retry = &group["routingStrategy"]["followUpRetry"];
+        if !follow_up_retry.is_null() {
+            let tries = follow_up_retry["attemptsPerDeployment"].as_u64();
+            let maximum = group["routingStrategy"]["maximumNativeAttempts"].as_u64();
+            let has_fallback = group["routing"]["fallbackRules"]
+                .as_array()
+                .is_some_and(|rules| !rules.is_empty());
+            let fits = match (own_limit, tries, maximum) {
+                (Some(limit), Some(tries), Some(maximum)) => limit.saturating_mul(tries) <= maximum,
+                _ => false,
+            };
+            if !fits || has_fallback {
+                return Err(config(
+                    "compiled Group's follow-up retries exceed its installed strategy",
+                ));
+            }
+        }
+    }
+    validate_request_budgets(catalogue.compiled(), catalogue.model_groups())?;
+    for group in catalogue.model_groups() {
+        // A reserved row is only installed by Catalogue::bundled and its reviewed
+        // program is sealed with it, independently of the ordinary Group registry.
+        if catalogue.facts()["revisionInputs"]
+            .get("resolvedRoutersDigest")
+            .is_some()
+            && group["publicModelId"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("aa/"))
+        {
+            continue;
+        }
+        let strategy = &group["modelGroupStrategy"];
+        let installed = bundled.registries()["modelGroupStrategy"]["strategies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|entry| {
+                entry["id"] == strategy["modelGroupStrategyId"]
+                    && entry["version"] == strategy["modelGroupStrategyVersion"]
+            });
+        if let Some(installed) = installed {
+            let mut actual = strategy
+                .as_object()
+                .ok_or_else(|| config("invalid compiled ModelGroup strategy"))?
+                .clone();
+            let id = actual
+                .remove("modelGroupStrategyId")
+                .ok_or_else(|| config("missing strategy identity"))?;
+            let version = actual
+                .remove("modelGroupStrategyVersion")
+                .ok_or_else(|| config("missing strategy version"))?;
+            actual.remove("strategyDigest");
+            actual.insert("id".into(), id);
+            actual.insert("version".into(), version);
+            if &Value::Object(actual) != installed {
+                return Err(config(
+                    "compiled ModelGroup changes an installed reviewed strategy",
+                ));
+            }
+        } else if group["strategySource"] != "operator"
+            || strategy["modelGroupStrategyId"]
+                .as_str()
+                .is_none_or(|id| id.starts_with("model-group."))
+        {
+            return Err(config(
+                "compiled ModelGroup references an uninstalled reviewed strategy",
+            ));
+        }
+        if group["maxRequestNativeAttempts"].as_u64().unwrap_or(0)
+            > strategy["maximumNativeAttempts"].as_u64().unwrap_or(0)
+        {
+            return Err(config(
+                "compiled ModelGroup exceeds its strategy attempt ceiling",
+            ));
+        }
+    }
+    if !tenant_slots::bindings_consistent(
+        catalogue.compiled()["deployments"]
+            .as_array()
+            .ok_or_else(|| config("compiled authority lacks deployments"))?,
+    ) {
+        return Err(config("compiled tenant endpoint bindings disagree"));
+    }
+    for deployment in catalogue.compiled()["deployments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let installed_template = bundled.compiled()["deployments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|candidate| {
+                candidate["providerApiId"] == deployment["providerApiId"]
+                    && candidate.get("slots").is_some()
+            });
+        let installed = bundled.compiled()["deployments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|installed| {
+                [
+                    "providerId",
+                    "providerApiId",
+                    "upstreamModelId",
+                    "trustedImplementationId",
+                    "providerApiOrigin",
+                    "slots",
+                    "adapterManifestRef",
+                ]
+                .iter()
+                .all(|key| installed.get(key) == deployment.get(key))
+                    && (installed_template
+                        || ["providerTenantId", "credentialResolverRef"]
+                            .iter()
+                            .all(|key| installed.get(key) == deployment.get(key)))
+            })
+            .ok_or_else(|| config("compiled deployment changes installed upstream authority"))?;
+        // A Vertex row serves its own reviewed account: its ProviderTenant,
+        // credential and slot references, as Python and TypeScript pin them.
+        if !crate::vertex_hosts::vertex_account_unchanged(installed, deployment) {
+            return Err(config(
+                "compiled deployment changes a Vertex row's reviewed account",
+            ));
+        }
+        if let Some(transport) = deployment.get("nativeBatchTransport") {
+            let reviewed = &installed["nativeBatchTransport"];
+            let mut seen = std::collections::BTreeSet::new();
+            let narrowed = transport["operations"].as_array().is_some_and(|ops| {
+                !ops.is_empty()
+                    && ops.iter().all(|op| {
+                        seen.insert(op["nativeOperationId"].as_str())
+                            && reviewed["operations"]
+                                .as_array()
+                                .is_some_and(|rows| rows.contains(op))
+                    })
+            });
+            if !narrowed
+                || transport.as_object().is_none_or(|fields| fields.len() != 4)
+                || ["driverId", "basePath", "originPolicy"]
+                    .iter()
+                    .any(|key| transport.get(key) != reviewed.get(key))
+            {
+                return Err(config(
+                    "compiled deployment changes installed Batch transport",
+                ));
+            }
+        }
+        let mut limits = deployment["limits"].clone();
+        if limits["maxNativeAttempts"]
+            .as_u64()
+            .is_none_or(|n| !(1..=16).contains(&n))
+        {
+            return Err(config("invalid deployment native-attempt ceiling"));
+        }
+        limits["maxNativeAttempts"] = installed["limits"]["maxNativeAttempts"].clone();
+        if limits != installed["limits"] {
+            return Err(config(
+                "compiled deployment changes installed native capability facts",
+            ));
+        }
+        // wireModelId is an operator-selected wire spelling, not upstream capability authority.
+        for key in [
+            "operations",
+            "native",
+            "nativeTransport",
+            "modelPathSegments",
+        ] {
+            if installed.get(key) != deployment.get(key) {
+                return Err(config(
+                    "compiled deployment changes installed native capability facts",
+                ));
+            }
+        }
+        // Cohere's binding is reviewed in code until delivered facts carry it.
+        let cohere = crate::cohere_direct::binding();
+        if !catalogue.facts()["providerBindings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .chain(std::iter::once(&cohere))
+            .any(|binding| {
+                binding["providerId"] == deployment["providerId"]
+                    && binding["trustedImplementationId"] == deployment["trustedImplementationId"]
+                    && binding["origin"] == deployment["providerApiOrigin"]
+                    && (installed_template
+                        || (binding["providerTenantId"] == deployment["providerTenantId"]
+                            && binding["credential"]
+                                == deployment["credentialResolverRef"]["reference"]))
+            })
+            || (installed_template
+                && (!tenant_slots::valid_environment_reference(
+                    &deployment["credentialResolverRef"],
+                ) || trusted_native_bindings(&catalogue).any(|binding| {
+                    binding["providerId"] != deployment["providerId"]
+                        && binding["credential"] == deployment["credentialResolverRef"]["reference"]
+                })))
+        {
+            return Err(config(
+                "compiled deployment is outside installed provider authority",
+            ));
+        }
+        let manifest = catalogue.registries()["adapter"]["manifests"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|manifest| {
+                manifest["adapterId"] == deployment["adapterManifestRef"]["adapterId"]
+                    && manifest["adapterVersion"]
+                        == deployment["adapterManifestRef"]["adapterVersion"]
+                    && manifest["trustedImplementationId"] == deployment["trustedImplementationId"]
+            })
+            .ok_or_else(|| config("compiled adapter manifest is not installed"))?;
+        for operation in deployment["operations"].as_array().into_iter().flatten() {
+            let installed = manifest["operations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|candidate| candidate["operationId"] == operation["operationId"])
+                .ok_or_else(|| config("compiled operation is not installed"))?;
+            if installed["authProfileId"] != operation["authProfileId"]
+                || installed["providerDialectId"] != operation["providerDialectId"]
+            {
+                return Err(config(
+                    "compiled operation changes installed transport authority",
+                ));
+            }
+        }
+    }
+    Ok(catalogue)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compiled_fallback_and_model_budgets_are_bounded_by_reachable_group_capacity() {
+        let root = json!({"groupId":"a","totalNativeAttemptCeiling":1,"routing":{
+            "maxRequestNativeAttempts":3,"fallbackRules":[
+                {"failureClassId":"timeout","fallbackGroupIds":["b"]},
+                {"failureClassId":"provider-unavailable","fallbackGroupIds":["b","c"]}]}});
+        let leaf =
+            |id| json!({"groupId":id,"totalNativeAttemptCeiling":1,"routing":{"fallbackRules":[]}});
+        let mut compiled = json!({"deploymentGroups":[root,leaf("b"),leaf("c")],
+            "modelGroups":[{"maxRequestNativeAttempts":2,"clientDialects":[{"candidates":[{"groupId":"a"},{"groupId":"c"}]}]}]});
+        let validate = |compiled: &Value| {
+            validate_request_budgets(compiled, compiled["modelGroups"].as_array().unwrap())
+        };
+        assert!(validate(&compiled).is_ok());
+        compiled["modelGroups"][0]["maxRequestNativeAttempts"] = json!(3);
+        assert!(validate(&compiled).is_err());
+        compiled["modelGroups"][0]["maxRequestNativeAttempts"] = json!(1);
+        compiled["deploymentGroups"][0]["routing"]["maxRequestNativeAttempts"] = json!(4);
+        assert!(validate(&compiled).is_err());
+    }
+}

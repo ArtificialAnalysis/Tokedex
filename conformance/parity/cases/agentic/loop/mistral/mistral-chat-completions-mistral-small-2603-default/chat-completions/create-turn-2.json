@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/mistral/mistral-chat-completions-mistral-small-2603-default/chat-completions/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/mistral-chat-completions--mistral-small-2603--default openai.chat-completions turn 2",
+  "authority": "agentic-mistral-mistral-small-2603-chat-completions",
+  "credentials": {
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "mistralai/mistral-small-2603",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "n0wuEc8eV",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "S0EhBSeX7",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "n0wuEc8eV",
+            "content": "AA074 27"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "S0EhBSeX7",
+            "content": "BD286 39"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "4c18cb94d84944ab9a669b440b84d395",
+        "created": 1795929831,
+        "model": "mistral-small-2603",
+        "usage": {
+          "prompt_tokens": 166,
+          "total_tokens": 182,
+          "completion_tokens": 16,
+          "prompt_tokens_details": {
+            "cached_tokens": 112
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "service_tier": "standard"
+        },
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "tool_calls": null,
+              "content": "AA074 27-BD286 39"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

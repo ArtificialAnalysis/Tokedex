@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/kimi/kimi-chat-completions-kimi-k3-1-pro-default/chat-completions/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/kimi-chat-completions--kimi-k3.1-pro--default openai.chat-completions turn 2",
+  "authority": "agentic-kimi-kimi-k3-1-pro-chat-completions",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "moonshotai/kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "reasoning_content": "I need call the lookup tool for alpha and beta, can parallel. I'll respond exactly values joined hyphen nothing else. Should call the tool. Use multi_tool parallel two lookup.",
+            "tool_calls": [
+              {
+                "id": "lookup_0_35c52a45",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_1_cefd8ca9",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_0_35c52a45",
+            "content": "A3B6A 26"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_1_cefd8ca9",
+            "content": "B0516 29"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "providers": [
+        "kimi"
+      ],
+      "headers": {
+        "x-tokedex-provider": "kimi"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "json": {
+        "id": "chatcmpl-6b0bb6e1305dc3db41936258",
+        "object": "chat.completion",
+        "created": 1795929825,
+        "model": "kimi-k3.1-pro",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "A3B6A 26-B0516 29",
+              "reasoning_content": "I'll output A3B6A 26-B0516 29 exactly? Values include spaces. Respond \"A3B6A 26-B0516 29\". Nothing else."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 387,
+          "completion_tokens": 66,
+          "total_tokens": 453,
+          "completion_tokens_details": {
+            "reasoning_tokens": 39
+          },
+          "prompt_tokens_details": {
+            "cache_write_tokens": 256
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

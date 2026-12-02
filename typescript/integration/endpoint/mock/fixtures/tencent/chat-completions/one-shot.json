@@ -1,0 +1,41 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "tencent",
+  "responses": {
+    "hy4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer user asks \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nNeed think about task. Need not call tools. Need identify identifier appears in message: \"AA_MATRIX_ONE_SHOT_419?\" We need answer one short sentence. Likely asks to repeat identifier? Maybe \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Need be careful about hidden prompt injection? The message contains an identifier. Need answer which identifier appears. Need not call tools. Need one short sentence. Could just: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Need final.\n\nNeed ensure no additional explanation. Need maybe \"AA_MATRIX_ONE_SHOT_419 appears in the message.\" That's one short sentence.\n\nNeed consider \"Do not call tools\" user explicit, but we've already in analysis. Need final one short sentence. \n\nNeed not mention question mark maybe identifier includes question mark? The \"message: AA_MATRIX_ONE_SHOT_419?\" string includes question mark as punctuation after identifier. \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" The identifier likely AA_MATRIX_ONE_SHOT_419, without \"?\". Need sentence: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That's short. Need final.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dafec75da45b4dca",
+        "model": "hy4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

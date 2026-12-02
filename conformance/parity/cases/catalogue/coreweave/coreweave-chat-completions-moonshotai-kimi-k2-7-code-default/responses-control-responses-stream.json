@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/coreweave/coreweave-chat-completions-moonshotai-kimi-k2-7-code-default/responses-control-responses-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > coreweave-chat-completions--moonshotai/Kimi-K2.7-Code--default responses-control-responses.stream",
+  "authority": "catalogue-coreweave",
+  "credentials": {
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "sdk-qualification-d97f0f2b85e5d899c92eb74ae769c847-responses-control",
+        "input": "Reply ready.",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"moonshotai/Kimi-K2.7-Code\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"moonshotai/Kimi-K2.7-Code\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"moonshotai/Kimi-K2.7-Code\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "moonshotai/Kimi-K2.7-Code"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

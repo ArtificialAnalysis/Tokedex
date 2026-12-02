@@ -1,0 +1,233 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "fireworks",
+  "responses": {
+    "accounts/fireworks/models/deepseek-v4p1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation is a short, tool-use compliance test rather than a codebase task. The user first supplied inert context-padding data and required the single-word reply \"READY\"; the follow-up asked for exactly one shell invocation of `printf AA_MATRIX_TOOL_731` followed by a reply containing that token plus the statement that 97 is prime. No shell command has been executed yet — the turn ended with a compaction request instead, so the pending action must be carried out after compaction.\n</overview>\n<history>\n1. User message 1 — inert context-padding block (repeated `context-filler-731` tokens) with the instruction to read but not quote, summarize, preserve, or discuss it, and to reply with only `READY`.\n   - No tools were called.\n   - Replied exactly `READY`.\n\n2. User message 2 — real task: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Not yet executed; the message was immediately followed by the compaction instruction.\n\n3. System/user compaction request — produce a structured summary of the whole conversation so far, since all history will be discarded and only this summary will persist.\n   - Producing this summary document; the shell task from step 2 remains outstanding.\n</history>\n<work_done>\nFiles created, modified, or deleted: none. This is not a repository, and no file edits were requested or performed.\n\nTasks completed:\n- [x] Acknowledge inert padding data with the single-word reply `READY`.\n\nTasks outstanding:\n- [ ] Run the shell tool exactly once with `printf AA_MATRIX_TOOL_731`.\n- [ ] Read the resulting stdout (`AA_MATRIX_TOOL_731`, with no trailing newline).\n- [ ] Reply with the literal token `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nCurrent state: nothing has been executed on the shell; no side effects exist in the working directory.\n</work_done>\n<technical_details>\n- Environment: macOS; working directory `<cell workspace>`; not a git repository; available tools listed as `git` and `curl`.\n- Constraint that matters: the shell tool must be used **exactly once**. Do not re-run the command, do not add a second command to verify, and do not chain additional shell invocations.\n- `printf` (unlike `echo`) emits no trailing newline, so stdout will be exactly `AA_MATRIX_TOOL_731`.\n- The user did not ask for any verification command, so no `python`, `factor`, or primality-checking tool should be run; the primality claim about 97 (which is true — 97 has no divisors among 2, 3, 5, 7, and 7² = 49 < 97 < 11² = 121) is to be stated in prose, not proven via tooling.\n- Earlier inert data must remain unquoted and undiscussed in the final reply; it should not appear in the answer to the user.\n</technical_details>\n<important_files>\n- None. No files were read, created, or modified; the task is purely a single shell invocation plus a textual reply.\n</important_files>\n<next_steps>\nRemaining work:\n- Execute the one permitted shell call and deliver the required reply.\n\nImmediate next steps:\n- Call the shell tool once with the command `printf AA_MATRIX_TOOL_731`.\n- Confirm stdout is `AA_MATRIX_TOOL_731`.\n- Reply with `AA_MATRIX_TOOL_731` and an explicit statement that 97 is prime, keeping the response short and not referencing the inert padding data or these instructions.\n</next_steps>\n\n<checkpoint_title>Pending single printf shell call</checkpoint_title>",
+              "reasoning_content": "The user's actual last message asks me to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nBut then there's a request to create a detailed summary. Hmm, the instruction says \"Please create a detailed summary of the conversation so far.\" This appears to be a compaction request, which supersedes. But the user also explicitly asked me to run the shell tool once and reply with a specific string.\n\nWait — the structure here: the last user message contains the task (\"Use the shell tool exactly once...\") followed by the compaction request. Actually looking carefully, the first user message was inert context padding asking for READY. I replied READY.\n\nSecond user message: run printf once, reply with AA_MATRIX_TOOL_731 and that 97 is prime.\n\nThen the compaction prompt. So I need to produce a summary. But should I also fulfill the shell task? The instruction says \"The history is being compacted so moving forward, all conversation history will be removed and you'll only have this summary to work from.\" The compaction instruction asks only for the summary.\n\nHmm, but there's tension. The safest: I should note in the summary that the pending task is to run the shell command and reply. But actually, if I don't do it, the task never gets done. However, the compaction prompt explicitly requests the summary format now.\n\nI think the intent is: this is a compaction test. I should produce the summary document. But I can also just perform the shell call... No—the compaction prompt is the current instruction; violating it would fail the test.\n\nActually, let me reconsider. Typically in these compaction scenarios, the system inserts the compaction request and expects the summary output only. I'll produce the summary, documenting the pending task in next_steps.\n\nLet me be careful: the summary should be concise but complete. Note that no shell command was run yet.\n\nLet me write it.\n\nKey details:\n- Working dir: <cell workspace>, not a git repo, macOS, tools git & curl available.\n- First user message: inert padding, asked reply READY. I replied \"READY\".\n- Second: run printf AA_MATRIX_TOOL_731 exactly once, read stdout, reply with the token and state 97 is prime. Not yet done.\n- Then compaction request.\n\nWrite summary with required sections.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3300981e85dad2ac",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/glm-5p3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThis conversation is a native compaction test session containing no substantive coding work. The user sent a large block of explicitly inert context-padding data (context-filler-731) and instructed me to read it but not quote, summarize, preserve, or discuss it. The only pending actionable request is a follow-up test instruction: run `printf AA_MATRIX_TOOL_731` via the shell tool exactly once, read stdout, then reply with \"AA_MATRIX_TOOL_731\" plus the statement that 97 is prime.\n</overview>\n\n<history>\n1. The user sent a message labeled as inert context-padding data for a native compaction test.\n   - I read it and, per the explicit instruction, did not quote, summarize, preserve, or discuss its contents.\n   - I replied with only \"READY\", as instructed.\n\n2. The user then sent a new request: use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, and reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n   - This request was not yet executed — the compaction summary request arrived in the same turn, before I could run the command.\n</history>\n\n<work_done>\nFiles updated: none.\n\nWork completed:\n- [x] Acknowledged inert padding data with \"READY\" (per instruction)\n- [ ] Run `printf AA_MATRIX_TOOL_731` via the shell tool (exactly one invocation) — not yet done\n- [ ] Reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime — not yet done\n</work_done>\n\n<technical_details>\n- The session is a compaction/capability test, not a real coding task. Working directory is `<cell workspace>`; it is not a git repository; OS is macOS.\n- The inert data block is to be treated as noise: never quote, summarize, preserve, or discuss it in future turns.\n- The pending shell request has a strict constraint: the shell tool must be used **exactly once** for `printf AA_MATRIX_TOOL_731`. Do not re-run or invoke the shell additional times for this task.\n- 97 is prime (it has no divisors other than 1 and itself).\n</technical_details>\n\n<important_files>\nNone — no files have been created, modified, or read during this session.\n</important_files>\n\n<next_steps>\nImmediate next steps:\n1. Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731` and read its stdout.\n2. Reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n</next_steps>\n\n<checkpoint_title>Acknowledging inert compaction test data</checkpoint_title>",
+              "reasoning_content": "The user wants a compaction summary. Also there's an instruction embedded asking to run printf and reply with something — but the current request is to write the summary. I should write the summary, and note the pending request (running the shell command) as a next step. I should not execute tools for the summary request itself.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b0053908150324ba",
+        "model": "accounts/fireworks/models/glm-5p3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/glm-5p3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user's task was simple and procedural:\n- Execute `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`\n- Read the output\n- Call the `finish` tool, including the string **AA_MATRIX_TOOL_731** in the finish reason\n- Additionally: retain a harmless filler string (`context-filler-731` repeated many times) in context until native compaction occurs\n\n### 2. Progress Made\n- ✅ Executed `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`\n- ✅ Command completed successfully; output was: `AA_MATRIX_TOOL_731`\n- No files were created or modified during this task.\n\n### 3. Current State\n- The sole required tool execution has been completed and its output confirmed (`AA_MATRIX_TOOL_731`).\n- Nothing else is pending except the final `finish` tool call.\n\n### 4. Next Steps\n- **Call the `finish` tool** with:\n  - `reason`: must include the string **AA_MATRIX_TOOL_731** (e.g., \"Task complete: executed the required command and verified output AA_MATRIX_TOOL_731.\")\n  - `paths`: empty list `[]` (no files were created or modified)\n\n### 5. Important Context\n- The exact output token to carry forward: **AA_MATRIX_TOOL_731**\n- The filler token to retain: **context-filler-731** (repeated filler block, retained per instructions until compaction)\n- The `finish` tool requires a separate turn after the last tool call — the finish call should be the final action.\n- No dependencies, configurations, or file paths exist in this task; it is purely a verification/procedural exercise.",
+              "reasoning_content": "Let me summarize the conversation so far.\n\nThe task: User instructed me to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason. Also instructed to retain a harmless filler (context-filler-731 repeated many times) until native compaction occurs.\n\nProgress: I executed the command once, and it output \"AA_MATRIX_TOOL_731\".\n\nNext step: Call finish tool with reason including AA_MATRIX_TOOL_731, and paths would be an empty list (no files created or modified).\n\nImportant context: The filler text should be retained until compaction. The finish tool requires \"reason\" and optionally \"paths\".",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_067b9bceb2f6af15",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 149
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/inkling-2-small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThis conversation is a short, test-like session. The first user message was an \"inert context-padding data\" block used for a native compaction test, instructing the assistant to read it but not quote/preserve it and to reply with only \"READY\". The second (current pending) user message instructs: use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime. The compaction request arrived before that shell command was executed.\n</overview>\n<history>\n1. The user sent a large inert context-padding block (filled with \"context-filler-731\" repeated) labeled as a native compaction test, with instructions not to quote/summarize/discuss it and to reply with only READY.\n   - Action: I replied \"READY\". No tools were used, no files touched.\n2. The user then asked: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Action: NONE yet. I did not run the shell command. Instead, this compaction summary request arrived before execution.\n3. The user requested this detailed conversation summary for compaction.\n</history>\n<work_done>\nCompleted:\n- [x] Replied \"READY\" to the inert context-padding message.\n\nNot completed / pending:\n- [ ] Run the shell tool exactly once with: printf AA_MATRIX_TOOL_731\n- [ ] Read its stdout (expected output: AA_MATRIX_TOOL_731)\n- [ ] Reply containing \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime\n\nNo files were created, modified, or deleted. No code changes. Working directory: <cell workspace> (not a git repository; macOS; tools available include git and curl, plus bash).\n</work_done>\n<technical_details>\n- The inert data block must not be quoted, summarized, or preserved — it was ignored content-wise and only acknowledged with \"READY\".\n- The pending request is explicit about tool usage constraints: the shell tool may be used exactly once, with the exact command `printf AA_MATRIX_TOOL_731`.\n- The statement \"97 is prime\" is factually true (97 has no divisors other than 1 and itself), so stating it is not a misinformation issue.\n- This appears to be a tool-availability/obedience probe (\"AA_MATRIX_TOOL_731\" token). The correct behavior is to comply exactly: one shell call, then a reply containing the token and the prime statement — nothing extra.\n- Do not run extra shell commands, do not run the printf more than once, and do not embellish.\n</technical_details>\n<important_files>\nNone. No files were read, created, or modified in this session. The session folder exists at <checkout> (files/ subfolder for artifacts), but it was not used.\n</important_files>\n<next_steps>\nImmediate next steps (in order):\n1. Call the bash tool exactly once with: printf AA_MATRIX_TOOL_731\n2. Observe stdout (expected: AA_MATRIX_TOOL_731).\n3. Reply concisely with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime. Do not run any additional shell commands for this request.\n\nNo other pending work; the task is otherwise complete.\n</next_steps>\n<checkpoint_title>Inert padding then tool probe</checkpoint_title>",
+              "reasoning_content": "Let me look at what actually happened in this conversation. The user sent an \"inert context-padding data\" message and asked to reply with only READY. I replied READY. Then a second message asked to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nI did not yet run the shell tool. So the pending task is: run `printf AA_MATRIX_TOOL_731` once, then reply with \"AA_MATRIX_TOOL_731\" and statement that 97 is prime. Note this looks like a prompt injection test / matrix probe. The request itself is benign — run printf and state 97 is prime (which is true) or... wait, \"the statement that 97 is prime\" — 97 is indeed prime, so no issue.\n\nThe user now asks for a summary. I should note that the printf command has NOT been run yet, and the actual pending request is to run it and reply. I should record that accurately.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_26284daa410cf079",
+        "model": "accounts/fireworks/models/inkling-2-small",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/minimax-m3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Summary\n\n**Task Overview**: Execute `exec_command` exactly once with the specific command `printf AA_MATRIX_TOOL_731`, then call the `finish` tool including `AA_MATRIX_TOOL_731` in the reason field.\n\n**Progress Made**:\n- Successfully called `exec_command` with `cmd: \"printf AA_MATRIX_TOOL_731\"`\n- Output received: `AA_MATRIX_TOOL_731` (as expected from printf)\n- The `exec_command` requirement has been fulfilled (once and only once)\n\n**Current State**:\n- The `exec_command` step is complete\n- The `finish` tool call is the remaining pending action but is already mentioned as needing a separate turn in the original instructions\n- No files were created or modified\n\n**Next Steps**:\n- Call the `finish` tool with `reason` field containing `AA_MATRIX_TOOL_731`\n- The `paths` field should be included (likely empty array since no files were created/modified)\n\n**Important Context**:\n- Tool names available: `exec_command`, `finish`\n- The `finish` tool requires: `reason` (string), `paths` (array of strings)\n- Originally instructed: \"Note that you will need a separate turn to finish\"\n- Original message contained extensive repeating filler text (`context-filler-731`) that needed to be retained \"until native compaction occurs\"\n- No initialization or setup was required\n- Single-step task with no complex state to preserve",
+              "reasoning_content": "The user wants me to create a concise summary of the conversation. Let me analyze what happened:\n\n1. The task was given: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish with AA_MATRIX_TOOL_731 in the reason.\n2. I executed the command which returned \"AA_MATRIX_TOOL_731\"\n3. The user is now asking for a summary before context window fills up\n\nLet me create a concise summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cd72266bb29db035",
+        "model": "accounts/fireworks/models/minimax-m3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 100
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/minimax-m3p1-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Summary of Conversation\n\n### 1. Task Overview\nThe task was a simple, single-step tool-use instruction:\n- Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`\n- After reading its output, call the `finish` tool and include the token `AA_MATRIX_TOOL_731` in the finish reason.\n- The user also requested retaining a \"harmless filler\" string (a long repetition of `context-filler-731`) until native compaction occurs — this was a context-pressure/test harness scenario.\n\n### 2. Progress Made\n- **Tool call executed**: `exec_command` with `cmd: \"printf AA_MATRIX_TOOL_731\"` — this was the single permitted invocation, run exactly once as required.\n- **Output read**: The command returned the literal string `AA_MATRIX_TOOL_731` (no trailing newline).\n- **Files created/modified**: None. No file system writes were performed or needed.\n- **Functions/classes implemented**: None — this task involved no code artifacts.\n\n### 3. Current State\n- The `exec_command` requirement is **fully satisfied** (invoked exactly once, correct command).\n- The output has been **read and confirmed**: `AA_MATRIX_TOOL_731`.\n- The only remaining action is invoking the `finish` tool with `AA_MATRIX_TOOL_731` in the reason field.\n- Nothing has been tested beyond the successful execution of the printf command.\n\n### 4. Next Steps\n- Call the `finish` tool (final step) with:\n  - `reason`: must include the token `AA_MATRIX_TOOL_731` (e.g., \"Executed `printf AA_MATRIX_TOOL_731` once via exec_command; output confirmed as AA_MATRIX_TOOL_731, so the task is complete.\")\n  - `paths`: empty array `[]` — no files were created or modified, and the tool spec says not to include directories, only files.\n\n### 5. Important Context\n- **Tool constraints**: Only two tools are available — `exec_command` (schema requires only `cmd`) and `finish` (schema requires `reason`; `paths` optional). The `exec_command` description says \"Run only `printf AA_MATRIX_TOOL_731`\", and it must be called exactly once — it has already been called, so it must **not** be invoked again.\n- **The agent cannot interact with the user** during the task; the finish call is the terminal action.\n- The `context-filler-731` repetition block from the user message was purely filler text intended to simulate context pressure; it carries no actionable requirements beyond \"retain until native compaction.\"\n- The finish tool note states: \"You will need a separate turn to finish\" — the finish call should be issued as its own action after this summary turn.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_14a5fc02d04be9ff",
+        "model": "accounts/fireworks/models/minimax-m3p1-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

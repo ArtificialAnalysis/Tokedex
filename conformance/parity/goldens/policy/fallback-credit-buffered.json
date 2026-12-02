@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "policy/fallback-credit-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "anthropic-beta": "fallback-credit-2026-07-01"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "fallback_credit_token": {
+            "token": "obvious-fixture-credit",
+            "mode": "strict"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-fable-5-1",
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "iterations": null,
+            "fallback_credit": {
+              "status": {
+                "type": "redeemed"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "max_tokens": 128,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "fallback_credit_token": {
+          "token": "obvious-fixture-credit",
+          "mode": "strict"
+        }
+      },
+      "headers": {
+        "anthropic-beta": "fallback-credit-2026-07-01",
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-beta",
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "claude-fable-5-1",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "fallback_credit": {
+          "status": {
+            "type": "redeemed"
+          }
+        },
+        "input_tokens": 3,
+        "iterations": null,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "d50b0c4dfd74e1f77df14ca055c5e484544b6eb3fcb0160129ae919db7989844"
+}

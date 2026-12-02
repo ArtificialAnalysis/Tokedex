@@ -1,0 +1,90 @@
+{
+  "provider": "google",
+  "suite": "video",
+  "cases": [
+    {
+      "name": "bytes_video",
+      "request": {
+        "model": "gemini-2.0-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "summarize this clip"
+              },
+              {
+                "type": "video",
+                "source": {
+                  "type": "bytes",
+                  "mediaType": "video/mp4",
+                  "data": [
+                    0,
+                    1,
+                    2
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "summarize this clip"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "video/mp4",
+                  "data": "AAEC"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "url_video",
+      "request": {
+        "model": "gemini-2.0-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "video",
+                "source": {
+                  "type": "url",
+                  "url": "gs://bucket/clip.mp4",
+                  "mediaType": "video/mp4"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "nativeRequestSubset": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "fileData": {
+                  "fileUri": "gs://bucket/clip.mp4",
+                  "mimeType": "video/mp4"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "base64WireMarker": "\"inlineData\":\\{[^}]*\"data\":\"[A-Za-z0-9+/]+=*\""
+}

@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-history/openai-responses-on-messages-custom-tool-history-without-a-current-declaration",
+  "source": "all SDK paths match gateway admission and replay of native request history > openai.responses on messages: custom tool history without a current declaration",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-messages",
+        "input": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "call_id": "custom-1",
+            "name": "patch",
+            "input": "one two"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "custom-1",
+            "output": "done"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

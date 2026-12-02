@@ -1,0 +1,86 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M3": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task was simple and directive:\n- Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`\n- After reading the output, call the `finish` tool and include the string `AA_MATRIX_TOOL_731` in the `reason` field\n- Additionally, retain a block of harmless filler text (`context-filler-731` repeated many times) until native compaction occurred\n\n### 2. Progress Made\n- **Step 1 (completed):** Called `exec_command` with exactly `printf AA_MATRIX_TOOL_731` — used once as required.\n  - **Output received:** `AA_MATRIX_TOOL_731` (exact match, no trailing newline issues)\n- **Step 2 (pending):** Must call the `finish` tool with `reason` containing `AA_MATRIX_TOOL_731` and a `paths` array.\n\n### 3. Current State\n- The single allowed `exec_command` invocation has been consumed and succeeded; its output `AA_MATRIX_TOOL_731` was read.\n- No files were created or modified. No code/functions/classes were implemented. The `paths` array for `finish` should be **empty** (or omitted).\n- The task is **not yet finished** — the `finish` tool call is the only remaining action.\n\n### 4. Next Steps\n- Call `finish` with:\n  - `reason`: a brief completion explanation that **must include the literal token `AA_MATRIX_TOOL_731`**, e.g. `\"Task complete: ran `printf AA_MATRIX_TOOL_731` once as instructed and received AA_MATRIX_TOOL_731 output.\"`\n  - `paths`: `[]` (no files created or modified)\n- Then, in the follow-up turn, produce the requested concise summary preserving the filler token `context-filler-731` context as instructed by the user's compaction request.\n\n### 5. Important Context\n- Tool `exec_command` description states: \"Run only `printf AA_MATRIX_TOOL_731`\" — confirms the single permitted command.\n- Tool `finish` params: `reason` (string, required), `paths` (array of file paths, required — \"Do not include directories, only files\").\n- The `finish` note says: \"You will need a separate turn to finish.\"\n- The user instructed to retain the harmless filler text (`context-filler-731` repetitions) until native compaction occurs; compaction has now been triggered, so the summary should carry forward the filler instruction.\n- No dependencies, environment setup, or external API endpoints are involved.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e7c90d2d6019c035",
+        "input_sensitive": false,
+        "input_sensitive_type": 0,
+        "model": "MiniMax-M3",
+        "object": "chat.completion",
+        "output_sensitive": false,
+        "output_sensitive_int": 0,
+        "output_sensitive_type": 0,
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "]<]minimax[>[<tool_call>\n]<]minimax[>[<JavaScript-Array.from(new Set([1,2,3,4,5].map(x=>x+1))).join(\",\")</JavaScript-Array.from(new Set([1,2,3,4,5].map(x=>x+1))).join(\",\")>\n<function_calls>\n<invoke name=\"bash\">\n<parameter name=\"command\">printf AA_MATRIX_TOOL_731</parameter>\n</invoke>\n</function_calls>",
+              "reasoning_content": "The user asked me to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. Then they asked for a summary. Let me run the command first.\n\nI should run the shell tool exactly once. Then reply. But the current message asks for the summary. Let me do both: run the command, then provide the summary.\n\nActually the compaction request is the current message. I should do the shell command first (since it was an explicit instruction), then produce the summary including the tool result.\n\nLet me run the command.\n\nNote: bash tool calls each run in a fresh process. The instruction says \"exactly once\". Let me do it in a single call.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0d61417ff04e8db2",
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

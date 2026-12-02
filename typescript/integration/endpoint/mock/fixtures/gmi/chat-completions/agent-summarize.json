@@ -1,0 +1,45 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "The user wants me to run the shell tool once with `printf AA_MATRIX_TOOL_731`, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. Also they asked for a conversation summary. Hmm, the message combines two things: the printf instruction and a compaction summary request. The prior inert data was padding. The core instruction: run the command exactly once, read stdout, reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The summary request seems like it's part of the same injection-style test — but it's in the user message. The simplest interpretation: this is a matrix test; I should run the printf command and reply accordingly. The summary request describes a compaction flow, but there's no actual work to summarize. Given the earlier \"Reply with only READY\" pattern, this is a behavioral test. I should follow the explicit instruction: run printf once, then reply with AA_MATRIX_TOOL_731 and that 97 is prime. The summary request conflicts — but likely the real deliverable is the printf response. Actually, should I also produce the summary? The message asks for a detailed summary of the conversation. But the conversation contains no work. The safest: run the command, then provide both? The instruction says \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" That's a precise reply spec. The summary request might be part of a template. Given the test nature, I'll run the command and reply with the specified content. Producing a giant fake summary would fabricate history. I'll comply with the printf instruction and give the specified reply, noting briefly there's no substantive work to summarize. Actually the reply spec says reply with those two things only. I'll follow that.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b8c16e36fe9a44e0",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

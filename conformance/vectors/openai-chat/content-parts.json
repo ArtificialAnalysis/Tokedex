@@ -1,0 +1,85 @@
+{
+  "note": "OpenAI Chat multimodal content-part vectors: `file` video data URLs and `input_audio` wire parts → canonical video/audio parts, plus the pinned tool-content rejections. canonicalPart and error strings are recorded through the real TS codec and asserted byte-exactly by every language. See conformance/VECTORS.md.",
+  "dialect": "openai-chat",
+  "suite": "content-parts",
+  "successCases": [
+    {
+      "name": "file_video_mp4",
+      "wirePart": {
+        "type": "file",
+        "file": {
+          "file_data": "data:video/mp4;base64,AAEC"
+        }
+      },
+      "canonicalPart": {
+        "type": "video",
+        "source": {
+          "type": "base64",
+          "mediaType": "video/mp4",
+          "data": "AAEC"
+        }
+      }
+    },
+    {
+      "name": "input_audio_wav",
+      "wirePart": {
+        "type": "input_audio",
+        "input_audio": {
+          "data": "SGk=",
+          "format": "wav"
+        }
+      },
+      "canonicalPart": {
+        "type": "audio",
+        "source": {
+          "type": "base64",
+          "mediaType": "audio/wav",
+          "data": "SGk="
+        }
+      }
+    },
+    {
+      "name": "input_audio_mp3",
+      "wirePart": {
+        "type": "input_audio",
+        "input_audio": {
+          "data": "SGk=",
+          "format": "mp3"
+        }
+      },
+      "canonicalPart": {
+        "type": "audio",
+        "source": {
+          "type": "base64",
+          "mediaType": "audio/mpeg",
+          "data": "SGk="
+        }
+      }
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "tool_file_video",
+      "role": "tool",
+      "wirePart": {
+        "type": "file",
+        "file": {
+          "file_data": "data:video/mp4;base64,AAEC"
+        }
+      },
+      "error": "unsupported tool content part type \"file\""
+    },
+    {
+      "name": "tool_input_audio",
+      "role": "tool",
+      "wirePart": {
+        "type": "input_audio",
+        "input_audio": {
+          "data": "SGk=",
+          "format": "wav"
+        }
+      },
+      "error": "unsupported tool content part type \"input_audio\""
+    }
+  ]
+}

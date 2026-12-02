@@ -1,0 +1,143 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sambanova",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — project codename is violet-731. I'll keep that in mind for the rest of this conversation.",
+              "reasoning": "The user is providing context for later in the conversation - a project codename \"violet-731\". They want me to acknowledge it briefly.\n\nThe key instruction here is \"briefly\" - so I shouldn't over-elaborate. Just acknowledge that I've noted the codename and will remember it for later in this conversation.\n\nOne thing worth noting: this is the first message in the conversation, so there's no prior context. The user says \"later in this conversation\" which makes sense - they're setting up context now to use it later. I should keep this acknowledgment short and simple.\n\nFormat: Very short response, maybe one sentence. No need for lists, headers, or anything elaborate.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8cfd08e418c8ace7",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_8cfd08e418c8ace7",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged — project codename: **violet-731**. I'll use it for context going forward.",
+              "reasoning": "The user is asking me to acknowledge the project codename \"violet-731\" briefly. This is a simple instruction. I should acknowledge it concisely and note it for later use in the conversation.\n\nLet me think about whether there's anything concerning here. \"violet-731\" is just a codename. There's no context suggesting anything problematic. It's a neutral project codename. I should acknowledge briefly.\n\nNote the name \"Claude\" — I'm Claude, made by Anthropic. The project codename is violet-731. Just acknowledge briefly and note I'll use it.\n\nKeep it short as requested — \"Acknowledge briefly.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_97b6f18dea59ecf1",
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_97b6f18dea59ecf1",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Got it—project codename: violet‑731.",
+              "reasoning": "The user says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nWe need to respond with a brief acknowledgment. The user wants a brief acknowledgment. So we can say \"Got it, violet-731.\" Or \"Acknowledged: violet-731.\" Keep it short.\n\nWe should not reveal any policy. Just comply.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1355364d03479585",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_1355364d03479585",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "time_to_first_token_graph": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

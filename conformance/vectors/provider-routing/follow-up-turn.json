@@ -1,0 +1,1013 @@
+{
+  "note": "Whether a request is a follow-up turn. canonical cases give the canonical request; continuation marks a call resuming a serving receipt, a continuation lease or restored tool custody. dialects cases give a public request body that the dialect's own public request decoder decodes first.",
+  "canonical": [
+    {
+      "name": "a string input is a first turn",
+      "request": {
+        "input": "What is the answer?"
+      },
+      "expected": false
+    },
+    {
+      "name": "one user message is a first turn",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "system and developer messages before a user message are a first turn",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "system",
+            "content": "Be brief."
+          },
+          {
+            "type": "message",
+            "role": "developer",
+            "content": "Answer in one line."
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "instructions are not history",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ],
+        "instructions": "Be brief."
+      },
+      "expected": false
+    },
+    {
+      "name": "tools a user adds are a first turn",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "additional_tools",
+            "role": "user",
+            "tools": []
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "a compaction trigger is a first turn",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "compaction_trigger",
+            "payload": {}
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "token ids are a first turn",
+      "request": {
+        "input": {
+          "type": "token_ids",
+          "tokenIds": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a batch of prompts is a first turn",
+      "request": {
+        "input": {
+          "type": "prompt_batch",
+          "prompts": [
+            "one",
+            "two"
+          ]
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "an earlier assistant message is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "assistantMessageId": "msg_fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Let me check.",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "And then?"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a trailing assistant message is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "assistantMessageId": "msg_fixture",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "The answer is",
+                "annotations": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a function call and its output are a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "function_call",
+            "assistantMessageId": "msg_fixture",
+            "callId": "call_fixture",
+            "callIdSource": "provider",
+            "name": "lookup",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "callId": "call_fixture",
+            "output": "42"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a function call output alone is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "function_call_output",
+            "callId": "call_fixture",
+            "output": "42"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a reasoning item is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "reasoning",
+            "assistantMessageId": "msg_fixture",
+            "content": [],
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Looked it up."
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "And then?"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a custom tool call output is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "custom_tool_call_output",
+            "callId": "call_fixture",
+            "output": "done"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a hosted tool call is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "web_search_call",
+            "assistantMessageId": "msg_fixture",
+            "action": {
+              "type": "search",
+              "query": "answer"
+            }
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "And then?"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "tools the assistant added are a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "additional_tools",
+            "role": "assistant",
+            "assistantMessageId": "msg_fixture",
+            "tools": []
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a compaction item is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "compaction",
+            "assistantMessageId": "msg_fixture",
+            "encryptedContent": "fixture-compaction"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a context compaction marker is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "context_compaction",
+            "assistantMessageId": "msg_fixture"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "an item reference is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "item_reference",
+            "id": "msg_fixture"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "an opaque native block is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          },
+          {
+            "type": "opaque",
+            "dialect": "anthropic.messages",
+            "nativeType": "fixture_block",
+            "data": {
+              "type": "fixture_block"
+            }
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "a previous response id is a follow-up",
+      "request": {
+        "input": "And then?",
+        "previousResponseId": "resp_fixture"
+      },
+      "expected": true
+    },
+    {
+      "name": "a conversation is a follow-up",
+      "request": {
+        "input": "And then?",
+        "conversation": "conv_fixture"
+      },
+      "expected": true
+    },
+    {
+      "name": "a request that resumes a stored continuation is a follow-up",
+      "request": {
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "What is the answer?"
+          }
+        ]
+      },
+      "continuation": true,
+      "expected": true
+    }
+  ],
+  "dialects": [
+    {
+      "clientDialectId": "openai.chat-completions",
+      "cases": [
+        {
+          "name": "a user message is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "system and developer messages are a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "messages": [
+              {
+                "role": "system",
+                "content": "Be brief."
+              },
+              {
+                "role": "developer",
+                "content": "Answer in one line."
+              },
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "an earlier assistant turn is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "role": "assistant",
+                "content": "Let me check."
+              },
+              {
+                "role": "user",
+                "content": "And then?"
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "tool calls and their results are a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_fixture",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{}"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_call_id": "call_fixture",
+                "content": "42"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {}
+                  }
+                }
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "a trailing assistant message is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "role": "assistant",
+                "content": "The answer is"
+              }
+            ]
+          },
+          "expected": true
+        }
+      ]
+    },
+    {
+      "clientDialectId": "openai.responses",
+      "cases": [
+        {
+          "name": "a string input is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": "What is the answer?"
+          },
+          "expected": false
+        },
+        {
+          "name": "one user message in an array is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "What is the answer?"
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "a previous response id is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": "And then?",
+            "previous_response_id": "resp_fixture"
+          },
+          "expected": true
+        },
+        {
+          "name": "an assistant message is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Let me check.",
+                    "annotations": []
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "And then?"
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "a function call and its output are a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "type": "function_call",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "arguments": "{}"
+              },
+              {
+                "type": "function_call_output",
+                "call_id": "call_fixture",
+                "output": "42"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "a reasoning item is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "type": "reasoning",
+                "id": "rs_fixture",
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": "Looked it up."
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "And then?"
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "an item reference is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "input": [
+              {
+                "type": "item_reference",
+                "id": "msg_fixture"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "And then?"
+              }
+            ]
+          },
+          "expected": true
+        }
+      ]
+    },
+    {
+      "clientDialectId": "anthropic.messages",
+      "cases": [
+        {
+          "name": "a user message is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "max_tokens": 256,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "a system prompt is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "max_tokens": 256,
+            "system": "Be brief.",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "an earlier assistant turn is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "max_tokens": 256,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "role": "assistant",
+                "content": "Let me check."
+              },
+              {
+                "role": "user",
+                "content": "And then?"
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "tool use and its result are a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "max_tokens": 256,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_fixture",
+                    "name": "lookup",
+                    "input": {}
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_fixture",
+                    "content": "42"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "lookup",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "an assistant prefill is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "max_tokens": 256,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the answer?"
+              },
+              {
+                "role": "assistant",
+                "content": "The answer is"
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "a user turn holding only a tool result is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "model": "fixture/follow-up-model",
+            "max_tokens": 256,
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_fixture",
+                    "content": "42"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "lookup",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ]
+          },
+          "expected": true
+        }
+      ]
+    },
+    {
+      "clientDialectId": "google.generate-content",
+      "cases": [
+        {
+          "name": "a user turn is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "What is the answer?"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "a system instruction is a first turn",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "systemInstruction": {
+              "parts": [
+                {
+                  "text": "Be brief."
+                }
+              ]
+            },
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "What is the answer?"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": false
+        },
+        {
+          "name": "an earlier model turn is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "What is the answer?"
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "text": "Let me check."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "And then?"
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "a function call and its response are a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "text": "What is the answer?"
+                  }
+                ]
+              },
+              {
+                "role": "model",
+                "parts": [
+                  {
+                    "functionCall": {
+                      "name": "lookup",
+                      "args": {}
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "functionResponse": {
+                      "name": "lookup",
+                      "response": {
+                        "result": "42"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "functionDeclarations": [
+                  {
+                    "name": "lookup",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {}
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": true
+        },
+        {
+          "name": "a function response alone is a follow-up",
+          "model": "fixture/follow-up-model",
+          "body": {
+            "contents": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "functionResponse": {
+                      "id": "call_fixture",
+                      "name": "lookup",
+                      "response": {
+                        "result": "42"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "functionDeclarations": [
+                  {
+                    "name": "lookup",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {}
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "expected": true
+        }
+      ]
+    }
+  ]
+}

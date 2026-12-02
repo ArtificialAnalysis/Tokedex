@@ -1,0 +1,3247 @@
+{
+  "schemaVersion": "sdk-provider-facts.v1",
+  "revisionInputs": {
+    "runtimeDigest": "sha256:57a3f79552e4de22e5f3a0155aff97fe215f822309e15d71f2352e3bac43d918",
+    "catalogueRevision": "sha256:5048802099a4917e18e918783d2d64a52b37a296a084687c9e9432df227a2ea7",
+    "resolvedRoutersDigest": "sha256:2f10719525400659b1c89a75d3620feafec4d62b3d1b8a584b55b63b95535781",
+    "reviewedSupplementDigest": "sha256:8bb93619fd6bc67e51fb099ce8c9dd34680e7ebe5a740847d78656313836a212",
+    "compatibleHostsDigest": "sha256:c8caa73316b4a3af547645c0c50bdd16c99fc0fd287a48f77d02ef3e4f870d28",
+    "staticAuthProfilesDigest": "sha256:8205c831b307f1778cab402496e833b2a8d1be864f7f68ef494fc179b02d4da0",
+    "reservedCredentialsDigest": "sha256:3a0c97b92e30164573687cedb169b4207f89ee6e4bba770488bebd50aeb444f7",
+    "protocolProfilesDigest": "sha256:3a371118188353e0a7f079027d2d4e4cece1ed53d03aa217c0132fccbf70bb1a",
+    "anthropicThinkingDigest": "sha256:b77ff13619a0a31a1cf27c2f4c8561500f3cdea6f91bde5745e213115d20ff4f",
+    "toolFamiliesSourceDigest": "sha256:8784c55d66ac8d2cf22743d1b5433c12b7ecc03d55785bc5a4b0c65a8ef9a6ba"
+  },
+  "anthropic": {
+    "ceilings": [
+      [
+        "claude-fable-5",
+        128000
+      ],
+      [
+        "claude-fable-5-1",
+        128000
+      ],
+      [
+        "claude-fable-5-2",
+        128000
+      ],
+      [
+        "claude-haiku-4-5-20251001",
+        64000
+      ],
+      [
+        "claude-haiku-5-5",
+        128000
+      ],
+      [
+        "claude-opus-4-5-20251101",
+        64000
+      ],
+      [
+        "claude-opus-4-6",
+        128000
+      ],
+      [
+        "claude-opus-4-7",
+        128000
+      ],
+      [
+        "claude-opus-4-8",
+        128000
+      ],
+      [
+        "claude-opus-5",
+        128000
+      ],
+      [
+        "claude-opus-5-5",
+        128000
+      ],
+      [
+        "claude-sonnet-4-6",
+        128000
+      ],
+      [
+        "claude-sonnet-5",
+        128000
+      ],
+      [
+        "claude-sonnet-5-5",
+        128000
+      ]
+    ],
+    "aliases": [
+      [
+        "claude-haiku-4-5",
+        "claude-haiku-4-5-20251001"
+      ]
+    ],
+    "messagesWire": [
+      [
+        "claude-fable-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused"
+        }
+      ],
+      [
+        "claude-fable-5-1",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused",
+          "toolChoice": "refused"
+        }
+      ],
+      [
+        "claude-fable-5-2",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused",
+          "toolChoice": "refused"
+        }
+      ],
+      [
+        "claude-haiku-4-5-20251001",
+        {
+          "midConversationSystem": "absent",
+          "thinkingBlock": "accepted",
+          "adaptiveThinking": "absent",
+          "outputEffort": "absent",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-haiku-5-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-opus-4-5-20251101",
+        {
+          "midConversationSystem": "absent",
+          "thinkingBlock": "accepted",
+          "adaptiveThinking": "absent",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-opus-4-6",
+        {
+          "midConversationSystem": "absent",
+          "thinkingBlock": "accepted",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-opus-4-7",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-opus-4-8",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused"
+        }
+      ],
+      [
+        "claude-opus-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-opus-5-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused",
+          "toolChoice": "refused"
+        }
+      ],
+      [
+        "claude-sonnet-4-6",
+        {
+          "midConversationSystem": "absent",
+          "thinkingBlock": "accepted",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-sonnet-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "accepted"
+        }
+      ],
+      [
+        "claude-sonnet-5-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused",
+          "toolChoice": "refused"
+        }
+      ]
+    ],
+    "manualEffortBudgetTokens": {
+      "minimal": 1024,
+      "low": 1024,
+      "medium": 4096,
+      "high": 16384
+    },
+    "adaptiveDefaultEffort": "high"
+  },
+  "google": {
+    "thinkingLevels": [
+      [
+        "gemini-3.1-pro-preview",
+        [
+          "low",
+          "medium",
+          "high"
+        ]
+      ],
+      [
+        "gemini-3.5-flash-lite",
+        [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ]
+      ],
+      [
+        "gemini-3.8-flash",
+        [
+          "low",
+          "medium",
+          "high"
+        ]
+      ],
+      [
+        "gemini-4-argon",
+        [
+          "low",
+          "medium",
+          "high"
+        ]
+      ],
+      [
+        "gemini-4-carbon",
+        [
+          "low",
+          "medium",
+          "high"
+        ]
+      ],
+      [
+        "gemini-4-hydrogen",
+        [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      ],
+      [
+        "gemini-4-neon",
+        [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      ],
+      [
+        "gemma-4-26b-a4b-it",
+        [
+          "minimal",
+          "high"
+        ]
+      ],
+      [
+        "gemma-4-31b-it",
+        [
+          "minimal",
+          "high"
+        ]
+      ]
+    ],
+    "refusedControls": [
+      [
+        "gemini-3.1-pro-preview",
+        [
+          "penalties",
+          "logprobs"
+        ]
+      ],
+      [
+        "gemini-3.5-flash-lite",
+        [
+          "penalties",
+          "logprobs"
+        ]
+      ],
+      [
+        "gemini-3.8-flash",
+        [
+          "penalties",
+          "logprobs"
+        ]
+      ],
+      [
+        "gemini-4-argon",
+        [
+          "penalties"
+        ]
+      ],
+      [
+        "gemini-4-carbon",
+        [
+          "penalties"
+        ]
+      ],
+      [
+        "gemini-4-hydrogen",
+        [
+          "penalties"
+        ]
+      ],
+      [
+        "gemini-4-neon",
+        [
+          "penalties"
+        ]
+      ],
+      [
+        "gemma-4-26b-a4b-it",
+        [
+          "penalties",
+          "logprobs"
+        ]
+      ],
+      [
+        "gemma-4-31b-it",
+        [
+          "penalties",
+          "logprobs"
+        ]
+      ]
+    ],
+    "geminiModels": [
+      "gemini-3.1-pro-preview",
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+      "gemini-4-argon",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-4-neon"
+    ]
+  },
+  "providerFileUrlSchemes": {
+    "ms": "kimi"
+  },
+  "providerFileUrlOrigins": {
+    "https://generativelanguage.googleapis.com": "google"
+  },
+  "openAiCompatibleHosts": [
+    {
+      "providerId": "xai",
+      "displayName": "xAI",
+      "catalogueAdmission": true,
+      "origin": "https://api.x.ai",
+      "pathPrefix": "/v1",
+      "credential": "XAI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "promptCacheKeyHeader": "x-grok-conv-id",
+      "responses": true
+    },
+    {
+      "providerId": "fireworks",
+      "displayName": "Fireworks AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.fireworks.ai/inference",
+      "pathPrefix": "/v1",
+      "credential": "FIREWORKS_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "promptCacheKeyHeader": "x-session-affinity"
+    },
+    {
+      "providerId": "deepinfra",
+      "displayName": "DeepInfra",
+      "catalogueAdmission": true,
+      "origin": "https://api.deepinfra.com",
+      "pathPrefix": "/v1/openai",
+      "credential": "DEEPINFRA_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "mediaInput": {
+        "audio": "input-audio"
+      }
+    },
+    {
+      "providerId": "novita",
+      "displayName": "Novita",
+      "catalogueAdmission": true,
+      "origin": "https://api.novita.ai",
+      "pathPrefix": "/openai/v1",
+      "credential": "NOVITA_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "separateReasoningField": "separate_reasoning",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "minimax",
+      "displayName": "MiniMax",
+      "catalogueAdmission": true,
+      "origin": "https://api.minimax.io",
+      "pathPrefix": "/v1",
+      "credential": "MINIMAX_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "separateReasoningField": "reasoning_split"
+    },
+    {
+      "providerId": "deepseek",
+      "displayName": "DeepSeek",
+      "catalogueAdmission": true,
+      "origin": "https://api.deepseek.com",
+      "pathPrefix": "/v1",
+      "credential": "DEEPSEEK_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "stepfun",
+      "displayName": "StepFun",
+      "catalogueAdmission": true,
+      "origin": "https://api.stepfun.ai",
+      "pathPrefix": "/v1",
+      "credential": "STEPFUN_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "xiaomi",
+      "displayName": "Xiaomi",
+      "catalogueAdmission": true,
+      "origin": "https://api.xiaomimimo.com",
+      "pathPrefix": "/v1",
+      "credential": "XIAOMI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens",
+      "mediaInput": {
+        "audio": "input-audio-data-url",
+        "video": "video-url"
+      }
+    },
+    {
+      "providerId": "zai",
+      "displayName": "Z.ai",
+      "catalogueAdmission": true,
+      "origin": "https://api.z.ai",
+      "pathPrefix": "/api/paas/v4",
+      "credential": "ZAI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens",
+      "connectAttemptTimeoutMs": 2500
+    },
+    {
+      "providerId": "coreweave",
+      "displayName": "CoreWeave",
+      "catalogueAdmission": true,
+      "origin": "https://api.inference.wandb.ai",
+      "pathPrefix": "/v1",
+      "credential": "COREWEAVE_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "kimi",
+      "displayName": "Moonshot AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.moonshot.ai",
+      "pathPrefix": "/v1",
+      "credential": "MOONSHOT_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "namedToolChoiceAsRequired": true
+    },
+    {
+      "providerId": "baseten",
+      "displayName": "Baseten",
+      "catalogueAdmission": true,
+      "origin": "https://inference.baseten.co",
+      "pathPrefix": "/v1",
+      "credential": "BASETEN_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "promptCacheKeyHeader": "x-session-affinity",
+      "maxTokensField": "max_tokens",
+      "predictionTokensNotPredictedOutputs": true,
+      "mediaInput": {
+        "audio": "audio-url",
+        "video": "video-url"
+      }
+    },
+    {
+      "providerId": "togetherai",
+      "displayName": "Together",
+      "catalogueAdmission": true,
+      "origin": "https://api.together.ai",
+      "pathPrefix": "/v1",
+      "credential": "TOGETHERAI_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "wafer",
+      "displayName": "Wafer",
+      "catalogueAdmission": true,
+      "origin": "https://pass.wafer.ai",
+      "pathPrefix": "/v1",
+      "credential": "WAFER_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "digitalocean",
+      "displayName": "DigitalOcean",
+      "catalogueAdmission": true,
+      "origin": "https://inference.do-ai.run",
+      "pathPrefix": "/v1",
+      "credential": "DIGITALOCEAN_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "nebius",
+      "displayName": "Nebius",
+      "catalogueAdmission": true,
+      "origin": "https://api.tokenfactory.nebius.com",
+      "pathPrefix": "/v1",
+      "credential": "NEBIUS_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "siliconflow",
+      "displayName": "SiliconFlow",
+      "catalogueAdmission": true,
+      "origin": "https://api.siliconflow.com",
+      "pathPrefix": "/v1",
+      "credential": "SILICONFLOW_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "mistral",
+      "displayName": "Mistral",
+      "catalogueAdmission": true,
+      "origin": "https://api.mistral.ai",
+      "pathPrefix": "/v1",
+      "credential": "MISTRAL_API_KEY",
+      "reasoningReplayField": "thinking-chunk",
+      "maxTokensField": "max_tokens",
+      "instructionsRole": "system",
+      "seedField": "random_seed",
+      "omitStreamOptions": true,
+      "thinkingChunks": true,
+      "nativeFinishReasons": {
+        "model_length": "length",
+        "error": "error"
+      },
+      "objectCallArguments": true,
+      "requestFields": [
+        "model",
+        "temperature",
+        "top_p",
+        "max_tokens",
+        "stream",
+        "stop",
+        "random_seed",
+        "metadata",
+        "messages",
+        "response_format",
+        "tools",
+        "tool_choice",
+        "presence_penalty",
+        "frequency_penalty",
+        "min_tokens",
+        "repetition_penalty",
+        "top_k",
+        "logprobs",
+        "top_logprobs",
+        "prompt_logprobs",
+        "top_prompt_logprobs",
+        "n",
+        "prediction",
+        "parallel_tool_calls",
+        "reasoning_effort",
+        "prompt_mode",
+        "guardrails",
+        "prompt_cache_key",
+        "service_tier",
+        "safe_prompt"
+      ]
+    },
+    {
+      "providerId": "parasail",
+      "displayName": "Parasail",
+      "catalogueAdmission": true,
+      "origin": "https://api.parasail.io",
+      "pathPrefix": "/v1",
+      "credential": "PARASAIL_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "gmi",
+      "displayName": "GMI Cloud",
+      "catalogueAdmission": true,
+      "origin": "https://api.gmi-serving.com",
+      "pathPrefix": "/v1",
+      "credential": "GMI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "makora",
+      "displayName": "Makora",
+      "catalogueAdmission": true,
+      "origin": "https://inference.makora.com",
+      "pathPrefix": "/v1",
+      "credential": "MAKORA_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "crusoe",
+      "displayName": "Crusoe",
+      "catalogueAdmission": true,
+      "origin": "https://managed-inference-api-proxy.crusoecloud.com",
+      "pathPrefix": "/v1",
+      "credential": "CRUSOE_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "alibaba",
+      "displayName": "Alibaba Cloud Model Studio",
+      "catalogueAdmission": true,
+      "origin": "https://dashscope-intl.aliyuncs.com",
+      "pathPrefix": "/compatible-mode/v1",
+      "credential": "DASHSCOPE_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "requiredToolChoiceRequiresReasoningOff": true,
+      "maxTokensDoesNotBoundReasoning": true
+    },
+    {
+      "providerId": "bitdeer",
+      "displayName": "Bitdeer",
+      "catalogueAdmission": true,
+      "origin": "https://api-inference.bitdeer.ai",
+      "pathPrefix": "/v1",
+      "credential": "BITDEER_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "cerebras",
+      "displayName": "Cerebras",
+      "catalogueAdmission": true,
+      "origin": "https://api.cerebras.ai",
+      "pathPrefix": "/v1",
+      "credential": "CEREBRAS_API_KEY",
+      "reasoningReplayField": "reasoning"
+    },
+    {
+      "providerId": "celeris",
+      "displayName": "Celeris",
+      "catalogueAdmission": true,
+      "origin": "https://inference.celeris.ai",
+      "pathPrefix": "/celeris-1/v1",
+      "credential": "CELERIS_API_KEY",
+      "reasoningReplayField": "reasoning",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "groq",
+      "displayName": "Groq",
+      "catalogueAdmission": true,
+      "origin": "https://api.groq.com",
+      "pathPrefix": "/openai/v1",
+      "credential": "GROQ_API_KEY",
+      "reasoningReplayField": "reasoning"
+    },
+    {
+      "providerId": "multiverse-computing",
+      "displayName": "Multiverse Computing",
+      "catalogueAdmission": true,
+      "origin": "https://api.compactif.ai",
+      "pathPrefix": "/v1",
+      "credential": "COMPACTIFAI_API_KEY",
+      "reasoningReplayField": "reasoning"
+    },
+    {
+      "providerId": "sambanova",
+      "displayName": "SambaNova",
+      "catalogueAdmission": true,
+      "origin": "https://api.sambanova.ai",
+      "pathPrefix": "/v1",
+      "credential": "SAMBANOVA_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "scaleway",
+      "displayName": "Scaleway",
+      "catalogueAdmission": true,
+      "origin": "https://api.scaleway.ai",
+      "pathPrefix": "/v1",
+      "credential": "SCW_SECRET_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "thinking-machines",
+      "displayName": "Thinking Machines",
+      "catalogueAdmission": true,
+      "origin": "https://tinker.thinkingmachines.dev",
+      "pathPrefix": "/services/tinker-prod/oai/api/v1",
+      "credential": "TINKER_API_KEY",
+      "reasoningReplayField": "reasoning_content"
+    },
+    {
+      "providerId": "public-ai",
+      "displayName": "Public AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.publicai.co",
+      "pathPrefix": "/v1",
+      "credential": "PUBLIC_AI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "agnes-ng",
+      "displayName": "Agnes AI",
+      "catalogueAdmission": true,
+      "origin": "https://apihub.agnes-ai.com",
+      "pathPrefix": "/v1",
+      "credential": "AGNES_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "arcee",
+      "displayName": "Arcee",
+      "catalogueAdmission": true,
+      "origin": "https://api.arcee.ai",
+      "pathPrefix": "/api/v1",
+      "credential": "ARCEE_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "friendli-ai",
+      "displayName": "FriendliAI",
+      "catalogueAdmission": true,
+      "origin": "https://api.friendli.ai",
+      "pathPrefix": "/serverless/v1",
+      "credential": "FRIENDLI_AI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "hyperbolic",
+      "displayName": "Hyperbolic",
+      "catalogueAdmission": true,
+      "origin": "https://api.hyperbolic.ai",
+      "pathPrefix": "/inference/v1",
+      "credential": "HYPERBOLIC_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "inco",
+      "displayName": "Inco",
+      "catalogueAdmission": true,
+      "origin": "https://api.inco.ai",
+      "pathPrefix": "/v1",
+      "credential": "INCO_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "tencent",
+      "displayName": "Tencent",
+      "catalogueAdmission": true,
+      "origin": "https://tokenhub-intl.tencentcloudmaas.com",
+      "pathPrefix": "/v1",
+      "credential": "TENCENT_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "liquid-ai",
+      "displayName": "Liquid AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.liquid.ai",
+      "pathPrefix": "/openai/v1",
+      "credential": "LIQUID_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "meta",
+      "displayName": "Meta",
+      "catalogueAdmission": true,
+      "origin": "https://api.meta.ai",
+      "pathPrefix": "/v1",
+      "credential": "META_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "stopRefused": true,
+      "noneToolChoiceRefused": true
+    },
+    {
+      "providerId": "modular",
+      "displayName": "Modular",
+      "catalogueAdmission": true,
+      "origin": "https://api.modular.com",
+      "pathPrefix": "/v1",
+      "credential": "MODULAR_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "reka-ai",
+      "displayName": "Reka AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.reka.ai",
+      "pathPrefix": "/v1",
+      "credential": "REKA_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "sarvam",
+      "displayName": "Sarvam AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.sarvam.ai",
+      "pathPrefix": "/v1",
+      "credential": "SARVAM_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "maxTokensField": "max_tokens",
+      "stringMessageContent": true
+    },
+    {
+      "providerId": "upstage",
+      "displayName": "Upstage",
+      "catalogueAdmission": true,
+      "origin": "https://api.upstage.ai",
+      "pathPrefix": "/v1",
+      "credential": "UPSTAGE_API_KEY",
+      "reasoningReplayField": "reasoning",
+      "maxTokensField": "max_tokens"
+    },
+    {
+      "providerId": "cloudflare",
+      "displayName": "Cloudflare Workers AI",
+      "catalogueAdmission": true,
+      "origin": "https://api.cloudflare.com/client/v4/accounts/{account}/ai",
+      "pathPrefix": "/v1",
+      "credential": "CLOUDFLARE_WORKERS_AI_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "slots": {
+        "account": {
+          "kind": "path-segment",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "slotResolverRefs": {
+        "account": {
+          "kind": "environment",
+          "reference": "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID"
+        }
+      }
+    },
+    {
+      "providerId": "azure",
+      "displayName": "Azure",
+      "catalogueAdmission": true,
+      "origin": "https://{resource}.services.ai.azure.com/openai",
+      "pathPrefix": "/v1",
+      "credential": "AZURE_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "AZURE_RESOURCE_NAME"
+        }
+      }
+    },
+    {
+      "providerId": "databricks",
+      "displayName": "Databricks",
+      "catalogueAdmission": true,
+      "origin": "https://{instance}.cloud.databricks.com",
+      "pathPrefix": "/serving-endpoints",
+      "credential": "DATABRICKS_API_KEY",
+      "reasoningReplayField": "reasoning_content",
+      "slots": {
+        "instance": {
+          "kind": "host-label",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        }
+      },
+      "slotResolverRefs": {
+        "instance": {
+          "kind": "environment",
+          "reference": "DATABRICKS_WORKSPACE"
+        }
+      }
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "displayName": "Amazon Bedrock",
+      "catalogueAdmission": true,
+      "origin": "https://bedrock-mantle.{region}.api.aws",
+      "pathPrefix": "/v1",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY",
+      "authProfile": {
+        "type": "aws-sigv4",
+        "service": "bedrock-mantle",
+        "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+        "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+        "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+      },
+      "reasoningReplayField": "reasoning",
+      "slots": {
+        "region": {
+          "kind": "host-label",
+          "pattern": "^[a-z]{2}(?:-[a-z]+){1,2}-[0-9]{1,2}$"
+        }
+      },
+      "slotResolverRefs": {
+        "region": {
+          "kind": "environment",
+          "reference": "AWS_BEDROCK_REGION"
+        }
+      }
+    },
+    {
+      "providerId": "snowflake",
+      "displayName": "Snowflake",
+      "catalogueAdmission": false,
+      "origin": "https://{account}.snowflakecomputing.com/api/v2/cortex",
+      "pathPrefix": "/v1",
+      "credential": "SNOWFLAKE_PRIVATE_KEY",
+      "authProfile": {
+        "type": "snowflake-keypair-jwt",
+        "header": "authorization",
+        "credentialFormat": "pkcs8-pem.v1",
+        "userReference": "SNOWFLAKE_USER",
+        "tokenLifetimeSeconds": 3600,
+        "refreshSkewSeconds": 300
+      },
+      "reasoningReplayField": "reasoning",
+      "maxTokensField": "max_completion_tokens",
+      "slots": {
+        "account": {
+          "kind": "host-label",
+          "pattern": "^[a-z][a-z0-9]*-[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+        }
+      },
+      "slotResolverRefs": {
+        "account": {
+          "kind": "environment",
+          "reference": "SNOWFLAKE_ACCOUNT"
+        }
+      }
+    }
+  ],
+  "staticAuthProfiles": {
+    "anthropic.api-key": {
+      "type": "api-key",
+      "header": "x-api-key"
+    },
+    "cohere.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "google.api-key": {
+      "type": "api-key",
+      "header": "x-goog-api-key"
+    },
+    "openai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "agnes-ng.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "alibaba.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "amazon-bedrock.aws-sigv4": {
+      "type": "aws-sigv4",
+      "service": "bedrock-mantle",
+      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+    },
+    "amazon-bedrock.converse.aws-sigv4": {
+      "type": "aws-sigv4",
+      "service": "bedrock",
+      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+    },
+    "amazon-bedrock.messages.aws-sigv4": {
+      "type": "aws-sigv4",
+      "service": "bedrock",
+      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+    },
+    "amazon-bedrock-runtime.chat-completions.aws-sigv4": {
+      "type": "aws-sigv4",
+      "service": "bedrock",
+      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+    },
+    "amazon-bedrock-runtime.responses.aws-sigv4": {
+      "type": "aws-sigv4",
+      "service": "bedrock",
+      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+    },
+    "arcee.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "azure.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "azure.messages.key": {
+      "type": "api-key",
+      "header": "x-api-key"
+    },
+    "baseten.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "bitdeer.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "celeris.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "cerebras.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "cloudflare.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "coreweave.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "crusoe.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "databricks.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "deepinfra.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "deepseek.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "digitalocean.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "fireworks.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "friendli-ai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "gmi.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "groq.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "hyperbolic.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "inco.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "kimi.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "liquid-ai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "makora.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "meta.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "minimax.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "mistral.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "multiverse-computing.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "nebius.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "novita.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "parasail.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "reka-ai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "sambanova.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "sarvam.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "siliconflow.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "stepfun.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "tencent.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "thinking-machines.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "togetherai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "upstage.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "vertex.service-account": {
+      "type": "oauth2-jwt-bearer",
+      "header": "authorization",
+      "credentialFormat": "service-account-json.v1",
+      "tokenEndpoint": "https://oauth2.googleapis.com/token",
+      "scope": "https://www.googleapis.com/auth/cloud-platform",
+      "assertionLifetimeSeconds": 3600,
+      "refreshSkewSeconds": 300,
+      "exchangeTimeoutSeconds": 30
+    },
+    "wafer.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "xai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "xiaomi.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    },
+    "zai.bearer": {
+      "type": "bearer",
+      "header": "authorization"
+    }
+  },
+  "protocolProfiles": {
+    "openai.chat-completions": {
+      "id": "openai-chat-default",
+      "provider": "openai-compatible",
+      "dialect": "openai.chat_completions",
+      "capabilities": {
+        "text": "native",
+        "multimodal": "native",
+        "reasoning": "lossless_transform",
+        "function_tools": "native",
+        "structured_output": "native",
+        "streaming": "native"
+      },
+      "usage": {
+        "inputTokens": "cache_inclusive",
+        "outputTokens": "infer_from_total",
+        "streaming": "cumulative"
+      },
+      "reasoningEffort": {
+        "named": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "functionInputSchema": {
+        "presence": "optional",
+        "nullability": "non_null",
+        "topLevel": "general_json_schema"
+      },
+      "degradations": [
+        {
+          "code": "provider.degradation.openai.public_beta_omitted",
+          "when": {
+            "all": [
+              "request.anthropic_beta"
+            ]
+          },
+          "path": "$.providerOptions.anthropic.betas",
+          "feature": "Anthropic beta header",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.anthropic_beta",
+          "target": "provider_default",
+          "reason": "OpenAI Chat Completions has no carrier for any anthropic-beta value, so every requested value is dropped."
+        },
+        {
+          "code": "provider.degradation.openai.cache_control_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.breakpoint"
+            ]
+          },
+          "path": "$.promptCacheBreakpoint",
+          "feature": "prompt-cache breakpoint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.breakpoint",
+          "target": "provider_default",
+          "reason": "OpenAI Chat Completions has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        },
+        {
+          "code": "provider.degradation.openai.request_metadata_omitted",
+          "when": {
+            "all": [
+              "request.metadata"
+            ]
+          },
+          "path": "$.metadata",
+          "feature": "request metadata",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.metadata",
+          "target": "provider_default",
+          "reason": "OpenAI Chat Completions has no request-metadata carrier, so the label is dropped rather than forwarded."
+        },
+        {
+          "code": "provider.degradation.openai.prompt_cache_hint_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.transport_hint"
+            ]
+          },
+          "path": "$.promptCache",
+          "feature": "prompt cache transport hint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.transport_hint",
+          "target": "provider_default",
+          "reason": "This host takes no prompt-cache hint in the Chat Completions body, so the hint is dropped and the host caches by its own default."
+        },
+        {
+          "code": "provider.degradation.openai.context_management_noop",
+          "when": {
+            "all": [
+              "request.context_management"
+            ]
+          },
+          "path": "$.contextManagement",
+          "feature": "context management edits",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "request.context_management",
+          "target": "provider_default",
+          "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_control_omitted",
+          "when": {
+            "all": [
+              "reasoning.cross_dialect_adaptive"
+            ]
+          },
+          "path": "$.reasoning.mode",
+          "feature": "adaptive reasoning mode",
+          "action": "provider_default",
+          "semantic": "advisory",
+          "source": "reasoning.cross_dialect_adaptive",
+          "target": "provider_default",
+          "reason": "OpenAI Chat has no carrier for an Anthropic reasoning mode, so the request buys the endpoint default."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_display_noop",
+          "when": {
+            "all": [
+              "reasoning.display_omitted"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "omitted reasoning display policy",
+          "action": "approximate",
+          "semantic": "advisory",
+          "source": "reasoning.display_omitted",
+          "target": "openai.thoughts_excluded",
+          "reason": "OpenAI Chat returns no reasoning content on this route, so withholding it is already what the caller asked for."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_display_omitted",
+          "when": {
+            "all": [
+              "reasoning.display"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "reasoning display policy",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.display",
+          "target": "provider_default",
+          "reason": "OpenAI Chat has no reasoning display carrier, so a presentation policy it cannot already satisfy is dropped rather than forwarded."
+        },
+        {
+          "code": "provider.degradation.openai.document_citations_omitted",
+          "when": {
+            "all": [
+              "document.citations"
+            ]
+          },
+          "path": "$.input",
+          "feature": "document citations",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "document.citations",
+          "target": "uncited_answer",
+          "reason": "Chat Completions cannot return a citation into a document, so the document is sent without asking for them and the answer carries none."
+        }
+      ]
+    },
+    "openai.responses": {
+      "id": "openai-responses",
+      "provider": "openai",
+      "dialect": "openai.responses",
+      "capabilities": {
+        "ordered_items": "native",
+        "reasoning": "native",
+        "function_tools": "native",
+        "hosted_tools": "native",
+        "streaming": "native",
+        "state": "native"
+      },
+      "usage": {
+        "inputTokens": "cache_inclusive",
+        "outputTokens": "reasoning_inclusive",
+        "streaming": "cumulative"
+      },
+      "reasoningEffort": {
+        "named": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "functionInputSchema": {
+        "presence": "optional",
+        "nullability": "nullable",
+        "topLevel": "general_json_schema"
+      },
+      "degradations": [
+        {
+          "code": "provider.degradation.openai.public_beta_omitted",
+          "when": {
+            "all": [
+              "request.anthropic_beta"
+            ]
+          },
+          "path": "$.providerOptions.anthropic.betas",
+          "feature": "Anthropic beta header",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.anthropic_beta",
+          "target": "provider_default",
+          "reason": "OpenAI Responses has no carrier for any anthropic-beta value, so every requested value is dropped."
+        },
+        {
+          "code": "provider.degradation.openai.cache_control_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.breakpoint"
+            ]
+          },
+          "path": "$.promptCacheBreakpoint",
+          "feature": "prompt-cache breakpoint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.breakpoint",
+          "target": "provider_default",
+          "reason": "OpenAI Responses has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        },
+        {
+          "code": "provider.degradation.openai.context_compaction_marker_omitted",
+          "when": {
+            "all": [
+              "responses.context_compaction_marker"
+            ]
+          },
+          "path": "$.input",
+          "feature": "Codex context-compaction marker without encrypted state",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.context_compaction_marker",
+          "target": "provider_history_without_marker",
+          "reason": "The marker has no provider state or model-visible content, so best-effort routing omits it."
+        },
+        {
+          "code": "provider.degradation.openai.context_management_noop",
+          "when": {
+            "all": [
+              "request.context_management"
+            ]
+          },
+          "path": "$.contextManagement",
+          "feature": "context management edits",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "request.context_management",
+          "target": "provider_default",
+          "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_display_noop",
+          "when": {
+            "all": [
+              "reasoning.display_omitted"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "omitted reasoning display policy",
+          "action": "approximate",
+          "semantic": "advisory",
+          "source": "reasoning.display_omitted",
+          "target": "openai.thoughts_excluded",
+          "reason": "OpenAI Responses returns no reasoning content on this route, so withholding it is already what the caller asked for."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_display_omitted",
+          "when": {
+            "all": [
+              "reasoning.display"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "reasoning display policy",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.display",
+          "target": "provider_default",
+          "reason": "OpenAI Responses has no reasoning display carrier, so a presentation policy it cannot already satisfy is dropped rather than forwarded."
+        },
+        {
+          "code": "provider.degradation.openai.document_citations_omitted",
+          "when": {
+            "all": [
+              "document.citations"
+            ]
+          },
+          "path": "$.input",
+          "feature": "document citations",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "document.citations",
+          "target": "uncited_answer",
+          "reason": "The Responses API cannot return a citation into a document, so the document is sent without asking for them and the answer carries none."
+        }
+      ]
+    },
+    "anthropic.messages": {
+      "id": "anthropic:messages",
+      "provider": "anthropic",
+      "dialect": "anthropic.messages",
+      "capabilities": {
+        "ordered_blocks": "native",
+        "reasoning": "native",
+        "reasoning_effort": "native",
+        "function_tools": "native",
+        "structured_output": "native",
+        "streaming": "native",
+        "mcp": "native"
+      },
+      "usage": {
+        "inputTokens": "cache_exclusive",
+        "outputTokens": "reasoning_inclusive",
+        "streaming": "cumulative"
+      },
+      "reasoningEffort": {
+        "named": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "functionInputSchema": {
+        "presence": "required",
+        "nullability": "non_null",
+        "topLevel": "object"
+      },
+      "constraints": [
+        {
+          "code": "provider.constraint.anthropic.manual_thinking_forced_tool_choice",
+          "when": {
+            "all": [
+              "reasoning.manual"
+            ],
+            "any": [
+              "tool_choice.required",
+              "tool_choice.named"
+            ]
+          },
+          "fidelity": "unsupported",
+          "diagnostic": {
+            "path": "$.toolChoice",
+            "relatedPaths": [
+              "$.reasoning"
+            ],
+            "feature": "manual thinking with forced tool choice",
+            "reason": "This Anthropic profile accepts manual thinking only with auto or none tool choice."
+          }
+        },
+        {
+          "code": "provider.constraint.anthropic.manual_thinking_synthetic_forced_tool",
+          "when": {
+            "all": [
+              "reasoning.manual",
+              "structured_output.synthetic_forced_tool"
+            ]
+          },
+          "fidelity": "unsupported",
+          "diagnostic": {
+            "path": "$.text.format",
+            "relatedPaths": [
+              "$.reasoning"
+            ],
+            "feature": "manual thinking with forced-tool structured output",
+            "reason": "This Anthropic structured-output strategy forces a tool and is incompatible with manual thinking."
+          }
+        }
+      ],
+      "degradations": [
+        {
+          "code": "provider.degradation.anthropic.prompt_cache_hint_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.transport_hint"
+            ]
+          },
+          "path": "$.promptCache",
+          "feature": "prompt cache transport hint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.transport_hint",
+          "target": "provider_default",
+          "reason": "Anthropic has no exact carrier for the portable prompt-cache transport hint."
+        },
+        {
+          "code": "provider.degradation.anthropic.reasoning_encrypted_content_omitted",
+          "when": {
+            "all": [
+              "responses.reasoning_encrypted_content"
+            ]
+          },
+          "path": "$.include",
+          "feature": "encrypted reasoning output request",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.reasoning_encrypted_content",
+          "target": "router_continuation_store",
+          "reason": "Anthropic replay state is retained by the router instead of exposed as OpenAI encrypted reasoning."
+        },
+        {
+          "code": "provider.degradation.anthropic.reasoning_summary_omitted",
+          "when": {
+            "all": [
+              "reasoning.summary.auto"
+            ]
+          },
+          "path": "$.reasoning.summary",
+          "feature": "automatic reasoning summary",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.summary.auto",
+          "target": "provider_default",
+          "reason": "Anthropic cannot produce the OpenAI Responses automatic summary contract for this portable request."
+        },
+        {
+          "code": "provider.degradation.anthropic.context_compaction_marker_omitted",
+          "when": {
+            "all": [
+              "responses.context_compaction_marker"
+            ]
+          },
+          "path": "$.input",
+          "feature": "Codex context-compaction marker without encrypted state",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.context_compaction_marker",
+          "target": "provider_history_without_marker",
+          "reason": "The marker has no provider state or model-visible content, so best-effort routing omits it."
+        },
+        {
+          "code": "provider.degradation.anthropic.non_leading_instruction_hoisted",
+          "when": {
+            "all": [
+              "responses.non_leading_instruction"
+            ]
+          },
+          "path": "$.input",
+          "feature": "non-leading system or developer instruction",
+          "action": "approximate",
+          "semantic": "operational",
+          "source": "responses.non_leading_instruction",
+          "target": "anthropic.user_turn",
+          "reason": "Anthropic has no mid-conversation instruction, so a later system or developer instruction is sent as text in the adjacent user turn, which keeps the system prefix cacheable."
+        },
+        {
+          "code": "provider.degradation.tools.named_choice_unhonoured",
+          "when": {
+            "all": [
+              "tools.named_choice_ignored"
+            ]
+          },
+          "path": "$.toolChoice",
+          "feature": "a named tool choice",
+          "action": "forward_unhonoured",
+          "semantic": "operational",
+          "source": "tools.named_choice_ignored",
+          "target": "unchanged",
+          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
+        },
+        {
+          "code": "provider.degradation.tools.required_choice_unhonoured",
+          "when": {
+            "all": [
+              "tools.required_choice_ignored"
+            ]
+          },
+          "path": "$.toolChoice",
+          "feature": "a required tool choice",
+          "action": "forward_unhonoured",
+          "semantic": "operational",
+          "source": "tools.required_choice_ignored",
+          "target": "unchanged",
+          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
+        },
+        {
+          "code": "provider.degradation.tools.parallel_false_unhonoured",
+          "when": {
+            "all": [
+              "tools.parallel_false_ignored"
+            ]
+          },
+          "path": "$.parallelToolCalls",
+          "feature": "disabled parallel tool use",
+          "action": "forward_unhonoured",
+          "semantic": "operational",
+          "source": "tools.parallel_false_ignored",
+          "target": "unchanged",
+          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
+        },
+        {
+          "code": "provider.degradation.output.stop_sequences_unhonoured",
+          "when": {
+            "all": [
+              "output.stop_sequences_ignored"
+            ]
+          },
+          "path": "$.stop",
+          "feature": "stop sequences",
+          "action": "forward_unhonoured",
+          "semantic": "operational",
+          "source": "output.stop_sequences_ignored",
+          "target": "unchanged",
+          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
+        },
+        {
+          "code": "provider.degradation.anthropic.adaptive_thinking_manual_budget",
+          "when": {
+            "all": [
+              "reasoning.adaptive_manual_budget"
+            ]
+          },
+          "path": "$.reasoning.mode",
+          "feature": "adaptive thinking on a manual-budget model",
+          "action": "approximate",
+          "semantic": "advisory",
+          "source": "reasoning.adaptive_manual_budget",
+          "target": "anthropic.thinking.enabled",
+          "reason": "The model accepts only a manual thinking budget, so it gets the budget of the requested effort (high when none is named), capped below the output maximum, and no output effort it cannot carry."
+        },
+        {
+          "code": "provider.degradation.anthropic.output_effort_omitted",
+          "when": {
+            "all": [
+              "reasoning.output_effort_omitted"
+            ]
+          },
+          "path": "$.reasoning.mode",
+          "feature": "output effort paired with a manual thinking budget",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.output_effort_omitted",
+          "target": "provider_default",
+          "reason": "The model has no output_config.effort, so it gets the caller's manual thinking budget at its default output effort."
+        }
+      ]
+    },
+    "google.generate-content": {
+      "id": "google:ai-studio:gemini",
+      "provider": "google",
+      "dialect": "google.gemini",
+      "capabilities": {
+        "ordered_parts": "native",
+        "multimodal": "native",
+        "reasoning": "native",
+        "reasoning_effort": "native",
+        "function_tools": "native",
+        "structured_output": "native",
+        "candidate_coordinates": "native",
+        "streaming": "native"
+      },
+      "usage": {
+        "inputTokens": "cache_inclusive",
+        "outputTokens": "reasoning_exclusive",
+        "streaming": "cumulative"
+      },
+      "reasoningEffort": {
+        "named": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "functionInputSchema": {
+        "presence": "optional",
+        "nullability": "non_null",
+        "topLevel": "general_json_schema"
+      },
+      "degradations": [
+        {
+          "code": "provider.degradation.google.public_beta_omitted",
+          "when": {
+            "all": [
+              "request.anthropic_beta"
+            ]
+          },
+          "path": "$.providerOptions.anthropic.betas",
+          "feature": "Anthropic beta header",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.anthropic_beta",
+          "target": "provider_default",
+          "reason": "Gemini GenerateContent has no carrier for any anthropic-beta value, so every requested value is dropped."
+        },
+        {
+          "code": "provider.degradation.google.cache_control_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.breakpoint"
+            ]
+          },
+          "path": "$.promptCacheBreakpoint",
+          "feature": "prompt-cache breakpoint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.breakpoint",
+          "target": "provider_default",
+          "reason": "Gemini GenerateContent has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        },
+        {
+          "code": "provider.degradation.google.prompt_cache_hint_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.transport_hint"
+            ]
+          },
+          "path": "$.promptCache",
+          "feature": "prompt cache transport hint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.transport_hint",
+          "target": "provider_default",
+          "reason": "Gemini has no exact carrier for the portable prompt-cache transport hint."
+        },
+        {
+          "code": "provider.degradation.google.reasoning_encrypted_content_omitted",
+          "when": {
+            "all": [
+              "responses.reasoning_encrypted_content"
+            ]
+          },
+          "path": "$.include",
+          "feature": "encrypted reasoning output request",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.reasoning_encrypted_content",
+          "target": "router_continuation_store",
+          "reason": "Gemini replay state is retained by the router instead of exposed as OpenAI encrypted reasoning."
+        },
+        {
+          "code": "provider.degradation.google.reasoning_summary_omitted",
+          "when": {
+            "all": [
+              "reasoning.summary.auto"
+            ]
+          },
+          "path": "$.reasoning.summary",
+          "feature": "automatic reasoning summary",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.summary.auto",
+          "target": "provider_default",
+          "reason": "Gemini cannot produce the OpenAI Responses automatic summary contract for this portable request."
+        },
+        {
+          "code": "provider.degradation.google.parallel_tool_calls_serialized",
+          "when": {
+            "all": [
+              "tool_calls.parallel_disabled"
+            ]
+          },
+          "path": "$.parallelToolCalls",
+          "feature": "parallel tool control",
+          "action": "serialize",
+          "semantic": "operational",
+          "source": "tool_calls.parallel_disabled",
+          "target": "single_function_instruction",
+          "reason": "Gemini has no native parallel-tool switch, so the request is constrained to one function per turn."
+        },
+        {
+          "code": "provider.degradation.google.context_compaction_marker_omitted",
+          "when": {
+            "all": [
+              "responses.context_compaction_marker"
+            ]
+          },
+          "path": "$.input",
+          "feature": "Codex context-compaction marker without encrypted state",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.context_compaction_marker",
+          "target": "provider_history_without_marker",
+          "reason": "The marker has no provider state or model-visible content, so best-effort routing omits it."
+        },
+        {
+          "code": "provider.degradation.google.request_metadata_omitted",
+          "when": {
+            "all": [
+              "request.metadata"
+            ]
+          },
+          "path": "$.metadata",
+          "feature": "request metadata",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.metadata",
+          "target": "provider_default",
+          "reason": "Gemini GenerateContent has no request-metadata carrier, so the label is dropped rather than forwarded."
+        },
+        {
+          "code": "provider.degradation.google.context_management_noop",
+          "when": {
+            "all": [
+              "request.context_management"
+            ]
+          },
+          "path": "$.contextManagement",
+          "feature": "context management edits",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "request.context_management",
+          "target": "provider_default",
+          "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        },
+        {
+          "code": "provider.degradation.google.reasoning_control_omitted",
+          "when": {
+            "all": [
+              "reasoning.cross_dialect_adaptive"
+            ]
+          },
+          "path": "$.reasoning.mode",
+          "feature": "adaptive reasoning mode",
+          "action": "provider_default",
+          "semantic": "advisory",
+          "source": "reasoning.cross_dialect_adaptive",
+          "target": "provider_default",
+          "reason": "Gemini has no carrier for an Anthropic reasoning mode, so the request buys the endpoint default."
+        },
+        {
+          "code": "provider.degradation.google.foreign_reasoning_state_dropped",
+          "when": {
+            "all": [
+              "responses.foreign_reasoning_replay"
+            ]
+          },
+          "path": "$.input",
+          "feature": "echoed Anthropic signed reasoning item",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.foreign_reasoning_replay",
+          "target": "provider_history_without_reasoning",
+          "reason": "The block carries another provider's signature and no Gemini-readable state, so best-effort routing omits it."
+        },
+        {
+          "code": "provider.degradation.google.thought_signature_substituted",
+          "when": {
+            "all": [
+              "responses.unsigned_replayed_call"
+            ]
+          },
+          "path": "$.input",
+          "feature": "replayed function call without its thought signature",
+          "action": "approximate",
+          "semantic": "operational",
+          "source": "responses.unsigned_replayed_call",
+          "target": "google.skip_thought_signature_validator",
+          "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed."
+        },
+        {
+          "code": "provider.degradation.google.reasoning_display_noop",
+          "when": {
+            "all": [
+              "reasoning.display_omitted"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "omitted reasoning display policy",
+          "action": "approximate",
+          "semantic": "advisory",
+          "source": "reasoning.display_omitted",
+          "target": "google.thoughts_excluded",
+          "reason": "A cross-dialect projection has no carrier for a Gemini thought part, so withholding thinking content is already what the caller asked for."
+        },
+        {
+          "code": "provider.degradation.google.reasoning_display_omitted",
+          "when": {
+            "all": [
+              "reasoning.display"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "reasoning display policy",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.display",
+          "target": "provider_default",
+          "reason": "Gemini has no reasoning display carrier, so a presentation policy it cannot already satisfy is dropped rather than forwarded."
+        },
+        {
+          "code": "provider.degradation.google.non_leading_instruction_hoisted",
+          "when": {
+            "all": [
+              "responses.non_leading_instruction"
+            ]
+          },
+          "path": "$.input",
+          "feature": "non-leading system or developer instruction",
+          "action": "approximate",
+          "semantic": "operational",
+          "source": "responses.non_leading_instruction",
+          "target": "google.systemInstruction",
+          "reason": "Gemini requires all system and developer instructions to be hoisted ahead of conversation history."
+        },
+        {
+          "code": "provider.degradation.google.document_citations_omitted",
+          "when": {
+            "all": [
+              "document.citations"
+            ]
+          },
+          "path": "$.input",
+          "feature": "document citations",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "document.citations",
+          "target": "uncited_answer",
+          "reason": "Gemini cannot return a citation into a document, so the document is sent without asking for them and the answer carries none."
+        }
+      ]
+    },
+    "xai.responses": {
+      "id": "xai-responses",
+      "provider": "xai",
+      "dialect": "openai.responses",
+      "capabilities": {
+        "ordered_items": "native",
+        "reasoning": "native",
+        "function_tools": "native",
+        "hosted_tools": "unsupported",
+        "streaming": "native",
+        "state": "unsupported"
+      },
+      "usage": {
+        "inputTokens": "cache_inclusive",
+        "outputTokens": "reasoning_inclusive",
+        "streaming": "cumulative"
+      },
+      "reasoningEffort": {
+        "named": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "functionInputSchema": {
+        "presence": "optional",
+        "nullability": "nullable",
+        "topLevel": "general_json_schema"
+      },
+      "degradations": [
+        {
+          "code": "provider.degradation.openai.public_beta_omitted",
+          "when": {
+            "all": [
+              "request.anthropic_beta"
+            ]
+          },
+          "path": "$.providerOptions.anthropic.betas",
+          "feature": "Anthropic beta header",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.anthropic_beta",
+          "target": "provider_default",
+          "reason": "OpenAI Responses has no carrier for any anthropic-beta value, so every requested value is dropped."
+        },
+        {
+          "code": "provider.degradation.openai.cache_control_omitted",
+          "when": {
+            "all": [
+              "prompt_cache.breakpoint"
+            ]
+          },
+          "path": "$.promptCacheBreakpoint",
+          "feature": "prompt-cache breakpoint",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "prompt_cache.breakpoint",
+          "target": "provider_default",
+          "reason": "OpenAI Responses has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        },
+        {
+          "code": "provider.degradation.openai.context_compaction_marker_omitted",
+          "when": {
+            "all": [
+              "responses.context_compaction_marker"
+            ]
+          },
+          "path": "$.input",
+          "feature": "Codex context-compaction marker without encrypted state",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "responses.context_compaction_marker",
+          "target": "provider_history_without_marker",
+          "reason": "The marker has no provider state or model-visible content, so best-effort routing omits it."
+        },
+        {
+          "code": "provider.degradation.openai.context_management_noop",
+          "when": {
+            "all": [
+              "request.context_management"
+            ]
+          },
+          "path": "$.contextManagement",
+          "feature": "context management edits",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "request.context_management",
+          "target": "provider_default",
+          "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_display_noop",
+          "when": {
+            "all": [
+              "reasoning.display_omitted"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "omitted reasoning display policy",
+          "action": "approximate",
+          "semantic": "advisory",
+          "source": "reasoning.display_omitted",
+          "target": "openai.thoughts_excluded",
+          "reason": "OpenAI Responses returns no reasoning content on this route, so withholding it is already what the caller asked for."
+        },
+        {
+          "code": "provider.degradation.openai.reasoning_display_omitted",
+          "when": {
+            "all": [
+              "reasoning.display"
+            ]
+          },
+          "path": "$.reasoning.display",
+          "feature": "reasoning display policy",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.display",
+          "target": "provider_default",
+          "reason": "OpenAI Responses has no reasoning display carrier, so a presentation policy it cannot already satisfy is dropped rather than forwarded."
+        },
+        {
+          "code": "provider.degradation.openai.document_citations_omitted",
+          "when": {
+            "all": [
+              "document.citations"
+            ]
+          },
+          "path": "$.input",
+          "feature": "document citations",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "document.citations",
+          "target": "uncited_answer",
+          "reason": "The Responses API cannot return a citation into a document, so the document is sent without asking for them and the answer carries none."
+        },
+        {
+          "code": "provider.degradation.xai.foreign_reasoning_state_dropped",
+          "when": {
+            "all": [
+              "xai.foreign_reasoning_state"
+            ]
+          },
+          "path": "$.input",
+          "feature": "another provider's encrypted reasoning or compaction state",
+          "action": "omit",
+          "semantic": "operational",
+          "source": "xai.foreign_reasoning_state",
+          "target": "provider_history_without_reasoning",
+          "reason": "xAI can read only its own encrypted reasoning, so best-effort routing omits another provider's state."
+        },
+        {
+          "code": "provider.degradation.xai.metadata_omitted",
+          "when": {
+            "all": [
+              "xai.metadata"
+            ]
+          },
+          "path": "$.metadata",
+          "feature": "request metadata",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "xai.metadata",
+          "target": "provider_default",
+          "reason": "xAI Responses refuses the metadata field, so it is not sent."
+        },
+        {
+          "code": "provider.degradation.xai.reasoning_summary_detailed",
+          "when": {
+            "all": [
+              "xai.reasoning_summary"
+            ]
+          },
+          "path": "$.reasoning.summary",
+          "feature": "reasoning summary level",
+          "action": "approximate",
+          "semantic": "advisory",
+          "source": "xai.reasoning_summary",
+          "target": "xai.detailed_summary",
+          "reason": "xAI Responses always returns a detailed reasoning summary."
+        },
+        {
+          "code": "provider.degradation.xai.prompt_cache_options_omitted",
+          "when": {
+            "all": [
+              "xai.prompt_cache_options"
+            ]
+          },
+          "path": "$.promptCache",
+          "feature": "prompt cache retention or explicit cache options",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "xai.prompt_cache_options",
+          "target": "provider_default",
+          "reason": "xAI Responses takes a prompt cache key but no retention or explicit cache options."
+        }
+      ]
+    }
+  },
+  "toolFamilies": [
+    {
+      "id": "function",
+      "declarationTypes": [
+        "function"
+      ],
+      "callItemTypes": [
+        "function_call"
+      ],
+      "outputItemTypes": [
+        "function_call_output"
+      ],
+      "toolChoiceTargets": [
+        "function"
+      ],
+      "executor": "client",
+      "replay": "stateless",
+      "capabilityId": "tools.function-roundtrip",
+      "admission": "roundtrip",
+      "pairsClientCalls": true
+    },
+    {
+      "id": "custom",
+      "declarationTypes": [
+        "custom"
+      ],
+      "callItemTypes": [
+        "custom_tool_call"
+      ],
+      "outputItemTypes": [
+        "custom_tool_call_output"
+      ],
+      "toolChoiceTargets": [
+        "custom"
+      ],
+      "executor": "client",
+      "replay": "stateless",
+      "capabilityId": "tools.custom-roundtrip",
+      "admission": "roundtrip",
+      "pairsClientCalls": true,
+      "crossDialect": {
+        "semanticFeatureId": "operational.custom-tool"
+      }
+    },
+    {
+      "id": "namespace",
+      "declarationTypes": [
+        "namespace"
+      ],
+      "callItemTypes": [],
+      "outputItemTypes": [],
+      "toolChoiceTargets": [
+        "namespace"
+      ],
+      "executor": "client",
+      "replay": "stateless",
+      "capabilityId": "tools.namespace",
+      "admission": "native-responses",
+      "nativeControls": [
+        "declaration"
+      ],
+      "bindingControls": [
+        "declaration"
+      ],
+      "crossDialect": {
+        "semanticFeatureId": "operational.tool-namespace"
+      }
+    },
+    {
+      "id": "code_interpreter",
+      "declarationTypes": [
+        "code_interpreter"
+      ],
+      "callItemTypes": [
+        "code_interpreter_call"
+      ],
+      "outputItemTypes": [],
+      "toolChoiceTargets": [
+        "code_interpreter"
+      ],
+      "executor": "provider",
+      "replay": "stateless",
+      "capabilityId": "tools.code-interpreter",
+      "admission": "native-responses",
+      "nativeControls": [
+        "declaration",
+        "input",
+        "choice"
+      ],
+      "bindingControls": [
+        "declaration",
+        "input",
+        "choice"
+      ]
+    },
+    {
+      "id": "image_generation",
+      "declarationTypes": [
+        "image_generation"
+      ],
+      "callItemTypes": [
+        "image_generation_call"
+      ],
+      "outputItemTypes": [],
+      "toolChoiceTargets": [
+        "image_generation"
+      ],
+      "executor": "provider",
+      "replay": "provider-state",
+      "capabilityId": "tools.image-generation",
+      "admission": "native-responses",
+      "nativeControls": [
+        "declaration",
+        "choice"
+      ],
+      "bindingControls": [
+        "declaration",
+        "choice"
+      ],
+      "replayRefusal": {
+        "code": "image-generation-replay-unsupported",
+        "message": "the router does not accept a replayed image_generation_call: the provider does not keep image_generation_call items when store is false, so they cannot be replayed; send the image back as an input_image instead, or drop the item"
+      }
+    },
+    {
+      "id": "web_search",
+      "declarationTypes": [
+        "web_search",
+        "web_search_preview"
+      ],
+      "callItemTypes": [
+        "web_search_call"
+      ],
+      "outputItemTypes": [],
+      "toolChoiceTargets": [
+        "web_search",
+        "web_search_preview"
+      ],
+      "executor": "provider",
+      "replay": "stateless",
+      "capabilityId": "tools.web-search",
+      "admission": "native-responses",
+      "nativeControls": [
+        "declaration",
+        "input",
+        "choice"
+      ],
+      "bindingControls": [
+        "declaration",
+        "input",
+        "choice"
+      ],
+      "crossDialect": {
+        "semanticFeatureId": "operational.hosted-tool-access"
+      }
+    },
+    {
+      "id": "file_search",
+      "declarationTypes": [
+        "file_search"
+      ],
+      "callItemTypes": [
+        "file_search_call"
+      ],
+      "outputItemTypes": [],
+      "toolChoiceTargets": [
+        "file_search"
+      ],
+      "executor": "provider",
+      "replay": "unprobed"
+    },
+    {
+      "id": "computer",
+      "declarationTypes": [
+        "computer",
+        "computer_use_preview"
+      ],
+      "callItemTypes": [
+        "computer_call"
+      ],
+      "outputItemTypes": [
+        "computer_call_output"
+      ],
+      "toolChoiceTargets": [
+        "computer",
+        "computer_use_preview"
+      ],
+      "executor": "client",
+      "replay": "unprobed",
+      "pairsClientCalls": true
+    },
+    {
+      "id": "mcp",
+      "declarationTypes": [
+        "mcp"
+      ],
+      "callItemTypes": [
+        "mcp_call",
+        "mcp_list_tools",
+        "mcp_approval_request"
+      ],
+      "outputItemTypes": [
+        "mcp_approval_response"
+      ],
+      "toolChoiceTargets": [
+        "mcp"
+      ],
+      "executor": "provider",
+      "replay": "unprobed"
+    },
+    {
+      "id": "local_shell",
+      "declarationTypes": [
+        "local_shell"
+      ],
+      "callItemTypes": [
+        "local_shell_call"
+      ],
+      "outputItemTypes": [
+        "local_shell_call_output"
+      ],
+      "toolChoiceTargets": [
+        "local_shell"
+      ],
+      "executor": "client",
+      "replay": "unprobed",
+      "pairsClientCalls": true
+    },
+    {
+      "id": "shell",
+      "declarationTypes": [
+        "function_shell"
+      ],
+      "callItemTypes": [
+        "shell_call"
+      ],
+      "outputItemTypes": [
+        "shell_call_output"
+      ],
+      "toolChoiceTargets": [
+        "function_shell"
+      ],
+      "executor": "client",
+      "replay": "unprobed",
+      "pairsClientCalls": true
+    },
+    {
+      "id": "apply_patch",
+      "declarationTypes": [
+        "apply_patch"
+      ],
+      "callItemTypes": [
+        "apply_patch_call"
+      ],
+      "outputItemTypes": [
+        "apply_patch_call_output"
+      ],
+      "toolChoiceTargets": [
+        "apply_patch"
+      ],
+      "executor": "client",
+      "replay": "unprobed",
+      "pairsClientCalls": true
+    },
+    {
+      "id": "tool_search",
+      "declarationTypes": [
+        "tool_search"
+      ],
+      "callItemTypes": [
+        "tool_search_call"
+      ],
+      "outputItemTypes": [
+        "tool_search_output"
+      ],
+      "toolChoiceTargets": [],
+      "executor": "client",
+      "replay": "stateless",
+      "capabilityId": "tools.tool-search",
+      "admission": "native-responses",
+      "pairsClientCalls": true,
+      "nativeControls": [
+        "declaration",
+        "input"
+      ],
+      "bindingControls": [
+        "declaration",
+        "input"
+      ]
+    },
+    {
+      "id": "program",
+      "declarationTypes": [
+        "programmatic"
+      ],
+      "callItemTypes": [
+        "program"
+      ],
+      "outputItemTypes": [
+        "program_output"
+      ],
+      "toolChoiceTargets": [
+        "programmatic"
+      ],
+      "executor": "client",
+      "replay": "unprobed",
+      "pairsClientCalls": true
+    },
+    {
+      "id": "deferred",
+      "declarationTypes": [
+        "deferred"
+      ],
+      "callItemTypes": [],
+      "outputItemTypes": [],
+      "toolChoiceTargets": [
+        "deferred"
+      ],
+      "executor": "client",
+      "replay": "unprobed"
+    }
+  ],
+  "providerBindings": [
+    {
+      "providerId": "agnes-ng",
+      "trustedImplementationId": "agnes-ng.openai-compatible",
+      "origin": "https://apihub.agnes-ai.com",
+      "providerTenantId": "agnes-ng-default",
+      "credential": "AGNES_API_KEY"
+    },
+    {
+      "providerId": "alibaba",
+      "trustedImplementationId": "alibaba.openai-compatible",
+      "origin": "https://dashscope-intl.aliyuncs.com",
+      "providerTenantId": "alibaba-default",
+      "credential": "DASHSCOPE_API_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "trustedImplementationId": "amazon-bedrock-runtime.chat-completions",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai",
+      "providerTenantId": "amazon-bedrock-default",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "trustedImplementationId": "amazon-bedrock-runtime.responses",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai",
+      "providerTenantId": "amazon-bedrock-default",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "trustedImplementationId": "amazon-bedrock.converse",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com",
+      "providerTenantId": "amazon-bedrock-default",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "trustedImplementationId": "amazon-bedrock.messages",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com",
+      "providerTenantId": "amazon-bedrock-default",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "trustedImplementationId": "amazon-bedrock.openai-compatible",
+      "origin": "https://bedrock-mantle.{region}.api.aws",
+      "providerTenantId": "amazon-bedrock-default",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "anthropic",
+      "trustedImplementationId": "anthropic.direct",
+      "origin": "https://api.anthropic.com",
+      "providerTenantId": "anthropic-default",
+      "credential": "ANTHROPIC_API_KEY"
+    },
+    {
+      "providerId": "arcee",
+      "trustedImplementationId": "arcee.openai-compatible",
+      "origin": "https://api.arcee.ai",
+      "providerTenantId": "arcee-default",
+      "credential": "ARCEE_API_KEY"
+    },
+    {
+      "providerId": "azure",
+      "trustedImplementationId": "azure.messages",
+      "origin": "https://{resource}.services.ai.azure.com/anthropic",
+      "providerTenantId": "azure-default",
+      "credential": "AZURE_API_KEY"
+    },
+    {
+      "providerId": "azure",
+      "trustedImplementationId": "azure.openai-compatible",
+      "origin": "https://{resource}.services.ai.azure.com/openai",
+      "providerTenantId": "azure-default",
+      "credential": "AZURE_API_KEY"
+    },
+    {
+      "providerId": "azure",
+      "trustedImplementationId": "azure.responses",
+      "origin": "https://{resource}.services.ai.azure.com/openai",
+      "providerTenantId": "azure-default",
+      "credential": "AZURE_API_KEY"
+    },
+    {
+      "providerId": "baseten",
+      "trustedImplementationId": "baseten.openai-compatible",
+      "origin": "https://inference.baseten.co",
+      "providerTenantId": "baseten-default",
+      "credential": "BASETEN_API_KEY"
+    },
+    {
+      "providerId": "bitdeer",
+      "trustedImplementationId": "bitdeer.openai-compatible",
+      "origin": "https://api-inference.bitdeer.ai",
+      "providerTenantId": "bitdeer-default",
+      "credential": "BITDEER_API_KEY"
+    },
+    {
+      "providerId": "celeris",
+      "trustedImplementationId": "celeris.openai-compatible",
+      "origin": "https://inference.celeris.ai",
+      "providerTenantId": "celeris-default",
+      "credential": "CELERIS_API_KEY"
+    },
+    {
+      "providerId": "cerebras",
+      "trustedImplementationId": "cerebras.openai-compatible",
+      "origin": "https://api.cerebras.ai",
+      "providerTenantId": "cerebras-default",
+      "credential": "CEREBRAS_API_KEY"
+    },
+    {
+      "providerId": "cloudflare",
+      "trustedImplementationId": "cloudflare.openai-compatible",
+      "origin": "https://api.cloudflare.com/client/v4/accounts/{account}/ai",
+      "providerTenantId": "cloudflare-default",
+      "credential": "CLOUDFLARE_WORKERS_AI_API_KEY"
+    },
+    {
+      "providerId": "cohere",
+      "trustedImplementationId": "cohere.direct",
+      "origin": "https://api.cohere.com",
+      "providerTenantId": "cohere-default",
+      "credential": "COHERE_API_KEY"
+    },
+    {
+      "providerId": "coreweave",
+      "trustedImplementationId": "coreweave.openai-compatible",
+      "origin": "https://api.inference.wandb.ai",
+      "providerTenantId": "coreweave-default",
+      "credential": "COREWEAVE_API_KEY"
+    },
+    {
+      "providerId": "crusoe",
+      "trustedImplementationId": "crusoe.openai-compatible",
+      "origin": "https://managed-inference-api-proxy.crusoecloud.com",
+      "providerTenantId": "crusoe-default",
+      "credential": "CRUSOE_API_KEY"
+    },
+    {
+      "providerId": "databricks",
+      "trustedImplementationId": "databricks.openai-compatible",
+      "origin": "https://{instance}.cloud.databricks.com",
+      "providerTenantId": "databricks-default",
+      "credential": "DATABRICKS_API_KEY"
+    },
+    {
+      "providerId": "deepinfra",
+      "trustedImplementationId": "deepinfra.openai-compatible",
+      "origin": "https://api.deepinfra.com",
+      "providerTenantId": "deepinfra-default",
+      "credential": "DEEPINFRA_API_KEY"
+    },
+    {
+      "providerId": "deepseek",
+      "trustedImplementationId": "deepseek.openai-compatible",
+      "origin": "https://api.deepseek.com",
+      "providerTenantId": "deepseek-default",
+      "credential": "DEEPSEEK_API_KEY"
+    },
+    {
+      "providerId": "digitalocean",
+      "trustedImplementationId": "digitalocean.openai-compatible",
+      "origin": "https://inference.do-ai.run",
+      "providerTenantId": "digitalocean-default",
+      "credential": "DIGITALOCEAN_API_KEY"
+    },
+    {
+      "providerId": "fireworks",
+      "trustedImplementationId": "fireworks.openai-compatible",
+      "origin": "https://api.fireworks.ai/inference",
+      "providerTenantId": "fireworks-default",
+      "credential": "FIREWORKS_API_KEY"
+    },
+    {
+      "providerId": "friendli-ai",
+      "trustedImplementationId": "friendli-ai.openai-compatible",
+      "origin": "https://api.friendli.ai",
+      "providerTenantId": "friendli-ai-default",
+      "credential": "FRIENDLI_AI_API_KEY"
+    },
+    {
+      "providerId": "gmi",
+      "trustedImplementationId": "gmi.openai-compatible",
+      "origin": "https://api.gmi-serving.com",
+      "providerTenantId": "gmi-default",
+      "credential": "GMI_API_KEY"
+    },
+    {
+      "providerId": "google",
+      "trustedImplementationId": "google.direct",
+      "origin": "https://generativelanguage.googleapis.com",
+      "providerTenantId": "google-default",
+      "credential": "GEMINI_API_KEY"
+    },
+    {
+      "providerId": "groq",
+      "trustedImplementationId": "groq.openai-compatible",
+      "origin": "https://api.groq.com",
+      "providerTenantId": "groq-default",
+      "credential": "GROQ_API_KEY"
+    },
+    {
+      "providerId": "hyperbolic",
+      "trustedImplementationId": "hyperbolic.openai-compatible",
+      "origin": "https://api.hyperbolic.ai",
+      "providerTenantId": "hyperbolic-default",
+      "credential": "HYPERBOLIC_API_KEY"
+    },
+    {
+      "providerId": "inco",
+      "trustedImplementationId": "inco.openai-compatible",
+      "origin": "https://api.inco.ai",
+      "providerTenantId": "inco-default",
+      "credential": "INCO_API_KEY"
+    },
+    {
+      "providerId": "kimi",
+      "trustedImplementationId": "kimi.openai-compatible",
+      "origin": "https://api.moonshot.ai",
+      "providerTenantId": "kimi-default",
+      "credential": "MOONSHOT_API_KEY"
+    },
+    {
+      "providerId": "liquid-ai",
+      "trustedImplementationId": "liquid-ai.openai-compatible",
+      "origin": "https://api.liquid.ai",
+      "providerTenantId": "liquid-ai-default",
+      "credential": "LIQUID_API_KEY"
+    },
+    {
+      "providerId": "makora",
+      "trustedImplementationId": "makora.openai-compatible",
+      "origin": "https://inference.makora.com",
+      "providerTenantId": "makora-default",
+      "credential": "MAKORA_API_KEY"
+    },
+    {
+      "providerId": "meta",
+      "trustedImplementationId": "meta.openai-compatible",
+      "origin": "https://api.meta.ai",
+      "providerTenantId": "meta-default",
+      "credential": "META_API_KEY"
+    },
+    {
+      "providerId": "minimax",
+      "trustedImplementationId": "minimax.messages",
+      "origin": "https://api.minimax.io/anthropic",
+      "providerTenantId": "minimax-default",
+      "credential": "MINIMAX_API_KEY"
+    },
+    {
+      "providerId": "minimax",
+      "trustedImplementationId": "minimax.openai-compatible",
+      "origin": "https://api.minimax.io",
+      "providerTenantId": "minimax-default",
+      "credential": "MINIMAX_API_KEY"
+    },
+    {
+      "providerId": "mistral",
+      "trustedImplementationId": "mistral.openai-compatible",
+      "origin": "https://api.mistral.ai",
+      "providerTenantId": "mistral-default",
+      "credential": "MISTRAL_API_KEY"
+    },
+    {
+      "providerId": "multiverse-computing",
+      "trustedImplementationId": "multiverse-computing.openai-compatible",
+      "origin": "https://api.compactif.ai",
+      "providerTenantId": "multiverse-computing-default",
+      "credential": "COMPACTIFAI_API_KEY"
+    },
+    {
+      "providerId": "nebius",
+      "trustedImplementationId": "nebius.openai-compatible",
+      "origin": "https://api.tokenfactory.nebius.com",
+      "providerTenantId": "nebius-default",
+      "credential": "NEBIUS_API_KEY"
+    },
+    {
+      "providerId": "novita",
+      "trustedImplementationId": "novita.openai-compatible",
+      "origin": "https://api.novita.ai",
+      "providerTenantId": "novita-default",
+      "credential": "NOVITA_API_KEY"
+    },
+    {
+      "providerId": "openai",
+      "trustedImplementationId": "openai.direct",
+      "origin": "https://api.openai.com",
+      "providerTenantId": "openai-default",
+      "credential": "OPENAI_API_KEY"
+    },
+    {
+      "providerId": "parasail",
+      "trustedImplementationId": "parasail.openai-compatible",
+      "origin": "https://api.parasail.io",
+      "providerTenantId": "parasail-default",
+      "credential": "PARASAIL_API_KEY"
+    },
+    {
+      "providerId": "reka-ai",
+      "trustedImplementationId": "reka-ai.openai-compatible",
+      "origin": "https://api.reka.ai",
+      "providerTenantId": "reka-ai-default",
+      "credential": "REKA_API_KEY"
+    },
+    {
+      "providerId": "sambanova",
+      "trustedImplementationId": "sambanova.openai-compatible",
+      "origin": "https://api.sambanova.ai",
+      "providerTenantId": "sambanova-default",
+      "credential": "SAMBANOVA_API_KEY"
+    },
+    {
+      "providerId": "sarvam",
+      "trustedImplementationId": "sarvam.openai-compatible",
+      "origin": "https://api.sarvam.ai",
+      "providerTenantId": "sarvam-default",
+      "credential": "SARVAM_API_KEY"
+    },
+    {
+      "providerId": "siliconflow",
+      "trustedImplementationId": "siliconflow.openai-compatible",
+      "origin": "https://api.siliconflow.com",
+      "providerTenantId": "siliconflow-default",
+      "credential": "SILICONFLOW_API_KEY"
+    },
+    {
+      "providerId": "stepfun",
+      "trustedImplementationId": "stepfun.openai-compatible",
+      "origin": "https://api.stepfun.ai",
+      "providerTenantId": "stepfun-default",
+      "credential": "STEPFUN_API_KEY"
+    },
+    {
+      "providerId": "tencent",
+      "trustedImplementationId": "tencent.openai-compatible",
+      "origin": "https://tokenhub-intl.tencentcloudmaas.com",
+      "providerTenantId": "tencent-default",
+      "credential": "TENCENT_API_KEY"
+    },
+    {
+      "providerId": "thinking-machines",
+      "trustedImplementationId": "thinking-machines.openai-compatible",
+      "origin": "https://tinker.thinkingmachines.dev",
+      "providerTenantId": "thinking-machines-default",
+      "credential": "TINKER_API_KEY"
+    },
+    {
+      "providerId": "togetherai",
+      "trustedImplementationId": "togetherai.openai-compatible",
+      "origin": "https://api.together.ai",
+      "providerTenantId": "togetherai-default",
+      "credential": "TOGETHERAI_API_KEY"
+    },
+    {
+      "providerId": "upstage",
+      "trustedImplementationId": "upstage.openai-compatible",
+      "origin": "https://api.upstage.ai",
+      "providerTenantId": "upstage-default",
+      "credential": "UPSTAGE_API_KEY"
+    },
+    {
+      "providerId": "vertex",
+      "trustedImplementationId": "google.vertex",
+      "origin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+      "providerTenantId": "vertex-default",
+      "credential": "VERTEX_SERVICE_ACCOUNT_JSON"
+    },
+    {
+      "providerId": "vertex",
+      "trustedImplementationId": "openai-compatible.vertex",
+      "origin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+      "providerTenantId": "vertex-default",
+      "credential": "VERTEX_SERVICE_ACCOUNT_JSON"
+    },
+    {
+      "providerId": "wafer",
+      "trustedImplementationId": "wafer.openai-compatible",
+      "origin": "https://pass.wafer.ai",
+      "providerTenantId": "wafer-default",
+      "credential": "WAFER_API_KEY"
+    },
+    {
+      "providerId": "xai",
+      "trustedImplementationId": "xai.openai-compatible",
+      "origin": "https://api.x.ai",
+      "providerTenantId": "xai-default",
+      "credential": "XAI_API_KEY"
+    },
+    {
+      "providerId": "xai",
+      "trustedImplementationId": "xai.responses",
+      "origin": "https://api.x.ai",
+      "providerTenantId": "xai-default",
+      "credential": "XAI_API_KEY"
+    },
+    {
+      "providerId": "xiaomi",
+      "trustedImplementationId": "xiaomi.openai-compatible",
+      "origin": "https://api.xiaomimimo.com",
+      "providerTenantId": "xiaomi-default",
+      "credential": "XIAOMI_API_KEY"
+    },
+    {
+      "providerId": "zai",
+      "trustedImplementationId": "zai.openai-compatible",
+      "origin": "https://api.z.ai",
+      "providerTenantId": "zai-default",
+      "credential": "ZAI_API_KEY"
+    }
+  ],
+  "reservedCredentials": [
+    {
+      "providerId": "agnes-ng",
+      "credential": "AGNES_API_KEY"
+    },
+    {
+      "providerId": "alibaba",
+      "credential": "DASHSCOPE_API_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "credential": "AWS_BEDROCK_ACCESS_KEY_ID"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "credential": "AWS_BEDROCK_API_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "credential": "AWS_BEDROCK_SESSION_TOKEN"
+    },
+    {
+      "providerId": "anthropic",
+      "credential": "ANTHROPIC_API_KEY"
+    },
+    {
+      "providerId": "arcee",
+      "credential": "ARCEE_API_KEY"
+    },
+    {
+      "providerId": "azure",
+      "credential": "AZURE_API_KEY"
+    },
+    {
+      "providerId": "baseten",
+      "credential": "BASETEN_API_KEY"
+    },
+    {
+      "providerId": "bitdeer",
+      "credential": "BITDEER_API_KEY"
+    },
+    {
+      "providerId": "celeris",
+      "credential": "CELERIS_API_KEY"
+    },
+    {
+      "providerId": "cerebras",
+      "credential": "CEREBRAS_API_KEY"
+    },
+    {
+      "providerId": "cloudflare",
+      "credential": "CLOUDFLARE_WORKERS_AI_API_KEY"
+    },
+    {
+      "providerId": "cohere",
+      "credential": "COHERE_API_KEY"
+    },
+    {
+      "providerId": "coreweave",
+      "credential": "COREWEAVE_API_KEY"
+    },
+    {
+      "providerId": "crusoe",
+      "credential": "CRUSOE_API_KEY"
+    },
+    {
+      "providerId": "databricks",
+      "credential": "DATABRICKS_API_KEY"
+    },
+    {
+      "providerId": "deepinfra",
+      "credential": "DEEPINFRA_API_KEY"
+    },
+    {
+      "providerId": "deepseek",
+      "credential": "DEEPSEEK_API_KEY"
+    },
+    {
+      "providerId": "digitalocean",
+      "credential": "DIGITALOCEAN_API_KEY"
+    },
+    {
+      "providerId": "fireworks",
+      "credential": "FIREWORKS_API_KEY"
+    },
+    {
+      "providerId": "friendli-ai",
+      "credential": "FRIENDLI_AI_API_KEY"
+    },
+    {
+      "providerId": "gmi",
+      "credential": "GMI_API_KEY"
+    },
+    {
+      "providerId": "google",
+      "credential": "GEMINI_API_KEY"
+    },
+    {
+      "providerId": "google",
+      "credential": "GOOGLE_AI_API_KEY"
+    },
+    {
+      "providerId": "groq",
+      "credential": "GROQ_API_KEY"
+    },
+    {
+      "providerId": "hyperbolic",
+      "credential": "HYPERBOLIC_API_KEY"
+    },
+    {
+      "providerId": "inco",
+      "credential": "INCO_API_KEY"
+    },
+    {
+      "providerId": "kimi",
+      "credential": "MOONSHOT_API_KEY"
+    },
+    {
+      "providerId": "liquid-ai",
+      "credential": "LIQUID_API_KEY"
+    },
+    {
+      "providerId": "makora",
+      "credential": "MAKORA_API_KEY"
+    },
+    {
+      "providerId": "meta",
+      "credential": "META_API_KEY"
+    },
+    {
+      "providerId": "minimax",
+      "credential": "MINIMAX_API_KEY"
+    },
+    {
+      "providerId": "mistral",
+      "credential": "MISTRAL_API_KEY"
+    },
+    {
+      "providerId": "modular",
+      "credential": "MODULAR_API_KEY"
+    },
+    {
+      "providerId": "multiverse-computing",
+      "credential": "COMPACTIFAI_API_KEY"
+    },
+    {
+      "providerId": "nebius",
+      "credential": "NEBIUS_API_KEY"
+    },
+    {
+      "providerId": "novita",
+      "credential": "NOVITA_API_KEY"
+    },
+    {
+      "providerId": "openai",
+      "credential": "OPENAI_API_KEY"
+    },
+    {
+      "providerId": "parasail",
+      "credential": "PARASAIL_API_KEY"
+    },
+    {
+      "providerId": "public-ai",
+      "credential": "PUBLIC_AI_API_KEY"
+    },
+    {
+      "providerId": "reka-ai",
+      "credential": "REKA_API_KEY"
+    },
+    {
+      "providerId": "sambanova",
+      "credential": "SAMBANOVA_API_KEY"
+    },
+    {
+      "providerId": "sarvam",
+      "credential": "SARVAM_API_KEY"
+    },
+    {
+      "providerId": "scaleway",
+      "credential": "SCW_SECRET_KEY"
+    },
+    {
+      "providerId": "siliconflow",
+      "credential": "SILICONFLOW_API_KEY"
+    },
+    {
+      "providerId": "snowflake",
+      "credential": "SNOWFLAKE_PRIVATE_KEY"
+    },
+    {
+      "providerId": "snowflake",
+      "credential": "SNOWFLAKE_USER"
+    },
+    {
+      "providerId": "stepfun",
+      "credential": "STEPFUN_API_KEY"
+    },
+    {
+      "providerId": "tencent",
+      "credential": "TENCENT_API_KEY"
+    },
+    {
+      "providerId": "thinking-machines",
+      "credential": "TINKER_API_KEY"
+    },
+    {
+      "providerId": "togetherai",
+      "credential": "TOGETHERAI_API_KEY"
+    },
+    {
+      "providerId": "upstage",
+      "credential": "UPSTAGE_API_KEY"
+    },
+    {
+      "providerId": "vertex",
+      "credential": "VERTEX_SERVICE_ACCOUNT_JSON"
+    },
+    {
+      "providerId": "wafer",
+      "credential": "WAFER_API_KEY"
+    },
+    {
+      "providerId": "xai",
+      "credential": "XAI_API_KEY"
+    },
+    {
+      "providerId": "xiaomi",
+      "credential": "XIAOMI_API_KEY"
+    },
+    {
+      "providerId": "zai",
+      "credential": "ZAI_API_KEY"
+    }
+  ],
+  "revision": "sha256:845f4cc194d0054002942f60aeb0d9d97f1468db81b3ce10a3f6ed8fb39b36d0",
+  "contentDigest": "sha256:127b8032e22543c8004a86acb923b7cbf3b96c7cb5f7427bf939112a3485aaa3"
+}

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-errors/a-missing-job-returns-before-its-stalled-diagnostic",
+  "source": "Batch clients preserve definite provider errors and expose gateway file metadata > a missing job returns before its stalled diagnostic",
+  "authority": "differential-batches-errors",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+        "operation": "responses",
+        "items": [
+          {
+            "customId": "row",
+            "body": {
+              "input": "Ready?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "operation": "batches.retrieve",
+      "body": {
+        "id": "$batch"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-input"
+      }
+    },
+    {
+      "json": {
+        "id": "fixture-job",
+        "output_file_id": "fixture-output"
+      }
+    },
+    {
+      "text": "{\"error\":",
+      "status": 404,
+      "stallAtByte": 2,
+      "stallMs": 10000
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 3,
+    "status": 404
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

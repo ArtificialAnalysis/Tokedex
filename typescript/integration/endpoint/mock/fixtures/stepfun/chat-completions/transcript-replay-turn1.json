@@ -1,0 +1,42 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "stepfun",
+  "responses": {
+    "step-5-preview": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Understood—I'll keep project codename violet-731 in mind for later in this conversation.",
+              "reasoning": "The user is asking me to acknowledge some context for later in the conversation. They mention a project codename \"violet-731\" and want me to acknowledge it briefly.\n\nThis seems like a straightforward request. The user is providing context that will be relevant later, and they want a brief acknowledgment. I should acknowledge that I've noted the project codename \"violet-731\" for future reference in this conversation.\n\nThere's nothing harmful or concerning here. It's just a brief acknowledgment request. I should respond concisely as requested.",
+              "reasoning_content": "The user is asking me to acknowledge some context for later in the conversation. They mention a project codename \"violet-731\" and want me to acknowledge it briefly.\n\nThis seems like a straightforward request. The user is providing context that will be relevant later, and they want a brief acknowledgment. I should acknowledge that I've noted the project codename \"violet-731\" for future reference in this conversation.\n\nThere's nothing harmful or concerning here. It's just a brief acknowledgment request. I should respond concisely as requested.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5947d072ad2490ab",
+        "model": "step-5-preview",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

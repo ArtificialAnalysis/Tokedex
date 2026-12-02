@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/zai/zai-chat-completions-glm-5-3-default/messages/stream-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/zai-chat-completions--glm-5.3--default anthropic.messages turn 2 streamed",
+  "authority": "agentic-deepinfra-glm-5-3-messages",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "INCO_API_KEY": "obvious-offline-fixture-key",
+    "COMPACTIFAI_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "z-ai/glm-5.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "The user wants me to look up two keys, \"alpha\" and \"beta\", and these are independent calls, so I should make them both at once in the same block. Then reply with the two values joined by a hyphen and nothing else."
+              },
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "call_-7038466132646293512",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "call_-7038466132646293511",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_-7038466132646293512",
+                "content": "A5A3C 57"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_-7038466132646293511",
+                "content": "BD247 33"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "zai"
+      ],
+      "headers": {
+        "x-tokedex-provider": "zai"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream;charset=UTF-8"
+      },
+      "text": "data: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"The\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" value\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" for \\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"alpha\\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" is \\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"A5\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"A3\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"C \"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"57\\\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" and the\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" value for\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" \\\"beta\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"\\\" is\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" \\\"BD\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"247\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" 33\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"\\\". I\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" need to\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" join them\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" with\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" a hy\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"phen and\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" nothing else\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\".\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"A5\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"A3\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"C \",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"57-B\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"D24\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"7 \",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"33\",\"reasoning_content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\ndata: {\"id\":\"20261129132404bb0fbce69b014092\",\"created\":1795929844,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}],\"usage\":{\"prompt_tokens\":298,\"completion_tokens\":58,\"total_tokens\":356,\"prompt_tokens_details\":{\"cached_tokens\":256},\"completion_tokens_details\":{\"reasoning_tokens\":44}}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

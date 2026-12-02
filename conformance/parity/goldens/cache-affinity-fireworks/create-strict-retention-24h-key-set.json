@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cache-affinity-fireworks/create-strict-retention-24h-key-set",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "nvidia/nemotron-3.5-lightning",
+          "input": "Hello",
+          "prompt_cache_key": "会話 fixture",
+          "prompt_cache_retention": "24h"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.promptCache",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.promptCache",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "a0eead1bf6f54421017a629afd51ca1637c9273ee74e86ef93a59b363aef4e40"
+}
