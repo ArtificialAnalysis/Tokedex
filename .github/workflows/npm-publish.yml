@@ -1,0 +1,65 @@
+name: npm
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish TypeScript SDK and CLI
+    if: github.repository == 'ArtificialAnalysis/Tokedex' && !github.event.deleted
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: typescript
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      AA_TEST_CONCURRENCY: "4"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.4"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+      - name: Build references
+        run: corepack pnpm build:refs
+      - name: Install gitleaks
+        run: |
+          ../scripts/install-gitleaks.sh "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Test artifacts and release publishing
+        run: corepack pnpm run test:vitest packages/sdk/src/package-artifact.test.ts packages/cli/src/bundled-guide.test.ts scripts/npm-release.test.mjs
+      - name: Package and verify npm release
+        id: prepare
+        run: node scripts/npm-release.mjs prepare "$RELEASE_TAG" "$RUNNER_TEMP/npm-release"
+      - name: Install npm release client
+        run: npm install --global npm@11.21.2
+      - name: Publish npm packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/npm-release.mjs publish "$RUNNER_TEMP/npm-release"
+      - name: Retain release artifacts
+        if: always() && steps.prepare.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-release/
+          if-no-files-found: ignore
+          retention-days: 14
