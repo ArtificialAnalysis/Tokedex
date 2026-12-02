@@ -1,0 +1,71 @@
+name: PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish Python SDK
+    if: github.repository == 'ArtificialAnalysis/Tokedex' && !github.event.deleted
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.7"
+          # A tag-triggered publish must not restore a cache another run wrote.
+          enable-cache: false
+      - name: Install gitleaks
+        run: |
+          scripts/install-gitleaks.sh "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Prepare public SDK source
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/pypi-source"
+          mkdir "$source_dir"
+          git archive HEAD LICENSE python conformance/vectors rust/Cargo.toml typescript/catalogue/sdk-runtime | tar -x -C "$source_dir"
+          node scripts/native-sdk-release.mts python "$RELEASE_TAG" "$source_dir"
+          cd "$source_dir"
+          gitleaks dir --no-banner --redact --config "$GITHUB_WORKSPACE/.gitleaks.toml" .
+      - name: Build and test wheel and source distribution
+        shell: bash
+        run: |
+          source_dir="$RUNNER_TEMP/pypi-source/python"
+          dist_dir="$RUNNER_TEMP/pypi-dist"
+          uv build --python 3.11 --directory "$source_dir" --out-dir "$dist_dir"
+          # Installs these exact archives, alone and with the telemetry extra,
+          # into fresh environments and runs the installed-package checks.
+          uv run --directory "$source_dir" --python 3.11 \
+            pytest tests/distribution --distribution-archives "$dist_dir"
+      - name: Retain release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: pypi-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pypi-dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Python SDK to PyPI
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          : "${UV_PUBLISH_TOKEN:?Set the PYPI_API_TOKEN Actions secret}"
+          uv publish --publish-url https://upload.pypi.org/legacy/ --check-url https://pypi.org/simple/ "$RUNNER_TEMP/pypi-dist/"*
