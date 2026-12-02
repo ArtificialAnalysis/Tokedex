@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches-xai-cursor/results-follow-the-opaque-native-cursor",
+  "source": "xAI Batch readers follow the opaque native cursor in both modes > results follow the opaque native cursor",
+  "authority": "differential-batches-xai-cursor",
+  "credentials": {
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.create",
+      "body": {
+        "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
+        "operation": "chat.completions",
+        "items": [
+          {
+            "customId": "first",
+            "body": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Fixture."
+                }
+              ]
+            }
+          },
+          {
+            "customId": "last",
+            "body": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Fixture."
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "operation": "batches.results",
+      "body": {
+        "id": "$batch"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "fixture-file"
+      }
+    },
+    {
+      "json": {
+        "batch_id": "fixture-job"
+      }
+    },
+    {
+      "json": {
+        "results": [
+          {
+            "batch_request_id": "first",
+            "batch_result": {
+              "response": {
+                "chat_get_completion": {
+                  "id": "fixture-response"
+                }
+              }
+            }
+          }
+        ],
+        "pagination_token": "opaque+/="
+      }
+    },
+    {
+      "json": {
+        "results": [
+          {
+            "batch_request_id": "last",
+            "error_message": "cancelled"
+          }
+        ],
+        "pagination_token": null
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 4
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

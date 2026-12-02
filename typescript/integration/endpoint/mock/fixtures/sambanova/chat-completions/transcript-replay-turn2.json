@@ -1,0 +1,143 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sambanova",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning": "The user mentioned the project codename \"violet-731\" earlier and asked me to acknowledge it briefly. Now they're asking me to recall it. Simple answer in one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f467443f6842a1e3",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_f467443f6842a1e3",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned earlier is **violet-731**.",
+              "reasoning": "The user asks what the project codename they mentioned earlier is. It's violet-731. One short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_204e9bbdbabb283c",
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_204e9bbdbabb283c",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet‑731.",
+              "reasoning": "The user asks: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n\nWe need to answer with a short sentence that includes the codename. The codename is \"violet-731\". So answer: \"The project codename you mentioned earlier is violet-731.\" That's a short sentence. Should be fine.\n\nWe need to be concise. Provide one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3f9275b283af46ab",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_3f9275b283af46ab",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "time_to_first_token_graph": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

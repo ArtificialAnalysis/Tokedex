@@ -1,0 +1,13 @@
+packages: []
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - caniuse-lite
+  - node-releases
+  - electron-to-chromium
+  - baseline-browser-mapping
+
+overrides:
+  'mermaid@11.16.1>katex': '0.18.2'
+  'next@16.4.6>baseline-browser-mapping': '2.11.0'
+  'zod@4.4.3': '4.6.7'
+  'minimatch@10.2.5': '11.0.5'

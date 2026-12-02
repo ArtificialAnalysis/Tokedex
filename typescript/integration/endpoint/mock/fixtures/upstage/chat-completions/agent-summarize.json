@@ -1,0 +1,50 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "upstage",
+  "responses": {
+    "solar-pro4-260806": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<|tool_call:start|>bash\n<|tool_arg:start|>command<|tool_arg:value|>printf AA_MATRIX_TOOL_731<|tool_arg:end|>\n<|tool_call:end|>\n",
+              "reasoning": "The user wants me to create a detailed summary of the conversation so far. Let me analyze what has happened:\n\n1. The conversation started with inert context-padding data (context-filler-731 repeated many times)\n2. I replied \"READY\" as instructed\n3. Then the user asked me to run `printf AA_MATRIX_TOOL_731` and reply with that output plus a statement that 97 is prime\n4. I haven't completed that task yet - I need to run the shell command first\n\nWait, looking at the conversation flow:\n- First message: inert context data, I replied READY\n- Second message: asked to run printf and reply with AA_MATRIX_TOOL_731 and 97 is prime statement\n- Third message (current): asking for a summary of the conversation\n\nSo I need to first execute the printf command, then create the summary. But the user is asking for a summary now, and I need to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\n\nLet me run the command first, then provide the summary.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a490f469e543dfad",
+        "model": "solar-pro4-260806",
+        "object": "chat.completion",
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

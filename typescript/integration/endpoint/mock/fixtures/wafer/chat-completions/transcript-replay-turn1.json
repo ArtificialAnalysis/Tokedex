@@ -1,0 +1,130 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Noted — the project codename is **violet-731**. Ready when you are.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6bbafde220a9215e",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "Noted — I'll keep the project codename **violet-731** in mind for later in our conversation. How can I help?",
+              "reasoning_content": "Acknowledge codename violet-731.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d157ca618a0331ff",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 41,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 248046,
+            "message": {
+              "content": "\n\nAcknowledged.",
+              "reasoning_content": "We need to respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nNeed final brief acknowledgment. Keep concise.\n",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fbc6a56377ce1524",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 47,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Qwen3.8-27B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

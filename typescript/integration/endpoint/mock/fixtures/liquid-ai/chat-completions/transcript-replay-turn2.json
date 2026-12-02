@@ -1,0 +1,101 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "liquid-ai",
+  "responses": {
+    "lfm3-1.7b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 124900,
+            "message": {
+              "content": "The project codename you mentioned earlier is **Violet-731**.",
+              "reasoning_content": "We need to answer the user's question: \"What is the project codename I mentioned earlier?\" The context provided at the start says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Then the user asked about it, and now asks again. So we just need to give one short sentence.\n\nAnswer: The project codename you mentioned is Violet-731. Or simply: It's Violet-731. One short sentence.\n\nI'll do that.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3d9983615c187013",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 122,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-1.7b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 124900,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned earlier. Looking back at the conversation, they stated \"the project codename is violet-731\" and I acknowledged it. Now they want me to confirm it in one short sentence.\n\nI should answer simply: The project codename you mentioned is violet-731.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a7bc0c6b9aacfae4",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 80,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

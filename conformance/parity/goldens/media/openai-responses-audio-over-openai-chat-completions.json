@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/openai-responses-audio-over-openai-chat-completions",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "input": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_audio",
+                  "input_audio": {
+                    "data": "AA==",
+                    "format": "wav"
+                  }
+                }
+              ]
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "fixture-chat does not accept audio input",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "fixture-chat does not accept audio input",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "6b246ad8481e0a2e6cf9791e6d660e99d9c8bbe4eb5e220ab38bd384006447f2"
+}

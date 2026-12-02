@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/anthropic-messages-admission-null-output-effort-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_tokens": 64,
+          "output_config": {
+            "effort": null
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.output_config.effort: expected a supported effort level"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.output_config.effort: expected a supported effort level"
+    }
+  },
+  "caseDigest": "daf09ff21d3c72a9ea07e529c9c8f66219b859f9f2af499ef1f46e099de9dc0c"
+}

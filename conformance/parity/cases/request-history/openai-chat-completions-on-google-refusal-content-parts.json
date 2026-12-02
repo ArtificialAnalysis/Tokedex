@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-history/openai-chat-completions-on-google-refusal-content-parts",
+  "source": "all SDK paths match gateway admission and replay of native request history > openai.chat-completions on google: refusal content parts",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture-google",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "refusal",
+                "refusal": "No"
+              },
+              {
+                "type": "refusal",
+                "refusal": "pe"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Again"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.input[1].content[0]"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

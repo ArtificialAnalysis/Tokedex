@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini/gemini-tool-declarations-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:streamGenerateContent?alt=sse",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ],
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "name": "lookup",
+                  "parameters": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "name": "ping"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.1-pro-preview--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gemini-3.1-pro-preview",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "functionCall": {
+                          "id": "call_fixture",
+                          "name": "lookup",
+                          "args": {
+                            "key": "value"
+                          }
+                        },
+                        "thoughtSignature": "U0lHTkVE"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "finishReason": "STOP"
+                }
+              ],
+              "modelVersion": "gemini-3.1-pro-preview",
+              "responseId": "google_fixture",
+              "usageMetadata": {
+                "promptTokenCount": 3,
+                "candidatesTokenCount": 2,
+                "totalTokenCount": 5
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?alt=sse",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object"
+                }
+              },
+              {
+                "name": "ping"
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "key": "value"
+                    },
+                    "id": "call_fixture",
+                    "name": "lookup"
+                  },
+                  "thoughtSignature": "U0lHTkVE"
+                }
+              ],
+              "role": "model"
+            },
+            "index": 0
+          }
+        ]
+      },
+      {
+        "candidates": [
+          {
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.1-pro-preview",
+        "responseId": "google_fixture",
+        "usageMetadata": {
+          "candidatesTokenCount": 2,
+          "promptTokenCount": 3,
+          "totalTokenCount": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "665ad44af8376b01cd06ff4c13780d0a0d28c115734ee4e354c86684c75c8435"
+}

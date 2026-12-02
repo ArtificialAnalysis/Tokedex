@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/mistral/mistral-chat-completions-mistral-small-2603-default/messages/stream-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/mistral-chat-completions--mistral-small-2603--default anthropic.messages turn 3 streamed",
+  "authority": "agentic-mistral-mistral-small-2603-messages",
+  "credentials": {
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "mistralai/mistral-small-2603",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "w4kEdEQlh",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "JCL7eKLDF",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "w4kEdEQlh",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "JCL7eKLDF",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "zWNeEKTgW",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "cYoU6ERvk",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "zWNeEKTgW",
+                "content": "AAD0B 40"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "cYoU6ERvk",
+                "content": "B0DEF 34"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream; charset=utf-8"
+      },
+      "text": "data: {\"id\":\"f2be4af3c9684b19a8aedfbed3569856\",\"object\":\"chat.completion.chunk\",\"created\":1795929834,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"f2be4af3c9684b19a8aedfbed3569856\",\"object\":\"chat.completion.chunk\",\"created\":1795929834,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"A\"},\"finish_reason\":null}],\"p\":\"abcdefghijklmnopqrs\"}\n\ndata: {\"id\":\"f2be4af3c9684b19a8aedfbed3569856\",\"object\":\"chat.completion.chunk\",\"created\":1795929834,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"AD0B \"},\"finish_reason\":null}],\"p\":\"abcdefghijklmno\"}\n\ndata: {\"id\":\"f2be4af3c9684b19a8aedfbed3569856\",\"object\":\"chat.completion.chunk\",\"created\":1795929834,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"4\"},\"finish_reason\":null}],\"p\":\"abcdefgh\"}\n\ndata: {\"id\":\"f2be4af3c9684b19a8aedfbed3569856\",\"object\":\"chat.completion.chunk\",\"created\":1795929834,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"0-B0DEF\"},\"finish_reason\":null}],\"p\":\"abcdefghijklmnopqrstuvwxyz01234567\"}\n\ndata: {\"id\":\"f2be4af3c9684b19a8aedfbed3569856\",\"object\":\"chat.completion.chunk\",\"created\":1795929834,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" 34\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":220,\"total_tokens\":234,\"completion_tokens\":14,\"prompt_tokens_details\":{\"cached_tokens\":192},\"completion_tokens_details\":{\"reasoning_tokens\":0},\"service_tier\":\"standard\"},\"p\":\"abcdefghijklmn\"}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

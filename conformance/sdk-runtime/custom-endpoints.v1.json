@@ -1,0 +1,438 @@
+{
+  "schemaVersion": "sdk-custom-endpoints.v1",
+  "responseText": "fixture reply",
+  "responses": {
+    "openai.chat-completions": {
+      "buffered": {"json": {"id": "upstream-fixture","created": 1,"model": "fixture-upstream","object": "chat.completion","choices": [{"index": 0,"message": {"role": "assistant","content": "fixture reply"},"finish_reason": "stop"}],"usage": {"prompt_tokens": 3,"completion_tokens": 2,"total_tokens": 5}}},
+      "streamed": {"text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"fixture-upstream\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"fixture reply\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"fixture-upstream\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"fixture-upstream\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"}
+    },
+    "openai.responses": {
+      "buffered": {"json": {"object": "response","id": "resp_fixture","created_at": 1,"model": "fixture-upstream","status": "completed","output": [{"type": "message","id": "msg_fixture","role": "assistant","status": "completed","content": [{"type": "output_text","text": "fixture reply","annotations": []}]}],"usage": {"input_tokens": 3,"output_tokens": 2,"total_tokens": 5}}},
+      "streamed": {"text": "event: response.created\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"fixture-upstream\",\"status\":\"in_progress\",\"output\":[],\"usage\":null}}\n\nevent: response.output_item.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.added\",\"sequence_number\":1,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"in_progress\",\"content\":[]}}\n\nevent: response.content_part.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.added\",\"sequence_number\":2,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"\",\"annotations\":[]}}\n\nevent: response.output_text.delta\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.delta\",\"sequence_number\":3,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"delta\":\"fixture reply\",\"logprobs\":[]}\n\nevent: response.output_text.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.done\",\"sequence_number\":4,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"text\":\"fixture reply\",\"logprobs\":[]}\n\nevent: response.content_part.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.done\",\"sequence_number\":5,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"fixture reply\",\"annotations\":[]}}\n\nevent: response.output_item.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.done\",\"sequence_number\":6,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"fixture reply\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.completed\",\"sequence_number\":7,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"fixture-upstream\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"fixture reply\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}}\n\n"}
+    },
+    "anthropic.messages": {
+      "buffered": {"json": {"id": "msg_fixture","type": "message","role": "assistant","model": "fixture-upstream","content": [{"type": "text","text": "fixture reply"}],"stop_reason": "end_turn","stop_sequence": null,"usage": {"input_tokens": 3,"output_tokens": 2}}},
+      "streamed": {"text": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"fixture-upstream\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":3,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"fixture reply\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":2}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"}
+    }
+  },
+  "cases": [
+    {
+      "id": "openai.chat-completions/buffered/default",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/chat/completions","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": "hello"}],"stream": false}}
+    },
+    {
+      "id": "openai.chat-completions/buffered/explicit-maximum",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 64},
+      "expected": {"url": "https://custom.example.test/prefix/v1/chat/completions","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": "hello"}],"stream": false,"max_completion_tokens": 64}}
+    },
+    {
+      "id": "openai.chat-completions/buffered/without-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/chat/completions","headers": {"content-type": "application/json"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": "hello"}],"stream": false}}
+    },
+    {
+      "id": "openai.chat-completions/streamed/default",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/chat/completions","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": "hello"}],"stream": true,"stream_options": {"include_usage": true}}}
+    },
+    {
+      "id": "openai.chat-completions/streamed/explicit-maximum",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 64},
+      "expected": {"url": "https://custom.example.test/prefix/v1/chat/completions","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": "hello"}],"stream": true,"stream_options": {"include_usage": true},"max_completion_tokens": 64}}
+    },
+    {
+      "id": "openai.chat-completions/streamed/without-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/chat/completions","headers": {"content-type": "application/json"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": "hello"}],"stream": true,"stream_options": {"include_usage": true}}}
+    },
+    {
+      "id": "openai.responses/buffered/default",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": false}}
+    },
+    {
+      "id": "openai.responses/buffered/explicit-maximum",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 64},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"max_output_tokens": 64,"stream": false}}
+    },
+    {
+      "id": "openai.responses/buffered/without-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/","protocol": "openai.responses","upstreamModel": "fixture-upstream"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": false}}
+    },
+    {
+      "id": "openai.responses/streamed/default",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": true}}
+    },
+    {
+      "id": "openai.responses/streamed/explicit-maximum",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 64},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"max_output_tokens": 64,"stream": true}}
+    },
+    {
+      "id": "openai.responses/streamed/without-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/","protocol": "openai.responses","upstreamModel": "fixture-upstream"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": true}}
+    },
+    {
+      "id": "anthropic.messages/buffered/default",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 127,"stream": false}}
+    },
+    {
+      "id": "anthropic.messages/buffered/explicit-maximum",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 64},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 64,"stream": false}}
+    },
+    {
+      "id": "anthropic.messages/buffered/without-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 127,"stream": false}}
+    },
+    {
+      "id": "anthropic.messages/streamed/default",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 127,"stream": true}}
+    },
+    {
+      "id": "anthropic.messages/streamed/explicit-maximum",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 64},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 64,"stream": true}}
+    },
+    {
+      "id": "anthropic.messages/streamed/without-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 127,"stream": true}}
+    },
+    {
+      "id": "openai.responses/buffered/json-schema",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"text": {"format": {"type": "json_schema","name": "fixture_shape","schema": {"type": "object","properties": {"answer": {"type": "string"}}},"strict": true}}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": false,"text": {"format": {"type": "json_schema","name": "fixture_shape","schema": {"type": "object","properties": {"answer": {"type": "string"}}},"strict": true}}}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "openai.responses/buffered/cache-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"key": "fixture-cache"}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": false}},
+      "expectedPromptCacheKeyBytes": [217,26,74,175,23,248,0,53,245,198,249,92,126,99,119,242,221,202,3,234,67,197,106,42,65,75,199,111,167,71,105,118],
+      "resources": ["responses"]
+    },
+    {
+      "id": "openai.responses/buffered/cache-retention",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"retention": "24h"}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": false,"prompt_cache_retention": "24h"}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "openai.responses/streamed/json-schema",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"text": {"format": {"type": "json_schema","name": "fixture_shape","schema": {"type": "object","properties": {"answer": {"type": "string"}}},"strict": true}}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": true,"text": {"format": {"type": "json_schema","name": "fixture_shape","schema": {"type": "object","properties": {"answer": {"type": "string"}}},"strict": true}}}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "openai.responses/streamed/cache-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"key": "fixture-cache"}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": true}},
+      "expectedPromptCacheKeyBytes": [217,26,74,175,23,248,0,53,245,198,249,92,126,99,119,242,221,202,3,234,67,197,106,42,65,75,199,111,167,71,105,118],
+      "resources": ["responses"]
+    },
+    {
+      "id": "openai.responses/streamed/cache-retention",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"retention": "24h"}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/responses","headers": {"content-type": "application/json","authorization": "Bearer obvious-fixture-key"},"body": {"model": "fixture-upstream","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"stream": true,"prompt_cache_retention": "24h"}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/buffered/json-schema",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"text": {"format": {"type": "json_schema","name": "fixture_shape","schema": {"type": "object","properties": {"answer": {"type": "string"}}},"strict": true}}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 127,"stream": false,"output_config": {"format": {"type": "json_schema","schema": {"type": "object","properties": {"answer": {"type": "string"}}}}}}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/buffered/cache-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"key": "fixture-cache"}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral"}}]}],"max_tokens": 127,"stream": false}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/buffered/cache-breakpoint",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_text","text": "hello","promptCacheBreakpoint": {"type": "prompt_cache_breakpoint","ttl": "5m"}}]}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral","ttl": "5m"}}]}],"max_tokens": 127,"stream": false}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/streamed/json-schema",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"text": {"format": {"type": "json_schema","name": "fixture_shape","schema": {"type": "object","properties": {"answer": {"type": "string"}}},"strict": true}}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello"}]}],"max_tokens": 127,"stream": true,"output_config": {"format": {"type": "json_schema","schema": {"type": "object","properties": {"answer": {"type": "string"}}}}}}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/streamed/cache-key",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"key": "fixture-cache"}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral"}}]}],"max_tokens": 127,"stream": true}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/streamed/cache-breakpoint",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_text","text": "hello","promptCacheBreakpoint": {"type": "prompt_cache_breakpoint","ttl": "5m"}}]}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral","ttl": "5m"}}]}],"max_tokens": 127,"stream": true}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/buffered/cache-hint-null-ttl",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"key": "fixture-cache","ttl": null}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral"}}]}],"max_tokens": 127,"stream": false}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/buffered/cache-hint-ignores-extensions",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"extensions": {"anthropic.messages": {"scope": "fixture"}}}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral"}}]}],"max_tokens": 127,"stream": false}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/buffered/cache-breakpoint-preserves-extensions",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_text","text": "hello","promptCacheBreakpoint": {"type": "prompt_cache_breakpoint","ttl": "5m","extensions": {"anthropic.messages": {"scope": "fixture"}}}}]}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral","ttl": "5m","scope": "fixture"}}]}],"max_tokens": 127,"stream": false}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/streamed/cache-hint-null-ttl",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"key": "fixture-cache","ttl": null}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral"}}]}],"max_tokens": 127,"stream": true}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/streamed/cache-hint-ignores-extensions",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"promptCache": {"extensions": {"anthropic.messages": {"scope": "fixture"}}}},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral"}}]}],"max_tokens": 127,"stream": true}},
+      "resources": ["responses"]
+    },
+    {
+      "id": "anthropic.messages/streamed/cache-breakpoint-preserves-extensions",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_text","text": "hello","promptCacheBreakpoint": {"type": "prompt_cache_breakpoint","ttl": "5m","extensions": {"anthropic.messages": {"scope": "fixture"}}}}]}],"store": false},
+      "expected": {"url": "https://custom.example.test/prefix/v1/messages","headers": {"content-type": "application/json","anthropic-version": "2023-06-01","x-api-key": "obvious-fixture-key"},"body": {"model": "fixture-upstream","messages": [{"role": "user","content": [{"type": "text","text": "hello","cache_control": {"type": "ephemeral","ttl": "5m","scope": "fixture"}}]}],"max_tokens": 127,"stream": true}},
+      "resources": ["responses"]
+    }
+  ],
+  "refusals": [
+    {
+      "id": "openai.chat-completions/buffered/reasoning",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"reasoning": {"includeThoughts": true}}
+    },
+    {
+      "id": "openai.chat-completions/buffered/image",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_image","source": {"type": "url","url": "https://images.example.test/fixture.png"}}]}],"store": false}
+    },
+    {
+      "id": "openai.chat-completions/streamed/reasoning",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"reasoning": {"includeThoughts": true}}
+    },
+    {
+      "id": "openai.chat-completions/streamed/image",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.chat-completions","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_image","source": {"type": "url","url": "https://images.example.test/fixture.png"}}]}],"store": false}
+    },
+    {
+      "id": "openai.responses/buffered/reasoning",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"reasoning": {"includeThoughts": true}}
+    },
+    {
+      "id": "openai.responses/buffered/image",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_image","source": {"type": "url","url": "https://images.example.test/fixture.png"}}]}],"store": false}
+    },
+    {
+      "id": "openai.responses/buffered/conversation",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"conversation": "fixture-conversation"}
+    },
+    {
+      "id": "openai.responses/buffered/native-response-selector",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"extensions": {"openai.responses": {"previous_response_id": "fixture-native-response"}}}
+    },
+    {
+      "id": "openai.responses/buffered/native-storage",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"extensions": {"openai.responses": {"store": true}}}
+    },
+    {
+      "id": "openai.responses/streamed/reasoning",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"reasoning": {"includeThoughts": true}}
+    },
+    {
+      "id": "openai.responses/streamed/image",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_image","source": {"type": "url","url": "https://images.example.test/fixture.png"}}]}],"store": false}
+    },
+    {
+      "id": "openai.responses/streamed/conversation",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"conversation": "fixture-conversation"}
+    },
+    {
+      "id": "openai.responses/streamed/native-response-selector",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"extensions": {"openai.responses": {"previous_response_id": "fixture-native-response"}}}
+    },
+    {
+      "id": "openai.responses/streamed/native-storage",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "openai.responses","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key"},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"extensions": {"openai.responses": {"store": true}}}
+    },
+    {
+      "id": "anthropic.messages/buffered/reasoning",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"reasoning": {"includeThoughts": true}}
+    },
+    {
+      "id": "anthropic.messages/buffered/image",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_image","source": {"type": "url","url": "https://images.example.test/fixture.png"}}]}],"store": false}
+    },
+    {
+      "id": "anthropic.messages/buffered/output-over-limit",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 256}
+    },
+    {
+      "id": "anthropic.messages/buffered/provider-beta",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"providerOptions": {"anthropic": {"betas": ["fixture-beta"]}}}
+    },
+    {
+      "id": "anthropic.messages/buffered/raw-control",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": false,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"extensions": {"anthropic.messages": {"thinking": {"type": "enabled","budget_tokens": 64}}}}
+    },
+    {
+      "id": "anthropic.messages/streamed/reasoning",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"reasoning": {"includeThoughts": true}}
+    },
+    {
+      "id": "anthropic.messages/streamed/image",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": [{"type": "input_image","source": {"type": "url","url": "https://images.example.test/fixture.png"}}]}],"store": false}
+    },
+    {
+      "id": "anthropic.messages/streamed/output-over-limit",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"maxOutputTokens": 256}
+    },
+    {
+      "id": "anthropic.messages/streamed/provider-beta",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"providerOptions": {"anthropic": {"betas": ["fixture-beta"]}}}
+    },
+    {
+      "id": "anthropic.messages/streamed/raw-control",
+      "customModel": {"model": "fixture-custom","baseUrl": "https://custom.example.test/prefix/v1/","protocol": "anthropic.messages","upstreamModel": "fixture-upstream","apiKey": "obvious-fixture-key","messages": {"apiVersion": "2023-06-01","maxOutputTokens": 127}},
+      "streaming": true,
+      "input": {"model": "fixture-custom","input": [{"type": "message","role": "user","content": "hello"}],"store": false,"extensions": {"anthropic.messages": {"thinking": {"type": "enabled","budget_tokens": 64}}}}
+    }
+  ]
+}

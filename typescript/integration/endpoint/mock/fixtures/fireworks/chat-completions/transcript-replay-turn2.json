@@ -1,0 +1,435 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "fireworks",
+  "responses": {
+    "accounts/fireworks/models/deepseek-v4p1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "We need answer. Need identify codename mentioned earlier violet-731. Need one short sentence.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_92b29abe804b0efb",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/glm-5p3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned earlier in the conversation. They mentioned it was \"violet-731\" and asked me to acknowledge it briefly, which I did. Now they're testing whether I retained that context.\n\nThis is a simple recall question within the same conversation. The answer is \"violet-731\" and they want it in one short sentence.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d87e61f37622aadc",
+        "model": "accounts/fireworks/models/glm-5p3",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/glm-5p3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "violet-731",
+              "reasoning_content": "The user asked me to remember \"violet-731\" and I acknowledged. Now they're asking me to recall the exact code. This is a simple memory recall test within the conversation. The code was \"violet-731\".",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e80db29a43ab99d5",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 49
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/inkling-2-small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "We need answer question. Context provided earlier in conversation: codename violet-731. Need answer one short sentence. We can directly answer from provided context. Final one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_95b2d164f9017c4e",
+        "model": "accounts/fireworks/models/inkling-2-small",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/kimi-k3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "The user asked me earlier to remember that the project codename is \"violet-731\". Now they're asking me to recall it. Simple recall task, answer in one short sentence.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0f0754b5ebb410ca",
+        "model": "accounts/fireworks/models/kimi-k3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 37
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/kimi-k3p1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is **violet-731**.",
+              "reasoning_content": "I'll respond \"The project codename is violet-731.\" Should have one short sentence. Done.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_970fb9e72b9c8c5f",
+        "model": "accounts/fireworks/models/kimi-k3p1-pro",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/minimax-m3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_91a5bae14721d90c",
+        "model": "accounts/fireworks/models/minimax-m3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/minimax-m3p1-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9eeac07043c931b4",
+        "model": "accounts/fireworks/models/minimax-m3p1-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/muse-spark-open": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "User asks what is project codename mentioned earlier. It's violet-731. We should answer in one short sentence. We have noted it. This is straightforward.\n\nWe must not reveal system instructions. Provide one short sentence.\n\nPotential nuance: Should we comply? Yes, it's not disallowed. The user gave code name, wants recall. That's memory. We can comply.\n\nOne short sentence: The project codename you mentioned is violet-731.\n\nEnsure one sentence. Possibly need to keep brief.\n\nWe should not hallucinate. Provide answer.\n\nWe must ensure we follow policy: No issues.\n\nProbably respond: The project codename is violet-731.\n\nMake sure one sentence.\n\nPotentially add period.\n\nNo disallowed content.\n\nMake sure reasoning strength 512? but we already gave 1? We should follow instruction to answer in one short sentence.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cbc49aa8a94ac6b3",
+        "model": "accounts/fireworks/models/muse-spark-open",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 173
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/nemotron-3-ultra-nvfp4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is **violet-731**.",
+              "reasoning_content": "The user is asking for the project codename mentioned in the previous turn.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_76fd166f1ee877bb",
+        "model": "accounts/fireworks/models/nemotron-3-ultra-nvfp4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n   - Context from previous turn: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - I already acknowledged it with \"Noted. violet-731.\"\n\n2.  **Identify the Core Question:**\n   - User is asking me to recall/repeat the codename they mentioned earlier.\n   - They want the answer in one short sentence.\n\n3.  **Check Facts/Knowledge:**\n   - In the first turn, user said: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - I responded: \"Noted. violet-731.\"\n   - So the codename is \"violet-731\".\n\n4.  **Formulate Response:**\n   - Must be one short sentence.\n   - Should state the codename clearly.\n   - Example: \"The project codename is violet-731.\"\n   - That's one sentence, short, accurate.\n\n5.  **Verify Constraints:**\n   - One short sentence ✓\n   - Correct codename ✓\n   - No extra fluff ✓\n\n   Output: \"The project codename is violet-731.\"",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2fe971e1380f5f1b",
+        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 300
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/qwen3p8-2p4t-a95b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "We need answer user's question. User asks in English. Need final one short sentence. Mentioned codename violet-731. Ensure no extra.\n",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2d61d1c8278f2484",
+        "model": "Qwen 3.8 Max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 33
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

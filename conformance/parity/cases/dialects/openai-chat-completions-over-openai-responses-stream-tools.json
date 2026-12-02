@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "dialects/openai-chat-completions-over-openai-responses-stream-tools",
+  "source": "public SDKs match the authenticated gateway across client/provider dialects and admission policies > openai.chat-completions over openai.responses stream tools",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "fixture-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"in_progress\",\"output\":[],\"usage\":null}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"sequence_number\":1,\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_fixture\",\"call_id\":\"call_fixture\",\"name\":\"lookup\",\"arguments\":\"\",\"status\":\"in_progress\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"sequence_number\":2,\"output_index\":0,\"item_id\":\"fc_fixture\",\"delta\":\"{\\\"key\\\":\\\"value\\\"}\"}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"sequence_number\":3,\"output_index\":0,\"item_id\":\"fc_fixture\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"value\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"sequence_number\":4,\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_fixture\",\"call_id\":\"call_fixture\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"value\\\"}\",\"status\":\"completed\"}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":5,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-5.3-codex\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_fixture\",\"call_id\":\"call_fixture\",\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"value\\\"}\",\"status\":\"completed\"}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

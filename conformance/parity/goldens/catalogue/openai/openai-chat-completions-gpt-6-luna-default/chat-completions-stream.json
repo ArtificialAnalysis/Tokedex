@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/openai/openai-chat-completions-gpt-6-luna-default/chat-completions-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "openai-chat-completions--gpt-6-luna--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gpt-6-luna",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/chat/completions",
+      "body": {
+        "model": "gpt-6-luna",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-bc23ad4ea6669e922f11a157888dbd73",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "11aaeca6db1278845fbde7d933d15a76a56e56b57e3d485365ed50af2e07230d"
+}

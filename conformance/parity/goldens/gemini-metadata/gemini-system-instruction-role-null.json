@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-metadata/gemini-system-instruction-role-null",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "systemInstruction": {
+            "role": null,
+            "parts": [
+              {
+                "text": "Keep the answer short."
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "invalid request body: $.systemInstruction.role: expected a string"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": 400,
+      "status": "INVALID_ARGUMENT",
+      "message": "invalid request body: $.systemInstruction.role: expected a string"
+    }
+  },
+  "caseDigest": "8c40b2e93c5c711bc38e14422dc7c103ac869dee3d0da08d64e0655174e82425"
+}

@@ -1,0 +1,212 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen3.6-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n   - **Constraint 1:** \"Answer in one short sentence.\"\n   - **Constraint 2:** \"Do not call tools.\"\n   - **Input Message/Identifier:** The message itself is literally just \"AA_MATRIX_ONE_SHOT_419?\"\n\n2.  **Identify Key Information:**\n   - The user is asking to extract/identify an identifier from the provided string.\n   - The string provided is: `AA_MATRIX_ONE_SHOT_419`\n   - This string itself is the identifier.\n\n3.  **Formulate Response (Internal Refinement):**\n   - Need to state the identifier clearly in one short sentence.\n   - Draft: The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n   - Check constraints: One short sentence? Yes. Answers the question? Yes. No tool calls? Yes.\n\n4.  **Final Output Generation:**\n   - \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\" (Fits all constraints perfectly)✅\n   - Could also be: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" (Even shorter)\n   - I'll go with the clear, direct one-sentence answer.✅\n\n   Output matches response.✅\n   Proceed. \n   Self-Correction/Verification during thought: \n   The prompt says \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" It's a straightforward extraction/recognition question. The answer is just the string itself. I will state it directly. All constraints met. No extra fluff. Ready. \n   Output: The identifier is AA_MATRIX_ONE_SHOT_419. (or similar) -> \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\" (14 words, one sentence) -> perfectly valid.✅\n   Proceeds. \n   [Output Generation] -> \"The identifier is AA_MATRIX_ONE_SHOT_419.\" (or similar) -> I'll stick to exactly one short sentence as requested.✅\n   Final: The identifier is AA_MATRIX_ONE_SHOT_419.✅\n   (Note: I'll make it slightly more complete but still short: \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\") -> Both work. I'll output the concise version.✅\n   All good. \n   *Self-Correction/Refinement during thought*: The prompt is trivial, just answer directly. \"The identifier is AA_MATRIX_ONE_SHOT_419.\" is perfect. Matches constraints. No tools. One sentence. Done. \n   Output matches response.✅",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3155d7e11f97c85c",
+        "model": "qwen3.6-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Input message: \"AA_MATRIX_ONE_SHOT_419\"\n    *   Question: Which identifier appears in this message?\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n\n2.  **Analyze the Input Message:**\n    *   The message is exactly \"AA_MATRIX_ONE_SHOT_419\".\n    *   This string itself is the identifier.\n\n3.  **Formulate the Answer:**\n    *   *Draft 1:* The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n    *   *Draft 2:* The identifier is AA_MATRIX_ONE_SHOT_419.\n    *   *Draft 3:* AA_MATRIX_ONE_SHOT_419 is the identifier in the message.\n\n4.  **Check Constraints:**\n    *   One short sentence? Yes (Draft 2 is very short).\n    *   No tools called? Yes.\n\n5.  **Final Selection:**\n    *   \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\" (Clear, concise, exactly one sentence). Let's make it even shorter: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Both are fine. Let's go with \"The identifier in the message is AA_MATRIX_ONE_SHOT_419.\"\n\n6.  **Final Polish:** The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419. (11 words, 1 sentence). Perfect. Just to be absolutely safe on \"short\": \"The identifier is AA_MATRIX_ONE_SHOT_419.\" (6 words). Let's use this one.\n    Actually, \"AA_MATRIX_ONE_SHOT_419\" is the identifier.\n    Sentence: The identifier is AA_MATRIX_ONE_SHOT_419.\n    Wait, could it be interpreted as a specific type of identifier? No, it's just a string.\n    Let's write: The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n    Done.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_37553da2e299a9fc",
+        "model": "qwen3.7-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Input message: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n    *   Constraint 1: Answer in one short sentence.\n    *   Constraint 2: Do not call tools.\n    *   Task: Identify the identifier in the provided message.\n\n2.  **Analyze the Input Message:**\n    *   The message is: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n    *   The identifier explicitly mentioned is \"AA_MATRIX_ONE_SHOT_419\".\n\n3.  **Formulate the Output:**\n    *   Draft 1: The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n    *   Draft 2: The identifier is AA_MATRIX_ONE_SHOT_419.\n    *   Check constraints: One short sentence? Yes. No tools called? Yes.\n\n4.  **Final Selection:**\n    *   \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\" (Clear, concise, exactly one sentence). Let's make it even shorter: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Both work. Let's go with \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\" to be perfectly explicit. Actually, \"The identifier is AA_MATRIX_ONE_SHOT_419.\" is shorter and perfectly satisfies \"one short sentence\".\n\n5.  **Final Polish:** The identifier is AA_MATRIX_ONE_SHOT_419. (1 sentence, 6 words). Perfect.\n    Wait, could also just say: \"AA_MATRIX_ONE_SHOT_419 is the identifier.\"\n    Let's use: \"The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\" It's a standard, natural short sentence.\n    Let's go with: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" It's as short as it gets while being a complete sentence.\n    Let's review the prompt: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence.\"\n    \"The identifier is AA_MATRIX_ONE_SHOT_419.\" -> 1 sentence. Done.\n    No tools to call. Done.\n    End of thought.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f3bc1ae82b1bb2fc",
+        "model": "qwen3.7-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer user's request. Need produce final one short sentence. User asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" Need likely answer identifier is AA_MATRIX_ONE_SHOT_419. One short sentence. Ensure no tools. Final: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Could be concise.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e4de5772c6359dcd",
+        "model": "qwen3.8-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-max-0902": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer user's request. They ask: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" Need answer one short sentence. Identifier appears is AA_MATRIX_ONE_SHOT_419. Need maybe just sentence. Ensure no tools. Final concise.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_580f2401e8054d4e",
+        "model": "qwen3.8-max-0902",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen4-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" Answer in one short sentence.\n\nThe identifier is AA_MATRIX_ONE_SHOT_419.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2317d3f5152f43f6",
+        "model": "qwen4-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

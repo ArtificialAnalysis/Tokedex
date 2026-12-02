@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-empty-batches-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/empty",
+          "clientDialectId": "anthropic.messages",
+          "operation": "messages",
+          "items": [
+            {
+              "customId": "item",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Ready?"
+                  }
+                ],
+                "max_tokens": 64
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_provider_error",
+            "message": "The Batch request could not be completed."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "batch_provider_error",
+      "message": "The Batch request could not be completed."
+    }
+  },
+  "caseDigest": "d6c66e9dc9ee515247931f99b8e401425b77b73bdc41d641e7ba4445df6ed7f6"
+}

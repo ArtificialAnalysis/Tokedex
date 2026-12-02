@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "presence/anthropic-messages-presence-messages-omitted-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.messages: expected a non-empty array"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.messages: expected a non-empty array"
+    }
+  },
+  "caseDigest": "bd584b3b994cb775cae346393b496a1b8a81650b97d084de8b1c837c3f0ff3e5"
+}

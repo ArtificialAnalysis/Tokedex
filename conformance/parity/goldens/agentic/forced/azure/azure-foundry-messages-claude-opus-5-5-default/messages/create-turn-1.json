@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/azure/azure-foundry-messages-claude-opus-5-5-default/messages/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "tool",
+            "name": "lookup"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.toolChoice"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.toolChoice"
+    }
+  },
+  "caseDigest": "4e572bc05bc348a53678b63c0b8ff10bf3e76049abfde659cf4b35d4955ae8c0"
+}

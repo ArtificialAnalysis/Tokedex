@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/anthropic/anthropic-messages-claude-fable-5-1-default/chat-completions/create-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/anthropic-messages--claude-fable-5-1--default openai.chat-completions turn 1",
+  "authority": "agentic-openai-chat-claude-fable-5-1",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "anthropic/claude-fable-5.1",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "lookup"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

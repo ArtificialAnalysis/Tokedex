@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/parasail/parasail-chat-completions-qwen-qwen3-coder-next-default/responses-control-responses-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-4e244d5ec4f3bda786a5e6690f4744fd-responses-control",
+          "input": "Reply ready.",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "parasail-chat-completions--Qwen/Qwen3-Coder-Next--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "Qwen/Qwen3-Coder-Next",
+          "x-tokedex-provider": "parasail",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "sdk-qualification-4e244d5ec4f3bda786a5e6690f4744fd-responses-control",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "parasail:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.parasail.io/v1/chat/completions",
+      "body": {
+        "model": "Qwen/Qwen3-Coder-Next",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "sdk-qualification-4e244d5ec4f3bda786a5e6690f4744fd-responses-control",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "parasail:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "94c78b573e04b7285a86b3b2aecaba2c0ec851e509293f4fe6124bcbfd17bb39"
+}

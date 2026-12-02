@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/minimax/minimax-messages-minimax-m3-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "minimax/minimax-m3",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "chatcmpl-tool-8f7a5d4750934501",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "chatcmpl-tool-8f7a5d4750934501",
+                  "content": "AE643 47"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+                  "content": "B4BBD 40"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "minimax/minimax-m3",
+          "content": [
+            {
+              "type": "text",
+              "text": "AE643 47-B4BBD 40"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 298,
+            "output_tokens": 12,
+            "cache_read_input_tokens": 256,
+            "cache_creation_input_tokens": 0
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "chatcmpl-tool-8f7a5d4750934501",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "chatcmpl-tool-8f7a5d4750934501",
+                "content": "AE643 47"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "chatcmpl-tool-b1ee9c5c74bb0c59",
+                "content": "B4BBD 40"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "AE643 47-B4BBD 40",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "minimax/minimax-m3",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 256,
+        "input_tokens": 298,
+        "output_tokens": 12
+      }
+    }
+  },
+  "caseDigest": "e6581811b0f747741d2c51cd85b345a3b037a6781006a976e58d829e5ca1dd2d"
+}

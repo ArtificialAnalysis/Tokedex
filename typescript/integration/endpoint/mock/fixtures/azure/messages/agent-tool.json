@@ -1,0 +1,59 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "azure",
+  "responses": {
+    "claude-sonnet-5-5+thinking": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_019ps6YgjSuhQTT4bqHDNPJM",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print the marker string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "context_management": null,
+        "diagnostics": null,
+        "id": "msg_mock_ce614c5a9322ec47",
+        "model": "claude-sonnet-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 452
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

@@ -1,0 +1,1186 @@
+{
+  "behaviorContractDefinitions": [
+    {
+      "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+      "capabilityId": "tools.function-roundtrip",
+      "parameterRequirements": [],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [
+        "behavior.chat.history.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "tools"
+    },
+    {
+      "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+      "capabilityId": "reasoning.control",
+      "parameterRequirements": [
+        {
+          "parameterId": "reasoning.thinking-budget-tokens",
+          "required": true
+        }
+      ],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "chat.completions",
+      "surface": "reasoning"
+    },
+    {
+      "behaviorContractId": "behavior.anthropic.messages.signed-reasoning-state.v1",
+      "capabilityId": "reasoning.signed-state",
+      "parameterRequirements": [
+        {
+          "parameterId": "continuation.signed-state-kind",
+          "required": true
+        }
+      ],
+      "phase": "replay",
+      "requiredBehaviorContractIds": [
+        "behavior.anthropic.messages.reasoning.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "reasoning"
+    },
+    {
+      "behaviorContractId": "behavior.anthropic.messages.signed-tool-continuation.v1",
+      "capabilityId": "continuation.signed-tool-state",
+      "parameterRequirements": [],
+      "phase": "replay",
+      "requiredBehaviorContractIds": [
+        "behavior.chat.history.v1",
+        "behavior.anthropic.messages.function-roundtrip.v1",
+        "behavior.anthropic.messages.reasoning.v1",
+        "behavior.anthropic.messages.signed-reasoning-state.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "continuation"
+    },
+    {
+      "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+      "capabilityId": "streaming.lifecycle",
+      "parameterRequirements": [],
+      "phase": "stream",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "chat.completions",
+      "surface": "streaming"
+    },
+    {
+      "behaviorContractId": "behavior.chat.history.v1",
+      "capabilityId": "conversation.history",
+      "parameterRequirements": [],
+      "phase": "replay",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "chat.completions",
+      "surface": "conversation"
+    },
+    {
+      "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+      "capabilityId": "tools.function-roundtrip",
+      "parameterRequirements": [],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [
+        "behavior.chat.history.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "tools"
+    },
+    {
+      "behaviorContractId": "behavior.google.generate-content.include-thoughts.v1",
+      "capabilityId": "reasoning.include-thoughts",
+      "parameterRequirements": [
+        {
+          "parameterId": "reasoning.include-thoughts",
+          "required": true
+        }
+      ],
+      "phase": "request",
+      "requiredBehaviorContractIds": [
+        "behavior.google.generate-content.reasoning.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "reasoning"
+    },
+    {
+      "behaviorContractId": "behavior.google.generate-content.reasoning.v1",
+      "capabilityId": "reasoning.control",
+      "parameterRequirements": [
+        {
+          "parameterId": "reasoning.thinking-budget-tokens",
+          "required": true
+        }
+      ],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "chat.completions",
+      "surface": "reasoning"
+    },
+    {
+      "behaviorContractId": "behavior.google.generate-content.signed-tool-continuation.v1",
+      "capabilityId": "continuation.signed-tool-state",
+      "parameterRequirements": [
+        {
+          "parameterId": "continuation.signed-state-kind",
+          "required": true
+        }
+      ],
+      "phase": "replay",
+      "requiredBehaviorContractIds": [
+        "behavior.chat.history.v1",
+        "behavior.google.generate-content.function-roundtrip.v1",
+        "behavior.google.generate-content.reasoning.v1",
+        "behavior.google.generate-content.include-thoughts.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "continuation"
+    },
+    {
+      "behaviorContractId": "behavior.google.generate-content.streaming.v1",
+      "capabilityId": "streaming.lifecycle",
+      "parameterRequirements": [],
+      "phase": "stream",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "chat.completions",
+      "surface": "streaming"
+    },
+    {
+      "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+      "capabilityId": "tools.function-roundtrip",
+      "parameterRequirements": [],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [
+        "behavior.chat.history.v1"
+      ],
+      "semanticOperationId": "chat.completions",
+      "surface": "tools"
+    },
+    {
+      "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+      "capabilityId": "streaming.lifecycle",
+      "parameterRequirements": [],
+      "phase": "stream",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "chat.completions",
+      "surface": "streaming"
+    },
+    {
+      "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+      "capabilityId": "tools.function-roundtrip",
+      "parameterRequirements": [],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [
+        "behavior.responses.history.v1"
+      ],
+      "semanticOperationId": "responses",
+      "surface": "tools"
+    },
+    {
+      "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+      "capabilityId": "continuation.provider-state",
+      "parameterRequirements": [
+        {
+          "parameterId": "continuation.provider-state-kind",
+          "required": true
+        }
+      ],
+      "phase": "replay",
+      "requiredBehaviorContractIds": [
+        "behavior.responses.history.v1",
+        "behavior.openai.responses.function-roundtrip.v1",
+        "behavior.openai.responses.reasoning.v1"
+      ],
+      "semanticOperationId": "responses",
+      "surface": "continuation"
+    },
+    {
+      "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+      "capabilityId": "reasoning.control",
+      "parameterRequirements": [
+        {
+          "parameterId": "reasoning.effort",
+          "required": true
+        }
+      ],
+      "phase": "cross-phase",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "responses",
+      "surface": "reasoning"
+    },
+    {
+      "behaviorContractId": "behavior.openai.responses.streaming.v1",
+      "capabilityId": "streaming.lifecycle",
+      "parameterRequirements": [],
+      "phase": "stream",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "responses",
+      "surface": "streaming"
+    },
+    {
+      "behaviorContractId": "behavior.responses.history.v1",
+      "capabilityId": "conversation.history",
+      "parameterRequirements": [],
+      "phase": "replay",
+      "requiredBehaviorContractIds": [],
+      "semanticOperationId": "responses",
+      "surface": "conversation"
+    }
+  ],
+  "contentDigest": "sha256:46a8c052bbe2d217b2c14f12320ae5ae53881b40ec2ff784df13f6e0c6c21ce6",
+  "deployments": [
+    {
+      "adapterManifestRef": {
+        "adapterId": "anthropic.messages",
+        "adapterVersion": "1.0.0"
+      },
+      "credentialResolverRef": {
+        "kind": "environment",
+        "reference": "ANTHROPIC_API_KEY"
+      },
+      "deploymentId": "anthropic-messages--claude-sonnet-5--default",
+      "enabled": true,
+      "endpointId": "anthropic-messages--claude-sonnet-5",
+      "limits": {
+        "maxNativeAttempts": 1
+      },
+      "modelId": "claude-sonnet-5",
+      "operations": [
+        {
+          "authProfileId": "anthropic.api-key",
+          "continuationDomainId": "anthropic.messages.conversation",
+          "continuationPolicyId": "canonical-history",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5.thinking-budget.v1",
+                  "parameterId": "reasoning.thinking-budget-tokens"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            }
+          ],
+          "errorContractId": "anthropic.messages.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "degradationDecisions": [],
+            "requestModes": [
+              "strict"
+            ]
+          },
+          "nativeOperationId": "anthropic.messages.create",
+          "nativeProtocolId": "anthropic.messages",
+          "operationId": "chat.completions",
+          "replayContractId": "anthropic.messages.replay.v1",
+          "requestContractId": "anthropic.messages.request.v1",
+          "responseContractId": "anthropic.messages.response.v1",
+          "streamContractId": "anthropic.messages.stream.v1"
+        }
+      ],
+      "providerApiId": "anthropic-messages",
+      "providerApiOrigin": "https://api.anthropic.com",
+      "providerId": "anthropic",
+      "providerTenantId": "anthropic-default",
+      "trustedImplementationId": "anthropic.direct",
+      "upstreamModelId": "claude-sonnet-5"
+    },
+    {
+      "adapterManifestRef": {
+        "adapterId": "google.generate-content",
+        "adapterVersion": "1.0.0"
+      },
+      "credentialResolverRef": {
+        "kind": "environment",
+        "reference": "GEMINI_API_KEY"
+      },
+      "deploymentId": "google-generate-content--gemini-2.5-flash--default",
+      "enabled": true,
+      "endpointId": "google-generate-content--gemini-2.5-flash",
+      "limits": {
+        "maxNativeAttempts": 1
+      },
+      "modelId": "gemini-2.5-flash",
+      "operations": [
+        {
+          "authProfileId": "google.api-key",
+          "continuationDomainId": "google.generate-content.conversation",
+          "continuationPolicyId": "canonical-history",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.include-thoughts.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.google.include-thoughts.v1",
+                  "parameterId": "reasoning.include-thoughts"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.google.gemini-2-5-flash.thinking-budget.v1",
+                  "parameterId": "reasoning.thinking-budget-tokens"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.signed-tool-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.google.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.streaming.v1",
+              "parameterBindings": []
+            }
+          ],
+          "errorContractId": "google.generate-content.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "degradationDecisions": [],
+            "requestModes": [
+              "strict"
+            ]
+          },
+          "nativeOperationId": "google.generate-content.create",
+          "nativeProtocolId": "google.generate-content",
+          "operationId": "chat.completions",
+          "replayContractId": "google.generate-content.replay.v1",
+          "requestContractId": "google.generate-content.request.v1",
+          "responseContractId": "google.generate-content.response.v1",
+          "streamContractId": "google.generate-content.stream.v1"
+        }
+      ],
+      "providerApiId": "google-generate-content",
+      "providerApiOrigin": "https://generativelanguage.googleapis.com",
+      "providerId": "google",
+      "providerTenantId": "google-default",
+      "trustedImplementationId": "google.direct",
+      "upstreamModelId": "gemini-2.5-flash"
+    },
+    {
+      "adapterManifestRef": {
+        "adapterId": "openai.chat-completions",
+        "adapterVersion": "1.0.0"
+      },
+      "credentialResolverRef": {
+        "kind": "environment",
+        "reference": "OPENAI_API_KEY"
+      },
+      "deploymentId": "openai-chat-completions--gpt-5.6-luna--default",
+      "enabled": true,
+      "endpointId": "openai-chat-completions--gpt-5.6-luna",
+      "limits": {
+        "maxNativeAttempts": 1
+      },
+      "modelId": "gpt-5.6-luna",
+      "operations": [
+        {
+          "authProfileId": "openai.bearer",
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationPolicyId": "canonical-history",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "parameterBindings": []
+            }
+          ],
+          "errorContractId": "openai.chat-completions.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "degradationDecisions": [],
+            "requestModes": [
+              "strict"
+            ]
+          },
+          "nativeOperationId": "openai.chat-completions.create",
+          "nativeProtocolId": "openai.chat-completions",
+          "operationId": "chat.completions",
+          "replayContractId": "openai.chat-completions.replay.v1",
+          "requestContractId": "openai.chat-completions.request.v1",
+          "responseContractId": "openai.chat-completions.response.v1",
+          "streamContractId": "openai.chat-completions.stream.v1"
+        }
+      ],
+      "providerApiId": "openai-chat-completions",
+      "providerApiOrigin": "https://api.openai.com",
+      "providerId": "openai",
+      "providerTenantId": "openai-default",
+      "trustedImplementationId": "openai.direct",
+      "upstreamModelId": "gpt-5.6-luna"
+    },
+    {
+      "adapterManifestRef": {
+        "adapterId": "openai.responses",
+        "adapterVersion": "1.0.0"
+      },
+      "credentialResolverRef": {
+        "kind": "environment",
+        "reference": "OPENAI_API_KEY"
+      },
+      "deploymentId": "openai-responses--gpt-5.6-luna--default",
+      "enabled": true,
+      "endpointId": "openai-responses--gpt-5.6-luna",
+      "limits": {
+        "maxNativeAttempts": 1
+      },
+      "modelId": "gpt-5.6-luna",
+      "operations": [
+        {
+          "authProfileId": "openai.bearer",
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-5-6-luna.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            }
+          ],
+          "errorContractId": "openai.responses.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "degradationDecisions": [],
+            "requestModes": [
+              "strict"
+            ]
+          },
+          "nativeOperationId": "openai.responses.create",
+          "nativeProtocolId": "openai.responses",
+          "operationId": "responses",
+          "replayContractId": "openai.responses.replay.v1",
+          "requestContractId": "openai.responses.request.v1",
+          "responseContractId": "openai.responses.response.v1",
+          "streamContractId": "openai.responses.stream.v1"
+        }
+      ],
+      "providerApiId": "openai-responses",
+      "providerApiOrigin": "https://api.openai.com",
+      "providerId": "openai",
+      "providerTenantId": "openai-default",
+      "trustedImplementationId": "openai.direct",
+      "upstreamModelId": "gpt-5.6-luna"
+    }
+  ],
+  "parameterDomainDefinitions": [
+    {
+      "domain": {
+        "kind": "integer-range",
+        "maximum": 1024,
+        "minimum": 1024,
+        "step": 1
+      },
+      "parameterDomainId": "domain.anthropic.claude-sonnet-5.thinking-budget.v1",
+      "parameterId": "reasoning.thinking-budget-tokens"
+    },
+    {
+      "domain": {
+        "kind": "enum",
+        "values": [
+          "thinking-signature"
+        ]
+      },
+      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+      "parameterId": "continuation.signed-state-kind"
+    },
+    {
+      "domain": {
+        "kind": "integer-range",
+        "maximum": 256,
+        "minimum": 256,
+        "step": 1
+      },
+      "parameterDomainId": "domain.google.gemini-2-5-flash.thinking-budget.v1",
+      "parameterId": "reasoning.thinking-budget-tokens"
+    },
+    {
+      "domain": {
+        "kind": "enum",
+        "values": [
+          true
+        ]
+      },
+      "parameterDomainId": "domain.google.include-thoughts.v1",
+      "parameterId": "reasoning.include-thoughts"
+    },
+    {
+      "domain": {
+        "kind": "enum",
+        "values": [
+          "thought-signature"
+        ]
+      },
+      "parameterDomainId": "domain.google.signed-tool-state.v1",
+      "parameterId": "continuation.signed-state-kind"
+    },
+    {
+      "domain": {
+        "kind": "enum",
+        "values": [
+          "low"
+        ]
+      },
+      "parameterDomainId": "domain.openai.gpt-5-6-luna.reasoning-effort.v1",
+      "parameterId": "reasoning.effort"
+    },
+    {
+      "domain": {
+        "kind": "enum",
+        "values": [
+          "encrypted-reasoning"
+        ]
+      },
+      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+      "parameterId": "continuation.provider-state-kind"
+    }
+  ],
+  "projectionContracts": [
+    {
+      "behaviorCeiling": [
+        {
+          "behaviorContractId": "behavior.chat.history.v1",
+          "parameterBindings": []
+        }
+      ],
+      "continuationDomainId": "anthropic.messages.conversation",
+      "continuationPolicyId": "canonical-history",
+      "errorContractId": "anthropic.messages.error.v1",
+      "fidelityCeiling": {
+        "allowedDegradationIds": [],
+        "allowedRequestModes": [
+          "strict"
+        ],
+        "reportCarriers": []
+      },
+      "nativeOperationId": "anthropic.messages.create",
+      "nativeProtocolId": "anthropic.messages",
+      "projectionContractId": "gateway.anthropic-messages.v1",
+      "projectionContractVersion": "1.0.0",
+      "publicDialectId": "anthropic.messages",
+      "publicProtocolId": "anthropic.messages",
+      "replayContractId": "anthropic.messages.replay.v1",
+      "requestContractId": "anthropic.messages.request.v1",
+      "responseContractId": "anthropic.messages.response.v1",
+      "semanticOperationId": "chat.completions",
+      "streamContractId": "anthropic.messages.stream.v1",
+      "surfaceId": "anthropic.messages",
+      "trustedImplementationId": "projection.gateway.anthropic-messages.v1",
+      "trustedImplementationVersion": "1.0.0"
+    },
+    {
+      "behaviorCeiling": [
+        {
+          "behaviorContractId": "behavior.chat.history.v1",
+          "parameterBindings": []
+        }
+      ],
+      "continuationDomainId": "google.generate-content.conversation",
+      "continuationPolicyId": "canonical-history",
+      "errorContractId": "google.generate-content.error.v1",
+      "fidelityCeiling": {
+        "allowedDegradationIds": [],
+        "allowedRequestModes": [
+          "strict"
+        ],
+        "reportCarriers": []
+      },
+      "nativeOperationId": "google.generate-content.create",
+      "nativeProtocolId": "google.generate-content",
+      "projectionContractId": "gateway.google-generate-content.v1",
+      "projectionContractVersion": "1.0.0",
+      "publicDialectId": "google.generate-content",
+      "publicProtocolId": "google.generate-content",
+      "replayContractId": "google.generate-content.replay.v1",
+      "requestContractId": "google.generate-content.request.v1",
+      "responseContractId": "google.generate-content.response.v1",
+      "semanticOperationId": "chat.completions",
+      "streamContractId": "google.generate-content.stream.v1",
+      "surfaceId": "google.generate-content",
+      "trustedImplementationId": "projection.gateway.google-generate-content.v1",
+      "trustedImplementationVersion": "1.0.0"
+    },
+    {
+      "behaviorCeiling": [
+        {
+          "behaviorContractId": "behavior.chat.history.v1",
+          "parameterBindings": []
+        }
+      ],
+      "continuationDomainId": "openai.chat-completions.conversation",
+      "continuationPolicyId": "canonical-history",
+      "errorContractId": "openai.chat-completions.error.v1",
+      "fidelityCeiling": {
+        "allowedDegradationIds": [],
+        "allowedRequestModes": [
+          "strict"
+        ],
+        "reportCarriers": []
+      },
+      "nativeOperationId": "openai.chat-completions.create",
+      "nativeProtocolId": "openai.chat-completions",
+      "projectionContractId": "gateway.openai-chat.v1",
+      "projectionContractVersion": "1.0.0",
+      "publicDialectId": "openai.chat-completions",
+      "publicProtocolId": "openai.chat-completions",
+      "replayContractId": "openai.chat-completions.replay.v1",
+      "requestContractId": "openai.chat-completions.request.v1",
+      "responseContractId": "openai.chat-completions.response.v1",
+      "semanticOperationId": "chat.completions",
+      "streamContractId": "openai.chat-completions.stream.v1",
+      "surfaceId": "openai.chat-completions",
+      "trustedImplementationId": "projection.gateway.openai-chat.v1",
+      "trustedImplementationVersion": "1.0.0"
+    },
+    {
+      "behaviorCeiling": [
+        {
+          "behaviorContractId": "behavior.responses.history.v1",
+          "parameterBindings": []
+        }
+      ],
+      "continuationDomainId": "openai.responses.conversation",
+      "continuationPolicyId": "preserve-provider-state",
+      "errorContractId": "openai.responses.error.v1",
+      "fidelityCeiling": {
+        "allowedDegradationIds": [],
+        "allowedRequestModes": [
+          "strict"
+        ],
+        "reportCarriers": []
+      },
+      "nativeOperationId": "openai.responses.create",
+      "nativeProtocolId": "openai.responses",
+      "projectionContractId": "gateway.openai-responses.v1",
+      "projectionContractVersion": "1.0.0",
+      "publicDialectId": "openai.responses",
+      "publicProtocolId": "openai.responses",
+      "replayContractId": "openai.responses.replay.v1",
+      "requestContractId": "openai.responses.request.v1",
+      "responseContractId": "openai.responses.response.v1",
+      "semanticOperationId": "responses",
+      "streamContractId": "openai.responses.stream.v1",
+      "surfaceId": "openai.responses",
+      "trustedImplementationId": "projection.gateway.openai-responses.v1",
+      "trustedImplementationVersion": "1.0.0"
+    }
+  ],
+  "publicExposureGroups": [
+    {
+      "canonicalModelId": "claude-sonnet-5",
+      "capabilities": [
+        "conversation.history"
+      ],
+      "deploymentIds": [
+        "anthropic-messages--claude-sonnet-5--default"
+      ],
+      "discovery": {
+        "listed": true
+      },
+      "enabled": true,
+      "groupId": "anthropic-claude-sonnet-5-messages",
+      "operation": {
+        "continuationDomainId": "anthropic.messages.conversation",
+        "continuationPolicyId": "canonical-history",
+        "effectiveBehaviorBindings": [
+          {
+            "behaviorContractId": "behavior.chat.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "errorContractId": "anthropic.messages.error.v1",
+        "fidelityAdmission": {
+          "defaultMode": "strict",
+          "degradationDecisions": [],
+          "requestModes": [
+            "strict"
+          ]
+        },
+        "nativeOperationId": "anthropic.messages.create",
+        "nativeProtocolId": "anthropic.messages",
+        "operationId": "chat.completions",
+        "publicDialectId": "anthropic.messages",
+        "publicProtocolId": "anthropic.messages",
+        "replayContractId": "anthropic.messages.replay.v1",
+        "requestContractId": "anthropic.messages.request.v1",
+        "responseContractId": "anthropic.messages.response.v1",
+        "streamContractId": "anthropic.messages.stream.v1"
+      },
+      "projectionContract": {
+        "behaviorCeiling": [
+          {
+            "behaviorContractId": "behavior.chat.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "continuationDomainId": "anthropic.messages.conversation",
+        "continuationPolicyId": "canonical-history",
+        "errorContractId": "anthropic.messages.error.v1",
+        "fidelityCeiling": {
+          "allowedDegradationIds": [],
+          "allowedRequestModes": [
+            "strict"
+          ],
+          "reportCarriers": []
+        },
+        "nativeOperationId": "anthropic.messages.create",
+        "nativeProtocolId": "anthropic.messages",
+        "projectionContractId": "gateway.anthropic-messages.v1",
+        "projectionContractVersion": "1.0.0",
+        "publicDialectId": "anthropic.messages",
+        "publicProtocolId": "anthropic.messages",
+        "replayContractId": "anthropic.messages.replay.v1",
+        "requestContractId": "anthropic.messages.request.v1",
+        "responseContractId": "anthropic.messages.response.v1",
+        "semanticOperationId": "chat.completions",
+        "streamContractId": "anthropic.messages.stream.v1",
+        "surfaceId": "anthropic.messages",
+        "trustedImplementationId": "projection.gateway.anthropic-messages.v1",
+        "trustedImplementationVersion": "1.0.0"
+      },
+      "publicModelId": "claude-sonnet-5",
+      "routing": {
+        "fallbackRules": [],
+        "maxTotalNativeAttempts": 1,
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "routingStrategy": {
+        "fallbackEligibleFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ],
+        "maximumNativeAttempts": 1,
+        "routingStrategyId": "routing.single.v1",
+        "routingStrategyVersion": "1.0.0",
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "surfaceId": "anthropic.messages",
+      "totalNativeAttemptCeiling": 1
+    },
+    {
+      "canonicalModelId": "gemini-2.5-flash",
+      "capabilities": [
+        "conversation.history"
+      ],
+      "deploymentIds": [
+        "google-generate-content--gemini-2.5-flash--default"
+      ],
+      "discovery": {
+        "listed": true
+      },
+      "enabled": true,
+      "groupId": "google-gemini-2-5-flash-generate-content",
+      "operation": {
+        "continuationDomainId": "google.generate-content.conversation",
+        "continuationPolicyId": "canonical-history",
+        "effectiveBehaviorBindings": [
+          {
+            "behaviorContractId": "behavior.chat.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "errorContractId": "google.generate-content.error.v1",
+        "fidelityAdmission": {
+          "defaultMode": "strict",
+          "degradationDecisions": [],
+          "requestModes": [
+            "strict"
+          ]
+        },
+        "nativeOperationId": "google.generate-content.create",
+        "nativeProtocolId": "google.generate-content",
+        "operationId": "chat.completions",
+        "publicDialectId": "google.generate-content",
+        "publicProtocolId": "google.generate-content",
+        "replayContractId": "google.generate-content.replay.v1",
+        "requestContractId": "google.generate-content.request.v1",
+        "responseContractId": "google.generate-content.response.v1",
+        "streamContractId": "google.generate-content.stream.v1"
+      },
+      "projectionContract": {
+        "behaviorCeiling": [
+          {
+            "behaviorContractId": "behavior.chat.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "continuationDomainId": "google.generate-content.conversation",
+        "continuationPolicyId": "canonical-history",
+        "errorContractId": "google.generate-content.error.v1",
+        "fidelityCeiling": {
+          "allowedDegradationIds": [],
+          "allowedRequestModes": [
+            "strict"
+          ],
+          "reportCarriers": []
+        },
+        "nativeOperationId": "google.generate-content.create",
+        "nativeProtocolId": "google.generate-content",
+        "projectionContractId": "gateway.google-generate-content.v1",
+        "projectionContractVersion": "1.0.0",
+        "publicDialectId": "google.generate-content",
+        "publicProtocolId": "google.generate-content",
+        "replayContractId": "google.generate-content.replay.v1",
+        "requestContractId": "google.generate-content.request.v1",
+        "responseContractId": "google.generate-content.response.v1",
+        "semanticOperationId": "chat.completions",
+        "streamContractId": "google.generate-content.stream.v1",
+        "surfaceId": "google.generate-content",
+        "trustedImplementationId": "projection.gateway.google-generate-content.v1",
+        "trustedImplementationVersion": "1.0.0"
+      },
+      "publicModelId": "gemini-2.5-flash",
+      "routing": {
+        "fallbackRules": [],
+        "maxTotalNativeAttempts": 1,
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "routingStrategy": {
+        "fallbackEligibleFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ],
+        "maximumNativeAttempts": 1,
+        "routingStrategyId": "routing.single.v1",
+        "routingStrategyVersion": "1.0.0",
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "surfaceId": "google.generate-content",
+      "totalNativeAttemptCeiling": 1
+    },
+    {
+      "canonicalModelId": "gpt-5.6-luna",
+      "capabilities": [
+        "conversation.history"
+      ],
+      "deploymentIds": [
+        "openai-chat-completions--gpt-5.6-luna--default"
+      ],
+      "discovery": {
+        "listed": true
+      },
+      "enabled": true,
+      "groupId": "openai-gpt-5-6-luna-chat",
+      "operation": {
+        "continuationDomainId": "openai.chat-completions.conversation",
+        "continuationPolicyId": "canonical-history",
+        "effectiveBehaviorBindings": [
+          {
+            "behaviorContractId": "behavior.chat.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "errorContractId": "openai.chat-completions.error.v1",
+        "fidelityAdmission": {
+          "defaultMode": "strict",
+          "degradationDecisions": [],
+          "requestModes": [
+            "strict"
+          ]
+        },
+        "nativeOperationId": "openai.chat-completions.create",
+        "nativeProtocolId": "openai.chat-completions",
+        "operationId": "chat.completions",
+        "publicDialectId": "openai.chat-completions",
+        "publicProtocolId": "openai.chat-completions",
+        "replayContractId": "openai.chat-completions.replay.v1",
+        "requestContractId": "openai.chat-completions.request.v1",
+        "responseContractId": "openai.chat-completions.response.v1",
+        "streamContractId": "openai.chat-completions.stream.v1"
+      },
+      "projectionContract": {
+        "behaviorCeiling": [
+          {
+            "behaviorContractId": "behavior.chat.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "continuationDomainId": "openai.chat-completions.conversation",
+        "continuationPolicyId": "canonical-history",
+        "errorContractId": "openai.chat-completions.error.v1",
+        "fidelityCeiling": {
+          "allowedDegradationIds": [],
+          "allowedRequestModes": [
+            "strict"
+          ],
+          "reportCarriers": []
+        },
+        "nativeOperationId": "openai.chat-completions.create",
+        "nativeProtocolId": "openai.chat-completions",
+        "projectionContractId": "gateway.openai-chat.v1",
+        "projectionContractVersion": "1.0.0",
+        "publicDialectId": "openai.chat-completions",
+        "publicProtocolId": "openai.chat-completions",
+        "replayContractId": "openai.chat-completions.replay.v1",
+        "requestContractId": "openai.chat-completions.request.v1",
+        "responseContractId": "openai.chat-completions.response.v1",
+        "semanticOperationId": "chat.completions",
+        "streamContractId": "openai.chat-completions.stream.v1",
+        "surfaceId": "openai.chat-completions",
+        "trustedImplementationId": "projection.gateway.openai-chat.v1",
+        "trustedImplementationVersion": "1.0.0"
+      },
+      "publicModelId": "gpt-5.6-luna",
+      "routing": {
+        "fallbackRules": [],
+        "maxTotalNativeAttempts": 1,
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "routingStrategy": {
+        "fallbackEligibleFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ],
+        "maximumNativeAttempts": 1,
+        "routingStrategyId": "routing.single.v1",
+        "routingStrategyVersion": "1.0.0",
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "surfaceId": "openai.chat-completions",
+      "totalNativeAttemptCeiling": 1
+    },
+    {
+      "canonicalModelId": "gpt-5.6-luna",
+      "capabilities": [
+        "conversation.history"
+      ],
+      "deploymentIds": [
+        "openai-responses--gpt-5.6-luna--default"
+      ],
+      "discovery": {
+        "listed": true
+      },
+      "enabled": true,
+      "groupId": "openai-gpt-5-6-luna-responses",
+      "operation": {
+        "continuationDomainId": "openai.responses.conversation",
+        "continuationPolicyId": "preserve-provider-state",
+        "effectiveBehaviorBindings": [
+          {
+            "behaviorContractId": "behavior.responses.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "errorContractId": "openai.responses.error.v1",
+        "fidelityAdmission": {
+          "defaultMode": "strict",
+          "degradationDecisions": [],
+          "requestModes": [
+            "strict"
+          ]
+        },
+        "nativeOperationId": "openai.responses.create",
+        "nativeProtocolId": "openai.responses",
+        "operationId": "responses",
+        "publicDialectId": "openai.responses",
+        "publicProtocolId": "openai.responses",
+        "replayContractId": "openai.responses.replay.v1",
+        "requestContractId": "openai.responses.request.v1",
+        "responseContractId": "openai.responses.response.v1",
+        "streamContractId": "openai.responses.stream.v1"
+      },
+      "projectionContract": {
+        "behaviorCeiling": [
+          {
+            "behaviorContractId": "behavior.responses.history.v1",
+            "parameterBindings": []
+          }
+        ],
+        "continuationDomainId": "openai.responses.conversation",
+        "continuationPolicyId": "preserve-provider-state",
+        "errorContractId": "openai.responses.error.v1",
+        "fidelityCeiling": {
+          "allowedDegradationIds": [],
+          "allowedRequestModes": [
+            "strict"
+          ],
+          "reportCarriers": []
+        },
+        "nativeOperationId": "openai.responses.create",
+        "nativeProtocolId": "openai.responses",
+        "projectionContractId": "gateway.openai-responses.v1",
+        "projectionContractVersion": "1.0.0",
+        "publicDialectId": "openai.responses",
+        "publicProtocolId": "openai.responses",
+        "replayContractId": "openai.responses.replay.v1",
+        "requestContractId": "openai.responses.request.v1",
+        "responseContractId": "openai.responses.response.v1",
+        "semanticOperationId": "responses",
+        "streamContractId": "openai.responses.stream.v1",
+        "surfaceId": "openai.responses",
+        "trustedImplementationId": "projection.gateway.openai-responses.v1",
+        "trustedImplementationVersion": "1.0.0"
+      },
+      "publicModelId": "gpt-5.6-luna",
+      "routing": {
+        "fallbackRules": [],
+        "maxTotalNativeAttempts": 1,
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "routingStrategy": {
+        "fallbackEligibleFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ],
+        "maximumNativeAttempts": 1,
+        "routingStrategyId": "routing.single.v1",
+        "routingStrategyVersion": "1.0.0",
+        "withinGroupRetryableFailureClasses": [
+          "provider-unavailable",
+          "rate-limited",
+          "timeout",
+          "transport-error"
+        ]
+      },
+      "surfaceId": "openai.responses",
+      "totalNativeAttemptCeiling": 1
+    }
+  ],
+  "revision": "sha256:5510fd93160e6bc4bed4dbd35b7562f4826c7d998aa000167aaa1617c95dcd86",
+  "revisionInputs": {
+    "adapterRegistryDigest": "sha256:e9686ac3354d8106dffe5e14e499e3f15a4893922a439a952ba138071c1e98a0",
+    "behaviorContractRegistry": {
+      "contentDigest": "sha256:9c19c47ddb1c5958f524d8574a62a60ef1cb0ce7458ebd0855e28cf44784bd3a",
+      "revision": "sha256:e8eabf37648bdabc7a8b693e91e65d9b1bd664367e81cfa8982becfb87e33d60"
+    },
+    "catalogueDigest": "sha256:a03b1cc71e1ef0692b03cf1cf3013f1bba58db3f250889097811abd146094729",
+    "compilerContractVersion": "provider-configuration-compiler.v1",
+    "projectionContractRegistryDigest": "sha256:71db2eb4175d732aec0899cb9e8701e93a4c0755f27a7dbce76a03badc3e844d",
+    "reviewedSourceDigest": "sha256:b396943afa004276da100949231c0b86fb296a12aec4a5f40c3fbd70e2a2701e",
+    "routingStrategyRegistryDigest": "sha256:797f2edfcf9712703378f9ac544d224d79b963c6255d270db48fb18a481811f8",
+    "schemaContractVersion": "provider-configuration-schema.v1",
+    "selectorDigest": "sha256:b1dfe26947858968b1f5ba40e6dedb911b9604128f337e9f521cb483a48a5cc5",
+    "tenantConfigurationDigest": "sha256:834db77e6e52699f8f4172c8e4e0bda013fe33b34a006b980d8c62ea4c037a3a"
+  },
+  "routingStrategies": [
+    {
+      "fallbackEligibleFailureClasses": [
+        "provider-unavailable",
+        "rate-limited",
+        "timeout",
+        "transport-error"
+      ],
+      "maximumNativeAttempts": 1,
+      "routingStrategyId": "routing.single.v1",
+      "routingStrategyVersion": "1.0.0",
+      "withinGroupRetryableFailureClasses": [
+        "provider-unavailable",
+        "rate-limited",
+        "timeout",
+        "transport-error"
+      ]
+    }
+  ],
+  "schemaVersion": "compiled-provider-configuration.v1",
+  "tenantId": "provider-baseline-openai-anthropic-google-fixture"
+}

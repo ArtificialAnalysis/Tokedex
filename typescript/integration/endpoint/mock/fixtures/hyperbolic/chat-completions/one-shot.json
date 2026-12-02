@@ -1,0 +1,43 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "hyperbolic",
+  "responses": {
+    "glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning_content": "The user is asking me to identify an identifier in the message \"AA_MATRIX_ONE_SHOT_419\". This is a simple text extraction task. The identifier that appears in this message is \"AA_MATRIX_ONE_SHOT_419\" itself. They want a short answer, one sentence, no tools.\n\nThe identifier is AA_MATRIX_ONE_SHOT_419.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1d51a6122f35342e",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

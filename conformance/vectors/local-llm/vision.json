@@ -1,0 +1,50 @@
+{
+  "provider": "local-llm",
+  "suite": "vision",
+  "request": {
+    "model": "qwen2.5-vl-7b-instruct",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "describe"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "bytes",
+              "mediaType": "image/png",
+              "data": [
+                72,
+                105
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-local-1",
+    "object": "chat.completion",
+    "model": "qwen2.5-coder-7b-instruct",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "Hello!"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 6,
+      "completion_tokens": 2,
+      "total_tokens": 8
+    }
+  },
+  "base64WireMarker": "base64|data:[^\"]+;base64,"
+}

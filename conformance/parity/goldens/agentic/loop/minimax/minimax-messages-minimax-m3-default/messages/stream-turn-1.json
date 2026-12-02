@@ -1,0 +1,377 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/minimax/minimax-messages-minimax-m3-default/messages/stream-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "minimax/minimax-m3",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "MiniMax-M3",
+          "x-tokedex-provider": "minimax",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "message_start",
+            "data": {
+              "type": "message_start",
+              "message": {
+                "id": "$identity-0",
+                "type": "message",
+                "role": "assistant",
+                "model": "minimax/minimax-m3",
+                "content": [],
+                "stop_reason": null,
+                "stop_sequence": null,
+                "usage": {
+                  "input_tokens": 0,
+                  "output_tokens": 0
+                }
+              }
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 0,
+              "content_block": {
+                "type": "text",
+                "text": "",
+                "citations": []
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "text_delta",
+                "text": "I'll look up both keys at once."
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 0
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 1,
+              "content_block": {
+                "type": "tool_use",
+                "id": "chatcmpl-tool-8732a0627db87e22",
+                "name": "lookup",
+                "input": {}
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "input_json_delta",
+                "partial_json": ""
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "input_json_delta",
+                "partial_json": "{\"key\":\"alpha\"}"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 1
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 2,
+              "content_block": {
+                "type": "tool_use",
+                "id": "chatcmpl-tool-81e48db2647ea7f3",
+                "name": "lookup",
+                "input": {}
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 2,
+              "delta": {
+                "type": "input_json_delta",
+                "partial_json": ""
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 2,
+              "delta": {
+                "type": "input_json_delta",
+                "partial_json": "{\"key\":\"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 2
+            }
+          },
+          {
+            "event": "message_delta",
+            "data": {
+              "type": "message_delta",
+              "delta": {
+                "stop_reason": "tool_use",
+                "stop_sequence": null
+              },
+              "usage": {
+                "input_tokens": 222,
+                "output_tokens": 55,
+                "cache_read_input_tokens": 256
+              }
+            }
+          },
+          {
+            "event": "message_stop",
+            "data": {
+              "type": "message_stop"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "MiniMax-M3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "stream": true,
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "message": {
+          "content": [],
+          "id": "$identity-0",
+          "model": "minimax/minimax-m3",
+          "role": "assistant",
+          "stop_reason": null,
+          "stop_sequence": null,
+          "type": "message",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        "type": "message_start"
+      },
+      {
+        "content_block": {
+          "citations": [],
+          "text": "",
+          "type": "text"
+        },
+        "index": 0,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "text": "I'll look up both keys at once.",
+          "type": "text_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 0,
+        "type": "content_block_stop"
+      },
+      {
+        "content_block": {
+          "id": "chatcmpl-tool-8732a0627db87e22",
+          "input": {},
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        "index": 1,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "partial_json": "",
+          "type": "input_json_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "partial_json": "{\"key\":\"alpha\"}",
+          "type": "input_json_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 1,
+        "type": "content_block_stop"
+      },
+      {
+        "content_block": {
+          "id": "chatcmpl-tool-81e48db2647ea7f3",
+          "input": {},
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        "index": 2,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "partial_json": "",
+          "type": "input_json_delta"
+        },
+        "index": 2,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "partial_json": "{\"key\":\"beta\"}",
+          "type": "input_json_delta"
+        },
+        "index": 2,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 2,
+        "type": "content_block_stop"
+      },
+      {
+        "delta": {
+          "stop_reason": "tool_use",
+          "stop_sequence": null
+        },
+        "type": "message_delta",
+        "usage": {
+          "cache_read_input_tokens": 256,
+          "input_tokens": 222,
+          "output_tokens": 55
+        }
+      },
+      {
+        "type": "message_stop"
+      }
+    ]
+  },
+  "caseDigest": "85c9916327feb9811656bbd79e7cbd64432fee67d9b7a1e830c35db7747f5a0e"
+}

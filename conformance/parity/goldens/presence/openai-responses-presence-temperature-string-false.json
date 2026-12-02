@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "presence/openai-responses-presence-temperature-string-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "temperature": "0.5"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: $.temperature: Invalid input: expected number, received string",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: $.temperature: Invalid input: expected number, received string",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "b6ac94fc867c8eb605a68f39c6beec9900be5bdb9bc21fb4ee31711c9d821e8c"
+}

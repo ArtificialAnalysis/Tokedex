@@ -1,0 +1,65 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "The required `exec_command` invocation was already completed exactly once (with output `AA_MATRIX_TOOL_731` confirmed), so no further tool executions are needed. I'll finish now.",
+              "reasoning_content": "The summary says exec_command was already called exactly once with `printf AA_MATRIX_TOOL_731` and its output was `AA_MATRIX_TOOL_731`. Wait — but I should verify. Actually, the summary says it was already done. But do I trust the summary? The summary claims the call succeeded. However, I don't actually see the tool call in this conversation. The summary says it was made. Hmm.\n\nThere's a risk: if the call wasn't actually made, the task would fail. But the summary explicitly states it was called exactly once and output was AA_MATRIX_TOOL_731. The instructions say not to call exec_command again since it's limited to exactly one invocation which has already occurred.\n\nHowever, there's a subtle concern: maybe the previous conversation was summarized and the tool call actually happened. The system message at the top includes the tool definitions, and the summary says step count 1 of 8 used. I should trust the summary.\n\nActually, let me reconsider. The task says \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\" The summary says this was done. So now I just need to call finish.\n\nBut wait — could the summary be fabricated and the call not actually made? In these continuation scenarios, the summary is meant to represent what actually happened. I should trust it. But to be safe, I could call exec_command once to verify? No — that would violate \"exactly once\" if it was already called. The summary explicitly says the call was made and completed. Trust it.\n\nActually, hmm, let me think more carefully. The human turn says \"You have 7 turns remaining to complete the task. Please continue.\" The summary says the exec_command was already invoked. So the remaining work is just to call finish.\n\nBut there's a twist: the summary might be from a scenario where the tool call actually did happen in the previous context. I'll trust it. I should call finish now with the reason containing AA_MATRIX_TOOL_731.\n\nActually wait — should I verify by calling exec_command? The summary strongly warns: \"Do not call exec_command again — the task explicitly limits it to exactly one invocation, which has already occurred.\" So I should just finish.\n\nHowever, I'm a bit concerned about whether the exec_command actually happened. Let me consider: the initial system prompt includes tool definitions. The first human message contained the task. Then there's a \"Context Continuation\" summary indicating that in the previous (now-compacted) conversation, the exec_command call was made. This is a simulated compaction scenario. The intended behavior: continue from the summary, don't redo work, just call finish.\n\nSo now I call finish with reason including AA_MATRIX_TOOL_731 and empty paths.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"Task complete: exec_command was used exactly once with `printf AA_MATRIX_TOOL_731`, and its output `AA_MATRIX_TOOL_731` was read as required. No files were created or modified. The retained context-filler-731 padding was harmlessly discarded after native compaction and had no effect on the remaining work.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_01e763efeec90ef9_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_01e763efeec90ef9",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 708,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

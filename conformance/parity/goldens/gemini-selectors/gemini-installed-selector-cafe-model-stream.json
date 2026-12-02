@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-selectors/gemini-installed-selector-cafe-model-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/caf%C3%A9-model:streamGenerateContent?alt=sse",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ],
+          "task_type": "general"
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "not found"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "not found"
+    }
+  },
+  "caseDigest": "a6b4341c2c89d4002b14cba7f91dba5565b5579a263d25dfd77bd9c8706c624e"
+}

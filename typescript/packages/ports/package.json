@@ -1,0 +1,56 @@
+{
+  "name": "@tokedex/ports",
+  "version": "0.0.1",
+  "description": "State ports for the self-host gateway: config store, audit journal, observability write and read models, blob store, queue, access store, spend ledger and spend alerts, with in-memory implementations and conformance suites for adapters.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./conformance": {
+      "types": "./dist/conformance/index.d.ts",
+      "import": "./dist/conformance/index.js"
+    },
+    "./gateway-credentials": {
+      "types": "./dist/gateway-credentials.d.ts",
+      "import": "./dist/gateway-credentials.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/core": "workspace:*",
+    "@tokedex/engine": "workspace:*"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/ports"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "tokedex",
+    "gateway",
+    "ports",
+    "adapters",
+    "postgres",
+    "redis"
+  ],
+  "devDependencies": {
+    "@tokedex/gateway-dashboard": "workspace:*"
+  }
+}

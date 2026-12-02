@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/provider-filter-cannot-widen-the-group-effort-domain",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/effort-intersection",
+          "input": "Hello",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "not_found",
+            "message": "not found",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "not_found",
+      "message": "not found",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "e7060cccaf75920695a7c42658e9b87ae050fbda1c48bc07588fcc83e17b0434"
+}

@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "projection-report/openai-chat-completions-completion",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [],
+              "x-tokedex-fidelity-v1": {
+                "policy": "strict",
+                "providerProfileId": "openai:responses",
+                "fidelity": "lossy_transform",
+                "degradations": [
+                  {
+                    "code": "provider.degradation.response.encrypted_reasoning_omitted",
+                    "path": "$.output[*].encryptedContent",
+                    "feature": "encrypted Responses reasoning",
+                    "action": "omit",
+                    "source": "reasoning.encryptedContent",
+                    "target": "public_response_without_encrypted_reasoning",
+                    "reason": "The public Chat or Messages response omits encrypted Responses reasoning; visible reasoning and summaries are preserved. No lossless replay custody is provided."
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-5.3-codex",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [
+            {
+              "action": "omit",
+              "code": "provider.degradation.response.encrypted_reasoning_omitted",
+              "feature": "encrypted Responses reasoning",
+              "path": "$.output[*].encryptedContent",
+              "reason": "The public Chat or Messages response omits encrypted Responses reasoning; visible reasoning and summaries are preserved. No lossless replay custody is provided.",
+              "source": "reasoning.encryptedContent",
+              "target": "public_response_without_encrypted_reasoning"
+            }
+          ],
+          "fidelity": "lossy_transform",
+          "policy": "strict",
+          "providerProfileId": "openai:responses"
+        }
+      }
+    ]
+  },
+  "caseDigest": "ae9c646c8b9b4e54eafa983e2f3359c3972e97bf79673e63402fd02f47786cac"
+}

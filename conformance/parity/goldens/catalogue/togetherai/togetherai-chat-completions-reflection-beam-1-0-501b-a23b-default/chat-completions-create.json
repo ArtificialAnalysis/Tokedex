@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/togetherai/togetherai-chat-completions-reflection-beam-1-0-501b-a23b-default/chat-completions-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-6a71548a30e935a685be1e93a8bd3cf3",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "togetherai-chat-completions--reflection/Beam-1.0-501B-A23B--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "reflection/Beam-1.0-501B-A23B",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "sdk-qualification-6a71548a30e935a685be1e93a8bd3cf3",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.together.ai/v1/chat/completions",
+      "body": {
+        "model": "reflection/Beam-1.0-501B-A23B",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "sdk-qualification-6a71548a30e935a685be1e93a8bd3cf3",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "2d54012079e4cc0732d6610653535245f69ea930d7a97e610ba546a8ab3bfbf7"
+}

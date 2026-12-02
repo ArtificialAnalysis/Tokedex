@@ -1,0 +1,1330 @@
+//! Reviewed capability, fidelity, and reasoning admission.
+use crate::config::CustomProtocol;
+use crate::continuation::native_replay_state_types;
+use crate::engine::CompiledEngine;
+use crate::error::{EngineError, GatewayErrorKind, config, gateway};
+use crate::native_request::reviewed_chat_implementation;
+use crate::routing::Target;
+use crate::{reasoning_admission, tool_admission};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use tokedex_codecs::canonical::{
+    MessagesThinkingOrigin, chat_reasoning_replay, encrypted_reasoning_requested, unsupported,
+    xai_reasoning_origin,
+};
+use tokedex_core::errors::RouterError;
+use tokedex_core::ir::{
+    CanonicalResponseRequest, Fidelity, FidelityDecision, FidelityDegradation,
+    FidelityDegradationAction, FidelityIssue,
+};
+
+/// The decisions one member serves under its Group's projection: its own
+/// compiled admission narrowed to the projection's fidelity ceiling. A caller
+/// who named no mode gets best effort only from a member that defaults to it,
+/// and only through its default-eligible decisions.
+fn member_decisions(target: &Target, operation: &Value, defaulted: bool) -> Vec<Value> {
+    let rows = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let ceiling = &target.group["projectionContract"]["fidelityCeiling"];
+    // A provider-hosted model's Group narrows like a catalogue Group's; a model on a
+    // server URL has no projection and takes no loss.
+    if crate::routing::custom_server(target) || ceiling.is_null() {
+        return rows(&target.group["operation"]["fidelityAdmission"]["degradationDecisions"]);
+    }
+    let admission = &operation["fidelityAdmission"];
+    let modes: Vec<_> = rows(&admission["requestModes"])
+        .into_iter()
+        .filter(|mode| rows(&ceiling["allowedRequestModes"]).contains(mode))
+        .collect();
+    if !modes.contains(&json!("best_effort"))
+        || defaulted && admission["defaultMode"] != "best_effort"
+    {
+        return Vec::new();
+    }
+    rows(&admission["degradationDecisions"])
+        .into_iter()
+        .filter(|decision| {
+            rows(&ceiling["allowedDegradationIds"]).contains(&decision["degradationId"])
+                && rows(&ceiling["reportCarriers"]).iter().any(|carrier| {
+                    carrier["clientDialectId"] == decision["clientDialectId"]
+                        && carrier["reportCarrierId"] == decision["reportCarrierId"]
+                })
+                && (!defaulted || decision["defaultEligible"] != false)
+        })
+        .collect()
+}
+
+const FORCED_CHOICE_PIN: &str = "pin-reasoning-effort-none-with-forced-tool-choice";
+
+fn server_reasoning(request: &Value, protocol: &CustomProtocol) -> Result<(), EngineError> {
+    let reasoning = &request["reasoning"];
+    for (field, value) in reasoning.as_object().into_iter().flatten() {
+        let allowed = match (protocol, field.as_str()) {
+            (CustomProtocol::ChatCompletions, "effort") => value.is_string(),
+            (CustomProtocol::Responses | CustomProtocol::Messages { .. }, "effort") => {
+                value.as_str().is_some_and(|value| value != "minimal")
+            }
+            (CustomProtocol::Responses, "summary" | "context") => value.is_string(),
+            (CustomProtocol::Messages { .. }, "mode") => {
+                matches!(value.as_str(), Some("adaptive" | "manual"))
+            }
+            (CustomProtocol::Messages { .. }, "budgetTokens") => {
+                value
+                    .as_u64()
+                    .is_some_and(|budget| (1024..=64000).contains(&budget))
+                    && reasoning["effort"].is_null()
+            }
+            (CustomProtocol::Messages { .. }, "display") => value.is_string(),
+            _ => false,
+        };
+        if !allowed {
+            return Err(unsupported(
+                &format!("$.reasoning.{field}"),
+                "the custom server protocol cannot represent this reasoning control",
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+/// The native Messages decoder keeps output effort alongside disabled thinking
+/// as a separate setting. Only an admitted native envelope can restore it.
+pub(super) fn native_disabled_output_effort(request: &Value, native_messages: bool) -> bool {
+    let options = &request["providerOptions"];
+    let anthropic = &options["anthropic"];
+    let output = &anthropic["outputConfig"];
+    native_messages
+        && request["reasoning"]["effort"] == "none"
+        && [options, anthropic, output]
+            .iter()
+            .all(|value| value.as_object().is_some_and(|fields| fields.len() == 1))
+        && serde_json::from_value::<tokedex_codecs::public_wire::MessagesEffort>(
+            output["effort"].clone(),
+        )
+        .is_ok()
+}
+
+/// A required tool choice, or one naming a tool.
+fn forced_tool_choice(request: &Value) -> bool {
+    let choice = &request["toolChoice"];
+    choice == "required"
+        || (choice.is_object() && matches!(choice["type"].as_str(), Some("function" | "custom")))
+}
+
+/// Where a request uses the classified Chat control honouring `feature`.
+fn requested_chat_control(request: &Value, feature: &str) -> Option<&'static str> {
+    let choice = &request["toolChoice"];
+    let format = request.pointer("/text/format/type");
+    match feature {
+        "operational.named-tool-choice" => {
+            (choice.is_object() && choice["type"] == "function").then_some("$.toolChoice")
+        }
+        "operational.required-tool-choice" => (choice == "required").then_some("$.toolChoice"),
+        // As in TypeScript: disabling parallel calls asks nothing of a
+        // request that offers no tools.
+        "operational.parallel-tool-calls-false" => (request["parallelToolCalls"] == false
+            && request["tools"]
+                .as_array()
+                .is_some_and(|tools| !tools.is_empty()))
+        .then_some("$.parallelToolCalls"),
+        "operational.json-object-format" => {
+            (format == Some(&json!("json_object"))).then_some("$.text.format")
+        }
+        "operational.json-schema-format" => {
+            (format == Some(&json!("json_schema"))).then_some("$.text.format")
+        }
+        _ => None,
+    }
+}
+
+/// The degradations a decision reports, as a set: a Group request's retry or
+/// fallback goes only to a member that would report the same.
+pub(super) fn degradation_set(decision: &FidelityDecision) -> BTreeSet<(String, String, String)> {
+    decision
+        .degradations
+        .iter()
+        .map(|loss| {
+            (
+                loss.code.clone(),
+                loss.path.clone(),
+                json!(loss.action).to_string(),
+            )
+        })
+        .collect()
+}
+
+impl CompiledEngine {
+    /// The Group a target's request entered by: its own, or the root of the
+    /// fallback walk that reached it.
+    pub(super) fn root_group<'a>(&'a self, target: &'a Target) -> &'a Value {
+        target
+            .fallback_path
+            .first()
+            .and_then(|(root, _)| {
+                self.inner.catalogue.compiled()["deploymentGroups"]
+                    .as_array()?
+                    .iter()
+                    .find(|group| group["groupId"] == *root)
+            })
+            .unwrap_or(&target.group)
+    }
+
+    /// Ranking uses the same complete local preparation as dispatch. Only
+    /// removals common to every admitted member belong to the Group request.
+    pub(super) fn prepare_group_ranking_request(
+        &self,
+        group: &Value,
+        request: &Value,
+        native_messages: bool,
+    ) -> Result<Value, EngineError> {
+        let mut admitted = Vec::new();
+        let mut refusal = None;
+        for id in group["deploymentIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            let deployment = self
+                .inner
+                .catalogue
+                .deployment(id)
+                .ok_or_else(|| config("strategy candidate has no deployment"))?;
+            let target = Target {
+                deployment: deployment.clone(),
+                group: group.clone(),
+                custom: None,
+                fallback_path: Vec::new(),
+                ranked_effort: Default::default(),
+            };
+            match self.prepare_member_request(request, &target, false, native_messages) {
+                Ok((request, _)) => admitted.push(request),
+                Err(error) => {
+                    if refusal.is_none() {
+                        refusal = Some(error);
+                    }
+                }
+            }
+        }
+        if admitted.is_empty() {
+            return Err(refusal.unwrap_or_else(|| config("strategy candidate has no deployment")));
+        }
+        let mut common = request.clone();
+        common["fidelity"] = admitted[0]["fidelity"].clone();
+        if let Some(reasoning) = common["reasoning"].as_object_mut() {
+            reasoning.retain(|key, _| {
+                admitted
+                    .iter()
+                    .any(|candidate| candidate["reasoning"].get(key).is_some())
+            });
+        }
+        Ok(common)
+    }
+
+    pub(super) fn prepare_member_request(
+        &self,
+        request: &Value,
+        target: &Target,
+        preserved: bool,
+        native_messages: bool,
+    ) -> Result<(Value, FidelityDecision), EngineError> {
+        if target.custom.is_some()
+            && request["reasoning"]["extensions"]
+                .as_object()
+                .is_some_and(|extensions| !extensions.is_empty())
+        {
+            return Err(unsupported(
+                "$.reasoning.extensions",
+                "this custom model accepts only typed reasoning controls",
+            )
+            .into());
+        }
+        let mut effective = request.clone();
+        // A caller who names no mode gets the root Group's default, chosen once
+        // for the request, whichever fallback Group serves it.
+        let defaulted = effective.get("fidelity").is_none();
+        if defaulted {
+            effective["fidelity"] = self
+                .root_group(target)
+                .pointer("/operation/fidelityAdmission/defaultMode")
+                .cloned()
+                .unwrap_or(json!("strict"));
+        }
+        if effective["fidelity"] == "best_effort"
+            && target.group["operation"]["fidelityAdmission"]["requestModes"]
+                .as_array()
+                .is_some_and(|modes| {
+                    !modes.contains(&json!("best_effort")) && modes.contains(&json!("strict"))
+                })
+        {
+            effective["fidelity"] = json!("strict");
+        }
+        let operation = target.deployment["operations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|operation| operation["operationId"] == target.group["operation"]["operationId"])
+            .ok_or_else(|| config("compiled member has no selected operation"))?;
+        let group_default = target.group["operation"]["defaultReasoningEffort"]
+            .as_str()
+            .filter(|effort| {
+                operation["hostDefaultReasoningEffort"]
+                    .as_str()
+                    .is_some_and(|host| host != *effort)
+                    && target.ranked_effort.send.is_none()
+                    && crate::strategy::omits_reasoning_control(request)
+            });
+        if let Some(effort) = group_default {
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "member default effort cannot preserve the native request",
+                )
+                .into());
+            }
+            effective["reasoning"]["effort"] = json!(effort);
+        }
+        let requires_none = operation["fidelityAdmission"]["degradationDecisions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|rule| rule["degradationId"] == "pin-reasoning-effort-none-with-tools");
+        let forced_requires_none = operation["fidelityAdmission"]["degradationDecisions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|rule| rule["degradationId"] == FORCED_CHOICE_PIN);
+        // A Chat control the Group binds EXACT goes only to a member that
+        // honours it exactly itself; another member is passed over for it.
+        let exact = if target.custom.is_some() {
+            Vec::new()
+        } else {
+            crate::catalogue::exact_chat_controls(
+                &self.inner.catalogue,
+                &target.group["operation"]["effectiveBehaviorBindings"],
+            )
+        };
+        if !exact.is_empty() {
+            let honoured = crate::catalogue::exact_chat_controls(
+                &self.inner.catalogue,
+                &operation["effectiveBehaviorBindings"],
+            );
+            for control in &exact {
+                if let Some(path) = requested_chat_control(&effective, control.1)
+                    && !honoured.contains(control)
+                {
+                    return Err(unsupported(
+                        path,
+                        "the selected member honours this control only with a loss",
+                    )
+                    .into());
+                }
+            }
+        }
+        // A member's own decisions, not the Group's union, say what it serves,
+        // and none for a control the Group promises exactly.
+        let mut own = member_decisions(target, operation, defaulted);
+        own.retain(|decision| {
+            !exact
+                .iter()
+                .any(|(_, feature)| decision["when"]["semanticFeatureId"] == *feature)
+        });
+        let decisions = own.as_slice();
+        let mut served_group = target.group.clone();
+        served_group["operation"]["fidelityAdmission"]["degradationDecisions"] = json!(own);
+        let mut replay_loss = None;
+        // The projection omits foreign signed reasoning for the Group; a member
+        // that does not admit that omission itself refuses it as the loss.
+        let group_decisions =
+            target.group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+        let mut replay_admitted = true;
+        if let Some(decision) = group_decisions.iter().find(|rule| {
+            rule["action"] == "omit"
+                && rule["when"]["canonicalPath"] == "$.input"
+                && rule["when"]["semanticFeatureId"] == "operational.foreign-reasoning-replay"
+        }) {
+            replay_admitted = decisions.contains(decision);
+            let domain = target.group["operation"]["continuationDomainId"]
+                .as_str()
+                .ok_or_else(|| config("compiled Group lacks its continuation domain"))?;
+            let own = native_replay_state_types(domain);
+            let chat = operation["providerDialectId"] == "openai.chat-completions";
+            let include_requested = encrypted_reasoning_requested(&effective);
+            if let Some(input) = effective["input"].as_array_mut() {
+                let before = input.len();
+                input.retain(|item| {
+                    let Some(own) = own else { return true };
+                    if chat && chat_reasoning_replay(item, include_requested).is_some() {
+                        return true;
+                    }
+                    if xai_reasoning_origin(item) {
+                        return own.contains(&"xai.reasoning");
+                    }
+                    item["type"] != "reasoning"
+                        || !item["providerState"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|state| {
+                                state["type"]
+                                    .as_str()
+                                    .is_some_and(|kind| !own.contains(&kind))
+                            })
+                });
+                if input.len() != before {
+                    let code = decision["resultContract"]["reportCode"]
+                        .as_str()
+                        .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+                    let reason = "The item carries another provider's signed reasoning state, which this target cannot read or replay.";
+                    if preserved {
+                        return Err(unsupported(
+                            "$.nativePreservation",
+                            "member transformation cannot preserve the admitted native request",
+                        )
+                        .into());
+                    }
+                    replay_loss = Some(FidelityDegradation {
+                        code: code.into(),
+                        path: "$.input".into(),
+                        related_paths: None,
+                        feature: "foreign signed reasoning item".into(),
+                        action: FidelityDegradationAction::Omit,
+                        source: "reasoning.signed-state".into(),
+                        target: Some("provider_history_without_reasoning".into()),
+                        reason: reason.into(),
+                        provider_profile_id: None,
+                    });
+                }
+            }
+        }
+        let custom_approximated = self.inner.catalogue.facts()["toolFamilies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|family| family["id"] == "custom")
+            .and_then(|family| family.pointer("/crossDialect/semanticFeatureId"))
+            .is_some_and(|feature| {
+                decisions.iter().any(|rule| {
+                    rule["action"] == "approximate"
+                        && rule["when"]["canonicalPath"] == "$.tools"
+                        && rule["when"]["semanticFeatureId"] == *feature
+                })
+            });
+        let custom_history = if operation["providerDialectId"] == "anthropic.messages" {
+            ["input", "instructions"].into_iter().find_map(|field| {
+                effective[field]
+                    .as_array()?
+                    .iter()
+                    .position(|item| {
+                        matches!(
+                            item["type"].as_str(),
+                            Some("custom_tool_call" | "custom_tool_call_output")
+                        )
+                    })
+                    .map(|index| format!("$.{field}[{index}]"))
+            })
+        } else {
+            None
+        };
+        let custom_history_loss = if let Some(path) = custom_history {
+            let rule = decisions
+                .iter()
+                .find(|rule| {
+                    rule["degradationId"] == "custom-tool-as-string-function"
+                        && rule["action"] == "approximate"
+                })
+                .ok_or_else(|| unsupported(&path, "unadmitted custom tool history"))?;
+            let reason = "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.";
+            let code = rule["resultContract"]["reportCode"]
+                .as_str()
+                .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+            if effective["fidelity"] != "best_effort" {
+                let mut issue = tokedex_core::ir::unsupported(&path, "custom tool", Some(reason));
+                issue.code = Some(code.into());
+                return Err(request_history_refusal(issue));
+            }
+            Some(FidelityDegradation {
+                code: code.into(),
+                path,
+                related_paths: Some(vec!["$.tools".into()]),
+                feature: "custom tool".into(),
+                action: FidelityDegradationAction::Approximate,
+                source: "custom tool".into(),
+                target: Some("string_input_function_tool".into()),
+                reason: reason.into(),
+                provider_profile_id: None,
+            })
+        } else {
+            None
+        };
+        let mut loss = None;
+        // A none-only effort domain is not a claim about tools: only the selected
+        // member's reviewed rule may change this target-local request.
+        if requires_none
+            && effective["reasoning"]["effort"] != "none"
+            && (requests_tool_roundtrip(&effective, "function")
+                || !tokedex_core::ir::continuation_lookup_references(
+                    &CanonicalResponseRequest::from_value(effective.clone())?,
+                )
+                .is_empty()
+                || custom_approximated && requests_tool_roundtrip(&effective, "custom"))
+        {
+            let decision = decisions
+                .iter()
+                .find(|rule| {
+                    rule["degradationId"] == "pin-reasoning-effort-none-with-tools"
+                        && rule["action"] == "approximate"
+                        && rule["when"]["canonicalPath"] == "$.reasoning.effort"
+                })
+                .ok_or_else(|| {
+                    unsupported(
+                        "$.reasoning.effort",
+                        "this Group admits tools only with explicit reasoning effort none",
+                    )
+                })?;
+            let code = decision["resultContract"]["reportCode"]
+                .as_str()
+                .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+            let path = decision["when"]["canonicalPath"]
+                .as_str()
+                .ok_or_else(|| config("compiled degradation lacks its canonical path"))?;
+            if effective["fidelity"] != "best_effort" {
+                return Err(RouterError::FidelityError(
+                    tokedex_core::errors::FidelityError::new(
+                        vec![FidelityIssue {
+                            code: Some(code.into()),
+                            path: path.into(),
+                            related_paths: None,
+                            feature: "reasoning effort with tools".into(),
+                            fidelity: Fidelity::Unsupported,
+                            reason: Some("This model takes tools here only with reasoning effort none; best effort states it, and its Responses dialect serves reasoning with tools.".into()),
+                            provider_profile_id: None,
+                        }],
+                        tokedex_core::errors::FidelityPhase::Request,
+                    ),
+                )
+                .into());
+            }
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "member transformation cannot preserve the admitted native request",
+                )
+                .into());
+            }
+            loss = Some(FidelityDegradation {
+                code: code.into(),
+                path: path.into(),
+                related_paths: None,
+                feature: "reasoning effort with tools".into(),
+                action: FidelityDegradationAction::Approximate,
+                source: effective
+                    .pointer("/reasoning/effort")
+                    .map(|effort| {
+                        effort.as_str().map(str::to_owned).unwrap_or_else(|| tokedex_catalogue::canonical_json(effort))
+                    })
+                    .unwrap_or_else(|| "provider_default".into()),
+                target: Some("none".into()),
+                reason: "This model takes tools here only with reasoning effort none; its Responses dialect serves reasoning with tools.".into(),
+                provider_profile_id: None,
+            });
+            if !effective["reasoning"].is_object() {
+                effective["reasoning"] = json!({});
+            }
+            effective["reasoning"]["effort"] = json!("none");
+        }
+        // A member carrying this pin refuses a required or named tool choice
+        // while it reasons and honours one exactly with effort none; strict
+        // leaves it to the Group's other members.
+        if forced_requires_none
+            && forced_tool_choice(&effective)
+            && effective["reasoning"]["effort"] != "none"
+        {
+            let decision = decisions.iter().find(|rule| {
+                rule["degradationId"] == FORCED_CHOICE_PIN && rule["action"] == "approximate"
+            });
+            let reason = "This model takes a required or named tool choice here only with reasoning effort none.";
+            let code = decision
+                .and_then(|rule| rule["resultContract"]["reportCode"].as_str())
+                .unwrap_or("provider.parameter.unsupported");
+            if decision.is_none() || effective["fidelity"] != "best_effort" {
+                return Err(
+                    RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
+                        vec![FidelityIssue {
+                            code: Some(code.into()),
+                            path: "$.reasoning.effort".into(),
+                            related_paths: None,
+                            feature: "reasoning effort with forced tool choice".into(),
+                            fidelity: Fidelity::Unsupported,
+                            reason: Some(format!("{reason} Best effort states it.")),
+                            provider_profile_id: None,
+                        }],
+                        tokedex_core::errors::FidelityPhase::Request,
+                    ))
+                    .into(),
+                );
+            }
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "member transformation cannot preserve the admitted native request",
+                )
+                .into());
+            }
+            loss = Some(FidelityDegradation {
+                code: code.into(),
+                path: "$.reasoning.effort".into(),
+                related_paths: None,
+                feature: "reasoning effort with forced tool choice".into(),
+                action: FidelityDegradationAction::Approximate,
+                source: effective
+                    .pointer("/reasoning/effort")
+                    .filter(|effort| !effort.is_null())
+                    .map(|effort| {
+                        effort
+                            .as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| tokedex_catalogue::canonical_json(effort))
+                    })
+                    .unwrap_or_else(|| "provider_default".into()),
+                target: Some("none".into()),
+                reason: reason.into(),
+                provider_profile_id: None,
+            });
+            if !effective["reasoning"].is_object() {
+                effective["reasoning"] = json!({});
+            }
+            effective["reasoning"]["effort"] = json!("none");
+        }
+        // Server URLs use their native protocol. Provider-hosted groups also
+        // check the installed operation's domains and the client projection.
+        let reasoning_losses = if !crate::routing::custom_server(target) {
+            reasoning_admission::prepare(
+                &self.inner.catalogue,
+                &mut effective,
+                &served_group,
+                operation,
+                preserved,
+                requires_none || forced_requires_none,
+                target.custom.is_some(),
+            )?
+        } else {
+            vec![]
+        };
+        if let Some(effort) = group_default
+            && (effective["reasoning"]["effort"] != effort
+                || loss.is_some()
+                || reasoning_losses
+                    .iter()
+                    .any(|loss| loss.path == "$.reasoning.effort"))
+        {
+            return Err(unsupported(
+                "$.reasoning.effort",
+                "The selected member cannot preserve the exact Group default reasoning effort",
+            )
+            .into());
+        }
+        if let Some(effort) = target.ranked_effort.send {
+            if loss.is_some() {
+                return Err(unsupported("$.reasoning.effort", "the reasoning effort selected by the ModelGroup conflicts with its tool admission").into());
+            }
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "the ranked reasoning effort cannot preserve the native request",
+                )
+                .into());
+            }
+            if !effective["reasoning"].is_object() {
+                effective["reasoning"] = json!({});
+            }
+            effective["reasoning"]["effort"] = json!(effort);
+        }
+        if let Some(effort) = target.ranked_effort.send {
+            let selected_losses = reasoning_admission::prepare(
+                &self.inner.catalogue,
+                &mut effective,
+                &served_group,
+                operation,
+                preserved,
+                requires_none || forced_requires_none,
+                target.custom.is_some(),
+            )?;
+            if effective.pointer("/reasoning/effort") != Some(&json!(effort))
+                || selected_losses
+                    .iter()
+                    .any(|loss| loss.path == "$.reasoning.effort")
+            {
+                return Err(unsupported(
+                    "$.reasoning.effort",
+                    "the reasoning effort selected by the ModelGroup must be served exactly",
+                )
+                .into());
+            }
+        }
+        prepare_chat_history(&mut effective, &target.group)?;
+        self.admit(&effective, target, native_messages)?;
+        if (effective["fidelity"] != "best_effort" || !replay_admitted)
+            && let Some(loss) = &replay_loss
+        {
+            return Err(
+                RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
+                    vec![FidelityIssue {
+                        code: Some(loss.code.clone()),
+                        path: loss.path.clone(),
+                        related_paths: None,
+                        feature: loss.feature.clone(),
+                        fidelity: Fidelity::Unsupported,
+                        reason: Some(loss.reason.clone()),
+                        provider_profile_id: None,
+                    }],
+                    tokedex_core::errors::FidelityPhase::Request,
+                ))
+                .into(),
+            );
+        }
+        let mut fidelity = self.fidelity(&effective, target, native_messages)?;
+        for loss in &fidelity.degradations {
+            if !decisions.iter().any(|rule| {
+                let path = &rule["when"]["canonicalPath"];
+                rule["resultContract"]["reportCode"] == loss.code
+                    && rule["action"] == json!(loss.action)
+                    && (path == &loss.path
+                        || loss
+                            .related_paths
+                            .iter()
+                            .flatten()
+                            .any(|related| path == related))
+            }) {
+                return Err(unsupported(&loss.path, &loss.feature).into());
+            }
+        }
+        if let Some(custom) = custom_history_loss {
+            fidelity.degradations.push(custom);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if !reasoning_losses.is_empty() {
+            fidelity.degradations.extend(reasoning_losses);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if let Some(loss) = loss {
+            fidelity.degradations.push(loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if let Some(loss) = replay_loss {
+            fidelity.degradations.insert(0, loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if target.ranked_effort.send.is_some() || target.ranked_effort.note {
+            let (code, reason) = if let Some(effort) = target.ranked_effort.send {
+                (
+                    "router.reasoning_effort.selected",
+                    format!(
+                        "effort selected by router: the ModelGroup sent {effort}, the effort this model ranked at, in place of the request's effort or its absence"
+                    ),
+                )
+            } else {
+                ("router.reasoning_effort.not_set", "effort not set by router: the ModelGroup ranked this model at a score measured without the effort it runs at being set by the router".into())
+            };
+            fidelity
+                .issues
+                .get_or_insert_with(Vec::new)
+                .push(FidelityIssue {
+                    code: Some(code.into()),
+                    path: "$.reasoning.effort".into(),
+                    related_paths: None,
+                    feature: "reasoning effort".into(),
+                    fidelity: Fidelity::Native,
+                    reason: Some(reason),
+                    provider_profile_id: None,
+                });
+        }
+        Ok((effective, fidelity))
+    }
+
+    fn admit(
+        &self,
+        request: &Value,
+        target: &Target,
+        native_messages: bool,
+    ) -> Result<(), EngineError> {
+        if let Some(maximum) = target.deployment["limits"]["maxOutputTokens"].as_f64()
+            && request["maxOutputTokens"]
+                .as_f64()
+                .is_some_and(|requested| requested > maximum)
+        {
+            return Err(unsupported(
+                "$.maxOutputTokens",
+                "Requested output exceeds the deployment maximum",
+            )
+            .into());
+        }
+        let operation = target.deployment["operations"]
+            .as_array()
+            .and_then(|ops| ops.first())
+            .ok_or_else(|| config("missing operation"))?;
+        let bindings = operation["effectiveBehaviorBindings"].as_array();
+        let native_responses = target.group["clientDialectId"] == "openai.responses"
+            && operation["providerDialectId"] == "openai.responses";
+        if let Some(custom) = &target.custom {
+            let server = custom.provider.is_none();
+            if server {
+                server_reasoning(request, custom.native_protocol())?;
+                if *custom.native_protocol() != CustomProtocol::ChatCompletions
+                    && request["input"]
+                        .as_array()
+                        .is_some_and(|input| input.iter().any(|item| item["type"] == "reasoning"))
+                {
+                    return Err(unsupported(
+                        "$.input",
+                        "the custom server protocol has no reasoning replay authority",
+                    )
+                    .into());
+                }
+            }
+            if *custom.native_protocol() == crate::config::CustomProtocol::Responses {
+                let extension = &request["extensions"]["openai.responses"];
+                if request.get("previousResponseId").is_some()
+                    || request.get("conversation").is_some()
+                    || extension.get("previous_response_id").is_some()
+                    || extension.get("conversation").is_some()
+                    || extension["store"] == true
+                    || extension["background"] == true
+                {
+                    return Err(config(
+                        "custom Responses requires explicit history without provider stored state",
+                    ));
+                }
+            }
+            if server
+                && matches!(
+                    custom.native_protocol(),
+                    crate::config::CustomProtocol::Messages { .. }
+                )
+                && (request["providerOptions"]
+                    .as_object()
+                    .is_some_and(|options| !options.is_empty())
+                    && !native_disabled_output_effort(request, native_messages)
+                    || request["extensions"]["anthropic.messages"]
+                        .as_object()
+                        .is_some_and(|extensions| !extensions.is_empty()))
+            {
+                return Err(config(
+                    "custom Messages accepts no unqualified provider transport controls",
+                ));
+            }
+            if *custom.native_protocol() == crate::config::CustomProtocol::ChatCompletions
+                && request
+                    .pointer("/text/format/type")
+                    .is_some_and(|kind| kind != "text")
+            {
+                return Err(unsupported(
+                    "$.text.format",
+                    "custom model has no reviewed structured-output authority",
+                )
+                .into());
+            }
+            // A provider-hosted model takes the inputs it declares; a server model none.
+            if requested_input_capabilities(request, "openai.chat-completions")
+                .iter()
+                .any(|capability| {
+                    !custom
+                        .inputs
+                        .iter()
+                        .any(|input| input.capability() == *capability)
+                })
+            {
+                return Err(unsupported(
+                    "$.input",
+                    "custom model has no reviewed input modality authority",
+                )
+                .into());
+            }
+            return tool_admission::admit(
+                request,
+                &self.inner.catalogue.facts()["toolFamilies"],
+                native_responses,
+                |capability| capability == "tools.function-roundtrip",
+            )
+            .map_err(Into::into);
+        }
+        let supports = |capability: &str| {
+            target.group["capabilities"]
+                .as_array()
+                .is_some_and(|capabilities| capabilities.iter().any(|value| value == capability))
+                && bindings.into_iter().flatten().any(|binding| {
+                    self.inner.catalogue.registries()["behaviorContract"]["behaviorContracts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|definition| {
+                            definition["behaviorContractId"] == binding["behaviorContractId"]
+                                && definition["capabilityId"] == capability
+                                && target.group["operation"]["effectiveBehaviorBindings"]
+                                    .as_array()
+                                    .into_iter()
+                                    .flatten()
+                                    .any(|ceiling| {
+                                        ceiling["behaviorContractId"]
+                                            == binding["behaviorContractId"]
+                                    })
+                        })
+                })
+        };
+        let input_items: Vec<_> = ["input", "instructions"]
+            .into_iter()
+            .flat_map(|field| request[field].as_array().into_iter().flatten())
+            .collect();
+        for item in &input_items {
+            if item["type"] != "reasoning" {
+                continue;
+            }
+            if let Some(encrypted) = item["encryptedContent"]
+                .as_str()
+                .filter(|value| !value.is_empty())
+                && let Some(states) = item.get("providerState")
+            {
+                let states = states.as_array().filter(|states| states.len() == 1).ok_or_else(|| {
+                    gateway(GatewayErrorKind::UnsupportedRequest, "compiled public group: Group request has ambiguous provider continuation metadata")
+                })?;
+                if states[0]["type"] != "openai.reasoning"
+                    || states[0]["encryptedContent"] != encrypted
+                {
+                    return Err(gateway(
+                        GatewayErrorKind::UnsupportedRequest,
+                        "compiled public group: Group request has incoherent provider continuation metadata",
+                    ));
+                }
+            }
+        }
+        for (capability, kind, field) in [
+            ("reasoning.signed-state", "anthropic.thinking", "signature"),
+            ("reasoning.signed-state", "minimax.thinking", "signature"),
+            ("reasoning.signed-state", "bedrock.reasoning", "signature"),
+            (
+                "reasoning.redacted-state",
+                "anthropic.redacted_thinking",
+                "data",
+            ),
+            (
+                "reasoning.redacted-state",
+                "bedrock.redacted_reasoning",
+                "data",
+            ),
+            (
+                "continuation.signed-tool-state",
+                "google.thought_signature",
+                "signature",
+            ),
+            (
+                "continuation.provider-state",
+                "xai.reasoning",
+                "encryptedContent",
+            ),
+        ] {
+            if capability == "continuation.provider-state"
+                && operation["providerDialectId"] == "openai.chat-completions"
+            {
+                continue;
+            }
+            let requested = if capability == "continuation.signed-tool-state" {
+                let items = &input_items;
+                items.iter().any(|item| {
+                    item["type"] == "function_call"
+                        && item["providerState"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|state| state["type"] == kind && state[field].is_string())
+                }) || items.iter().any(|item| {
+                    item["type"] == "reasoning"
+                        && item["providerState"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|state| {
+                                // Anthropic, MiniMax and Bedrock sign the reasoning
+                                // block before a tool round trip.
+                                matches!(
+                                    state["type"].as_str(),
+                                    Some(
+                                        "anthropic.thinking"
+                                            | "minimax.thinking"
+                                            | "bedrock.reasoning"
+                                    )
+                                ) && state["signature"].is_string()
+                            })
+                }) && items.iter().any(|item| {
+                    matches!(
+                        item["type"].as_str(),
+                        Some("function_call" | "function_call_output")
+                    )
+                })
+            } else {
+                input_items.iter().any(|item| {
+                    item["type"] == "reasoning"
+                        && (capability == "continuation.provider-state"
+                            && item["encryptedContent"]
+                                .as_str()
+                                .is_some_and(|value| !value.is_empty())
+                            || item["providerState"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .any(|state| state["type"] == kind && state[field].is_string()))
+                })
+            };
+            if requested && !supports(capability) {
+                return Err(gateway(
+                    GatewayErrorKind::UnsupportedRequest,
+                    &format!(
+                        "compiled public group: Group {} does not admit requested behavior {capability}",
+                        target.group["groupId"].as_str().unwrap_or("")
+                    ),
+                ));
+            }
+        }
+        if operation["providerDialectId"] == "openai.chat-completions" {
+            for (field, index, item) in ["input", "instructions"].into_iter().flat_map(|field| {
+                request[field]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                    .map(move |(index, item)| (field, index, item))
+            }) {
+                if item["type"] == "reasoning"
+                    && item["encryptedContent"]
+                        .as_str()
+                        .is_some_and(|value| !value.is_empty())
+                    && chat_reasoning_replay(item, encrypted_reasoning_requested(request)).is_none()
+                {
+                    return Err(RouterError::FidelityError(
+                        tokedex_core::errors::FidelityError::new(
+                            vec![FidelityIssue {
+                                code: None,
+                                path: format!("$.{field}[{index}].encryptedContent"),
+                                related_paths: None,
+                                feature: "encrypted reasoning history".into(),
+                                fidelity: Fidelity::Unsupported,
+                                reason: Some(
+                                    "This route cannot replay encrypted reasoning history.".into(),
+                                ),
+                                provider_profile_id: None,
+                            }],
+                            tokedex_core::errors::FidelityPhase::Request,
+                        ),
+                    )
+                    .into());
+                }
+            }
+        }
+        tool_admission::admit(
+            request,
+            &self.inner.catalogue.facts()["toolFamilies"],
+            native_responses,
+            supports,
+        )?;
+        // A message list, a stored predecessor or a conversation asks for history,
+        // which only a Group whose sealed projection binds it may serve.
+        if (request["input"].is_array()
+            || !request["previousResponseId"].is_null()
+            || !request["conversation"].is_null())
+            && !supports("conversation.history")
+        {
+            return Err(gateway(
+                GatewayErrorKind::UnsupportedRequest,
+                &format!(
+                    "compiled public group: Group {} does not admit requested behavior conversation.history",
+                    target.group["groupId"].as_str().unwrap_or("")
+                ),
+            ));
+        }
+        let modalities = requested_input_capabilities(
+            request,
+            operation["providerDialectId"].as_str().unwrap_or(""),
+        );
+        for capability in modalities {
+            if !supports(capability) {
+                return Err(unsupported(
+                    "$.input",
+                    "selected deployment does not admit the input modality",
+                )
+                .into());
+            }
+        }
+        // A streamed request asks for the streaming lifecycle, which only a Group
+        // whose sealed projection binds it may serve; any other Group refuses it
+        // before dispatch, as the TypeScript and Python SDKs do.
+        if request["stream"] == true && !supports("streaming.lifecycle") {
+            return Err(gateway(
+                GatewayErrorKind::UnsupportedRequest,
+                &format!(
+                    "compiled public group: Group {} does not admit requested behavior streaming.lifecycle",
+                    target.group["groupId"].as_str().unwrap_or("")
+                ),
+            ));
+        }
+        let format = request.pointer("/text/format/type").and_then(Value::as_str);
+        if operation["providerDialectId"] == "openai.chat-completions"
+            && matches!(format, Some("json_schema" | "json_object"))
+            && !supports(if format == Some("json_schema") {
+                "output.json-schema"
+            } else {
+                "output.json-object"
+            })
+        {
+            return Err(unsupported(
+                "$.text.format",
+                "selected deployment has no structured output authority",
+            )
+            .into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn fidelity(
+        &self,
+        request: &Value,
+        target: &Target,
+        native_messages: bool,
+    ) -> Result<tokedex_core::ir::FidelityDecision, EngineError> {
+        let mut request = request.clone();
+        request["model"] = target
+            .deployment
+            .get("wireModelId")
+            .unwrap_or(&target.deployment["upstreamModelId"])
+            .clone();
+        if request.get("fidelity").is_none() {
+            request["fidelity"] = target
+                .group
+                .pointer("/operation/fidelityAdmission/defaultMode")
+                .cloned()
+                .unwrap_or(json!("strict"));
+        }
+        if target.deployment["operations"][0]["providerDialectId"]
+            == tokedex_codecs::bedrock_converse::BEDROCK_CONVERSE
+        {
+            let wire = crate::bedrock_converse::wire(&target.deployment).map_err(config)?;
+            let policy = CanonicalResponseRequest::from_value(request.clone())?
+                .fidelity
+                .unwrap_or_default();
+            let (report, _) = tokedex_codecs::bedrock_converse::analyze(&request, policy, wire);
+            return Ok(tokedex_core::ir::fidelity_decision(
+                &tokedex_codecs::bedrock_converse::profile(),
+                report,
+                Some(policy),
+            )?);
+        }
+        let mut profile_request = request.clone();
+        profile_request["model"] = target.deployment["upstreamModelId"].clone();
+        let profile = tokedex_codecs::canonical::provider_profile(
+            target.deployment["providerId"]
+                .as_str()
+                .unwrap_or("openai-compatible"),
+            target.deployment["operations"][0]["providerDialectId"]
+                .as_str()
+                .unwrap_or("openai.chat-completions"),
+            &profile_request,
+        )?;
+        // A beta this deployment's Messages envelope says its host answers with a
+        // 400 is unsupported here, so a Group routes the request to a member that
+        // takes it.
+        let refused = crate::native_request::refused_beta_issues(
+            &target.deployment,
+            &tokedex_codecs::file_reference::anthropic_betas(&request),
+        );
+        let request = CanonicalResponseRequest::from_value(request)?;
+        let cache = tokedex_codecs::canonical::compiled_responses_cache(
+            &self.inner.catalogue,
+            &target.deployment["operations"][0],
+        )?;
+        let mut report = tokedex_codecs::canonical::analyze_native_request_with_policy(
+            target.deployment["providerId"]
+                .as_str()
+                .unwrap_or("openai-compatible"),
+            target.deployment["operations"][0]["providerDialectId"]
+                .as_str()
+                .unwrap_or("openai.chat-completions"),
+            &request,
+            cache.as_ref(),
+            target.deployment.pointer("/native/messagesWire"),
+            Some(tokedex_codecs::canonical::AnalysisContract {
+                request_id: target.deployment["operations"][0]["requestContractId"]
+                    .as_str()
+                    .unwrap_or(""),
+                origin: if target.deployment["trustedImplementationId"] == "minimax.messages" {
+                    MessagesThinkingOrigin::MiniMax
+                } else {
+                    MessagesThinkingOrigin::Anthropic
+                },
+                reviewed_chat: reviewed_chat_implementation(&target.deployment),
+                preserves_messages: native_messages,
+            }),
+            target.deployment["upstreamModelId"].as_str(),
+        )?;
+        if !refused.is_empty() {
+            let refused = tokedex_core::ir::fidelity_report(refused, report.policy, Vec::new());
+            report = tokedex_core::ir::merge_fidelity_reports(&[report, refused]);
+        }
+        Ok(tokedex_core::ir::fidelity_decision(
+            &profile,
+            report,
+            request.fidelity,
+        )?)
+    }
+}
+fn request_history_refusal(issue: FidelityIssue) -> EngineError {
+    let refusal = tokedex_core::errors::FidelityError::new(
+        vec![issue],
+        tokedex_core::errors::FidelityPhase::Request,
+    );
+    RouterError::FidelityError(tokedex_core::errors::mark_candidate_local_refusal(refusal)).into()
+}
+
+fn prepare_chat_history(request: &mut Value, group: &Value) -> Result<(), EngineError> {
+    let operation = &group["operation"];
+    if group["clientDialectId"] != "openai.chat-completions"
+        || operation["providerDialectId"] == "openai.chat-completions"
+    {
+        return Ok(());
+    }
+    let omit = crate::response_projection::omits_reasoning_echo(group, request);
+    let Some(ingress) = request
+        .get_mut("extensions")
+        .and_then(Value::as_object_mut)
+        .and_then(|extensions| extensions.remove("tokedex.chat-public"))
+    else {
+        return Ok(());
+    };
+    let replay = operation["continuationDomainId"] == "xai.responses.conversation";
+    if ingress["unrepresentableAssistantFields"] == true
+        || ingress["unsignedReasoningEcho"] == true
+            && !omit
+            && !(replay && ingress["replayable"] == true)
+    {
+        let issue = tokedex_core::ir::unsupported(
+            "$.messages",
+            "assistant reasoning or signed replay state on a Chat cross-dialect Group",
+            Some(
+                "the public Chat wire has no verified carrier for target-specific reasoning replay",
+            ),
+        );
+        return Err(request_history_refusal(issue));
+    }
+    if let Some(input) = request["input"].as_array_mut() {
+        input.retain_mut(|item| {
+            let marked = item.pointer("/extensions/tokedex.chat-public/reasoningContentEcho")
+                == Some(&Value::Bool(true));
+            if marked && let Some(extensions) = item["extensions"].as_object_mut() {
+                extensions.remove("tokedex.chat-public");
+                if extensions.is_empty() {
+                    item.as_object_mut().expect("item").remove("extensions");
+                }
+            }
+            !marked || replay
+        });
+    }
+    Ok(())
+}
+
+fn requests_tool_roundtrip(request: &Value, family: &str) -> bool {
+    let tools = request["tools"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let mut declarations: Vec<_> = tools.iter().collect();
+    for item in request["input"].as_array().into_iter().flatten() {
+        if matches!(
+            item["type"].as_str(),
+            Some("additional_tools" | "tool_search_output")
+        ) {
+            declarations.extend(item["tools"].as_array().into_iter().flatten());
+        }
+    }
+    let declared = declarations.iter().any(|tool| {
+        tool["type"] == family
+            || tool["type"] == "namespace"
+                && tool
+                    .pointer("/config/tools")
+                    .and_then(Value::as_array)
+                    .is_some_and(|tools| tools.iter().any(|tool| tool["type"] == family))
+    });
+    let choice = &request["toolChoice"];
+    let chosen = choice["type"] == family
+        || choice["type"] == "allowed_tools"
+            && choice["tools"]
+                .as_array()
+                .is_some_and(|tools| tools.iter().any(|tool| tool["type"] == family))
+        || family == "function" && choice == "required" && tools.is_empty();
+    let history = ["input", "instructions"].into_iter().any(|field| {
+        (family == "custom" || field == "input")
+            && request[field].as_array().into_iter().flatten().any(|item| {
+                matches!(
+                    (family, item["type"].as_str()),
+                    ("function", Some("function_call" | "function_call_output"))
+                        | (
+                            "custom",
+                            Some("custom_tool_call" | "custom_tool_call_output")
+                        )
+                )
+            })
+    });
+    declared
+        || chosen
+        || history
+        || family == "function"
+            && (request["parallelToolCalls"] == true || !request["maxToolCalls"].is_null())
+}
+
+pub(super) fn requested_input_capabilities(
+    request: &Value,
+    dialect: &str,
+) -> BTreeSet<&'static str> {
+    tokedex_codecs::input_admission::requested_modalities(request, dialect)
+        .into_iter()
+        .map(|modality| match modality {
+            tokedex_core::types::InputModality::Image => "input.image",
+            tokedex_core::types::InputModality::File => "input.file",
+            tokedex_core::types::InputModality::Audio => "input.audio",
+            tokedex_core::types::InputModality::Video => "input.video",
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsigned_chat_echo_requires_projection_permission_or_a_replay_domain() {
+        let mut group = json!({
+            "clientDialectId":"openai.chat-completions",
+            "operation":{"providerDialectId":"anthropic.messages","continuationDomainId":"anthropic.messages.conversation"},
+            "projectionContract":{"responseOutputOmissions":[{"kind":"anthropic-thinking-signature","providerDialectId":"anthropic.messages"}]}
+        });
+        let history = json!({
+            "extensions":{"tokedex.chat-public":{"unsignedReasoningEcho":true,"replayable":true}},
+            "input":[{"type":"reasoning","extensions":{"tokedex.chat-public":{"reasoningContentEcho":true}}},
+                     {"type":"message","role":"assistant","content":"Yes."}]
+        });
+        // An output permission by itself cannot authorize dropping the caller's input.
+        assert!(prepare_chat_history(&mut history.clone(), &group).is_err());
+        group["projectionContract"]["requestInputOmissions"] =
+            json!(["chat.unsigned-reasoning-echo"]);
+        let mut omitted = history.clone();
+        prepare_chat_history(&mut omitted, &group).unwrap();
+        assert_eq!(omitted["input"], json!([history["input"][1]]));
+        group["operation"]["continuationDomainId"] = json!("xai.responses.conversation");
+        group["operation"]["providerDialectId"] = json!("openai.responses");
+        let mut replayed = history.clone();
+        prepare_chat_history(&mut replayed, &group).unwrap();
+        assert_eq!(replayed["input"][0], json!({"type":"reasoning"}));
+        let mut unverified = history;
+        unverified["extensions"]["tokedex.chat-public"]["replayable"] = json!(false);
+        assert!(prepare_chat_history(&mut unverified, &group).is_err());
+    }
+}

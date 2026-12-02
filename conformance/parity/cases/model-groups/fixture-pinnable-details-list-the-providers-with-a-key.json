@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "model-groups/fixture-pinnable-details-list-the-providers-with-a-key",
+  "source": "operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes > fixture/pinnable details list the providers with a key",
+  "authority": "differential-model-groups",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "models.retrieve",
+      "body": {
+        "model": "fixture/pinnable"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": true,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "supplied": [
+    "fixture/pinnable",
+    "deepinfra",
+    "baseten",
+    "coreweave",
+    "novita"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

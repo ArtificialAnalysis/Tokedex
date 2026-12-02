@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/google/google-generate-content-gemini-3-8-flash-default/responses/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/google-generate-content--gemini-3.8-flash--default openai.responses turn 2",
+  "authority": "agentic-google-gemini-3-8-flash-responses",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "function_call",
+            "id": "call_2d9f107f8098489a99b1ecd43e658307",
+            "status": "completed",
+            "call_id": "call_4100144292867684141",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}",
+            "extra_content": {
+              "google": {
+                "thought_signature": "EoUDCoIDAVjVB3vXEjNreiGIWneMr9u2uA6JvrzSGgyf4x5YK9CaYouf0RBF26QLYtkP/lY0X6sSjOgiewcOAZhb1xDNn2NlPmqFN6iAzcqIoMnPw4gZKFTbqrHXKxN7U22rkWF23stjOFkKrawdYtmJIXqj0UidVk5wRveNYG/KjpcHXpe1FtaUQHzTS0hVtQJV60h7qFz8P1srH+uXyaay/znZX0vPPH0VatRjsEVlxLnAOU2KRpyTPnJNmaqSvHIY6tctsdwROeR+AbOhWCI7YKvGVTkTaGZZ6fCtNcNDaHbYMG6VvU3cybpZGuW0slE8KCzlfEcIHNZ8OP3CV4KHzVwT2MCUoNZhxVGMboJbgL+510rk/A4epzlTrtsQnlQkTv8HzzPw5i362kHk3wmzfWMUJGVfjqm7VdaF1inFn+VqhmAyTtdJX0OIS/rDQj/KzJxOUiBWEwbayiNgWWnyBpp5aHHhdNk+jS7d4+z/++pAUMJBlMXmc4XQAv3qJnTY9/Ig6c0="
+              }
+            }
+          },
+          {
+            "type": "function_call",
+            "id": "call_fe16359d35c34858aaa060d2cb8101cc",
+            "status": "completed",
+            "call_id": "call_4100144292867684312",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_4100144292867684141",
+            "output": "A1EBC 47"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_4100144292867684312",
+            "output": "B371B 61"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=UTF-8"
+      },
+      "json": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "A1EBC 47-B371B 61",
+                  "thoughtSignature": "EsUCCsICAVjVB3u5dXmV/1YazHRLaJqfColQ0Epq0ByN3lxRQQF7LyFO3fCIBBgoRoZqjEHcEtiOp+2gXFPAeaK3jELsU0yBaIyD81RI7BhaE3x1u3A5MXRLx2HDK2DmGpjqNDguh7JEMX7ladXC20Ed90FQm4j3ZIui2NV10ExSxWqvqr8zt4xy7UuHCrgrI+xYBn2te5qyGgSJmUWFl9wgU9nxhVB/vCo9J1p/0uvnYafaUcnxhGYt4i6elcIldV1aSFoZt9fBo0VTgXIusGKv6WePIGqEA9gYexfmHtWlewIN7RKcbuAqoMjA9cqvMDi7Sa6Vm09vipPUNT9aX6EYjEc+cbyH3Si2gapX8/Nn4TSxxBAisbVu+HGR3l06dzQ8CbyQ8Y4P6Dak87iUxwmi1mtAWicHxB53aMh/xAo5EG0alpfqQg=="
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 225,
+          "candidatesTokenCount": 16,
+          "totalTokenCount": 311,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 225
+            }
+          ],
+          "thoughtsTokenCount": 70,
+          "serviceTier": "standard"
+        },
+        "modelVersion": "gemini-3.8-flash",
+        "responseId": "GLkLa6f6Gpjt4t4P2fjsqQ4"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

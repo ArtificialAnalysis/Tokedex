@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "policy/duplicate-named-target-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "anthropic-beta": "server-side-fallback-2026-07-01"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "fallbacks": [
+            {
+              "model": "claude-opus-5"
+            },
+            {
+              "model": "claude-opus-5"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.fallbacks[1].model: duplicate model identifier"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.fallbacks[1].model: duplicate model identifier"
+    }
+  },
+  "caseDigest": "5e84b3b9d2f39479d4da693d2565ac897f027226c595a16c6a11b225ffe5e7d8"
+}

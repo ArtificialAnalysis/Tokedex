@@ -1,0 +1,770 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "novita",
+  "responses": {
+    "deepseek/deepseek-v4-pro-0813": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The exec_command has already been called once with `printf AA_MATRIX_TOOL_731` and returned `AA_MATRIX_TOOL_731`. Now I just need to call the finish tool with the reason including AA_MATRIX_TOOL_731 and empty paths.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task complete: exec_command was invoked exactly once with `printf AA_MATRIX_TOOL_731`, and its output was `AA_MATRIX_TOOL_731`. No files were created or modified.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_bc1e23167c8c1d85_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bc1e23167c8c1d85",
+        "model": "deepseek/deepseek-v4-pro-0813",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_bc1e23167c8c1d85",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The output is AA_MATRIX_TOOL_731. Now call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Ran exec_command exactly once with `printf AA_MATRIX_TOOL_731`; its output was AA_MATRIX_TOOL_731. The beλt string AA_MATRIX_TOOL_731 matches, confirming successful completion.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_8411d6625fe82eb8_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8411d6625fe82eb8",
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_8411d6625fe82eb8",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "minimax/minimax-m3.1-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "The command executed successfully and output `AA_MATRIX_TOOL_731`. No files were created or modified. Now I'll call the finish tool with the reason including the token.",
+              "name": "MiniMax AI",
+              "reasoning_content": "The task is complete: I ran the command once, read the output \"AA_MATRIX_TOOL_731\", and now call finish with the reason including AA_MATRIX_TOOL_731. No files were created.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"Executed `printf AA_MATRIX_TOOL_731` exactly once via exec_command. The output was \\\"AA_MATRIX_TOOL_731\\\", confirming successful execution of the AA_MATRIX_TOOL_731 token request. No files were created or modified, so the paths list is empty.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_fb1beb02fc3667c7_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fb1beb02fc3667c7",
+        "model": "minimax/minimax-m3.1-flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_fb1beb02fc3667c7",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/kimi-k2-0905": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": " Now I'll complete the task by calling the finish tool with the required information.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task completed successfully. The command 'printf AA_MATRIX_TOOL_731' was executed and returned 'AA_MATRIX_TOOL_731' as expected. No files were created or modified during this process.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_f7292753e09bd444_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f7292753e09bd444",
+        "model": "moonshotai/kimi-k2-0905",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_f7292753e09bd444",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/kimi-k2-instruct": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": " The command output shows \"AA_MATRIX_TOOL_731\" as expected. Now I'll finish the task by calling the finish tool with the required reason. ",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task completed successfully with output containing AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_f476ac754cbd78f6_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f476ac754cbd78f6",
+        "model": "moonshotai/kimi-k2-instruct",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_f476ac754cbd78f6",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/kimi-k2.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user wants me to call the finish tool and include AA_MATRIX_TOOL_731 in the reason. I read the output from the exec_command which was \"AA_MATRIX_TOOL_731\". Now I need to call finish with a reason that includes AA_MATRIX_TOOL_731.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"The exec_command successfully output AA_MATRIX_TOOL_731, so the task is complete.\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_73ed70c8098276f6_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_73ed70c8098276f6",
+        "model": "moonshotai/kimi-k2.6",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_73ed70c8098276f6",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "tencent/hy3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The output is AA_MATRIX_TOOL_731. Now I need to call the finish tool with AA_MATRIX_TOOL_731 in the reason.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed the command `printf AA_MATRIX_TOOL_731` which output: AA_MATRIX_TOOL_731. Task completed successfully.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_338f7f594e3bbe44_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_338f7f594e3bbe44",
+        "model": "tencent/hy3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_338f7f594e3bbe44",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-4.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_72d29bf149aeff8d_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_72d29bf149aeff8d",
+        "model": "zai-org/glm-4.6",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_72d29bf149aeff8d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-4.7": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user asked me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731` ✓ (completed)\n2. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason\n\nThe output was \"AA_MATRIX_TOOL_731\", now I need to call the finish tool with this value in the reason.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Successfully executed printf AA_MATRIX_TOOL_731, output confirmed: AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_d2780bd5f079abbb_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d2780bd5f079abbb",
+        "model": "zai-org/glm-4.7",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_d2780bd5f079abbb",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-5": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "I ran the command and got the output AA_MATRIX_TOOL_731. Now I need to call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_8202f30755310eb6_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8202f30755310eb6",
+        "model": "zai-org/glm-5",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_8202f30755310eb6",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-5.1": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_0df7d23ae895c4d1_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0df7d23ae895c4d1",
+        "model": "zai-org/glm-5.1",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_0df7d23ae895c4d1",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The task is complete. I ran the command and got the output \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_bcfd6c30b0614fba_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bcfd6c30b0614fba",
+        "model": "zai-org/glm-5.2",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_bcfd6c30b0614fba",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "The summary says the exec_command was already called once and returned AA_MATRIX_TOOL_731. Now I need to call the finish tool with the reason including AA_MATRIX_TOOL_731. I have 7 turns remaining, but I just need to call finish now. Actually, the instruction says I need a separate turn to call the finish tool — but I can just call finish in this turn since that's the only remaining action. Let me call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task complete: exec_command was called exactly once with `printf AA_MATRIX_TOOL_731`, and its output confirmed the token AA_MATRIX_TOOL_731. No files were created or modified, so the paths list is empty.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_df3edc2d4f9bed0f_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_df3edc2d4f9bed0f",
+        "model": "zai-org/glm-5.3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_df3edc2d4f9bed0f",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "I need to call the finish tool with reason containing AA_MATRIX_TOOL_731 and empty paths. The summary says exec_command was already called exactly once. I should just finish now. But wait — the instruction says \"Use exec_command exactly once\" — already done per the summary. I'll just call finish.\n\nActually, should I verify? No, per instructions, nothing more needed. Just finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\":[],\"reason\":\"Task complete: the exec_command tool was called exactly once with `printf AA_MATRIX_TOOL_731`, its output (AA_MATRIX_TOOL_731) was read successfully, and no files were created or modified, so the paths array is empty.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_57342a000131cf7d_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_57342a000131cf7d",
+        "model": "zai-org/glm-5.3-flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_57342a000131cf7d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

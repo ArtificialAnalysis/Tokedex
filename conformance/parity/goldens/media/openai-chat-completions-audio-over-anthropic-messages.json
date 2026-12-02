@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/openai-chat-completions-audio-over-anthropic-messages",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_audio",
+                  "input_audio": {
+                    "data": "AA==",
+                    "format": "wav"
+                  }
+                }
+              ]
+            }
+          ],
+          "max_completion_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "fixture-messages does not accept audio input",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "fixture-messages does not accept audio input",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "971b310b87cb8c6db3bd40b1da637f92da56a0622fef501c6aea7ce726f1c4cc"
+}

@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cache-affinity-fireworks/create-best-effort-retention-24h-key-set",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "nvidia/nemotron-3.5-lightning",
+          "input": "Hello",
+          "prompt_cache_key": "会話 fixture",
+          "prompt_cache_retention": "24h"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.prompt_cache_hint_omitted\",\"path\":\"$.promptCache\",\"feature\":\"prompt cache transport hint\",\"action\":\"omit\",\"source\":\"prompt_cache.transport_hint\",\"target\":\"provider_default\",\"reason\":\"This host takes no prompt-cache hint in the Chat Completions body, so the hint is dropped and the host caches by its own default.\",\"providerProfileId\":\"fireworks:openai-chat\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"fireworks:openai-chat\"}",
+          "x-tokedex-model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "nvidia/nemotron-3.5-lightning",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "fireworks:openai-chat",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.openai.prompt_cache_hint_omitted",
+                "path": "$.promptCache",
+                "feature": "prompt cache transport hint",
+                "action": "omit",
+                "source": "prompt_cache.transport_hint",
+                "target": "provider_default",
+                "reason": "This host takes no prompt-cache hint in the Chat Completions body, so the hint is dropped and the host caches by its own default.",
+                "providerProfileId": "fireworks:openai-chat"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json",
+        "x-session-affinity": "3c8b83906d9137351b21d742716606492c9327929e047d5b6e3318b083bbb94e"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-session-affinity"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "nvidia/nemotron-3.5-lightning",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.openai.prompt_cache_hint_omitted",
+            "feature": "prompt cache transport hint",
+            "path": "$.promptCache",
+            "providerProfileId": "fireworks:openai-chat",
+            "reason": "This host takes no prompt-cache hint in the Chat Completions body, so the hint is dropped and the host caches by its own default.",
+            "source": "prompt_cache.transport_hint",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "fireworks:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "467cd6016ad8244c64d3150d100278420b1bdcbf71e6b11845a1037eb20c124e"
+}

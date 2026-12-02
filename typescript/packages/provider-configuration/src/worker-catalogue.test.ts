@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'vitest';
+import { composeCatalogueFile, encodeCompiledSection, readCatalogueRuntime, splitCatalogueFile, validateCatalogueFile } from './catalogue-file.js';
+import { sealArtifact } from './artifact-digests.js';
+import { testCatalogue } from './catalogue-file.fixtures.js';
+
+const boundary = new URL('../dist/catalogue-file.js', import.meta.url).href;
+const digests = new URL('../dist/artifact-digests.js', import.meta.url).href;
+
+test('workerd alone omits semantic rebuild while preserving sealed catalogue admission', () => {
+  const contents = structuredClone(testCatalogue());
+  const file = composeCatalogueFile(contents) as any;
+  const compiled = structuredClone(contents.compiled);
+  compiled.deploymentGroups[0]!.canonicalModelId = 'fixture-forged-model';
+  const { revision: _revision, contentDigest: _digest, ...body } = compiled;
+  const forged = sealArtifact('compiled-provider-configuration.v1', body);
+  const semantic = { ...file, compiled: encodeCompiledSection(forged, contents.registries) };
+  const runtime = splitCatalogueFile(semantic).runtime;
+  assert.throws(() => readCatalogueRuntime(runtime), /inconsistent canonical model identity/);
+  assert.throws(() => validateCatalogueFile(semantic), /inconsistent canonical model identity/);
+  const result = spawnSync(process.execPath, ['--conditions=workerd', '--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { readFileSync } from 'node:fs';
+    import { readCatalogueRuntime, validateCatalogueFile, splitCatalogueFile, hydrateCompiledSection, encodeCompiledSection } from ${JSON.stringify(boundary)};
+    import { sealArtifact } from ${JSON.stringify(digests)};
+    const { good, semantic } = JSON.parse(readFileSync(0, 'utf8'));
+    const seal = (domain, document) => { const { revision, contentDigest, ...body } = document; return sealArtifact(domain, body); };
+    const original = splitCatalogueFile(good).runtime;
+    const admitted = readCatalogueRuntime(original);
+    assert.deepEqual(readCatalogueRuntime(splitCatalogueFile(semantic).runtime).compiled.deploymentGroups[0].canonicalModelId, 'fixture-forged-model');
+    assert.throws(() => validateCatalogueFile(semantic), /inconsistent canonical model identity/);
+    assert.throws(() => readCatalogueRuntime({ ...original, schemaVersion: 'unsupported' }));
+    let changed = structuredClone(original);
+    changed.compiled.contentDigest = 'sha256:' + '0'.repeat(64);
+    assert.throws(() => readCatalogueRuntime(changed), /content digest/);
+    changed = structuredClone(original);
+    changed.registries.routingStrategy.strategies[0].maximumNativeAttempts++;
+    assert.throws(() => readCatalogueRuntime(changed), /content digest/);
+    changed.registries.routingStrategy = seal('routing-strategy-registry-snapshot.v1', changed.registries.routingStrategy);
+    assert.throws(() => readCatalogueRuntime(changed), /content digest|sibling section/);
+    changed = structuredClone(original);
+    changed.modelMetadata.revisionInputs.projectionDigest = 'sha256:' + '0'.repeat(64);
+    changed.modelMetadata = seal('model-metadata.v3', changed.modelMetadata);
+    assert.throws(() => readCatalogueRuntime(changed), /sibling section/);
+    changed = structuredClone(original);
+    changed.compiled.closure.behaviorContractIds.push('fixture-missing-contract');
+    assert.throws(() => readCatalogueRuntime(changed), /registries lack/);
+    const secret = structuredClone(admitted.compiled);
+    secret.deployments[0].upstreamModelId = 'sk-' + 'synthetic-placeholder'.repeat(2);
+    changed = structuredClone(original);
+    changed.compiled = encodeCompiledSection(seal('compiled-provider-configuration.v1', secret), admitted.registries);
+    assert.throws(() => readCatalogueRuntime(changed), /Secret-like value/);
+  `], { input: JSON.stringify({ good: file, semantic }), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});

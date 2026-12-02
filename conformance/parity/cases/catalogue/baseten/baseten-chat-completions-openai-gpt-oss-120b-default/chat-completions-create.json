@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/baseten/baseten-chat-completions-openai-gpt-oss-120b-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > baseten-chat-completions--openai/gpt-oss-120b--default chat.completions.create",
+  "authority": "catalogue-baseten",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-2eb7e59daebcaf9120b15f56269489f5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "openai/gpt-oss-120b"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,154 @@
+import { PUBLIC_URL_ENV } from '../typescript/packages/gateway/src/access/identity/http-guards.js';
+import type { ConfigStore } from '../typescript/packages/gateway/src/config/store.js';
+import { accessStoresOf, coordinatorBackendOf, createBackendsFromEnv } from '../typescript/packages/gateway/src/runtime/backends.js';
+import { adoptSuppliedMasterKey, formatMasterKeyAdoptedNotice } from '../typescript/packages/gateway/src/control-plane/master-key-adopt.js';
+import { createControlCoordinatorFromEnv } from '../typescript/packages/gateway/src/control-plane/mutation-coordinator.js';
+import type { StoreState } from '../typescript/packages/gateway/src/config/store-state.js';
+import { GatewayError, isGatewayError } from '../typescript/packages/engine/src/errors.js';
+import { ADMIN_VERBS } from '../typescript/packages/gateway/src/admin-cli/commands.js';
+import { runAdministration } from '../typescript/packages/gateway/src/admin-cli/run.js';
+import { describeError, errorCauses } from '../typescript/packages/gateway/src/access/contract/http.js';
+import { computeMasterKeyVerifier, verifyMasterKey } from '../typescript/packages/gateway/src/auth/master-key.js';
+import { startStandaloneServer } from '../typescript/packages/gateway/src/runtime/standalone.js';
+import { readCatalogueAtBoot, startCatalogueRecoveryServer } from '../typescript/packages/gateway/src/runtime/catalogue-recovery.js';
+import { createInstalledCompiledGatewayAuthority } from '../typescript/packages/gateway/src/compiled/installed-authority.js';
+import { initializeAdminState, assertAdminStateInitialized } from '../typescript/packages/gateway/src/compiled/admin-lifecycle.js';
+import { announceQuickstart } from '../typescript/packages/gateway/src/cli-quickstart.js';
+import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, resolveGatewayStateDirectory } from '../typescript/packages/gateway/src/control-plane/master-key-initialization.js';
+import { join } from 'node:path';
+
+const MASTER_KEY_ENV = 'TOKEDEX_MASTER_KEY';
+const BIND_HOST = '0.0.0.0';
+const CONTAINER_ENV = process.env;
+
+function initialState(masterKey: string): StoreState {
+  return initializeAdminState({
+    config: { server: {
+      port: 4000,
+      masterKeyVerifier: computeMasterKeyVerifier(masterKey, CONTAINER_ENV),
+      observability: { enabled: true },
+    } },
+  }, createInstalledCompiledGatewayAuthority());
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  if (args.length > 0) {
+    // An administration verb runs in this process, through the same
+    // dispatcher as `tokedex-gateway <verb>`; anything else is refused
+    // before anything opens, and is never echoed.
+    const first = args[0]!;
+    if (!ADMIN_VERBS.has(first) && first !== '--help' && first !== '-h') {
+      throw new GatewayError('BadRequest', `the container takes an administration verb (${[...ADMIN_VERBS].join(', ')}) or no arguments to serve; see \`docker run <image> --help\``);
+    }
+    process.exitCode = await runAdministration(args, {
+      env: CONTAINER_ENV, stdin: process.stdin, stdout: process.stdout, stderr: process.stderr,
+    }, async () => {
+      prepareGatewayStateKeys(CONTAINER_ENV);
+      return import('../typescript/packages/gateway/src/admin-cli/operations.js');
+    });
+    return;
+  }
+  const stateDirectory = resolveGatewayStateDirectory(CONTAINER_ENV);
+  prepareGatewayStateKeys(CONTAINER_ENV, stateDirectory);
+  const backends = await createBackendsFromEnv(CONTAINER_ENV, {
+    ...(!CONTAINER_ENV.TOKEDEX_DATABASE_URL ? { storePath: join(stateDirectory, 'config.json') } : {}),
+    warn: (message) => console.warn(`gateway: ${message}`),
+  });
+  const store = backends.configStore;
+  const existing = await readCatalogueAtBoot(store, async (port, error) => {
+    console.error(error.message);
+    await startCatalogueRecoveryServer(port, () => backends.close(), BIND_HOST);
+    console.warn('gateway: catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.');
+  }, () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)));
+  if (existing === null) return;
+  const prepared = prepareGatewayMasterKey({
+    env: CONTAINER_ENV,
+    stateDirectory,
+    ...(existing === undefined ? {} : { existingStore: {
+      location: CONTAINER_ENV.TOKEDEX_DATABASE_URL ? 'the configured PostgreSQL database' : store.location,
+      masterKeyVerifier: existing.config.server.masterKeyVerifier,
+    } }),
+  });
+  const masterKey = prepared.masterKey;
+  CONTAINER_ENV[MASTER_KEY_ENV] = masterKey;
+  const initialized = await ensureStore(store, masterKey);
+  // A changed TOKEDEX_MASTER_KEY is how an operator replaces the master key:
+  // set any text of at least 32 characters (no spaces or commas), restart, and
+  // it is the key.
+  if (
+    !initialized && prepared.supplied &&
+    (await adoptSuppliedMasterKey({
+      store,
+      env: CONTAINER_ENV,
+      openCoordinator: () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)),
+    }))
+  ) {
+    console.log(`gateway: ${formatMasterKeyAdoptedNotice()}`);
+  }
+  if (prepared.supplied) persistGatewayMasterKey(prepared);
+  const compiled = createInstalledCompiledGatewayAuthority();
+  console.log(`${initialized ? 'Initialized' : 'Using'} compiled container gateway store at ${store.location} (authority tenant ${compiled.authority.tenantId})`);
+  const server = await startStandaloneServer({
+    store,
+    baseEnv: CONTAINER_ENV,
+    host: BIND_HOST,
+    backends,
+    compiled,
+    userManagement: await accessStoresOf(backends),
+    onShutdown: () => backends.close(),
+  });
+  console.log(`  ${server.spendAlerts}`);
+  console.log(`State backends (${backends.mode}):`);
+  for (const line of backends.describe()) console.log(`  ${line}`);
+  announceQuickstart(CONTAINER_ENV[PUBLIC_URL_ENV], masterKey, {
+    keyLocation: prepared.location,
+    showKey: !CONTAINER_ENV.CI && !CONTAINER_ENV.PRODUCTION,
+    copyKey: false,
+  });
+}
+
+async function ensureStore(store: ConfigStore, masterKey: string): Promise<boolean> {
+  const existing = await (store.readAtStartup?.() ?? store.read());
+  if (existing !== undefined) {
+    // A key that differs from the store's is adopted after this returns.
+    assertAdminStateInitialized(existing);
+    return false;
+  }
+  // createIfAbsent is atomic, including when replicas share a database.
+  if (await store.createIfAbsent(initialState(masterKey))) return true;
+  const concurrent = await store.read();
+  if (concurrent === undefined) throw new Error(`gateway store "${store.location}" disappeared during container bootstrap`);
+  assertAdminStateInitialized(concurrent);
+  assertMasterKey(concurrent, masterKey, store.location);
+  return false;
+}
+
+function assertMasterKey(state: StoreState, masterKey: string, path: string): void {
+  // Only for a store another replica created at the same moment: two replicas
+  // starting a new install with different keys is a conflict to settle, not a
+  // change to adopt. Constant-time, and against the stored verifier.
+  if (!verifyMasterKey(masterKey, state.config.server.masterKeyVerifier, CONTAINER_ENV)) {
+    throw new Error(
+      `${MASTER_KEY_ENV} does not match the gateway store another replica created at "${path}" just now; ` +
+        'start every replica with the same value.'
+    );
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error('gateway: startup failed');
+  if (isGatewayError(error)) {
+    console.error(
+      `GatewayError ${error.kind} (HTTP ${error.status}, code ${error.code}): ${describeError(error)}`
+    );
+  } else if (error instanceof Error) {
+    // A stack names where the wrapper was thrown, never what it wraps.
+    console.error(error.stack ?? `${error.name}: ${error.message}`);
+    for (const cause of errorCauses(error)) console.error(`caused by: ${cause}`);
+    if (error instanceof AggregateError) for (const inner of error.errors as unknown[]) console.error(`  ${describeError(inner)}`);
+  } else {
+    console.error(String(error));
+  }
+  process.exit(1);
+});

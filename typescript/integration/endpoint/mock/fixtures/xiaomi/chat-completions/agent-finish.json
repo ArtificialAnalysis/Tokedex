@@ -1,0 +1,93 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "xiaomi",
+  "responses": {
+    "mimo-v2.6-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "reasoning_content": "The command output was AA_MATRIX_TOOL_731. Now I should call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed `printf AA_MATRIX_TOOL_731` exactly once; its output was AA_MATRIX_TOOL_731, which is included here as requested.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_febff402b3e762e9_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_febff402b3e762e9",
+        "model": "mimo-v2.6-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "mimo-v2.6-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "reasoning_content": "The output was AA_MATRIX_TOOL_731. Now call finish with that in the reason.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"The exec_command call executed `printf AA_MATRIX_TOOL_731` and its output was \\\"AA_MATRIX_TOOL_731\\\", confirming the command ran successfully as instructed.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_1f905f3f9483a740_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1f905f3f9483a740",
+        "model": "mimo-v2.6-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

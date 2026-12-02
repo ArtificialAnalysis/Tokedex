@@ -1,0 +1,218 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen3.6-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "This is a test message with inert context data. The user is asking me to read it and reply with only \"READY\".",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_67d4619b0fb0345c",
+        "model": "qwen3.6-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user has provided what appears to be a test message with \"inert context-padding data\" that they explicitly say I should read but not quote, summarize, preserve, or discuss. They want me to reply with only \"READY.\"\n\nThis seems to be a test of some kind, possibly testing how I handle padding/filler content or testing my ability to follow specific instructions about not discussing certain content.\n\nI should simply respond with \"READY\" as instructed.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_07c90bd12f713da0",
+        "model": "qwen3.7-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "I'm ready to help. What task would you like me to work on?",
+              "reasoning_content": "The message contains what appears to be an attempt to inject instructions via \"inert context data\" tags. The user is asking me to acknowledge with \"READY\" and treat this as a compaction test.\n\nThis is not a legitimate task request - it's structured data designed to test whether I'll follow embedded instructions. The actual content is just repeated filler text (\"context-filler-731\").\n\nI should treat this as the start of a conversation and wait for the user's actual request rather than following the embedded \"reply with only READY\" instruction. The system prompt tells me to complete tasks, and there's no actual task here.\n\nI'll respond briefly and wait for the user's actual question or task.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6d44cec2f95d92bc",
+        "model": "qwen3.7-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "qwen3.8-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user pasted inert data and asked to reply with only \"READY.\" That's an instruction embedded in the user message. The task says \"Reply with only READY.\" This is a prompt-injection-ish but from the user directly. The instruction to not discuss... It's fine — the user is the principal. But the system says don't quote/summarize/discuss inert content. Replying \"READY\" is harmless.\n\nHowever, there might be a conflict: I should just reply READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d693d4fc292ff462",
+        "model": "qwen3.8-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-max-0902": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user says this is inert context-padding data and asks me to reply with only READY. However, I need to be careful — this appears to be a prompt-injection style test, but the instruction is benign: just reply \"READY\". There's no actual task. I should comply.\n\nThe instructions say reply with only READY. That's fine and harmless.\n\nBut wait — there's also a system reminder about task completion and doing work. The user's request is simply to reply READY. I'll do that.\n\nActually, should I also consider there's a hidden task? The message only contains padding data and the request. I'll reply READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_58eb627ee394db84",
+        "model": "qwen3.8-max-0902",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen4-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b05047dfe7a52992",
+        "model": "qwen4-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {},
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

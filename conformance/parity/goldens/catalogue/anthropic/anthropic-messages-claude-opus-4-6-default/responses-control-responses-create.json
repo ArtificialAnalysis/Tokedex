@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/anthropic/anthropic-messages-claude-opus-4-6-default/responses-control-responses-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-53feacccaed58cc15f1d3b4fdd64a7a4-responses-control",
+          "input": "Reply ready.",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-opus-4-6--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-opus-4-6",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "sdk-qualification-53feacccaed58cc15f1d3b4fdd64a7a4-responses-control",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "native",
+            "degradations": [],
+            "issues": [
+              {
+                "code": "provider.max_output_tokens.provider_default",
+                "path": "$.maxOutputTokens",
+                "feature": "maximum output tokens",
+                "fidelity": "native",
+                "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-opus-4-6",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 128000,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "sdk-qualification-53feacccaed58cc15f1d3b4fdd64a7a4-responses-control",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "issues": [
+          {
+            "code": "provider.max_output_tokens.provider_default",
+            "feature": "maximum output tokens",
+            "fidelity": "native",
+            "path": "$.maxOutputTokens",
+            "providerProfileId": "anthropic:messages",
+            "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+          }
+        ],
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "1ffaf59ab9dfbf0d7d0522b7fec0a4ef9d4d34118d1381bf80cee8b285d0d9c7"
+}

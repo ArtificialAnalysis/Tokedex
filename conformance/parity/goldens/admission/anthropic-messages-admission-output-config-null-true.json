@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "admission/anthropic-messages-admission-output-config-null-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_tokens": 64,
+          "output_config": null,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.output_config: expected an object"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.output_config: expected an object"
+    }
+  },
+  "caseDigest": "787babc528fe2e59b1c970b70ab660eef07033c28fba84e2efe15fd21ade1c88"
+}

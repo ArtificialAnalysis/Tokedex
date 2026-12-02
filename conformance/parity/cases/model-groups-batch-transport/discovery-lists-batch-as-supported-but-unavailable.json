@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "model-groups-batch-transport/discovery-lists-batch-as-supported-but-unavailable",
+  "source": "operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes > discovery lists Batch as supported but unavailable",
+  "authority": "differential-model-groups-batch-transport",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "models.list",
+      "body": {}
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": true,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "supplied": [
+    "anthropic/claude-fable-5.1",
+    "anthropic/claude-fable-5.2",
+    "anthropic/claude-haiku-5.5",
+    "deepseek/deepseek-v4-flash-0731",
+    "fixture/authored-file",
+    "fixture/batch",
+    "fixture/confined-fallback",
+    "fixture/cost-per-task",
+    "fixture/cost-per-task-strict",
+    "fixture/empty",
+    "fixture/fallback-root",
+    "fixture/fixture-walk-first",
+    "fixture/fixture-walk-nested",
+    "fixture/fixture-walk-sibling",
+    "fixture/intersection",
+    "fixture/order-router",
+    "fixture/ordered",
+    "fixture/overflow",
+    "fixture/permitted-retry",
+    "fixture/pin-narrowed",
+    "fixture/pinnable",
+    "fixture/price-boundary",
+    "fixture/time-per-task",
+    "fixture/time-per-task-strict",
+    "openai/gpt-chat-latest",
+    "x-ai/grok-4.20"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

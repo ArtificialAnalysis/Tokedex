@@ -1,0 +1,26 @@
+{
+  "name": "@tokedex/_test-suite",
+  "private": true,
+  "description": "Shared contract test suite — invariants every provider package must satisfy. Never published.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/core": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "dialects/messages-document-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "document",
+                  "source": {
+                    "type": "content",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A fixture document."
+                      }
+                    ]
+                  },
+                  "title": "Fixture",
+                  "citations": {
+                    "enabled": true
+                  }
+                }
+              ]
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture-messages",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "document",
+                "source": {
+                  "type": "content",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A fixture document."
+                    }
+                  ]
+                },
+                "title": "Fixture",
+                "citations": {
+                  "enabled": true
+                }
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-messages",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "672eea9957e1af52768982b7d60e06e35acac38c7e7a43a4664e3abcd1e9e89e"
+}

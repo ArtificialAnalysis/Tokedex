@@ -1,0 +1,36 @@
+{
+  "note": "The reviewed Snowflake Cortex Chat row. A deployment naming implementationId must carry its providerId, ProviderTenant and credential, exactly its origin and slots with exactly its slot references, no native transport, providerDialectId on every operation, and exactly authProfile. Each reservedCredentials name is read only by this implementation: never as another deployment's credential or companion, and never as a slot.",
+  "implementationId": "snowflake.openai-compatible",
+  "providerId": "snowflake",
+  "providerTenantId": "snowflake-default",
+  "credential": "SNOWFLAKE_PRIVATE_KEY",
+  "reservedCredentials": [
+    "SNOWFLAKE_PRIVATE_KEY",
+    "SNOWFLAKE_USER"
+  ],
+  "origin": "https://{account}.snowflakecomputing.com/api/v2/cortex",
+  "pathPrefix": "/v1",
+  "slots": {
+    "account": {
+      "kind": "host-label",
+      "pattern": "^[a-z][a-z0-9]*-[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+    }
+  },
+  "slotResolverRefs": {
+    "account": {
+      "kind": "environment",
+      "reference": "SNOWFLAKE_ACCOUNT"
+    }
+  },
+  "providerDialectId": "openai.chat-completions",
+  "maxTokensField": "max_completion_tokens",
+  "authProfileId": "snowflake.snowflake-keypair-jwt",
+  "authProfile": {
+    "type": "snowflake-keypair-jwt",
+    "header": "authorization",
+    "credentialFormat": "pkcs8-pem.v1",
+    "userReference": "SNOWFLAKE_USER",
+    "tokenLifetimeSeconds": 3600,
+    "refreshSkewSeconds": 300
+  }
+}

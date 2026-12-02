@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini/gemini-upstream-ends-with-an-unfinished-candidate",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:streamGenerateContent?alt=sse",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "candidateCount": 2
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.1-pro-preview--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gemini-3.1-pro-preview",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "text": "ready λ"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 1,
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "text": "partial"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "error": {
+                "code": 503,
+                "status": "UNAVAILABLE",
+                "message": "upstream unavailable"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?alt=sse",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "candidateCount": 2
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 200,
+    "error": {
+      "code": 503,
+      "status": "UNAVAILABLE",
+      "message": "upstream unavailable"
+    }
+  },
+  "caseDigest": "299fa993b818b40c1b4327f6d3e2e8b6e1a7779769ce5b8943a5ebeee58466ad"
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-headers/create-installed-version",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://custom.example.test/prefix/v1/messages",
+      "body": {
+        "model": "fixture-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "fixture reply",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-custom",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "c5b0e35b46f2cb813d4fa787fcfd071d29a1241458c8abbbd90113f514985a48"
+}

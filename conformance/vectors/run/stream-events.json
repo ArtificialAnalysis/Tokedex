@@ -1,0 +1,3535 @@
+{
+  "note": "Streaming run-event conformance. Expected event projections are generated through the real TypeScript runStream() implementation; diagnostic messages and causes are intentionally omitted from error events. See spec/run-stream.md.",
+  "cases": [
+    {
+      "name": "terminal-text-event-order",
+      "description": "A terminal model stream emits started, visible deltas, one completed step, and one completed run.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say hello."
+          }
+        ],
+        "tools": []
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "text": "Hel"
+            },
+            {
+              "text": "lo."
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Hello.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Hello.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 4,
+                "outputTokens": 2,
+                "totalTokens": 6
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "Hel"
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "lo."
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Hello.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Hello.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 4,
+                "outputTokens": 2,
+                "totalTokens": 6
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Hello.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Hello.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Hello.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 4,
+                  "outputTokens": 2,
+                  "totalTokens": 6
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "run.completed",
+            "result": {
+              "finalResponse": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Hello.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Hello.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Hello.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 4,
+                  "outputTokens": 2,
+                  "totalTokens": 6
+                }
+              },
+              "steps": [
+                {
+                  "stepNumber": 0,
+                  "response": {
+                    "id": "response_1",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "Hello.",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "Hello.",
+                      "toolCalls": [],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "message",
+                            "id": "message_terminal",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "role": "assistant",
+                            "content": [
+                              {
+                                "type": "output_text",
+                                "text": "Hello.",
+                                "annotations": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [],
+                    "finishReason": "stop",
+                    "usage": {
+                      "inputTokens": 4,
+                      "outputTokens": 2,
+                      "totalTokens": 6
+                    }
+                  },
+                  "toolCallsExecuted": []
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Say hello."
+                },
+                {
+                  "role": "assistant",
+                  "content": "Hello.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Hello.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "usage": {
+                "inputTokens": 4,
+                "outputTokens": 2,
+                "totalTokens": 6
+              },
+              "terminationReason": "completed"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Say hello."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fragmented-tools-assemble-and-execute-in-index-order",
+      "description": "Interleaved argument fragments remain deltas; complete calls execute sequentially in numeric emitted-index order.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          }
+        ],
+        "tools": [
+          {
+            "name": "first",
+            "description": "First tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "first-result"
+              }
+            ]
+          },
+          {
+            "name": "second",
+            "description": "Second tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "second-result"
+              }
+            ]
+          }
+        ]
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "toolCallDelta": {
+                "index": 1,
+                "id": "call_2",
+                "name": "second",
+                "argumentsChunk": "{\"value\":"
+              }
+            },
+            {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "first",
+                "argumentsChunk": "{\"val"
+              }
+            },
+            {
+              "toolCallDelta": {
+                "index": 0,
+                "argumentsChunk": "ue\":\"a\"}"
+              }
+            },
+            {
+              "toolCallDelta": {
+                "index": 1,
+                "argumentsChunk": "\"b\"}"
+              }
+            },
+            {
+              "finishReason": "tool_calls",
+              "assistant": {
+                "role": "assistant",
+                "content": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "first",
+                    "arguments": {
+                      "value": "a"
+                    }
+                  },
+                  {
+                    "id": "call_2",
+                    "name": "second",
+                    "arguments": {
+                      "value": "b"
+                    }
+                  }
+                ],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "function_call",
+                      "id": "call_0",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "callId": "call_1",
+                      "callIdSource": "provider",
+                      "name": "first",
+                      "arguments": "{\"value\":\"a\"}"
+                    },
+                    {
+                      "type": "function_call",
+                      "id": "call_1",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "callId": "call_2",
+                      "callIdSource": "provider",
+                      "name": "second",
+                      "arguments": "{\"value\":\"b\"}"
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 3,
+                "totalTokens": 8
+              }
+            }
+          ]
+        },
+        {
+          "deltas": [
+            {
+              "text": "Both completed."
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Both completed.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Both completed.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 7,
+                "outputTokens": 3,
+                "totalTokens": 10
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 1,
+                "id": "call_2",
+                "name": "second",
+                "argumentsChunk": "{\"value\":"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "first",
+                "argumentsChunk": "{\"val"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 0,
+                "argumentsChunk": "ue\":\"a\"}"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 1,
+                "argumentsChunk": "\"b\"}"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "tool_calls",
+              "assistant": {
+                "role": "assistant",
+                "content": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "first",
+                    "arguments": {
+                      "value": "a"
+                    }
+                  },
+                  {
+                    "id": "call_2",
+                    "name": "second",
+                    "arguments": {
+                      "value": "b"
+                    }
+                  }
+                ],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "function_call",
+                      "id": "call_0",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "callId": "call_1",
+                      "callIdSource": "provider",
+                      "name": "first",
+                      "arguments": "{\"value\":\"a\"}"
+                    },
+                    {
+                      "type": "function_call",
+                      "id": "call_1",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "callId": "call_2",
+                      "callIdSource": "provider",
+                      "name": "second",
+                      "arguments": "{\"value\":\"b\"}"
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 3,
+                "totalTokens": 8
+              }
+            }
+          },
+          {
+            "type": "tool.started",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "first",
+              "arguments": {
+                "value": "a"
+              }
+            }
+          },
+          {
+            "type": "tool.completed",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "first",
+              "arguments": {
+                "value": "a"
+              }
+            },
+            "result": "first-result"
+          },
+          {
+            "type": "tool.started",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_2",
+              "name": "second",
+              "arguments": {
+                "value": "b"
+              }
+            }
+          },
+          {
+            "type": "tool.completed",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_2",
+              "name": "second",
+              "arguments": {
+                "value": "b"
+              }
+            },
+            "result": "second-result"
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "first",
+                      "arguments": {
+                        "value": "a"
+                      }
+                    },
+                    {
+                      "id": "call_2",
+                      "name": "second",
+                      "arguments": {
+                        "value": "b"
+                      }
+                    }
+                  ],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "id": "call_0",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_1",
+                        "callIdSource": "provider",
+                        "name": "first",
+                        "arguments": "{\"value\":\"a\"}"
+                      },
+                      {
+                        "type": "function_call",
+                        "id": "call_1",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_2",
+                        "callIdSource": "provider",
+                        "name": "second",
+                        "arguments": "{\"value\":\"b\"}"
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "first",
+                    "arguments": {
+                      "value": "a"
+                    }
+                  },
+                  {
+                    "id": "call_2",
+                    "name": "second",
+                    "arguments": {
+                      "value": "b"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 5,
+                  "outputTokens": 3,
+                  "totalTokens": 8
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_1",
+                    "name": "first",
+                    "arguments": {
+                      "value": "a"
+                    }
+                  },
+                  "result": "first-result"
+                },
+                {
+                  "toolCall": {
+                    "id": "call_2",
+                    "name": "second",
+                    "arguments": {
+                      "value": "b"
+                    }
+                  },
+                  "result": "second-result"
+                }
+              ]
+            }
+          },
+          {
+            "type": "model.started",
+            "stepNumber": 1,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "agent",
+            "delta": {
+              "text": "Both completed."
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Both completed.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Both completed.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 7,
+                "outputTokens": 3,
+                "totalTokens": 10
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Both completed.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Both completed.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Both completed.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 7,
+                  "outputTokens": 3,
+                  "totalTokens": 10
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "run.completed",
+            "result": {
+              "finalResponse": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Both completed.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Both completed.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Both completed.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 7,
+                  "outputTokens": 3,
+                  "totalTokens": 10
+                }
+              },
+              "steps": [
+                {
+                  "stepNumber": 0,
+                  "response": {
+                    "id": "response_1",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "",
+                      "toolCalls": [
+                        {
+                          "id": "call_1",
+                          "name": "first",
+                          "arguments": {
+                            "value": "a"
+                          }
+                        },
+                        {
+                          "id": "call_2",
+                          "name": "second",
+                          "arguments": {
+                            "value": "b"
+                          }
+                        }
+                      ],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "function_call",
+                            "id": "call_0",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "callId": "call_1",
+                            "callIdSource": "provider",
+                            "name": "first",
+                            "arguments": "{\"value\":\"a\"}"
+                          },
+                          {
+                            "type": "function_call",
+                            "id": "call_1",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "callId": "call_2",
+                            "callIdSource": "provider",
+                            "name": "second",
+                            "arguments": "{\"value\":\"b\"}"
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [
+                      {
+                        "id": "call_1",
+                        "name": "first",
+                        "arguments": {
+                          "value": "a"
+                        }
+                      },
+                      {
+                        "id": "call_2",
+                        "name": "second",
+                        "arguments": {
+                          "value": "b"
+                        }
+                      }
+                    ],
+                    "finishReason": "tool_calls",
+                    "usage": {
+                      "inputTokens": 5,
+                      "outputTokens": 3,
+                      "totalTokens": 8
+                    }
+                  },
+                  "toolCallsExecuted": [
+                    {
+                      "toolCall": {
+                        "id": "call_1",
+                        "name": "first",
+                        "arguments": {
+                          "value": "a"
+                        }
+                      },
+                      "result": "first-result"
+                    },
+                    {
+                      "toolCall": {
+                        "id": "call_2",
+                        "name": "second",
+                        "arguments": {
+                          "value": "b"
+                        }
+                      },
+                      "result": "second-result"
+                    }
+                  ]
+                },
+                {
+                  "stepNumber": 1,
+                  "response": {
+                    "id": "response_2",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "Both completed.",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "Both completed.",
+                      "toolCalls": [],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "message",
+                            "id": "message_terminal",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "role": "assistant",
+                            "content": [
+                              {
+                                "type": "output_text",
+                                "text": "Both completed.",
+                                "annotations": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [],
+                    "finishReason": "stop",
+                    "usage": {
+                      "inputTokens": 7,
+                      "outputTokens": 3,
+                      "totalTokens": 10
+                    }
+                  },
+                  "toolCallsExecuted": []
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Run both."
+                },
+                {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "first",
+                      "arguments": {
+                        "value": "a"
+                      }
+                    },
+                    {
+                      "id": "call_2",
+                      "name": "second",
+                      "arguments": {
+                        "value": "b"
+                      }
+                    }
+                  ],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "id": "call_0",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_1",
+                        "callIdSource": "provider",
+                        "name": "first",
+                        "arguments": "{\"value\":\"a\"}"
+                      },
+                      {
+                        "type": "function_call",
+                        "id": "call_1",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_2",
+                        "callIdSource": "provider",
+                        "name": "second",
+                        "arguments": "{\"value\":\"b\"}"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "role": "tool",
+                  "toolCallId": "call_1",
+                  "content": "first-result"
+                },
+                {
+                  "role": "tool",
+                  "toolCallId": "call_2",
+                  "content": "second-result"
+                },
+                {
+                  "role": "assistant",
+                  "content": "Both completed.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Both completed.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "usage": {
+                "inputTokens": 12,
+                "outputTokens": 6,
+                "totalTokens": 18
+              },
+              "terminationReason": "completed"
+            }
+          }
+        ],
+        "modelCallCount": 2,
+        "toolExecutionOrder": [
+          "first",
+          "second"
+        ],
+        "requests": [
+          {
+            "toolNames": [
+              "first",
+              "second"
+            ],
+            "lastMessage": {
+              "role": "user",
+              "content": "Run both."
+            }
+          },
+          {
+            "toolNames": [
+              "first",
+              "second"
+            ],
+            "lastMessage": {
+              "role": "tool",
+              "toolCallId": "call_2",
+              "content": "second-result"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "argument-validation-fails-before-tool-start",
+      "description": "A complete call with invalid arguments emits tool.failed but never tool.started.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [
+          {
+            "name": "typed",
+            "description": "Typed tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "unused"
+              }
+            ]
+          }
+        ]
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "typed",
+                "argumentsChunk": "{\"wrong\":\"x\"}"
+              }
+            },
+            {
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "typed",
+                "argumentsChunk": "{\"wrong\":\"x\"}"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            }
+          },
+          {
+            "type": "tool.failed",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "typed",
+              "arguments": {
+                "wrong": "x"
+              }
+            },
+            "error": {
+              "kind": "ToolExecution",
+              "subkind": "ArgValidationFailed",
+              "toolName": "typed",
+              "toolCallId": "call_1"
+            }
+          },
+          {
+            "type": "run.failed",
+            "error": {
+              "kind": "ToolExecution",
+              "subkind": "ArgValidationFailed",
+              "toolName": "typed",
+              "toolCallId": "call_1"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [
+              "typed"
+            ],
+            "lastMessage": {
+              "role": "user",
+              "content": "Go."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "execute-failure-after-tool-start",
+      "description": "A callback exception emits tool.started, tool.failed, then the single terminal run.failed event.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [
+          {
+            "name": "fails",
+            "description": "Failing tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "error": "tool exploded"
+              }
+            ]
+          }
+        ]
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "fails",
+                "argumentsChunk": "{\"value\":\"x\"}"
+              }
+            },
+            {
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "fails",
+                "argumentsChunk": "{\"value\":\"x\"}"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            }
+          },
+          {
+            "type": "tool.started",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "fails",
+              "arguments": {
+                "value": "x"
+              }
+            }
+          },
+          {
+            "type": "tool.failed",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "fails",
+              "arguments": {
+                "value": "x"
+              }
+            },
+            "error": {
+              "kind": "ToolExecution",
+              "subkind": "ExecuteFailed",
+              "toolName": "fails",
+              "toolCallId": "call_1"
+            }
+          },
+          {
+            "type": "run.failed",
+            "error": {
+              "kind": "ToolExecution",
+              "subkind": "ExecuteFailed",
+              "toolName": "fails",
+              "toolCallId": "call_1"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [
+          "fails"
+        ],
+        "requests": [
+          {
+            "toolNames": [
+              "fails"
+            ],
+            "lastMessage": {
+              "role": "user",
+              "content": "Go."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "max-steps-remains-a-completed-run-event",
+      "description": "The last permitted tool call executes and run.completed carries a max_steps result.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Keep going."
+          }
+        ],
+        "tools": [
+          {
+            "name": "echo",
+            "description": "Echo a value.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "one"
+              }
+            ]
+          }
+        ],
+        "maxSteps": 1
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "echo",
+                "argumentsChunk": "{\"value\":\"one\"}"
+              }
+            },
+            {
+              "finishReason": "tool_calls",
+              "assistant": {
+                "role": "assistant",
+                "content": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  }
+                ],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "function_call",
+                      "id": "call_0",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "callId": "call_1",
+                      "callIdSource": "provider",
+                      "name": "echo",
+                      "arguments": "{\"value\":\"one\"}"
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 1,
+                "totalTokens": 3
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "name": "echo",
+                "argumentsChunk": "{\"value\":\"one\"}"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "tool_calls",
+              "assistant": {
+                "role": "assistant",
+                "content": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  }
+                ],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "function_call",
+                      "id": "call_0",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "callId": "call_1",
+                      "callIdSource": "provider",
+                      "name": "echo",
+                      "arguments": "{\"value\":\"one\"}"
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 1,
+                "totalTokens": 3
+              }
+            }
+          },
+          {
+            "type": "tool.started",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "echo",
+              "arguments": {
+                "value": "one"
+              }
+            }
+          },
+          {
+            "type": "tool.completed",
+            "stepNumber": 0,
+            "toolCall": {
+              "id": "call_1",
+              "name": "echo",
+              "arguments": {
+                "value": "one"
+              }
+            },
+            "result": "one"
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "echo",
+                      "arguments": {
+                        "value": "one"
+                      }
+                    }
+                  ],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "id": "call_0",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_1",
+                        "callIdSource": "provider",
+                        "name": "echo",
+                        "arguments": "{\"value\":\"one\"}"
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 2,
+                  "outputTokens": 1,
+                  "totalTokens": 3
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  },
+                  "result": "one"
+                }
+              ]
+            }
+          },
+          {
+            "type": "run.completed",
+            "result": {
+              "finalResponse": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "echo",
+                      "arguments": {
+                        "value": "one"
+                      }
+                    }
+                  ],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "id": "call_0",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_1",
+                        "callIdSource": "provider",
+                        "name": "echo",
+                        "arguments": "{\"value\":\"one\"}"
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 2,
+                  "outputTokens": 1,
+                  "totalTokens": 3
+                }
+              },
+              "steps": [
+                {
+                  "stepNumber": 0,
+                  "response": {
+                    "id": "response_1",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "",
+                      "toolCalls": [
+                        {
+                          "id": "call_1",
+                          "name": "echo",
+                          "arguments": {
+                            "value": "one"
+                          }
+                        }
+                      ],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "function_call",
+                            "id": "call_0",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "callId": "call_1",
+                            "callIdSource": "provider",
+                            "name": "echo",
+                            "arguments": "{\"value\":\"one\"}"
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [
+                      {
+                        "id": "call_1",
+                        "name": "echo",
+                        "arguments": {
+                          "value": "one"
+                        }
+                      }
+                    ],
+                    "finishReason": "tool_calls",
+                    "usage": {
+                      "inputTokens": 2,
+                      "outputTokens": 1,
+                      "totalTokens": 3
+                    }
+                  },
+                  "toolCallsExecuted": [
+                    {
+                      "toolCall": {
+                        "id": "call_1",
+                        "name": "echo",
+                        "arguments": {
+                          "value": "one"
+                        }
+                      },
+                      "result": "one"
+                    }
+                  ]
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Keep going."
+                },
+                {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "echo",
+                      "arguments": {
+                        "value": "one"
+                      }
+                    }
+                  ],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "id": "call_0",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "callId": "call_1",
+                        "callIdSource": "provider",
+                        "name": "echo",
+                        "arguments": "{\"value\":\"one\"}"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "role": "tool",
+                  "toolCallId": "call_1",
+                  "content": "one"
+                }
+              ],
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 1,
+                "totalTokens": 3
+              },
+              "terminationReason": "max_steps"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [
+          "echo"
+        ],
+        "requests": [
+          {
+            "toolNames": [
+              "echo"
+            ],
+            "lastMessage": {
+              "role": "user",
+              "content": "Keep going."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "abort-before-first-model-call",
+      "description": "An already-aborted signal emits only the terminal cancellation event.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Never sent."
+          }
+        ],
+        "tools": [],
+        "abortBeforeStart": true
+      },
+      "streams": [],
+      "expected": {
+        "events": [
+          {
+            "type": "run.cancelled",
+            "error": {
+              "kind": "Network",
+              "subkind": "Abort",
+              "provider": "scripted",
+              "model": "model-1"
+            }
+          }
+        ],
+        "modelCallCount": 0,
+        "toolExecutionOrder": [],
+        "requests": []
+      }
+    },
+    {
+      "name": "abort-after-visible-delta",
+      "description": "A provider abort after visible output preserves prior deltas and terminates without a completed step.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Begin."
+          }
+        ],
+        "tools": []
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "text": "partial"
+            }
+          ],
+          "errorAfterDeltas": "abort"
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "partial"
+            }
+          },
+          {
+            "type": "run.cancelled",
+            "error": {
+              "kind": "Network",
+              "subkind": "Abort",
+              "provider": "scripted",
+              "model": "model-1"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Begin."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "structured-finalization-streams-raw-json-and-validates-terminal-output",
+      "description": "The agent candidate and dedicated output phase stream separately; only run.completed contains typed output.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer."
+          }
+        ],
+        "tools": [],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          "name": "answer",
+          "description": "The final answer."
+        }
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "text": "Candidate."
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Candidate.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Candidate.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 2,
+                "totalTokens": 4
+              }
+            }
+          ]
+        },
+        {
+          "deltas": [
+            {
+              "text": "{\"answer\":"
+            },
+            {
+              "text": "\"Done.\"}"
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "{\"answer\":\"Done.\"}",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "{\"answer\":\"Done.\"}",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 4,
+                "totalTokens": 9
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "Candidate."
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Candidate.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Candidate.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 2,
+                "totalTokens": 4
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Candidate.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Candidate.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Candidate.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 2,
+                  "outputTokens": 2,
+                  "totalTokens": 4
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "model.started",
+            "stepNumber": 1,
+            "phase": "output"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "text": "{\"answer\":"
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "text": "\"Done.\"}"
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "{\"answer\":\"Done.\"}",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "{\"answer\":\"Done.\"}",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 4,
+                "totalTokens": 9
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "{\"answer\":\"Done.\"}",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "{\"answer\":\"Done.\"}",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "{\"answer\":\"Done.\"}",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 5,
+                  "outputTokens": 4,
+                  "totalTokens": 9
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "run.completed",
+            "result": {
+              "finalResponse": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "{\"answer\":\"Done.\"}",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "{\"answer\":\"Done.\"}",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "{\"answer\":\"Done.\"}",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 5,
+                  "outputTokens": 4,
+                  "totalTokens": 9
+                }
+              },
+              "steps": [
+                {
+                  "stepNumber": 0,
+                  "response": {
+                    "id": "response_1",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "Candidate.",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "Candidate.",
+                      "toolCalls": [],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "message",
+                            "id": "message_terminal",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "role": "assistant",
+                            "content": [
+                              {
+                                "type": "output_text",
+                                "text": "Candidate.",
+                                "annotations": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [],
+                    "finishReason": "stop",
+                    "usage": {
+                      "inputTokens": 2,
+                      "outputTokens": 2,
+                      "totalTokens": 4
+                    }
+                  },
+                  "toolCallsExecuted": []
+                },
+                {
+                  "stepNumber": 1,
+                  "response": {
+                    "id": "response_2",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "{\"answer\":\"Done.\"}",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "{\"answer\":\"Done.\"}",
+                      "toolCalls": [],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "message",
+                            "id": "message_terminal",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "role": "assistant",
+                            "content": [
+                              {
+                                "type": "output_text",
+                                "text": "{\"answer\":\"Done.\"}",
+                                "annotations": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [],
+                    "finishReason": "stop",
+                    "usage": {
+                      "inputTokens": 5,
+                      "outputTokens": 4,
+                      "totalTokens": 9
+                    }
+                  },
+                  "toolCallsExecuted": []
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Answer."
+                },
+                {
+                  "role": "assistant",
+                  "content": "Candidate.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Candidate.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "role": "user",
+                  "content": "Return the final answer as JSON matching the requested schema."
+                },
+                {
+                  "role": "assistant",
+                  "content": "{\"answer\":\"Done.\"}",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "{\"answer\":\"Done.\"}",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "usage": {
+                "inputTokens": 7,
+                "outputTokens": 6,
+                "totalTokens": 13
+              },
+              "terminationReason": "completed",
+              "output": {
+                "answer": "Done."
+              }
+            }
+          }
+        ],
+        "modelCallCount": 2,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer."
+            }
+          },
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            "responseFormat": {
+              "jsonSchema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true,
+              "name": "answer",
+              "description": "The final answer."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "structured-candidate-consumes-final-step",
+      "description": "A candidate in the final allowed slot completes the event stream as max_steps without an output-phase call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer briefly."
+          }
+        ],
+        "tools": [],
+        "maxSteps": 1,
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "text": "A candidate answer."
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "A candidate answer.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "A candidate answer.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 3,
+                "outputTokens": 4,
+                "totalTokens": 7
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "A candidate answer."
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "A candidate answer.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "A candidate answer.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 3,
+                "outputTokens": 4,
+                "totalTokens": 7
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "A candidate answer.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "A candidate answer.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "A candidate answer.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 3,
+                  "outputTokens": 4,
+                  "totalTokens": 7
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "run.completed",
+            "result": {
+              "finalResponse": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "A candidate answer.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "A candidate answer.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "A candidate answer.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 3,
+                  "outputTokens": 4,
+                  "totalTokens": 7
+                }
+              },
+              "steps": [
+                {
+                  "stepNumber": 0,
+                  "response": {
+                    "id": "response_1",
+                    "provider": "scripted",
+                    "model": "model-1",
+                    "text": "A candidate answer.",
+                    "assistant": {
+                      "role": "assistant",
+                      "content": "A candidate answer.",
+                      "toolCalls": [],
+                      "replay": {
+                        "schemaVersion": 1,
+                        "assistantMessageId": "assistant_terminal",
+                        "items": [
+                          {
+                            "type": "message",
+                            "id": "message_terminal",
+                            "assistantMessageId": "assistant_terminal",
+                            "status": "completed",
+                            "role": "assistant",
+                            "content": [
+                              {
+                                "type": "output_text",
+                                "text": "A candidate answer.",
+                                "annotations": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "toolCalls": [],
+                    "finishReason": "stop",
+                    "usage": {
+                      "inputTokens": 3,
+                      "outputTokens": 4,
+                      "totalTokens": 7
+                    }
+                  },
+                  "toolCallsExecuted": []
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Answer briefly."
+                },
+                {
+                  "role": "assistant",
+                  "content": "A candidate answer.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "A candidate answer.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "usage": {
+                "inputTokens": 3,
+                "outputTokens": 4,
+                "totalTokens": 7
+              },
+              "terminationReason": "max_steps"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer briefly."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "streamed-terminal-output-invalid-json",
+      "description": "The output model step completes before invalid JSON produces the single terminal run.failed event.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer."
+          }
+        ],
+        "tools": [],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "text": "Candidate."
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Candidate.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Candidate.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 2,
+                "totalTokens": 4
+              }
+            }
+          ]
+        },
+        {
+          "deltas": [
+            {
+              "text": "not json"
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "not json",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "not json",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 2,
+                "totalTokens": 7
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "Candidate."
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Candidate.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Candidate.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 2,
+                "totalTokens": 4
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Candidate.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Candidate.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Candidate.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 2,
+                  "outputTokens": 2,
+                  "totalTokens": 4
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "model.started",
+            "stepNumber": 1,
+            "phase": "output"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "text": "not json"
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "not json",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "not json",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 2,
+                "totalTokens": 7
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "not json",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "not json",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "not json",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 5,
+                  "outputTokens": 2,
+                  "totalTokens": 7
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "run.failed",
+            "error": {
+              "kind": "StructuredOutput",
+              "subkind": "InvalidJson"
+            }
+          }
+        ],
+        "modelCallCount": 2,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer."
+            }
+          },
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            "responseFormat": {
+              "jsonSchema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "streamed-terminal-output-schema-validation-failed",
+      "description": "Schema-invalid JSON has a distinct terminal error after its output step completed.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer."
+          }
+        ],
+        "tools": [],
+        "outputSchema": {
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "text": "Candidate."
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Candidate.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Candidate.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 2,
+                "totalTokens": 4
+              }
+            }
+          ]
+        },
+        {
+          "deltas": [
+            {
+              "text": "{\"answer\":42}"
+            },
+            {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "{\"answer\":42}",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "{\"answer\":42}",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 3,
+                "totalTokens": 8
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "text": "Candidate."
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "Candidate.",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "Candidate.",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 2,
+                "outputTokens": 2,
+                "totalTokens": 4
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Candidate.",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Candidate.",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "Candidate.",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 2,
+                  "outputTokens": 2,
+                  "totalTokens": 4
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "model.started",
+            "stepNumber": 1,
+            "phase": "output"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "text": "{\"answer\":42}"
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 1,
+            "phase": "output",
+            "delta": {
+              "finishReason": "stop",
+              "assistant": {
+                "role": "assistant",
+                "content": "{\"answer\":42}",
+                "toolCalls": [],
+                "replay": {
+                  "schemaVersion": 1,
+                  "assistantMessageId": "assistant_terminal",
+                  "items": [
+                    {
+                      "type": "message",
+                      "id": "message_terminal",
+                      "assistantMessageId": "assistant_terminal",
+                      "status": "completed",
+                      "role": "assistant",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "text": "{\"answer\":42}",
+                          "annotations": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 3,
+                "totalTokens": 8
+              }
+            }
+          },
+          {
+            "type": "step.completed",
+            "step": {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "{\"answer\":42}",
+                "assistant": {
+                  "role": "assistant",
+                  "content": "{\"answer\":42}",
+                  "toolCalls": [],
+                  "replay": {
+                    "schemaVersion": 1,
+                    "assistantMessageId": "assistant_terminal",
+                    "items": [
+                      {
+                        "type": "message",
+                        "id": "message_terminal",
+                        "assistantMessageId": "assistant_terminal",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                          {
+                            "type": "output_text",
+                            "text": "{\"answer\":42}",
+                            "annotations": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 5,
+                  "outputTokens": 3,
+                  "totalTokens": 8
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          },
+          {
+            "type": "run.failed",
+            "error": {
+              "kind": "StructuredOutput",
+              "subkind": "SchemaValidationFailed"
+            }
+          }
+        ],
+        "modelCallCount": 2,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Answer."
+            }
+          },
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Return the final answer as JSON matching the requested schema."
+            },
+            "responseFormat": {
+              "jsonSchema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "incomplete-tool-call-is-provider-author-failure",
+      "description": "A naturally closed fragmented call without a name never becomes a synthetic canonical ToolCall.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": []
+      },
+      "streams": [
+        {
+          "deltas": [
+            {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "argumentsChunk": "{\"value\":\"x\"}"
+              }
+            },
+            {
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "type": "model.started",
+            "stepNumber": 0,
+            "phase": "agent"
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "toolCallDelta": {
+                "index": 0,
+                "id": "call_1",
+                "argumentsChunk": "{\"value\":\"x\"}"
+              }
+            }
+          },
+          {
+            "type": "model.delta",
+            "stepNumber": 0,
+            "phase": "agent",
+            "delta": {
+              "finishReason": "tool_calls",
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            }
+          },
+          {
+            "type": "run.failed",
+            "error": {
+              "kind": "Configuration",
+              "subkind": "ProviderAuthorBug"
+            }
+          }
+        ],
+        "modelCallCount": 1,
+        "toolExecutionOrder": [],
+        "requests": [
+          {
+            "toolNames": [],
+            "lastMessage": {
+              "role": "user",
+              "content": "Go."
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

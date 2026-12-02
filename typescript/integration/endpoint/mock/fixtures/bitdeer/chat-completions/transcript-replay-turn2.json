@@ -1,0 +1,54 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "The user asked me to remember the project codename they mentioned earlier, which is violet-731. They want a short one-sentence answer.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bbb3e27f572cd0be",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 45,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

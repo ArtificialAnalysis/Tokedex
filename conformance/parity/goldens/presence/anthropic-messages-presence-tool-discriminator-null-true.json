@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "presence/anthropic-messages-presence-tool-discriminator-null-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_tokens": 64,
+          "tools": [
+            {
+              "name": "lookup",
+              "input_schema": {
+                "type": "object"
+              },
+              "type": null
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.tools[0].type: parameter is not installed on this gateway"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.tools[0].type: parameter is not installed on this gateway"
+    }
+  },
+  "caseDigest": "e8866f6a58d462a41c4de0203dc4384a55a38b7bff8896dc6c1177a3f95604b3"
+}

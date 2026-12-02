@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "unlisted-provider-effort/chat-to-responses-with-effort-create",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/responses",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "store": false,
+        "reasoning": {
+          "effort": "low"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "fixture reply",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "resp_fixture",
+      "model": "fixture-provider-responses",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "43f433ff19b39f2db793cb4818b4f827a718a29cf8dae0c6ed57b9d93c90ecbc"
+}

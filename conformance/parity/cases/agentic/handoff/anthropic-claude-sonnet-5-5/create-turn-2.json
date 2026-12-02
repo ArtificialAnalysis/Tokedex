@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/handoff/anthropic-claude-sonnet-5-5/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > handoff/anthropic/claude-sonnet-5.5 anthropic.messages turn 2",
+  "authority": "agentic-anthropic-claude-sonnet-5-5-messages",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "anthropic/claude-sonnet-5.5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is 4817 × 2963? After that, call the lookup tool for the key \"alpha\", and once you have its result call it for the key \"beta\". Each value is a code followed by a number. Finally reply with three lines: the two codes joined by a hyphen, the product of the two numbers the tool returned, and 4817 × 2963."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "",
+                "signature": "CAQSqAUKEggUEAEYAjgBQgh0aGlua2luZxIMEkAuj1v8ZtfFBHndGgz1YaIQnk6lCOKSWvMiMLBfQ0uiE5cCEezBT+b2mMBQZoqHdg6d9+WTlA6l3Q7PomXuL4myvfYBMN9ExY0ptirDBGDYKDSjTGe7DYNADql7KdfEx/NhRqDJWcKgDEbRM2I4bm8wNwRvnVSstWuNE7VnD5tim3YYrYUA/tvJq2BRdlvPcKEH0XUD323KZOZN9jxJazm8fL7C9/MJ3G7ej5EeJ71vYwRBUcfZ+ulii7hywkprNRpzmRwYWqqo6IOLQn0lpWHhZXWTB4O0QaaSenwjEht2o9Ysz4I6r8ridFIS2Jg3h/fQTttduBAsnQGsHUx19WgZ6P/5dHmEEC6dn3Uee0U2nJ559+3cFSsdUwUispiiekWoEDWdq+N/vfhHxW5vqr73yG6EHzsrEradesgUhL52t2qwaVgckRRqPbK3QAaO5Dzm+6UFOmxUSNsqMyaEIhfy6QM+S5VPpUo5K5GpoeZO6jxH01lGsVWe168PDHE1Q21JTyG6W0I/Bm4Egeji317whW+I3CyXoDXZe35IxyhrbkzEBPq3moSXy4Rn8OBpQI5QUJUBYQy57wAdIzwMIvrC+hZA4PKvN0CjO9BY86nbnuZgyN2zZ0FO9nVWc7rgbEZuxyozHkP8sj6vJ/IYG+I+3RyF5HajPSojSZBzImX2WU5V+xud0E0t8OstHqaO/IfPV6cVquu1HZOfQhYPPmFruXP4OrwpGD4tqLuzCtH6C1CPA4nd9kzBk/RhaRlMWqsEAeKgpu8OKmMVwhXeIHc6xB+mrkxpuizw7MS4QTsxfcvJm6v2eeQO9o7Tzm0xwUHgWP0YF7n4MMeES/cpq821j9ZsZr7BkwSBJR2xxKo8CBgB"
+              },
+              {
+                "type": "text",
+                "text": "4817 × 2963 = 14,272,771. Next I'll look up \"alpha\"."
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01RdE3BjEBpEMZZQn1et4quD",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01RdE3BjEBpEMZZQn1et4quD",
+                "content": "AD282 27"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "output_config": {
+          "effort": "high"
+        }
+      },
+      "providers": [
+        "anthropic"
+      ],
+      "headers": {
+        "x-tokedex-provider": "anthropic"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "model": "claude-sonnet-5-5",
+        "id": "msg_011ChWgqpfV5X4dgZcTFv48w",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01BUVs4mzWFFqoC2fWwziktC",
+            "name": "lookup",
+            "input": {
+              "key": "beta"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 568,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 48,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "diagnostics": null
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

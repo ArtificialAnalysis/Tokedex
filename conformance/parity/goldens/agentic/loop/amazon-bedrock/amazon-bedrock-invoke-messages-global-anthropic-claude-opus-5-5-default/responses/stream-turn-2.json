@@ -1,0 +1,713 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-5-5-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "amazon-bedrock"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "function_call",
+              "id": "call_56ec55fd3de1496c84bdf19f7d4c6686",
+              "status": "completed",
+              "call_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_823b324a74ef4e4c9c77e372fe444056",
+              "status": "completed",
+              "call_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+              "output": "A5C95 59"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+              "output": "BC1BE 72"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5-5--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "global.anthropic.claude-opus-5-5",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "anthropic:messages",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "anthropic/claude-opus-5.5",
+                "status": "in_progress",
+                "output": [],
+                "usage": {
+                  "input_tokens": 597,
+                  "output_tokens": 8,
+                  "total_tokens": 605,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 3,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": ""
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 5,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 6,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": [
+                  {
+                    "type": "summary_text",
+                    "text": ""
+                  }
+                ],
+                "encrypted_content": "tokedex.anthropic-thinking.v1:CAQS9wQKEggUEAEYAjgBQgh0aGlua2luZxIMz34xx/9deZ/ozbzZGgxQrfIjfJRBK5+af60iMBYaRXmWm71J5LQ/NyToAvJMBqviQhDdeGlOLBcOqU5EV9jTUgS0Jm2MFWgy0Xv94SqSBHUQDGyb8ijdKyzJEHyCxYranewZBaof76BBdUht1GOie2c5+7rAh616zGpJRnO6Aat99vAYxoeZq/i1rL1qIddpmftUQU0WKQoIkZBURejsBsB/5cMyDeg2jZCdPCTrBfbWgRU8PwYCI93K1v/AHI9gFs2Ajz1XiuVaObNbs94EgcaJ/2FQ7sbzJ4Q7wVbUQI/Je8FvdBjA3+irhiRSBSHFVTD9O+tNoy43n/XuIQ+sVw6ZnYvSNHq4ISa9Id9dHokMRCRPn9CHIWHxCqAlAlSf1jZQK4lEos50eHuIj6/B1YeaR6pqIUntp8UE9NGq4O0WJUX+2p77Aa9J3jRiTqHPtDdATmb8wzM8Rhq/cE0la+16qLE/E5c0rYhG6W4dOE900m4rysSpwPkCNI5kWiujy5pkJPWPgacvfLFFIzpjDyycpYmbxPiJVpybLJP2n6vzgU/BRXQLtY8MZCSWRP31cz8+Jqa4LqU8jTUcxryMif3siNmhVQALi9gIFWmg2F8UzB5/pwgJgPmW6FpqExfhh8KjCKVvbkLJ+Eg6yWbDUltnTfzPt+n5dPMBlJx0se7qtp7xbMb8ReT68h35LRN/B854LDtSZhB/lLg6yPPX6Tlh17aTBl1MMy7UFm29ht4fsbD/lC0DegviZ4+RUCXdloyo7Ji/Q/twQrEomIPF6H0CWCWiwDVyaUfrSukubFB3GAE="
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 7,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 8,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 9,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "A5C95 ",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 10,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "59-BC1BE ",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 11,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "72",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 12,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "A5C95 59-BC1BE 72",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 13,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "A5C95 59-BC1BE 72",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 14,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "anthropic/claude-opus-5.5",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_tokedex_00000000000000000000000000000001",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "reasoning_text",
+                        "text": ""
+                      }
+                    ],
+                    "summary": [
+                      {
+                        "type": "summary_text",
+                        "text": ""
+                      }
+                    ],
+                    "encrypted_content": "tokedex.anthropic-thinking.v1:CAQS9wQKEggUEAEYAjgBQgh0aGlua2luZxIMz34xx/9deZ/ozbzZGgxQrfIjfJRBK5+af60iMBYaRXmWm71J5LQ/NyToAvJMBqviQhDdeGlOLBcOqU5EV9jTUgS0Jm2MFWgy0Xv94SqSBHUQDGyb8ijdKyzJEHyCxYranewZBaof76BBdUht1GOie2c5+7rAh616zGpJRnO6Aat99vAYxoeZq/i1rL1qIddpmftUQU0WKQoIkZBURejsBsB/5cMyDeg2jZCdPCTrBfbWgRU8PwYCI93K1v/AHI9gFs2Ajz1XiuVaObNbs94EgcaJ/2FQ7sbzJ4Q7wVbUQI/Je8FvdBjA3+irhiRSBSHFVTD9O+tNoy43n/XuIQ+sVw6ZnYvSNHq4ISa9Id9dHokMRCRPn9CHIWHxCqAlAlSf1jZQK4lEos50eHuIj6/B1YeaR6pqIUntp8UE9NGq4O0WJUX+2p77Aa9J3jRiTqHPtDdATmb8wzM8Rhq/cE0la+16qLE/E5c0rYhG6W4dOE900m4rysSpwPkCNI5kWiujy5pkJPWPgacvfLFFIzpjDyycpYmbxPiJVpybLJP2n6vzgU/BRXQLtY8MZCSWRP31cz8+Jqa4LqU8jTUcxryMif3siNmhVQALi9gIFWmg2F8UzB5/pwgJgPmW6FpqExfhh8KjCKVvbkLJ+Eg6yWbDUltnTfzPt+n5dPMBlJx0se7qtp7xbMb8ReT68h35LRN/B854LDtSZhB/lLg6yPPX6Tlh17aTBl1MMy7UFm29ht4fsbD/lC0DegviZ4+RUCXdloyo7Ji/Q/twQrEomIPF6H0CWCWiwDVyaUfrSukubFB3GAE="
+                  },
+                  {
+                    "type": "message",
+                    "id": "$identity-2",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "A5C95 59-BC1BE 72",
+                        "annotations": []
+                      }
+                    ]
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 597,
+                  "output_tokens": 81,
+                  "total_tokens": 678,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 65
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/global.anthropic.claude-opus-5-5/invoke-with-response-stream",
+      "body": {
+        "anthropic_version": "bedrock-2023-05-31",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+                "content": "A5C95 59"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+                "content": "BC1BE 72"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "anthropic/claude-opus-5.5",
+          "object": "response",
+          "output": [],
+          "status": "in_progress",
+          "usage": {
+            "input_tokens": 597,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 8,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 605
+          }
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "in_progress",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 5,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "encrypted_content": "tokedex.anthropic-thinking.v1:CAQS9wQKEggUEAEYAjgBQgh0aGlua2luZxIMz34xx/9deZ/ozbzZGgxQrfIjfJRBK5+af60iMBYaRXmWm71J5LQ/NyToAvJMBqviQhDdeGlOLBcOqU5EV9jTUgS0Jm2MFWgy0Xv94SqSBHUQDGyb8ijdKyzJEHyCxYranewZBaof76BBdUht1GOie2c5+7rAh616zGpJRnO6Aat99vAYxoeZq/i1rL1qIddpmftUQU0WKQoIkZBURejsBsB/5cMyDeg2jZCdPCTrBfbWgRU8PwYCI93K1v/AHI9gFs2Ajz1XiuVaObNbs94EgcaJ/2FQ7sbzJ4Q7wVbUQI/Je8FvdBjA3+irhiRSBSHFVTD9O+tNoy43n/XuIQ+sVw6ZnYvSNHq4ISa9Id9dHokMRCRPn9CHIWHxCqAlAlSf1jZQK4lEos50eHuIj6/B1YeaR6pqIUntp8UE9NGq4O0WJUX+2p77Aa9J3jRiTqHPtDdATmb8wzM8Rhq/cE0la+16qLE/E5c0rYhG6W4dOE900m4rysSpwPkCNI5kWiujy5pkJPWPgacvfLFFIzpjDyycpYmbxPiJVpybLJP2n6vzgU/BRXQLtY8MZCSWRP31cz8+Jqa4LqU8jTUcxryMif3siNmhVQALi9gIFWmg2F8UzB5/pwgJgPmW6FpqExfhh8KjCKVvbkLJ+Eg6yWbDUltnTfzPt+n5dPMBlJx0se7qtp7xbMb8ReT68h35LRN/B854LDtSZhB/lLg6yPPX6Tlh17aTBl1MMy7UFm29ht4fsbD/lC0DegviZ4+RUCXdloyo7Ji/Q/twQrEomIPF6H0CWCWiwDVyaUfrSukubFB3GAE=",
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [
+            {
+              "text": "",
+              "type": "summary_text"
+            }
+          ],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 7,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 8,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "A5C95 ",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 9,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "59-BC1BE ",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 10,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "72",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 11,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "A5C95 59-BC1BE 72",
+          "type": "output_text"
+        },
+        "sequence_number": 12,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "A5C95 59-BC1BE 72",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 13,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "anthropic/claude-opus-5.5",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "text": "",
+                  "type": "reasoning_text"
+                }
+              ],
+              "encrypted_content": "tokedex.anthropic-thinking.v1:CAQS9wQKEggUEAEYAjgBQgh0aGlua2luZxIMz34xx/9deZ/ozbzZGgxQrfIjfJRBK5+af60iMBYaRXmWm71J5LQ/NyToAvJMBqviQhDdeGlOLBcOqU5EV9jTUgS0Jm2MFWgy0Xv94SqSBHUQDGyb8ijdKyzJEHyCxYranewZBaof76BBdUht1GOie2c5+7rAh616zGpJRnO6Aat99vAYxoeZq/i1rL1qIddpmftUQU0WKQoIkZBURejsBsB/5cMyDeg2jZCdPCTrBfbWgRU8PwYCI93K1v/AHI9gFs2Ajz1XiuVaObNbs94EgcaJ/2FQ7sbzJ4Q7wVbUQI/Je8FvdBjA3+irhiRSBSHFVTD9O+tNoy43n/XuIQ+sVw6ZnYvSNHq4ISa9Id9dHokMRCRPn9CHIWHxCqAlAlSf1jZQK4lEos50eHuIj6/B1YeaR6pqIUntp8UE9NGq4O0WJUX+2p77Aa9J3jRiTqHPtDdATmb8wzM8Rhq/cE0la+16qLE/E5c0rYhG6W4dOE900m4rysSpwPkCNI5kWiujy5pkJPWPgacvfLFFIzpjDyycpYmbxPiJVpybLJP2n6vzgU/BRXQLtY8MZCSWRP31cz8+Jqa4LqU8jTUcxryMif3siNmhVQALi9gIFWmg2F8UzB5/pwgJgPmW6FpqExfhh8KjCKVvbkLJ+Eg6yWbDUltnTfzPt+n5dPMBlJx0se7qtp7xbMb8ReT68h35LRN/B854LDtSZhB/lLg6yPPX6Tlh17aTBl1MMy7UFm29ht4fsbD/lC0DegviZ4+RUCXdloyo7Ji/Q/twQrEomIPF6H0CWCWiwDVyaUfrSukubFB3GAE=",
+              "id": "router-reasoning:$identity-1",
+              "status": "completed",
+              "summary": [
+                {
+                  "text": "",
+                  "type": "summary_text"
+                }
+              ],
+              "type": "reasoning"
+            },
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "A5C95 59-BC1BE 72",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 597,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 81,
+            "output_tokens_details": {
+              "reasoning_tokens": 65
+            },
+            "total_tokens": 678
+          }
+        },
+        "sequence_number": 14,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "fd787ac841748cedc3ac298ac31903c809d05265b44d3e96d4de3248c7312406"
+}

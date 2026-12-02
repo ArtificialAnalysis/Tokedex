@@ -1,0 +1,247 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/groq/groq-chat-completions-openai-gpt-oss-120b-default/responses/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "groq"
+        },
+        "body": {
+          "model": "openai/gpt-oss-120b",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_6daa436bdee9407985234f4213f112b4",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "We need to call the lookup function for key \"alpha\" and \"beta\". Use the functions namespace. Let's call lookup twice."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "function_call",
+              "id": "call_881b143b04904df1ab80eb5455708076",
+              "status": "completed",
+              "call_id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+              "output": "A37A1 22"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "groq-chat-completions--openai/gpt-oss-120b--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "openai/gpt-oss-120b",
+          "x-tokedex-provider": "groq",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1795929821,
+          "model": "openai/gpt-oss-120b",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Now lookup beta."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "function_call",
+              "id": "$identity-2",
+              "status": "completed",
+              "call_id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            }
+          ],
+          "usage": {
+            "input_tokens": 231,
+            "output_tokens": 27,
+            "total_tokens": 258,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 5
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "groq:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.groq.com/openai/v1/chat/completions",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning": "We need to call the lookup function for key \"alpha\" and \"beta\". Use the functions namespace. Let's call lookup twice.",
+            "tool_calls": [
+              {
+                "id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+            "content": "A37A1 22"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "reasoning_effort": "high",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1795929821,
+      "id": "$identity-0",
+      "model": "openai/gpt-oss-120b",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "Now lookup beta.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "arguments": "{\"key\":\"beta\"}",
+          "call_id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 231,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 27,
+        "output_tokens_details": {
+          "reasoning_tokens": 5
+        },
+        "total_tokens": 258
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "groq:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "70ef3b8cf702505effc6cc7ba7fd6900b8b0c5fff4cb05dd8752cd4e5fde9f53"
+}

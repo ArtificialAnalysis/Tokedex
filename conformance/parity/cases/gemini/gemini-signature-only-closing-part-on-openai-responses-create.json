@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gemini/gemini-signature-only-closing-part-on-openai-responses-create",
+  "source": "embedded Gemini matches the gateway native binding > Gemini signature-only closing part on openai.responses create",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-google",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemini-3.1-pro-preview",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "answer"
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "c2ln"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

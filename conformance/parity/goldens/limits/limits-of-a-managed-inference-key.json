@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "limits/limits-of-a-managed-inference-key",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/limits",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "object": "limits",
+          "key_id": "$identity-0",
+          "budgets": [
+            {
+              "scope": "key",
+              "window": "total",
+              "applies_via": "explicit",
+              "resets_at": null,
+              "exhausted": false,
+              "limit_usd": "20.000000",
+              "spent_usd": "0.000000",
+              "remaining_usd": "20.000000"
+            },
+            {
+              "scope": "org",
+              "window": "month",
+              "applies_via": "explicit",
+              "resets_at": "2026-10-01T00:00:00.000Z",
+              "exhausted": false
+            }
+          ],
+          "rate_limits": [
+            {
+              "scope": "key",
+              "requests_per_minute": 60,
+              "remaining": 60,
+              "reset_ms": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "budgets": [
+        {
+          "applies_via": "explicit",
+          "exhausted": false,
+          "limit_usd": "20.000000",
+          "remaining_usd": "20.000000",
+          "resets_at": null,
+          "scope": "key",
+          "spent_usd": "0.000000",
+          "window": "total"
+        },
+        {
+          "applies_via": "explicit",
+          "exhausted": false,
+          "resets_at": "2026-10-01T00:00:00.000Z",
+          "scope": "org",
+          "window": "month"
+        }
+      ],
+      "key_id": "$identity-0",
+      "object": "limits",
+      "rate_limits": [
+        {
+          "remaining": 60,
+          "requests_per_minute": 60,
+          "reset_ms": 0,
+          "scope": "key"
+        }
+      ]
+    }
+  },
+  "caseDigest": "1fe27af4453cf9b850d94b8d033db0ce08136c236a0ecdd1a65be3c3debda19a"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-server-reasoning-controls/responses-rejects-an-unknown-field-beside-an-admitted-reasoning-control",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: This custom model accepts only typed reasoning controls"
+    }
+  },
+  "caseDigest": "286f05518a8bc5060784fe35c7acec5b8cf75cfe267affba848d9cf02ad9f8bc"
+}

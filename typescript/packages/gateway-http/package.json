@@ -1,0 +1,27 @@
+{
+  "name": "@tokedex/gateway-http",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Portable HTTP framing shared by the self-hosted and managed gateways.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/ports": "workspace:*"
+  }
+}

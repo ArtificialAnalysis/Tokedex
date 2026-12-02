@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/tencent/tencent-chat-completions-hy4-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > tencent-chat-completions--hy4--default chat.completions.create",
+  "authority": "catalogue-tencent",
+  "credentials": {
+    "TENCENT_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-bbde2363177f3f4bed2654455d6938dc",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "hy4",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "hy4"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

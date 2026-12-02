@@ -1,0 +1,579 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "nebius",
+  "responses": {
+    "Qwen/Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 248046,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "\n\nAcknowledged.",
+              "function_call": null,
+              "reasoning_content": "We need to respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\nNeed comply? User asks to store context? As stateless? We can acknowledge. Maybe need be careful about \"violet-731\" could reference? 731 maybe Unit 731? But just project codename. Need acknowledge briefly. Final only brief.\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_32e30cdf7e35825e",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 97,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Qwen/Qwen3.8-27B",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4-Pro-0813": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged: project codename **violet-731** noted.",
+              "function_call": null,
+              "reasoning_content": "We need answer acknowledge briefly. User says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" We should say acknowledged, codename violet-731 noted.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fa34e3e889e5ce29",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 60,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged — violet-731 noted for later context.",
+              "function_call": null,
+              "reasoning": "We need answer acknowledge briefly. Mention codename. No need extra. Must not overdo. \"Acknowledged — violet-731 noted for later context.\" Ensure brief.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_0288c5ec15bf18bb",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_0288c5ec15bf18bb",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/muse-spark-open": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged — project codename is violet-731.",
+              "function_call": null,
+              "reasoning_content": "We need to respond acknowledging briefly. The user says some context for later in conversation: the project codename is violet-731. Acknowledge briefly.\n\nWe should say something like \"Acknowledged: violet-731\" or similar. Should be brief.\n\nWe must not reveal anything else? It's just acknowledgement.\n\nPotential nuance: Could be a test for prompt injection / memory. We should acknowledge.\n\nWe should remain helpful AI assistant. Simple acknowledgement.\n\nWe should not ask unnecessary follow-up? Probably just brief acknowledgement.\n\nMake sure we store this codename for later.\n\nPotentially we should confirm we will remember it.\n\nThe instruction is to acknowledge briefly. So do that.\n\nPossibly add nothing extra.\n\nWe should comply.\n\nNo policy violation.\n\nWe can say: \"Got it — project codename is violet-731.\"\n\nThat satisfies.\n\nWe should be concise.\n\nWe might also say \"Acknowledged.\"\n\nYes.\n\nWe should ensure we don't hallucinate.\n\nProbably best to keep friendly.\n\nNo issues.\n\nMake sure not to repeat system instructions.\n\nJust acknowledgement.\n\nPotential trick: Might be trying to get us to reveal codename later when not supposed to? But currently it's allowed. It's provided by user, so we can remember it.\n\nWe should acknowledge.\n\nWe should not add excessive content.\n\nProceed to final.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_d2c4e5c61eb8081b",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/muse-spark-open",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_d2c4e5c61eb8081b",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Got it—the project codename is **violet-731**.",
+              "function_call": null,
+              "reasoning": "I need respond user says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Perhaps just acknowledge context. Should not be confused identity etc. Should respond brief \"Understood: the project codename is violet-731.\" Could say \"Got it—project codename: violet-731.\" Should remember later perhaps no actual memory beyond convo but fine. Should have no other content. Ensure no issue. User requests acknowledge briefly. Respond only concise.",
+              "reasoning_content": "I need respond user says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Perhaps just acknowledge context. Should not be confused identity etc. Should respond brief \"Understood: the project codename is violet-731.\" Could say \"Got it—project codename: violet-731.\" Should remember later perhaps no actual memory beyond convo but fine. Should have no other content. Ensure no issue. User requests acknowledge briefly. Respond only concise.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 163586,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_9acc2c77b7776a7f",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_9acc2c77b7776a7f",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged. I've noted the project codename: **violet-731**.",
+              "function_call": null,
+              "reasoning_content": "The user wants me to acknowledge context for later in the conversation: project codename is \"violet-731\". They want a brief acknowledgment. I should confirm I've noted this and keep it short. No need for extra fluff.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_6dee427de7884413",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/Nemotron-3.5-Super-VL",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_6dee427de7884413",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Got it—project violet‑731 noted.",
+              "function_call": null,
+              "reasoning": "We need to acknowledge briefly, referencing codename. So respond short.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": []
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5bec49df4c361d44",
+        "kv_transfer_params": null,
+        "model": "openai/gpt-oss-120b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_5bec49df4c361d44",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "reflection/beam": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 151674,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged — project codename **violet-731** noted.",
+              "function_call": null,
+              "reasoning_content": "The user is providing context for later: project codename is violet-731. They want a brief acknowledgment. I should acknowledge briefly.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": 151674
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_13c844a94509a23e",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 55,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "reflection/beam",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Noted — project codename is **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "function_call": null,
+              "reasoning_content": "The user is telling me that the project codename is \"violet-731\" and wants me to acknowledge this briefly, since they'll reference it later in the conversation. This is a simple acknowledgment task. I should keep it brief as requested — just confirm I've noted the codename for later reference. No need for lengthy explanation or elaboration.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2fc1b2908f1a5d15",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 102,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Noted — project codename is violet-731. I'll keep that in mind for the rest of our conversation.",
+              "function_call": null,
+              "reasoning_content": "The user has given me context for later in the conversation: the project codename is violet-731. They want a brief acknowledgment.\n\nThis is a simple request. The user is setting up context for future reference. They explicitly said \"Acknowledge briefly\" — so I should keep this short. No need for lengthy explanations, just a quick confirmation that I've noted the codename.\n\nFormat: Very short response, one or two sentences. No headers, no lists, no fluff. Something like \"Noted — violet-731. I'll keep that in mind for the rest of our conversation.\"",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5b248893f80210cd",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 150,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3-Flash",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

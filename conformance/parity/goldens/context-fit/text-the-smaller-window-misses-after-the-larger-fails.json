@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "context-fit/text-the-smaller-window-misses-after-the-larger-fails",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "openai/gpt-oss-120b",
+          "messages": [
+            {
+              "role": "user",
+              "content": {
+                "$repeat": "a",
+                "count": 512000
+              }
+            }
+          ],
+          "max_completion_tokens": 64
+        }
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_unavailable",
+            "message": "upstream unavailable",
+            "type": "api_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.tokenfactory.nebius.com/v1/chat/completions",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": {
+              "$repeat": "a",
+              "count": 512000
+            }
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 503,
+    "error": {
+      "code": "provider_unavailable",
+      "message": "upstream unavailable",
+      "type": "api_error"
+    }
+  },
+  "caseDigest": "2f7e3b1b2d3bcf92d0704ca7334735360d53af909cecf5493e97c5872a1e100a"
+}

@@ -1,0 +1,42 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "thinking-machines",
+  "responses": {
+    "thinkingmachines/Inkling-2-Mini:peft:262144": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — violet-731. I'll keep that in mind for this conversation.",
+              "name": null,
+              "reasoning_content": "The user says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n\n This is a simple acknowledgment request. I should acknowledge the codename briefly, without elaborating or inventing extra context. No safety issues — it's just a project codename. I should not pretend to have prior memory beyond this message, but acknowledging the context given is fine. Keep it brief.\n\n Note: There's no actual task yet other than acknowledging the context for later. So I should just say something like \"Noted — violet-731.\" Keep concise.\n\n I should be careful not to claim I have persistent memory across conversations? The user says \"Some context for later in this conversation\" — within this conversation, I can acknowledge. That's fine. I can also note I'll keep it in mind for this conversation.\n\n No extra details needed.",
+              "role": "assistant",
+              "tool_call_id": null,
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d691883886980fcb",
+        "model": "thinkingmachines/Inkling-2-Mini:peft:262144",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

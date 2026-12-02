@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing/another-400-on-a-group-spanning-continuation-domains-is-not-retried",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > another 400 on a Group spanning continuation domains is not retried",
+  "authority": "differential-routing",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "openai/gpt-6-luna",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "summary": [],
+            "encrypted_content": "Zml4dHVyZS1lbmNyeXB0ZWQtcmVhc29uaW5n"
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Hi."
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Again."
+          }
+        ],
+        "store": false,
+        "prompt_cache_key": "fixture-client-key",
+        "include": [
+          "reasoning.encrypted_content"
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 400,
+      "json": {
+        "error": {
+          "type": "invalid_request_error",
+          "code": "invalid_value",
+          "param": null,
+          "message": "The encrypted content for item rs_fixture could not be verified."
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": false,
+    "dispatches": 1,
+    "status": 400
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

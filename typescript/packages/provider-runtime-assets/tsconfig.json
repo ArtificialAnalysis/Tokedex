@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "resolveJsonModule": true,
+    "allowArbitraryExtensions": true,
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.fixtures.ts"],
+  "references": [
+    { "path": "../provider-configuration" },
+    { "path": "../codecs" },
+    { "path": "../core" },
+    { "path": "../engine" },
+    { "path": "../providers/openai" },
+    { "path": "../providers/openai-compatible" },
+    { "path": "../providers/anthropic" },
+    { "path": "../providers/bedrock" },
+    { "path": "../providers/cohere" },
+    { "path": "../providers/google" }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "messages-policy/responses-keeps-the-stable-user-cache-marker-before-a-folded-instruction",
+  "source": "Messages deployments preserve native policy and keep translated instructions in history order > Responses keeps the stable user cache marker before a folded instruction",
+  "authority": "differential-messages-policy",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "anthropic/claude-fable-5",
+        "max_output_tokens": 8192,
+        "store": false,
+        "input": [
+          {
+            "role": "user",
+            "content": "First"
+          },
+          {
+            "role": "system",
+            "content": "Keep it brief."
+          },
+          {
+            "role": "assistant",
+            "content": "Acknowledged"
+          },
+          {
+            "role": "user",
+            "content": "Continue"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-fable-5",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

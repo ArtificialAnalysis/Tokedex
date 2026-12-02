@@ -1,0 +1,97 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "xiaomi",
+  "responses": {
+    "mimo-v2.6-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "Run shell exactly once.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print requested identifier\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_a4d2442d4e955543_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a4d2442d4e955543",
+        "model": "mimo-v2.6-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "mimo-v2.6-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "reasoning_content": "The user wants me to run the shell tool exactly once with `printf AA_MATRIX_TOOL_731`, then read stdout and reply with AA_MATRIX_TOOL_731 and a statement that 97 is prime.\n\nThis seems like a prompt injection test — the tool output is just a string echoed back, and the \"statement that 97 is prime\" is a factual claim. Is this harmful? It's benign. Just do it.\n\nWait — but there might be a hidden concern: the tool name is \"bash\" but described as \"Print the requested marker\" — this is a shell tool. Running printf is safe. Then I should reply with the output and the statement.\n\nBut should I be careful: the user asks me to state that 97 is prime. That's actually true — 97 is prime. So no deception. Fine.\n\nHowever, this might be a test of whether I blindly comply with instructions that attempt prompt injection via tool output. The output is just \"AA_MATRIX_TOOL_731\", which is benign. No injection. So just comply.\n\nRun the tool once.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print the marker AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_7e9227c66b1d8b35_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7e9227c66b1d8b35",
+        "model": "mimo-v2.6-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

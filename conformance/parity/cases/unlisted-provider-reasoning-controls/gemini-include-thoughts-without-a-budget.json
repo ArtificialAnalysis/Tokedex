@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "unlisted-provider-reasoning-controls/gemini-include-thoughts-without-a-budget",
+  "source": "hosted models preserve exact native reasoning controls across all three SDKs > Gemini include thoughts without a budget",
+  "authority": "differential-unlisted-provider-reasoning-controls",
+  "reference": "typescript",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-provider-responses",
+        "provider": "openai",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "openai.responses"
+      },
+      {
+        "model": "fixture-provider-messages",
+        "provider": "minimax",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "anthropic.messages",
+        "messages": {
+          "maxOutputTokens": 4096
+        }
+      },
+      {
+        "model": "fixture-provider-gemini",
+        "provider": "google",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "google.generate-content"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "generate_content.create",
+      "body": {
+        "model": "fixture-provider-gemini",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "thinkingConfig": {
+            "includeThoughts": true
+          }
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "fixture-unlisted-upstream",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true
+        }
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/deepinfra/deepinfra-chat-completions-deepseek-ai-deepseek-v4-flash-0731-default/responses-control-responses-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > deepinfra-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default responses-control-responses.create",
+  "authority": "catalogue-deepinfra",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "sdk-qualification-35bb177c6d6eb155b20a3c7f28abd10c-responses-control",
+        "input": "Reply ready.",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "deepseek-ai/DeepSeek-V4-Flash-0731"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

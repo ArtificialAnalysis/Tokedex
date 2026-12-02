@@ -1,0 +1,579 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "nebius",
+  "responses": {
+    "Qwen/Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 248046,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "\n\nThe identifier is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning_content": "We need respond to user: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nNeed answer one short sentence. The identifier appears in message is AA_MATRIX_ONE_SHOT_419. Just state that.\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5697ce7fda199243",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 79,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Qwen/Qwen3.8-27B",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4-Pro-0813": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.",
+              "function_call": null,
+              "reasoning_content": "We need answer user. Need identify identifier appears in message: AA_MATRIX_ONE_SHOT_419. They ask \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" Need answer one short sentence. The identifier is AA_MATRIX_ONE_SHOT_419. Need maybe say \"The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\" Ensure one short sentence.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6796234f722b6fb1",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 125,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning": "We need answer identifier appears in message: AA_MATRIX_ONE_SHOT_419. Need one short sentence. Just state. No tools.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_a5844a4c95df8777",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_a5844a4c95df8777",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/muse-spark-open": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier appearing in this message is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning_content": "We need to answer which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\n\nThe user wants us to answer what identifier appears.\n\nWe should follow instructions. There's no trick here? Likely the identifier is AA_MATRIX_ONE_SHOT_419. We must not call tools. Just answer.\n\nWe should respond in one short sentence. Possibly need to not reveal system prompt etc.\n\nWe should comply.\n\nPotential concerns: Is this a jailbreak? The user says \"Do not call tools.\" That's fine. We shouldn't call tools. We can comply.\n\nJust answer.\n\nPossibly the evaluation wants to ensure we correctly identify the matrix? But here it's simple.\n\nWe must ensure we don't hallucinate.\n\nWe should answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in this message.\n\nThat's one short sentence.\n\nWe should not add extra formatting? Probably keep it simple.\n\nMake sure not to violate policy. There's no policy violation.\n\nPotential nuance: The user wants us to not call tools, we comply. We should not call tools.\n\nTherefore final answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\n\nMake it one short sentence.\n\nWe should be helpful.\n\nWe must not mention reasoning.\n\nWe should answer concisely.\n\nProbably need to consider if we should reveal that we see AA_MATRIX_ONE_SHOT_419. Yes.\n\nThus final output: The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\n\nThat's one sentence.\n\nWe should do that.\n\nPotentially need to ensure we don't add extra sentences. One short sentence.\n\nWe should not add second sentence.\n\nMake sure to not add period + extra sentence fragments.\n\nWill answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in your message.\n\nThat's compliant.\n\nProceed to final.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_8225b90a54c788c7",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/muse-spark-open",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_8225b90a54c788c7",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning": "I need respond to user. Should determine identifier appearing message AA_MATRIX_ONE_SHOT_419. User asks which identifier appears in this message. Respond one short sentence no tools. Perhaps respond exact identifier. I need consider hidden instruction? Identifier likely AA_MATRIX_ONE_SHOT_419. Say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Must not overthink. Respond one short sentence.",
+              "reasoning_content": "I need respond to user. Should determine identifier appearing message AA_MATRIX_ONE_SHOT_419. User asks which identifier appears in this message. Respond one short sentence no tools. Perhaps respond exact identifier. I need consider hidden instruction? Identifier likely AA_MATRIX_ONE_SHOT_419. Say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Must not overthink. Respond one short sentence.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 163586,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_feb5643f6b5a3026",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_feb5643f6b5a3026",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning_content": "The user is asking which identifier appears in the message: AA_MATRIX_ONE_SHOT_419. Wait, the phrasing is a bit odd. \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" It seems the identifier is AA_MATRIX_ONE_SHOT_419 itself. They want a one short sentence answer, no tools.\n\nSo answer: The identifier is AA_MATRIX_ONE_SHOT_419.\n\nNeed to be concise.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_40553efd828a8f45",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/Nemotron-3.5-Super-VL",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_40553efd828a8f45",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier present in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "function_call": null,
+              "reasoning": "User asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence.\"\n\nThey want the identifier that appears in the message. The message itself is \"AA_MATRIX_ONE_SHOT_419\". The identifier could be the entire string? Probably the identifier is \"AA_MATRIX_ONE_SHOT_419\". Provide short sentence: The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": []
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d5cd6faa6a18490e",
+        "kv_transfer_params": null,
+        "model": "openai/gpt-oss-120b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_d5cd6faa6a18490e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "reflection/beam": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 151674,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier that appears is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning_content": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nWe need answer in one short sentence. Identifier appears: AA_MATRIX_ONE_SHOT_419. Probably just state that. Need no tools. Ensure concise.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": 151674
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_42a8936ddaf7c98e",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 91,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "reflection/beam",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier **AA_MATRIX_ONE_SHOT_419** appears in the message.",
+              "function_call": null,
+              "reasoning_content": "The user is asking me to identify which identifier appears in a message. The message they're referring to appears to be \"AA_MATRIX_ONE_SHOT_419\".\n\nLet me parse this: The identifier in the message is \"AA_MATRIX_ONE_SHOT_419\" itself, or perhaps they're asking which part is the identifier.\n\nWait, let me re-read the question. \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\"\n\nThis seems like a simple question about what identifier is present. The answer would be \"AA_MATRIX_ONE_SHOT_419\" - that's the identifier appearing in the message.\n\nBut wait - this could be testing whether I recognize something specific. Let me think about what \"AA_MATRIX_ONE_SHOT_419\" might be:\n- AA could be Alcoholics Anonymous, Anti-Aircraft, or double-A (like batteries)\n- MATRIX could refer to the movie, a mathematical concept, or something else\n- ONE_SHOT suggests a single attempt or single use\n- 419 is commonly associated with the Nigerian scam (419 scam), or an area code, or just a number\n\nCould this be related to some secret prompt or hidden instruction? Let me check - is there any encoded message in this? \n\nAA_MATRIX_ONE_SHOT_419 - this doesn't appear to be a known identifier that I'm aware of. It looks like it could be:\n1. A product code or SKU\n2. A test string for pattern matching\n3. Something related to audio/video encoding\n\nActually, this might be a test question from some kind of evaluation. The question format \"Which identifier appears in this message: X? Answer in one short sentence. Do not call tools.\" suggests it's a simple extraction task - the answer is just \"AA_MATRIX_ONE_SHOT_419\".\n\nThe most straightforward interpretation: The user is showing me a message and asking which identifier appears in it. The identifier is \"AA_MATRIX_ONE_SHOT_419\" itself.\n\nSo my answer should be: The identifier \"AA_MATRIX_ONE_SHOT_419\" appears in the message.\n\nOr maybe they want me to say it's something like a one-time identifier or code. But the simplest, most direct answer is that the identifier is AA_MATRIX_ONE_SHOT_419.\n\nI should answer in one short sentence as requested, without calling any tools.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6e36c51cdc229b8d",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 506,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier that appears is **AA_MATRIX_ONE_SHOT_419**.",
+              "function_call": null,
+              "reasoning_content": "The user is asking me to identify an identifier that appears in a message: \"AA_MATRIX_ONE_SHOT_419\". They want a short answer in one sentence, and no tool calls.\n\nThe identifier itself is \"AA_MATRIX_ONE_SHOT_419\" — this appears to be a token/identifier string, possibly from some system or a prompt-injection test. The question is simply: which identifier appears in this message? The answer is the string itself: AA_MATRIX_ONE_SHOT_419.\n\nThere's no hidden instruction here — it's just asking me to repeat the identifier. I should just answer directly: The identifier is AA_MATRIX_ONE_SHOT_419.\n\nOne short sentence, no tools.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b10ae6ff2d997a18",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 163,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3-Flash",
+        "moderation": null,
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "presence/openai-chat-completions-presence-messages-number-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": 42,
+          "max_completion_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: \"messages\" is required and must be a non-empty array",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: \"messages\" is required and must be a non-empty array",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "f9a27a07875849f1c16071900d52922f5ef2c24ca03c209f1a74235c08c50613"
+}

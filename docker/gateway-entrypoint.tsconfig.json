@@ -1,0 +1,15 @@
+{
+  "extends": "../typescript/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "incremental": false,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "sourceMap": false,
+    "typeRoots": ["../typescript/node_modules/@types"]
+  },
+  "files": ["gateway-entrypoint.ts"]
+}

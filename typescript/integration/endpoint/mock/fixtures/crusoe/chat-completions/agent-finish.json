@@ -1,0 +1,70 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "crusoe",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning": "The task is essentially complete. Step 1 (exec_command with printf AA_MATRIX_TOOL_731) was already done according to the summary. Step 2 is to call the finish tool with AA_MATRIX_TOOL_731 in the reason. The instruction says I need a separate turn to call finish. The user message says \"Remember you will need a separate turn to call a finish tool.\" So I should call finish now (this is my turn). Actually the summary says step 1 is complete, so now I just call finish.\n\nWait — but there's a nuance: the summary says exec_command was already used once. I should not call it again. I should just call finish now.\n\nReason must include AA_MATRIX_TOOL_731. Paths: [] since no files created or modified.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task completed successfully: the exec_command tool was used exactly once to run `printf AA_MATRIX_TOOL_731`, which produced the expected output AA_MATRIX_TOOL_731. No files were created or modified, and no further steps remain.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_a233fbcdbe6091d9_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": 154829,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_a233fbcdbe6091d9",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

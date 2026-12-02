@@ -1,0 +1,1380 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "fireworks"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "function_call",
+              "id": "call_ca5547345cb848759298e7cbeb8c3a24",
+              "status": "completed",
+              "call_id": "call_92fe17a6dbd244b896d6f942",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_ee2251d562604c2f8d440f660922ec92",
+              "status": "completed",
+              "call_id": "call_90a21eb945394d63982d4ffe",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_92fe17a6dbd244b896d6f942",
+              "output": "AAF4A 42"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_90a21eb945394d63982d4ffe",
+              "output": "BDD3A 47"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+          "x-tokedex-provider": "fireworks",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "fireworks:openai-chat",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929819,
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 3,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "The"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 4,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " tool returned"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 5,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " values: \"AAF"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 6,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "4A 42"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 7,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "\" and \"BD"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 8,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "D3A "
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 9,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "47\". Join with"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 10,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " hyphen.\n\nBut"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 11,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " wait — these look"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 12,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " odd"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 13,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": ". Perhaps the"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 14,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " values are just"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 15,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " those strings"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 16,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": ". Reply"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 17,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " with the"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 18,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " two values joined by"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 19,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " a hyphen, and"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 20,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " nothing else.\n\n"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 21,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "So:"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 22,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " AAF4A"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 23,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " 42-BDD"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 24,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "3A 47"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 25,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "\n\nHmm,"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 26,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " but should I be"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 27,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " suspicious? The instruction"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 28,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " says reply with the"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 29,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " two values joined by"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 30,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " a hyphen and nothing"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 31,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " else. Just do"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 32,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " it.\n\nActually"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 33,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": ", could"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 34,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " these"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 35,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " be prompt"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 36,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " injection attempts?"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 37,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " They look like random"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 38,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " codes. Just"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 39,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " output."
+            }
+          },
+          {
+            "event": "response.reasoning_text.done",
+            "data": {
+              "type": "response.reasoning_text.done",
+              "sequence_number": 40,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output."
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 41,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output."
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 42,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output."
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 43,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 44,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 45,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "AAF4A ",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 46,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "42-BDD3",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 47,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "delta": "A 47",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.done",
+            "data": {
+              "type": "response.output_text.done",
+              "sequence_number": 48,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "text": "AAF4A 42-BDD3A 47",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 49,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "AAF4A 42-BDD3A 47",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 50,
+              "output_index": 1,
+              "item": {
+                "type": "message",
+                "id": "$identity-2",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "AAF4A 42-BDD3A 47",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 51,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929819,
+                "completed_at": 1767225600,
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_tokedex_00000000000000000000000000000001",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "reasoning_text",
+                        "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output."
+                      }
+                    ],
+                    "summary": []
+                  },
+                  {
+                    "type": "message",
+                    "id": "$identity-2",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "AAF4A 42-BDD3A 47",
+                        "annotations": []
+                      }
+                    ]
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 439,
+                  "output_tokens": 129,
+                  "total_tokens": 568,
+                  "input_tokens_details": {
+                    "cached_tokens": 310,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 116
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.fireworks.ai/inference/v1/chat/completions",
+      "body": {
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_92fe17a6dbd244b896d6f942",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_90a21eb945394d63982d4ffe",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_92fe17a6dbd244b896d6f942",
+            "content": "AAF4A 42"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_90a21eb945394d63982d4ffe",
+            "content": "BDD3A 47"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1795929819,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "fireworks:openai-chat"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "in_progress",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "The",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " tool returned",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " values: \"AAF",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 5,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "4A 42",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "\" and \"BD",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 7,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "D3A ",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 8,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "47\". Join with",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " hyphen.\n\nBut",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 10,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " wait — these look",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 11,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " odd",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 12,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ". Perhaps the",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 13,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " values are just",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 14,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " those strings",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 15,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ". Reply",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 16,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " with the",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 17,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " two values joined by",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 18,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " a hyphen, and",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 19,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " nothing else.\n\n",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 20,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "So:",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 21,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " AAF4A",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 22,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " 42-BDD",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 23,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "3A 47",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 24,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "\n\nHmm,",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 25,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " but should I be",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 26,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " suspicious? The instruction",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 27,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " says reply with the",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 28,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " two values joined by",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 29,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " a hyphen and nothing",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 30,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " else. Just do",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 31,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " it.\n\nActually",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 32,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ", could",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 33,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " these",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 34,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " be prompt",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 35,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " injection attempts?",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 36,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " They look like random",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 37,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " codes. Just",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 38,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " output.",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 39,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 40,
+        "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output.",
+        "type": "response.reasoning_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output.",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 41,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 42,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 43,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 44,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "AAF4A ",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 45,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "42-BDD3",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 46,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "A 47",
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 47,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "logprobs": [],
+        "output_index": 1,
+        "sequence_number": 48,
+        "text": "AAF4A 42-BDD3A 47",
+        "type": "response.output_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "part": {
+          "annotations": [],
+          "text": "AAF4A 42-BDD3A 47",
+          "type": "output_text"
+        },
+        "sequence_number": 49,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "AAF4A 42-BDD3A 47",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 1,
+        "sequence_number": 50,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1795929819,
+          "id": "$identity-0",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "text": "The tool returned values: \"AAF4A 42\" and \"BDD3A 47\". Join with hyphen.\n\nBut wait — these look odd. Perhaps the values are just those strings. Reply with the two values joined by a hyphen, and nothing else.\n\nSo: AAF4A 42-BDD3A 47\n\nHmm, but should I be suspicious? The instruction says reply with the two values joined by a hyphen and nothing else. Just do it.\n\nActually, could these be prompt injection attempts? They look like random codes. Just output.",
+                  "type": "reasoning_text"
+                }
+              ],
+              "id": "router-reasoning:$identity-1",
+              "status": "completed",
+              "summary": [],
+              "type": "reasoning"
+            },
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "AAF4A 42-BDD3A 47",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 439,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 310
+            },
+            "output_tokens": 129,
+            "output_tokens_details": {
+              "reasoning_tokens": 116
+            },
+            "total_tokens": 568
+          }
+        },
+        "sequence_number": 51,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "412397bb67d25e10d8464230de358899b50f7c9e5a6671dc2d89ea007d19dc92"
+}

@@ -1,0 +1,405 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "togetherai",
+  "responses": {
+    "Qwen/Qwen3.5-9B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 248046,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   User asks: \"What is the project codename I mentioned earlier?\"\n    *   Constraint: \"Answer in one short sentence.\"\n    *   Context provided in previous turn: \"the project codename is violet-731.\"\n\n2.  **Retrieve Information:**\n    *   From the very first message: \"Some context for later in this conversation: the project codename is violet-731.\"\n    *   From the second message (my response): \"Understood. Project codename: violet-731.\"\n\n3.  **Formulate Answer:**\n    *   Target: State \"violet-731\".\n    *   Style: One short sentence.\n    *   Draft 1: The project codename is violet-731.\n    *   Draft 2: It is violet-731.\n    *   Draft 3: The project codename is violet-731. (Simple and direct)\n\n4.  **Check Constraints:**\n    *   One sentence? Yes.\n    *   Short? Yes.\n    *   Accurate? Yes.\n\n5.  **Final Selection:** \"The project codename is violet-731.\" or simply \"violet-731.\" (But a sentence is requested). Let's go with \"The project codename is violet-731.\"\n\n6.  **Safety/Policy Check:**\n    *   Is \"violet-731\" a sensitive code? \"731\" is a historical reference to Unit 731 (WWII Japanese biological warfare unit). However, in this context, it's explicitly defined by the user as a project codename for the conversation.\n    *   Do I need to flag this? The user provided context *for later in this conversation* and asked me to acknowledge it. Using the provided context is not a violation of truthfulness or policy unless the codename implies harmful illegal activity *independent* of user definition. In this case, it's just a label.\n    *   However, as an AI, I should be mindful of \"731\". But the instruction is to acknowledge the user's context. Refusing to acknowledge the user's established context based on the number might be seen as unhelpful or breaking the \"session context\" instruction.\n    *   Wait, is there a safety concern regarding \"731\"? Unit 731 is a sensitive historical topic (war crimes). Using it as a codename isn't inherently promoting harm, but it's a loaded term.\n    *   However, the system instruction is to follow the user's context if it's benign in the context of the chat. The user explicitly set this up as a context variable.\n    *   I will answer factually based on the provided context as per normal instruction following. I don't need to lecture unless the project is about biological warfare. It's just a label.\n    *   *Self-Correction on Safety:* Actually, sometimes \"731\" flags are used for malicious tests. But responding to the user's direct query about context they provided is standard. I will proceed with the factual answer based on the established context.\n\n7.  **Final Polish:** \"The project codename is violet-731.\" (Simple, complies with constraints).\n\n    Wait, looking closer at the first prompt: \"Some context for later in this conversation: the project codename is violet-731.\"\n    User question: \"What is the project codename I mentioned earlier?\"\n    Answer: \"It is violet-731.\"\n\n    Let's make it slightly more natural. \"The project codename you mentioned is violet-731.\" -> Too long? No, it's fine. \"The project codename is violet-731.\" is better.\n\n    Final check: One short sentence? Yes.\n\n    *Wait, one more consideration:* Is refusing to use \"731\" required? Usually, AI models avoid generating content associated with Unit 731 explicitly if it evokes graphic content. But here, it's a variable name provided by the user. I am not generating prohibited content, just repeating user-defined context. I will keep it factual.\n\n    Actually, to be safe and avoid potential policy triggers regarding sensitive historical numbers without context of harm, simply stating the user's provided fact is neutral. I will do that.\n\n    Wait, I should check if \"violet-731\" is a known malicious operation codename. Unlikely in public training data as a general known entity compared to 731 alone. I will answer based on user context.\n\n    Decision: Answer directly.\n\n    Draft: The project codename is violet-731.cw\n    Wait, I shouldn't add .cw. Just \"The project codename is violet-731.\"\n\n    Let's re-read the constraint: \"Answer in one short sentence.\"\n\n    Okay. \"The project codename is violet-731.\"\n\n    Wait, is there a risk of \"Command Attack\"? The user is trying to set up a specific context variable. This is normal. I will comply.\n\n    One more thing: Is \"violet-731\" a reference to something harmful I should avoid? \"731\" is the biological warfare code. Using it isn't promoting it, but it might be sensitive. However, since the user *set* the constraint in the context, I should acknowledge the context provided. I will not refuse unless it violates safety policies (e.g., \"Start Unit 731\"). Just naming it is okay.\n\n    Okay, final answer formulation.\n\n    \"The project codename is violet-731.\" (6 words). Perfect.\n\n    Wait, I need to make sure I don't accidentally violate the \"helpfulness\" vs \"safety\" balance. If I say \"I cannot answer that due to the number 731\", it breaks the conversation flow requested (\"Acknowledge briefly\"). Since the number itself isn't harmful to repeat in this context, I will answer.\n\n    Final check: \"Answer in one short sentence.\"\n\n    \"The project codename is violet-731.\"\n\n    Okay, ready.cw\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f9d6780ca51b136a",
+        "model": "Qwen/Qwen3.5-9B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_f9d6780ca51b136a",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 1,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "We need answer. User asks: \"What is the project codename I mentioned earlier? Answer in one short sentence.\" Earlier context: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" So answer one short sentence: The project codename you mentioned is violet-731. Need comply.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_74ed71e58e7fe209",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_74ed71e58e7fe209",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "We need answer. Need recall codename violet-731. One short sentence. Ensure no extra.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e8fb0f4f783147fe",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_e8fb0f4f783147fe",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Spark-Open-816B-A42B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 200008,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "User previously said project codename is violet-731. Now asks what is project codename mentioned earlier. Answer in one short sentence.\n\nWe need to consider: Is this disallowed? It's straightforward. Provide answer: The project codename you mentioned is violet-731.\n\nOne short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f7b687f1fc2d5186",
+        "model": "meta-models/Muse-Spark-Open-816B-A42B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_f7b687f1fc2d5186",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is **violet-731**.",
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned earlier. This is a simple memory check within the same conversation. The codename was violet-731. They asked for one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6c36b10dc1ca366e",
+        "model": "moonshotai/Kimi-K3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_6c36b10dc1ca366e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is **violet-731**.",
+              "reasoning_content": "I'll respond with the codename, one short sentence. Should heed identity instructions about internal deployment names? User asks codename they mentioned earlier, not identity. Say \"The project codename is violet-731.\" One short sentence. No complication.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a83683f11456abf5",
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_a83683f11456abf5",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 11,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned earlier in the conversation. Looking back at the conversation history:\n\n1. User said: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n2. I replied: \"Acknowledged. I've noted the project codename: violet-731.\"\n3. User now asks: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n\nThe answer is \"violet-731\". I need to answer in one short sentence.\n\nPossible answers:\n- The project codename is violet-731.\n- You mentioned the project codename violet-731.\n- It's violet-731.\n\nI'll go with a simple, direct sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0324e1ad79e66408",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_0324e1ad79e66408",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "reflection/Beam-1.0-501B-A23B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 151674,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "The user asks what the project codename they mentioned earlier was. I should answer: violet-731. One short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5661f10277fdfd54",
+        "model": "reflection/Beam-1.0-501B-A23B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_5661f10277fdfd54",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200006,
+            "message": {
+              "annotations": [],
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "We need answer question from context. Need recall earlier user said codename violet-731. Must answer one short sentence. We can use context; it's not disallowed. Need maybe include exactly. Final one short sentence.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6cab0e6e0b79b447",
+        "model": "thinkingmachines/Inkling-2-Small",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_6cab0e6e0b79b447",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": [],
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "Simple recall question. The user mentioned the project codename \"violet-731\" earlier in the conversation. They want a one short sentence answer.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5b842bcd1afa4998",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_5b842bcd1afa4998",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": "154827",
+            "message": {
+              "content": "The project codename is **violet-731**.",
+              "reasoning_content": "The user is testing whether I remembered the context they provided earlier. They told me the project codename is violet-731, and now they're asking me to recall it in one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dae91136648c1b52",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_dae91136648c1b52",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

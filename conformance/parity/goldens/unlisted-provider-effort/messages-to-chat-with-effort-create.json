@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "unlisted-provider-effort/messages-to-chat-with-effort-create",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.cerebras.ai/v1/chat/completions",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_completion_tokens": 64,
+        "reasoning_effort": "low",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "fixture reply",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-provider-chat",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "f2ad96c85ced1898b14d3af98d6313aef937cd25e76beb19209b0f7437601ba0"
+}

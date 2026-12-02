@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gateway-only/gemini-token-count",
+  "source": "every gateway route that no SDK method reaches answers curl as pinned > Gemini token count",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "gateway.generate_content.count_tokens",
+      "body": {
+        "model": "fixture-gemini",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Count fixture text."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "totalTokens": 5
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": []
+}

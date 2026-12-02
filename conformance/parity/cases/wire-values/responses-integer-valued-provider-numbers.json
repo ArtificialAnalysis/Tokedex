@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "wire-values/responses-integer-valued-provider-numbers",
+  "source": "SDKs preserve provider integer fields and admit function schemas by presence > responses integer-valued provider numbers",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-responses",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1e0,\"model\":\"gpt-5.3-codex\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3.0,\"output_tokens\":2,\"total_tokens\":5},\"completed_at\":2.0}",
+      "headers": {
+        "content-type": "application/json"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

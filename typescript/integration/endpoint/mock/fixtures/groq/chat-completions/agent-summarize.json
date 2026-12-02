@@ -1,0 +1,52 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "groq",
+  "responses": {
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Task Overview**  \nExecute the command `printf AA_MATRIX_TOOL_731` exactly once, capture its output, and then signal task completion with the `finish` tool, ensuring the reason includes the string **AA_MATRIX_TOOL_731**.\n\n**Progress Made**  \n- **Tool Used:** `exec_command` was called with `printf AA_MATRIX_TOOL_731`.  \n- **Outcome:** The command output was captured as `AA_MATRIX_TOOL_731`.  \n- **Files:** No files were created or modified.  \n- **Code:** No additional functions or classes were added; the task relied solely on the provided tool.\n\n**Current State**  \n- The required command has been executed successfully and the expected output verified.  \n- The only remaining step is to invoke the `finish` tool.\n\n**Next Steps**  \n- Call `finish` with an empty `paths` list and a `reason` that mentions **AA_MATRIX_TOOL_731** (e.g., “Task completed, AA_MATRIX_TOOL_731 executed”).  \n\n**Important Context**  \n- The filler text is irrelevant to the task and can be ignored.  \n- Ensure the final `finish` call includes the exact string **AA_MATRIX_TOOL_731** in its reason.  ",
+              "reasoning": "We have to answer the user request: they want a concise summary of the conversation, including Task Overview, Progress Made, etc.\n\nWe need to produce a summary. The conversation: The user gave a huge filler text, and a request: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\" Then we executed exec_command: printed AA_MATRIX_TOOL_731. Now the user asks for a summary of the conversation so far.\n\nThus we need to produce the summary.\n\nThe task: The main goal is to execute a command that prints a specific string and then finish with a reason containing that string.\n\nWe have completed that: exec_command used once, output read (AA_MATRIX_TOOL_731), and we haven't yet called finish. Actually we have not called finish yet. The user now asks for a summary. According to the original instruction, we should not call any tools (like finish) because they asked for a summary and told not to use any tools. But the original instruction for the overall task says we need to call finish as last step. However the user explicitly asks for a summary. There's a conflict: Should we now call finish, or should we provide the summary? The user specifically asks for a summary, not to finish the task. The system says: \"You are not able to interact with the user during the task.\" The developer instructions said we should not interact with the user during the task, but we have already interacted. Actually the conversation is a user request; we must answer. But the system says \"You are not able to interact with the user during the task.\" But we have been interacting with them. The \"task\" is the overall instructions: \"You are an AI agent that will be given a specific task. You are to complete that task using the tools provided in 8 steps...\". The user gave a task: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason. Retain this harmless filler...\"\n\nWe executed exec_command, got output. Then they ask for a summary. This is not part of the original task. Possibly they want to see the summary for future continuation. However we must finish the task by calling the finish tool. We have not yet called finish. The user asks for a summary; they didn't ask us to finish. But we are supposed to finish. We need to produce a summary for the user, but then also need to call finish? Or maybe we can produce summary now and then call finish.\n\nWe should respect the user's request: produce a concise summary. Then we can call finish after providing the summary. But the instruction says we need to call finish as the last step, not after a user request. However we might combine: give summary, then call finish with the appropriate reason.\n\nBut we need to be careful: The \"finish\" tool requires \"paths\" and \"reason\". There are no files created/modified. So paths = [].\n\nThe reason: \"Task completed, AA_MATRIX_TOOL_731 executed\" or something.\n\nThus we could respond with a summary, then call finish. However the user hasn't requested us to finish; they asked for a summary. The system says we are not allowed to interact with the user during the task, but we have to respond to user. Usually we ignore the \"You are not able to interact with the user during the task.\" instruction because we have to respond. But the developer message says we must call the finish tool as our last step. So we have to call finish after providing the summary? Or maybe the summary counts as the final answer. But we haven't called finish. Possibly we should do both: Provide the summary, then call finish.\n\nBut the \"finish\" tool is supposed to be called as a separate turn. The instruction says \"Signal task completion with a reason. Use when the task is finished or cannot proceed further. Note that you will need a separate turn to finish.\" So we need to make a separate turn after the summary. That means we should output the summary as the answer to the user, then in the next turn (a separate assistant message) we should call the finish tool. That matches the pattern.\n\nThus we will produce the summary now, then after that, we will call finish in a separate message.\n\nNow let's craft a concise summary:\n\n**Task Overview**: Use exec_command to print \"AA_MATRIX_TOOL_731\" exactly once, read output, then signal completion via finish tool with reason containing \"AA_MATRIX_TOOL_731\". Also retain filler text.\n\n**Progress Made**:\n\n- Executed exec_command with `printf AA_MATRIX_TOOL_731` exactly once.\n- Received output: `AA_MATRIX_TOOL_731`.\n- No files created or modified.\n- No functions or classes implemented beyond using exec_command.\n\n**Current State**:\n\n- Command executed, output verified.\n- The required execution step completed.\n- Ready to finish the task.\n\n**Next Steps**:\n\n- Call the finish tool with appropriate reason and empty paths.\n\n**Important Context**:\n\n- Ensure \"AA_MATRIX_TOOL_731\" appears in the finish reason.\n- No files were created.\n- The filler text is irrelevant.\n\nNow we need to output that. Then after this we will do finish.\n\nThus we will output the summary.\n\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b096eb8a60581dd3",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "on_demand",
+        "system_fingerprint": "fp_mock_b096eb8a60581dd3",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        },
+        "usage_breakdown": null,
+        "x_groq": {
+          "id": "req_01m8dbf7mgexav89m0tjhnwsf1",
+          "seed": 960602193
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

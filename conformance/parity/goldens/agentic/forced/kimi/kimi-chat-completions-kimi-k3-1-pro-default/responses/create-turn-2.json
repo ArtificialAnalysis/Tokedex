@@ -1,0 +1,295 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/forced/kimi/kimi-chat-completions-kimi-k3-1-pro-default/responses/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "kimi"
+        },
+        "body": {
+          "model": "moonshotai/kimi-k3.1-pro",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_63568b4517ff41cbb0b4080c260ba2ee",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "I need respond by calling lookup for alpha beta, can parallel via wrapper. Should then respond values joined hyphen nothing else. Make sure tools. I'll do parallel."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "msg_c0b00c86738648b2a797c6b9abc9f333",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "call_b481af3a52434603ab68cdcd81e5727e",
+              "status": "completed",
+              "call_id": "lookup_0_6a6fc7cb",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_8a20559652484e2cb1e65c356b7d1e66",
+              "status": "completed",
+              "call_id": "lookup_1_96a1d244",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "lookup_0_6a6fc7cb",
+              "output": "AE17D 42"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "lookup_1_96a1d244",
+              "output": "BCB04 48"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "kimi-k3.1-pro",
+          "x-tokedex-provider": "kimi",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1795929824,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Respond exact \"AE17D 42-BCB04 48\"."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "AE17D 42-BCB04 48",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 382,
+            "output_tokens": 42,
+            "total_tokens": 424,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 256
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 16
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "kimi:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.moonshot.ai/v1/chat/completions",
+      "body": {
+        "model": "kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "reasoning_content": "I need respond by calling lookup for alpha beta, can parallel via wrapper. Should then respond values joined hyphen nothing else. Make sure tools. I'll do parallel.",
+            "tool_calls": [
+              {
+                "id": "lookup_0_6a6fc7cb",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_1_96a1d244",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_0_6a6fc7cb",
+            "content": "AE17D 42"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_1_96a1d244",
+            "content": "BCB04 48"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1795929824,
+      "id": "$identity-0",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "Respond exact \"AE17D 42-BCB04 48\".",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "AE17D 42-BCB04 48",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 382,
+        "input_tokens_details": {
+          "cache_write_tokens": 256,
+          "cached_tokens": 0
+        },
+        "output_tokens": 42,
+        "output_tokens_details": {
+          "reasoning_tokens": 16
+        },
+        "total_tokens": 424
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "kimi:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "fbc6858c4d1d1222791e59a0de49e0e8d7a3e45b2f35f015b3286405b8b8604c"
+}

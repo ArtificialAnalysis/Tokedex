@@ -1,0 +1,82 @@
+{
+  "provider": "openai",
+  "suite": "structured",
+  "request": {
+    "model": "gpt-4o-mini",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Give me city info for Tokyo."
+      }
+    ],
+    "responseFormat": {
+      "name": "city_info",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "population": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "city",
+          "population"
+        ],
+        "additionalProperties": false
+      },
+      "strict": true
+    }
+  },
+  "nativeRequestSubset": {
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "city_info",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "population": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "city",
+            "population"
+          ],
+          "additionalProperties": false
+        },
+        "strict": true
+      }
+    }
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-structured-1",
+    "object": "chat.completion",
+    "model": "gpt-4o-mini-2024-07-18",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "{\"city\":\"Tokyo\",\"population\":37400068}"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 9,
+      "total_tokens": 21
+    }
+  },
+  "expectedParsed": {
+    "city": "Tokyo",
+    "population": 37400068
+  }
+}

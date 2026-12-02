@@ -1,0 +1,101 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "liquid-ai",
+  "responses": {
+    "lfm3-1.7b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 124900,
+            "message": {
+              "content": "Noted — **Violet-731** on record. What’s the first step you’d like to take with it?",
+              "reasoning_content": "We need to acknowledge the context: project codename is \"violet-731\". The user says \"Acknowledge briefly.\" So I should give a brief acknowledgment, maybe mention that I'm aware of the codename and perhaps add a little about it? But keep it short. Since no further question, just acknowledge. I'll say something like: \"Got it — violet-731 noted. Ready for what's next?\" or similar.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1cc522d9432bed19",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 117,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-1.7b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 124900,
+            "message": {
+              "content": "Got it — project codename violet-731.",
+              "reasoning_content": "The user is asking me to acknowledge the context they've provided about a project codename called \"violet-731.\" This seems like a straightforward request to confirm I understand and will reference this information going forward. The response should be brief as requested, simply acknowledging that I'm aware of the project codename and will use it in future interactions.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dd469f390899c1c4",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 82,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

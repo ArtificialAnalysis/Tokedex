@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/cerebras/cerebras-chat-completions-gpt-oss-120b-default/responses-control-responses-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > cerebras-chat-completions--gpt-oss-120b--default responses-control-responses.create",
+  "authority": "catalogue-cerebras",
+  "credentials": {
+    "CEREBRAS_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "sdk-qualification-2a347d7c2d8868d82e93012a91206b30-responses-control",
+        "input": "Reply ready.",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "gpt-oss-120b"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

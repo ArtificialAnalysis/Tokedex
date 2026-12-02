@@ -1,0 +1,160 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "The output was `AA_MATRIX_TOOL_731`, as expected.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"I ran exec_command exactly once with `printf AA_MATRIX_TOOL_731`, and the output was AA_MATRIX_TOOL_731.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_848720f97fa299f7_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_848720f97fa299f7",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed the required command; output was AA_MATRIX_TOOL_731.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_d96ea0b8f55e82da_0_0",
+                  "index": 1,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d96ea0b8f55e82da",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 31,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "\n\nThe command output was `AA_MATRIX_TOOL_731`. Now calling the finish tool as required.\n\n",
+              "reasoning_content": "exec_command was executed exactly once and returned \"AA_MATRIX_TOOL_731\". Next, I need to call the finish tool, and include AA_MATRIX_TOOL_731 in the reason.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed exec_command exactly once with `printf AA_MATRIX_TOOL_731`, which returned AA_MATRIX_TOOL_731.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_c15349eff981c63b_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c15349eff981c63b",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 129,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Qwen3.8-27B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

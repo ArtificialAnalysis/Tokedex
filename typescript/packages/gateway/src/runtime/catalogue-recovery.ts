@@ -1,0 +1,68 @@
+import { serve } from '@hono/node-server';
+import { Hono } from 'hono';
+import { CatalogueOutOfSync } from '../config/split-store.js';
+import type { StateStore } from '../config/store.js';
+import type { StoreState } from '../config/store-state.js';
+import type { MutationCoordinator } from '../control-plane/mutation-coordinator.js';
+
+/** Public recovery exposes no stored identities, paths, credentials or administrative mutations. */
+export function createCatalogueRecoveryApp() {
+  const app = new Hono();
+  app.get('/healthz', (c) => c.json({ status: 'ok' }));
+  app.get('/readyz', (c) => c.json({ status: 'unavailable', unavailable: ['catalogue_recovery_required'],
+    message: 'The stored catalogue is unrecognized or incompatible. Run `tokedex-gateway catalogue status` and follow the startup log repair instructions: readable authority requires `catalogue preview` then `catalogue apply`; unadmittable authority requires `catalogue rebuild --acknowledge <stored-catalogue-digest>`. Alternatively install the gateway version that wrote this catalogue. Restart after repair.' }, 503));
+  app.all('*', (c) => c.json({ error: { code: 'catalogue_recovery_required', message: 'Inference and administration are unavailable until catalogue recovery. Check gateway startup logs for repair instructions.' } }, 503));
+  return app;
+}
+
+/** Apply only a prepared known upgrade, through the existing audit policy before any durable write. */
+export async function readCatalogueForStartup(store: StateStore, openCoordinator?: () => MutationCoordinator): Promise<StoreState | undefined> {
+  if (store.readAtStartup === undefined) return store.read();
+  return store.readAtStartup(async (upgrade) => {
+    if (openCoordinator === undefined) throw new Error('catalogue adoption requires an audited startup coordinator');
+    const coordinator = openCoordinator();
+    let state: StoreState | undefined;
+    try {
+      // An unreadable catalogue has no trusted predecessor; reconciliation proves a rebuild only by its exact publication.
+      await coordinator.runMutation({ action: 'catalogue.release.apply', source: 'runtime',
+        actor: { kind: 'operator', authMethod: 'none' }, resource: { type: 'config', id: upgrade.beforeRevision === undefined ? 'catalogue.rebuild' : 'catalogue.upgrade' },
+        changedFields: ['compiledAuthoring', 'adminConfiguration'], candidateRevision: upgrade.candidateRevision,
+        ...(upgrade.beforeRevision === undefined ? {} : { beforeRevision: upgrade.beforeRevision }),
+        ...(upgrade.planDigest === undefined ? {} : { correlationId: upgrade.planDigest }),
+      }, { prepare: () => upgrade, persist: async (prepared) => { state = await prepared.persist(); }, activate: () => {} });
+      return state!;
+    } finally { await coordinator.close(); }
+  });
+}
+
+/** The real boot owner calls this before access stores, provider pools and credential custody. */
+export async function readCatalogueAtBoot(store: StateStore, recover: (port: number, error: CatalogueOutOfSync) => Promise<void>, openCoordinator?: () => MutationCoordinator): Promise<StoreState | undefined | null> {
+  try { return await readCatalogueForStartup(store, openCoordinator); }
+  catch (error) {
+    if (!(error instanceof CatalogueOutOfSync) || store.readStartupPort === undefined) throw error;
+    const port = await store.readStartupPort();
+    await recover(port, error);
+    return null;
+  }
+}
+
+/** Health-only listener. Authentication is deliberately not re-created in recovery. */
+export async function startCatalogueRecoveryServer(port: number, onShutdown: () => Promise<void>, host = '127.0.0.1') {
+  const app = createCatalogueRecoveryApp();
+  return new Promise<{ readonly port: number; close(): Promise<void> }>((resolve, reject) => {
+    const server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
+      server.off('error', reject);
+      const close = async () => {
+        process.off('SIGTERM', shutdown);
+        process.off('SIGINT', shutdown);
+        await new Promise<void>((done, fail) => server.close((error) => error ? fail(error) : done()));
+        await onShutdown();
+      };
+      const shutdown = () => { void close(); };
+      process.once('SIGTERM', shutdown);
+      process.once('SIGINT', shutdown);
+      resolve({ port: info.port, close });
+    });
+    server.once('error', reject);
+  });
+}

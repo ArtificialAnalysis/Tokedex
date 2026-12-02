@@ -1,0 +1,46 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "groq",
+  "responses": {
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 – 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_221384d03e0a714d",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_221384d03e0a714d",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

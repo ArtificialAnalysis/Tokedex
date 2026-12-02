@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "streaming-admission/chat-stream-on-a-group-without-streaming",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-unstreamed-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request is not supported",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request is not supported",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "2bd68d2ad46aa1ddcd463aa58ee71681a915e81aa4117534846b10574feab3b2"
+}

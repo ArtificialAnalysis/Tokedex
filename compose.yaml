@@ -1,0 +1,147 @@
+name: tokedex
+
+services:
+  gateway:
+    image: ${COMPOSE_PROJECT_NAME:-tokedex}-gateway
+    build:
+      context: .
+      dockerfile: docker/gateway.Dockerfile
+    environment:
+      - TOKEDEX_MASTER_KEY
+      - TOKEDEX_STATE_DIR=/home/node/.tokedex
+      - CI
+      # GOOGLE_AI_API_KEY is the google descriptor's declared alias for
+      # GEMINI_API_KEY, and the gateway resolves either spelling. It is listed
+      # because the forwarding is what decides: a bare name absent from this
+      # list never enters the container at all, so without the alias an operator
+      # whose key is held under it had to rename the variable by hand. Primary
+      # first — that is also the order the gateway resolves them in.
+      - OPENAI_API_KEY
+      - ANTHROPIC_API_KEY
+      - GEMINI_API_KEY
+      - GOOGLE_AI_API_KEY
+      - XAI_API_KEY
+      - FIREWORKS_API_KEY
+      - TOKEDEX_FIREWORKS_BATCH_ACCOUNT_ID
+      - DEEPINFRA_API_KEY
+      - NOVITA_API_KEY
+      - DEEPSEEK_API_KEY
+      - STEPFUN_API_KEY
+      - XIAOMI_API_KEY
+      - TOKEDEX_XIAOMI_BATCH_ORIGIN
+      - ZAI_API_KEY
+      - COREWEAVE_API_KEY
+      - MOONSHOT_API_KEY
+      - BASETEN_API_KEY
+      - TOGETHERAI_API_KEY
+      - MINIMAX_API_KEY
+      - AZURE_API_KEY
+      - AZURE_RESOURCE_NAME
+      - WAFER_API_KEY
+      - DIGITALOCEAN_API_KEY
+      - NEBIUS_API_KEY
+      - SILICONFLOW_API_KEY
+      - MISTRAL_API_KEY
+      - PARASAIL_API_KEY
+      - GMI_API_KEY
+      - MAKORA_API_KEY
+      - CRUSOE_API_KEY
+      - DASHSCOPE_API_KEY
+      - BITDEER_API_KEY
+      - CEREBRAS_API_KEY
+      - CELERIS_API_KEY
+      - GROQ_API_KEY
+      - COMPACTIFAI_API_KEY
+      - SAMBANOVA_API_KEY
+      - SCW_SECRET_KEY
+      - PUBLIC_AI_API_KEY
+      - TINKER_API_KEY
+      - COHERE_API_KEY
+      - AGNES_API_KEY
+      - ARCEE_API_KEY
+      - FRIENDLI_AI_API_KEY
+      - HYPERBOLIC_API_KEY
+      - INCO_API_KEY
+      - TENCENT_API_KEY
+      - LIQUID_API_KEY
+      - META_API_KEY
+      - MODULAR_API_KEY
+      - REKA_API_KEY
+      - SARVAM_API_KEY
+      - UPSTAGE_API_KEY
+      - CLOUDFLARE_WORKERS_AI_API_KEY
+      - CLOUDFLARE_WORKERS_AI_ACCOUNT_ID
+      - DATABRICKS_API_KEY
+      - DATABRICKS_WORKSPACE
+      - AWS_BEDROCK_SECRET_ACCESS_KEY
+      - AWS_BEDROCK_ACCESS_KEY_ID
+      - AWS_BEDROCK_SESSION_TOKEN
+      - AWS_BEDROCK_API_KEY
+      - AWS_BEDROCK_REGION
+      - SNOWFLAKE_PRIVATE_KEY
+      - SNOWFLAKE_USER
+      - SNOWFLAKE_ACCOUNT
+      - VERTEX_SERVICE_ACCOUNT_JSON
+      - VERTEX_PROJECT
+      - TOKEDEX_OBSERVABILITY_STORE_PATH=/home/node/.tokedex/observability.sqlite
+      - TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=0
+      # User management: the URL browsers open the dashboard at (unset answers
+      # localhost only, which the published loopback port satisfies), and the
+      # proxies whose X-Forwarded-For the sign-in limit may read.
+      - TOKEDEX_PUBLIC_URL
+      - TOKEDEX_TRUSTED_PROXIES
+      # Spend alerts: the SMTP server alert emails go through (a URL, or the
+      # host variables), its sender and TLS mode, and how often this replica
+      # evaluates budgets and sends what is due (0: never on this replica).
+      # Each is passed only when set; a replica without an SMTP server sends
+      # no email. Slack channels need nothing here: an administrator adds them
+      # in the dashboard.
+      - TOKEDEX_SMTP_URL
+      - TOKEDEX_SMTP_HOST
+      - TOKEDEX_SMTP_PORT
+      - TOKEDEX_SMTP_USER
+      - TOKEDEX_SMTP_PASSWORD
+      - TOKEDEX_SMTP_FROM
+      - TOKEDEX_SMTP_TLS
+      - TOKEDEX_SPEND_ALERTS_EVALUATE_INTERVAL_MS
+      - TOKEDEX_SPEND_ALERTS_DELIVERY_INTERVAL_MS
+      # The /v1 request body limit in bytes, passed only when set (default
+      # 12000000, 12 MB; docs/self-host.md, "Request body limit").
+      - TOKEDEX_MAX_REQUEST_BYTES
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - gateway-data:/home/node/.tokedex
+    healthcheck:
+      test: ["CMD", "node", "dist/healthcheck.js", "http://127.0.0.1:4000/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: "on-failure:3"
+
+  # Mailpit catches every email sent to it and delivers none, so spend-alert
+  # email can be tried without a real mail server. It starts only with its
+  # profile: `docker compose --profile mail up`, or COMPOSE_PROFILES=mail in
+  # .env. Point the gateway at it with TOKEDEX_SMTP_URL=smtp://mailpit:1025,
+  # TOKEDEX_SMTP_TLS=none and any sender, such as
+  # TOKEDEX_SMTP_FROM=alerts@example.com, then read what arrives at
+  # http://127.0.0.1:8025. Its SMTP port is published too, for a gateway run
+  # on the host (smtp://127.0.0.1:1025). The gateway does not depend on it,
+  # so without the profile nothing else changes.
+  mailpit:
+    image: axllent/mailpit:v1.31.3
+    profiles: [mail]
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      # Otherwise Mailpit looks up the host name of each connecting address
+      # before it greets, and through Docker Desktop's resolver that can take
+      # several seconds: long enough for the gateway's first sends to time out
+      # and go out only on retry.
+      MP_SMTP_DISABLE_RDNS: "true"
+    restart: "on-failure:3"
+
+volumes:
+  gateway-data:

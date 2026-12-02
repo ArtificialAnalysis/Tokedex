@@ -1,0 +1,49 @@
+{
+  "name": "tokedex-docs",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "description": "Documentation website for Tokedex — the multi-provider token router.",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "scripts": {
+    "dev": "node scripts/generate-raw-md.mjs && next dev -p 3939",
+    "build": "vitest run --project publication && node scripts/check-links.mjs && node scripts/generate-raw-md.mjs && next build",
+    "test:publication": "vitest run --project publication",
+    "generate-raw-md": "node scripts/generate-raw-md.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "start": "next start -p 3939",
+    "lint": "eslint .",
+    "ts-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cmdk": "^1.1.1",
+    "gray-matter": "^4.0.3",
+    "hast-util-to-html": "^9.0.5",
+    "lucide-react": "^1.20.0",
+    "mermaid": "11.16.1",
+    "next": "^16.4.6",
+    "next-mdx-remote-client": "^2.1.11",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "rehype-pretty-code": "^0.14.3",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.2.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.5",
+    "@tailwindcss/postcss": "^4.3.1",
+    "@types/node": "^25.9.3",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "^16.4.6",
+    "tailwindcss": "^4.3.1",
+    "tsx": "^4.20.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "4.1.12"
+  }
+}

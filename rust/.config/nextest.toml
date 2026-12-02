@@ -1,0 +1,29 @@
+# cargo-nextest settings for the Rust workspace.
+#
+# nextest runs every test in its own process. It does not run doctests:
+# `cargo test --doc --workspace --all-features` does.
+#
+# CI runs the `ci` profile and splits the suite across jobs with
+# `--partition hash:<n>/<total>`, which keeps each test in the same partition
+# however the inventory changes.
+
+[store]
+dir = "target/nextest"
+
+[profile.default]
+# The parity driver (crates/tokedex/tests/parity.rs) is parity.yml's Rust leg,
+# run there with `cargo test --test parity`; it stays out of rust.yml's runs.
+default-filter = "not (package(tokedex) and binary(parity))"
+
+[profile.ci]
+default-filter = "not (package(tokedex) and binary(parity))"
+# Report every failure in the partition, not only the first.
+fail-fast = false
+# Individual retries use an exact test filter and a reviewed reason upstream.
+retries = 0
+failure-output = "immediate-final"
+status-level = "fail"
+final-status-level = "slow"
+
+[profile.ci.junit]
+path = "junit.xml"

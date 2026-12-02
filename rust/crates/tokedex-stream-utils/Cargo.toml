@@ -1,0 +1,16 @@
+[package]
+name = "tokedex-stream-utils"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Text streaming helpers for Tokedex."
+
+[dependencies]
+tokedex-core = { workspace = true }
+futures-util = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+async-trait = { workspace = true }

@@ -1,0 +1,81 @@
+# Generated, recorded and frozen files that nobody edits by hand, so GitHub
+# collapses them in pull request diffs. Only `linguist-generated` is set: local
+# `git diff` and `git log -p` still show them.
+#
+# Reviewed catalogue inputs and partly authored files stay visible.
+
+# Lockfiles
+pnpm-lock.yaml linguist-generated=true
+package-lock.json linguist-generated=true
+uv.lock linguist-generated=true
+pylock.toml linguist-generated=true
+Cargo.lock linguist-generated=true
+
+# Catalogue generator outputs
+typescript/catalogue/fixtures/expected/** linguist-generated=true
+typescript/catalogue/test/expected/** linguist-generated=true
+# typescript/catalogue/production/expected/compiled.v1.json is left visible:
+# reviewers read it to see what a catalogue change does.
+typescript/catalogue/production/expected/compiled.v1.json linguist-generated=false
+typescript/catalogue/production/router-authority.v1.json linguist-generated=true
+typescript/packages/provider-runtime-config/generated/** linguist-generated=true
+typescript/packages/provider-runtime-assets/generated/** linguist-generated=true
+typescript/catalogue/production/supported-predecessors.v1.json linguist-generated=true
+typescript/catalogue/sdk-runtime/** linguist-generated=true
+*.generated.ts linguist-generated=true
+
+# Docs site data (language-support.json beside them is hand-written)
+docs-website/src/data/errors.json linguist-generated=true
+docs-website/src/data/sdk-errors.json linguist-generated=true
+docs-website/src/data/model-catalog.json linguist-generated=true
+docs-website/src/data/example-models.json linguist-generated=true
+typescript/packages/gateway-dashboard/src/example-models.generated.ts linguist-generated=true
+typescript/examples/models.ts linguist-generated=true
+docs-website/content/cli/reference/** linguist-generated=true
+docs-website/src/lib/cli-reference-nav.mjs linguist-generated=true
+
+# Recorded or frozen artifacts that are never edited
+typescript/catalogue/fixtures/frozen/** linguist-generated=true
+typescript/integration/endpoint/RESULTS.md linguist-generated=true
+typescript/integration/endpoint/vitest-durations.json linguist-generated=true
+typescript/integration/endpoint/mock/fixtures/** linguist-generated=true
+typescript/integration/endpoint/mock/continuation-loss-state-models.json linguist-generated=true
+typescript/integration/endpoint/mock/reasoning-tool-required.json linguist-generated=true
+typescript/integration/endpoint/mock/recording-cover-required.json linguist-generated=true
+typescript/packages/_live-conformance/src/fixtures/compatibility-scoreboard/*.json linguist-generated=true
+conformance/vectors/** linguist-generated=true
+conformance/vectors/verifier-root/normalization.json linguist-generated=false
+conformance/vectors/credential-envelope/aad-canonicalization.json linguist-generated=false
+conformance/vectors/snowflake-keypair-jwt/claims.json linguist-generated=false
+conformance/parity/goldens/** linguist-generated=true
+conformance/parity/cases/** linguist-generated=true
+conformance/parity/authorities.v1.json linguist-generated=true
+conformance/parity/manifest.v1.json linguist-generated=true
+typescript/packages/gateway/src/compiled/parity/agentic.recordings.v1.json linguist-generated=true
+conformance/schemas/ts-compiled/** linguist-generated=true
+conformance/fixtures/codex_first_request.json linguist-generated=true
+conformance/fixtures/claude_code_adaptive_request.json linguist-generated=true
+conformance/fixtures/codex_0152_summary_none_request.json linguist-generated=true
+typescript/packages/gateway/src/compiled/xai-responses-wire.fixtures.ts linguist-generated=true
+typescript/packages/gateway/src/app.anthropic-thinking-lanes.golden.json linguist-generated=true
+# Authored protocol examples and classifier cases, not raw captures or exporter outputs.
+conformance/fixtures/cli_protocol_turns.json linguist-generated=false
+python/tests/adaptive/fixtures/source_classifier_goldens.json linguist-generated=false
+conformance/sdk-runtime/generic-authority.v1.json linguist-generated=true
+
+# Frozen test certificates for document connection validation.
+rust/crates/tokedex-core/tests/fixtures/document-test-*.der linguist-generated=true
+typescript/packages/cli/generated/guide.json linguist-generated=true
+
+python/src/tokedex/core/_ir_types.py linguist-generated=true
+python/src/tokedex/sdk/inputs.py linguist-generated=true
+python/src/tokedex/sdk/_input_aliases.py linguist-generated=true
+conformance/native-wire.v1.json linguist-generated=true
+python/src/tokedex/codecs/_native_wire.v1.json linguist-generated=true
+python/src/tokedex/codecs/_native_wire_views.py linguist-generated=true
+python/src/tokedex/codecs/_native_wire_models.py linguist-generated=true
+python/src/tokedex/sdk/_native_request_types.py linguist-generated=true
+rust/crates/tokedex-codecs/src/public_wire/request_types.rs linguist-generated=true
+rust/crates/tokedex-engine/tests/fixtures/oauth-test-key.der linguist-generated=true
+rust/crates/tokedex-codecs/src/public_wire/event_kind.rs linguist-generated=true
+python/src/tokedex/sdk/_native_resources.py linguist-generated=true

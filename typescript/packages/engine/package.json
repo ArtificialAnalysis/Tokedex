@@ -1,0 +1,59 @@
+{
+  "name": "@tokedex/engine",
+  "version": "0.0.1",
+  "description": "Shared router engine for Tokedex: resolve, route, execute through the canonical IR, encode. Used by the SDK, the self-host gateway, and the managed worker.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./internal/build-validated-groups": {
+      "types": "./dist/internal/build-validated-groups.d.ts",
+      "import": "./dist/internal/build-validated-groups.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/codecs": "workspace:*",
+    "@tokedex/core": "workspace:*",
+    "@tokedex/google": "workspace:*",
+    "@tokedex/openai": "workspace:*",
+    "@tokedex/openai-compatible": "workspace:*",
+    "@tokedex/provider-configuration": "workspace:*"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/engine"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "llm",
+    "ai",
+    "llm-gateway",
+    "tokedex",
+    "artificial-analysis",
+    "router",
+    "engine"
+  ],
+  "devDependencies": {
+    "fast-check": "4.10.2",
+    "zod": "^4.6.7"
+  }
+}

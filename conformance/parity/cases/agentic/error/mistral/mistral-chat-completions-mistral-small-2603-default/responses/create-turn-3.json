@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/mistral/mistral-chat-completions-mistral-small-2603-default/responses/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/mistral-chat-completions--mistral-small-2603--default openai.responses turn 3",
+  "authority": "agentic-mistral-mistral-small-2603-responses",
+  "credentials": {
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "mistralai/mistral-small-2603",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "message",
+            "id": "msg_a8f70375607b447d8a918f484a595af3",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "call_31b41a6c755f4751935d25bef2442ad0",
+            "status": "completed",
+            "call_id": "w4kEdEQlh",
+            "name": "lookup",
+            "arguments": "{\"key\": \"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_bec940dee9d547c78e62955c09114dad",
+            "status": "completed",
+            "call_id": "JCL7eKLDF",
+            "name": "lookup",
+            "arguments": "{\"key\": \"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "w4kEdEQlh",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "JCL7eKLDF",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "message",
+            "id": "msg_129f696afd1d48a3a387885f9af74a09",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "call_75cd41fa6e85492b9622f26c21a68b98",
+            "status": "completed",
+            "call_id": "zWNeEKTgW",
+            "name": "lookup",
+            "arguments": "{\"key\": \"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_cc86751b0d0a44589bf477ce315ad031",
+            "status": "completed",
+            "call_id": "cYoU6ERvk",
+            "name": "lookup",
+            "arguments": "{\"key\": \"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "zWNeEKTgW",
+            "output": "AAD0B 40"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "cYoU6ERvk",
+            "output": "B0DEF 34"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "645bbf3de37540a9a23485d141f6b79c",
+        "created": 1795929833,
+        "model": "mistral-small-2603",
+        "usage": {
+          "prompt_tokens": 220,
+          "total_tokens": 234,
+          "completion_tokens": 14,
+          "prompt_tokens_details": {
+            "cached_tokens": 160
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "service_tier": "standard"
+        },
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "tool_calls": null,
+              "content": "AAD0B 40-B0DEF 34"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "presence/openai-responses-presence-input-number-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": 42,
+          "store": false,
+          "max_output_tokens": 64,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: $.input: expected an array",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: $.input: expected an array",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "6b6c64c68c3af33b5578fbecd01c61b4d4e5fe0a89d9516f6b588930ae7a0cd4"
+}

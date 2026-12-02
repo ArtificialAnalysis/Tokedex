@@ -1,0 +1,40 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned is **violet-731**.",
+              "reasoning": "The user mentioned earlier that the project codename is \"violet-731\" and asked me to acknowledge it briefly. Now they're asking me to recall it. Simple recall task. Answer in one short sentence as requested.",
+              "reasoning_content": "The user mentioned earlier that the project codename is \"violet-731\" and asked me to acknowledge it briefly. Now they're asking me to recall it. Simple recall task. Answer in one short sentence as requested.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9495c31b06cb03a9",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

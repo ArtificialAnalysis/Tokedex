@@ -1,0 +1,17 @@
+{
+  "note": "TypeScript compiled host store fixed point. Auth settings and credential bindings remain independent of compiled authoring. Dummy secrets.",
+  "stored": {
+    "config": {
+      "server": {
+        "port": 4000,
+        "masterKeyVerifier": "hmac1:v1:1f2e3d4c5b6a798807162534435261708f9e0d1c2b3a49586776859403a2b1c0"
+      },
+      "upstreamErrorMessages": true
+    }
+  },
+  "expected": {
+    "serverPort": 4000,
+    "serverMasterKeyVerifier": "hmac1:v1:1f2e3d4c5b6a798807162534435261708f9e0d1c2b3a49586776859403a2b1c0",
+    "upstreamErrorMessages": true
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-policy/native-instruction-stays-in-history",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "anthropic/claude-fable-5.1",
+          "max_tokens": 8192,
+          "messages": [
+            {
+              "role": "user",
+              "content": "First"
+            },
+            {
+              "role": "assistant",
+              "content": "Acknowledged"
+            },
+            {
+              "role": "system",
+              "content": "Keep it brief."
+            },
+            {
+              "role": "user",
+              "content": "Continue"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "anthropic/claude-fable-5.1",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "max_tokens": 8192,
+        "messages": [
+          {
+            "role": "user",
+            "content": "First"
+          },
+          {
+            "role": "assistant",
+            "content": "Acknowledged"
+          },
+          {
+            "role": "system",
+            "content": "Keep it brief."
+          },
+          {
+            "role": "user",
+            "content": "Continue"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "anthropic/claude-fable-5.1",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "d0002c328c530809c96d9101271087a0539f5abcc1780598d5b700be1be51d88"
+}

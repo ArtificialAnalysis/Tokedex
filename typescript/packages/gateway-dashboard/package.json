@@ -1,0 +1,67 @@
+{
+  "name": "@tokedex/gateway-dashboard",
+  "version": "0.0.1",
+  "description": "Static dashboard assets for the Tokedex gateway.",
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "import": "./dist/client.js"
+    },
+    "./observability": {
+      "import": "./dist/observability-dto.js"
+    },
+    "./control-events": {
+      "import": "./dist/control-events.js"
+    },
+    "./access-token-grammar": {
+      "import": "./dist/access-token-grammar.js"
+    },
+    "./sign-in-error-codes": {
+      "import": "./dist/sign-in-error-codes.js"
+    },
+    "./alert-slack-install-codes": {
+      "import": "./dist/alert-slack-install-codes.js"
+    },
+    "./failure-guide": {
+      "import": "./dist/failure-guide.js"
+    },
+    "./user-management": {
+      "import": "./dist/user-management/shared-dto.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "test:clients": "vitest run --config vitest.clients.config.mts",
+    "test:browser": "playwright test",
+    "test:operations": "cd ../.. && vitest run --project self-host packages/gateway-dashboard/test/operations-documentation.test.mjs"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "hono": "^4.13.16"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "github-slugger": "^2.0.0",
+    "gray-matter": "^4.0.3",
+    "marked": "^16.4.2",
+    "next": "^16.4.6",
+    "parse5": "^8.0.0",
+    "playwright": "^1.63.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "refractor": "^5.0.0"
+  }
+}

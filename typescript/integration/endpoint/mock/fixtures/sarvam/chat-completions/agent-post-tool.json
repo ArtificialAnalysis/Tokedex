@@ -1,0 +1,49 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sarvam",
+  "responses": {
+    "sarvam-105b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nAA_MATRIX_TOOL_731. 97 is prime.",
+              "reasoning_content": "The user asked me to:\n1. Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. I did that.\n2. Read stdout: It returned `AA_MATRIX_TOOL_731`\n3. Reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nSo I need to output: AA_MATRIX_TOOL_731 and state that 97 is prime.\n\nThe instruction says: \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nI should output exactly that.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_11c4a4b8fdc83e1d",
+        "model": "sarvam-105b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

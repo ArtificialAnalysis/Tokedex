@@ -1,0 +1,632 @@
+{
+  "workspaceAccess": {
+    "owner": {
+      "reader": "Priya, the org Owner, in Support",
+      "access": {
+        "manage": true,
+        "editRules": true,
+        "editBindings": true,
+        "mintKeys": true,
+        "readSpend": true,
+        "readWorkspaceSpend": true,
+        "mintOwnKeys": true,
+        "readKeys": true,
+        "readPeople": true,
+        "invite": true
+      }
+    },
+    "masterKey": {
+      "reader": "The master key, in Support",
+      "access": {
+        "manage": true,
+        "editRules": true,
+        "editBindings": true,
+        "mintKeys": true,
+        "readSpend": true,
+        "readWorkspaceSpend": true,
+        "mintOwnKeys": true,
+        "readKeys": true,
+        "readPeople": true,
+        "invite": true
+      }
+    },
+    "orgViewer": {
+      "reader": "Erin, an org Viewer, in Support",
+      "access": {
+        "manage": false,
+        "editRules": false,
+        "editBindings": false,
+        "mintKeys": false,
+        "readSpend": true,
+        "readWorkspaceSpend": true,
+        "mintOwnKeys": false,
+        "readKeys": true,
+        "readPeople": true,
+        "invite": false
+      }
+    },
+    "workspaceAdmin": {
+      "reader": "Tariq, admin of Support, in Support",
+      "access": {
+        "manage": false,
+        "editRules": true,
+        "editBindings": true,
+        "mintKeys": true,
+        "readSpend": true,
+        "readWorkspaceSpend": true,
+        "mintOwnKeys": true,
+        "readKeys": true,
+        "readPeople": true,
+        "invite": true
+      }
+    },
+    "developer": {
+      "reader": "Dan, a developer of Search, in Search",
+      "access": {
+        "manage": false,
+        "editRules": false,
+        "editBindings": false,
+        "mintKeys": false,
+        "readSpend": true,
+        "readWorkspaceSpend": false,
+        "mintOwnKeys": true,
+        "readKeys": false,
+        "readPeople": false,
+        "invite": false
+      }
+    },
+    "viewerWhoAdministersAnother": {
+      "reader": "Tariq, admin of Support and a viewer of Search, in Search",
+      "access": {
+        "manage": false,
+        "editRules": false,
+        "editBindings": false,
+        "mintKeys": false,
+        "readSpend": true,
+        "readWorkspaceSpend": true,
+        "mintOwnKeys": false,
+        "readKeys": true,
+        "readPeople": false,
+        "invite": false
+      }
+    },
+    "developerWhoAdministersAnother": {
+      "reader": "Tariq, admin of Support and a developer of Sandbox, in Sandbox",
+      "access": {
+        "manage": false,
+        "editRules": false,
+        "editBindings": false,
+        "mintKeys": false,
+        "readSpend": true,
+        "readWorkspaceSpend": false,
+        "mintOwnKeys": true,
+        "readKeys": false,
+        "readPeople": false,
+        "invite": false
+      }
+    },
+    "developerMadeViewer": {
+      "reader": "Dan, once a developer of Search, made its viewer, in Search",
+      "access": {
+        "manage": false,
+        "editRules": false,
+        "editBindings": false,
+        "mintKeys": false,
+        "readSpend": true,
+        "readWorkspaceSpend": true,
+        "mintOwnKeys": false,
+        "readKeys": true,
+        "readPeople": false,
+        "invite": false
+      }
+    }
+  },
+  "me": {
+    "orgViewer": {
+      "reader": "Erin, an org Viewer",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000ER1N",
+        "name": "Erin",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.read", "pricing.read", "spend.read", "status.read", "usage.read", "users.read", "workspaces.read"],
+            "scope": {}
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.manage", "management_keys.read", "playground.use", "pricing.read", "spend.read", "status.read", "usage.read", "users.read", "workspaces.read"],
+        "installPermissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.read", "playground.use", "pricing.read", "spend.read", "status.read", "usage.read", "users.read", "workspaces.read"],
+        "selfServe": "none"
+      }
+    },
+    "orgAdmin": {
+      "reader": "Bob, an org Admin",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000B0B1",
+        "name": "Bob",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
+        "installPermissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
+        "selfServe": "direct"
+      }
+    },
+    "workspaceAdmin": {
+      "reader": "Tariq, admin of Support",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000TAR1",
+        "name": "Tariq",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["audit.read", "budgets.manage", "budgets.read", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "spend.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_support"] }
+          },
+          {
+            "permissions": ["idp_bindings.manage"],
+            "scope": { "workspaceIds": ["ws_support"] }
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.read"],
+        "installPermissions": ["catalogue.read", "playground.use"],
+        "selfServe": "direct"
+      }
+    },
+    "developer": {
+      "reader": "Dan, a developer of Search",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000DAN1",
+        "name": "Dan",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["budgets.read", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_search"] }
+          },
+          {
+            "permissions": ["inference_keys.manage", "inference_keys.read", "spend.read", "usage.read"],
+            "scope": { "workspaceIds": ["ws_search"], "self": true }
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["budgets.read", "catalogue.read", "inference_keys.manage", "inference_keys.read", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "workspaces.read"],
+        "installPermissions": ["catalogue.read", "playground.use"],
+        "selfServe": "direct"
+      }
+    },
+    "developerAndViewer": {
+      "reader": "Dan, a developer of Search and a viewer of Support",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000DAN1",
+        "name": "Dan",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["audit.read", "budgets.read", "inference_keys.read", "spend.read", "usage.read", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_support"] }
+          },
+          {
+            "permissions": ["budgets.read", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_search"] }
+          },
+          {
+            "permissions": ["inference_keys.manage", "inference_keys.read", "spend.read", "usage.read"],
+            "scope": { "workspaceIds": ["ws_search"], "self": true }
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.manage", "inference_keys.read", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "workspaces.read"],
+        "installPermissions": ["catalogue.read", "playground.use"],
+        "selfServe": "direct"
+      }
+    },
+    "developerOfTwo": {
+      "reader": "Grace, a developer of Search and of Support",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000GRAC",
+        "name": "Grace",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["budgets.read", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_support"] }
+          },
+          {
+            "permissions": ["budgets.read", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_search"] }
+          },
+          {
+            "permissions": ["inference_keys.manage", "inference_keys.read", "spend.read", "usage.read"],
+            "scope": { "workspaceIds": ["ws_support"], "self": true }
+          },
+          {
+            "permissions": ["inference_keys.manage", "inference_keys.read", "spend.read", "usage.read"],
+            "scope": { "workspaceIds": ["ws_search"], "self": true }
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["budgets.read", "catalogue.read", "inference_keys.manage", "inference_keys.read", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "workspaces.read"],
+        "installPermissions": ["catalogue.read", "playground.use"],
+        "selfServe": "direct"
+      }
+    },
+    "member": {
+      "reader": "Frank, an org Member with no workspace role",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000FRNK",
+        "name": "Frank",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["catalogue.read", "management_keys.manage", "management_keys.read", "playground.use"],
+        "installPermissions": ["catalogue.read", "playground.use"],
+        "selfServe": "none"
+      }
+    },
+    "developerMadeViewer": {
+      "reader": "Dan, once a developer of Search, made its viewer",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000DAN1",
+        "name": "Dan",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["audit.read", "budgets.read", "inference_keys.read", "spend.read", "usage.read", "workspaces.read"],
+            "scope": { "workspaceIds": ["ws_search"] }
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "workspaces.read"],
+        "installPermissions": ["catalogue.read", "playground.use"],
+        "selfServe": "none"
+      }
+    },
+    "orgAdminMadeViewer": {
+      "reader": "Bob, once an org Admin, made an org Viewer",
+      "reply": {
+        "object": "principal",
+        "kind": "user",
+        "id": "usr_01J9ZX0000000000000000B0B1",
+        "name": "Bob",
+        "breakGlass": false,
+        "via": "session",
+        "grants": [
+          {
+            "permissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.read", "pricing.read", "spend.read", "status.read", "usage.read", "users.read", "workspaces.read"],
+            "scope": {}
+          },
+          {
+            "permissions": ["management_keys.manage", "management_keys.read"],
+            "scope": { "self": true }
+          },
+          {
+            "permissions": ["playground.use"],
+            "scope": {}
+          }
+        ],
+        "permissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.manage", "management_keys.read", "playground.use", "pricing.read", "spend.read", "status.read", "usage.read", "users.read", "workspaces.read"],
+        "installPermissions": ["audit.read", "budgets.read", "catalogue.read", "inference_keys.read", "management_keys.read", "playground.use", "pricing.read", "spend.read", "status.read", "usage.read", "users.read", "workspaces.read"],
+        "selfServe": "none"
+      }
+    }
+  },
+  "keyBudgets": {
+    "reader": "Bob, an org Admin, on a Coding agent key in Search with a daily budget he set",
+    "reply": {
+      "object": "list",
+      "data": [
+        {
+          "object": "budget",
+          "id": "bud_day",
+          "target": { "kind": "key", "id": "ik_agent" },
+          "window": "day",
+          "limit": { "amount": "5.000000", "currency": "USD" },
+          "unknownPrice": "block",
+          "onLimit": "refuse",
+          "overridesDefaults": true,
+          "alertThresholds": [50, 75, 90, 100],
+          "alertRecipients": ["admins", "person"],
+          "note": null,
+          "counting": "window",
+          "countsFrom": null,
+          "createdAt": "2026-09-29T12:00:00.000Z",
+          "updatedAt": "2026-09-29T12:00:00.000Z",
+          "progress": {
+            "spent": { "amount": "0.000000", "currency": "USD" },
+            "remaining": { "amount": "5.000000", "currency": "USD" },
+            "percent": 0,
+            "state": "ok",
+            "windowStart": "2026-09-29T00:00:00.000Z",
+            "resetsAt": "2026-09-30T00:00:00.000Z",
+            "asOf": "2026-09-29T12:00:00.000Z"
+          }
+        },
+        {
+          "object": "budget",
+          "id": "bud_month",
+          "target": { "kind": "key", "id": "ik_agent" },
+          "window": "month",
+          "limit": { "amount": "500.000000", "currency": "USD" },
+          "unknownPrice": "block",
+          "onLimit": "refuse",
+          "overridesDefaults": false,
+          "alertThresholds": [50, 75, 90, 100],
+          "alertRecipients": ["admins", "person"],
+          "note": null,
+          "counting": "window",
+          "countsFrom": null,
+          "createdAt": "2026-09-29T12:00:00.000Z",
+          "updatedAt": "2026-09-29T12:00:00.000Z",
+          "progress": {
+            "spent": { "amount": "0.000000", "currency": "USD" },
+            "remaining": { "amount": "500.000000", "currency": "USD" },
+            "percent": 0,
+            "state": "ok",
+            "windowStart": "2026-09-01T00:00:00.000Z",
+            "resetsAt": "2026-10-01T00:00:00.000Z",
+            "asOf": "2026-09-29T12:00:00.000Z"
+          }
+        }
+      ]
+    }
+  },
+  "users": {
+    "workspaceAdminReadsDeveloperOfTwo": {
+      "reader": "Tariq, admin of Support, reading Grace, a developer of Search and of Support",
+      "subject": "usr_01J9ZX0000000000000000GRAC",
+      "assignments": [
+        {
+          "id": "rol_workspace_developer_ws_support",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_support"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        }
+      ]
+    },
+    "orgAdminReadsDeveloperOfTwo": {
+      "reader": "Bob, an org Admin, reading Grace, a developer of Search and of Support",
+      "subject": "usr_01J9ZX0000000000000000GRAC",
+      "assignments": [
+        {
+          "id": "rol_member_org",
+          "role": "member",
+          "scope": {},
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        },
+        {
+          "id": "rol_workspace_developer_ws_search",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_search"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        },
+        {
+          "id": "rol_workspace_developer_ws_support",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_support"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        }
+      ]
+    },
+    "orgAdminReadsOwner": {
+      "reader": "Bob, an org Admin, reading Priya, the org Owner",
+      "subject": "usr_01J9ZX0000000000000000PR1A",
+      "assignments": [
+        {
+          "id": "rol_owner_org",
+          "role": "owner",
+          "scope": {},
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": false
+        }
+      ]
+    },
+    "orgViewerReadsDeveloperOfTwo": {
+      "reader": "Erin, an org Viewer, reading Grace, a developer of Search and of Support",
+      "subject": "usr_01J9ZX0000000000000000GRAC",
+      "assignments": [
+        {
+          "id": "rol_member_org",
+          "role": "member",
+          "scope": {},
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": false
+        },
+        {
+          "id": "rol_workspace_developer_ws_search",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_search"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": false
+        },
+        {
+          "id": "rol_workspace_developer_ws_support",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_support"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": false
+        }
+      ]
+    },
+    "masterKeyReadsDeveloperOfTwo": {
+      "reader": "The master key as a bearer, reading Grace, a developer of Search and of Support",
+      "subject": "usr_01J9ZX0000000000000000GRAC",
+      "assignments": [
+        {
+          "id": "rol_member_org",
+          "role": "member",
+          "scope": {},
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        },
+        {
+          "id": "rol_workspace_developer_ws_search",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_search"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        },
+        {
+          "id": "rol_workspace_developer_ws_support",
+          "role": "workspace_developer",
+          "scope": {
+            "workspaceId": "ws_support"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": true
+        }
+      ]
+    },
+    "masterKeyReadsWorkspaceAdmin": {
+      "reader": "The master key as a bearer, reading Tariq, admin of Support",
+      "subject": "usr_01J9ZX0000000000000000TAR1",
+      "assignments": [
+        {
+          "id": "rol_member_org",
+          "role": "member",
+          "scope": {},
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": false
+        },
+        {
+          "id": "rol_workspace_admin_ws_support",
+          "role": "workspace_admin",
+          "scope": {
+            "workspaceId": "ws_support"
+          },
+          "source": "manual",
+          "expiresAt": null,
+          "changeable": false
+        }
+      ]
+    }
+  }
+}

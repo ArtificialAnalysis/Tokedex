@@ -1,0 +1,156 @@
+import { TenantConfigurationSchema, sealArtifact, type AdapterRegistrySnapshot, type BehaviorContractRegistrySnapshot, type ModelGroupStrategyRegistrySnapshot, type ModelMetadataArtifact, type ProjectionContractRegistrySnapshot, type RoutingStrategyRegistrySnapshot, type TenantConfiguration } from '@tokedex/provider-configuration';
+import { registerFixtureBehaviorAuthority, validateFixtureCompiled as validateCompiledAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
+import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
+import {
+  composeFixtureInstalledAuthority,
+  type InstalledCompiledGatewayAuthority,
+  type InstalledCompiledGatewayAuthoritySources,
+} from './installed-authority.js';
+
+/** An installed authority over the given sealed sources, admitted on first use; its registries need not be the pinned ones. */
+export function composeInstalledCompiledGatewayAuthority(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations = false): InstalledCompiledGatewayAuthority {
+  return composeFixtureInstalledAuthority(sources, immutableRegistrations);
+}
+import { compileStoredAuthoring, type CompiledGatewayAuthoring } from './authoring.js';
+import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
+import { compactAuthoringGroups, compactAuthoringRegistries } from './authoring-subset.fixtures.js';
+
+/** The test catalogue's compiled document, authoring, registries and metadata, as installed-authority sources. */
+export function testCatalogueInstalledSources(): InstalledCompiledGatewayAuthoritySources {
+  const catalogue = testCatalogue();
+  const { registries } = catalogue;
+  return {
+    compiled: catalogue.compiled,
+    authoring: {
+      schemaVersion: 'compiled-gateway-authoring.v1',
+      catalogue: catalogue.catalogue,
+      tenantConfiguration: catalogue.tenantConfiguration,
+      adapterRegistry: registries.adapter,
+      behaviorContractRegistry: registries.behaviorContract,
+      projectionContractRegistry: registries.projectionContract,
+      routingStrategyRegistry: registries.routingStrategy,
+      modelGroupStrategyRegistry: registries.modelGroupStrategy,
+      modelMetadata: catalogue.modelMetadata,
+    },
+    composition: () => Object.freeze({
+      ...testCatalogueRegistries(catalogue),
+      modelMetadata: testCatalogueModelMetadata(catalogue),
+      validator: { validate: validateCompiledAuthority },
+    }),
+  };
+}
+
+type UnsealedTenant = Omit<TenantConfiguration, 'revision' | 'contentDigest'>;
+
+/** The test authority with its tenant configuration edited, resealed and compiled as an admin edit would be. */
+export function resealedTestAuthority(edit: (tenant: UnsealedTenant) => UnsealedTenant): InstalledCompiledGatewayAuthority {
+  const sources = testCatalogueInstalledSources();
+  const { revision: _revision, contentDigest: _digest, ...tenant } = sources.authoring.tenantConfiguration as TenantConfiguration;
+  const tenantConfiguration = sealArtifact('tenant-configuration.v1', edit(tenant));
+  return testAuthorityOver({ ...sources.authoring, tenantConfiguration } as CompiledGatewayAuthoring);
+}
+
+/**
+ * A fixture source closure composed with its own reviewed registries, admitted as the installed one is;
+ * with `modelMetadata`, the engine reads that metadata instead of the source's.
+ */
+export function testAuthorityOver(authoring: CompiledGatewayAuthoring, modelMetadata?: ModelMetadataIndex): InstalledCompiledGatewayAuthority {
+  const registries = {
+    adapter: authoring.adapterRegistry as AdapterRegistrySnapshot,
+    behaviorContract: authoring.behaviorContractRegistry as BehaviorContractRegistrySnapshot,
+    projectionContract: authoring.projectionContractRegistry as ProjectionContractRegistrySnapshot,
+    routingStrategy: authoring.routingStrategyRegistry as RoutingStrategyRegistrySnapshot,
+    modelGroupStrategy: authoring.modelGroupStrategyRegistry as ModelGroupStrategyRegistrySnapshot,
+  };
+  registerFixtureBehaviorAuthority(registries.behaviorContract, registries.adapter);
+  const compiled = compileStoredAuthoring(authoring);
+  return composeInstalledCompiledGatewayAuthority({
+    authoring,
+    compiled,
+    composition: () => Object.freeze({
+      ...testCatalogueRegistries({ registries }, compiled.deployments),
+      modelMetadata: modelMetadata ?? testCatalogueModelMetadata({ modelMetadata: (authoring.modelMetadata ?? testCatalogue().modelMetadata) as ModelMetadataArtifact }),
+      validator: { validate: validateCompiledAuthority },
+    }),
+  }, modelMetadata === undefined);
+}
+
+let installed: InstalledCompiledGatewayAuthority | undefined;
+let defaultInstalled: InstalledCompiledGatewayAuthority | undefined;
+
+/** The installed authority a test gateway runs on: the test catalogue, composed exactly as the shipped one is. */
+export function testCatalogueInstalledAuthority(): InstalledCompiledGatewayAuthority {
+  installed ??= composeInstalledCompiledGatewayAuthority(testCatalogueInstalledSources(), true);
+  return installed;
+}
+
+function freeze<Value>(value: Value): Value {
+  if (value !== null && typeof value === 'object') {
+    for (const child of Object.values(value)) freeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/** The small authority for state and control tests; provider/catalogue coverage names the full fixture explicitly. */
+export function defaultTestAuthority(): InstalledCompiledGatewayAuthority {
+  if (defaultInstalled === undefined) {
+    const baseline = testCatalogueInstalledSources().authoring;
+    const tenant = baseline.tenantConfiguration as TenantConfiguration;
+    // Two distinct public models per dialect preserve generic source-edit and
+    // alias tests. ModelGroup membership brings its complete dependency closure.
+    const publicIds = new Map<string, Set<string>>();
+    // Generic helpers also need an addressable native fallback, unknown limits,
+    // a shorter Anthropic window, the same Chat wire on Chat, Responses and Messages,
+    // and two Google-wire models addressed on every client dialect.
+    const groupIds = [
+      'anthropic-fixture-anthropic-fallback-target-messages',
+      'openai-chat-fixture-google-no-context-window',
+      'openai-chat-fixture-anthropic-manual-budget',
+      'openai-responses-fixture-openai-chat-only',
+      'anthropic-fixture-openai-chat-only-messages',
+      'anthropic-fixture-google-no-context-window-messages',
+      'openai-responses-fixture-google-no-context-window',
+    ];
+    for (const group of tenant.deploymentGroups) {
+      if (group.addressable === false) continue;
+      const ids = publicIds.get(group.clientDialectId) ?? new Set<string>();
+      if (ids.size === 2 || ids.has(group.publicModelId)) continue;
+      ids.add(group.publicModelId);
+      publicIds.set(group.clientDialectId, ids);
+      groupIds.push(group.groupId);
+    }
+    const authoring = freeze(compactAuthoringRegistries(compactAuthoringGroups(
+      baseline, groupIds, tenant.modelGroups?.map((group) => group.modelGroupId) ?? [],
+    )));
+    defaultInstalled = testAuthorityOver(authoring);
+  }
+  return defaultInstalled;
+}
+
+/** The reviewed source Groups an authority installs on one client dialect, one per public id, in catalogue order. */
+export function reviewedSourceGroups(installed: Pick<InstalledCompiledGatewayAuthority, 'authoring'>, clientDialectId: string): TenantConfiguration['deploymentGroups'] {
+  const seen = new Set<string>();
+  return TenantConfigurationSchema.parse(installed.authoring.tenantConfiguration).deploymentGroups.filter((group) => group.clientDialectId === clientDialectId
+    && !seen.has(group.publicModelId) && seen.add(group.publicModelId) !== undefined);
+}
+
+type ReviewedSource = TenantConfiguration['deploymentGroups'][number];
+
+function reviewedSourcesAtLeast(installed: Pick<InstalledCompiledGatewayAuthority, 'authoring'>, clientDialectId: string, needed: number): TenantConfiguration['deploymentGroups'] {
+  const sources = reviewedSourceGroups(installed, clientDialectId);
+  if (sources.length < needed) throw new Error(`the authority installs ${sources.length} reviewed source Groups on ${clientDialectId}; the test needs ${needed}`);
+  return sources;
+}
+
+/** The first reviewed source Group on one client dialect; refuses, naming the dialect, when there is none. */
+export function reviewedSourceGroup(installed: Pick<InstalledCompiledGatewayAuthority, 'authoring'>, clientDialectId: string): ReviewedSource {
+  return reviewedSourcesAtLeast(installed, clientDialectId, 1)[0]!;
+}
+
+/** The first two reviewed source Groups on one client dialect, with distinct public ids; refuses, naming the dialect, when there are fewer. */
+export function reviewedSourceGroupPair(installed: Pick<InstalledCompiledGatewayAuthority, 'authoring'>, clientDialectId: string): readonly [ReviewedSource, ReviewedSource] {
+  const [first, second] = reviewedSourcesAtLeast(installed, clientDialectId, 2);
+  return [first!, second!];
+}

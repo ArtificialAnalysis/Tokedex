@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/alibaba/alibaba-chat-completions-qwen3-7-plus-default/chat-completions-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > alibaba-chat-completions--qwen3.7-plus--default chat.completions.create",
+  "authority": "catalogue-alibaba",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "sdk-qualification-5c431e7eb8040e434158f5dbbb4ccec8",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "qwen3.7-plus",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "qwen3.7-plus"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

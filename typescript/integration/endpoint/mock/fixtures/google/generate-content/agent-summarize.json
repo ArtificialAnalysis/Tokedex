@@ -1,0 +1,92 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "google",
+  "responses": {
+    "gemini-3.5-flash-lite": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "**Task Summary**:\n\n1. **Task Overview**: \n   - Execute the command `printf AA_MATRIX_TOOL_731` exactly once, read its output (`AA_MATRIX_TOOL_731`), and then call the finish tool incorporating `AA_MATRIX_TOOL_731` in the reason.\n\n2. **Progress Made**: \n   - Executed the `exec_command` tool with `printf AA_MATRIX_TOOL_731`, which successfully returned the output `AA_MATRIX_TOOL_731`.\n   - No files were created or modified.\n\n3. **Current State**: \n   - The command has been executed successfully and its output has been read. We are now ready to call the finish tool.\n\n4. **Next Steps**: \n   - Call the `finish` tool with the reason including `AA_MATRIX_TOOL_731` and an empty list of paths.\n\n5. **Important Context**: \n   - The exact token `AA_MATRIX_TOOL_731` must be included in the finish reason.",
+                  "thoughtSignature": "MOCKENC:5bcb577753e8ea250"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.5-flash-lite",
+        "responseId": "resp_mock_5bcb577753e8ea25",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 12243
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "totalTokenCount": 0
+        }
+      },
+      "status": 200
+    },
+    "gemini-3.8-flash": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "### Conversation Summary\n\n1. **Task Overview**:\n   - The user requested executing `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n   - After reading the command output, the requirement is to invoke the `finish` tool and include `AA_MATRIX_TOOL_731` in the completion reason.\n   - Filler text (`context-filler-731`) was provided until context compaction occurred.\n\n2. **Progress Made**:\n   - Called `exec_command` with `printf AA_MATRIX_TOOL_731`.\n   - Output received: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified.\n\n3. **Current State**:\n   - The required command execution is complete and verified with output `AA_MATRIX_TOOL_731`.\n   - The task is ready for final submission.\n\n4. **Next Steps**:\n   - Call the `finish` tool.\n   - Ensure the reason includes `AA_MATRIX_TOOL_731` and set `paths: []`.\n\n5. **Important Context**:\n   - Exact string identifier to include in the finish reason: `AA_MATRIX_TOOL_731`.\n   - `exec_command` has already been run exactly once as instructed.",
+                  "thoughtSignature": "MOCKENC:9c10ae91076d74780"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.8-flash",
+        "responseId": "resp_mock_9c10ae91076d7478",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 12243
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "generate-content"
+}

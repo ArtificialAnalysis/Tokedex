@@ -1,0 +1,77 @@
+[package]
+name = "tokedex-examples"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Runnable Tokedex SDK examples (01–11)"
+
+[[example]]
+name = "01_chat"
+path = "01_chat.rs"
+
+[[example]]
+name = "02_stream"
+path = "02_stream.rs"
+
+[[example]]
+name = "03_structured"
+path = "03_structured.rs"
+
+[[example]]
+name = "04_run"
+path = "04_run.rs"
+
+[[example]]
+name = "05_failover"
+path = "05_failover.rs"
+
+[[example]]
+name = "06_hooks"
+path = "06_hooks.rs"
+
+[[example]]
+name = "07_sink"
+path = "07_sink.rs"
+
+[[example]]
+name = "08_telemetry"
+path = "08_telemetry.rs"
+
+[[example]]
+name = "09_run_stream"
+path = "09_run_stream.rs"
+
+[[example]]
+name = "10_router"
+path = "10_router.rs"
+
+[[example]]
+name = "11_batch"
+path = "11_batch.rs"
+
+[[test]]
+name = "distribution"
+path = "tests/distribution/required.rs"
+
+[[test]]
+name = "distribution_manual"
+path = "tests/distribution/manual.rs"
+
+[dependencies]
+tokedex-core = { workspace = true }
+tokedex-openai = { workspace = true }
+tokedex = { workspace = true }
+tokedex-stream-utils = { workspace = true }
+tokedex-telemetry = { workspace = true }
+async-trait = { workspace = true }
+futures = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+sha2 = { workspace = true }

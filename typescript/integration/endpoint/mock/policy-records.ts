@@ -1,0 +1,219 @@
+import type { CompiledGroupPublicReason } from "@tokedex/engine";
+import type { TargetKind } from "../targets/types.ts";
+
+export function immutablePolicy<T>(value: T): T {
+  const snapshot = structuredClone(value);
+  const freeze = (record: unknown): void => {
+    if (record === null || typeof record !== "object") return;
+    for (const child of Object.values(record)) freeze(child);
+    Object.freeze(record);
+  };
+  freeze(snapshot);
+  return snapshot;
+}
+
+/**
+ * One cell judged differently on some targets: why, and what shows it. Every
+ * list below holds these, so a reason travels with its cell and a record
+ * reaches only the targets it names.
+ */
+type CellRecord = Readonly<{
+  cellId: string;
+  targets: readonly TargetKind[];
+  reason: string;
+  evidence: string;
+  /**
+   * The date (YYYY-MM-DD) its cells were first excluded from the gate's
+   * judgement, so a reviewer can see how long each has gone unjudged.
+   */
+  since: string;
+  /**
+   * On a compiled pin, the refusal legacy answered the cell with, when legacy
+   * ran it rather than leaving it unrun. compiled-exclusions exempts the pin
+   * only where every compared legacy row is that refusal.
+   */
+  legacyRefusal?: "expected_fidelity_rejection";
+}>;
+
+function cellRecords(
+  judgement: Omit<CellRecord, "cellId">,
+  cellIds: readonly string[],
+): CellRecord[] {
+  return cellIds.map((cellId) => Object.freeze({ ...judgement, cellId }));
+}
+
+const COPILOT_MESSAGES_NO_COMPACTION =
+  "client_compaction_unavailable: on the Messages dialect Copilot never compacts. The tool turn and the final answer pass, but its prompt stays near 11.6k of its 16,000-token limit (it runs a different default toolset there), below the point where the Responses sibling compacts (12,885), so the seed never triggers compaction. The router answers every turn.";
+
+const CLAUDE_SUMMARY_TOOL_CALL =
+  "Claude Code's summarize request says \"CRITICAL: Respond with TEXT ONLY\" but still advertises its Bash tool, and the GPT members answer it with reasoning and a Bash function_call and no text. Claude Code then reports that summarization produced an empty response, and never compacts. Claude Code sends no tool_choice; Copilot's summarize turn sends tool_choice none, and the same members compact through it. The router forwards the request as sent; the tool call is the model's choice, and the router does not rewrite the request. A replayed recording cannot show it: the mocked cell passes on text recorded from other cells. Revisit when the GPT members answer Claude Code's summarize turn with text, or Claude Code stops advertising tools on it.";
+const CLAUDE_SUMMARY_TOOL_CALL_EVIDENCE =
+  "the member live run endpoint-2026-09-29T05-33-59-305Z-3194ef82 (gateway-compiled), each cell client_compaction_unavailable; its summarize-turn responses carry reasoning and a Bash function_call and no text: gpt-5.6-terra resp_0e24c1bd71e4691e006abb4dd1eaf887d098dc21ab8a3317d3 (05:34:11.892Z), gpt-5.6-sol resp_0fd1345781778bcd006abb4dd3e8f887d08feeaff6a1da2351 (05:34:15.123Z), gpt-5.6-luna resp_0b1885601f3115b2006abb4dd5552487d0bb989c4d3f82cd12 (05:34:16.613Z); and the member Responses live run endpoint-2026-09-29T07-33-18-242Z-5b66ae6c, where Copilot sends its summarize turn to the same three members with tool_choice none and each cell compacts";
+
+/**
+ * Pins on the compiled targets. A compiled pin needs compiled evidence.
+ */
+const COMPILED_PINNED_CELLS: readonly CellRecord[] = Object.freeze([
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason: CLAUDE_SUMMARY_TOOL_CALL,
+      evidence: `${CLAUDE_SUMMARY_TOOL_CALL_EVIDENCE}; the legacy gateway's gateway-variant limitation of the same cells`,
+      since: "2026-09-29",
+    },
+    ["agent-native-compaction::claude-cli::messages::aa/openai::best_effort"],
+  ),
+  // A reviewed exception: a maintainer acknowledged this legacy-refusal pin on 2026-09-29.
+  ...cellRecords(
+    {
+      targets: ["worker-compiled"],
+      reason: CLAUDE_SUMMARY_TOOL_CALL,
+      evidence: `${CLAUDE_SUMMARY_TOOL_CALL_EVIDENCE}; the legacy Worker refuses the same cells (expected_fidelity_rejection, sdk_ir_fidelity_failure, in the mocked gate runs endpoint-2026-09-29T06-57-58-226Z-281a82a4 and reversed endpoint-2026-09-29T06-59-49-495Z-18e69be2)`,
+      since: "2026-09-29",
+      legacyRefusal: "expected_fidelity_rejection",
+    },
+    ["agent-native-compaction::claude-cli::messages::aa/openai::best_effort"],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
+        "Codex native compaction is evidenced on neither runtime, for client reasons, not router ones. Codex 0.152 compacts inside the context-filling turn as soon as the padding's tool output lands; the retained seed instruction is then the turn's only task, so haiku and flash-lite read the padding again and compact again. Luna's code mode caps a direct exec result at 10,000 tokens unless the cell's first line sets // @exec: {\"max_output_tokens\": N}, so its read is cut short. The router's part of a Codex compaction is ordinary Responses traffic; Codex-specific coverage is pending the Codex catalogue gate, which replays captured Codex bodies through the compiled engine.",
+      evidence:
+        "the 2026-09-28 record run of these cells (0 of 4 green, no fixtures written; the re-reads are in its haiku and flash-lite recordings), an offline probe of pinned Codex 0.152.0's code mode (40,220 characters without the pragma, 48,115 with it), and the legacy pins of the same cells",
+      since: "2026-09-28",
+    },
+    [
+      "agent-native-compaction::codex-cli::responses::aa/anthropic::best_effort",
+      "agent-native-compaction::codex-cli::responses::aa/google::best_effort",
+      "agent-native-compaction::codex-cli::responses::aa/openai::best_effort",
+      "agent-native-compaction::codex-cli::responses::aa/openai::strict",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
+        "Copilot's strict Chat tool turn on aa/openai-fast has never been served on legacy, whose pins record a live client error. Compiled refuses it before dispatch at $.reasoning.effort, exactly as it refuses the approved Stirrup sibling: gpt-5.6-luna takes Chat tools only with reasoning_effort none, and gpt-5.6-terra takes no Chat tools.",
+      evidence:
+        "offline agent-tool runs endpoint-2026-09-28T06-20-41-022Z-647e4650 (gateway-compiled) and endpoint-2026-09-28T06-20-57-724Z-9be4e4f0 (worker-compiled); the legacy pins of the same cell",
+      since: "2026-09-28",
+    },
+    ["agent-tool-turn::copilot-cli::chat-completions::aa/openai-fast::strict"],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
+        "Neither legacy target judges Copilot's strict Chat tool turn on aa/openai: the gateway marks it gateway-variant-limited (it posts OpenAI as Chat Completions) and the Worker pins it. Compiled refuses it before dispatch at $.reasoning.effort, as it refuses the aa/openai-fast sibling: gpt-5.6-luna takes Chat tools only with reasoning_effort none.",
+      evidence:
+        "the gate's compiled runs endpoint-2026-09-28T07-28-15-208Z-3c4c0a0b (gateway-compiled) and endpoint-2026-09-28T07-35-52-484Z-8e667a87 (worker-compiled); the legacy exclusions of the same cell",
+      since: "2026-09-28",
+    },
+    ["agent-tool-turn::copilot-cli::chat-completions::aa/openai::strict"],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
+        "Neither legacy target judges Copilot's strict Chat compaction on aa/openai: the gateway marks it gateway-variant-limited (it posts OpenAI as Chat Completions, and its served rows replayed other models' recordings) and the Worker's audited pin records a 503. Compiled refuses it before dispatch at $.reasoning.effort: gpt-5.6-luna takes Chat tools only with reasoning_effort none.",
+      evidence:
+        "the gate's compiled runs endpoint-2026-09-28T07-28-15-208Z-3c4c0a0b (gateway-compiled) and endpoint-2026-09-28T07-35-52-484Z-8e667a87 (worker-compiled); the legacy exclusions of the same cell",
+      since: "2026-09-28",
+    },
+    [
+      "agent-native-compaction::copilot-cli::chat-completions::aa/openai::strict",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason: COPILOT_MESSAGES_NO_COMPACTION,
+      evidence:
+        "offline compaction runs endpoint-2026-09-28T06-21-32-809Z-f3978419 (gateway-compiled) and endpoint-2026-09-28T06-21-47-265Z-7a32cc98 (worker-compiled), each client_compaction_unavailable with every turn answered (aa/fast best_effort also replayed a fallback recording); the legacy pins of the same cells",
+      since: "2026-09-28",
+    },
+    [
+      "agent-native-compaction::copilot-cli::messages::aa/anthropic::best_effort",
+      "agent-native-compaction::copilot-cli::messages::aa/anthropic::strict",
+    ],
+  ),
+  // This representative still uses its own recording and meets the same limit.
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason: COPILOT_MESSAGES_NO_COMPACTION,
+      evidence:
+        "mocked gate runs endpoint-2026-09-29T09-10-44-467Z-26618745 (gateway-compiled) and endpoint-2026-09-29T09-19-31-357Z-72e373df (worker-compiled), each client_compaction_unavailable with every turn answered and no replay fallback; the legacy pins of the same cells",
+      since: "2026-09-29",
+    },
+    ["agent-native-compaction::copilot-cli::messages::aa/quality::best_effort"],
+  ),
+  // Once best effort drops Copilot's thinking budget, the Groups over OpenAI
+  // and Google models serve its Messages compaction loop too, and it meets
+  // the same limit.
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason: COPILOT_MESSAGES_NO_COMPACTION,
+      evidence:
+        "offline compaction run endpoint-2026-09-28T13-09-42-112Z-2832542f (gateway-compiled), client_compaction_unavailable with every turn answered (aa/openai-fast and aa/openai also replayed a fallback recording); the legacy gateway's pins of the same cells. On the Worker, where legacy refuses them, they are Brenton's parity exceptions.",
+      since: "2026-09-28",
+    },
+    [
+      "agent-native-compaction::copilot-cli::messages::aa/google::best_effort",
+      "agent-native-compaction::copilot-cli::messages::aa/openai::best_effort",
+    ],
+  ),
+]);
+
+/**
+ * A compiled cell allowed to refuse what legacy served, because the legacy
+ * pass rested on a fidelity gap. A client that got an answer from legacy
+ * gets a refusal from compiled, so each entry is a change a person
+ * approved: `approvedBy` and `approvedOn` name them, and an agent never
+ * fills them in.
+ *
+ * `compiledOutcome` is the exact refusal the compiled row must record: the
+ * public error code (not a degradation code: compiled refusals expose none)
+ * and every refused path. `degradationCodes` binds too, should a row ever
+ * carry codes. An admission refusal that names no path (a declared tool, for
+ * one) is matched instead by fragments of its gateway's wording, all of which
+ * the row must carry; `publicReason` only lets that row be an admission
+ * failure, and isn't compared with it. `clientVersion` is
+ * the client version at approval; a run on another version is flagged, not
+ * failed.
+ */
+type ParityException = Readonly<{
+  cellId: string;
+  targets: readonly TargetKind[];
+  legacyOutcome: string;
+  compiledOutcome: Readonly<{
+    publicErrorCode: string;
+    refusedPaths: readonly string[];
+    degradationCodes?: readonly string[];
+    publicReason?: CompiledGroupPublicReason;
+    reasonFragments?: readonly string[];
+    /**
+     * Instead of a refusal: compiled serves the cell where legacy refused it,
+     * and the row lands in this classification with a deployment answering.
+     * A row served from a replay fallback still stays red: the disposition's
+     * compiled-fallback rule decides that, after the run stamps fallbacks.
+     */
+    servedClassification?: string;
+  }>;
+  clientVersion: string;
+  reason: string;
+  /** What would let compiled serve the cell under strict, retiring it. */
+  revisitWhen: string;
+  evidence: string;
+  approvedBy: string;
+  approvedOn: string;
+}>;
+
+// Every approved exception named a cell of a retired router id. None carries
+// over to the cell that replaced it: a new exception needs its own approval.
+const PARITY_EXCEPTIONS: readonly ParityException[] = Object.freeze([]);
+
+export { COMPILED_PINNED_CELLS, PARITY_EXCEPTIONS };
+export type { CellRecord, ParityException };

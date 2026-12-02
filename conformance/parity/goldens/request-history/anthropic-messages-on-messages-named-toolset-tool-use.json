@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/anthropic-messages-on-messages-named-toolset-tool-use",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "call_fixture",
+                  "name": "patch",
+                  "input": {},
+                  "toolset_name": "fixture"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_fixture",
+                  "content": "done"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.messages[1].content[0].toolset_name: only null toolset metadata is admitted"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.messages[1].content[0].toolset_name: only null toolset metadata is admitted"
+    }
+  },
+  "caseDigest": "984b66a025cc393d39123d5fd6fbc6a4268b2ef055901f6df8b06900a466ff82"
+}

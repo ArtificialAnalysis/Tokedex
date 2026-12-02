@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/changed-failure-class-stops-sibling-fallback-on-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/first",
+          "input": "Hello",
+          "store": false,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"baseten:openai-chat\"}"
+        },
+        "body": {
+          "error": {
+            "code": "rate_limited",
+            "message": "request rate limited",
+            "type": "rate_limit_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "reasoning_effort": "medium"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://inference.baseten.co/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 429,
+    "error": {
+      "code": "rate_limited",
+      "message": "request rate limited",
+      "type": "rate_limit_error"
+    }
+  },
+  "caseDigest": "7844c06d8060295cbd97fd34555d3a214b84e4fb92d19e553a90c49d98e5fa5a"
+}

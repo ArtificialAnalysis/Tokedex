@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-selectors/gemini-installed-selector-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/.:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ],
+          "task_type": "general"
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "not found"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "not found"
+    }
+  },
+  "caseDigest": "d03f21b1961521e89b0c173d94d84b7eb9c1ff693f44c43d7d9e76c9111fd892"
+}

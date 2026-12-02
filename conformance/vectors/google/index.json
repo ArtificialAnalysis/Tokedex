@@ -1,0 +1,14 @@
+{
+  "provider": "google",
+  "suites": [
+    "base",
+    "vision",
+    "streaming",
+    "tool-streaming",
+    "structured",
+    "reasoning",
+    "tool-result-images",
+    "tool-call-signature",
+    "video"
+  ]
+}

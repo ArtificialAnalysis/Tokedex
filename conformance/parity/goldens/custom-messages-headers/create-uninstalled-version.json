@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-headers/create-uninstalled-version",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "WireParseError",
+      "message": "unsupported anthropic-version on this gateway"
+    }
+  },
+  "caseDigest": "6c8a3ecb8240717561d229e1860163c2bdda78c853b25e6df419f5a636935dd6"
+}

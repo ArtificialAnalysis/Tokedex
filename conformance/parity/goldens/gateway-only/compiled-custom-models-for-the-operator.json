@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/compiled-custom-models-for-the-operator",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/compiled/custom-models",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "customModels": []
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "customModels": []
+    }
+  },
+  "caseDigest": "e1fae6cababa75e02ca6b86e0ba0d4015d1ab9271b22f9e89061d16435c14618"
+}

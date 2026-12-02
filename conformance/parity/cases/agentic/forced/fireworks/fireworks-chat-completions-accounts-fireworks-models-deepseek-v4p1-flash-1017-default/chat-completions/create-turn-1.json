@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/fireworks/fireworks-chat-completions-accounts-fireworks-models-deepseek-v4p1-flash-1017-default/chat-completions/create-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default openai.chat-completions turn 1",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-chat-completions",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "lookup"
+          }
+        }
+      },
+      "providers": [
+        "fireworks"
+      ],
+      "headers": {
+        "x-tokedex-provider": "fireworks"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "chatcmpl-be61b4cf",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "content": " ",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_b15864dc0d8343b58882703f",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                },
+                {
+                  "index": 1,
+                  "id": "call_57138c9cd9c14f5bbb841d2d",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                }
+              ],
+              "role": "assistant"
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null,
+            "raw_output": null
+          }
+        ],
+        "created": 1795929818,
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "object": "chat.completion",
+        "usage": {
+          "prompt_tokens": 342,
+          "completion_tokens": 67,
+          "total_tokens": 409,
+          "prompt_tokens_details": {
+            "cached_tokens": 212
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

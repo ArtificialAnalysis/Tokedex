@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "shared-custom-provider-route/fails-over-from-a-rate-limited-member",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://apihub.agnes-ai.com/v1/chat/completions",
+      "body": {
+        "model": "fixture-shared-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "fixture-shared-messages",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "fixture reply",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-shared-hosted",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "7fc126118cd671c16413d2246bf48844930ea78967e80433eb0e6879b0aea1db"
+}

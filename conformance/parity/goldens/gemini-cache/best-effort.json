@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-cache/best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "input": "Hello",
+          "store": false,
+          "prompt_cache_retention": null
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.prompt_cache_hint_omitted\",\"path\":\"$.promptCache\",\"feature\":\"prompt cache transport hint\",\"action\":\"omit\",\"source\":\"prompt_cache.transport_hint\",\"target\":\"provider_default\",\"reason\":\"Gemini has no exact carrier for the portable prompt-cache transport hint.\",\"providerProfileId\":\"google:ai-studio:gemini\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "google/gemini-3.8-flash",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "google:ai-studio:gemini",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.google.prompt_cache_hint_omitted",
+                "path": "$.promptCache",
+                "feature": "prompt cache transport hint",
+                "action": "omit",
+                "source": "prompt_cache.transport_hint",
+                "target": "provider_default",
+                "reason": "Gemini has no exact carrier for the portable prompt-cache transport hint.",
+                "providerProfileId": "google:ai-studio:gemini"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Hello"
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "google/gemini-3.8-flash",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.google.prompt_cache_hint_omitted",
+            "feature": "prompt cache transport hint",
+            "path": "$.promptCache",
+            "providerProfileId": "google:ai-studio:gemini",
+            "reason": "Gemini has no exact carrier for the portable prompt-cache transport hint.",
+            "source": "prompt_cache.transport_hint",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "google:ai-studio:gemini"
+      }
+    }
+  },
+  "caseDigest": "1cc47f663dbe792d5ccd071e1cd3ff7266b60673ec668859227b43d389796fc6"
+}

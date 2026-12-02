@@ -1,0 +1,52 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "tencent",
+  "responses": {
+    "hy4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "We have read output: \"AA_MATRIX_TOOL_731\". Need now call finish tool in separate turn. We have 4 turns remaining, but the instruction says \"After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\" Need now call finish. Need ensure finish is last step. Need provide reason and paths. Reason must include AA_MATRIX_TOOL_731. Let's do.\n\nNeed note \"You will need a separate turn to call a finish tool.\" We are in a separate turn now (after exec output). Good. Use finish tool only, no other tools. Need perhaps include exactly reason. Let's craft: \"Ran `printf AA_MATRIX_TOOL_731` once; output was `AA_MATRIX_TOOL_731`.\" Contains AA_MATRIX_TOOL_731. Paths: [].",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Ran `printf AA_MATRIX_TOOL_731` exactly once; its output was `AA_MATRIX_TOOL_731`.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_314cc44523e96174_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_314cc44523e96174",
+        "model": "hy4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

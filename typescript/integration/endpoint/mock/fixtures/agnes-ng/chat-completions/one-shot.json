@@ -1,0 +1,52 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "agnes-ng",
+  "responses": {
+    "agnes-2.5-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "\n\nThe identifier that appears in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning_content": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". This is straightforward - the identifier is \"AA_MATRIX_ONE_SHOT_419\" itself.\n",
+              "role": "assistant"
+            },
+            "provider_specific_fields": {
+              "matched_stop": 248046
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0221886ff4b6e406",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 64,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "agnes-2.5-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-v1beta-delete-points-to-v1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/v1beta/files/fixture-file",
+        "headers": {
+          "x-goog-api-key": "$api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
+    }
+  },
+  "caseDigest": "924621eb27c039208562a25fa1e1257bcbbf890ed1bffe6eed806f6e3cfc5d3a"
+}

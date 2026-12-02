@@ -1,0 +1,212 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen3.6-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User asks: \"What is the project codename I mentioned earlier?\"\n   - Constraint: \"Answer in one short sentence.\"\n   - Context from previous turn: User stated \"the project codename is violet-731.\"\n\n2.  **Identify Key Information:**\n   - Project codename: violet-731\n\n3.  **Formulate Response (adhering to constraint):**\n   - Need exactly one short sentence.\n   - \"The project codename you mentioned is violet-731.\"\n\n4.  **Check Constraints:**\n   - One sentence? Yes.\n   - Short? Yes.\n   - Answers the question? Yes.\n   - Matches context? Yes.\n\n5.  **Final Output Generation:** (Proceeds)✅\n   - \"The project codename you mentioned is violet-731.\" (Could be even shorter: \"The project codename is violet-731.\") Both work. I'll stick to the slightly clearer one. All good.✅",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b1dffd28e91b8f50",
+        "model": "qwen3.6-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking for the project codename mentioned earlier in the conversation. The constraint is to answer in \"one short sentence\".\n2.  **Retrieve Context:** Look back at the previous turn. The user stated: \"the project codename is violet-731.\"\n3.  **Formulate the Answer:** The codename is violet-731.\n4.  **Apply Constraints:** \"One short sentence.\"\n    *   *Draft 1:* The project codename you mentioned earlier is violet-731. (10 words) - Good.\n    *   *Draft 2:* The project codename is violet-731. (6 words) - Better, shorter.\n    *   *Draft 3:* You mentioned the project codename violet-731. (7 words) - Also good.\n5.  **Select the Best Fit:** Draft 2 (\"The project codename is violet-731.\") is concise, direct, and exactly one short sentence. Let's make it slightly more natural but still short: \"The project codename you mentioned is violet-731.\" or simply \"The project codename is violet-731.\"\n6.  **Final Polish:** \"The project codename you mentioned is violet-731.\" (8 words, 1 sentence). Let's go with \"The project codename is violet-731.\" (6 words). Both are fine. Let's use: \"The project codename you mentioned earlier is violet-731.\" -> \"The project codename is violet-731.\" is shorter. Let's use that.\n\nLet's double check constraints: \"Answer in one short sentence.\"\n\"The project codename is violet-731.\" -> 1 sentence, short. Perfect.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b9dfcda063adc90a",
+        "model": "qwen3.7-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "Thinking Process:\n\n1.  **Analyze the Request:** The user is asking for the project codename mentioned earlier in the conversation. The constraint is to answer in exactly one short sentence.\n2.  **Retrieve Context:** Look back at the first turn. The user stated: \"the project codename is violet-731.\"\n3.  **Formulate the Answer:** The codename is violet-731.\n4.  **Apply Constraints:** \"Answer in one short sentence.\"\n5.  **Draft options:**\n    *   The project codename you mentioned earlier is violet-731. (11 words) - Good.\n    *   The project codename is violet-731. (6 words) - Shorter, better.\n    *   You mentioned the project codename is violet-731. \n6.  **Select Best Option:** \"The project codename is violet-731.\" is concise, accurate, and perfectly fits the \"one short sentence\" constraint. Let's make it slightly more contextual but still short: \"The project codename you mentioned is violet-731.\" or just \"The project codename is violet-731.\" Let's go with the simplest one.\n\n*Self-Correction during thought process:* Make sure it's strictly *one* sentence. \"The project codename is violet-731.\" is exactly one sentence.\n\n7.  **Final Output Generation:** \"The project codename is violet-731.\" (or \"The project codename you mentioned earlier is violet-731.\") Let's use: \"The project codename you mentioned earlier is violet-731.\" to be perfectly responsive to the prompt's wording. Actually, \"The project codename is violet-731.\" is shorter. Let's go with \"The project codename is violet-731.\" Wait, \"The project codename you mentioned is violet-731.\" is also good. I'll just say \"The project codename is violet-731.\" It's as short as it gets while being a complete sentence. Let's do: \"The project codename you mentioned earlier is violet-731.\" to directly answer \"What is the project codename I mentioned earlier?\". Both are fine. Let's go with \"The project codename is violet-731.\" for maximum brevity.\n\nWait, the prompt says \"Answer in one short sentence.\"\n\"The project codename is violet-731.\" -> 6 words. Perfect.\n\"The project codename you mentioned is violet-731.\" -> 8 words. Also perfect.\nI'll use \"The project codename is violet-731.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_646332a331050899",
+        "model": "qwen3.7-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "We need answer user asks: What is project codename mentioned earlier. Context says violet-731. Need one short sentence. Same language English. Keep short.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_24795156f131a6b0",
+        "model": "qwen3.8-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-max-0902": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "We need answer user's question: project codename mentioned earlier. Need one short sentence. Final: \"The project codename is violet-731.\" Ensure short.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e4790218ae068f53",
+        "model": "qwen3.8-max-0902",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen4-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "The user asks for the codename. It's violet-731.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_31e18db8811c2f73",
+        "model": "qwen4-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,70 @@
+# Dependencies
+node_modules/
+/.pnpm-store/
+
+# Build output
+dist/
+.tmp/
+*.tsbuildinfo
+typescript/packages/provider-runtime-assets/generated/runtime.v1.json
+typescript/packages/provider-runtime-assets/generated/authoring.v1.json
+typescript/packages/provider-runtime-assets/generated/predecessors.v1.json
+typescript/packages/provider-runtime-assets/generated/worker.v1.json
+typescript/packages/provider-runtime-assets/generated/worker.v1.d.json.ts
+typescript/packages/provider-runtime-assets/generated/router-authority.v1.json
+.next/
+next-env.d.ts
+typescript/packages/gateway-dashboard/frontend/generated/documentation.json
+typescript/packages/gateway-dashboard/frontend/public/docs-search.json
+
+# Rust build output (Cargo.lock is committed; target/ is not)
+target/
+rust/crates/tokedex-catalogue/packaged/
+python/src/tokedex/catalogue/_assets/
+
+# Test artifacts
+coverage/
+# Playwright Test output and reports
+test-results/
+playwright-report/
+blob-report/
+# Vitest caches and attachments (its results cache sits under node_modules/.vite)
+.vitest/
+.vitest-attachments/
+# The release scan bundles into a sibling of dist/ so the bundle's external deps
+# resolve; it cleans up after itself, but a killed run must not leave a tracked
+# copy of the built runtime behind.
+.release-scan-*/
+
+# Local env
+.env
+.env.local
+.env.*.local
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+rust/c4-model.html
+
+# Stray literal-~ HOME dir written when a test/tool sets HOME="~"
+~/
+
+# Codex CLI project-local state
+.codex/
+
+# Local reports from TypeScript workspace tools.
+typescript/.local/
+
+# Local provider qualification captures; publish sanitized review artifacts explicitly.
+/.local/sdk-evidence/

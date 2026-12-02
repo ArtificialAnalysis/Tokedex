@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-headers/create-custom-beta-refusal",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "CompiledBindingError",
+      "message": "compiled adapter binding: operator Messages accepts only its installed version without beta controls"
+    }
+  },
+  "caseDigest": "addf65b4630f210bf8fd4378a866ba16e67212273f6a5e4120fa636ff140bbb0"
+}

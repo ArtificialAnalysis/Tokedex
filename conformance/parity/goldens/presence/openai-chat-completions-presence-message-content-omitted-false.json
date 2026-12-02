@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "presence/openai-chat-completions-presence-message-content-omitted-false",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user"
+            }
+          ],
+          "max_completion_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: user message content must be a string or array of content parts",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: user message content must be a string or array of content parts",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "dfd005790c6d5e4543c77490c3df387fa97b1eef7f095663ffbca051cd01f3a4"
+}

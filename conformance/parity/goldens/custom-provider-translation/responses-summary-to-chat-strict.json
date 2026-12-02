@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-translation/responses-summary-to-chat-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-f57550acac82182d-responses does not admit requested behavior reasoning.control"
+    }
+  },
+  "caseDigest": "c827521f13fda08bed437b393ae8efba7bebdc5c4391af70732ae01d73b1cf32"
+}

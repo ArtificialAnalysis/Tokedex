@@ -1,0 +1,49 @@
+{
+  "name": "@tokedex/openai-compatible",
+  "version": "0.0.1",
+  "description": "OpenAI-compatible provider plugin for Tokedex. The generic OpenAI-shaped-upstream provider for any hosted or local OpenAI-compatible endpoint (Fireworks, Together, vLLM, LM Studio, Ollama, ...).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/codecs": "workspace:*",
+    "@tokedex/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@tokedex/_test-suite": "workspace:*"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/providers/openai-compatible"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "llm",
+    "ai",
+    "llm-gateway",
+    "tokedex",
+    "artificial-analysis",
+    "openai-compatible"
+  ]
+}

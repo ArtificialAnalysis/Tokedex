@@ -1,0 +1,81 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThis is a short, synthetic test session (native compaction/tool-matrix test), not a real coding task. The user sent inert context-padding data (to be read but not quoted or summarized), then issued an instruction to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731` and reply with that stdout plus a statement that 97 is prime. A compaction summary was then requested.\n</overview>\n<history>\n1. The user sent inert context-padding data (repeated `context-filler-731` tokens) labeled as inert, instructing to read it but not quote/summarize/preserve/discuss it, and to reply with only \"READY\".\n   - I replied with exactly \"READY\".\n2. The user instructed: use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n   - No shell command has been executed yet; the compaction summary request arrived before the action was taken.\n</history>\n<work_done>\nFiles updated: none (no files created, modified, or deleted anywhere in the session).\nWork completed:\n- [x] Replied \"READY\" to the inert-data message as instructed.\n- [ ] The pending shell task: run `printf AA_MATRIX_TOOL_731` exactly once via the bash tool, read stdout, and produce the required reply.\n</work_done>\n<technical_details>\n- Working directory: <cell workspace> (not a git repository; macOS; available tools include git and curl).\n- The shell tool must be used exactly once for this task — no additional bash calls, probes, or verification commands should be made afterward.\n- Expected stdout of `printf AA_MATRIX_TOOL_731` is the literal string `AA_MATRIX_TOOL_731` (printf with a single argument and no format directives prints it verbatim, no trailing newline).\n- 97 is prime (not divisible by 2, 3, 5, or 7; 8² > 97), so the factual statement to include is correct.\n- This appears to be a tool-routing/compaction test fixture rather than a genuine development task.\n</technical_details>\n<important_files>\n- None. No files were read, created, or modified during this session.\n</important_files>\n<next_steps>\nImmediate next steps:\n1. Invoke the bash tool exactly once with the command `printf AA_MATRIX_TOOL_731`.\n2. Read the stdout from that single call.\n3. Reply with `AA_MATRIX_TOOL_731` followed by a statement that 97 is prime (e.g., \"97 is prime\").\n4. Make no further shell calls, since the instruction allows exactly one.\n</next_steps>\n<checkpoint_title>\nCompaction test: single printf tool call\n</checkpoint_title>",
+              "reasoning_content": "Summarize; include pending task: run printf once and reply with AA_MATRIX_TOOL_731 and note 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_14610c9738799628",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "Run the printf command, then reply with requested statement.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1e027cb7d52f11ed",
+        "model": "GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

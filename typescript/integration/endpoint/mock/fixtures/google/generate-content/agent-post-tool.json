@@ -1,0 +1,308 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "google",
+  "responses": {
+    "gemini-3.5-flash-lite": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "stdout was `AA_MATRIX_TOOL_731`.\nNow I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.AA_MATRIX_TOOL_731 97 is prime"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-3.5-flash-lite",
+        "responseId": "resp_mock_8b18f8ee8b0fb2a0",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "totalTokenCount": 0
+        }
+      },
+      "status": 200
+    },
+    "gemini-3.8-flash": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is a prime number."
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "MOCKENC:63fe8e2414d6dd450"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-3.8-flash",
+        "responseId": "resp_mock_63fe8e2414d6dd45",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-argon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime."
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "MOCKENC:e727b4b49abfa8180"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-4-argon",
+        "responseId": "resp_mock_e727b4b49abfa818",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 13382
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 16000,
+          "thinkingConfig": {
+            "thinkingLevel": "medium"
+          }
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-carbon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime."
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "MOCKENC:b3e288502c3005ca0"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-4-carbon",
+        "responseId": "resp_mock_b3e288502c3005ca",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 13387
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 16000,
+          "thinkingConfig": {
+            "thinkingLevel": "medium"
+          }
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-hydrogen": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime."
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "MOCKENC:755ee22771cc04630"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-4-hydrogen",
+        "responseId": "resp_mock_755ee22771cc0463",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 13388
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 16000,
+          "thinkingConfig": {
+            "thinkingLevel": "medium"
+          }
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-neon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime."
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "MOCKENC:d0ec9eb7746593610"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-4-neon",
+        "responseId": "resp_mock_d0ec9eb774659361",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 13380
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 16000,
+          "thinkingConfig": {
+            "thinkingLevel": "medium"
+          }
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "generate-content"
+}

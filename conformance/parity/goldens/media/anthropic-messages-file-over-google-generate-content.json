@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/anthropic-messages-file-over-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "document",
+                  "source": {
+                    "type": "file",
+                    "file_id": "file-fixture"
+                  }
+                }
+              ]
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there"
+    }
+  },
+  "caseDigest": "8b8ca01391f61266d7442015c3ab50a2ed6755ae9508b5418ed4ff2ad9ea96d8"
+}

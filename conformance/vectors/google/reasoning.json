@@ -1,0 +1,58 @@
+{
+  "provider": "google",
+  "suite": "reasoning",
+  "request": {
+    "model": "gemini-2.5-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Think hard, then answer."
+      }
+    ],
+    "reasoning": {
+      "budgetTokens": 2048
+    }
+  },
+  "nativeRequestSubset": {
+    "generationConfig": {
+      "thinkingConfig": {
+        "thinkingBudget": 2048,
+        "includeThoughts": true
+      }
+    }
+  },
+  "nativeResponse": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Let me reason about this carefully.",
+              "thought": true,
+              "thoughtSignature": "c2lnLXJlYXNvbmluZw=="
+            },
+            {
+              "text": "42"
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 15,
+      "candidatesTokenCount": 5,
+      "thoughtsTokenCount": 35,
+      "totalTokenCount": 55
+    },
+    "modelVersion": "gemini-2.5-flash",
+    "responseId": "resp_reasoning_1"
+  },
+  "expectedReasoning": {
+    "reasoning": "Let me reason about this carefully.",
+    "reasoningOutputTokens": 35,
+    "outputTokens": 40
+  }
+}

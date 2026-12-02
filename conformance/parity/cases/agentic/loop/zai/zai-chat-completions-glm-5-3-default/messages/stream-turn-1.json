@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/zai/zai-chat-completions-glm-5-3-default/messages/stream-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/zai-chat-completions--glm-5.3--default anthropic.messages turn 1 streamed",
+  "authority": "agentic-deepinfra-glm-5-3-messages",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "BITDEER_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key",
+    "INCO_API_KEY": "obvious-offline-fixture-key",
+    "COMPACTIFAI_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "z-ai/glm-5.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "zai"
+      ],
+      "headers": {
+        "x-tokedex-provider": "zai"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream;charset=UTF-8"
+      },
+      "text": "data: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"The\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" user wants\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" me to\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" look\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" up two\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" keys:\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" \\\"alpha\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"\\\" and\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" \\\"beta\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"\\\". These\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" are independent\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" calls,\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" so I\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" can\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" make them\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" both at\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" once in\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" the same\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" function_calls\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\" block.\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[{\"id\":\"call_ed7039782a014bfca0932b0a\",\"index\":0,\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\": \\\"alpha\\\"}\"}}]}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[{\"id\":\"call_a426df12e43148d7994efb0a\",\"index\":1,\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\": \\\"beta\\\"}\"}}]}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\ndata: {\"id\":\"202611291324038713c52fea354595\",\"created\":1795929843,\"object\":\"chat.completion.chunk\",\"model\":\"glm-5.3\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}],\"usage\":{\"prompt_tokens\":209,\"completion_tokens\":56,\"total_tokens\":265,\"prompt_tokens_details\":{\"cached_tokens\":0},\"completion_tokens_details\":{\"reasoning_tokens\":37}}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

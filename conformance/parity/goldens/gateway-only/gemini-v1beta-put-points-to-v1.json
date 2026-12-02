@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-v1beta-put-points-to-v1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "PUT",
+        "path": "/v1beta/files/fixture-file",
+        "headers": {
+          "x-goog-api-key": "$api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
+    }
+  },
+  "caseDigest": "bf8ad0a69eb89e15e7311c3757c215881576edd8bf95a5257a5a2005c6d16262"
+}

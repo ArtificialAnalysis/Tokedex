@@ -1,0 +1,339 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "dialects/openai-responses-over-anthropic-messages-stream-tools",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "anthropic:messages",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "fixture-messages",
+                "status": "in_progress",
+                "output": [],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 0,
+                  "total_tokens": 3,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-1",
+                "status": "in_progress",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "delta": "{\"key\":\"value\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "name": "lookup",
+              "arguments": "{\"key\":\"value\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 4,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-1",
+                "status": "completed",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "arguments": "{\"key\":\"value\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 5,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "fixture-messages",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "function_call",
+                    "id": "$identity-1",
+                    "status": "completed",
+                    "call_id": "call_fixture",
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"value\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 2,
+                  "total_tokens": 5,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true,
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "additionalProperties": false
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "fixture-messages",
+          "object": "response",
+          "output": [],
+          "status": "in_progress",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 3
+          }
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_fixture",
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\":\"value\"}",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 2,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\":\"value\"}",
+        "item_id": "$identity-1",
+        "name": "lookup",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\":\"value\"}",
+          "call_id": "call_fixture",
+          "id": "$identity-1",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "fixture-messages",
+          "object": "response",
+          "output": [
+            {
+              "arguments": "{\"key\":\"value\"}",
+              "call_id": "call_fixture",
+              "id": "$identity-1",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 2,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 5
+          }
+        },
+        "sequence_number": 5,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "9574f2bbb53a886026618e9aeecf20c9eabc6dc8bcba77c846c28dcc2ba74b55"
+}

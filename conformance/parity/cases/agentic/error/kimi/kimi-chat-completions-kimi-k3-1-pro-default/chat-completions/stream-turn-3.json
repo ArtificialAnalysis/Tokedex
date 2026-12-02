@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/kimi/kimi-chat-completions-kimi-k3-1-pro-default/chat-completions/stream-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/kimi-chat-completions--kimi-k3.1-pro--default openai.chat-completions turn 3 streamed",
+  "authority": "agentic-kimi-kimi-k3-1-pro-chat-completions",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "moonshotai/kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "reasoning_content": "I need respond to user request tool lookups alpha beta both at once or sequential, then reply values joined hyphen nothing else. I have functions.lookup tool. Should call both parallel probably. Should inspect results then concatenate. Must ensure no extra response. I'll call multi_tool_use.parallel with two functions.lookup keys.",
+            "tool_calls": [
+              {
+                "id": "lookup_0_5e41c210",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_1_b1949c59",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_0_5e41c210",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_1_b1949c59",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "assistant",
+            "reasoning_content": "Both busy need retry same keys. Could parallel again.",
+            "tool_calls": [
+              {
+                "id": "lookup_2_b599a1ab",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_3_04b5e67a",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_2_b599a1ab",
+            "content": "AB2A2 45"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_3_04b5e67a",
+            "content": "BC262 35"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "providers": [
+        "kimi"
+      ],
+      "headers": {
+        "x-tokedex-provider": "kimi"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"Now\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" respond\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" exactly\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" \\\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"AB\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"2\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"A\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"2\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"45\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"-\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"BC\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"262\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"35\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"\\\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" nothing\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" else\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\".\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" Should\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" preserve\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\" spaces\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\".\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"AB\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"2\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"A\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"2\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"45\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"-\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BC\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"262\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"35\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\",\"usage\":{\"prompt_tokens\":578,\"completion_tokens\":50,\"total_tokens\":628,\"cached_tokens\":512,\"completion_tokens_details\":{\"reasoning_tokens\":24},\"prompt_tokens_details\":{\"cached_tokens\":512,\"cache_write_tokens\":0}}}]}\n\ndata: {\"id\":\"chatcmpl-6b0bb6ec200661c5756511ef\",\"object\":\"chat.completion.chunk\",\"created\":1795929836,\"model\":\"kimi-k3.1-pro\",\"choices\":[],\"usage\":{\"prompt_tokens\":578,\"completion_tokens\":50,\"total_tokens\":628,\"cached_tokens\":512,\"completion_tokens_details\":{\"reasoning_tokens\":24},\"prompt_tokens_details\":{\"cached_tokens\":512,\"cache_write_tokens\":0}}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

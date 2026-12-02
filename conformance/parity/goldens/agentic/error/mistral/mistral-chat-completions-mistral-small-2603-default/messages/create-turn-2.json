@@ -1,0 +1,256 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/mistral/mistral-chat-completions-mistral-small-2603-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "mistralai/mistral-small-2603",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                },
+                {
+                  "type": "tool_use",
+                  "id": "w4kEdEQlh",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "JCL7eKLDF",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "w4kEdEQlh",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "JCL7eKLDF",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "mistral-chat-completions--mistral-small-2603--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[4].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages have no error flag, so 2 failed tool results are sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"mistral:openai-chat\"}",
+          "x-tokedex-model": "mistral-small-2603",
+          "x-tokedex-provider": "mistral",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "mistralai/mistral-small-2603",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "tool_use",
+              "id": "zWNeEKTgW",
+              "name": "lookup",
+              "input": {
+                "key": "alpha"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "cYoU6ERvk",
+              "name": "lookup",
+              "input": {
+                "key": "beta"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 56,
+            "output_tokens": 19,
+            "cache_read_input_tokens": 128,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.mistral.ai/v1/chat/completions",
+      "body": {
+        "model": "mistral-small-2603",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "w4kEdEQlh",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "JCL7eKLDF",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "w4kEdEQlh",
+            "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "JCL7eKLDF",
+            "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "reasoning_effort": "high",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "",
+          "type": "text"
+        },
+        {
+          "id": "zWNeEKTgW",
+          "input": {
+            "key": "alpha"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        {
+          "id": "cYoU6ERvk",
+          "input": {
+            "key": "beta"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "mistralai/mistral-small-2603",
+      "role": "assistant",
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_read_input_tokens": 128,
+        "input_tokens": 56,
+        "output_tokens": 19,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        }
+      }
+    }
+  },
+  "caseDigest": "3796204d4a03fa5e07b6974bc3df4c4b7c81e4094e09156ddb3ed181a70065a1"
+}

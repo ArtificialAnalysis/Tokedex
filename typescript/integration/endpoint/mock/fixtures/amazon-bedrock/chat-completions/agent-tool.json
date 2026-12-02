@@ -1,0 +1,50 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "amazon-bedrock",
+  "responses": {
+    "openai.gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning": "We are supposed to run a shell command: `printf AA_MATRIX_TOOL_731`. Then read stdout, reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nWe need to use the shell tool exactly once. There's an `exec_command` function. We'll call `printf AA_MATRIX_TOOL_731`. The command will produce output to stdout: \"AA_MATRIX_TOOL_731\". There will be no newline (printf no newline). That is fine.\n\nGiven the permission environment: `sandbox_mode` read-only, but it's reading, writing not required. Running a command is allowed? The description says file system sandboxing, but shell tool probably is allowed. There's no mention that exec_command is disallowed. We must be sure not to include disallowed options.\n\nThe approvals: \"Approval policy is currently never. Do not provide the `sandbox_permissions` for any reason, commands will be rejected.\" So we should not pass `sandbox_permissions` param.\n\nThus we need to format a tool call:\n\n{\n  cmd: \"printf AA_MATRIX_TOOL_731\"\n}\n\nWe should include a preamble before calling, per guidelines: The user wants us to run the command. So we should explicitly tell them we are about to run it: \"Running printf to get AA_MATRIX_TOOL_731.\" That's a short preamble.\n\nAfter executing, we read the output, then respond with \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nLet's do it.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\",\"login\":false,\"tty\":false}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_9f107940daa55801_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9f107940daa55801",
+        "model": "openai.gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

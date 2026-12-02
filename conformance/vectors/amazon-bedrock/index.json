@@ -1,0 +1,9 @@
+{
+  "provider": "amazon-bedrock",
+  "suites": [
+    "base",
+    "vision",
+    "streaming",
+    "tool-streaming"
+  ]
+}

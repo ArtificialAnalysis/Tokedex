@@ -1,0 +1,27 @@
+// The generated Codex and Claude Code setup against the installed clients and
+// a loopback provider: `pnpm test:clients`. endpoint.yml runs it after
+// installing the pinned clients, so it stays out of the workspace's projects
+// (named `.mts`, which the root config's `vitest.*.config.ts` glob passes
+// over). It never ran with the gateway's shared test setup, so it takes only
+// the shared run options.
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { defineConfig } from 'vitest/config';
+
+import { runOptions } from '../../vitest.shared.ts';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig({
+  root: ROOT,
+  test: {
+    ...runOptions,
+    name: '@tokedex/gateway-dashboard:clients',
+    dir: ROOT,
+    include: ['test/agent-clients.test.mjs'],
+    pool: 'forks',
+    testTimeout: 0,
+    hookTimeout: 0,
+  },
+});

@@ -1,0 +1,30 @@
+{{- if .Values.migrationJob.action }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: {{ include "tokedex.fullname" . }}-migrate-
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migration
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        {{- include "tokedex.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migration
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "tokedex.gatewayPodSettings" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          {{- include "tokedex.gatewayContainerSettings" . | nindent 10 }}
+          command: ["node", "/app/dist/cli.js"]
+          args: ["migrate"{{ if eq .Values.migrationJob.action "check" }}, "--check"{{ end }}]
+{{- end }}

@@ -1,0 +1,94 @@
+{
+  "provider": "google",
+  "suite": "tool-call-signature",
+  "request": {
+    "model": "gemini-2.0-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": "weather in Tokyo?"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "toolCalls": [
+          {
+            "id": "call_0",
+            "name": "get_weather",
+            "arguments": {
+              "city": "Tokyo"
+            },
+            "signature": "c2lnLTEyMw=="
+          }
+        ]
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "weather in Tokyo?"
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {
+              "id": "call_0",
+              "name": "get_weather",
+              "args": {
+                "city": "Tokyo"
+              }
+            },
+            "thoughtSignature": "c2lnLTEyMw=="
+          }
+        ]
+      }
+    ]
+  },
+  "nativeResponse": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "id": "call_0",
+                "name": "get_weather",
+                "args": {
+                  "city": "Tokyo"
+                }
+              },
+              "thoughtSignature": "c2lnLTEyMw=="
+            }
+          ]
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 10,
+      "candidatesTokenCount": 5,
+      "totalTokenCount": 15
+    },
+    "modelVersion": "gemini-2.0-flash",
+    "responseId": "resp-sig-1"
+  },
+  "expectedToolCalls": [
+    {
+      "id": "call_0",
+      "name": "get_weather",
+      "arguments": {
+        "city": "Tokyo"
+      },
+      "signature": "c2lnLTEyMw=="
+    }
+  ]
+}

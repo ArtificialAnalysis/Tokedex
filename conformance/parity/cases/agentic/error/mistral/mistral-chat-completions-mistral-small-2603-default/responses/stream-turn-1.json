@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/mistral/mistral-chat-completions-mistral-small-2603-default/responses/stream-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/mistral-chat-completions--mistral-small-2603--default openai.responses turn 1 streamed",
+  "authority": "agentic-mistral-mistral-small-2603-responses",
+  "credentials": {
+    "MISTRAL_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "mistralai/mistral-small-2603",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream; charset=utf-8"
+      },
+      "text": "data: {\"id\":\"244f81583e5b4e6ea448edb591c589d7\",\"object\":\"chat.completion.chunk\",\"created\":1795929833,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"244f81583e5b4e6ea448edb591c589d7\",\"object\":\"chat.completion.chunk\",\"created\":1795929833,\"model\":\"mistral-small-2603\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"OV5IwcrtJ\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\": \\\"alpha\\\"}\"},\"index\":0},{\"id\":\"1puaGNwvE\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\": \\\"beta\\\"}\"},\"index\":1}]},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":129,\"total_tokens\":148,\"completion_tokens\":19,\"prompt_tokens_details\":{\"cached_tokens\":112},\"completion_tokens_details\":{\"reasoning_tokens\":0},\"service_tier\":\"standard\"},\"p\":\"ab\"}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

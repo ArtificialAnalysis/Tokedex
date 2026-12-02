@@ -1,0 +1,127 @@
+{
+  "name": "@tokedex/provider-configuration",
+  "version": "0.0.1",
+  "description": "Language-neutral provider catalogue and compiled configuration boundaries.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "imports": {
+    "#runtime-compiled-validation": {
+      "workerd": "./dist/worker-compiled-validation.js",
+      "default": "./dist/runtime-compiled-validation.js"
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./strategy": {
+      "types": "./dist/strategy.d.ts",
+      "import": "./dist/strategy.js"
+    },
+    "./behavior-coverage": {
+      "types": "./dist/behavior-coverage.d.ts",
+      "import": "./dist/behavior-coverage.js"
+    },
+    "./operator-capabilities": {
+      "types": "./dist/operator-capabilities.d.ts",
+      "import": "./dist/operator-capabilities.js"
+    },
+    "./artifact-digests": {
+      "types": "./dist/artifact-digests.d.ts",
+      "import": "./dist/artifact-digests.js"
+    },
+    "./model-metadata": {
+      "types": "./dist/model-metadata.d.ts",
+      "import": "./dist/model-metadata.js"
+    },
+    "./pricing": {
+      "types": "./dist/pricing.d.ts",
+      "import": "./dist/pricing.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler.d.ts",
+      "import": "./dist/compiler.js"
+    },
+    "./model-group-projection": {
+      "types": "./dist/model-group-projection.d.ts",
+      "import": "./dist/model-group-projection.js"
+    },
+    "./catalogue-file": {
+      "types": "./dist/catalogue-file.d.ts",
+      "import": "./dist/catalogue-file.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas.d.ts",
+      "import": "./dist/schemas.js"
+    },
+    "./tenant-slots": {
+      "types": "./dist/tenant-slots.d.ts",
+      "import": "./dist/tenant-slots.js"
+    },
+    "./provider-managed-fallback": {
+      "types": "./dist/provider-managed-fallback.d.ts",
+      "import": "./dist/provider-managed-fallback.js"
+    },
+    "./native-registry/anthropic-messages": {
+      "types": "./dist/native-registry/anthropic-messages.d.ts",
+      "import": "./dist/native-registry/anthropic-messages.js"
+    },
+    "./native-registry/bedrock-converse": {
+      "types": "./dist/native-registry/bedrock-converse.d.ts",
+      "import": "./dist/native-registry/bedrock-converse.js"
+    },
+    "./bedrock-hosts": {
+      "types": "./dist/bedrock-hosts.d.ts",
+      "import": "./dist/bedrock-hosts.js"
+    },
+    "./vertex-hosts": {
+      "types": "./dist/vertex-hosts.d.ts",
+      "import": "./dist/vertex-hosts.js"
+    },
+    "./messages-hosts": {
+      "types": "./dist/messages-hosts.d.ts",
+      "import": "./dist/messages-hosts.js"
+    },
+    "./endpoint-native": {
+      "types": "./dist/endpoint-native.d.ts",
+      "import": "./dist/endpoint-native.js"
+    },
+    "./upstream-capability-errors": {
+      "types": "./dist/upstream-capability-errors.d.ts",
+      "import": "./dist/upstream-capability-errors.js"
+    },
+    "./upstream-capability-authority": {
+      "types": "./dist/upstream-capability-authority.d.ts",
+      "import": "./dist/upstream-capability-authority.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "node ./prepack.mjs"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2",
+    "strip-json-comments": "^5.0.3"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/provider-configuration"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues"
+}

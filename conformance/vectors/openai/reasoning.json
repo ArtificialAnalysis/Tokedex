@@ -1,0 +1,45 @@
+{
+  "provider": "openai",
+  "suite": "reasoning",
+  "request": {
+    "model": "o3-mini",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Think hard, then answer."
+      }
+    ],
+    "reasoning": {
+      "effort": "high"
+    }
+  },
+  "nativeRequestSubset": {
+    "reasoning_effort": "high"
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-reasoning-1",
+    "object": "chat.completion",
+    "model": "o3-mini-2025-01-31",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "42"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 15,
+      "completion_tokens": 80,
+      "total_tokens": 95,
+      "completion_tokens_details": {
+        "reasoning_tokens": 64
+      }
+    }
+  },
+  "expectedReasoning": {
+    "reasoningOutputTokens": 64
+  }
+}

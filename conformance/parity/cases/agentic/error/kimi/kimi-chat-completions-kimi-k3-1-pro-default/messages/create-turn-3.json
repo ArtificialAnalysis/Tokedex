@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/kimi/kimi-chat-completions-kimi-k3-1-pro-default/messages/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/kimi-chat-completions--kimi-k3.1-pro--default anthropic.messages turn 3",
+  "authority": "agentic-kimi-kimi-k3-1-pro-messages",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "moonshotai/kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I need respond to user request tool lookups alpha beta both at once or sequential, then reply values joined hyphen nothing else. I have functions.lookup tool. Should call both parallel probably. Should inspect results then concatenate. Must ensure no extra response. I'll call multi_tool_use.parallel with two functions.lookup keys."
+              },
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "lookup_0_5e41c210",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "lookup_1_b1949c59",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "lookup_0_5e41c210",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "lookup_1_b1949c59",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                "is_error": true
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Both busy need retry same keys. Could parallel again."
+              },
+              {
+                "type": "text",
+                "text": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "lookup_2_b599a1ab",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "lookup_3_04b5e67a",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "lookup_2_b599a1ab",
+                "content": "AB2A2 45"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "lookup_3_04b5e67a",
+                "content": "BC262 35"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "kimi"
+      ],
+      "headers": {
+        "x-tokedex-provider": "kimi"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "json": {
+        "id": "chatcmpl-6b0bb6e53c28041e734ae497",
+        "object": "chat.completion",
+        "created": 1795929829,
+        "model": "kimi-k3.1-pro",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "AB2A2 45-BC262 35",
+              "reasoning_content": "Now respond exactly \"AB2A2 45-BC262 35\". Nothing else."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 578,
+          "completion_tokens": 46,
+          "total_tokens": 624,
+          "cached_tokens": 256,
+          "completion_tokens_details": {
+            "reasoning_tokens": 20
+          },
+          "prompt_tokens_details": {
+            "cached_tokens": 256,
+            "cache_write_tokens": 256
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

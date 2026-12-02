@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-policy/openai-responses-on-google-stored-prompt",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "input": "Hello",
+          "prompt": {
+            "id": "pmpt_fixture",
+            "version": "1"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.prompt",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.prompt",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "72e479365059d06409c68c8fcc28ef263afd31eeb8842e368d7007fe3b75ca91"
+}

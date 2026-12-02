@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/compiled-groups-refuse-an-inference-key",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/compiled/groups",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "permission_denied",
+            "message": "permission denied",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 403,
+    "error": {
+      "code": "permission_denied",
+      "message": "permission denied",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "413d6db177c5bd645d96bfe74d8862de6c5681a55b5da352be500649cd78bb2b"
+}

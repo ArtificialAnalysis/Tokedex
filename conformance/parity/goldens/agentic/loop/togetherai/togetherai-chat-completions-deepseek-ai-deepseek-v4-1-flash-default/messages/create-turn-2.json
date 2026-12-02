@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/togetherai/togetherai-chat-completions-deepseek-ai-deepseek-v4-1-flash-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "togetherai"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls at once."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "call_01a225c288ce78e3b1a1009e",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "call_01a225c288ce78e3b1a100a5",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_01a225c288ce78e3b1a1009e",
+                  "content": "A7EB1 43"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_01a225c288ce78e3b1a100a5",
+                  "content": "B2C08 50"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "deepseek/deepseek-v4.1-flash",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The values are \"A7EB1 43\" and \"B2C08 50\". Wait, the outputs have a space. Hmm, \"A7EB1 43\" — that seems odd. Maybe the value is \"A7EB1 43\"? Or perhaps there are hidden characters. Let me just join them with a hyphen.\n\nThe values appear to be \"A7EB1 43\" and \"B2C08 50\". Joined: \"A7EB1 43-B2C08 50\".\n\nHmm, but perhaps the space is a separator artifact. Actually the output format is \"A7EB1 43\" which likely means the value is literally \"A7EB1 43\". I'll join as-is.\n\nWait—maybe there's a missing character rendering. The result shows \"A7EB1 43\" with a space, and \"B2C08 50\" with a space. Possibly the actual values contain non-printing characters. Hard to know. I'll go with the literal text."
+            },
+            {
+              "type": "text",
+              "text": "A7EB1 43-B2C08 50"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 466,
+            "output_tokens": 230,
+            "cache_read_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 216
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.together.ai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls at once.",
+            "tool_calls": [
+              {
+                "id": "call_01a225c288ce78e3b1a1009e",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "call_01a225c288ce78e3b1a100a5",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c288ce78e3b1a1009e",
+            "content": "A7EB1 43"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_01a225c288ce78e3b1a100a5",
+            "content": "B2C08 50"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "The values are \"A7EB1 43\" and \"B2C08 50\". Wait, the outputs have a space. Hmm, \"A7EB1 43\" — that seems odd. Maybe the value is \"A7EB1 43\"? Or perhaps there are hidden characters. Let me just join them with a hyphen.\n\nThe values appear to be \"A7EB1 43\" and \"B2C08 50\". Joined: \"A7EB1 43-B2C08 50\".\n\nHmm, but perhaps the space is a separator artifact. Actually the output format is \"A7EB1 43\" which likely means the value is literally \"A7EB1 43\". I'll join as-is.\n\nWait—maybe there's a missing character rendering. The result shows \"A7EB1 43\" with a space, and \"B2C08 50\" with a space. Possibly the actual values contain non-printing characters. Hard to know. I'll go with the literal text.",
+          "type": "thinking"
+        },
+        {
+          "text": "A7EB1 43-B2C08 50",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_read_input_tokens": 0,
+        "input_tokens": 466,
+        "output_tokens": 230,
+        "output_tokens_details": {
+          "thinking_tokens": 216
+        }
+      }
+    }
+  },
+  "caseDigest": "9295f85e635cea52fdbe4deba02d0feffb8a821e20ed799a4ed44a7d264ce4df"
+}

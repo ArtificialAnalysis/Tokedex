@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-upload-status-needs-post",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/upload/v1beta/files",
+        "headers": {
+          "x-goog-api-key": "$api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 404,
+            "status": "NOT_FOUND",
+            "message": "Upload with POST."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": 404,
+      "status": "NOT_FOUND",
+      "message": "Upload with POST."
+    }
+  },
+  "caseDigest": "8a1f6b0f76cdc0732749af9731b3101bbd79b6a31f7a08f1c5591a85115edf1b"
+}

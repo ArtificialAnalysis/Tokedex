@@ -1,0 +1,105 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "kimi",
+  "responses": {
+    "kimi-k3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "The user is asking which identifier appears in the message: AA_MATRIX_ONE_SHOT_419. They explicitly say do not call tools. Answer in one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2421a812b9b575dd",
+        "model": "kimi-k3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "kimi-k3.1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "I need respond to user's question. Should carefully parse. User: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nI'll respond identifier appears in message: AA_MATRIX_ONE_SHOT_419. Likely simply \"The identifier is AA_MATRIX_ONE_SHOT_419.\" One short sentence. Should not have tools. Make sure no extra. I can respond. But I'll examine potential trick: asks which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Just repeat. Should have one short sentence. Response: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Good.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7037a8318dea942b",
+        "model": "kimi-k3.1-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "kimi-k3.1-pro-highspeed": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "I need respond to user asks which identifier appears in message AA_MATRIX_ONE_SHOT_419, respond one short sentence, no tools. Should consider identity? No, straightforward. I have called functions. User says do not call tools, but already doing required? Perhaps respond concise: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" That's one short sentence. Should have no tool in response. Ensure exact identifier. Respond.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ac1bbcee79a968a7",
+        "model": "kimi-k3.1-pro-highspeed",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

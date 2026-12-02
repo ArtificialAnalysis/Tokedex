@@ -1,0 +1,112 @@
+{
+  "note": "Console OTLP environment conformance golden. Generated from the TypeScript normalization rules in packages/_test-suite/src/export-conformance.ts.",
+  "tokenHeader": "x-tokedex-console-otlp-ingest-token",
+  "cases": [
+    {
+      "name": "no-console-env",
+      "env": {},
+      "expected": null
+    },
+    {
+      "name": "console-url-base-with-token",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test",
+        "TOKEDEX_CONSOLE_OTLP_INGEST_TOKEN": " console-token "
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/v1/traces",
+        "headers": {
+          "x-tokedex-console-otlp-ingest-token": "console-token"
+        }
+      }
+    },
+    {
+      "name": "console-url-trailing-slash",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test/"
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/v1/traces",
+        "headers": {}
+      }
+    },
+    {
+      "name": "console-url-v1-traces-is-preserved",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test/v1/traces"
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/v1/traces",
+        "headers": {}
+      }
+    },
+    {
+      "name": "console-url-otel-suffix",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test/otel"
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/otel/v1/traces",
+        "headers": {}
+      }
+    },
+    {
+      "name": "console-url-legacy-api-otel",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test/api/otel"
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/v1/traces",
+        "headers": {}
+      }
+    },
+    {
+      "name": "console-url-legacy-api-otel-traces",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test/api/otel/v1/traces"
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/v1/traces",
+        "headers": {}
+      }
+    },
+    {
+      "name": "explicit-console-otlp-endpoint-wins",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test",
+        "TOKEDEX_CONSOLE_OTLP_ENDPOINT": "https://collector.test/v1/traces"
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "https://collector.test/v1/traces",
+        "headers": {}
+      }
+    },
+    {
+      "name": "empty-explicit-endpoint-disables-console-fallback",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test",
+        "TOKEDEX_CONSOLE_OTLP_ENDPOINT": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "blank-token-is-omitted",
+      "env": {
+        "TOKEDEX_CONSOLE_URL": "http://console.test",
+        "TOKEDEX_CONSOLE_OTLP_INGEST_TOKEN": "   "
+      },
+      "expected": {
+        "name": "tokedex-console",
+        "url": "http://console.test/v1/traces",
+        "headers": {}
+      }
+    }
+  ]
+}

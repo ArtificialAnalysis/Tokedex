@@ -1,0 +1,366 @@
+"""Execute only the semantic losses explicitly approved by a compiled Group."""
+
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any
+
+from tokedex.codecs.canonical import (
+    CHAT,
+    GOOGLE,
+    MESSAGES,
+    chat_reasoning_replay,
+    encrypted_reasoning_requested,
+)
+from tokedex.codecs.xai import xai_reasoning_origin
+from tokedex.core._internal.json import array_value, is_array
+from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue, FidelityPolicy
+
+Json = dict[str, Any]
+
+# Protocol replay families, not provider/model capability facts. Keep aligned with
+# the engine's TypeScript NATIVE_REPLAY_STATE_TYPES admission contract.
+NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
+    "anthropic.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
+    "minimax.messages.conversation": ("minimax.thinking",),
+    # xAI on the Messages wire: Anthropic-shaped thinking signed by xAI, in its own
+    # domain, because neither host can read the other's signature.
+    "xai.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
+    "google.generate-content.conversation": ("google.thought_signature",),
+    # Gemini on Vertex holds its own domain, reading its family's state type: Vertex and
+    # the Gemini API refuse each other's signatures, and a Group serving both retries on
+    # the other host. Claude on Vertex shares the Anthropic Messages domain.
+    "vertex.generate-content.conversation": ("google.thought_signature",),
+    "openai.responses.conversation": ("openai.reasoning", "openai.audio"),
+    # Azure OpenAI reads OpenAI's state types but refuses OpenAI's encrypted items (and
+    # OpenAI Azure's); a Group serving both retries that refusal on the other host.
+    "azure.responses.conversation": ("openai.reasoning", "openai.audio"),
+    "xai.responses.conversation": ("xai.reasoning",),
+    # Bedrock Runtime's OpenAI-compatible Responses API reads OpenAI's reasoning state but
+    # refuses another host's encrypted items, so it holds its own domain. The surface serves
+    # no audio: an audio item stays foreign here.
+    "amazon-bedrock-runtime.responses.conversation": ("openai.reasoning",),
+    "bedrock.converse.conversation": ("bedrock.reasoning", "bedrock.redacted_reasoning"),
+    "openai.chat-completions.conversation": (),
+}
+
+
+def project_request(
+    request: Json, deployment: Json, group: Json, capabilities: set[str]
+) -> tuple[Json, list[FidelityDegradation]]:
+    request = copy.deepcopy(request)
+    dialect = deployment["operation"]["providerDialectId"]
+    cross = dialect != group["clientDialectId"]
+    rules = {
+        rule["degradationId"]: rule
+        for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+    }
+    losses: list[FidelityDegradation] = []
+
+    def declare(
+        identifier: str,
+        feature: str,
+        *,
+        path: str | None = None,
+        related_paths: list[str] | None = None,
+        target: str = "omitted",
+        source: str | None = None,
+        reason: str = (
+            "The compiled Group explicitly approves this semantic loss on the selected target."
+        ),
+    ) -> None:
+        rule = rules.get(identifier)
+        if rule is None:
+            raise FidelityError(
+                [
+                    FidelityIssue(
+                        path=path or "$",
+                        feature=feature,
+                        reason="the compiled Group approves no representation for this feature",
+                    )
+                ],
+                "request",
+            )
+        loss = FidelityDegradation(
+            code=rule["resultContract"]["reportCode"],
+            path=path or rule["when"]["canonicalPath"],
+            feature=feature,
+            action=rule["action"],
+            source=source or rule["when"]["semanticFeatureId"],
+            target=target,
+            reason=reason,
+        )
+        if related_paths:
+            loss = loss.model_copy(update={"related_paths": related_paths})
+        if not any(prior.code == loss.code and prior.path == loss.path for prior in losses):
+            losses.append(loss)
+
+    tools: list[Json] = []
+    custom_names: set[str] = set()
+    declared: list[Json] = request.get("tools") or list[Json]()
+    for tool in declared:
+        kind = tool["type"]
+        if kind == "namespace" and "tools.namespace" not in capabilities:
+            declare(
+                "flatten-tool-namespace", "tool namespace", target="name_prefixed_function_tools"
+            )
+            config = tool.get("config", tool)
+            namespace = config.get("name")
+            nested = config.get("tools")
+            if not isinstance(namespace, str) or not is_array(nested):
+                raise FidelityError(
+                    [FidelityIssue(path="$.tools", feature="incomplete tool namespace")], "request"
+                )
+            for child in nested:
+                if child.get("type") != "function":
+                    raise FidelityError(
+                        [
+                            FidelityIssue(
+                                path="$.tools", feature="namespace contains a non-function tool"
+                            )
+                        ],
+                        "request",
+                    )
+                tools.append({**child, "name": namespace + "__" + child["name"]})
+        elif kind == "custom" and (
+            "custom-tool-as-string-function" in rules
+            and (cross or "tools.custom-roundtrip" not in capabilities)
+        ):
+            declare(
+                "custom-tool-as-string-function", "custom tool", target="string_input_function_tool"
+            )
+            custom_names.add(tool["name"])
+            tools.append(
+                {
+                    "type": "function",
+                    "name": tool["name"],
+                    "description": tool.get("description", ""),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"input": {"type": "string"}},
+                        "required": ["input"],
+                        "additionalProperties": False,
+                    },
+                }
+            )
+        elif (
+            kind in {"web_search", "web_search_preview"} and "tools.web-search" not in capabilities
+        ):
+            extension = tool.get("extensions", {}).get("openai.responses", {})
+            if extension.get("external_web_access") is not False:
+                raise FidelityError(
+                    [
+                        FidelityIssue(
+                            path="$.tools", feature="hosted web search requires public web access"
+                        )
+                    ],
+                    "request",
+                )
+            declare("drop-closed-hosted-web-search", "closed hosted web search")
+        else:
+            tools.append(tool)
+    if request.get("tools") is not None:
+        names = [tool["name"] for tool in tools if "name" in tool]
+        if len(names) != len(set(names)):
+            raise FidelityError(
+                [FidelityIssue(path="$.tools", feature="projected tool names collide")], "request"
+            )
+        request["tools"] = tools
+    if is_array(request.get("input")):
+        projected: list[Json] = []
+        for index, item in enumerate(request["input"]):
+            if (
+                item["type"] in {"custom_tool_call", "custom_tool_call_output"}
+                and "custom-tool-as-string-function" in rules
+                and dialect != "openai.responses"
+            ):
+                if not any(loss.feature == "custom tool" for loss in losses):
+                    declare(
+                        "custom-tool-as-string-function",
+                        "custom tool",
+                        path=f"$.input[{index}]",
+                        related_paths=["$.tools"],
+                        target="string_input_function_tool",
+                        source="custom tool",
+                        reason=(
+                            "The target has no custom tool, so supported unconstrained or text "
+                            "custom tools use a function tool with one string input; this "
+                            "adaptation does not support custom grammars."
+                        ),
+                    )
+                # Messages keeps the custom family for canonical cache placement.
+                if dialect != MESSAGES:
+                    item = {**item}
+                    if item["type"] == "custom_tool_call":
+                        custom_names.add(item["name"])
+                        item["type"] = "function_call"
+                        item["arguments"] = json.dumps(
+                            {"input": item.pop("input")}, separators=(",", ":")
+                        )
+                    else:
+                        item["type"] = "function_call_output"
+            namespace = item.get("namespace")
+            if (
+                isinstance(namespace, str)
+                and "tools.namespace" not in capabilities
+                and "name" in item
+            ):
+                declare(
+                    "flatten-tool-namespace",
+                    "tool namespace",
+                    path=f"$.input[{index}]",
+                    target="name_prefixed_function_tools",
+                )
+                item = {
+                    **item,
+                    "name": item["name"]
+                    if item["name"].startswith(namespace + "__")
+                    else namespace + "__" + item["name"],
+                }
+                item.pop("namespace", None)
+            if "drop-foreign-reasoning-replay" in rules:
+                kinds = (
+                    ["xai.reasoning"]
+                    if xai_reasoning_origin(item)
+                    else [state["type"] for state in item.get("providerState", [])]
+                    if item["type"] == "reasoning"
+                    else []
+                )
+                domain = group["operation"]["continuationDomainId"]
+                own = NATIVE_REPLAY_STATE_TYPES.get(domain)
+                replay = (
+                    chat_reasoning_replay(item, encrypted_reasoning_requested(request))
+                    if dialect == CHAT
+                    else None
+                )
+                if replay is None and own is not None and any(kind not in own for kind in kinds):
+                    declare(
+                        "drop-foreign-reasoning-replay",
+                        "foreign signed reasoning item",
+                        path="$.input",
+                        source="reasoning.signed-state",
+                        target="provider_history_without_reasoning",
+                        reason=(
+                            "The item carries another provider's signed reasoning state, "
+                            "which this target cannot read or replay."
+                        ),
+                    )
+                    continue
+            projected.append(item)
+        request["input"] = projected
+    if custom_names:
+        request["_customToolNames"] = custom_names
+    reasoning: Json = request.get("reasoning") or Json()
+    bound = {
+        parameter["parameterId"]
+        for binding in group["operation"].get("effectiveBehaviorBindings", [])
+        for parameter in binding["parameterBindings"]
+    }
+    controls = {
+        "display": ("reasoning.display", "drop-unbound-reasoning-display"),
+    }
+    for field, (parameter, identifier) in controls.items():
+        if field in reasoning and parameter not in bound and identifier in rules:
+            declare(identifier, "unbound reasoning control " + parameter, target="provider_default")
+            reasoning.pop(field)
+    if reasoning or request.get("reasoning") == {}:
+        request["reasoning"] = reasoning
+    else:
+        request.pop("reasoning", None)
+    root_omissions = {
+        "metadata": "drop-request-metadata",
+        "contextManagement": "noop-context-management",
+        "promptCacheBreakpoint": "drop-cross-dialect-cache-control",
+    }
+    for field, identifier in root_omissions.items():
+        if field in request and cross and identifier in rules:
+            if (
+                field == "contextManagement"
+                and dialect == "openai.responses"
+                and all(edit.get("type") == "compaction" for edit in array_value(request[field]))
+            ):
+                continue
+            declare(identifier, field)
+            request.pop(field)
+    if (
+        cross
+        and "reasoning.encrypted_content" in (request.get("include") or [])
+        and dialect != "openai.responses"
+        and dialect != CHAT
+        and dialect != MESSAGES
+        and dialect != GOOGLE
+    ):
+        declare("drop-encrypted-reasoning-request", "encrypted reasoning request")
+        request["include"] = [
+            value for value in request["include"] if value != "reasoning.encrypted_content"
+        ]
+    if (
+        request.get("publicDialect", {}).get("anthropicBeta")
+        and cross
+        and "drop-anthropic-no-op-beta" in rules
+    ):
+        declare("drop-anthropic-no-op-beta", "public dialect beta")
+        request["publicDialect"].pop("anthropicBeta")
+    return request, losses
+
+
+def prepare_chat_history(request: Json, group: Json) -> bool:
+    """Apply the selected Chat projection and report whether it omitted an unsigned echo."""
+    operation = group["operation"]
+    if group["clientDialectId"] != CHAT or operation["providerDialectId"] == CHAT:
+        return False
+    ingress = request.get("extensions", {}).pop("tokedex.chat-public", {})
+    if not ingress:
+        return False
+    echo = ingress.get("unsignedReasoningEcho") is True
+    replay = operation["continuationDomainId"] == "xai.responses.conversation"
+    omit = "chat.unsigned-reasoning-echo" in group["projectionContract"].get(
+        "requestInputOmissions", []
+    )
+    if ingress.get("unrepresentableAssistantFields") or (
+        echo and not (ingress.get("replayable") if replay else omit)
+    ):
+        raise FidelityError(
+            [
+                FidelityIssue(
+                    path="$.messages",
+                    feature=(
+                        "assistant reasoning or signed replay state on a Chat cross-dialect Group"
+                    ),
+                    reason=(
+                        "the public Chat wire has no verified carrier for target-specific "
+                        "reasoning replay"
+                    ),
+                )
+            ],
+            "request",
+        )
+    if echo and is_array(request.get("input")):
+        kept: list[Json] = []
+        for item in request["input"]:
+            if (
+                item.get("extensions", {})
+                .pop("tokedex.chat-public", {})
+                .get("reasoningContentEcho")
+            ):
+                if not replay:
+                    continue
+                if not item["extensions"]:
+                    del item["extensions"]
+            kept.append(item)
+        request["input"] = kept
+    return echo and not replay
+
+
+def admit_losses(losses: list[FidelityDegradation], policy: FidelityPolicy) -> None:
+    if losses and policy == "strict":
+        raise FidelityError(
+            [
+                FidelityIssue(
+                    code=loss.code, path=loss.path, feature=loss.feature, reason=loss.reason
+                )
+                for loss in losses
+            ],
+            "request",
+        )

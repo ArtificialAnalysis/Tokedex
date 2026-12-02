@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-policy/openai-responses-on-google-serial-function-calls",
+  "source": "all SDK paths match gateway admission of native policy controls > openai.responses on google: serial function calls",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-google",
+        "input": "Hello",
+        "tools": [
+          {
+            "type": "function",
+            "name": "add",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "n"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "parallel_tool_calls": false
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.parallelToolCalls"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

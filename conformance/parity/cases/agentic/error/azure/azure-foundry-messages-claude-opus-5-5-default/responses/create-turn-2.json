@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/azure/azure-foundry-messages-claude-opus-5-5-default/responses/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/azure-foundry-messages--claude-opus-5-5--default openai.responses turn 2",
+  "authority": "agentic-openai-responses-claude-opus-5-5",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "anthropic/claude-opus-5.5",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "function_call",
+            "id": "call_619ca10db7e3445793c68e19c091c9c1",
+            "status": "completed",
+            "call_id": "toolu_01LX8GYr7E5ckGDMTEPoUnPr",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_dd6e9d2d122446b1b1f8c7d87673d10d",
+            "status": "completed",
+            "call_id": "toolu_01JxsiCQnkvHNEDMkvH3RFPP",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_01LX8GYr7E5ckGDMTEPoUnPr",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_01JxsiCQnkvHNEDMkvH3RFPP",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "azure"
+      ],
+      "headers": {
+        "x-tokedex-provider": "azure"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011ChWfHNxPWbdi9drAWKJeH",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01DLq8gniJJ5XmLWoPC1Gy9U",
+            "name": "lookup",
+            "input": {
+              "key": "alpha"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_016tZWa3DaeYnNNfBFQ5PEG5",
+            "name": "lookup",
+            "input": {
+              "key": "beta"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 630,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 94,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "diagnostics": null
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

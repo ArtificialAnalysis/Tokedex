@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "output-projection/anthropic-citation-on-anthropic-messages",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply yes."
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-fable-5-1",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "fixture-messages",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes",
+              "citations": [
+                {
+                  "type": "char_location",
+                  "cited_text": "yes",
+                  "document_index": 0,
+                  "document_title": "Example",
+                  "start_char_index": 0,
+                  "end_char_index": 3
+                }
+              ]
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply yes."
+          }
+        ],
+        "max_tokens": 64
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "citations": [
+            {
+              "cited_text": "yes",
+              "document_index": 0,
+              "document_title": "Example",
+              "end_char_index": 3,
+              "start_char_index": 0,
+              "type": "char_location"
+            }
+          ],
+          "text": "yes",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "fixture-messages",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "131ca58d4f4a4a90e31b7e938eebf934396b5497e8bb078de7b2d08fb8d76c3a"
+}

@@ -1,0 +1,232 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/groq/groq-chat-completions-openai-gpt-oss-120b-default/chat-completions/create-turn-3",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "groq"
+        },
+        "body": {
+          "model": "openai/gpt-oss-120b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "reasoning_content": "We need to call the lookup function for key \"alpha\" and \"beta\". Use the functions namespace. Let's call lookup twice.",
+              "tool_calls": [
+                {
+                  "id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"alpha\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+              "content": "A37A1 22"
+            },
+            {
+              "role": "assistant",
+              "reasoning_content": "Now lookup beta.",
+              "tool_calls": [
+                {
+                  "id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"beta\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+              "content": "B4570 34"
+            }
+          ],
+          "max_completion_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "groq-chat-completions--openai/gpt-oss-120b--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "openai/gpt-oss-120b",
+          "x-tokedex-provider": "groq",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "chatcmpl-8a85e954-352c-453c-954e-9e968816adfd",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "A37A1 22-B4570 34"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 269,
+            "completion_tokens": 15,
+            "total_tokens": 284
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.groq.com/openai/v1/chat/completions",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning": "We need to call the lookup function for key \"alpha\" and \"beta\". Use the functions namespace. Let's call lookup twice.",
+            "tool_calls": [
+              {
+                "id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "fc_dc973c4c-0479-435c-aaa2-07b1d92af16d",
+            "content": "A37A1 22"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning": "Now lookup beta.",
+            "tool_calls": [
+              {
+                "id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "fc_5b46a354-2514-45a8-a33d-e54cbcaa729d",
+            "content": "B4570 34"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              },
+              "strict": false
+            }
+          }
+        ],
+        "reasoning_effort": "high",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "A37A1 22-B4570 34",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "chatcmpl-8a85e954-352c-453c-954e-9e968816adfd",
+      "model": "openai/gpt-oss-120b",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 15,
+        "prompt_tokens": 269,
+        "total_tokens": 284
+      }
+    }
+  },
+  "caseDigest": "ded94d76857d98fa973224bfccac2f043ccddec9065bbc4e96912b25663560cf"
+}

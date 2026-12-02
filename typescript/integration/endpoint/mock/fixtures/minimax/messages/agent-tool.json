@@ -1,0 +1,43 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M3+thinking": {
+      "body": {
+        "content": [
+          {
+            "id": "call_01a1a248d67e709fae49e6ff",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print identifier string"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_57f4789c3c81902b",
+        "model": "MiniMax-M3",
+        "role": "assistant",
+        "service_tier": "standard",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

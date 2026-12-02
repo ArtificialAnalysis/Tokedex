@@ -1,0 +1,53 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cerebras",
+  "responses": {
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning": "The user asked: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n\nWe need to answer: The codename is violet-731. One short sentence. So: \"The project codename you mentioned is violet-731.\"\n\nWe must comply with policy. There's no disallowed content. It's straightforward. We must respond in one short sentence. Ok.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_63aca2e51df614c2",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_63aca2e51df614c2",
+        "time_info": {
+          "completion_time": 0.038600518,
+          "created": 1795779276.197148,
+          "prompt_time": 0.001938135,
+          "queue_time": 0.0021118389999999973,
+          "total_time": 0.05019640922546387
+        },
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

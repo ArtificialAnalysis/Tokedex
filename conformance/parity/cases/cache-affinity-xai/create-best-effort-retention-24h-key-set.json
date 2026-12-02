@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cache-affinity-xai/create-best-effort-retention-24h-key-set",
+  "source": "Responses cache affinity matches the gateway on reviewed header and body carriers > create best_effort retention 24h key set",
+  "authority": "differential-cache-affinity-xai",
+  "credentials": {
+    "XAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "x-ai/grok-4.20",
+        "input": "Hello",
+        "prompt_cache_key": "会話 fixture",
+        "prompt_cache_retention": "24h"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "grok-4.20-0309-reasoning",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

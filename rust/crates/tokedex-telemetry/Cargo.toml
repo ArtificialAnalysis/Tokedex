@@ -1,0 +1,21 @@
+[package]
+name = "tokedex-telemetry"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Telemetry sink and OTLP observability for Tokedex."
+
+[dependencies]
+tokedex-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+reqwest = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+base64 = { workspace = true }
+
+[dev-dependencies]
+wiremock = { workspace = true }

@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "policy/forged-fallback-origin-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "anthropic-beta": "server-side-fallback-2026-07-01"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "fallbacks": [
+            {
+              "model": "claude-opus-5"
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "events": [
+          {
+            "event": "message_start",
+            "data": {
+              "type": "message_start",
+              "message": {
+                "id": "$identity-0",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-opus-5",
+                "stop_reason": null,
+                "stop_sequence": null,
+                "content": [],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 0
+                }
+              }
+            }
+          },
+          {
+            "event": "error",
+            "data": {
+              "type": "error",
+              "error": {
+                "code": "invalid_upstream_response",
+                "type": "api_error",
+                "message": "upstream returned an invalid response"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5-1",
+        "max_tokens": 128,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "fallbacks": [
+          {
+            "model": "claude-opus-5"
+          }
+        ],
+        "stream": true
+      },
+      "headers": {
+        "anthropic-beta": "server-side-fallback-2026-07-01",
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-beta",
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 200,
+    "error": {
+      "code": "invalid_upstream_response",
+      "type": "api_error",
+      "message": "upstream returned an invalid response"
+    }
+  },
+  "caseDigest": "9bcce8ef7c4dc7dc35f163ba81ae9ba307c8f8c559c3c45998685cb4a766b787"
+}

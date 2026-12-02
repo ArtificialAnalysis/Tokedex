@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/groq/groq-chat-completions-openai-gpt-oss-120b-default/responses/stream-turn-5",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/groq-chat-completions--openai/gpt-oss-120b--default openai.responses turn 5 streamed",
+  "authority": "agentic-groq-gpt-oss-120b-responses",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "CEREBRAS_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_API_KEY": "obvious-offline-fixture-key",
+    "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID": "feedfacefeedfacefeedfacefeedface",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GROQ_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_5675900ae1384a6696e22bbb02c61d98",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "We need to call lookup for key \"alpha\" and \"beta\". Use function. Then output hyphen-joined."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_992ff6cc3310456abfc7da7c21458205",
+            "status": "completed",
+            "call_id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_eb4648a74111429c83f6e189f467a4a9",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "Retry."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_c048e455314f4399a5d8a605cd31bdfc",
+            "status": "completed",
+            "call_id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+            "output": "A5C16 59"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_215f50227a014849a41a787f83f2f2c6",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "Now beta."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_591651477823411e8e963b6591bd961b",
+            "status": "completed",
+            "call_id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_a50319fdf9834f7c9a91fb13da3288da",
+            "status": "completed",
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "Retry."
+              }
+            ],
+            "summary": []
+          },
+          {
+            "type": "function_call",
+            "id": "call_4e86051eb41b4723aeca69f721180364",
+            "status": "completed",
+            "call_id": "fc_2930a481-6c95-4ba3-80f0-b357b10039d2",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "fc_2930a481-6c95-4ba3-80f0-b357b10039d2",
+            "output": "BC131 45"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "groq"
+      ],
+      "headers": {
+        "x-tokedex-provider": "groq"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929823,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"logprobs\":null,\"finish_reason\":null}],\"x_groq\":{\"id\":\"req_01m8jw4phwe3mr13d0hj2fap5n\",\"seed\":1607816928}}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"A\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"5\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"C\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"16\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" \"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"59\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"-\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"BC\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"131\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" \"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"45\"},\"logprobs\":null,\"finish_reason\":null}]}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"x_groq\":{\"id\":\"req_01m8jw4phwe3mr13d0hj2fap5n\",\"usage\":{\"queue_time\":0.051428656,\"prompt_tokens\":359,\"prompt_time\":0.792199435,\"completion_tokens\":15,\"completion_time\":0.031130046,\"total_tokens\":374,\"total_time\":0.823329481,\"prompt_tokens_details\":{\"cached_tokens\":256}}},\"usage\":{\"queue_time\":0.051428656,\"prompt_tokens\":359,\"prompt_time\":0.792199435,\"completion_tokens\":15,\"completion_time\":0.031130046,\"total_tokens\":374,\"total_time\":0.823329481,\"prompt_tokens_details\":{\"cached_tokens\":256}}}\n\ndata: {\"id\":\"chatcmpl-0c1d302f-5951-4edb-ada0-eae5b084c072\",\"object\":\"chat.completion.chunk\",\"created\":1795929824,\"model\":\"openai/gpt-oss-120b\",\"system_fingerprint\":\"fp_76082d2bd0\",\"choices\":[],\"usage\":{\"queue_time\":0.051428656,\"prompt_tokens\":359,\"prompt_time\":0.792199435,\"completion_tokens\":15,\"completion_time\":0.031130046,\"total_tokens\":374,\"total_time\":0.823329481,\"prompt_tokens_details\":{\"cached_tokens\":256}},\"service_tier\":\"on_demand\"}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

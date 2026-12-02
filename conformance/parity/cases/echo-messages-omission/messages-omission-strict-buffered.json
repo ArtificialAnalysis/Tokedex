@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "echo-messages-omission/messages-omission-strict-buffered",
+  "source": "all SDK paths follow the selected Group’s unsigned Chat reasoning echo contract > Messages omission strict buffered",
+  "authority": "differential-echo-messages-omission",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture/echo",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Can you check?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes.",
+            "reasoning_content": "I checked."
+          },
+          {
+            "role": "user",
+            "content": "Again?"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-4-5-20251001",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Visible thought.",
+            "signature": "fixture-private-signature"
+          },
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

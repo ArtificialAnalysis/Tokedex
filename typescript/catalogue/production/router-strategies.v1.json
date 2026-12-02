@@ -1,0 +1,92 @@
+[
+  {
+    "id": "model-group.intelligence.v1",
+    "version": "2.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "sort": [{ "intelligence": "desc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.cost-per-task.v1",
+    "version": "2.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "sort": [{ "cost-per-task": "asc" }] }] },
+    "facts": { "cost-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.time-per-task.v1",
+    "version": "2.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "sort": [{ "time-per-task": "asc" }] }] },
+    "facts": { "time-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.cheapest-50-intelligence.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "intelligence": { ">=": 50 } } }, { "sort": [{ "cost-per-task": "asc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" }, "cost-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.cheapest-40-intelligence.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "intelligence": { ">=": 40 } } }, { "sort": [{ "cost-per-task": "asc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" }, "cost-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.cheapest-30-intelligence.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "intelligence": { ">=": 30 } } }, { "sort": [{ "cost-per-task": "asc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" }, "cost-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.most-intelligent-under-1-dollars-per-task.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "cost-per-task": { "<=": 1 } } }, { "sort": [{ "intelligence": "desc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" }, "cost-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.most-intelligent-under-5-dollars-per-task.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "cost-per-task": { "<=": 5 } } }, { "sort": [{ "intelligence": "desc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" }, "cost-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.fastest-40-intelligence.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "intelligence": { ">=": 40 } } }, { "sort": [{ "time-per-task": "asc" }] }] },
+    "facts": { "intelligence": { "metric": "aa-intelligence-index.v5" }, "time-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  },
+  {
+    "id": "model-group.fastest-under-1-dollars-per-task.v1",
+    "version": "1.0.0",
+    "language": "strategy-tree.v1",
+    "strategy": { "pipeline": [{ "filter": { "cost-per-task": { "<=": 1 } } }, { "sort": [{ "time-per-task": "asc" }] }] },
+    "facts": { "cost-per-task": { "metric": "aa-intelligence-index.v5" }, "time-per-task": { "metric": "aa-intelligence-index.v5" } },
+    "maximumNativeAttempts": 3,
+    "fallbackEligibleFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error", "context-length-exceeded"]
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-pinnable-pinned-to-a-provider-without-a-key-names-those-with-one-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "baseten"
+        },
+        "body": {
+          "model": "fixture/pinnable",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "baseten is not configured here: no ready provider key. Providers that can serve it here: coreweave, deepinfra, novita.",
+            "providers": [
+              "coreweave",
+              "deepinfra",
+              "novita"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "baseten is not configured here: no ready provider key. Providers that can serve it here: coreweave, deepinfra, novita.",
+      "providers": [
+        "coreweave",
+        "deepinfra",
+        "novita"
+      ]
+    }
+  },
+  "caseDigest": "bb8647d2989aaeb3cca13691175e10558cb82a0ecc2aea22779c80c87877899e"
+}

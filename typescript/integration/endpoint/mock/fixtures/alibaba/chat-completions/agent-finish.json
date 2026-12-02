@@ -1,0 +1,278 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen3.6-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The command output is \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed printf AA_MATRIX_TOOL_731 which output AA_MATRIX_TOOL_731. The command changes no files, so paths is empty.\", \"paths\": \n[]\n\n}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_a6383bbbd030425b_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a6383bbbd030425b",
+        "model": "qwen3.6-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731` - DONE\n2. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nI've already executed the command and received the output \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": \n[]\n\n}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_dab0420b4ff86cf1_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dab0420b4ff86cf1",
+        "model": "qwen3.7-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.7-plus": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The summary is clear: the command has been executed and output confirmed. I just need to call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason field. No files were created or modified, so the paths list should be empty.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Successfully executed `printf AA_MATRIX_TOOL_731` via exec_command. The output was AA_MATRIX_TOOL_731, confirming the command ran as expected. Task is complete.\", \"paths\": \n[]\n\n}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_266ee7f3545b0668_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_266ee7f3545b0668",
+        "model": "qwen3.7-plus",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The command was executed exactly once and returned `AA_MATRIX_TOOL_731`. No files were created or modified, so I'll finish now.\n\n",
+              "reasoning_content": "The task: use exec_command exactly once with printf AA_MATRIX_TOOL_731, then call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array. I already ran the command once. Now call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Ran exec_command exactly once with `printf AA_MATRIX_TOOL_731`; its output was AA_MATRIX_TOOL_731. The command only prints to stdout and changes no files, so the paths array is empty.\", \"paths\": \n[]\n\n}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_8437fded996ffa77_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8437fded996ffa77",
+        "model": "qwen3.8-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-max-0902": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "I called exec_command once with the exact command. Output was \"AA_MATRIX_TOOL_731\". Now call finish with that in the reason and empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Ran exec_command exactly once with `printf AA_MATRIX_TOOL_731`, which output AA_MATRIX_TOOL_731. No files were created or modified, so the paths array is empty.\", \"paths\": \n[]\n\n}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_0dbcc78c0e0f708b_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0dbcc78c0e0f708b",
+        "model": "qwen3.8-max-0902",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen4-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The output has been read. Next, I'll include AA_MATRIX_TOOL_731 in the reason, leave the path empty, and finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed exec_command exactly once with `printf AA_MATRIX_TOOL_731` and read its output: AA_MATRIX_TOOL_731. No files were created or modified, so paths is empty.\", \"paths\": \n[]\n\n}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_a230a0bb0136f3e5_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a230a0bb0136f3e5",
+        "model": "qwen4-max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

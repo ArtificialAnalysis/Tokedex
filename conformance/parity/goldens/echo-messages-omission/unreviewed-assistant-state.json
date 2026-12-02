@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "echo-messages-omission/unreviewed-assistant-state",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/echo",
+          "messages": [
+            {
+              "role": "assistant",
+              "content": "Yes.",
+              "reasoning_content": "I checked.",
+              "reasoning_opaque": "fixture-opaque"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.messages",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.messages",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "e8b5678f9a3dfc307e3097669ed02c92497787376f2b86aa191cc77f4f429591"
+}

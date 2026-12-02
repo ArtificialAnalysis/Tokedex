@@ -1,0 +1,33 @@
+// Typechecks TEST files, which the project-reference build (`tsc -b`) does not:
+// every package tsconfig excludes `*.test.ts`. Without this project a test file
+// can be type-broken while the suite reports thousands of passing tests — which
+// is exactly what happened (two broken files survived several full green runs).
+// That is why `pnpm test` now runs it, not only `pnpm build`.
+//
+// ORDERING IS LOAD-BEARING — RUN `tsc -b` FIRST. This project checks test files
+// from SOURCE, but their cross-package imports (`@tokedex/core`, …) resolve
+// through each package's BUILT `dist/*.d.ts`. Run this alone against a stale
+// build and it happily reports success for types that no longer exist, or
+// failures for a field you just added — a confident, wrong answer, which is the
+// same false-green class this project exists to close. The root `test` script
+// therefore runs `build:refs` (`tsc -b`) and only then `typecheck:tests`.
+// (Learned the hard way: a verification once silently checked stale
+// declarations and nearly passed as proof.)
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rewriteRelativeImportExtensions": true,
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./.local/tsconfig.tests.tsbuildinfo",
+    "resolveJsonModule": true,
+    "allowArbitraryExtensions": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["vitest.config.ts", "vitest.durations.config.ts", "vitest.shared.ts", "vitest.node-test.ts", "packages/*/vitest.config.ts", "packages/providers/*/vitest.config.ts", "scripts/export-docs-data*.ts", "packages/*/src/**/*", "packages/gateway-dashboard/frontend/**/*.test.tsx", "packages/_live-conformance/src/**/*", "packages/providers/*/src/**/*", "../docker/verify-compiled-gateway-image*.ts", "../docker/in-container/**/*.ts"],
+  "exclude": ["node_modules"]
+}

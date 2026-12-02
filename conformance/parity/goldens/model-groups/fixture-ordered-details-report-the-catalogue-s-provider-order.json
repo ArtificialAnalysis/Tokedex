@@ -1,0 +1,239 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-ordered-details-report-the-catalogue-s-provider-order",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/models/fixture%2Fordered",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "fixture/ordered",
+          "object": "model",
+          "created": 0,
+          "owned_by": "tokedex",
+          "client_dialect_id": "anthropic.messages",
+          "native_batch": [
+            {
+              "operation": "chat.completions",
+              "status": "supported",
+              "available": true
+            }
+          ],
+          "context_window": 1048576,
+          "max_input_tokens": 1048576,
+          "provider_ids": [
+            "baseten",
+            "coreweave",
+            "deepinfra",
+            "novita"
+          ],
+          "routing": {
+            "strategy": "routing.ordered.v1",
+            "set_by": "catalogue",
+            "order": [
+              "novita",
+              "coreweave",
+              "baseten",
+              "deepinfra"
+            ]
+          },
+          "providers": [
+            {
+              "id": "baseten",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+              "context_window": 1048576,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": false
+            },
+            {
+              "id": "coreweave",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+              "context_window": 262144,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": false
+            },
+            {
+              "id": "deepinfra",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+              "context_window": 1048576,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": true
+            },
+            {
+              "id": "novita",
+              "client_dialect_ids": [
+                "anthropic.messages"
+              ],
+              "upstream_model_id": "deepseek/deepseek-v4-flash-0731",
+              "context_window": 1048576,
+              "reasoning_efforts": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "native_batch": false
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "client_dialect_id": "anthropic.messages",
+      "context_window": 1048576,
+      "created": 0,
+      "id": "fixture/ordered",
+      "max_input_tokens": 1048576,
+      "native_batch": [
+        {
+          "available": true,
+          "operation": "chat.completions",
+          "status": "supported"
+        }
+      ],
+      "object": "model",
+      "owned_by": "tokedex",
+      "provider_ids": [
+        "baseten",
+        "coreweave",
+        "deepinfra",
+        "novita"
+      ],
+      "providers": [
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 1048576,
+          "id": "baseten",
+          "native_batch": false,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 262144,
+          "id": "coreweave",
+          "native_batch": false,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 1048576,
+          "id": "deepinfra",
+          "native_batch": true,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 1048576,
+          "id": "novita",
+          "native_batch": false,
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "upstream_model_id": "deepseek/deepseek-v4-flash-0731"
+        }
+      ],
+      "routing": {
+        "order": [
+          "novita",
+          "coreweave",
+          "baseten",
+          "deepinfra"
+        ],
+        "set_by": "catalogue",
+        "strategy": "routing.ordered.v1"
+      }
+    }
+  },
+  "caseDigest": "6d836a9d25b67d102c2073b52d8ce436249ca2716939745741def6d30e4c3231"
+}

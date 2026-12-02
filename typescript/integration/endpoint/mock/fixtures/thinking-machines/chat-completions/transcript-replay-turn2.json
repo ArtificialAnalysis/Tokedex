@@ -1,0 +1,42 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "thinking-machines",
+  "responses": {
+    "thinkingmachines/Inkling-2-Mini:peft:262144": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "name": null,
+              "reasoning_content": "The user asks what the project codename I mentioned earlier is, referencing the prior turn in this conversation. I acknowledged \"violet-731\" earlier. Need answer in one short sentence. No safety issue; it's a benign codename. Need answer concise. Ensure exact codename. One short sentence: \"The project codename is violet-731.\" That's it.",
+              "role": "assistant",
+              "tool_call_id": null,
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b00dd85f0c665788",
+        "model": "thinkingmachines/Inkling-2-Mini:peft:262144",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

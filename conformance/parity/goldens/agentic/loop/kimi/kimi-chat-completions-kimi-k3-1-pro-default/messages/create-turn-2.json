@@ -1,0 +1,234 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/kimi/kimi-chat-completions-kimi-k3-1-pro-default/messages/create-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "kimi"
+        },
+        "body": {
+          "model": "moonshotai/kimi-k3.1-pro",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I need call the lookup tool for alpha and beta, can parallel. I'll respond exactly values joined hyphen nothing else. Should call the tool. Use multi_tool parallel two lookup."
+                },
+                {
+                  "type": "text",
+                  "text": ""
+                },
+                {
+                  "type": "tool_use",
+                  "id": "lookup_0_35c52a45",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "lookup_1_cefd8ca9",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "lookup_0_35c52a45",
+                  "content": "A3B6A 26"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "lookup_1_cefd8ca9",
+                  "content": "B0516 29"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "kimi-k3.1-pro",
+          "x-tokedex-provider": "kimi",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "moonshotai/kimi-k3.1-pro",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'll output A3B6A 26-B0516 29 exactly? Values include spaces. Respond \"A3B6A 26-B0516 29\". Nothing else."
+            },
+            {
+              "type": "text",
+              "text": "A3B6A 26-B0516 29"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 131,
+            "output_tokens": 66,
+            "cache_creation_input_tokens": 256,
+            "output_tokens_details": {
+              "thinking_tokens": 39
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.moonshot.ai/v1/chat/completions",
+      "body": {
+        "model": "kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "reasoning_content": "I need call the lookup tool for alpha and beta, can parallel. I'll respond exactly values joined hyphen nothing else. Should call the tool. Use multi_tool parallel two lookup.",
+            "tool_calls": [
+              {
+                "id": "lookup_0_35c52a45",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_1_cefd8ca9",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_0_35c52a45",
+            "content": "A3B6A 26"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_1_cefd8ca9",
+            "content": "B0516 29"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "I'll output A3B6A 26-B0516 29 exactly? Values include spaces. Respond \"A3B6A 26-B0516 29\". Nothing else.",
+          "type": "thinking"
+        },
+        {
+          "text": "A3B6A 26-B0516 29",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_creation_input_tokens": 256,
+        "input_tokens": 131,
+        "output_tokens": 66,
+        "output_tokens_details": {
+          "thinking_tokens": 39
+        }
+      }
+    }
+  },
+  "caseDigest": "a782cdfa27c5d368761eee15e6872db1ec574ebce320a061409adafabf94ef59"
+}

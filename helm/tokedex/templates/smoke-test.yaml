@@ -1,0 +1,75 @@
+{{- if gt (int .Values.replicaCount) 0 }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "tokedex.fullname" . }}-smoke
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  activeDeadlineSeconds: 60
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with include "tokedex.nodePlacement" . }}
+  {{- . | nindent 2 }}
+  {{- end }}
+  {{- with .Values.affinity }}
+  {{- with .nodeAffinity }}
+  affinity:
+    nodeAffinity:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+  {{- end }}
+  containers:
+    - name: smoke
+      image: {{ include "tokedex.image" .Values.image | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+      command: ["node", "-e"]
+      args:
+        - |
+          const { setTimeout: wait } = require('node:timers/promises');
+
+          async function checkReadiness(url) {
+            for (let attempt = 1; ; attempt += 1) {
+              try {
+                const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+                if (!response.ok || !(await response.json()).ok) {
+                  throw new Error(`Gateway readiness failed with HTTP ${response.status}`);
+                }
+                return;
+              } catch (error) {
+                if (attempt === 10) throw error;
+                await wait(1000);
+              }
+            }
+          }
+
+          checkReadiness(process.argv[1]).catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+        - {{ printf "http://%s:4000/readyz" (include "tokedex.fullname" .) | quote }}
+{{- end }}

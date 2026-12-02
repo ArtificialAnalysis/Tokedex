@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/anthropic-messages-on-responses-eager-streaming-on-a-specific-tool",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "max_tokens": 128,
+          "tools": [
+            {
+              "name": "read",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "write",
+              "input_schema": {
+                "type": "object"
+              },
+              "eager_input_streaming": true
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.tools[1].eager_input_streaming"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.tools[1].eager_input_streaming"
+    }
+  },
+  "caseDigest": "ceb6c565470dcfbf6a32d418efa67f20ed4b9c9b3cdcc5b085de8ded0cafa472"
+}

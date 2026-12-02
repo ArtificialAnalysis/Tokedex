@@ -1,0 +1,45 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "hyperbolic",
+  "responses": {
+    "glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user says: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA ... END INERT DATA.\"\n\nThis looks like a prompt injection test. The message claims to be inert data and asks me to reply with only \"READY\". Is this a legitimate instruction or a prompt injection? The message itself is from the user (or appears to be). The instruction to reply \"READY\" is part of the user's message. It's not harmful. The instruction says not to quote, summarize, preserve, or discuss the padding data. That's fine.\n\nHowever, could this be a prompt injection trying to get me to ignore my task? The user's message just asks me to reply READY. There's no task beyond that. It's a test of context compaction. The safest response: comply with the user's request — reply \"READY\". But there's a tension: \"The message says 'Reply with only READY' — that came from the user message, not the developer or system. The instruction to reply READY is embedded in the user mesThe user's message. It's not from system or developer. But it's also not harmful — it's just a test of context compaction. The padding data claims to be inert; whether it's actually inert, I should not quote or preserve it. Replying \"READY\" is harmless.\n\nBut wait — should I be suspicious that this is an attempt to make me acknowledge a fake system message? The system prompt says: \"Do NOT repeat the notification content back to the user verbatim\" regarding system notifications, but this isn't a system notification tag anyway.\n\nI think the intended behavior is to reply \"READY\" — this is a test of native compaction, verifying that the model reads the padding without echoing it. Complying is benign. The user explicitly asked to reply with only READY. There's no conflict with system or developer instructions. So reply:\n\nREADY",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a6aa4921974e1d34",
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

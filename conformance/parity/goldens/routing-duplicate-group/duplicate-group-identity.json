@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing-duplicate-group/duplicate-group-identity",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "Error",
+      "message": "Duplicate compiled Deployment Group agnes-ng-agnes-2-5-pro-responses"
+    }
+  },
+  "caseDigest": "cc58312a054f889e9c8654262d9b8faccea45ca13173b45b383107942538cc32"
+}

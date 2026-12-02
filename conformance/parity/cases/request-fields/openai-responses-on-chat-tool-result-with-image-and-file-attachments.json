@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-fields/openai-responses-on-chat-tool-result-with-image-and-file-attachments",
+  "source": "all SDK paths match gateway admission and provider request fields > openai.responses on chat: tool result with image and file attachments",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-chat",
+        "input": [
+          {
+            "role": "user",
+            "content": "Look up these attachments."
+          },
+          {
+            "type": "function_call",
+            "name": "lookup",
+            "call_id": "a",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "a",
+            "output": [
+              {
+                "type": "input_text",
+                "text": "note"
+              },
+              {
+                "type": "input_image",
+                "image_url": "data:image/png;base64,YWJj",
+                "detail": "low"
+              },
+              {
+                "type": "input_file",
+                "filename": "fixture.pdf",
+                "file_data": "data:application/pdf;base64,JVBERi0xLjcK"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "chat-latest",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

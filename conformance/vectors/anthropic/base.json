@@ -1,0 +1,132 @@
+{
+  "provider": "anthropic",
+  "suite": "base",
+  "wire": {
+    "modelInWireBody": true,
+    "wireMessagesKey": "messages"
+  },
+  "request": {
+    "model": "claude-3-5-haiku-latest",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ],
+    "maxOutputTokens": 4096
+  },
+  "nativeRequestSubset": {
+    "model": "claude-3-5-haiku-latest",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ],
+    "max_tokens": 4096,
+    "stream": false
+  },
+  "nativeResponse": {
+    "id": "msg_contract_1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-3-5-haiku-20241022",
+    "content": [
+      {
+        "type": "text",
+        "text": "Hello!"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 3
+    }
+  },
+  "expectedResponseSubset": {
+    "provider": "anthropic",
+    "text": "Hello!",
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 8,
+      "outputTokens": 3,
+      "totalTokens": 11
+    }
+  },
+  "negative": [
+    {
+      "case": "auth401",
+      "response": {
+        "status": 401,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "authentication_error",
+            "message": "invalid x-api-key"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "Authentication",
+        "statusCode": 401
+      }
+    },
+    {
+      "case": "rateLimit429",
+      "response": {
+        "status": 429,
+        "headers": {
+          "Retry-After": "5"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "rate_limit_error",
+            "message": "rate limit exceeded"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "RateLimit",
+        "statusCode": 429,
+        "retryAfterMs": 5000
+      }
+    },
+    {
+      "case": "contextOverflow",
+      "response": {
+        "status": 400,
+        "body": {
+          "type": "error",
+          "error": {
+            "type": "invalid_request_error",
+            "message": "prompt is too long: 250000 tokens > 200000 maximum"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "ContextWindowExceeded"
+      }
+    },
+    {
+      "case": "untypedBadRequest",
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "message": "prompt is too long: 250000 tokens > 200000 maximum"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "BadRequest",
+        "statusCode": 400
+      }
+    }
+  ]
+}

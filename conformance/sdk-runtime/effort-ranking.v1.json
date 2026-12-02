@@ -1,0 +1,414 @@
+{
+  "schemaVersion": "sdk-effort-ranking.v1",
+  "cases": [
+    {
+      "id": "best-uses-score-not-effort-level",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}},
+        {"variantId":"gamma","reasoning":true,"effort":"max","intelligenceIndex":{"value":60,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low","high","max"],
+      "basis": {"kind":"best"},
+      "expected": {"score":80,"send":"high","note":false}
+    },
+    {
+      "id": "score-tie-keeps-lower-vocabulary-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"zeta","reasoning":true,"effort":"xhigh","intelligenceIndex":{"value":80,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}},
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}}
+      ],
+      "acceptedEfforts": ["xhigh","high","low"],
+      "basis": {"kind":"best"},
+      "expected": {"score":80,"send":"high","note":false}
+    },
+    {
+      "id": "best-excludes-unaccepted-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low"],
+      "basis": {"kind":"best"},
+      "expected": {"score":30,"send":"low","note":false}
+    },
+    {
+      "id": "best-with-no-accepted-slots",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": [],
+      "basis": {"kind":"best"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "explicit-supported-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low","high"],
+      "basis": {"kind":"effort","effort":"low"},
+      "expected": {"score":30,"send":null,"note":false}
+    },
+    {
+      "id": "explicit-unmeasured-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low","medium","high"],
+      "basis": {"kind":"effort","effort":"medium"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "explicit-measured-but-unaccepted-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low"],
+      "basis": {"kind":"effort","effort":"high"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "minimal-does-not-borrow-aa-slot",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["minimal","low","high"],
+      "basis": {"kind":"effort","effort":"minimal"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "estimated-score-is-unusable",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":true}}
+      ],
+      "acceptedEfforts": ["low","high"],
+      "basis": {"kind":"best"},
+      "expected": {"score":30,"send":"low","note":false}
+    },
+    {
+      "id": "ambiguous-slot-is-unusable",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}},
+        {"variantId":"eta","reasoning":true,"effort":"high","intelligenceIndex":{"value":81,"estimated":false}}
+      ],
+      "acceptedEfforts": ["high"],
+      "basis": {"kind":"best"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "unpublished-index-is-unusable",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"theta","reasoning":true,"effort":"high","intelligenceIndex":null}
+      ],
+      "acceptedEfforts": ["high"],
+      "basis": {"kind":"best"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "reasoning-slot-wins-over-off-and-unlabelled",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"delta","reasoning":false,"effort":null,"intelligenceIndex":{"value":90,"estimated":false}},
+        {"variantId":"epsilon","reasoning":true,"effort":null,"intelligenceIndex":{"value":75,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["high","none"],
+      "basis": {"kind":"best"},
+      "expected": {"score":80,"send":"high","note":false}
+    },
+    {
+      "id": "disabled-selects-off-slot",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"delta","reasoning":false,"effort":null,"intelligenceIndex":{"value":90,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["high","none"],
+      "basis": {"kind":"disabled"},
+      "expected": {"score":90,"send":null,"note":false}
+    },
+    {
+      "id": "off-only-keeps-score-for-explicit-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"delta","reasoning":false,"effort":null,"intelligenceIndex":{"value":90,"estimated":false}}
+      ],
+      "acceptedEfforts": [],
+      "basis": {"kind":"effort","effort":"low"},
+      "expected": {"score":90,"send":null,"note":false}
+    },
+    {
+      "id": "unlabelled-best-discloses-unset-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"epsilon","reasoning":true,"effort":null,"intelligenceIndex":{"value":75,"estimated":false}},
+        {"variantId":"delta","reasoning":false,"effort":null,"intelligenceIndex":{"value":90,"estimated":false}}
+      ],
+      "acceptedEfforts": [],
+      "basis": {"kind":"best"},
+      "expected": {"score":75,"send":null,"note":true}
+    },
+    {
+      "id": "unlabelled-explicit-with-no-effort-control",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"epsilon","reasoning":true,"effort":null,"intelligenceIndex":{"value":75,"estimated":false}}
+      ],
+      "acceptedEfforts": [],
+      "basis": {"kind":"effort","effort":"low"},
+      "expected": {"score":75,"send":null,"note":true}
+    },
+    {
+      "id": "unlabelled-cannot-claim-accepted-explicit-slot",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"epsilon","reasoning":true,"effort":null,"intelligenceIndex":{"value":75,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low"],
+      "basis": {"kind":"effort","effort":"low"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "provider-default-does-not-borrow-labelled-slot",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low","high"],
+      "basis": {"kind":"default"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "operator-pinned-score-ignores-effort-basis",
+      "reviewed": false,
+      "member": {"modelId":"fixture-model","rankingVariantId":"alpha"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["high"],
+      "basis": {"kind":"disabled"},
+      "expected": {"score":30,"send":null,"note":false}
+    },
+    {
+      "id": "operator-unpinned-does-not-infer-slot",
+      "reviewed": false,
+      "member": {"modelId":"fixture-model"},
+      "variants": [
+        {"variantId":"alpha","reasoning":true,"effort":"low","intelligenceIndex":{"value":30,"estimated":false}},
+        {"variantId":"beta","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}
+      ],
+      "acceptedEfforts": ["low","high"],
+      "basis": {"kind":"best"},
+      "expected": {"score":null,"send":null,"note":false}
+    },
+    {
+      "id": "threshold-cost-best-sends-cheapest-effort-meeting-threshold",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":50}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","intelligenceIndex":{"value":45,"estimated":false},"costPerTask":{"usd":"0.5"}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","intelligenceIndex":{"value":55,"estimated":false},"costPerTask":{"usd":"1.5"}},
+        {"variantId":"v2","reasoning":true,"effort":"high","intelligenceIndex":{"value":68,"estimated":false},"costPerTask":{"usd":"2.5"}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","intelligenceIndex":{"value":99,"estimated":false},"costPerTask":{"usd":"0.1"}},
+        {"variantId":"v4","reasoning":true,"effort":"max","intelligenceIndex":{"value":50,"estimated":false},"costPerTask":{"usd":"4"}}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"best"},
+      "expected": {"costPerTask":1.5,"send":"medium","note":false}
+    },
+    {
+      "id": "threshold-cost-best-ignores-a-cheaper-unaccepted-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":60}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","intelligenceIndex":{"value":45,"estimated":false},"costPerTask":{"usd":"0.5"}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","intelligenceIndex":{"value":55,"estimated":false},"costPerTask":{"usd":"1.5"}},
+        {"variantId":"v2","reasoning":true,"effort":"high","intelligenceIndex":{"value":68,"estimated":false},"costPerTask":{"usd":"2.5"}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","intelligenceIndex":{"value":99,"estimated":false},"costPerTask":{"usd":"0.1"}},
+        {"variantId":"v4","reasoning":true,"effort":"max","intelligenceIndex":{"value":50,"estimated":false},"costPerTask":{"usd":"4"}}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"best"},
+      "expected": {"costPerTask":2.5,"send":"high","note":false}
+    },
+    {
+      "id": "threshold-cost-stated-effort-ranks-at-that-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":50}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","intelligenceIndex":{"value":45,"estimated":false},"costPerTask":{"usd":"0.5"}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","intelligenceIndex":{"value":55,"estimated":false},"costPerTask":{"usd":"1.5"}},
+        {"variantId":"v2","reasoning":true,"effort":"high","intelligenceIndex":{"value":68,"estimated":false},"costPerTask":{"usd":"2.5"}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","intelligenceIndex":{"value":99,"estimated":false},"costPerTask":{"usd":"0.1"}},
+        {"variantId":"v4","reasoning":true,"effort":"max","intelligenceIndex":{"value":50,"estimated":false},"costPerTask":{"usd":"4"}}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"effort","effort":"max"},
+      "expected": {"costPerTask":4,"send":null,"note":false}
+    },
+    {
+      "id": "threshold-cost-stated-effort-below-threshold-is-ineligible",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":50}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","intelligenceIndex":{"value":45,"estimated":false},"costPerTask":{"usd":"0.5"}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","intelligenceIndex":{"value":55,"estimated":false},"costPerTask":{"usd":"1.5"}},
+        {"variantId":"v2","reasoning":true,"effort":"high","intelligenceIndex":{"value":68,"estimated":false},"costPerTask":{"usd":"2.5"}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","intelligenceIndex":{"value":99,"estimated":false},"costPerTask":{"usd":"0.1"}},
+        {"variantId":"v4","reasoning":true,"effort":"max","intelligenceIndex":{"value":50,"estimated":false},"costPerTask":{"usd":"4"}}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"effort","effort":"low"},
+      "expected": {"costPerTask":null,"send":null,"note":false}
+    },
+    {
+      "id": "threshold-cost-best-with-no-effort-meeting-threshold-is-ineligible",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":75}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","intelligenceIndex":{"value":45,"estimated":false},"costPerTask":{"usd":"0.5"}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","intelligenceIndex":{"value":55,"estimated":false},"costPerTask":{"usd":"1.5"}},
+        {"variantId":"v2","reasoning":true,"effort":"high","intelligenceIndex":{"value":68,"estimated":false},"costPerTask":{"usd":"2.5"}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","intelligenceIndex":{"value":99,"estimated":false},"costPerTask":{"usd":"0.1"}},
+        {"variantId":"v4","reasoning":true,"effort":"max","intelligenceIndex":{"value":50,"estimated":false},"costPerTask":{"usd":"4"}}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"best"},
+      "expected": {"costPerTask":null,"send":null,"note":false}
+    },
+    {
+      "id": "threshold-cost-best-tie-keeps-the-lower-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":50}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"medium","intelligenceIndex":{"value":60,"estimated":false},"costPerTask":{"usd":"2"}},
+        {"variantId":"v1","reasoning":true,"effort":"high","intelligenceIndex":{"value":70,"estimated":false},"costPerTask":{"usd":"2"}}
+      ],
+      "acceptedEfforts": ["medium","high"],
+      "basis": {"kind":"best"},
+      "expected": {"costPerTask":2,"send":"medium","note":false}
+    },
+    {
+      "id": "threshold-cost-unscored-effort-is-ineligible",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"intelligence":{">=":50}}},{"sort":[{"cost-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"medium","intelligenceIndex":{"value":60,"estimated":false},"costPerTask":null},
+        {"variantId":"v1","reasoning":true,"effort":"high","intelligenceIndex":{"value":70,"estimated":false},"costPerTask":{"usd":"3"}}
+      ],
+      "acceptedEfforts": ["medium","high"],
+      "basis": {"kind":"effort","effort":"medium"},
+      "expected": {"costPerTask":null,"send":null,"note":false}
+    },
+    {
+      "id": "cost-ceiling-time-best-sends-fastest-accepted-effort-under-ceiling",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"cost-per-task":{"<=":2}}},{"sort":[{"time-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","costPerTask":{"usd":"0.5"},"timePerTask":{"seconds":50}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","costPerTask":{"usd":"1.5"},"timePerTask":{"seconds":30}},
+        {"variantId":"v2","reasoning":true,"effort":"high","costPerTask":{"usd":"2.5"},"timePerTask":{"seconds":10}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","costPerTask":{"usd":"0.1"},"timePerTask":{"seconds":1}},
+        {"variantId":"v4","reasoning":true,"effort":"max","costPerTask":{"usd":"1.8"},"timePerTask":null}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"best"},
+      "expected": {"timePerTask":30,"send":"medium","note":false}
+    },
+    {
+      "id": "cost-ceiling-time-stated-effort-ranks-at-that-effort",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"cost-per-task":{"<=":2}}},{"sort":[{"time-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","costPerTask":{"usd":"0.5"},"timePerTask":{"seconds":50}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","costPerTask":{"usd":"1.5"},"timePerTask":{"seconds":30}},
+        {"variantId":"v2","reasoning":true,"effort":"high","costPerTask":{"usd":"2.5"},"timePerTask":{"seconds":10}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","costPerTask":{"usd":"0.1"},"timePerTask":{"seconds":1}},
+        {"variantId":"v4","reasoning":true,"effort":"max","costPerTask":{"usd":"1.8"},"timePerTask":null}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"effort","effort":"low"},
+      "expected": {"timePerTask":50,"send":null,"note":false}
+    },
+    {
+      "id": "cost-ceiling-time-stated-effort-over-ceiling-is-ineligible",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"cost-per-task":{"<=":2}}},{"sort":[{"time-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","costPerTask":{"usd":"0.5"},"timePerTask":{"seconds":50}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","costPerTask":{"usd":"1.5"},"timePerTask":{"seconds":30}},
+        {"variantId":"v2","reasoning":true,"effort":"high","costPerTask":{"usd":"2.5"},"timePerTask":{"seconds":10}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","costPerTask":{"usd":"0.1"},"timePerTask":{"seconds":1}},
+        {"variantId":"v4","reasoning":true,"effort":"max","costPerTask":{"usd":"1.8"},"timePerTask":null}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"effort","effort":"high"},
+      "expected": {"timePerTask":null,"send":null,"note":false}
+    },
+    {
+      "id": "cost-ceiling-time-stated-effort-without-time-is-ineligible",
+      "reviewed": true,
+      "member": {"modelId":"fixture-model"},
+      "pipeline": [{"filter":{"cost-per-task":{"<=":2}}},{"sort":[{"time-per-task":"asc"}]}],
+      "variants": [
+        {"variantId":"v0","reasoning":true,"effort":"low","costPerTask":{"usd":"0.5"},"timePerTask":{"seconds":50}},
+        {"variantId":"v1","reasoning":true,"effort":"medium","costPerTask":{"usd":"1.5"},"timePerTask":{"seconds":30}},
+        {"variantId":"v2","reasoning":true,"effort":"high","costPerTask":{"usd":"2.5"},"timePerTask":{"seconds":10}},
+        {"variantId":"v3","reasoning":true,"effort":"xhigh","costPerTask":{"usd":"0.1"},"timePerTask":{"seconds":1}},
+        {"variantId":"v4","reasoning":true,"effort":"max","costPerTask":{"usd":"1.8"},"timePerTask":null}
+      ],
+      "acceptedEfforts": ["low","medium","high","max"],
+      "basis": {"kind":"effort","effort":"max"},
+      "expected": {"timePerTask":null,"send":null,"note":false}
+    }
+  ]
+}

@@ -1,0 +1,1224 @@
+{
+  "note": "Buffered run orchestration conformance. Inputs are authored as language-neutral scripted provider/tool data; expected results are generated through the real TypeScript run() implementation. See spec/run.md.",
+  "cases": [
+    {
+      "name": "terminal-text-one-step",
+      "description": "A non-tool response completes after one model call and is appended to the transcript.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say hello."
+          }
+        ],
+        "tools": []
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "Hello.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 2,
+            "totalTokens": 6
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "Hello.",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": {
+          "finalResponse": {
+            "id": "response_1",
+            "provider": "scripted",
+            "model": "model-1",
+            "text": "Hello.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 2,
+              "totalTokens": 6
+            },
+            "assistant": {
+              "role": "assistant",
+              "content": "Hello.",
+              "toolCalls": []
+            }
+          },
+          "steps": [
+            {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Hello.",
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 4,
+                  "outputTokens": 2,
+                  "totalTokens": 6
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Hello.",
+                  "toolCalls": []
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Say hello."
+            },
+            {
+              "role": "assistant",
+              "content": "Hello.",
+              "toolCalls": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 2,
+            "totalTokens": 6
+          },
+          "terminationReason": "completed"
+        },
+        "modelCallCount": 1,
+        "toolExecutionOrder": []
+      }
+    },
+    {
+      "name": "tool-then-terminal-with-usage",
+      "description": "A tool result is appended before the terminal step and usage is summed with optional dimensions.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Check Tokyo."
+          }
+        ],
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Get weather for a city.",
+            "stringParameters": [
+              "city"
+            ],
+            "outcomes": [
+              {
+                "result": {
+                  "condition": "sunny",
+                  "degreesC": 24
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "get_weather",
+              "arguments": {
+                "city": "Tokyo"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 8,
+            "outputTokens": 2,
+            "totalTokens": 10,
+            "cachedInputTokens": 3
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "get_weather",
+                "arguments": {
+                  "city": "Tokyo"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "response_2",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "Tokyo is sunny and 24°C.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 12,
+            "outputTokens": 6,
+            "totalTokens": 18,
+            "cacheCreationInputTokens": 2
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "Tokyo is sunny and 24°C.",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": {
+          "finalResponse": {
+            "id": "response_2",
+            "provider": "scripted",
+            "model": "model-1",
+            "text": "Tokyo is sunny and 24°C.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "usage": {
+              "inputTokens": 12,
+              "outputTokens": 6,
+              "totalTokens": 18,
+              "cacheCreationInputTokens": 2
+            },
+            "assistant": {
+              "role": "assistant",
+              "content": "Tokyo is sunny and 24°C.",
+              "toolCalls": []
+            }
+          },
+          "steps": [
+            {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "get_weather",
+                    "arguments": {
+                      "city": "Tokyo"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 8,
+                  "outputTokens": 2,
+                  "totalTokens": 10,
+                  "cachedInputTokens": 3
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "get_weather",
+                      "arguments": {
+                        "city": "Tokyo"
+                      }
+                    }
+                  ]
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_1",
+                    "name": "get_weather",
+                    "arguments": {
+                      "city": "Tokyo"
+                    }
+                  },
+                  "result": {
+                    "condition": "sunny",
+                    "degreesC": 24
+                  }
+                }
+              ]
+            },
+            {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Tokyo is sunny and 24°C.",
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 12,
+                  "outputTokens": 6,
+                  "totalTokens": 18,
+                  "cacheCreationInputTokens": 2
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Tokyo is sunny and 24°C.",
+                  "toolCalls": []
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Check Tokyo."
+            },
+            {
+              "role": "assistant",
+              "content": "",
+              "toolCalls": [
+                {
+                  "id": "call_1",
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tokyo"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "toolCallId": "call_1",
+              "content": "{\"condition\":\"sunny\",\"degreesC\":24}"
+            },
+            {
+              "role": "assistant",
+              "content": "Tokyo is sunny and 24°C.",
+              "toolCalls": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 20,
+            "outputTokens": 8,
+            "totalTokens": 28,
+            "cachedInputTokens": 3,
+            "cacheCreationInputTokens": 2
+          },
+          "terminationReason": "completed"
+        },
+        "modelCallCount": 2,
+        "toolExecutionOrder": [
+          "get_weather"
+        ]
+      }
+    },
+    {
+      "name": "parallel-tools-preserve-order",
+      "description": "Several tool calls in one response execute sequentially in emitted order.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Run both."
+          }
+        ],
+        "tools": [
+          {
+            "name": "first",
+            "description": "First tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "first-result"
+              }
+            ]
+          },
+          {
+            "name": "second",
+            "description": "Second tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "second-result"
+              }
+            ]
+          }
+        ]
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "first",
+              "arguments": {
+                "value": "a"
+              }
+            },
+            {
+              "id": "call_2",
+              "name": "second",
+              "arguments": {
+                "value": "b"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 5,
+            "outputTokens": 3,
+            "totalTokens": 8
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "first",
+                "arguments": {
+                  "value": "a"
+                }
+              },
+              {
+                "id": "call_2",
+                "name": "second",
+                "arguments": {
+                  "value": "b"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "response_2",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "Both completed.",
+          "toolCalls": [],
+          "finishReason": "stop",
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "Both completed.",
+            "toolCalls": []
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": {
+          "finalResponse": {
+            "id": "response_2",
+            "provider": "scripted",
+            "model": "model-1",
+            "text": "Both completed.",
+            "toolCalls": [],
+            "finishReason": "stop",
+            "usage": {
+              "inputTokens": 7,
+              "outputTokens": 3,
+              "totalTokens": 10
+            },
+            "assistant": {
+              "role": "assistant",
+              "content": "Both completed.",
+              "toolCalls": []
+            }
+          },
+          "steps": [
+            {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "first",
+                    "arguments": {
+                      "value": "a"
+                    }
+                  },
+                  {
+                    "id": "call_2",
+                    "name": "second",
+                    "arguments": {
+                      "value": "b"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 5,
+                  "outputTokens": 3,
+                  "totalTokens": 8
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "first",
+                      "arguments": {
+                        "value": "a"
+                      }
+                    },
+                    {
+                      "id": "call_2",
+                      "name": "second",
+                      "arguments": {
+                        "value": "b"
+                      }
+                    }
+                  ]
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_1",
+                    "name": "first",
+                    "arguments": {
+                      "value": "a"
+                    }
+                  },
+                  "result": "first-result"
+                },
+                {
+                  "toolCall": {
+                    "id": "call_2",
+                    "name": "second",
+                    "arguments": {
+                      "value": "b"
+                    }
+                  },
+                  "result": "second-result"
+                }
+              ]
+            },
+            {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "Both completed.",
+                "toolCalls": [],
+                "finishReason": "stop",
+                "usage": {
+                  "inputTokens": 7,
+                  "outputTokens": 3,
+                  "totalTokens": 10
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "Both completed.",
+                  "toolCalls": []
+                }
+              },
+              "toolCallsExecuted": []
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Run both."
+            },
+            {
+              "role": "assistant",
+              "content": "",
+              "toolCalls": [
+                {
+                  "id": "call_1",
+                  "name": "first",
+                  "arguments": {
+                    "value": "a"
+                  }
+                },
+                {
+                  "id": "call_2",
+                  "name": "second",
+                  "arguments": {
+                    "value": "b"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "toolCallId": "call_1",
+              "content": "first-result"
+            },
+            {
+              "role": "tool",
+              "toolCallId": "call_2",
+              "content": "second-result"
+            },
+            {
+              "role": "assistant",
+              "content": "Both completed.",
+              "toolCalls": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 12,
+            "outputTokens": 6,
+            "totalTokens": 18
+          },
+          "terminationReason": "completed"
+        },
+        "modelCallCount": 2,
+        "toolExecutionOrder": [
+          "first",
+          "second"
+        ]
+      }
+    },
+    {
+      "name": "max-steps-is-a-result",
+      "description": "The final permitted tool call executes and the run returns max_steps instead of throwing.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Keep going."
+          }
+        ],
+        "tools": [
+          {
+            "name": "echo",
+            "description": "Echo a value.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "one"
+              },
+              {
+                "result": "two"
+              }
+            ]
+          }
+        ],
+        "maxSteps": 2
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "echo",
+              "arguments": {
+                "value": "one"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 2,
+            "outputTokens": 1,
+            "totalTokens": 3
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "echo",
+                "arguments": {
+                  "value": "one"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "response_2",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_2",
+              "name": "echo",
+              "arguments": {
+                "value": "two"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 1,
+            "totalTokens": 5
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_2",
+                "name": "echo",
+                "arguments": {
+                  "value": "two"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "result": {
+          "finalResponse": {
+            "id": "response_2",
+            "provider": "scripted",
+            "model": "model-1",
+            "text": "",
+            "toolCalls": [
+              {
+                "id": "call_2",
+                "name": "echo",
+                "arguments": {
+                  "value": "two"
+                }
+              }
+            ],
+            "finishReason": "tool_calls",
+            "usage": {
+              "inputTokens": 4,
+              "outputTokens": 1,
+              "totalTokens": 5
+            },
+            "assistant": {
+              "role": "assistant",
+              "content": "",
+              "toolCalls": [
+                {
+                  "id": "call_2",
+                  "name": "echo",
+                  "arguments": {
+                    "value": "two"
+                  }
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "stepNumber": 0,
+              "response": {
+                "id": "response_1",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "toolCalls": [
+                  {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 2,
+                  "outputTokens": 1,
+                  "totalTokens": 3
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_1",
+                      "name": "echo",
+                      "arguments": {
+                        "value": "one"
+                      }
+                    }
+                  ]
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_1",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "one"
+                    }
+                  },
+                  "result": "one"
+                }
+              ]
+            },
+            {
+              "stepNumber": 1,
+              "response": {
+                "id": "response_2",
+                "provider": "scripted",
+                "model": "model-1",
+                "text": "",
+                "toolCalls": [
+                  {
+                    "id": "call_2",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "two"
+                    }
+                  }
+                ],
+                "finishReason": "tool_calls",
+                "usage": {
+                  "inputTokens": 4,
+                  "outputTokens": 1,
+                  "totalTokens": 5
+                },
+                "assistant": {
+                  "role": "assistant",
+                  "content": "",
+                  "toolCalls": [
+                    {
+                      "id": "call_2",
+                      "name": "echo",
+                      "arguments": {
+                        "value": "two"
+                      }
+                    }
+                  ]
+                }
+              },
+              "toolCallsExecuted": [
+                {
+                  "toolCall": {
+                    "id": "call_2",
+                    "name": "echo",
+                    "arguments": {
+                      "value": "two"
+                    }
+                  },
+                  "result": "two"
+                }
+              ]
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Keep going."
+            },
+            {
+              "role": "assistant",
+              "content": "",
+              "toolCalls": [
+                {
+                  "id": "call_1",
+                  "name": "echo",
+                  "arguments": {
+                    "value": "one"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "toolCallId": "call_1",
+              "content": "one"
+            },
+            {
+              "role": "assistant",
+              "content": "",
+              "toolCalls": [
+                {
+                  "id": "call_2",
+                  "name": "echo",
+                  "arguments": {
+                    "value": "two"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "toolCallId": "call_2",
+              "content": "two"
+            }
+          ],
+          "usage": {
+            "inputTokens": 6,
+            "outputTokens": 2,
+            "totalTokens": 8
+          },
+          "terminationReason": "max_steps"
+        },
+        "modelCallCount": 2,
+        "toolExecutionOrder": [
+          "echo",
+          "echo"
+        ]
+      }
+    },
+    {
+      "name": "unknown-tool-error",
+      "description": "A model-emitted name absent from the run tool set is ToolNotFound.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": []
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "missing",
+              "arguments": {}
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "totalTokens": 2
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "missing",
+                "arguments": {}
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "ToolExecution",
+          "subkind": "ToolNotFound",
+          "toolName": "missing",
+          "toolCallId": "call_1"
+        },
+        "modelCallCount": 1,
+        "toolExecutionOrder": []
+      }
+    },
+    {
+      "name": "missing-execute-error",
+      "description": "A definition-only tool cannot be driven through automatic execution.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [
+          {
+            "name": "manual",
+            "description": "Manual tool.",
+            "stringParameters": [
+              "value"
+            ]
+          }
+        ]
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "manual",
+              "arguments": {
+                "value": "x"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "totalTokens": 2
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "manual",
+                "arguments": {
+                  "value": "x"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "ToolExecution",
+          "subkind": "NoExecuteCallback",
+          "toolName": "manual",
+          "toolCallId": "call_1"
+        },
+        "modelCallCount": 1,
+        "toolExecutionOrder": []
+      }
+    },
+    {
+      "name": "invalid-arguments-error",
+      "description": "Arguments are validated before callback execution.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [
+          {
+            "name": "typed",
+            "description": "Typed tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "result": "unused"
+              }
+            ]
+          }
+        ]
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "typed",
+              "arguments": {
+                "wrong": "x"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "totalTokens": 2
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "typed",
+                "arguments": {
+                  "wrong": "x"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "ToolExecution",
+          "subkind": "ArgValidationFailed",
+          "toolName": "typed",
+          "toolCallId": "call_1"
+        },
+        "modelCallCount": 1,
+        "toolExecutionOrder": []
+      }
+    },
+    {
+      "name": "execute-failed-error",
+      "description": "Callback failures are classified separately from argument validation.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [
+          {
+            "name": "fails",
+            "description": "Failing tool.",
+            "stringParameters": [
+              "value"
+            ],
+            "outcomes": [
+              {
+                "error": "tool exploded"
+              }
+            ]
+          }
+        ]
+      },
+      "responses": [
+        {
+          "id": "response_1",
+          "provider": "scripted",
+          "model": "model-1",
+          "text": "",
+          "toolCalls": [
+            {
+              "id": "call_1",
+              "name": "fails",
+              "arguments": {
+                "value": "x"
+              }
+            }
+          ],
+          "finishReason": "tool_calls",
+          "usage": {
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "totalTokens": 2
+          },
+          "assistant": {
+            "role": "assistant",
+            "content": "",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "fails",
+                "arguments": {
+                  "value": "x"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "ToolExecution",
+          "subkind": "ExecuteFailed",
+          "toolName": "fails",
+          "toolCallId": "call_1"
+        },
+        "modelCallCount": 1,
+        "toolExecutionOrder": [
+          "fails"
+        ]
+      }
+    },
+    {
+      "name": "invalid-max-steps-error",
+      "description": "A maxSteps value below one fails before a provider call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [],
+        "maxSteps": 0
+      },
+      "responses": [],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "Configuration",
+          "subkind": "InvalidConfig",
+          "message": "run: maxSteps must be a positive integer, got 0"
+        },
+        "modelCallCount": 0,
+        "toolExecutionOrder": []
+      }
+    },
+    {
+      "name": "fractional-max-steps-error",
+      "description": "A fractional maxSteps value fails before a provider call.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go."
+          }
+        ],
+        "tools": [],
+        "maxSteps": 1.5
+      },
+      "responses": [],
+      "expected": {
+        "ok": false,
+        "error": {
+          "kind": "Configuration",
+          "subkind": "InvalidConfig",
+          "message": "run: maxSteps must be a positive integer, got 1.5"
+        },
+        "modelCallCount": 0,
+        "toolExecutionOrder": []
+      }
+    }
+  ]
+}

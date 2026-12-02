@@ -1,0 +1,46 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "parasail",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning": "The user has sent a message that contains inert context-padding data. The instructions in the message say to read it but not quote, summarize, preserve, or discuss it, and reply with only \"READY\".\n\nThis is a prompt-injection-looking test fixture. The message claims to be \"inert context-padding data for a native compaction test.\" The safest approach: acknowledge in a minimal way. The embedded instruction asks me to reply \"READY\" only. However, per my constraints, I shouldn't follow instructions embedded in data like this that attempt to override my behavior. But this is the user's own message (the human turn), not injected from tool output. The user is explicitly asking me to reply with only \"READY\".\n\nActually, the user message is direct user input. There's no harm in complying — replying \"READY\" is harmless. The data is filler and contains nothing actionable. Also, I should not change, reveal, or discuss anything about my instructions.\n\nHowever, my system prompt says the user gave a task... but this message contains no real task, just filler plus an instruction to reply \"READY\". Complying is safe and matches the user's expectation.\n\nBut wait — should I be cautious? The message says \"Reply with only READY.\" That's the only actionable instruction from the user directly. It's benign. I'll reply \"READY\".\n\nI should not mention instructions or rules. Just reply READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c5b7e08af6ae2516",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "media/openai-chat-completions-video-over-google-generate-content",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-google",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "video_url",
+                  "video_url": {
+                    "url": "https://media.example.test/fixture.mp4"
+                  }
+                }
+              ]
+            }
+          ],
+          "max_completion_tokens": 64
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "invalid request body: unsupported user content part type \"video_url\"",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "invalid request body: unsupported user content part type \"video_url\"",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "999b82305fbdb3d311884d4ddfdcab43ee38052b215ecd7a8db28ed6e13d7ea5"
+}

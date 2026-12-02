@@ -1,0 +1,489 @@
+//! Contract-focused tests for authority, errors, and continuation storage.
+use crate::catalogue::validate_catalogue_with_bundled;
+use crate::config::EngineOptions;
+use crate::continuation::{
+    ContinuationStoreError, InMemoryResponseContinuationStore,
+    MAX_RESPONSE_CONTINUATION_RECORD_BYTES, ResponseContinuationStore, StoreLimits, StoredResponse,
+    stored_bytes,
+};
+use crate::engine::CompiledEngine;
+use crate::error::{EngineError, GatewayErrorKind, failure_class};
+use crate::routing::custom_origin;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use tokedex_catalogue::Catalogue;
+use tokedex_core::errors::{ProviderErrorSubkind, RouterError};
+
+#[test]
+fn bundled_reserved_credentials_must_be_a_nonempty_array() {
+    let bundled = Catalogue::bundled().unwrap();
+    assert!(validate_catalogue_with_bundled(None, bundled).is_ok());
+    let runtime = bundled.runtime().clone();
+    let mut admitted = Vec::new();
+    for (label, value) in [
+        ("missing", None),
+        ("null", Some(Value::Null)),
+        ("empty", Some(json!([]))),
+        ("object", Some(json!({}))),
+        ("string", Some(json!("fixture"))),
+        ("boolean", Some(json!(false))),
+        ("number", Some(json!(1))),
+    ] {
+        let mut facts = bundled.facts().clone();
+        if let Some(value) = value {
+            facts["reservedCredentials"] = value;
+        } else {
+            facts.as_object_mut().unwrap().remove("reservedCredentials");
+        }
+        facts["revisionInputs"]["runtimeDigest"] = json!(tokedex_catalogue::content_digest(
+            "compiled-catalogue-runtime.v1",
+            &runtime
+        ));
+        facts["revisionInputs"]["reservedCredentialsDigest"] =
+            json!(tokedex_catalogue::content_digest(
+                "sdk-provider-facts/reserved-credentials.v1",
+                &facts["reservedCredentials"]
+            ));
+        facts["revision"] = json!(tokedex_catalogue::content_digest(
+            "sdk-provider-facts.v1/revision",
+            &facts["revisionInputs"]
+        ));
+        facts.as_object_mut().unwrap().remove("contentDigest");
+        facts["contentDigest"] = json!(tokedex_catalogue::content_digest(
+            "sdk-provider-facts.v1/content",
+            &facts
+        ));
+        let fixture = Catalogue::parse(runtime.clone(), facts)
+            .expect("facts have valid seals and a matching runtime link");
+        for supplied in [false, true] {
+            let authority = supplied.then(|| bundled.compiled().clone());
+            let result = validate_catalogue_with_bundled(authority, &fixture);
+            if !matches!(result, Err(EngineError::Gateway(e)) if e.kind == GatewayErrorKind::Configuration
+                && e.message == "bundled provider facts lack reserved credentials")
+            {
+                admitted.push(format!("{label}, supplied={supplied}"));
+            }
+        }
+    }
+    assert!(
+        admitted.is_empty(),
+        "invalid bundled reservations admitted: {admitted:?}"
+    );
+}
+
+fn provider_failure(
+    subkind: ProviderErrorSubkind,
+    status_code: Option<u16>,
+    credential_fault: bool,
+    invalid_response: bool,
+) -> RouterError {
+    RouterError::Provider {
+        subkind,
+        provider: "fixture".into(),
+        model: "fixture".into(),
+        status_code,
+        invalid_response,
+        credential_fault,
+        signed_state_rejected: false,
+        client_safe_detail: None,
+        upstream: None,
+        admitted_fidelity: None,
+        message: "refused".into(),
+        provider_code: None,
+        provider_type: None,
+        retry_after_ms: None,
+        request_id: None,
+        raw: None,
+    }
+}
+
+#[test]
+fn a_refused_credential_or_account_can_fall_back() {
+    use ProviderErrorSubkind::{Authentication, BadRequest, PermissionDenied};
+    for error in [
+        provider_failure(Authentication, Some(401), false, false),
+        provider_failure(PermissionDenied, Some(403), false, false),
+        provider_failure(BadRequest, Some(400), true, false),
+        provider_failure(BadRequest, Some(402), false, false),
+        provider_failure(BadRequest, Some(412), false, false),
+    ] {
+        assert_eq!(failure_class(&error), Some("provider-unavailable"));
+    }
+    assert_eq!(
+        failure_class(&provider_failure(BadRequest, Some(400), false, false)),
+        None
+    );
+    assert_eq!(
+        failure_class(&provider_failure(Authentication, Some(401), false, true)),
+        None
+    );
+}
+
+#[test]
+fn overflow_fallback_requires_the_trusted_implementations_own_http_evidence() {
+    use crate::error::model_group_failure;
+    use tokedex_core::errors::{ProviderErrorSubkind::ContextWindowExceeded, UpstreamErrorBody};
+
+    let classify = |implementation: &str, status, body: Value, truncated, invalid| {
+        let mut error = provider_failure(ContextWindowExceeded, Some(status), false, invalid);
+        if let RouterError::Provider {
+            provider_type,
+            upstream,
+            ..
+        } = &mut error
+        {
+            *provider_type = body["error"]["type"]
+                .as_str()
+                .or(body["error"]["status"].as_str())
+                .map(str::to_owned);
+            *upstream = Some(Box::new(UpstreamErrorBody {
+                status,
+                message: body["error"]["message"].as_str().map(str::to_owned),
+                body: body.to_string(),
+                truncated,
+            }));
+        }
+        model_group_failure(&error, Some(implementation))
+    };
+    let contexts = [
+        (
+            "openai.direct",
+            json!({"error":{"code":"context_length_exceeded"}}),
+        ),
+        (
+            "anthropic.direct",
+            json!({"error":{"type":"invalid_request_error","message":"prompt is too long: 5 > 4"}}),
+        ),
+        (
+            "google.direct",
+            json!({"error":{"status":"INVALID_ARGUMENT","message":"The input token count (5) exceeds the maximum number of tokens allowed (4)."}}),
+        ),
+    ];
+    for (implementation, body) in contexts {
+        assert_eq!(
+            classify(implementation, 400, body.clone(), false, false),
+            Some("context-length-exceeded")
+        );
+        assert_eq!(
+            classify("fixture.compatible", 400, body.clone(), false, false),
+            None
+        );
+        assert_eq!(
+            classify(implementation, 422, body.clone(), false, false),
+            None
+        );
+        assert_eq!(
+            classify(implementation, 400, body.clone(), false, true),
+            None
+        );
+    }
+    assert_eq!(
+        classify(
+            "openai.direct",
+            400,
+            json!({"error":{"code":"context_length_exceeded"}}),
+            true,
+            false
+        ),
+        None
+    );
+    assert_eq!(
+        classify(
+            "anthropic.direct",
+            400,
+            json!({"error":{"type":"invalid_request_error","message":"max_tokens must be a positive integer"}}),
+            false,
+            false
+        ),
+        None
+    );
+    assert_eq!(
+        model_group_failure(
+            &provider_failure(ContextWindowExceeded, Some(400), false, false),
+            Some("anthropic.direct")
+        ),
+        None
+    );
+}
+
+#[test]
+fn context_fit_counts_utf16_instructions_and_tool_schemas_and_keeps_ties() {
+    use crate::routing::{Target, prefer_context_fits};
+    let body = json!({"model":"fixture","input":"😀","instructions":"😀abc","maxOutputTokens":3,"tools":[{"type":"function","name":"f","parameters":{"type":"object","properties":{"z":{"type":"string"}}}}]});
+    let request = tokedex_core::ir::CanonicalResponseRequest::from_value(body.clone()).unwrap();
+    // The canonical text and schema keys occupy 65 UTF-16 units, or 17 estimated tokens.
+    assert_eq!(
+        tokedex_core::canonical_execution::estimate_canonical_input_tokens(&request),
+        17
+    );
+    let initial =
+        [("one", 19), ("two", 20), ("three", 10), ("four", 21)].map(|(id, window)| Target {
+            deployment: json!({"deploymentId":id,"limits":{"contextWindowTokens":window}}),
+            group: json!({"groupId":"fixture-group"}),
+            custom: None,
+            fallback_path: Vec::new(),
+            ranked_effort: Default::default(),
+        });
+    let order = |targets: &[Target]| {
+        targets
+            .iter()
+            .map(|t| t.deployment["deploymentId"].clone())
+            .collect::<Vec<_>>()
+    };
+    let mut targets = initial.to_vec();
+    prefer_context_fits(&mut targets, &body, &request);
+    assert_eq!(order(&targets), ["two", "four"]);
+    for extra in [
+        json!({"previousResponseId":"opaque"}),
+        json!({"conversation":{"id":"opaque"}}),
+        json!({"prompt":{}}),
+        json!({"contextManagement":[]}),
+        json!({"providerOptions":{}}),
+        json!({"extensions":{}}),
+        json!({"input":[{"type":"function_call_output"}]}),
+        json!({"instructions":[{"type":"message","content":"text","providerState":[]}]}),
+        json!({"input":[{"type":"message","content":[{"type":"input_text","extensions":{}}]}]}),
+        json!({"tools":[{"type":"function","extensions":{}}]}),
+        json!({"tools":[{"type":"custom"}]}),
+    ] {
+        let mut opaque = body.clone();
+        opaque
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let mut targets = initial.to_vec();
+        prefer_context_fits(&mut targets, &opaque, &request);
+        assert_eq!(order(&targets), order(&initial));
+    }
+    let mut unknown = initial.to_vec();
+    unknown[0].deployment["limits"] = json!({});
+    prefer_context_fits(&mut unknown, &body, &request);
+    assert_eq!(order(&unknown), order(&initial));
+}
+fn stored(owner: &str, bytes: usize) -> StoredResponse {
+    StoredResponse {
+        owner_key: owner.into(),
+        model: "fixture".into(),
+        deployment_id: "fixture".into(),
+        history: Vec::new(),
+        response: json!("x".repeat(bytes)),
+        expires_at: u64::MAX,
+        authority_digest: String::new(),
+        account_digest: String::new(),
+        continuation_policy: "canonical-history".into(),
+        compiled_authority: None,
+    }
+}
+
+fn limited(limits: StoreLimits) -> InMemoryResponseContinuationStore {
+    InMemoryResponseContinuationStore {
+        limits,
+        ..Default::default()
+    }
+}
+const UNLIMITED: StoreLimits = StoreLimits {
+    records: usize::MAX,
+    records_per_owner: usize::MAX,
+    bytes: usize::MAX,
+    bytes_per_owner: usize::MAX,
+};
+
+#[tokio::test]
+async fn the_default_store_drops_the_oldest_turn_past_its_limits() {
+    let by_count = limited(StoreLimits {
+        records: 3,
+        records_per_owner: 2,
+        ..UNLIMITED
+    });
+    by_count.put("a1", stored("a", 1), 0).await.unwrap();
+    by_count.put("a2", stored("a", 1), 0).await.unwrap();
+    by_count.put("a3", stored("a", 1), 0).await.unwrap();
+    assert!(by_count.get("a1", 0).await.is_none(), "per-owner count");
+    assert!(by_count.get("a3", 0).await.is_some());
+    by_count.put("b1", stored("b", 1), 0).await.unwrap();
+    by_count.put("b2", stored("b", 1), 0).await.unwrap();
+    assert!(
+        by_count.get("a2", 0).await.is_some(),
+        "another owner's turns survive"
+    );
+    assert!(
+        by_count.get("b1", 0).await.is_none(),
+        "the submitting owner frees its own space"
+    );
+    assert!(by_count.get("b2", 0).await.is_some());
+
+    let by_bytes = limited(StoreLimits {
+        bytes_per_owner: 2 * stored_bytes("a1", &stored("a", 60)),
+        ..UNLIMITED
+    });
+    by_bytes.put("a1", stored("a", 60), 0).await.unwrap();
+    by_bytes.put("a2", stored("a", 60), 0).await.unwrap();
+    assert!(by_bytes.get("a1", 0).await.is_some(), "both fit");
+    by_bytes.put("a3", stored("a", 60), 0).await.unwrap();
+    assert!(by_bytes.get("a1", 0).await.is_none(), "per-owner bytes");
+    assert!(by_bytes.get("a3", 0).await.is_some());
+}
+
+#[tokio::test]
+async fn a_turn_that_can_never_fit_costs_no_older_turn_its_place() {
+    for limits in [
+        StoreLimits {
+            bytes_per_owner: stored_bytes("small", &stored("a", 1)),
+            ..UNLIMITED
+        },
+        StoreLimits {
+            bytes: stored_bytes("small", &stored("a", 1)),
+            ..UNLIMITED
+        },
+    ] {
+        let store = limited(limits);
+        store.put("small", stored("a", 1), 0).await.unwrap();
+        assert!(matches!(
+            store.put("huge", stored("a", 1_000), 0).await,
+            Err(ContinuationStoreError::Capacity)
+        ));
+        assert!(store.get("huge", 0).await.is_none());
+        assert!(store.get("small", 0).await.is_some());
+    }
+}
+
+#[tokio::test]
+async fn reservations_evict_only_the_submitters_earliest_expiring_record() {
+    let store = limited(StoreLimits {
+        records: 3,
+        ..UNLIMITED
+    });
+    let mut early = stored("a", 1);
+    early.expires_at = 20;
+    early.continuation_policy = crate::tool_custody::POLICY.into();
+    store.put("a-late", stored("a", 1), 0).await.unwrap();
+    store.put("b", stored("b", 1), 0).await.unwrap();
+    store.put("a-soon", early, 0).await.unwrap();
+    assert!(!store.reserve_new("c", "token", "c", 20, 0).await);
+    assert!(
+        store.get("a-soon", 0).await.is_some(),
+        "a refused reservation evicts nothing"
+    );
+    assert!(store.reserve_new("pending", "token", "a", 20, 0).await);
+    assert!(
+        store.get("a-soon", 0).await.is_none(),
+        "earliest expiry wins, including committed custody"
+    );
+    assert!(store.get("a-late", 0).await.is_some());
+    assert!(store.get("b", 0).await.is_some());
+    assert!(
+        store.put("c", stored("c", 1), 0).await.is_err(),
+        "live reservations count"
+    );
+    store.release("pending", "token").await;
+    store.put("c", stored("c", 1), 0).await.unwrap();
+}
+
+#[tokio::test]
+async fn every_retained_string_counts_toward_the_limits() {
+    let owner = "o".repeat(60);
+    let store = limited(StoreLimits {
+        bytes_per_owner: 2 * stored_bytes("second", &stored(&owner, 1)),
+        ..UNLIMITED
+    });
+    store.put("first", stored(&owner, 1), 0).await.unwrap();
+    store.put("second", stored(&owner, 1), 0).await.unwrap();
+    store.put("third", stored(&owner, 1), 0).await.unwrap();
+    assert!(
+        store.get("first", 0).await.is_none(),
+        "a long owner key is part of what each turn costs"
+    );
+    let mut response = stored("a", 1);
+    response.model = "m".repeat(1_000);
+    assert_eq!(
+        stored_bytes("id", &response),
+        stored_bytes("id", &stored("a", 1)) + 1_000 - "fixture".len()
+    );
+}
+
+#[tokio::test]
+async fn rewriting_expiring_and_evicting_keep_the_totals_exact() {
+    let store = limited(StoreLimits {
+        records_per_owner: 2,
+        ..UNLIMITED
+    });
+    store.put("one", stored("a", 10), 0).await.unwrap();
+    store.put("one", stored("a", 20), 0).await.unwrap();
+    let mut expiring = stored("b", 10);
+    expiring.expires_at = 5;
+    store.put("two", expiring, 0).await.unwrap();
+    store.put("three", stored("a", 10), 0).await.unwrap();
+    store.put("four", stored("a", 10), 0).await.unwrap();
+    assert!(store.get("one", 0).await.is_none());
+    assert!(store.get("two", 5).await.is_none());
+    let held = store.records.lock().unwrap();
+    let expected: usize = held.records.values().map(|turn| turn.bytes).sum();
+    assert_eq!(held.bytes, expected);
+    assert_eq!(held.records.len(), 2);
+    assert_eq!(held.by_expiry.len(), 2);
+    assert_eq!(held.owners.len(), 1);
+    assert_eq!(held.owners["a"].bytes, expected);
+}
+
+#[tokio::test]
+async fn continuation_records_use_an_inclusive_utf8_byte_bound() {
+    let store = InMemoryResponseContinuationStore::default();
+    let mut record = stored("owner", 0);
+    let overhead = serde_json::to_vec(&json!({"responseId":"record", "record":record}))
+        .unwrap()
+        .len();
+    record.response = json!("x".repeat(MAX_RESPONSE_CONTINUATION_RECORD_BYTES - overhead));
+    assert_eq!(
+        serde_json::to_vec(&json!({"responseId":"record", "record":record}))
+            .unwrap()
+            .len(),
+        MAX_RESPONSE_CONTINUATION_RECORD_BYTES
+    );
+    store.put("record", record.clone(), 0).await.unwrap();
+    assert!(store.get("record", 0).await.is_some());
+    record.response = json!(record.response.as_str().unwrap().to_owned() + "é");
+    assert!(matches!(
+        store.put("record", record, 0).await,
+        Err(ContinuationStoreError::TooLarge)
+    ));
+    assert!(
+        store.get("record", 0).await.is_some(),
+        "a refused replacement retains the original"
+    );
+}
+
+#[test]
+fn a_custom_origin_strips_only_a_v1_path() {
+    for (base_url, origin) in [
+        ("http://localhost:9", "http://localhost:9"),
+        ("http://localhost:9/", "http://localhost:9"),
+        ("http://localhost:9/v1", "http://localhost:9"),
+        ("http://localhost:9/v1/", "http://localhost:9"),
+        ("http://localhost:9/api/v1", "http://localhost:9/api"),
+        ("http://localhost:9/v2", "http://localhost:9/v2"),
+        ("http://v1", "http://v1"),
+        ("http://v1/", "http://v1"),
+        ("http://v1/v1", "http://v1"),
+    ] {
+        assert_eq!(custom_origin(base_url), origin, "{base_url}");
+    }
+}
+
+#[test]
+fn a_templated_origin_has_no_credential_even_without_slots() {
+    let engine = CompiledEngine::new(EngineOptions {
+        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        ..Default::default()
+    })
+    .unwrap();
+    let fixed = serde_json::json!({
+        "providerApiOrigin": "https://fixed.example",
+        "credentialResolverRef": {"reference": "FIXTURE_KEY"},
+    });
+    assert_eq!(engine.credential(&fixed).as_deref(), Some("fixture-key"));
+    let mut templated = fixed.clone();
+    templated["providerApiOrigin"] = serde_json::json!("https://{tenant}.templated.example");
+    assert_eq!(engine.credential(&templated), None);
+    templated["slots"] = serde_json::json!({});
+    assert_eq!(engine.credential(&templated), None);
+}

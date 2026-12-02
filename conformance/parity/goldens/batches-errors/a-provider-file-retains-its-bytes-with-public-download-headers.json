@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-errors/a-provider-file-retains-its-bytes-with-public-download-headers",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-0c798b57ba7fac11b6e9c98a5519e543",
+          "operation": "responses",
+          "items": [
+            {
+              "customId": "row",
+              "body": {
+                "input": "Ready?"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "$identity-0",
+          "native": {
+            "id": "fixture-job",
+            "output_file_id": "fixture-output"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/batches/%24identity-0/results",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/x-ndjson"
+        },
+        "text": "{\"custom_id\":\"row\"}\n"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/files",
+      "body": {
+        "$multipart": [
+          {
+            "name": "purpose",
+            "text": "batch"
+          },
+          {
+            "name": "file",
+            "filename": "requests.jsonl",
+            "contentType": "application/jsonl",
+            "text": "{\"custom_id\":\"row\",\"method\":\"POST\",\"url\":\"/v1/responses\",\"body\":{\"input\":\"Ready?\",\"model\":\"gpt-4.1-2025-04-14\"}}\n"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "multipart/form-data; boundary=$boundary"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/batches",
+      "body": {
+        "input_file_id": "fixture-input",
+        "endpoint": "/v1/responses",
+        "completion_window": "24h"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "GET",
+      "url": "https://api.openai.com/v1/batches/fixture-job",
+      "body": null,
+      "headers": {},
+      "headerNames": [
+        "authorization"
+      ]
+    },
+    {
+      "method": "GET",
+      "url": "https://api.openai.com/v1/files/fixture-output/content",
+      "body": null,
+      "headers": {},
+      "headerNames": [
+        "authorization"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "id": "$identity-0",
+        "native": {
+          "id": "fixture-job",
+          "output_file_id": "fixture-output"
+        }
+      },
+      {
+        "body": "{\"custom_id\":\"row\"}\n",
+        "kind": "file"
+      }
+    ]
+  },
+  "caseDigest": "f9c118b27c84493a80a728537d5df961d4858bdd36d0e29515a256c8e5f59433"
+}

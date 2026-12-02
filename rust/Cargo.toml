@@ -1,0 +1,87 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "examples"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.88"
+version = "0.1.0"
+license = "MIT"
+repository = "https://github.com/ArtificialAnalysis/Tokedex"
+
+[workspace.dependencies]
+# internal crates
+tokedex-core = { path = "crates/tokedex-core", version = "0.1.0", default-features = false }
+tokedex-catalogue = { path = "crates/tokedex-catalogue", version = "0.1.0" }
+tokedex-engine = { path = "crates/tokedex-engine", version = "0.1.0" }
+tokedex-codecs = { path = "crates/tokedex-codecs", version = "0.1.0" }
+tokedex-openai = { path = "crates/tokedex-openai", version = "0.1.0" }
+tokedex-openai-compatible = { path = "crates/tokedex-openai-compatible", version = "0.1.0" }
+tokedex-anthropic = { path = "crates/tokedex-anthropic", version = "0.1.0" }
+tokedex-google = { path = "crates/tokedex-google", version = "0.1.0" }
+tokedex-cohere = { path = "crates/tokedex-cohere", version = "0.1.0" }
+tokedex-local-llm = { path = "crates/tokedex-local-llm", version = "0.1.0" }
+tokedex-stream-utils = { path = "crates/tokedex-stream-utils", version = "0.1.0" }
+tokedex-telemetry = { path = "crates/tokedex-telemetry", version = "0.1.0" }
+tokedex = { path = "crates/tokedex", version = "0.1.0" }
+tokedex-test-suite = { path = "crates/tokedex-test-suite", version = "0.1.0" }
+tokedex-credential-envelope = { path = "crates/tokedex-credential-envelope", version = "0.1.0" }
+
+# external runtime / data
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tokio-util = { version = "0.7" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "gzip"] }
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+# Request headers keep the order they were set in, as repeated HTTP lines do.
+indexmap = "2"
+futures = "0.3"
+futures-util = "0.3"
+async-stream = "0.3"
+# 0.1.92 stops its generated methods tripping `clippy::double_must_use`.
+async-trait = "0.1.92"
+thiserror = "2"
+bytes = "1"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
+schemars = "0.8"
+bon = "3"
+sha2 = "0.10"
+
+# BYOK credential envelopes. AES-256-GCM + HKDF-SHA256, the same
+# primitives WebCrypto gives the TypeScript canon — the wire bytes an envelope
+# and a wrapped DEK are made of must be identical across the two, so the
+# algorithms are pinned here rather than chosen per call site.
+aes-gcm = "0.10"
+hkdf = "0.12"
+zeroize = "1"
+
+tracing = "0.1"
+rand = "0.8"
+rand_chacha = "0.3"
+# Unix file ownership and open flags for the batch receipt key.
+libc = "0.2"
+
+# dev / test
+regex = "1"
+wiremock = "0.6"
+pretty_assertions = "1"
+insta = "1"
+# One test per shared conformance vector in `harness = false` test targets.
+libtest-mimic = "0.8"
+# The parity driver validates results against conformance/native-wire.v1.json.
+jsonschema = { version = "0.33", default-features = false }
+
+[profile.release]
+lto = "thin"
+
+# Tests inherit the dev profile, and nextest runs every test in its own
+# process, so each one parses and seals the bundled catalogue and compiles the
+# canonical JSON schemas afresh. Optimizing the registry dependencies and the
+# catalogue crate keeps that setup off the test budget without changing any
+# debug assertion in the SDK crates themselves.
+[profile.dev.package."*"]
+opt-level = 2
+[profile.dev.package.tokedex-catalogue]
+opt-level = 2

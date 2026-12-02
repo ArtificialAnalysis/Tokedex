@@ -1,0 +1,204 @@
+{{- if eq .Values.postgresql.mode "bundled" }}
+{{- $config := .Values.postgresql.bundled }}
+{{- $name := printf "%s-postgresql" (include "tokedex.fullname" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  clusterIP: None
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: postgresql
+  selector:
+    {{- include "tokedex.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-bootstrap
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+data:
+  01-create-gateway-database.sql: |
+    \getenv app_password POSTGRES_APP_PASSWORD
+    CREATE ROLE tokedex LOGIN PASSWORD :'app_password';
+    CREATE DATABASE tokedex OWNER tokedex;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "tokedex.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: postgresql
+  template:
+    metadata:
+      labels:
+        {{- include "tokedex.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: postgresql
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgresql
+          image: {{ include "tokedex.image" $config.image | quote }}
+          imagePullPolicy: {{ $config.image.pullPolicy }}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              case "$POSTGRES_APP_PASSWORD" in
+                ''|*[!A-Za-z0-9._~-]*)
+                  echo 'The bundled PostgreSQL app password must contain only URI-unreserved characters.' >&2
+                  exit 1
+                  ;;
+              esac
+              if [ -z "$POSTGRES_PASSWORD" ] || [ "$POSTGRES_PASSWORD" = "$POSTGRES_APP_PASSWORD" ]; then
+                echo 'The bundled PostgreSQL admin password must be nonempty and distinct from the app password.' >&2
+                exit 1
+              fi
+              exec docker-entrypoint.sh postgres
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_INITDB_ARGS
+              value: --auth-local=peer --auth-host=scram-sha-256
+            - name: POSTGRES_HOST_AUTH_METHOD
+              value: scram-sha-256
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "postgresql.bundled.secretName is required in bundled mode" $config.secretName | quote }}
+                  key: admin-password
+            - name: POSTGRES_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $config.secretName | quote }}
+                  key: password
+          ports:
+            - name: postgresql
+              containerPort: 5432
+          startupProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, tokedex, -d, tokedex]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - PGPASSWORD="$POSTGRES_APP_PASSWORD" psql -h 127.0.0.1 -U tokedex -d tokedex -w -qAt -c 'SELECT 1' >/dev/null
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, tokedex, -d, tokedex]
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml $config.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: bootstrap
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: sockets
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: {{ $name }}-bootstrap
+        - name: sockets
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+      {{- with $config.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $config.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $config.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- if ne $config.persistence.storageClass nil }}
+        storageClassName: {{ $config.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $config.persistence.size | quote }}
+{{- if .Values.networkPolicy.bundledBackends }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tokedex.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: postgresql
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tokedex.selectorLabels" . | nindent 14 }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [gateway, migration]
+      ports:
+        - port: 5432
+          protocol: TCP
+{{- end }}
+{{- end }}

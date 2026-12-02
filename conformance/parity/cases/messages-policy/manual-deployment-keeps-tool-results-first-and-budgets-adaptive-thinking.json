@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "messages-policy/manual-deployment-keeps-tool-results-first-and-budgets-adaptive-thinking",
+  "source": "Messages deployments preserve native policy and keep translated instructions in history order > manual deployment keeps tool results first and budgets adaptive thinking",
+  "authority": "differential-messages-policy",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "anthropic/claude-haiku-4.5",
+        "max_tokens": 8192,
+        "messages": [
+          {
+            "role": "user",
+            "content": "First"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "lookup-1",
+                "name": "lookup",
+                "input": {}
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": "Keep it brief."
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "lookup-1",
+                "content": "ok"
+              },
+              {
+                "type": "text",
+                "text": "Continue"
+              }
+            ]
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-4-5-20251001",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups/fixture-pinnable-pinned-to-a-provider-that-does-not-serve-the-model-names-those-that-do-messages-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "anthropic"
+        },
+        "body": {
+          "model": "fixture/pinnable",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "anthropic does not serve this model on this API. Providers that can serve it here: baseten, coreweave, deepinfra, novita.",
+            "providers": [
+              "baseten",
+              "coreweave",
+              "deepinfra",
+              "novita"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "anthropic does not serve this model on this API. Providers that can serve it here: baseten, coreweave, deepinfra, novita.",
+      "providers": [
+        "baseten",
+        "coreweave",
+        "deepinfra",
+        "novita"
+      ]
+    }
+  },
+  "caseDigest": "f4ac691b6428eb5a51b4e6baa33296a17a482f2e6464393d45a4cf22c15efe89"
+}

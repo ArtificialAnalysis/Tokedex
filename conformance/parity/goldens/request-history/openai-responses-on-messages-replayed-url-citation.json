@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/openai-responses-on-messages-replayed-url-citation",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "yes",
+                  "annotations": [
+                    {
+                      "type": "url_citation",
+                      "start_index": 0,
+                      "end_index": 3,
+                      "url": "https://example.test",
+                      "title": "Example"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Again"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0].annotations",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[1].content[0].annotations",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "718127729a80c3079ea7efa32504fb00c3af51ff1230472c244821d56a18f53d"
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/modelgroup-defaults-to-strict-summary-admission",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/strict",
+          "input": "Hello",
+          "store": false,
+          "reasoning": {
+            "summary": "auto"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = \"none\"",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = \"none\"",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "964a0460b800b60de7f9929f71c234cf81c550cbd8dc69f31416321a71afe861"
+}

@@ -1,0 +1,76 @@
+{
+  "name": "@tokedex/core",
+  "version": "0.0.1",
+  "description": "Core types, router, hooks, sinks, and pipeline runner for Tokedex.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./provider-utils": {
+      "types": "./dist/provider-utils/index.d.ts",
+      "import": "./dist/provider-utils/index.js"
+    },
+    "./ir": {
+      "types": "./dist/ir/index.d.ts",
+      "import": "./dist/ir/index.js"
+    },
+    "./internal/structured-output": {
+      "types": "./dist/internal/structured-output.d.ts",
+      "import": "./dist/internal/structured-output.js"
+    },
+    "./internal/native-request-preservation": {
+      "types": "./dist/ir/native-request-preservation.d.ts",
+      "import": "./dist/ir/native-request-preservation.js"
+    },
+    "./internal/cancellation": {
+      "types": "./dist/internal/cancellation.d.ts",
+      "import": "./dist/internal/cancellation.js"
+    },
+    "./internal/guarded-lookup": {
+      "types": "./dist/internal/guarded-lookup.d.ts",
+      "import": "./dist/internal/guarded-lookup.js"
+    },
+    "./internal/provider-error-owner": {
+      "types": "./dist/internal/provider-error-owner.d.ts",
+      "import": "./dist/internal/provider-error-owner.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/core"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "llm",
+    "ai",
+    "llm-gateway",
+    "tokedex",
+    "artificial-analysis",
+    "router",
+    "failover",
+    "streaming",
+    "tool-calling"
+  ]
+}

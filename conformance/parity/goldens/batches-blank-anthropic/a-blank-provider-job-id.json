@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-blank-anthropic/a-blank-provider-job-id",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
+          "operation": "messages",
+          "items": [
+            {
+              "customId": "row",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Ready?"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_provider_error",
+            "message": "The Batch request could not be completed."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages/batches",
+      "body": {
+        "requests": [
+          {
+            "custom_id": "row",
+            "params": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Ready?"
+                }
+              ],
+              "model": "claude-fable-5"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "batch_provider_error",
+      "message": "The Batch request could not be completed."
+    }
+  },
+  "caseDigest": "d70e63a6f442d1736e762ecd06eef17ec734e5517800a42d2d39c7a4812183bf"
+}

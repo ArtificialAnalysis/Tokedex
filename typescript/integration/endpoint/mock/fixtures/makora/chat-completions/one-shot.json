@@ -1,0 +1,47 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "makora",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning": "The user is asking me to identify an identifier in a message: \"AA_MATRIX_ONE_SHOT_419\". They want a short one-sentence answer and no tool calls.\n\nThe identifier itself is \"AA_MATRIX_ONE_SHOT_419\". This appears to be a simple extraction/identification task. The user is just asking me to confirm or state which identifier appears in their message.\n\nThis seems like a benign task - possibly testing my ability to follow simple instructions, or it could be part of some automated system prompt testing. Either way, the answer is straightforward: the identifier is AA_MATRIX_ONE_SHOT_419.\n\nI should just answer directly and concisely: \"The identifier is AA_MATRIX_ONE_SHOT_419.\"",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c3a5aa9ad689c979",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,24 @@
+{
+  "provider": "google",
+  "suite": "tool-streaming",
+  "request": {
+    "model": "gemini-2.0-flash",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "toolCallStreamingSseBody": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"id\":\"call_0\",\"name\":\"get_weather\",\"args\":{\"city\":\"Tokyo\"}},\"thoughtSignature\":\"c2lnLTEyMw==\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":8,\"totalTokenCount\":20},\"modelVersion\":\"gemini-2.0-flash\"}\n\n",
+  "expectedToolCalls": [
+    {
+      "id": "call_0",
+      "name": "get_weather",
+      "arguments": {
+        "city": "Tokyo"
+      },
+      "signature": "c2lnLTEyMw=="
+    }
+  ]
+}

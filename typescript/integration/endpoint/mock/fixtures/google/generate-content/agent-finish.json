@@ -1,0 +1,316 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "google",
+  "responses": {
+    "gemini-3.5-flash-lite": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "Successfully executed printf AA_MATRIX_TOOL_731 and received the expected output AA_MATRIX_TOOL_731."
+                    },
+                    "id": "call_340286",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:f4178dfeb9af78490"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.5-flash-lite",
+        "responseId": "resp_mock_f4178dfeb9af7849",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 12259
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "totalTokenCount": 0
+        }
+      },
+      "status": 200
+    },
+    "gemini-3.8-flash": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "Successfully executed command and observed output AA_MATRIX_TOOL_731"
+                    },
+                    "id": "call_95787",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:0ab70124276d15df0"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.8-flash",
+        "responseId": "resp_mock_0ab70124276d15df",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-argon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "AA_MATRIX_TOOL_731"
+                    },
+                    "id": "call_10911095919713661432",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:9cc77884074fe2fb0"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-4-argon",
+        "responseId": "resp_mock_9cc77884074fe2fb",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-carbon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "Output received: AA_MATRIX_TOOL_731"
+                    },
+                    "id": "call_9488949173725315241",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:ef95d4e01ed163130"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-4-carbon",
+        "responseId": "resp_mock_ef95d4e01ed16313",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-hydrogen": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "Executed printf AA_MATRIX_TOOL_731 and observed output AA_MATRIX_TOOL_731."
+                    },
+                    "id": "call_13025726870370942431",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:325c6b328853c26d0"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-4-hydrogen",
+        "responseId": "resp_mock_325c6b328853c26d",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
+    },
+    "gemini-4-neon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "Executed printf AA_MATRIX_TOOL_731 and received output AA_MATRIX_TOOL_731."
+                    },
+                    "id": "call_1668892951775252709",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:6245203213638bb70"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-4-neon",
+        "responseId": "resp_mock_6245203213638bb7",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "generate-content"
+}

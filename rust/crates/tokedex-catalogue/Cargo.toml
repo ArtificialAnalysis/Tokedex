@@ -1,0 +1,23 @@
+[package]
+name = "tokedex-catalogue"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Sealed provider and model assets, and canonical schemas, for Tokedex."
+include = ["src/**", "packaged/*.v1.json", "build.rs", "Cargo.toml"]
+
+[dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+url = "2"
+
+[dev-dependencies]
+libtest-mimic = { workspace = true }
+
+# One test per shared dated-price validation case, named after the case id.
+[[test]]
+name = "model_metadata"
+harness = false

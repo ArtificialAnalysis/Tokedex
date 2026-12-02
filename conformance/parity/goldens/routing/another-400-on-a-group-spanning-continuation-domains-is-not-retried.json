@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/another-400-on-a-group-spanning-continuation-domains-is-not-retried",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "openai/gpt-6-luna",
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_fixture",
+              "summary": [],
+              "encrypted_content": "Zml4dHVyZS1lbmNyeXB0ZWQtcmVhc29uaW5n"
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Hi."
+                }
+              ]
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Again."
+            }
+          ],
+          "store": false,
+          "prompt_cache_key": "fixture-client-key",
+          "include": [
+            "reasoning.encrypted_content"
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_request",
+            "message": "the provider rejected the request: The encrypted content for item rs_fixture could not be verified. (code: invalid_value)",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-6-luna",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "summary": [],
+            "encrypted_content": "Zml4dHVyZS1lbmNyeXB0ZWQtcmVhc29uaW5n"
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Hi.",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Again."
+          }
+        ],
+        "store": false,
+        "prompt_cache_key": "b01b87720b1743f1887f1039774aeecb15e3ced465510204b06e9ee1eb50b3a6",
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "message": "the provider rejected the request: The encrypted content for item rs_fixture could not be verified. (code: invalid_value)",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "284389fc5c578cebd578aa0e7ea41bb1ba11985e151199270683e92cf0e62269"
+}

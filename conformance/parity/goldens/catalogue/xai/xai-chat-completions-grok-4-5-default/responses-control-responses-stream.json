@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/xai/xai-chat-completions-grok-4-5-default/responses-control-responses-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-ac01ca5e99074a3ca897f747cc3b82df-responses-control",
+          "input": "Reply ready.",
+          "store": false,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request is not supported",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request is not supported",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "2b9e810172024f410b7d2bda5029bc3d4631732494baba0221a06e12940b9d15"
+}

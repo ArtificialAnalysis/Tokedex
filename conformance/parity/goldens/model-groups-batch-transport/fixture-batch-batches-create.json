@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "model-groups-batch-transport/fixture-batch-batches-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/batch",
+          "clientDialectId": "anthropic.messages",
+          "operation": "messages",
+          "items": [
+            {
+              "customId": "item",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Ready?"
+                  }
+                ],
+                "max_tokens": 64
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_unsupported",
+            "message": "No available deployment supports Batch for this request."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "batch_unsupported",
+      "message": "No available deployment supports Batch for this request."
+    }
+  },
+  "caseDigest": "7780183d1b095371d8c4b46c949edbb83d9fe4b5e3345edafb333d84fec2eb8c"
+}

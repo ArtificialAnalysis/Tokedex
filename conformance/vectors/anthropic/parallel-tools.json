@@ -1,0 +1,60 @@
+{
+  "provider": "anthropic",
+  "suite": "parallel-tools",
+  "request": {
+    "model": "claude-3-5-haiku-latest",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ],
+    "maxOutputTokens": 4096
+  },
+  "nativeResponse": {
+    "id": "msg_parallel_1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-3-5-haiku-20241022",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_a",
+        "name": "get_weather",
+        "input": {
+          "city": "Tokyo"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_b",
+        "name": "get_time",
+        "input": {
+          "tz": "JST"
+        }
+      }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 20,
+      "output_tokens": 18
+    }
+  },
+  "expectedToolCalls": [
+    {
+      "id": "toolu_a",
+      "name": "get_weather",
+      "arguments": {
+        "city": "Tokyo"
+      }
+    },
+    {
+      "id": "toolu_b",
+      "name": "get_time",
+      "arguments": {
+        "tz": "JST"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1735 @@
+@import "tailwindcss";
+
+/* Dark mode = .dark class on <html> (Tokedex extension; AA docs are light-only) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ----------------------------------------------------------------------------
+   1. Raw semantic tokens — LIGHT (default). Exact AA values (reconciled).
+---------------------------------------------------------------------------- */
+:root {
+  /* surfaces & neutrals (AA neutral ramp) */
+  --bg:            #FFFFFF;
+  --foreground:    #000000;  /* raw ink token, pure black */
+  --surface:       #FAFAFA;  /* neutral-50 */
+  --surface-2:     #E7E7E7;  /* neutral-100 */
+  --border:        #D9D9D9;  /* neutral-200 */
+  --border-strong: #D4D4D4;  /* neutral-300 */
+  --text:          #1F1F1F;  /* neutral-900 — body/heading ink */
+  --muted:         #4E4E4E;  /* neutral-700 — secondary text/lede */
+  --subtle:        #777777;  /* neutral-600 — inactive nav/meta */
+  --eyebrow:       #959595;  /* neutral-500 — uppercase labels */
+
+  /* neutral ramp (direct) */
+  --neutral-50:  #FAFAFA;
+  --neutral-100: #E7E7E7;
+  --neutral-200: #D9D9D9;
+  --neutral-300: #D4D4D4;
+  --neutral-500: #959595;
+  --neutral-600: #777777;
+  --neutral-700: #4E4E4E;
+  --neutral-800: #262626;
+  --neutral-900: #1F1F1F;
+
+  /* AA brand palette (purple leads; there is no blue) */
+  --brand-purple:       #8842FD;
+  --brand-purple-light: #C394FF;
+  --brand-purple-dark:  #741A66;
+  --brand-lime:         #CEFF73;
+  --brand-magenta:      #E676FD;
+  --brand-mint:         #B1FDEB;
+  --brand-yellow:       #FDE002;
+  --brand-orange:       #FF7734;
+  --brand-green-dark:   #004C43;
+
+  /* functional */
+  --primary:       #1F1F1F;  /* ink CTA/active (neutral-900) */
+  --primary-fg:    #FFFFFF;
+  --primary-hover: #8842FD;  /* CTA hover = brand-purple (signature) */
+  --accent:        #8842FD;  /* focus ring, active-nav border, ornaments */
+  --accent-hover:  #741A66;
+  --accent-soft:   #F3EDFF;  /* info-callout tint (extension) */
+  --accent-code:   #CEFF73;  /* active accent on DARK code surfaces (lime) */
+  --success:       #15803D;
+  --success-soft:  #ECFDF3;
+  --warning:       #B45309;
+  --warning-soft:  #FFF7ED;
+  --danger:        #F04438;
+  --danger-soft:   #FEF2F2;
+  --focus:         #8842FD;  /* brand-purple ring */
+
+  /* code block (dark in BOTH modes) */
+  --code-bg:   #1F1F1F;  /* neutral-900 */
+  --code-bg-2: #262626;  /* neutral-800 — copy/filename bar, line-highlight, border */
+  --code-fg:   #E7E7E7;  /* neutral-100 base text */
+  --code-dim:  #959595;  /* line numbers / comments */
+
+  /* shadows (flat — overlays only) */
+  --shadow-1: 0 1px 2px rgba(16,16,20,.06);
+  --shadow-2: 0 4px 12px rgba(16,16,20,.08);
+  --shadow-3: 0 12px 32px rgba(16,16,20,.14);
+}
+
+/* ----------------------------------------------------------------------------
+   2. Raw semantic tokens — DARK  (Tokedex extension; harmonized)
+---------------------------------------------------------------------------- */
+.dark {
+  --bg:            #0D0D0F;
+  --foreground:    #FFFFFF;
+  --surface:       #161618;
+  --surface-2:     #1F1F23;
+  --border:        #262629;
+  --border-strong: #34343A;
+  --text:          #ECECEE;
+  --muted:         #A1A1A6;
+  --subtle:        #8A8A93;
+  --eyebrow:       #8A8A93;
+
+  --primary:       #ECECEE;
+  --primary-fg:    #0D0D0F;
+  --primary-hover: #C394FF;  /* purple-light on dark */
+  --accent:        #C394FF;  /* brand-purple-light reads better on dark */
+  --accent-hover:  #E676FD;
+  --accent-soft:   #241733;
+  --accent-code:   #CEFF73;
+  --success:       #4ADE80;
+  --success-soft:  #10241A;
+  --warning:       #FBBF24;
+  --warning-soft:  #2A1E0A;
+  --danger:        #F87171;
+  --danger-soft:   #2A1414;
+  --focus:         #C394FF;
+
+  /* code block unchanged (stays dark) */
+
+  --shadow-1: 0 1px 2px rgba(0,0,0,.5);
+  --shadow-2: 0 4px 12px rgba(0,0,0,.5);
+  --shadow-3: 0 12px 32px rgba(0,0,0,.6);
+}
+
+/* ----------------------------------------------------------------------------
+   3. Map raw tokens -> Tailwind theme (utilities: bg-bg, text-muted, …)
+---------------------------------------------------------------------------- */
+@theme inline {
+  --color-bg:            var(--bg);
+  --color-foreground:    var(--foreground);
+  --color-surface:       var(--surface);
+  --color-surface-2:     var(--surface-2);
+  --color-border:        var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text:          var(--text);
+  --color-muted:         var(--muted);
+  --color-subtle:        var(--subtle);
+  --color-eyebrow:       var(--eyebrow);
+  --color-primary:       var(--primary);
+  --color-primary-fg:    var(--primary-fg);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent:        var(--accent);
+  --color-accent-hover:  var(--accent-hover);
+  --color-accent-soft:   var(--accent-soft);
+  --color-accent-code:   var(--accent-code);
+  --color-success:       var(--success);
+  --color-success-soft:  var(--success-soft);
+  --color-warning:       var(--warning);
+  --color-warning-soft:  var(--warning-soft);
+  --color-danger:        var(--danger);
+  --color-danger-soft:   var(--danger-soft);
+  --color-focus:         var(--focus);
+  --color-code-bg:       var(--code-bg);
+  --color-code-bg-2:     var(--code-bg-2);
+  --color-code-fg:       var(--code-fg);
+  --color-code-dim:      var(--code-dim);
+
+  /* brand palette (static) */
+  --color-brand-purple:       var(--brand-purple);
+  --color-brand-purple-light: var(--brand-purple-light);
+  --color-brand-purple-dark:  var(--brand-purple-dark);
+  --color-brand-lime:         var(--brand-lime);
+  --color-brand-magenta:      var(--brand-magenta);
+  --color-brand-mint:         var(--brand-mint);
+  --color-brand-yellow:       var(--brand-yellow);
+  --color-brand-orange:       var(--brand-orange);
+
+  /* fonts — *-loaded vars come from next/font (layout.tsx).
+     Mono: we ship JetBrains Mono (OSS branded upgrade over AA's system mono). */
+  --font-sans:  var(--font-sans-loaded, "Inter"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-serif-loaded, "Newsreader"), Georgia, Cambria, "Times New Roman", serif;
+  --font-mono:  var(--font-mono-loaded), ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* type scale — serif headings render 500–600, tight tracking */
+  --text-eyebrow:   11px;   --text-eyebrow--line-height: 1.4;   --text-eyebrow--letter-spacing: 0.18em; --text-eyebrow--font-weight: 600;
+  --text-body-sm:   13px;   --text-body-sm--line-height: 1.6;
+  --text-body:      16px;   --text-body--line-height: 1.7;
+  --text-body-lg:   18px;   --text-body-lg--line-height: 1.7;
+  --text-h4:        18px;   --text-h4--line-height: 1.4;        --text-h4--font-weight: 600;
+  --text-h3:        22px;   --text-h3--line-height: 1.3;        --text-h3--font-weight: 600;   --text-h3--letter-spacing: -0.01em;
+  --text-h2:        30px;   --text-h2--line-height: 1.2;        --text-h2--font-weight: 500;   --text-h2--letter-spacing: -0.01em;
+  --text-h2-major:  48px;   --text-h2-major--line-height: 1.05; --text-h2-major--font-weight: 500; --text-h2-major--letter-spacing: -0.01em;
+  --text-h1:        40px;   --text-h1--line-height: 1.05;       --text-h1--font-weight: 500;   --text-h1--letter-spacing: -0.015em;
+  --text-display:   72px;   --text-display--line-height: 1.02;  --text-display--font-weight: 500; --text-display--letter-spacing: -0.015em;
+  --text-code:      13px;   --text-code--line-height: 1.65;
+
+  /* radius — SHARP by default (editorial) */
+  --radius-none: 0px;
+  --radius-sm: 2px;   /* inline code, chips, badges */
+  --radius-md: 4px;   /* inputs only */
+  --radius-lg: 8px;   /* overlays/modals only */
+
+  --shadow-sm: var(--shadow-1);
+  --shadow-md: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
+
+  --container-prose: 70ch;
+  --container-shell: 1640px;
+}
+
+/* ----------------------------------------------------------------------------
+   4. Base + accessibility
+---------------------------------------------------------------------------- */
+@layer base {
+  html { color-scheme: light; scroll-behavior: smooth; }
+  .dark { color-scheme: dark; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* serif = display only, weight 500, tight tracking */
+  h1, h2, h3, .font-display { font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.012em; }
+  h4, h5, h6 { font-family: var(--font-sans); font-weight: 600; }
+  code, kbd, pre, samp { font-family: var(--font-mono); }
+
+  /* flat hairline border default (AA `* { @apply border-border }`) */
+  * { border-color: var(--border); }
+
+  /* anchored headings clear the sticky 56px header */
+  [id] { scroll-margin-top: 96px; }
+
+  /* visible focus everywhere — brand-purple, sharp */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 0;
+  }
+
+  /* fluid hero headline 40 -> 72 */
+  .text-hero { font-size: clamp(40px, 6vw, 72px); line-height: 1.02; letter-spacing: -0.015em; font-family: var(--font-serif); font-weight: 500; }
+
+  ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   5. Prose — long-form MDX content. Serif display headings, sans body.
+---------------------------------------------------------------------------- */
+@layer components {
+  .prose {
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.7;
+    max-width: 70ch;
+  }
+  .prose > :first-child { margin-top: 0; }
+
+  .prose h1 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: 40px;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    margin: 0 0 20px;
+  }
+  .prose h2 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: 30px;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin: 48px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .prose h3 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-size: 22px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    margin: 32px 0 12px;
+  }
+  .prose h4 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 24px 0 8px;
+  }
+  .prose p { margin: 0 0 16px; }
+  .prose a {
+    color: var(--accent);
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+  .prose a:hover { color: var(--accent-hover); text-decoration: underline; }
+
+  .prose strong { font-weight: 600; color: var(--text); }
+  .prose em { font-style: italic; }
+
+  .prose ul, .prose ol { margin: 0 0 16px; padding-left: 24px; }
+  .prose ul { list-style: disc; }
+  .prose ol { list-style: decimal; }
+  .prose li { margin: 0 0 8px; padding-left: 4px; }
+  .prose li::marker { color: var(--subtle); }
+  .prose ul ul, .prose ol ol, .prose ul ol, .prose ol ul { margin: 8px 0 0; }
+
+  .prose hr { border: 0; border-top: 1px solid var(--border); margin: 40px 0; }
+
+  /* Inline code — light tinted treatment, 2px radius, no border */
+  .prose :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    font-weight: 500;
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+    color: var(--text);
+    border-radius: 2px;
+    padding: 1px 5px;
+  }
+  .dark .prose :not(pre) > code { background: color-mix(in srgb, #ffffff 9%, transparent); }
+  .prose a code { color: inherit; }
+
+  /* Anchored headings — reveal # on hover */
+  .prose .heading-anchor {
+    opacity: 0;
+    margin-left: 0.4em;
+    color: var(--subtle);
+    font-family: var(--font-sans);
+    text-decoration: none;
+    transition: opacity 120ms ease, color 120ms ease;
+  }
+  .prose h1:hover .heading-anchor,
+  .prose h2:hover .heading-anchor,
+  .prose h3:hover .heading-anchor,
+  .prose h4:hover .heading-anchor,
+  .heading-anchor:focus-visible { opacity: 1; }
+  .prose .heading-anchor:hover { color: var(--accent); }
+
+  /* ---- Screenshots (hairline frame, never wider than the column) ---- */
+  .prose .doc-screenshot {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 0 20px;
+    border: 1px solid var(--border);
+  }
+
+  /* ---- Tables (sharp, hairline-driven) ---- */
+  .prose .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin: 0 0 20px;
+    border: 1px solid var(--border);
+  }
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .prose thead th {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+  .prose tbody td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .prose tbody tr:last-child td { border-bottom: 0; }
+  .prose tbody tr:hover { background: var(--surface); }
+  .prose td code, .prose th code { white-space: nowrap; }
+
+  /* ---- Code blocks (rehype-pretty-code output) ---- */
+  .prose figure[data-rehype-pretty-code-figure] { margin: 0 0 20px; }
+  .prose pre {
+    overflow-x: auto;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    font-size: 13px;
+    line-height: 1.65;
+    padding: 16px 0;
+    margin: 0;
+  }
+  .prose pre code {
+    display: grid;
+    font-family: var(--font-mono);
+    background: transparent;
+    border: 0;
+    counter-reset: line;
+  }
+  .prose pre code [data-line] {
+    padding: 0 18px;
+    border-left: 2px solid transparent;
+  }
+  .prose pre code [data-highlighted-line] {
+    background: var(--code-bg-2);
+    border-left-color: var(--accent-code);
+  }
+  .prose pre code[data-line-numbers] { counter-reset: line; }
+  .prose pre code[data-line-numbers] > [data-line]::before {
+    counter-increment: line;
+    content: counter(line);
+    display: inline-block;
+    width: 1.6rem;
+    margin-right: 1.2rem;
+    text-align: right;
+    color: var(--code-dim);
+  }
+  .prose [data-highlighted-chars] {
+    background: var(--code-bg-2);
+    border-radius: 2px;
+    padding: 0.1em 0.2em;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   6. Component chrome — code blocks, callouts, diagrams, a11y helpers.
+---------------------------------------------------------------------------- */
+@layer components {
+  /* ---- Code block chrome (wraps rehype-pretty-code <pre>) — SHARP ---- */
+  .code-block {
+    margin: 0 0 20px;
+    border: 1px solid var(--code-bg-2);
+    overflow: hidden;
+    background: var(--code-bg);
+  }
+  .prose .code-block { margin: 0 0 20px; }
+  .code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 8px 6px 16px;
+    background: var(--code-bg-2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .code-filename {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--code-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .code-bar-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .code-lang {
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--code-dim);
+  }
+  .code-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #959595;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    padding: 4px 6px;
+    transition: color 120ms ease;
+  }
+  .code-copy:hover { color: #fff; }
+  .code-block pre { margin: 0; }
+
+  /* ---- Callouts / admonitions — SHARP, left-accent ---- */
+  .callout {
+    display: flex;
+    gap: 12px;
+    margin: 0 0 20px;
+    padding: 14px 16px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .callout-note { border-left-color: var(--accent); background: var(--accent-soft); }
+  .callout-tip { border-left-color: var(--success); background: var(--success-soft); }
+  .callout-warning { border-left-color: var(--warning); background: var(--warning-soft); }
+  .callout-danger { border-left-color: var(--danger); background: var(--danger-soft); }
+  .callout-icon { flex-shrink: 0; margin-top: 1px; }
+  .callout-note .callout-icon { color: var(--accent); }
+  .callout-tip .callout-icon { color: var(--success); }
+  .callout-warning .callout-icon { color: var(--warning); }
+  .callout-danger .callout-icon { color: var(--danger); }
+  .callout-body { min-width: 0; }
+  .callout-body > :last-child { margin-bottom: 0 !important; }
+  .callout-title { font-weight: 600; margin: 0 0 4px !important; }
+
+  /* ---- Mermaid diagrams — SHARP ---- */
+  .mermaid-diagram {
+    margin: 0 0 24px;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .mermaid-diagram svg { max-width: 100%; height: auto; }
+  .mermaid-error {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    margin: 0 0 20px;
+  }
+
+  /* ---- a11y helpers ---- */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 100;
+    transform: translateY(-150%);
+    background: var(--primary);
+    color: var(--primary-fg);
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: transform 150ms ease;
+  }
+  .skip-link:focus { transform: translateY(0); }
+}
+
+/* ----------------------------------------------------------------------------
+   7. App shell — header, sidebar, TOC, footer, hero, cards, palette.
+---------------------------------------------------------------------------- */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+}
+.eyebrow::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* ---- Icon button (shared) — sharp ---- */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 3px 5px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 12px 18px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  text-decoration: none;
+}
+.btn-primary { background: var(--primary); color: var(--primary-fg); border: 1px solid var(--primary); }
+/* On hover the fill becomes purple (light) / purple-light (dark); keep the
+   token text color so contrast holds in both themes (white on #8842FD,
+   ink on #C394FF) rather than hardcoding white. */
+.btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); }
+.btn-secondary:hover { border-color: var(--text); }
+
+/* ---- Header ---- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-strong);
+}
+.header-inner {
+  max-width: var(--container-shell);
+  margin: 0 auto;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+}
+.header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.header-menu { display: inline-flex; }
+
+.logo { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; }
+.logo-mark { display: block; width: 18px; height: 18px; color: var(--accent); }
+.logo-word { font-family: var(--font-serif); font-size: 17px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+
+.version-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.primary-nav { display: flex; align-items: center; gap: 2px; margin-left: 8px; }
+.primary-link {
+  position: relative;
+  font-size: 14px;
+  color: var(--subtle);
+  text-decoration: none;
+  padding: 8px 10px;
+  transition: color 120ms ease;
+}
+.primary-link:hover { color: var(--text); }
+.primary-link.is-active,
+:root:not([data-doc-section="sdk"], [data-doc-section="cli"]) .primary-link.is-shared[data-section="gateway"],
+:root[data-doc-section="sdk"] .primary-link.is-shared[data-section="sdk"],
+:root[data-doc-section="cli"] .primary-link.is-shared[data-section="cli"] { color: var(--text); }
+.primary-link.is-active::after,
+:root:not([data-doc-section="sdk"], [data-doc-section="cli"]) .primary-link.is-shared[data-section="gateway"]::after,
+:root[data-doc-section="sdk"] .primary-link.is-shared[data-section="sdk"]::after,
+:root[data-doc-section="cli"] .primary-link.is-shared[data-section="cli"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.header-right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.search-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--subtle);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+.search-entry:hover { border-color: var(--text); }
+.search-entry-label { flex: 1; text-align: left; }
+.search-entry .kbd { margin-left: auto; }
+.search-icon-btn { display: none; }
+
+/* ---- Mobile nav drawer — full-height sheet (portaled to <body>) ---- */
+.drawer-root { position: fixed; inset: 0; z-index: 60; }
+.drawer-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.4); }
+.drawer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100dvh; /* full viewport sheet; header-in-flow no longer clips it */
+  width: min(320px, 86vw);
+  background: var(--bg);
+  border-right: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  animation: drawer-in 180ms cubic-bezier(0.3, 0, 0, 1);
+}
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: 56px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+/* Search + Theme pinned above the scrolling nav */
+.drawer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.drawer-search {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--subtle);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+.drawer-search:hover { border-color: var(--text); }
+.drawer-search span { flex: 1; text-align: left; }
+.drawer-search .kbd { margin-left: auto; }
+.drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+.drawer-primary { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.drawer-primary-link { font-size: 15px; color: var(--text); text-decoration: none; padding: 8px 8px; }
+.drawer-primary-link:hover { background: var(--surface-2); }
+.drawer-primary-link.is-active,
+:root:not([data-doc-section="sdk"], [data-doc-section="cli"]) .drawer-primary-link.is-shared[data-section="gateway"],
+:root[data-doc-section="sdk"] .drawer-primary-link.is-shared[data-section="sdk"],
+:root[data-doc-section="cli"] .drawer-primary-link.is-shared[data-section="cli"] { font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+
+/* ---- Section variants ----
+   A page listed in several sections (a shared page) renders its sidebar,
+   breadcrumb and pager once per section; <html data-doc-section> (set before
+   paint by SectionScript, then by the header) picks the one shown. Without the
+   attribute, or with an unknown one, the gateway variant shows. */
+.section-variant { display: contents; }
+.section-variant[data-section-variant] { display: none; }
+:root:not([data-doc-section="sdk"], [data-doc-section="cli"]) [data-section-variant="gateway"],
+:root[data-doc-section="sdk"] [data-section-variant="sdk"],
+:root[data-doc-section="cli"] [data-section-variant="cli"] { display: contents; }
+
+/* ---- Docs three-zone layout ---- */
+.docs-layout {
+  max-width: var(--container-shell);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.docs-sidebar { display: none; }
+.docs-toc { display: none; }
+.docs-main { min-width: 0; padding: 28px 24px 160px; }
+
+.docs-sidebar-inner {
+  position: sticky;
+  top: 56px;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  padding: 40px 24px;
+}
+.docs-toc-inner {
+  position: sticky;
+  top: 56px;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  padding: 40px 0 32px 8px;
+}
+
+/* ---- Sidebar nav ---- */
+.sidebar-nav { display: flex; flex-direction: column; gap: 32px; }
+.nav-section { display: flex; flex-direction: column; gap: 2px; }
+.nav-section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+  margin: 0 0 8px;
+  padding: 0 8px;
+}
+.nav-label::before { content: ""; width: 16px; height: 1px; background: currentColor; flex-shrink: 0; }
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0 8px;
+  margin-bottom: 6px;
+}
+.nav-group-toggle .nav-label { margin: 0; padding: 0; }
+.nav-chevron { color: var(--subtle); transition: transform 180ms ease; }
+.nav-chevron.is-open { transform: rotate(180deg); }
+.nav-item {
+  display: block;
+  font-size: 13px;
+  color: var(--subtle);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-left: 2px solid transparent;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.nav-item:hover { color: var(--text); border-left-color: var(--border-strong); }
+.nav-item.is-active {
+  color: var(--text);
+  font-weight: 500;
+  border-left-color: var(--accent);
+}
+
+/* ---- Right-hand TOC ---- */
+.toc { font-size: 13px; }
+.toc-heading {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+  margin: 0 0 10px;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc-item a {
+  display: block;
+  color: var(--subtle);
+  text-decoration: none;
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid var(--border);
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.toc-item a:hover { color: var(--text); }
+.toc-l3 a { padding-left: 24px; }
+.toc-item.is-active a { color: var(--accent); border-left-color: var(--accent); }
+
+/* ---- Breadcrumb ---- */
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--subtle); margin-bottom: 14px; }
+.breadcrumb a { color: var(--subtle); text-decoration: none; }
+.breadcrumb a:hover { color: var(--text); }
+.breadcrumb [aria-current="page"] { color: var(--text); }
+.breadcrumb-sep { color: var(--border-strong); }
+
+/* ---- Prev / next pager — sharp ---- */
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 48px; }
+.pager-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+.pager-card:hover { border-color: var(--text); }
+.pager-card:hover .pager-title { color: var(--accent); }
+.pager-next { text-align: right; align-items: flex-end; }
+.pager-eyebrow { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--subtle); }
+.pager-title { font-size: 15px; font-weight: 600; color: var(--text); }
+
+/* ---- Footer ---- */
+.site-footer { border-top: 1px solid var(--border-strong); background: var(--surface); margin-top: 32px; }
+/* the docs sidebar runs to the bottom of its column, so the footer meets it with no gap */
+#main-content:has(> .docs-layout) + .site-footer { margin-top: 0; }
+.footer-inner { max-width: var(--container-shell); margin: 0 auto; padding: 48px 24px 32px; }
+.footer-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 32px; }
+.footer-cols nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.footer-heading { font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--eyebrow); margin: 0 0 12px; }
+.footer-cols a { font-size: 14px; color: var(--muted); text-decoration: none; }
+.footer-cols a:hover { color: var(--text); }
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+.footer-word { font-family: var(--font-serif); font-size: 16px; font-weight: 600; color: var(--text); }
+.footer-meta { color: var(--subtle); }
+.footer-gh { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); text-decoration: none; }
+.footer-gh:hover { color: var(--text); }
+
+/* ---- Home hero ---- */
+.hero {
+  max-width: var(--container-shell);
+  margin: 0 auto;
+  padding: 56px 24px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+.hero-eyebrow { margin: 0 0 18px; }
+/* a short description; kept under the `display` size so it sets on three lines beside the sample */
+.hero-title {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(36px, 4.6vw, 58px);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  margin: 0 0 20px;
+  color: var(--text);
+  max-width: 16em;
+  text-wrap: balance;
+}
+.hero-sub { font-size: 18px; line-height: 1.6; color: var(--text); max-width: 46ch; margin: 0 0 18px; text-wrap: balance; }
+/* the three things behind the lead sentence, one line or two each */
+.hero-points { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 8px; max-width: 54ch; }
+.hero-points li { position: relative; padding-left: 18px; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.hero-points li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 8px; height: 1px; background: var(--eyebrow); }
+.hero-points strong { font-weight: 600; color: var(--text); }
+.hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+}
+.hero-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.hero-code { min-width: 0; }
+.hero-code .code-block { margin: 0; }
+/* the gateway sample's start command sits above the call that follows it */
+.hero-code .code-block + .code-block { margin-top: 12px; }
+.hero-code-note { font-size: 12px; color: var(--subtle); margin: 10px 0 0; }
+
+/* Gateway | SDK switch over the hero sample */
+.sample-switch-tabs { display: inline-flex; border: 1px solid var(--border-strong); margin: 0 0 12px; }
+.sample-switch-tab {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 9px 16px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 0;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.sample-switch-tab + .sample-switch-tab { border-left: 1px solid var(--border-strong); }
+.sample-switch-tab:hover { color: var(--text); }
+.sample-switch-tab[aria-selected="true"] { background: var(--primary); color: var(--primary-fg); }
+.sample-switch-tab:focus-visible { position: relative; outline: 2px solid var(--focus); outline-offset: 2px; }
+.sample-switch-caption { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+/* the sample's printed output, joined to the bottom of its code block */
+.hero-output {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 10px 18px 12px;
+  background: var(--code-bg);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--code-fg);
+}
+.hero-output-label {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--code-dim);
+}
+.hero-output pre {
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  background: transparent;
+  color: inherit;
+}
+
+.home-section { max-width: var(--container-shell); margin: 0 auto; padding: 0 24px; }
+.home-last { padding-bottom: 80px; }
+.home-heading {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin: 48px 0 16px;
+}
+.home-text { max-width: 72ch; margin: 0; font-size: 15px; line-height: 1.6; color: var(--muted); }
+.home-text a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.home-text a:hover { color: var(--accent); }
+
+/* ---- Home: the two ways to use it (Gateway, SDK) — sharp ---- */
+.way-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 8px; }
+.way-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  min-width: 0;
+}
+.way-copy { display: flex; flex-direction: column; min-width: 0; }
+.way-title { font-family: var(--font-serif); font-size: 26px; font-weight: 500; line-height: 1.15; margin: 0 0 8px; color: var(--text); }
+.way-desc { font-size: 15px; line-height: 1.6; color: var(--muted); margin: 0 0 14px; }
+.way-points { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.way-points li { position: relative; padding-left: 18px; font-size: 14px; line-height: 1.55; color: var(--text); }
+.way-points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 8px;
+  height: 1px;
+  background: var(--eyebrow);
+}
+.way-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: auto 0 0; font-size: 14px; font-weight: 500; }
+.way-links a { color: var(--muted); text-decoration: none; }
+.way-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.way-links .way-link-primary { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
+.way-links .way-link-primary:hover { color: var(--accent); text-decoration: none; }
+.way-link-primary svg { transition: transform 120ms ease; }
+.way-link-primary:hover svg { transform: translateX(2px); }
+/* the screenshot is cropped to its top-left, where the page's subject is */
+.way-shot { min-width: 0; border: 1px solid var(--border); background: var(--surface-2); overflow: hidden; aspect-ratio: 16 / 10; }
+.way-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+@media (min-width: 900px) {
+  .way-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .way-gateway { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: stretch; }
+  .way-gateway .way-shot { aspect-ratio: auto; min-height: 280px; }
+}
+
+/* ---- Home: entry points by job ---- */
+.job-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 640px) { .job-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .job-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.job-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+.job-card:hover { border-color: var(--text); }
+.job-title { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+.job-title svg { transition: transform 120ms ease; }
+.job-card:hover .job-title { color: var(--accent); }
+.job-card:hover .job-title svg { transform: translateX(2px); }
+.job-desc { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+/* ---- Home: Contribute — a lede, then the job cards' style for its three GitHub links ---- */
+.contribute-lede { margin-bottom: 16px; }
+.contribute-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 768px) { .contribute-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---- Feature cards — sharp, one sentence each ---- */
+.feature-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 640px) { .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.feature-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+/* Flat hover (border-darken only) — AA cards do not elevate. */
+.feature-card:hover { border-color: var(--text); }
+.feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.feature-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.feature-title { font-family: var(--font-sans); font-size: 15px; font-weight: 600; color: var(--text); }
+.feature-desc { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+
+/* ---- Code tabs (synced multi-language) — lime active top-bar ---- */
+.code-tabs .code-bar { padding: 0 6px 0 0; align-items: stretch; }
+/* overflow-x: auto — 3–4 syncable tabs (+ aux) stay on one row without wrapping;
+   narrow hero / mobile scrolls horizontally rather than crushing labels. */
+.tabs-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+  flex: 1;
+}
+.tab {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--code-dim);
+  background: transparent;
+  border: 0;
+  border-top: 2px solid transparent; /* reserves space for the lime indicator */
+  /* 12px horizontal keeps TS | Rust | Python | cURL readable in the hero;
+     overflow-x on .tabs-row handles residual squeeze */
+  padding: 10px 12px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+.tab:hover { color: #fff; background: rgba(255, 255, 255, 0.04); }
+/* focus ring drawn INSIDE the panel — .code-block is overflow:hidden so a
+   positive offset would be clipped at the top edge (DESIGN §2.2) */
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* ---- Tab panels: all rendered; CSS reveals the one matching the pref ----
+   Default-visible base = correct no-flash paint for the default (TS) and a
+   graceful no-JS fallback; html[data-lang] (set pre-paint by LanguageScript)
+   then swaps to the preferred language. Bounded to the syncable set
+   {ts, rust, py}. When the preferred lang has no panel in a group, the
+   data-default panel stays visible (fallback). */
+.code-tabs .tab-panel { display: none; }
+.code-tabs .tab-panel[data-default] { display: block; }
+
+html[data-lang="rust"] .code-tabs:not([data-local-lang]):has(.tab-panel[data-lang="rust"]) .tab-panel[data-default] { display: none; }
+html[data-lang="rust"] .code-tabs:not([data-local-lang]):has(.tab-panel[data-lang="rust"]) .tab-panel[data-lang="rust"] { display: block; }
+html[data-lang="py"] .code-tabs:not([data-local-lang]):has(.tab-panel[data-lang="py"]) .tab-panel[data-default] { display: none; }
+html[data-lang="py"] .code-tabs:not([data-local-lang]):has(.tab-panel[data-lang="py"]) .tab-panel[data-lang="py"] { display: block; }
+html[data-lang="ts"] .code-tabs:not([data-local-lang]):has(.tab-panel[data-lang="ts"]) .tab-panel[data-default]:not([data-lang="ts"]) { display: none; }
+html[data-lang="ts"] .code-tabs:not([data-local-lang]):has(.tab-panel[data-lang="ts"]) .tab-panel[data-lang="ts"] { display: block; }
+
+/* Per-group local override (auxiliary tab clicked) — wins for that group only;
+   React marks the shown panel so this handles any aux lang (cURL/Shell/JSON…). */
+.code-tabs[data-local-lang] .tab-panel { display: none; }
+.code-tabs[data-local-lang] .tab-panel.is-local-visible { display: block; }
+
+/* ---- Active-tab highlight (lime top-bar) — exactly one lit tab per group,
+   mirroring the panel rules so the chrome never flashes on hydration ---- */
+html:not([data-lang]) .code-tabs:not([data-local-lang]) .tab[data-default],
+html[data-lang="ts"] .code-tabs:not([data-local-lang]):has(.tab[data-lang="ts"]) .tab[data-lang="ts"],
+html[data-lang="rust"] .code-tabs:not([data-local-lang]):has(.tab[data-lang="rust"]) .tab[data-lang="rust"],
+html[data-lang="py"] .code-tabs:not([data-local-lang]):has(.tab[data-lang="py"]) .tab[data-lang="py"],
+html[data-lang="ts"] .code-tabs:not([data-local-lang]):not(:has(.tab[data-lang="ts"])) .tab[data-default],
+html[data-lang="rust"] .code-tabs:not([data-local-lang]):not(:has(.tab[data-lang="rust"])) .tab[data-default],
+html[data-lang="py"] .code-tabs:not([data-local-lang]):not(:has(.tab[data-lang="py"])) .tab[data-default],
+.code-tabs[data-local-lang] .tab.is-active {
+  color: #fff;
+  background: var(--code-bg);
+  border-top-color: var(--accent-code);
+}
+
+/* ---- Panel <pre> rendering ---- */
+.code-tabs .tab-panel pre {
+  margin: 0;
+  padding: 16px 0; /* grouped tabs: per-line [data-line] supplies the 18px inset */
+  overflow-x: auto;
+  background: var(--code-bg) !important;
+  font-size: 13px;
+  line-height: 1.65;
+  font-family: var(--font-mono);
+}
+/* hero/highlightToHtml panels (.shiki, no per-line padding) get the inset here */
+.code-tabs .tab-panel .shiki { padding: 16px 18px; }
+
+/* ---- Copy-as-Markdown (page tools row + light ghost button) ---- */
+/* tucks under the breadcrumb so it reads as part of the title block (DESIGN.md §5.13) */
+.page-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 18px;
+}
+/* light editorial ghost split button — quiet by color, sharp, ink + hairline on
+   hover. The container owns the border so main + caret read as one unit. */
+.copy-md-split {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: border-color 120ms ease;
+}
+.copy-md-split:hover,
+.copy-md-split:has(.is-copied) { border-color: var(--text); }
+.copy-md {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--subtle);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 12px;
+  min-height: 32px;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.copy-md:hover,
+.copy-md.is-copied { color: var(--text); }
+.copy-md svg { flex-shrink: 0; }
+.copy-md-caret {
+  padding: 7px 7px;
+  border-left: 1px solid var(--border);
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.copy-md-split:hover .copy-md-caret,
+.copy-md-split:has(.is-copied) .copy-md-caret { border-left-color: var(--text); }
+
+/* Caret dropdown — small overlay, sharp items, keyboard-navigable */
+.copy-md-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  /* above the sticky view bar (40), below the header (50) */
+  z-index: 45;
+  min-width: 224px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.copy-md-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  padding: 8px 10px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.copy-md-item:hover,
+.copy-md-item:focus-visible { background: var(--surface-2); }
+.copy-md-item svg { flex-shrink: 0; color: var(--subtle); }
+.copy-md-ext { margin-left: auto; }
+.copy-md-divider { height: 1px; background: var(--border); margin: 5px 2px; }
+
+/* ---- Command palette (cmdk) — modals may keep 8px ---- */
+[cmdk-overlay] {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+}
+[cmdk-dialog] {
+  position: fixed;
+  z-index: 81;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 92vw);
+}
+.cmd {
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.cmd-input-row { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.cmd [cmdk-input] {
+  flex: 1;
+  height: 52px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-family: var(--font-sans);
+}
+.cmd [cmdk-input]::placeholder { color: var(--subtle); }
+.cmd [cmdk-list] { max-height: 56vh; overflow-y: auto; padding: 8px; }
+.cmd [cmdk-empty] { padding: 28px 12px; text-align: center; color: var(--subtle); font-size: 14px; }
+.cmd [cmdk-group-heading] {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+  padding: 12px 10px 6px;
+}
+.cmd [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  color: var(--text);
+}
+.cmd [cmdk-item][data-selected="true"] { background: var(--accent-soft); }
+.cmd-item-icon { color: var(--subtle); flex-shrink: 0; }
+.cmd-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cmd-title { font-size: 14px; font-weight: 500; }
+.cmd-section { margin-left: 8px; font-size: 11px; font-weight: 500; color: var(--subtle); }
+.cmd-desc { font-size: 12px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+.cmd-snippet mark { background: transparent; color: var(--text); font-weight: 600; }
+.cmd-go { color: var(--subtle); margin-left: auto; opacity: 0; flex-shrink: 0; }
+.cmd [cmdk-item][data-selected="true"] .cmd-go { opacity: 1; color: var(--accent); }
+
+/* ----------------------------------------------------------------------------
+   7c. "Get as JSON" ghost pill + language support matrix.
+   Both live inside .prose, so colour/underline rules are .prose-scoped to
+   win over `.prose a`.
+---------------------------------------------------------------------------- */
+.json-pill-row { display: flex; justify-content: flex-end; margin: 0 0 14px; }
+.json-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+}
+.json-pill, .prose .json-pill { color: var(--muted); text-decoration: none; }
+.json-pill:hover, .prose .json-pill:hover {
+  color: var(--text);
+  text-decoration: none;
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.json-pill-glyph { font-weight: 600; color: var(--accent); letter-spacing: -0.04em; }
+.prose .json-pill:hover .json-pill-glyph { color: var(--accent); }
+.json-pill-label { white-space: nowrap; }
+
+.lsm { margin: 0 0 20px; }
+.lsm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+}
+.lsm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lsm-legend li { margin: 0; padding: 0; }
+.lsm-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.lsm-legend-label { font-family: var(--font-sans); }
+/* badges convey status by SHAPE + colour, never colour alone */
+.lsm-glyph { font-size: 12px; line-height: 1; }
+.lsm-badge-stable .lsm-glyph { color: var(--success); }
+.lsm-badge-partial .lsm-glyph { color: var(--warning); }
+.lsm-badge-stub .lsm-glyph { color: var(--subtle); }
+.lsm-badge-na .lsm-glyph { color: var(--border-strong); }
+.lsm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lsm-table .lsm-lang { text-align: center; }
+.lsm-table .lsm-surface {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.lsm-surface-label { display: block; }
+.lsm-surface-note {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--subtle);
+  max-width: 54ch;
+}
+.lsm-table .lsm-cell { text-align: center; vertical-align: top; }
+.lsm-badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lsm-status { font-family: var(--font-sans); font-size: 12px; color: var(--muted); }
+.lsm-table tbody tr:last-child .lsm-surface { border-bottom: 0; }
+
+/* ---- Page views (:::when blocks, [[a|b]] and switch forms, the view bar) ----
+   Everything is in the HTML; CSS keyed on html[data-lang] and html[data-<key>]
+   (data-api, data-client, …; set before paint by LanguageScript / ViewScript)
+   hides what the reader's view does not show, so the first paint is right and
+   no script has to run. With no script the language is TypeScript and each
+   switch the page's first id.
+   The switch rules resolve the page's choice: the reader's preference when the
+   page lists it (.doc-view[data-apis], [data-clients], …), otherwise the page's
+   first (data-api-first, data-client-first, …). They are generated from
+   VIEW_SWITCHES, after the hand-written language rules below.
+   Source and syntax: src/lib/views.mjs. */
+html:not([data-lang="py"]):not([data-lang="rust"]) .view-when[data-when-lang]:not([data-when-lang~="ts"]),
+html[data-lang="py"] .view-when[data-when-lang]:not([data-when-lang~="py"]),
+html[data-lang="rust"] .view-when[data-when-lang]:not([data-when-lang~="rust"]),
+html:not([data-lang="py"]):not([data-lang="rust"]) .view-var > [data-var-lang]:not([data-var-lang~="ts"]),
+html[data-lang="py"] .view-var > [data-var-lang]:not([data-var-lang~="py"]),
+html[data-lang="rust"] .view-var > [data-var-lang]:not([data-var-lang~="rust"]) { display: none; }
+
+/* no script, no switching: the page reads as its default view */
+html:not([data-lang]) .view-bar { display: none; }
+
+.view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin: 0 0 24px;
+  padding: 10px 0;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.view-switch { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.view-switch-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+  flex-shrink: 0;
+}
+.view-switch-options { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.view-option {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  padding: 7px 11px;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+.view-option + .view-option { margin-left: -1px; }
+.view-option:first-child { border-radius: 2px 0 0 2px; }
+.view-option:last-child { border-radius: 0 2px 2px 0; }
+.view-option:hover { color: var(--text); position: relative; border-color: var(--text); }
+.view-option:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--focus); outline-offset: 1px; }
+/* the checked option, from the same attributes as the content (right before hydration) */
+html:not([data-lang="py"]):not([data-lang="rust"]) .view-option[data-view-lang="ts"],
+html[data-lang="py"] .view-option[data-view-lang="py"],
+html[data-lang="rust"] .view-option[data-view-lang="rust"] {
+  position: relative;
+  color: var(--primary-fg);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+/* BEGIN view switch rules: generated by scripts/generate-view-css.mjs from VIEW_SWITCHES; do not edit */
+html[data-api="responses"] [data-apis~="responses"] .view-when[data-when-api]:not([data-when-api~="responses"]),
+html[data-api="responses"] [data-apis~="responses"] .view-api > [data-var-api]:not([data-var-api~="responses"]),
+html:not([data-api]) [data-api-first="responses"] .view-when[data-when-api]:not([data-when-api~="responses"]),
+html:not([data-api]) [data-api-first="responses"] .view-api > [data-var-api]:not([data-var-api~="responses"]),
+html[data-api="chat"] [data-api-first="responses"]:not([data-apis~="chat"]) .view-when[data-when-api]:not([data-when-api~="responses"]),
+html[data-api="chat"] [data-api-first="responses"]:not([data-apis~="chat"]) .view-api > [data-var-api]:not([data-var-api~="responses"]),
+html[data-api="messages"] [data-api-first="responses"]:not([data-apis~="messages"]) .view-when[data-when-api]:not([data-when-api~="responses"]),
+html[data-api="messages"] [data-api-first="responses"]:not([data-apis~="messages"]) .view-api > [data-var-api]:not([data-var-api~="responses"]),
+html[data-api="gemini"] [data-api-first="responses"]:not([data-apis~="gemini"]) .view-when[data-when-api]:not([data-when-api~="responses"]),
+html[data-api="gemini"] [data-api-first="responses"]:not([data-apis~="gemini"]) .view-api > [data-var-api]:not([data-var-api~="responses"]),
+html[data-api="chat"] [data-apis~="chat"] .view-when[data-when-api]:not([data-when-api~="chat"]),
+html[data-api="chat"] [data-apis~="chat"] .view-api > [data-var-api]:not([data-var-api~="chat"]),
+html:not([data-api]) [data-api-first="chat"] .view-when[data-when-api]:not([data-when-api~="chat"]),
+html:not([data-api]) [data-api-first="chat"] .view-api > [data-var-api]:not([data-var-api~="chat"]),
+html[data-api="responses"] [data-api-first="chat"]:not([data-apis~="responses"]) .view-when[data-when-api]:not([data-when-api~="chat"]),
+html[data-api="responses"] [data-api-first="chat"]:not([data-apis~="responses"]) .view-api > [data-var-api]:not([data-var-api~="chat"]),
+html[data-api="messages"] [data-api-first="chat"]:not([data-apis~="messages"]) .view-when[data-when-api]:not([data-when-api~="chat"]),
+html[data-api="messages"] [data-api-first="chat"]:not([data-apis~="messages"]) .view-api > [data-var-api]:not([data-var-api~="chat"]),
+html[data-api="gemini"] [data-api-first="chat"]:not([data-apis~="gemini"]) .view-when[data-when-api]:not([data-when-api~="chat"]),
+html[data-api="gemini"] [data-api-first="chat"]:not([data-apis~="gemini"]) .view-api > [data-var-api]:not([data-var-api~="chat"]),
+html[data-api="messages"] [data-apis~="messages"] .view-when[data-when-api]:not([data-when-api~="messages"]),
+html[data-api="messages"] [data-apis~="messages"] .view-api > [data-var-api]:not([data-var-api~="messages"]),
+html:not([data-api]) [data-api-first="messages"] .view-when[data-when-api]:not([data-when-api~="messages"]),
+html:not([data-api]) [data-api-first="messages"] .view-api > [data-var-api]:not([data-var-api~="messages"]),
+html[data-api="responses"] [data-api-first="messages"]:not([data-apis~="responses"]) .view-when[data-when-api]:not([data-when-api~="messages"]),
+html[data-api="responses"] [data-api-first="messages"]:not([data-apis~="responses"]) .view-api > [data-var-api]:not([data-var-api~="messages"]),
+html[data-api="chat"] [data-api-first="messages"]:not([data-apis~="chat"]) .view-when[data-when-api]:not([data-when-api~="messages"]),
+html[data-api="chat"] [data-api-first="messages"]:not([data-apis~="chat"]) .view-api > [data-var-api]:not([data-var-api~="messages"]),
+html[data-api="gemini"] [data-api-first="messages"]:not([data-apis~="gemini"]) .view-when[data-when-api]:not([data-when-api~="messages"]),
+html[data-api="gemini"] [data-api-first="messages"]:not([data-apis~="gemini"]) .view-api > [data-var-api]:not([data-var-api~="messages"]),
+html[data-api="gemini"] [data-apis~="gemini"] .view-when[data-when-api]:not([data-when-api~="gemini"]),
+html[data-api="gemini"] [data-apis~="gemini"] .view-api > [data-var-api]:not([data-var-api~="gemini"]),
+html:not([data-api]) [data-api-first="gemini"] .view-when[data-when-api]:not([data-when-api~="gemini"]),
+html:not([data-api]) [data-api-first="gemini"] .view-api > [data-var-api]:not([data-var-api~="gemini"]),
+html[data-api="responses"] [data-api-first="gemini"]:not([data-apis~="responses"]) .view-when[data-when-api]:not([data-when-api~="gemini"]),
+html[data-api="responses"] [data-api-first="gemini"]:not([data-apis~="responses"]) .view-api > [data-var-api]:not([data-var-api~="gemini"]),
+html[data-api="chat"] [data-api-first="gemini"]:not([data-apis~="chat"]) .view-when[data-when-api]:not([data-when-api~="gemini"]),
+html[data-api="chat"] [data-api-first="gemini"]:not([data-apis~="chat"]) .view-api > [data-var-api]:not([data-var-api~="gemini"]),
+html[data-api="messages"] [data-api-first="gemini"]:not([data-apis~="messages"]) .view-when[data-when-api]:not([data-when-api~="gemini"]),
+html[data-api="messages"] [data-api-first="gemini"]:not([data-apis~="messages"]) .view-api > [data-var-api]:not([data-var-api~="gemini"]),
+html[data-client="openai"] [data-clients~="openai"] .view-when[data-when-client]:not([data-when-client~="openai"]),
+html[data-client="openai"] [data-clients~="openai"] .view-client > [data-var-client]:not([data-var-client~="openai"]),
+html:not([data-client]) [data-client-first="openai"] .view-when[data-when-client]:not([data-when-client~="openai"]),
+html:not([data-client]) [data-client-first="openai"] .view-client > [data-var-client]:not([data-var-client~="openai"]),
+html[data-client="anthropic"] [data-client-first="openai"]:not([data-clients~="anthropic"]) .view-when[data-when-client]:not([data-when-client~="openai"]),
+html[data-client="anthropic"] [data-client-first="openai"]:not([data-clients~="anthropic"]) .view-client > [data-var-client]:not([data-var-client~="openai"]),
+html[data-client="curl"] [data-client-first="openai"]:not([data-clients~="curl"]) .view-when[data-when-client]:not([data-when-client~="openai"]),
+html[data-client="curl"] [data-client-first="openai"]:not([data-clients~="curl"]) .view-client > [data-var-client]:not([data-var-client~="openai"]),
+html[data-client="tokedex"] [data-client-first="openai"]:not([data-clients~="tokedex"]) .view-when[data-when-client]:not([data-when-client~="openai"]),
+html[data-client="tokedex"] [data-client-first="openai"]:not([data-clients~="tokedex"]) .view-client > [data-var-client]:not([data-var-client~="openai"]),
+html[data-client="anthropic"] [data-clients~="anthropic"] .view-when[data-when-client]:not([data-when-client~="anthropic"]),
+html[data-client="anthropic"] [data-clients~="anthropic"] .view-client > [data-var-client]:not([data-var-client~="anthropic"]),
+html:not([data-client]) [data-client-first="anthropic"] .view-when[data-when-client]:not([data-when-client~="anthropic"]),
+html:not([data-client]) [data-client-first="anthropic"] .view-client > [data-var-client]:not([data-var-client~="anthropic"]),
+html[data-client="openai"] [data-client-first="anthropic"]:not([data-clients~="openai"]) .view-when[data-when-client]:not([data-when-client~="anthropic"]),
+html[data-client="openai"] [data-client-first="anthropic"]:not([data-clients~="openai"]) .view-client > [data-var-client]:not([data-var-client~="anthropic"]),
+html[data-client="curl"] [data-client-first="anthropic"]:not([data-clients~="curl"]) .view-when[data-when-client]:not([data-when-client~="anthropic"]),
+html[data-client="curl"] [data-client-first="anthropic"]:not([data-clients~="curl"]) .view-client > [data-var-client]:not([data-var-client~="anthropic"]),
+html[data-client="tokedex"] [data-client-first="anthropic"]:not([data-clients~="tokedex"]) .view-when[data-when-client]:not([data-when-client~="anthropic"]),
+html[data-client="tokedex"] [data-client-first="anthropic"]:not([data-clients~="tokedex"]) .view-client > [data-var-client]:not([data-var-client~="anthropic"]),
+html[data-client="curl"] [data-clients~="curl"] .view-when[data-when-client]:not([data-when-client~="curl"]),
+html[data-client="curl"] [data-clients~="curl"] .view-client > [data-var-client]:not([data-var-client~="curl"]),
+html:not([data-client]) [data-client-first="curl"] .view-when[data-when-client]:not([data-when-client~="curl"]),
+html:not([data-client]) [data-client-first="curl"] .view-client > [data-var-client]:not([data-var-client~="curl"]),
+html[data-client="openai"] [data-client-first="curl"]:not([data-clients~="openai"]) .view-when[data-when-client]:not([data-when-client~="curl"]),
+html[data-client="openai"] [data-client-first="curl"]:not([data-clients~="openai"]) .view-client > [data-var-client]:not([data-var-client~="curl"]),
+html[data-client="anthropic"] [data-client-first="curl"]:not([data-clients~="anthropic"]) .view-when[data-when-client]:not([data-when-client~="curl"]),
+html[data-client="anthropic"] [data-client-first="curl"]:not([data-clients~="anthropic"]) .view-client > [data-var-client]:not([data-var-client~="curl"]),
+html[data-client="tokedex"] [data-client-first="curl"]:not([data-clients~="tokedex"]) .view-when[data-when-client]:not([data-when-client~="curl"]),
+html[data-client="tokedex"] [data-client-first="curl"]:not([data-clients~="tokedex"]) .view-client > [data-var-client]:not([data-var-client~="curl"]),
+html[data-client="tokedex"] [data-clients~="tokedex"] .view-when[data-when-client]:not([data-when-client~="tokedex"]),
+html[data-client="tokedex"] [data-clients~="tokedex"] .view-client > [data-var-client]:not([data-var-client~="tokedex"]),
+html:not([data-client]) [data-client-first="tokedex"] .view-when[data-when-client]:not([data-when-client~="tokedex"]),
+html:not([data-client]) [data-client-first="tokedex"] .view-client > [data-var-client]:not([data-var-client~="tokedex"]),
+html[data-client="openai"] [data-client-first="tokedex"]:not([data-clients~="openai"]) .view-when[data-when-client]:not([data-when-client~="tokedex"]),
+html[data-client="openai"] [data-client-first="tokedex"]:not([data-clients~="openai"]) .view-client > [data-var-client]:not([data-var-client~="tokedex"]),
+html[data-client="anthropic"] [data-client-first="tokedex"]:not([data-clients~="anthropic"]) .view-when[data-when-client]:not([data-when-client~="tokedex"]),
+html[data-client="anthropic"] [data-client-first="tokedex"]:not([data-clients~="anthropic"]) .view-client > [data-var-client]:not([data-var-client~="tokedex"]),
+html[data-client="curl"] [data-client-first="tokedex"]:not([data-clients~="curl"]) .view-when[data-when-client]:not([data-when-client~="tokedex"]),
+html[data-client="curl"] [data-client-first="tokedex"]:not([data-clients~="curl"]) .view-client > [data-var-client]:not([data-var-client~="tokedex"]),
+html[data-interface="dashboard"] [data-interfaces~="dashboard"] .view-when[data-when-interface]:not([data-when-interface~="dashboard"]),
+html[data-interface="dashboard"] [data-interfaces~="dashboard"] .view-interface > [data-var-interface]:not([data-var-interface~="dashboard"]),
+html:not([data-interface]) [data-interface-first="dashboard"] .view-when[data-when-interface]:not([data-when-interface~="dashboard"]),
+html:not([data-interface]) [data-interface-first="dashboard"] .view-interface > [data-var-interface]:not([data-var-interface~="dashboard"]),
+html[data-interface="http"] [data-interface-first="dashboard"]:not([data-interfaces~="http"]) .view-when[data-when-interface]:not([data-when-interface~="dashboard"]),
+html[data-interface="http"] [data-interface-first="dashboard"]:not([data-interfaces~="http"]) .view-interface > [data-var-interface]:not([data-var-interface~="dashboard"]),
+html[data-interface="http"] [data-interfaces~="http"] .view-when[data-when-interface]:not([data-when-interface~="http"]),
+html[data-interface="http"] [data-interfaces~="http"] .view-interface > [data-var-interface]:not([data-var-interface~="http"]),
+html:not([data-interface]) [data-interface-first="http"] .view-when[data-when-interface]:not([data-when-interface~="http"]),
+html:not([data-interface]) [data-interface-first="http"] .view-interface > [data-var-interface]:not([data-var-interface~="http"]),
+html[data-interface="dashboard"] [data-interface-first="http"]:not([data-interfaces~="dashboard"]) .view-when[data-when-interface]:not([data-when-interface~="http"]),
+html[data-interface="dashboard"] [data-interface-first="http"]:not([data-interfaces~="dashboard"]) .view-interface > [data-var-interface]:not([data-var-interface~="http"]),
+html[data-platform="docker"] [data-platforms~="docker"] .view-when[data-when-platform]:not([data-when-platform~="docker"]),
+html[data-platform="docker"] [data-platforms~="docker"] .view-platform > [data-var-platform]:not([data-var-platform~="docker"]),
+html:not([data-platform]) [data-platform-first="docker"] .view-when[data-when-platform]:not([data-when-platform~="docker"]),
+html:not([data-platform]) [data-platform-first="docker"] .view-platform > [data-var-platform]:not([data-var-platform~="docker"]),
+html[data-platform="npm"] [data-platform-first="docker"]:not([data-platforms~="npm"]) .view-when[data-when-platform]:not([data-when-platform~="docker"]),
+html[data-platform="npm"] [data-platform-first="docker"]:not([data-platforms~="npm"]) .view-platform > [data-var-platform]:not([data-var-platform~="docker"]),
+html[data-platform="kubernetes"] [data-platform-first="docker"]:not([data-platforms~="kubernetes"]) .view-when[data-when-platform]:not([data-when-platform~="docker"]),
+html[data-platform="kubernetes"] [data-platform-first="docker"]:not([data-platforms~="kubernetes"]) .view-platform > [data-var-platform]:not([data-var-platform~="docker"]),
+html[data-platform="npm"] [data-platforms~="npm"] .view-when[data-when-platform]:not([data-when-platform~="npm"]),
+html[data-platform="npm"] [data-platforms~="npm"] .view-platform > [data-var-platform]:not([data-var-platform~="npm"]),
+html:not([data-platform]) [data-platform-first="npm"] .view-when[data-when-platform]:not([data-when-platform~="npm"]),
+html:not([data-platform]) [data-platform-first="npm"] .view-platform > [data-var-platform]:not([data-var-platform~="npm"]),
+html[data-platform="docker"] [data-platform-first="npm"]:not([data-platforms~="docker"]) .view-when[data-when-platform]:not([data-when-platform~="npm"]),
+html[data-platform="docker"] [data-platform-first="npm"]:not([data-platforms~="docker"]) .view-platform > [data-var-platform]:not([data-var-platform~="npm"]),
+html[data-platform="kubernetes"] [data-platform-first="npm"]:not([data-platforms~="kubernetes"]) .view-when[data-when-platform]:not([data-when-platform~="npm"]),
+html[data-platform="kubernetes"] [data-platform-first="npm"]:not([data-platforms~="kubernetes"]) .view-platform > [data-var-platform]:not([data-var-platform~="npm"]),
+html[data-platform="kubernetes"] [data-platforms~="kubernetes"] .view-when[data-when-platform]:not([data-when-platform~="kubernetes"]),
+html[data-platform="kubernetes"] [data-platforms~="kubernetes"] .view-platform > [data-var-platform]:not([data-var-platform~="kubernetes"]),
+html:not([data-platform]) [data-platform-first="kubernetes"] .view-when[data-when-platform]:not([data-when-platform~="kubernetes"]),
+html:not([data-platform]) [data-platform-first="kubernetes"] .view-platform > [data-var-platform]:not([data-var-platform~="kubernetes"]),
+html[data-platform="docker"] [data-platform-first="kubernetes"]:not([data-platforms~="docker"]) .view-when[data-when-platform]:not([data-when-platform~="kubernetes"]),
+html[data-platform="docker"] [data-platform-first="kubernetes"]:not([data-platforms~="docker"]) .view-platform > [data-var-platform]:not([data-var-platform~="kubernetes"]),
+html[data-platform="npm"] [data-platform-first="kubernetes"]:not([data-platforms~="npm"]) .view-when[data-when-platform]:not([data-when-platform~="kubernetes"]),
+html[data-platform="npm"] [data-platform-first="kubernetes"]:not([data-platforms~="npm"]) .view-platform > [data-var-platform]:not([data-var-platform~="kubernetes"]) { display: none; }
+html[data-api="responses"] [data-apis~="responses"] .view-option[data-view-api="responses"],
+html:not([data-api]) [data-api-first="responses"] .view-option[data-view-api="responses"],
+html[data-api="chat"] [data-api-first="responses"]:not([data-apis~="chat"]) .view-option[data-view-api="responses"],
+html[data-api="messages"] [data-api-first="responses"]:not([data-apis~="messages"]) .view-option[data-view-api="responses"],
+html[data-api="gemini"] [data-api-first="responses"]:not([data-apis~="gemini"]) .view-option[data-view-api="responses"],
+html[data-api="chat"] [data-apis~="chat"] .view-option[data-view-api="chat"],
+html:not([data-api]) [data-api-first="chat"] .view-option[data-view-api="chat"],
+html[data-api="responses"] [data-api-first="chat"]:not([data-apis~="responses"]) .view-option[data-view-api="chat"],
+html[data-api="messages"] [data-api-first="chat"]:not([data-apis~="messages"]) .view-option[data-view-api="chat"],
+html[data-api="gemini"] [data-api-first="chat"]:not([data-apis~="gemini"]) .view-option[data-view-api="chat"],
+html[data-api="messages"] [data-apis~="messages"] .view-option[data-view-api="messages"],
+html:not([data-api]) [data-api-first="messages"] .view-option[data-view-api="messages"],
+html[data-api="responses"] [data-api-first="messages"]:not([data-apis~="responses"]) .view-option[data-view-api="messages"],
+html[data-api="chat"] [data-api-first="messages"]:not([data-apis~="chat"]) .view-option[data-view-api="messages"],
+html[data-api="gemini"] [data-api-first="messages"]:not([data-apis~="gemini"]) .view-option[data-view-api="messages"],
+html[data-api="gemini"] [data-apis~="gemini"] .view-option[data-view-api="gemini"],
+html:not([data-api]) [data-api-first="gemini"] .view-option[data-view-api="gemini"],
+html[data-api="responses"] [data-api-first="gemini"]:not([data-apis~="responses"]) .view-option[data-view-api="gemini"],
+html[data-api="chat"] [data-api-first="gemini"]:not([data-apis~="chat"]) .view-option[data-view-api="gemini"],
+html[data-api="messages"] [data-api-first="gemini"]:not([data-apis~="messages"]) .view-option[data-view-api="gemini"],
+html[data-client="openai"] [data-clients~="openai"] .view-option[data-view-client="openai"],
+html:not([data-client]) [data-client-first="openai"] .view-option[data-view-client="openai"],
+html[data-client="anthropic"] [data-client-first="openai"]:not([data-clients~="anthropic"]) .view-option[data-view-client="openai"],
+html[data-client="curl"] [data-client-first="openai"]:not([data-clients~="curl"]) .view-option[data-view-client="openai"],
+html[data-client="tokedex"] [data-client-first="openai"]:not([data-clients~="tokedex"]) .view-option[data-view-client="openai"],
+html[data-client="anthropic"] [data-clients~="anthropic"] .view-option[data-view-client="anthropic"],
+html:not([data-client]) [data-client-first="anthropic"] .view-option[data-view-client="anthropic"],
+html[data-client="openai"] [data-client-first="anthropic"]:not([data-clients~="openai"]) .view-option[data-view-client="anthropic"],
+html[data-client="curl"] [data-client-first="anthropic"]:not([data-clients~="curl"]) .view-option[data-view-client="anthropic"],
+html[data-client="tokedex"] [data-client-first="anthropic"]:not([data-clients~="tokedex"]) .view-option[data-view-client="anthropic"],
+html[data-client="curl"] [data-clients~="curl"] .view-option[data-view-client="curl"],
+html:not([data-client]) [data-client-first="curl"] .view-option[data-view-client="curl"],
+html[data-client="openai"] [data-client-first="curl"]:not([data-clients~="openai"]) .view-option[data-view-client="curl"],
+html[data-client="anthropic"] [data-client-first="curl"]:not([data-clients~="anthropic"]) .view-option[data-view-client="curl"],
+html[data-client="tokedex"] [data-client-first="curl"]:not([data-clients~="tokedex"]) .view-option[data-view-client="curl"],
+html[data-client="tokedex"] [data-clients~="tokedex"] .view-option[data-view-client="tokedex"],
+html:not([data-client]) [data-client-first="tokedex"] .view-option[data-view-client="tokedex"],
+html[data-client="openai"] [data-client-first="tokedex"]:not([data-clients~="openai"]) .view-option[data-view-client="tokedex"],
+html[data-client="anthropic"] [data-client-first="tokedex"]:not([data-clients~="anthropic"]) .view-option[data-view-client="tokedex"],
+html[data-client="curl"] [data-client-first="tokedex"]:not([data-clients~="curl"]) .view-option[data-view-client="tokedex"],
+html[data-interface="dashboard"] [data-interfaces~="dashboard"] .view-option[data-view-interface="dashboard"],
+html:not([data-interface]) [data-interface-first="dashboard"] .view-option[data-view-interface="dashboard"],
+html[data-interface="http"] [data-interface-first="dashboard"]:not([data-interfaces~="http"]) .view-option[data-view-interface="dashboard"],
+html[data-interface="http"] [data-interfaces~="http"] .view-option[data-view-interface="http"],
+html:not([data-interface]) [data-interface-first="http"] .view-option[data-view-interface="http"],
+html[data-interface="dashboard"] [data-interface-first="http"]:not([data-interfaces~="dashboard"]) .view-option[data-view-interface="http"],
+html[data-platform="docker"] [data-platforms~="docker"] .view-option[data-view-platform="docker"],
+html:not([data-platform]) [data-platform-first="docker"] .view-option[data-view-platform="docker"],
+html[data-platform="npm"] [data-platform-first="docker"]:not([data-platforms~="npm"]) .view-option[data-view-platform="docker"],
+html[data-platform="kubernetes"] [data-platform-first="docker"]:not([data-platforms~="kubernetes"]) .view-option[data-view-platform="docker"],
+html[data-platform="npm"] [data-platforms~="npm"] .view-option[data-view-platform="npm"],
+html:not([data-platform]) [data-platform-first="npm"] .view-option[data-view-platform="npm"],
+html[data-platform="docker"] [data-platform-first="npm"]:not([data-platforms~="docker"]) .view-option[data-view-platform="npm"],
+html[data-platform="kubernetes"] [data-platform-first="npm"]:not([data-platforms~="kubernetes"]) .view-option[data-view-platform="npm"],
+html[data-platform="kubernetes"] [data-platforms~="kubernetes"] .view-option[data-view-platform="kubernetes"],
+html:not([data-platform]) [data-platform-first="kubernetes"] .view-option[data-view-platform="kubernetes"],
+html[data-platform="docker"] [data-platform-first="kubernetes"]:not([data-platforms~="docker"]) .view-option[data-view-platform="kubernetes"],
+html[data-platform="npm"] [data-platform-first="kubernetes"]:not([data-platforms~="npm"]) .view-option[data-view-platform="kubernetes"] {
+  position: relative;
+  color: var(--primary-fg);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+/* END view switch rules */
+
+@media (min-width: 1024px) {
+  /* stays under the sticky 56px header while the article scrolls */
+  .view-bar { position: sticky; top: 56px; z-index: 40; }
+  /* anchored headings clear the header and the bar */
+  .doc-view [id] { scroll-margin-top: 136px; }
+}
+
+/* ----------------------------------------------------------------------------
+   8. Responsive breakpoints
+---------------------------------------------------------------------------- */
+@media (min-width: 768px) {
+  .header-menu { display: none; }
+  .header-inner { padding: 0 24px; }
+  .docs-layout { grid-template-columns: 280px minmax(0, 1fr); }
+  .docs-sidebar { display: block; align-self: stretch; background: var(--surface); border-right: 1px solid var(--border-strong); }
+  .docs-main { padding: 40px 48px 160px; }
+}
+
+@media (min-width: 1024px) {
+  .docs-main { padding: 40px 64px 160px; }
+}
+
+@media (min-width: 1280px) {
+  .docs-layout { grid-template-columns: 280px minmax(0, 1fr) 232px; }
+  .docs-toc { display: block; }
+}
+
+@media (min-width: 900px) {
+  .hero { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); padding: 72px 24px 48px; gap: 48px; }
+  .hero-copy { padding-top: 20px; }
+}
+
+@media (max-width: 767px) {
+  .primary-nav { display: none; }
+  .search-entry { display: none; }
+  .search-icon-btn { display: inline-flex; }
+  .version-badge { display: none; }
+  .pager { grid-template-columns: 1fr; }
+}

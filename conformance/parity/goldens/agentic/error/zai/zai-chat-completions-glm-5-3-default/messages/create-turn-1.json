@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/zai/zai-chat-completions-glm-5-3-default/messages/create-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "zai"
+        },
+        "body": {
+          "model": "z-ai/glm-5.3",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "zai-chat-completions--glm-5.3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "glm-5.3",
+          "x-tokedex-provider": "zai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "z-ai/glm-5.3",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The user wants me to look up two keys: \"alpha\" and \"beta\". These are independent calls, so I should make them both at once in the same block."
+            },
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "tool_use",
+              "id": "call_-7038469018864318413",
+              "name": "lookup",
+              "input": {
+                "key": "alpha"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "call_-7038469018864318412",
+              "name": "lookup",
+              "input": {
+                "key": "beta"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 209,
+            "output_tokens": 54,
+            "cache_read_input_tokens": 0,
+            "output_tokens_details": {
+              "thinking_tokens": 35
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.z.ai/api/paas/v4/chat/completions",
+      "body": {
+        "model": "glm-5.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "The user wants me to look up two keys: \"alpha\" and \"beta\". These are independent calls, so I should make them both at once in the same block.",
+          "type": "thinking"
+        },
+        {
+          "text": "",
+          "type": "text"
+        },
+        {
+          "id": "call_-7038469018864318413",
+          "input": {
+            "key": "alpha"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        },
+        {
+          "id": "call_-7038469018864318412",
+          "input": {
+            "key": "beta"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "z-ai/glm-5.3",
+      "role": "assistant",
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "cache_read_input_tokens": 0,
+        "input_tokens": 209,
+        "output_tokens": 54,
+        "output_tokens_details": {
+          "thinking_tokens": 35
+        }
+      }
+    }
+  },
+  "caseDigest": "a3c49f574a250a76c229adf5cd755cc9281d38cedc0417c4736098224e62825f"
+}

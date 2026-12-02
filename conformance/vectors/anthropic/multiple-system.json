@@ -1,0 +1,51 @@
+{
+  "provider": "anthropic",
+  "suite": "multiple-system",
+  "request": {
+    "model": "claude-3-5-haiku-latest",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are concise."
+      },
+      {
+        "role": "system",
+        "content": "Always cite sources."
+      },
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "system": [
+      {
+        "type": "text",
+        "text": "You are concise."
+      },
+      {
+        "type": "text",
+        "text": "Always cite sources."
+      }
+    ]
+  },
+  "nativeResponse": {
+    "id": "msg_contract_1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-3-5-haiku-20241022",
+    "content": [
+      {
+        "type": "text",
+        "text": "Hello!"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 3
+    }
+  }
+}

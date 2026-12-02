@@ -1,0 +1,85 @@
+{
+  "strategy": "adaptive",
+  "rungs": [
+    {
+      "id": "astramax",
+      "role": "main",
+      "tier": "frontier",
+      "litellm_model": "openai/gpt-6-astra",
+      "api": "responses",
+      "api_base": "https://api.openai.com/v1",
+      "api_key_env": "OPENAI_API_KEY",
+      "price_input": 10.0,
+      "price_output": 50.0,
+      "supports_caching": true,
+      "cache_hit_price": 1.0,
+      "cache_write_price": 12.5,
+      "cache_minimum_tokens": 1024,
+      "cache_ttl_seconds": 300.0,
+      "temperature": null,
+      "top_p": null,
+      "max_tokens": 128000,
+      "context_window": 1000000,
+      "quality_prior": 0.98,
+      "reasoning_effort": "max",
+      "extra_body": null,
+      "extra_headers": null,
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    },
+    {
+      "id": "astralow",
+      "role": "cheap",
+      "tier": "mid",
+      "litellm_model": "openai/gpt-6-astra",
+      "api": "responses",
+      "api_base": "https://api.openai.com/v1",
+      "api_key_env": "OPENAI_API_KEY",
+      "price_input": 10.0,
+      "price_output": 50.0,
+      "supports_caching": true,
+      "cache_hit_price": 1.0,
+      "cache_write_price": 12.5,
+      "cache_minimum_tokens": 1024,
+      "cache_ttl_seconds": 300.0,
+      "temperature": null,
+      "top_p": null,
+      "max_tokens": 128000,
+      "context_window": 1000000,
+      "quality_prior": 0.9,
+      "reasoning_effort": "low",
+      "extra_body": null,
+      "extra_headers": null,
+      "input_modalities": [
+        "text",
+        "image"
+      ]
+    }
+  ],
+  "switch_amortization_turns": 4,
+  "heartbeat": true,
+  "heartbeat_margin_s": 30.0,
+  "request_max_tokens_floor": 64000,
+  "ping_idle_cutoff_s": 60,
+  "ping_current_rung": true,
+  "loop_escalation": false,
+  "max_consecutive_cheap": null,
+  "empty_escalation_sticky": false,
+  "write_intent": false,
+  "size_gate": null,
+  "verify_user_facing": false,
+  "redispatch_unknown_outcome": true,
+  "jev": {
+    "model": "jev-latest",
+    "api_base": "https://api.typesafe.ai/v1",
+    "api_key_env": "TYPESAFE_API_KEY",
+    "timeout_s": 15.0,
+    "confidence_threshold": 0.5,
+    "rung_descriptions": {
+      "astramax": "GPT-6 Astra at max reasoning effort: the same model thinking as long as it needs. Use it when the next turn needs deep reasoning, planning, debugging a failure, writing or revising the deliverable, recovering from repeated errors, or answering the user.",
+      "astralow": "GPT-6 Astra at low reasoning effort: the same model with minimal thinking, much faster and cheaper on output. Use it when the next turn is routine: navigating or reading files, searching, running or re-running commands, simple mechanical edits, checking results, or continuing a clear plan that is going well."
+    }
+  }
+}

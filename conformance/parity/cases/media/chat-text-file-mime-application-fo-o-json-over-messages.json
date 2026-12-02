@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "media/chat-text-file-mime-application-fo-o-json-over-messages",
+  "source": "public SDKs match the authenticated gateway across client/provider dialects and admission policies > Chat text-file MIME application/föö+json over Messages",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture-messages",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "file",
+                "file": {
+                  "filename": "input",
+                  "file_data": "data:application/föö+json;base64,e30="
+                }
+              }
+            ]
+          }
+        ],
+        "max_completion_tokens": 64
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

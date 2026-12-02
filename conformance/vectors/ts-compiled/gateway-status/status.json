@@ -1,0 +1,65 @@
+{
+  "note": "TypeScript compiled status. Credential names are the sorted sealed bindings; groups are absent until compiled authoring is initialized. No secret values enter the DTO.",
+  "input": {
+    "stored": {
+      "config": {
+        "server": {
+          "port": 4000,
+          "masterKeyVerifier": "hmac1:v1:1f2e3d4c5b6a798807162534435261708f9e0d1c2b3a49586776859403a2b1c0"
+        }
+      },
+      "sealedKeys": {
+        "OPENAI_API_KEY": {
+          "schemaVersion": 1,
+          "ciphertext": "Y2lwaGVydGV4dC1kdW1teQ",
+          "nonce": "bm9uY2UtZHVtbXk",
+          "algorithm": "AES-256-GCM",
+          "wrappedDek": "d3JhcHBlZC1kZWstZHVtbXk",
+          "kekId": "kek_conformance",
+          "kekVersion": 1,
+          "aad": {
+            "tenantId": "local",
+            "credentialBindingId": "OPENAI_API_KEY",
+            "providerSlot": "openai/api-key",
+            "credentialVersion": 2,
+            "schemaVersion": 1
+          },
+          "createdAt": "2026-08-05T10:00:00.000Z",
+          "rewrappedAt": null
+        },
+        "ANTHROPIC_API_KEY": {
+          "schemaVersion": 1,
+          "ciphertext": "Y2lwaGVydGV4dC1kdW1teS0y",
+          "nonce": "bm9uY2UtZHVtbXktMg",
+          "algorithm": "AES-256-GCM",
+          "wrappedDek": "d3JhcHBlZC1kZWstZHVtbXktMg",
+          "kekId": "kek_conformance",
+          "kekVersion": 1,
+          "aad": {
+            "tenantId": "local",
+            "credentialBindingId": "ANTHROPIC_API_KEY",
+            "providerSlot": "anthropic/api-key",
+            "credentialVersion": 1,
+            "schemaVersion": 1
+          },
+          "createdAt": "2026-08-05T10:00:00.000Z",
+          "rewrappedAt": null
+        }
+      },
+      "credentialVersions": {
+        "OPENAI_API_KEY": 2,
+        "ANTHROPIC_API_KEY": 1
+      }
+    }
+  },
+  "expected": {
+    "status": {
+      "deploymentGroups": [],
+      "modelGroups": [],
+      "keyNames": [
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY"
+      ]
+    }
+  }
+}

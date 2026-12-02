@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "batches/cancel-refuses-a-foreign-job-id",
+  "source": "three public Batch clients preserve the actual gateway lifecycle and result bytes > cancel refuses a foreign job id",
+  "authority": "batches-openai",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "batch": {
+      "receiptSecret": "obvious-fixture-receipt"
+    }
+  },
+  "steps": [
+    {
+      "operation": "batches.cancel",
+      "body": {
+        "id": "fixture-foreign-job"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 404
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

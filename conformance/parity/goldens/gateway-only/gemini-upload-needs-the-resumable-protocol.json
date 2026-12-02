@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/gemini-upload-needs-the-resumable-protocol",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/upload/v1beta/files",
+        "headers": {
+          "x-goog-api-key": "$api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "Start an upload with X-Goog-Upload-Protocol: resumable and X-Goog-Upload-Command: start."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": 400,
+      "status": "INVALID_ARGUMENT",
+      "message": "Start an upload with X-Goog-Upload-Protocol: resumable and X-Goog-Upload-Command: start."
+    }
+  },
+  "caseDigest": "8fec4e202396136a47a0c46f3a2636dc505aeb47fdf24db3777efc00b5b1c6d5"
+}

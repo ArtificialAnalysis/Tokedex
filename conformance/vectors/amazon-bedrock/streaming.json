@@ -1,0 +1,20 @@
+{
+  "provider": "amazon-bedrock",
+  "suite": "streaming",
+  "request": {
+    "model": "fixture.converse-model-v1",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "streamFraming": "aws-event-stream",
+  "basicStreamingSseBody": "event: messageStart\ndata: {\"role\":\"assistant\"}\n\nevent: contentBlockDelta\ndata: {\"contentBlockIndex\":0,\"delta\":{\"text\":\"Hel\"}}\n\nevent: contentBlockDelta\ndata: {\"contentBlockIndex\":0,\"delta\":{\"text\":\"lo!\"}}\n\nevent: contentBlockStop\ndata: {\"contentBlockIndex\":0}\n\nevent: messageStop\ndata: {\"stopReason\":\"end_turn\"}\n\nevent: metadata\ndata: {\"usage\":{\"inputTokens\":8,\"outputTokens\":3,\"totalTokens\":11},\"metrics\":{\"latencyMs\":95}}\n\n",
+  "midStreamErrorSseBody": "event: messageStart\ndata: {\"role\":\"assistant\"}\n\nevent: contentBlockDelta\ndata: {\"contentBlockIndex\":0,\"delta\":{\"text\":\"Hel\"}}\n\nevent: exception throttlingException\ndata: {\"message\":\"Too many tokens, please wait before trying again.\"}\n\n",
+  "midStreamErrorExpected": {
+    "subkind": "RateLimit",
+    "message": "bedrock converse stream: provider reported an exception"
+  }
+}

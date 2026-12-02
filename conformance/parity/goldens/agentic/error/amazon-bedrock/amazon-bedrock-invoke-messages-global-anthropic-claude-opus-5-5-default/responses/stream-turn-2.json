@@ -1,0 +1,606 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-5-5-default/responses/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "amazon-bedrock"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "function_call",
+              "id": "call_216c8aaa751043adadfce5d4213c4935",
+              "status": "completed",
+              "call_id": "toolu_bdrk_015Z8c3EwWErN7pgF5sdWErL",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_19e5025745d14934b335d6a5b6122276",
+              "status": "completed",
+              "call_id": "toolu_bdrk_016iNPc4Hzk2bbb5DESSwHuY",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_bdrk_015Z8c3EwWErN7pgF5sdWErL",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "toolu_bdrk_016iNPc4Hzk2bbb5DESSwHuY",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5-5--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "global.anthropic.claude-opus-5-5",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "anthropic:messages",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "anthropic/claude-opus-5.5",
+                "status": "in_progress",
+                "output": [],
+                "usage": {
+                  "input_tokens": 630,
+                  "output_tokens": 16,
+                  "total_tokens": 646,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "in_progress",
+                "call_id": "$identity-1",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 2,
+              "item_id": "$identity-2",
+              "output_index": 0,
+              "delta": ""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 3,
+              "item_id": "$identity-2",
+              "output_index": 0,
+              "delta": "{\"key\":"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 4,
+              "item_id": "$identity-2",
+              "output_index": 0,
+              "delta": " \"alpha"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 5,
+              "item_id": "$identity-2",
+              "output_index": 0,
+              "delta": "\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 6,
+              "item_id": "$identity-2",
+              "output_index": 0,
+              "name": "lookup",
+              "arguments": "{\"key\": \"alpha\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 7,
+              "output_index": 0,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "completed",
+                "call_id": "$identity-1",
+                "name": "lookup",
+                "arguments": "{\"key\": \"alpha\"}"
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 8,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-4",
+                "status": "in_progress",
+                "call_id": "$identity-3",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 9,
+              "item_id": "$identity-4",
+              "output_index": 1,
+              "delta": ""
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 10,
+              "item_id": "$identity-4",
+              "output_index": 1,
+              "delta": "{\"key\":"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 11,
+              "item_id": "$identity-4",
+              "output_index": 1,
+              "delta": " \"beta\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 12,
+              "item_id": "$identity-4",
+              "output_index": 1,
+              "name": "lookup",
+              "arguments": "{\"key\": \"beta\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 13,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-4",
+                "status": "completed",
+                "call_id": "$identity-3",
+                "name": "lookup",
+                "arguments": "{\"key\": \"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 14,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "anthropic/claude-opus-5.5",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "function_call",
+                    "id": "$identity-2",
+                    "status": "completed",
+                    "call_id": "$identity-1",
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"alpha\"}"
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-4",
+                    "status": "completed",
+                    "call_id": "$identity-3",
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"beta\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 630,
+                  "output_tokens": 94,
+                  "total_tokens": 724,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/global.anthropic.claude-opus-5-5/invoke-with-response-stream",
+      "body": {
+        "anthropic_version": "bedrock-2023-05-31",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_015Z8c3EwWErN7pgF5sdWErL",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_bdrk_016iNPc4Hzk2bbb5DESSwHuY",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_015Z8c3EwWErN7pgF5sdWErL",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key."
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_bdrk_016iNPc4Hzk2bbb5DESSwHuY",
+                "content": "Error: the lookup service is busy. Call lookup again with the same key."
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "anthropic/claude-opus-5.5",
+          "object": "response",
+          "output": [],
+          "status": "in_progress",
+          "usage": {
+            "input_tokens": 630,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 16,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 646
+          }
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "anthropic:messages"
+        }
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "$identity-1",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "",
+        "item_id": "$identity-2",
+        "output_index": 0,
+        "sequence_number": 2,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "{\"key\":",
+        "item_id": "$identity-2",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": " \"alpha",
+        "item_id": "$identity-2",
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "\"}",
+        "item_id": "$identity-2",
+        "output_index": 0,
+        "sequence_number": 5,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\": \"alpha\"}",
+        "item_id": "$identity-2",
+        "name": "lookup",
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\": \"alpha\"}",
+          "call_id": "$identity-1",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 0,
+        "sequence_number": 7,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "$identity-3",
+          "id": "$identity-4",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 8,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "",
+        "item_id": "$identity-4",
+        "output_index": 1,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": "{\"key\":",
+        "item_id": "$identity-4",
+        "output_index": 1,
+        "sequence_number": 10,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "delta": " \"beta\"}",
+        "item_id": "$identity-4",
+        "output_index": 1,
+        "sequence_number": 11,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\": \"beta\"}",
+        "item_id": "$identity-4",
+        "name": "lookup",
+        "output_index": 1,
+        "sequence_number": 12,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\": \"beta\"}",
+          "call_id": "$identity-3",
+          "id": "$identity-4",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 13,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "anthropic/claude-opus-5.5",
+          "object": "response",
+          "output": [
+            {
+              "arguments": "{\"key\": \"alpha\"}",
+              "call_id": "$identity-1",
+              "id": "$identity-2",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            },
+            {
+              "arguments": "{\"key\": \"beta\"}",
+              "call_id": "$identity-3",
+              "id": "$identity-4",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 630,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 94,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 724
+          }
+        },
+        "sequence_number": 14,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "92648d3894465cfb56b1d995142ef3ae605925d25c7fd8a87abef4572f71cf9c"
+}

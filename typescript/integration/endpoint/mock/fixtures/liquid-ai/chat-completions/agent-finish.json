@@ -1,0 +1,66 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "liquid-ai",
+  "responses": {
+    "lfm3-1.7b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user wants me to call the finish tool with reason including AA_MATRIX_TOOL_731 and paths. The task was: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\"\n\nI already called exec_command once. Now I need to call finish with reason mentioning AA_MATRIX_TOOL_731 and paths. Paths - what path? The command was `printf AA_MATRIX_TOOL_731` which just printed the string. There's no file path specified. Perhaps paths should be something like the command or nothing? Let me think.\n\nThe finish tool requires parameters: reason (string) and paths (array of strings). I'll provide a reasonable reason and maybe an empty list or a placeholder. Since there's no specific path mentioned, I could pass an empty array or perhaps the path is not applicable. I'll go with a simple reason containing AA_MATRIX_TOOL_731 and paths as an empty list... but typically they'd expect some path. Hmm.\n\nGiven the instruction \"include AA_MATRIX_TOOL_731 in the reason\" and \"paths: List of file paths created or modified. Do not include directories, only files.\" I didn't create any file. But the exec_command might have created output? Not really. I'll just pass an empty list for paths. Or maybe I should reference the command name as a path? Unclear. I'll go with reason: \"AA_MATRIX_TOOL_731\" and paths: [] — but that might be invalid. Let me consider typical usage: In these tasks, often they want you to mention the tool name in the reason and possibly list the path where it was run. Since exec_command ran `printf AA_MATRIX_TOOL_731`, maybe the path is `/dev/stdin`? No.\n\nI'll just do:\n\n{\n  \"reason\": \"AA_MATRIX_TOOL_731\",\n  \"paths\": []\n}\n\nLet me proceed.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731 executed via exec_command; result was 'AA_MATRIX_TOOL_731'. \", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_57589dcf7ba88844_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_57589dcf7ba88844",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 490,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-1.7b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches/cancel-refuses-a-foreign-job-id",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches/fixture-foreign-job/cancel",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_not_found",
+            "message": "The Batch job is unavailable."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "batch_not_found",
+      "message": "The Batch job is unavailable."
+    }
+  },
+  "caseDigest": "e34efc8176da5fe3191e43ac74d95006f6655a1ff1b722e844c5507a0e9221cb"
+}

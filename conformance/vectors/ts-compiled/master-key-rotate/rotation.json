@@ -1,0 +1,50 @@
+{
+  "note": "Master-key rotation golden (INPUT→EXPECTED, NOT a fixed point). Each port asserts serialize(rotate(narrow(input.stored.config), computeMasterKeyVerifier(newKey, root))) deep-equals expected.config — i.e. that a rotate replaces server.masterKeyVerifier and changes NOTHING ELSE: sealedKeys, credentialVersions and server.port all ride through untouched. Then: verify(oldKey) against expected.config.server.masterKeyVerifier must FAIL and verify(newKey) must PASS, both under `root`. The verifier is unsalted (hmac1:v1: + HMAC-SHA-256(root, key)), so every value here is reproducible in any language; `root` is pinned in this file and threaded explicitly, never read from the environment. Behavioural cases (confirm-mismatch aborts with no write, non-interactive fast-exit, no-store refusal, writer-conflict refusal) involve prompting/fs/locks and are a per-port test checklist, not vectors. Dummy secrets. See conformance/VECTORS.md.",
+  "root": "5555555555555555555555555555555555555555555555555555555555555555",
+  "oldKey": "old-master-key-conformance",
+  "newKey": "new-master-key-conformance",
+  "input": {
+    "stored": {
+      "config": {
+        "server": {
+          "port": 4000,
+          "masterKeyVerifier": "hmac1:v1:fa25392ff29594e403438909889f6ef6f927bba55ea4518a3abdba93172da1f9"
+        }
+      },
+      "sealedKeys": {
+        "OPENAI_API_KEY": {
+          "schemaVersion": 1,
+          "ciphertext": "Y2lwaGVydGV4dC1kdW1teQ",
+          "nonce": "bm9uY2UtZHVtbXk",
+          "algorithm": "AES-256-GCM",
+          "wrappedDek": "d3JhcHBlZC1kZWstZHVtbXk",
+          "kekId": "kek_conformance",
+          "kekVersion": 1,
+          "aad": {
+            "tenantId": "local",
+            "credentialBindingId": "OPENAI_API_KEY",
+            "providerSlot": "openai/api-key",
+            "credentialVersion": 2,
+            "schemaVersion": 1
+          },
+          "createdAt": "2026-08-05T10:00:00.000Z",
+          "rewrappedAt": null
+        }
+      },
+      "credentialVersions": {
+        "OPENAI_API_KEY": 2
+      }
+    }
+  },
+  "expected": {
+    "config": {
+      "server": {
+        "port": 4000,
+        "masterKeyVerifier": "hmac1:v1:ca79d392d3076e284ee130110c2369aede68d6cea0936e140c006913bf5744f9"
+      }
+    },
+    "masterKeyVerifier": "hmac1:v1:ca79d392d3076e284ee130110c2369aede68d6cea0936e140c006913bf5744f9",
+    "oldKeyVerifies": false,
+    "newKeyVerifies": true
+  }
+}

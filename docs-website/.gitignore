@@ -1,0 +1,24 @@
+# Dependencies
+/node_modules
+
+# Next.js build output
+/.next/
+/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Generated LLM/discovery artifacts emitted into public/ by generate-raw-md.mjs
+# at dev/build time — not source. (public/install.sh is a hand-authored static
+# file and IS tracked.) Native app/sitemap.ts + app/robots.ts are code, not here.
+/public/**/*.md
+/public/llms.txt
+/public/llms-full.txt
+/public/search-index.json
+/public/errors.json
+/public/catalog.json
+/public/sdk-errors.json
+/public/language-support.json
+
+# Env / OS / editors
+.env*.local
+.DS_Store

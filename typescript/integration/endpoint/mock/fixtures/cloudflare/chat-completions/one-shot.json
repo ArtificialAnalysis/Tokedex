@@ -1,0 +1,50 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cloudflare",
+  "responses": {
+    "@cf/openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier present in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "function_call": null,
+              "reasoning": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nInterpretation: The user wants to know which identifier appears in the given message. The message is \"AA_MATRIX_ONE_SHOT_419\". They ask \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" Possibly they want to identify the identifier string itself. So answer: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Or \"AA_MATRIX_ONE_SHOT_419 is the identifier.\" The instruction: answer in one short sentence, no tools.\n\nThus answer: \"The identifier present is AA_MATRIX_ONE_SHOT_419.\"",
+              "reasoning_content": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nInterpretation: The user wants to know which identifier appears in the given message. The message is \"AA_MATRIX_ONE_SHOT_419\". They ask \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" Possibly they want to identify the identifier string itself. So answer: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Or \"AA_MATRIX_ONE_SHOT_419 is the identifier.\" The instruction: answer in one short sentence, no tools.\n\nThus answer: \"The identifier present is AA_MATRIX_ONE_SHOT_419.\"",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6ec7e44d6d022875",
+        "model": "@cf/openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "neurons": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

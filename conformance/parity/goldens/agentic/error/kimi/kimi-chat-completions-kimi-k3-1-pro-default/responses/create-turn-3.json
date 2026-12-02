@@ -1,0 +1,379 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/kimi/kimi-chat-completions-kimi-k3-1-pro-default/responses/create-turn-3",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "kimi"
+        },
+        "body": {
+          "model": "moonshotai/kimi-k3.1-pro",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_fc4237f1ec3441c4bddb633b8a079ae2",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "I need respond to user request tool lookups alpha beta both at once or sequential, then reply values joined hyphen nothing else. I have functions.lookup tool. Should call both parallel probably. Should inspect results then concatenate. Must ensure no extra response. I'll call multi_tool_use.parallel with two functions.lookup keys."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "msg_34183d3500d746d1a6349694e9c9c38f",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "call_f7d1801eb458473795086829033eb029",
+              "status": "completed",
+              "call_id": "lookup_0_5e41c210",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_fbc5456d48fe44c4ac6d1cffd92660b8",
+              "status": "completed",
+              "call_id": "lookup_1_b1949c59",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "lookup_0_5e41c210",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "lookup_1_b1949c59",
+              "output": "Error: the lookup service is busy. Call lookup again with the same key."
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_f4a28918ec7e405d9a657fd1b3cf7cf7",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Both busy need retry same keys. Could parallel again."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "msg_5e6a853169c647c0a67fa77b53012f7f",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "call_8a021447b9a541d9b0e49f10d7e9e953",
+              "status": "completed",
+              "call_id": "lookup_2_b599a1ab",
+              "name": "lookup",
+              "arguments": "{\"key\":\"alpha\"}"
+            },
+            {
+              "type": "function_call",
+              "id": "call_6a735798ea5642cf9617a549ff978b5b",
+              "status": "completed",
+              "call_id": "lookup_3_04b5e67a",
+              "name": "lookup",
+              "arguments": "{\"key\":\"beta\"}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "lookup_2_b599a1ab",
+              "output": "AB2A2 45"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "lookup_3_04b5e67a",
+              "output": "BC262 35"
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "kimi-chat-completions--kimi-k3.1-pro--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "kimi-k3.1-pro",
+          "x-tokedex-provider": "kimi",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1795929829,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "status": "completed",
+          "output": [
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_00000000000000000000000000000001",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Now respond exactly \"AB2A2 45-BC262 35\". Nothing else."
+                }
+              ],
+              "summary": []
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "AB2A2 45-BC262 35",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 578,
+            "output_tokens": 46,
+            "total_tokens": 624,
+            "input_tokens_details": {
+              "cached_tokens": 256,
+              "cache_write_tokens": 256
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 20
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "kimi:openai-chat",
+            "fidelity": "native",
+            "degradations": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.moonshot.ai/v1/chat/completions",
+      "body": {
+        "model": "kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "reasoning_content": "I need respond to user request tool lookups alpha beta both at once or sequential, then reply values joined hyphen nothing else. I have functions.lookup tool. Should call both parallel probably. Should inspect results then concatenate. Must ensure no extra response. I'll call multi_tool_use.parallel with two functions.lookup keys.",
+            "tool_calls": [
+              {
+                "id": "lookup_0_5e41c210",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_1_b1949c59",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_0_5e41c210",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_1_b1949c59",
+            "content": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "reasoning_content": "Both busy need retry same keys. Could parallel again.",
+            "tool_calls": [
+              {
+                "id": "lookup_2_b599a1ab",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              },
+              {
+                "id": "lookup_3_04b5e67a",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_2_b599a1ab",
+            "content": "AB2A2 45"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup_3_04b5e67a",
+            "content": "BC262 35"
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1795929829,
+      "id": "$identity-0",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "text": "Now respond exactly \"AB2A2 45-BC262 35\". Nothing else.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "AB2A2 45-BC262 35",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 578,
+        "input_tokens_details": {
+          "cache_write_tokens": 256,
+          "cached_tokens": 256
+        },
+        "output_tokens": 46,
+        "output_tokens_details": {
+          "reasoning_tokens": 20
+        },
+        "total_tokens": 624
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "kimi:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "6752a671c83cc8aaf33dbdb36e4d3b69638ac0cfbacf29fa8f72a6beb1c5ce3c"
+}

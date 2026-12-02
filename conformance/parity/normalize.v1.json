@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "parity-normalize.v1",
+  "description": "What may differ between two runs of one case: identities and clocks the host mints, and HTTP client defaults. Everything else is compared exactly. README.md gives the algorithm; normalize/vectors.v1.json pins it for every language.",
+  "keyOrder": "code-point",
+  "identities": {
+    "keys": [
+      "id",
+      "item_id",
+      "response_id",
+      "call_id",
+      "tool_use_id",
+      "key_id"
+    ],
+    "exempt": "strings-in-upstream-exchanges",
+    "placeholder": "$identity-{n}",
+    "routerReasoning": {
+      "key": "id",
+      "whenType": "reasoning",
+      "pattern": "^rs_tokedex_[0-9a-f]{32}$",
+      "prefix": "router-reasoning:"
+    }
+  },
+  "clocks": {
+    "placeholder": "$clock",
+    "rules": [
+      {
+        "objectEquals": "response",
+        "keys": "case.generatedClocks"
+      },
+      {
+        "objectPrefix": "chat.completion",
+        "keys": [
+          "created"
+        ]
+      }
+    ],
+    "stableValue": 1767225600
+  },
+  "upstreamRequest": {
+    "fields": [
+      "method",
+      "url",
+      "body",
+      "headers",
+      "headerNames"
+    ],
+    "headerValues": [
+      "anthropic-beta",
+      "content-type",
+      "x-session-affinity",
+      "x-grok-conv-id"
+    ],
+    "headerNamesDropped": [
+      "accept",
+      "accept-encoding",
+      "connection",
+      "content-length",
+      "host",
+      "user-agent"
+    ]
+  },
+  "gatewayResponse": {
+    "headerValues": [
+      "cache-control",
+      "content-type",
+      "x-tokedex-deployment",
+      "x-tokedex-fidelity-policy",
+      "x-tokedex-fidelity-v1",
+      "x-tokedex-model",
+      "x-tokedex-provider",
+      "x-tokedex-strategy",
+      "x-tokedex-token-count"
+    ]
+  },
+  "gatewayRequest": {
+    "headerValues": [
+      "content-type",
+      "x-tokedex-fidelity-policy",
+      "x-tokedex-provider",
+      "x-tokedex-provider-order",
+      "anthropic-beta",
+      "anthropic-version"
+    ],
+    "credentialHeaders": [
+      "authorization",
+      "x-api-key",
+      "x-goog-api-key"
+    ],
+    "credentialPlaceholder": "$api-key"
+  }
+}

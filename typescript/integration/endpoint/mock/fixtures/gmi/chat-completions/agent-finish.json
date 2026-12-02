@@ -1,0 +1,65 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "The command executed successfully and returned the expected output. Now I'll finish the task as instructed.",
+              "reasoning_content": "The exec_command ran and output \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with the reason including AA_MATRIX_TOOL_731.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task complete. I called exec_command exactly once with `printf AA_MATRIX_TOOL_731`, which output AA_MATRIX_TOOL_731 as expected. The result confirms successful execution: AA_MATRIX_TOOL_731.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_e16a231d0dc44841_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e16a231d0dc44841",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 111,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "request_id": "req_mock_e16a231d0dc44841",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

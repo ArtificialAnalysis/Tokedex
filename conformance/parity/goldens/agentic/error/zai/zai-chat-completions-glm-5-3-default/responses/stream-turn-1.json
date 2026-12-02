@@ -1,0 +1,1034 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/zai/zai-chat-completions-glm-5-3-default/responses/stream-turn-1",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "zai"
+        },
+        "body": {
+          "model": "z-ai/glm-5.3",
+          "input": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            }
+          ],
+          "store": false,
+          "max_output_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "zai-chat-completions--glm-5.3--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "glm-5.3",
+          "x-tokedex-provider": "zai",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "zai:openai-chat",
+                "fidelity": "native",
+                "degradations": []
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929845,
+                "model": "z-ai/glm-5.3",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": ""
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": ""
+              }
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 3,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "The"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 4,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " user wants"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 5,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " me to"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 6,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " look"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 7,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " up two"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 8,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " keys \""
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 9,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "alpha\""
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 10,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " and \""
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 11,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "beta\","
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 12,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " both independent"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 13,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " calls,"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 14,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " so I"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 15,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " should make"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 16,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " them in"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 17,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " the same"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 18,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " block."
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 19,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " Then"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 20,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " reply with"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 21,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " the two"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 22,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " values joined"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 23,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " by a"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 24,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " hyphen"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 25,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "."
+            }
+          },
+          {
+            "event": "response.reasoning_text.done",
+            "data": {
+              "type": "response.reasoning_text.done",
+              "sequence_number": 26,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen."
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 27,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "reasoning_text",
+                "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen."
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 28,
+              "output_index": 0,
+              "item": {
+                "type": "reasoning",
+                "id": "rs_tokedex_00000000000000000000000000000001",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "reasoning_text",
+                    "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen."
+                  }
+                ],
+                "summary": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 29,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "in_progress",
+                "call_id": "call_8f5a20c9553b40628562db3d",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 30,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "{\"key\": \"alpha\"}"
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 31,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "in_progress",
+                "call_id": "call_e5598f1856a14c6fadadfcd8",
+                "name": "lookup",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 32,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "{\"key\": \"beta\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 33,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "name": "lookup",
+              "arguments": "{\"key\": \"alpha\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 34,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "completed",
+                "call_id": "call_8f5a20c9553b40628562db3d",
+                "name": "lookup",
+                "arguments": "{\"key\": \"alpha\"}"
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 35,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "name": "lookup",
+              "arguments": "{\"key\": \"beta\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 36,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "completed",
+                "call_id": "call_e5598f1856a14c6fadadfcd8",
+                "name": "lookup",
+                "arguments": "{\"key\": \"beta\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 37,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1795929845,
+                "completed_at": 1767225600,
+                "model": "z-ai/glm-5.3",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_tokedex_00000000000000000000000000000001",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "reasoning_text",
+                        "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen."
+                      }
+                    ],
+                    "summary": []
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-2",
+                    "status": "completed",
+                    "call_id": "call_8f5a20c9553b40628562db3d",
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"alpha\"}"
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-3",
+                    "status": "completed",
+                    "call_id": "call_e5598f1856a14c6fadadfcd8",
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"beta\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 209,
+                  "output_tokens": 61,
+                  "total_tokens": 270,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 42
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.z.ai/api/paas/v4/chat/completions",
+      "body": {
+        "model": "glm-5.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          }
+        ],
+        "max_tokens": 2048,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1795929845,
+          "id": "$identity-0",
+          "model": "z-ai/glm-5.3",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "zai:openai-chat"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "in_progress",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "The",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " user wants",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 4,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " me to",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 5,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " look",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " up two",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 7,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " keys \"",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 8,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "alpha\"",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " and \"",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 10,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "beta\",",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 11,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " both independent",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 12,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " calls,",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 13,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " so I",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 14,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " should make",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 15,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " them in",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 16,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " the same",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 17,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " block.",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 18,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " Then",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 19,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " reply with",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 20,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " the two",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 21,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " values joined",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 22,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " by a",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 23,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " hyphen",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 24,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ".",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 25,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 26,
+        "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen.",
+        "type": "response.reasoning_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen.",
+          "type": "reasoning_text"
+        },
+        "sequence_number": 27,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "router-reasoning:$identity-1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        },
+        "output_index": 0,
+        "sequence_number": 28,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_8f5a20c9553b40628562db3d",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 29,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\": \"alpha\"}",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 30,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_e5598f1856a14c6fadadfcd8",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 31,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"key\": \"beta\"}",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 32,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"key\": \"alpha\"}",
+        "item_id": "$identity-2",
+        "name": "lookup",
+        "output_index": 1,
+        "sequence_number": 33,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\": \"alpha\"}",
+          "call_id": "call_8f5a20c9553b40628562db3d",
+          "id": "$identity-2",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 34,
+        "type": "response.output_item.done"
+      },
+      {
+        "arguments": "{\"key\": \"beta\"}",
+        "item_id": "$identity-3",
+        "name": "lookup",
+        "output_index": 2,
+        "sequence_number": 35,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"key\": \"beta\"}",
+          "call_id": "call_e5598f1856a14c6fadadfcd8",
+          "id": "$identity-3",
+          "name": "lookup",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 36,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1795929845,
+          "id": "$identity-0",
+          "model": "z-ai/glm-5.3",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "text": "The user wants me to look up two keys \"alpha\" and \"beta\", both independent calls, so I should make them in the same block. Then reply with the two values joined by a hyphen.",
+                  "type": "reasoning_text"
+                }
+              ],
+              "id": "router-reasoning:$identity-1",
+              "status": "completed",
+              "summary": [],
+              "type": "reasoning"
+            },
+            {
+              "arguments": "{\"key\": \"alpha\"}",
+              "call_id": "call_8f5a20c9553b40628562db3d",
+              "id": "$identity-2",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            },
+            {
+              "arguments": "{\"key\": \"beta\"}",
+              "call_id": "call_e5598f1856a14c6fadadfcd8",
+              "id": "$identity-3",
+              "name": "lookup",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 209,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 61,
+            "output_tokens_details": {
+              "reasoning_tokens": 42
+            },
+            "total_tokens": 270
+          }
+        },
+        "sequence_number": 37,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "959080b1091865c78f0b16689511f795d885c487eb5e6f52167bea423ba435db"
+}

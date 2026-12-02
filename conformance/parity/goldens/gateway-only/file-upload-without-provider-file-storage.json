@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/file-upload-without-provider-file-storage",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/files",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "not_found",
+            "message": "not found",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "not_found",
+      "message": "not found",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "bd744e78ecf641aa9b8e45bb7ce42941d88321719a6dd5bd5b63c98906bdb86f"
+}

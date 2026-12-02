@@ -1,0 +1,42 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "stepfun",
+  "responses": {
+    "step-5-preview": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning": "The user is asking me to recall the project codename they mentioned earlier. In the conversation, they stated: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" I acknowledged it. Now they're asking me to state it back in one short sentence.\n\nI should answer directly and concisely: \"The project codename is violet-731.\" This is short, direct, and accurate.",
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned earlier. In the conversation, they stated: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" I acknowledged it. Now they're asking me to state it back in one short sentence.\n\nI should answer directly and concisely: \"The project codename is violet-731.\" This is short, direct, and accurate.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_240ba20a543d5c87",
+        "model": "step-5-preview",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

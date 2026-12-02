@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "history-count/messages-estimates-admitted-history-on-openai-chat-completions",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "system": [
+            {
+              "type": "text",
+              "text": "Be brief."
+            },
+            {
+              "type": "text",
+              "text": "Use tools.",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ],
+          "tools": [
+            {
+              "name": "lookup",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "promptCacheBreakpoint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": "Ready"
+            },
+            {
+              "role": "user",
+              "content": "Look it up"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Checking"
+                },
+                {
+                  "type": "tool_use",
+                  "id": "call_one",
+                  "name": "lookup",
+                  "input": {}
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_one",
+                  "content": "Found"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-token-count": "estimated"
+        },
+        "body": {
+          "input_tokens": 192
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": true,
+      "input_tokens": 192
+    }
+  },
+  "caseDigest": "ab53f4fc0b8288dd1be293a10dcad9dae88cdd3da56946736691c78a233d6eb3"
+}

@@ -1,0 +1,288 @@
+{
+  "note": "OTLP observability behavior conformance golden. Each implementation must synthesize the listed sink events, export one span, and match the expected resource/span attributes while keeping forbidden payload text out. Generated from the TypeScript canonical contract in packages/_test-suite/src/export-conformance.ts.",
+  "cases": [
+    {
+      "name": "direct-success-metadata-only",
+      "serviceName": "tokedex-conformance",
+      "now": "2026-06-01T00:00:01.000Z",
+      "context": {
+        "endpoint": "direct",
+        "trajectoryId": "traj_conformance",
+        "traceId": "0123456789abcdef0123456789abcdef",
+        "projectId": "proj_conformance",
+        "projectName": "Conformance project",
+        "tags": [
+          "conformance",
+          "direct"
+        ],
+        "keyHash": "key_conformance",
+        "keyLabel": "conformance key"
+      },
+      "requestStart": {
+        "requestId": "req_conformance",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "startedAt": "2026-06-01T00:00:00.000Z",
+        "routeTags": [
+          "prod",
+          "conformance"
+        ],
+        "requestSummary": {
+          "messageCount": 1,
+          "hasTools": false,
+          "hasImages": false,
+          "hasReasoning": false
+        }
+      },
+      "response": {
+        "requestId": "req_conformance",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "durationMs": 1000,
+        "finishReason": "stop",
+        "usage": {
+          "inputTokens": 10,
+          "outputTokens": 5,
+          "totalTokens": 15,
+          "cachedInputTokens": 2,
+          "cacheCreationInputTokens": 1,
+          "reasoningOutputTokens": 3,
+          "imageInputTokens": 4,
+          "audioInputTokens": 5
+        }
+      },
+      "expected": {
+        "spanName": "llm openai/gpt-4o-mini",
+        "statusCode": 1,
+        "resourceAttributes": {
+          "service.name": {
+            "stringValue": "tokedex-conformance"
+          }
+        },
+        "attributes": {
+          "gen_ai.operation.name": {
+            "stringValue": "chat"
+          },
+          "gen_ai.provider.name": {
+            "stringValue": "openai"
+          },
+          "gen_ai.system": {
+            "stringValue": "openai"
+          },
+          "gen_ai.request.model": {
+            "stringValue": "gpt-4o-mini"
+          },
+          "gen_ai.response.model": {
+            "stringValue": "gpt-4o-mini"
+          },
+          "gen_ai.usage.input_tokens": {
+            "intValue": "10"
+          },
+          "gen_ai.usage.output_tokens": {
+            "intValue": "5"
+          },
+          "gen_ai.usage.cache_read.input_tokens": {
+            "intValue": "2"
+          },
+          "gen_ai.usage.cache_creation.input_tokens": {
+            "intValue": "1"
+          },
+          "gen_ai.usage.reasoning.output_tokens": {
+            "intValue": "3"
+          },
+          "gen_ai.usage.total_tokens": {
+            "intValue": "15"
+          },
+          "tokedex.endpoint": {
+            "stringValue": "direct"
+          },
+          "tokedex.provider": {
+            "stringValue": "openai"
+          },
+          "tokedex.model": {
+            "stringValue": "gpt-4o-mini"
+          },
+          "tokedex.request.id": {
+            "stringValue": "req_conformance"
+          },
+          "tokedex.trajectory_id": {
+            "stringValue": "traj_conformance"
+          },
+          "tokedex.trace_id": {
+            "stringValue": "0123456789abcdef0123456789abcdef"
+          },
+          "tokedex.project.id": {
+            "stringValue": "proj_conformance"
+          },
+          "tokedex.project.name": {
+            "stringValue": "Conformance project"
+          },
+          "tokedex.key.hash": {
+            "stringValue": "key_conformance"
+          },
+          "tokedex.key.label": {
+            "stringValue": "conformance key"
+          },
+          "tokedex.tags": {
+            "arrayValue": {
+              "values": [
+                {
+                  "stringValue": "prod"
+                },
+                {
+                  "stringValue": "conformance"
+                },
+                {
+                  "stringValue": "direct"
+                }
+              ]
+            }
+          },
+          "tokedex.request.message_count": {
+            "intValue": "1"
+          },
+          "tokedex.request.has_tools": {
+            "boolValue": false
+          },
+          "tokedex.request.has_images": {
+            "boolValue": false
+          },
+          "tokedex.request.has_reasoning": {
+            "boolValue": false
+          },
+          "tokedex.usage.input_tokens": {
+            "intValue": "10"
+          },
+          "tokedex.usage.output_tokens": {
+            "intValue": "5"
+          },
+          "tokedex.usage.non_cached_input_tokens": {
+            "intValue": "7"
+          },
+          "tokedex.usage.cached_input_tokens": {
+            "intValue": "2"
+          },
+          "tokedex.usage.cache_creation_input_tokens": {
+            "intValue": "1"
+          },
+          "tokedex.usage.total_tokens": {
+            "intValue": "15"
+          },
+          "tokedex.usage.image_input_tokens": {
+            "intValue": "4"
+          },
+          "tokedex.usage.audio_input_tokens": {
+            "intValue": "5"
+          },
+          "tokedex.duration_ms": {
+            "intValue": "1000"
+          },
+          "tokedex.finish_reason": {
+            "stringValue": "stop"
+          },
+          "gen_ai.response.finish_reasons": {
+            "arrayValue": {
+              "values": [
+                {
+                  "stringValue": "stop"
+                }
+              ]
+            }
+          }
+        },
+        "absentAttributes": [
+          "gen_ai.input.messages",
+          "gen_ai.output.messages",
+          "openinference.span.kind",
+          "llm.system",
+          "llm.token_count.prompt",
+          "llm.token_count.total"
+        ]
+      },
+      "forbiddenPayloadSubstrings": [
+        "do-not-leak",
+        "secret prompt"
+      ]
+    },
+    {
+      "name": "direct-success-unreported-counts-left-out",
+      "serviceName": "tokedex-conformance",
+      "now": "2026-06-01T00:00:01.000Z",
+      "context": {
+        "endpoint": "direct",
+        "trajectoryId": "traj_unreported"
+      },
+      "requestStart": {
+        "requestId": "req_unreported",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "startedAt": "2026-06-01T00:00:00.000Z",
+        "requestSummary": {
+          "messageCount": 1,
+          "hasTools": false,
+          "hasImages": false,
+          "hasReasoning": false
+        }
+      },
+      "response": {
+        "requestId": "req_unreported",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "durationMs": 1000,
+        "finishReason": "stop",
+        "usage": {
+          "inputTokens": 10,
+          "outputTokens": 5,
+          "totalTokens": 15,
+          "cachedInputTokens": 0
+        }
+      },
+      "expected": {
+        "spanName": "llm openai/gpt-4o-mini",
+        "statusCode": 1,
+        "resourceAttributes": {
+          "service.name": {
+            "stringValue": "tokedex-conformance"
+          }
+        },
+        "attributes": {
+          "gen_ai.usage.input_tokens": {
+            "intValue": "10"
+          },
+          "gen_ai.usage.output_tokens": {
+            "intValue": "5"
+          },
+          "gen_ai.usage.cache_read.input_tokens": {
+            "intValue": "0"
+          },
+          "gen_ai.usage.total_tokens": {
+            "intValue": "15"
+          },
+          "tokedex.usage.input_tokens": {
+            "intValue": "10"
+          },
+          "tokedex.usage.output_tokens": {
+            "intValue": "5"
+          },
+          "tokedex.usage.non_cached_input_tokens": {
+            "intValue": "10"
+          },
+          "tokedex.usage.cached_input_tokens": {
+            "intValue": "0"
+          },
+          "tokedex.usage.total_tokens": {
+            "intValue": "15"
+          }
+        },
+        "absentAttributes": [
+          "gen_ai.usage.cache_creation.input_tokens",
+          "gen_ai.usage.reasoning.output_tokens",
+          "tokedex.usage.cache_creation_input_tokens",
+          "tokedex.usage.image_input_tokens",
+          "tokedex.usage.audio_input_tokens"
+        ]
+      },
+      "forbiddenPayloadSubstrings": []
+    }
+  ]
+}

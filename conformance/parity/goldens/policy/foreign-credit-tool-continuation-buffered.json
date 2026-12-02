@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "policy/foreign-credit-tool-continuation-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "unowned-fixture-call",
+                  "name": "echo",
+                  "input": {}
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "unowned-fixture-call",
+                  "content": "result"
+                }
+              ]
+            }
+          ],
+          "fallback_credit_token": "obvious-fixture-credit",
+          "tools": [
+            {
+              "name": "echo",
+              "input_schema": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.messages"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.messages"
+    }
+  },
+  "caseDigest": "3cb30c25f409bc58f4f654ee48b7cf271c5510b9e3d9d93ee65b8b886e093e51"
+}

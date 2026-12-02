@@ -1,0 +1,5293 @@
+{
+  "schemaVersion": "sdk-export-contract.v1",
+  "reference": {
+    "sdk": "typescript/packages/sdk/src/index.ts"
+  },
+  "interpretation": "Application exports and their language-native equivalents. Behavioral evidence is executable proof, not an API-presence assertion. Native resource replay compares SDKs with gateway wire contracts; canonical fixtures separately exercise internal engines. Core/provider composition is outside the SDK facade.",
+  "exports": [
+    {
+      "surface": "sdk",
+      "typescript": "AllRoutesFailedError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.AllRoutesFailedError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_all_routes_failed_carries_attempts"
+          },
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_network_configuration_allroutes_toolexec"
+          },
+          {
+            "path": "python/tests/core/test_stream.py",
+            "test": "test_all_routes_failed_to_open"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::AllRoutesFailed",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "all_routes_failed_when_every_route_non_retryable"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/errors.rs",
+            "test": "not_retryable_on_terminal_errors"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/errors.rs",
+            "test": "to_data_all_routes_failed_carries_full_attempts"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/stream.rs",
+            "test": "all_routes_failed_to_open"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "AuthenticationError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.AuthenticationError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_failover_on_non_retryable_second_route_succeeds"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_all_routes_failed_carries_attempts"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_overlays_route_model_on_failover"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Provider",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "canonical_factory_defaults_obey_request_precedence_and_candidate_bounds"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "gives_up_after_max_attempts_with_typed_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "BadRequestError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.BadRequestError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_provider_subkinds"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Provider",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "canonical_factory_defaults_obey_request_precedence_and_candidate_bounds"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "gives_up_after_max_attempts_with_typed_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "BatchClientError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.sdk.batch.BatchClientError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/sdk/test_batch.py",
+            "test": "test_batch_requests_preserve_http_errors_and_do_not_follow_redirects"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::BatchClientError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex/tests/batch.rs",
+            "test": "surfaces_http_errors_without_following_redirects_or_invalid_ids"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ConfigurationError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.ConfigurationError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_untyped_throw_classified_as_configuration_no_retry_no_sleep"
+          },
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_network_configuration_allroutes_toolexec"
+          },
+          {
+            "path": "python/tests/core/test_provider.py",
+            "test": "test_define_provider_rejects_declared_cap_missing_method"
+          },
+          {
+            "path": "python/tests/core/test_provider.py",
+            "test": "test_validate_rejects_declared_cap_missing_method_with_descriptive_message"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Configuration",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "fidelity_veto_precedes_invocation_and_is_never_retried"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/structured.rs",
+            "test": "non_object_schema_is_configuration_error"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/provider.rs",
+            "test": "default_stream_yields_a_single_provider_author_bug_error"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "no_routes_is_configuration_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ContextWindowExceededError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.ContextWindowExceededError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_provider_subkinds"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Provider",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "canonical_factory_defaults_obey_request_precedence_and_candidate_bounds"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "gives_up_after_max_attempts_with_typed_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "DocumentInputError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.DocumentInputError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_documents.py",
+            "test": "test_redirect_to_private_address_is_refused_without_second_dispatch"
+          },
+          {
+            "path": "python/tests/core/test_documents.py",
+            "test": "test_repeated_document_is_fetched_once_and_charged_for_every_copy"
+          },
+          {
+            "path": "python/tests/core/test_documents.py",
+            "test": "test_pdf_header_does_not_admit_invalid_bytes"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::DocumentInputError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/documents.rs",
+            "test": "redirect_to_private_address_never_dispatches_second_hop"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/documents.rs",
+            "test": "duplicate_pdf_is_fetched_once_but_every_copy_is_charged"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/documents.rs",
+            "test": "pdf_header_does_not_admit_invalid_bytes"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "EventBatchSchema",
+      "audience": "integrator",
+      "python": {
+        "symbol": "tokedex.telemetry.schema.EventBatchSchema",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/telemetry/test_schema.py",
+            "test": "test_public_schema_exports_validate_generated_wire_contracts"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::telemetry::validate_event_batch",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-engine/tests/public_boundaries.rs",
+            "test": "public_egress_and_telemetry_boundaries_reject_credentials_and_request_content"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "GatewayError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.engine.GatewayError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/engine/test_compiled_execution.py",
+            "test": "test_stored_handoff_survives_credential_rotation_and_keeps_expiry"
+          },
+          {
+            "path": "python/tests/engine/test_compiled_execution.py",
+            "test": "test_response_reservation_excludes_concurrent_resume_and_releases_on_abort"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::GatewayError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-engine/tests/review_continuation.rs",
+            "test": "shared_custom_continuation_binds_endpoint_path_and_upstream_model",
+            "via": "the public SDK returns its own typed continuation error before dispatch when target authority changes"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "GatewayHttpError",
+      "audience": "application",
+      "python": {
+        "symbol": "httpx2.HTTPStatusError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/sdk/test_router_modes.py",
+            "test": "test_gateway_http_error_preserves_status_and_redacts_credential"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex/tests/gateway_modes.rs",
+            "test": "gateway_helpers_discover_messages_and_generate_without_provider_credentials"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "NetworkError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.NetworkError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_abort_during_backoff_becomes_network_abort"
+          },
+          {
+            "path": "python/tests/core/test_documents.py",
+            "test": "test_cancel_interrupts_a_stalled_document_before_provider_egress"
+          },
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_network_configuration_allroutes_toolexec"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Network",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-stream-utils/src/stream_text.rs",
+            "test": "propagates_mid_stream_error_after_surfacing_partial_text"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "abort_during_backoff_yields_network_abort"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ProviderError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.ProviderError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_provider_subkinds"
+          },
+          {
+            "path": "python/tests/providers/openai/test_client.py",
+            "test": "test_stream_in_band_auth_error_is_typed"
+          },
+          {
+            "path": "python/tests/providers/openai/test_client.py",
+            "test": "test_stream_malformed_json_yields_server_error"
+          },
+          {
+            "path": "python/tests/providers/openai/test_client.py",
+            "test": "test_stream_http_error_before_first_byte_is_classified"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Provider",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "canonical_factory_defaults_obey_request_precedence_and_candidate_bounds"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "gives_up_after_max_attempts_with_typed_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ProviderNotServedError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.ProviderNotServedError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/sdk/test_provider_pin.py",
+            "test": "test_gateway_refused_pin_raises_provider_not_served_in_each_envelope"
+          },
+          {
+            "path": "python/tests/sdk/test_provider_pin.py",
+            "test": "test_embedded_refused_pin_raises_provider_not_served_naming_providers_with_a_key"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::Error::ProviderNotServed",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex/tests/provider_pin.rs",
+            "test": "gateway_refused_pin_is_provider_not_served_in_each_envelope"
+          },
+          {
+            "path": "rust/crates/tokedex/tests/provider_pin.rs",
+            "test": "embedded_refused_pin_is_provider_not_served_naming_providers_with_a_key"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RateLimitError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.RateLimitError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_gives_up_after_max_attempts_throws_last_typed_error"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_retry_same_route_second_route_never_sees_traffic"
+          },
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_router_error_exposes_structured_data"
+          },
+          {
+            "path": "python/tests/core/test_stream.py",
+            "test": "test_retryable_open_failure_also_failovers"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Provider",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "canonical_factory_defaults_obey_request_precedence_and_candidate_bounds"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "gives_up_after_max_attempts_with_typed_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "Router",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.sdk.Router",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/engine/test_compiled_execution.py",
+            "test": "test_tool_runs_forward_compiled_call_controls"
+          },
+          {
+            "path": "python/tests/engine/test_compiled_execution.py",
+            "test": "test_opaque_preservation_is_bound_to_projection_and_dispatch_lifetime"
+          },
+          {
+            "path": "python/tests/sdk/test_canonical_core.py",
+            "test": "test_preaborted_call_never_dispatches"
+          },
+          {
+            "path": "python/tests/engine/test_client_compiled_router.py",
+            "test": "test_custom_chat_and_responses_use_one_runtime"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::Router",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex/tests/compiled_router.rs",
+            "test": "custom_server_is_keyless_and_stream_requires_a_terminal"
+          },
+          {
+            "path": "rust/crates/tokedex/tests/compiled_router.rs",
+            "test": "shared_stores_continue_tools_and_enforce_owner_and_expiry"
+          },
+          {
+            "path": "rust/crates/tokedex/tests/compiled_router.rs",
+            "test": "shared_continuation_requires_both_stores_and_an_owner"
+          },
+          {
+            "path": "rust/crates/tokedex/tests/compiled_router.rs",
+            "test": "continuation_reservation_and_credential_rotation_refuse_before_dispatch"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.RouterError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_provider_subkinds"
+          },
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_router_error_message_and_cause"
+          },
+          {
+            "path": "python/tests/conformance/test_run_terminal_output_vectors.py",
+            "test": "test_run_terminal_output_vector"
+          },
+          {
+            "path": "python/tests/conformance/test_run_vectors.py",
+            "test": "test_run_behavior_vector"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-stream-utils/src/stream_text.rs",
+            "test": "propagates_mid_stream_error_after_surfacing_partial_text"
+          },
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_profile_admission_keeps_constraint_paths_and_request_phase_custody"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "fidelity_veto_precedes_invocation_and_is_never_retried"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/structured.rs",
+            "test": "non_object_schema_is_configuration_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "SCHEMA_VERSION",
+      "audience": "integrator",
+      "python": {
+        "symbol": "tokedex.telemetry.SCHEMA_VERSION",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/telemetry/test_schema.py",
+            "test": "test_schema_version_is_one"
+          },
+          {
+            "path": "python/tests/telemetry/test_schema.py",
+            "test": "test_event_batch_dumps_camelcase_optional_omitting_golden"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::telemetry::SCHEMA_VERSION",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-telemetry/src/schema.rs",
+            "test": "batch_envelope_wire_shape"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ServerError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.ServerError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_retries_on_retryable_then_succeeds"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_abort_during_backoff_becomes_network_abort"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_mutating_pre_submit_runs_once_per_same_route_retry"
+          },
+          {
+            "path": "python/tests/core/test_chat.py",
+            "test": "test_single_route_budget_exhaustion_throws_typed_not_all_routes"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::Provider",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+          },
+          {
+            "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+            "test": "canonical_factory_defaults_obey_request_precedence_and_candidate_bounds"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "does_not_retry_non_retryable_auth"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/chat.rs",
+            "test": "gives_up_after_max_attempts_with_typed_error"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "StructuredOutputError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.StructuredOutputError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/sdk/test_canonical_core.py",
+            "test": "test_public_error_utilities_bound_diagnostics_and_preserve_typed_failures"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::StructuredOutput",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/src/run.rs",
+            "test": "typed_output_invalid_json_is_classified_after_recording_finalization_step"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/run.rs",
+            "test": "typed_output_schema_validation_failure_has_distinct_subkind_and_no_repair"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "TelemetryEventSchema",
+      "audience": "integrator",
+      "python": {
+        "symbol": "tokedex.telemetry.schema.TelemetryEventSchema",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/telemetry/test_schema.py",
+            "test": "test_public_schema_exports_validate_generated_wire_contracts"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::telemetry::validate_telemetry_event",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-telemetry/src/schema.rs",
+            "test": "public_event_schema_refuses_payload_fields"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ToolExecutionError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.ToolExecutionError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_errors.py",
+            "test": "test_materialize_network_configuration_allroutes_toolexec"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::RouterError::ToolExecution",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/src/run.rs",
+            "test": "tool_not_found"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/run.rs",
+            "test": "no_execute_callback"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/run.rs",
+            "test": "execute_failure_is_execute_failed"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/run.rs",
+            "test": "arg_validation_failure"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "tokedexTelemetry",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.telemetry.tokedex_telemetry",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/telemetry/test_e2e.py",
+            "test": "test_chat_produces_outgoing_post_carrying_lifecycle_events"
+          },
+          {
+            "path": "python/tests/telemetry/test_e2e.py",
+            "test": "test_no_prompt_completion_tool_or_result_appears_in_batch_body"
+          },
+          {
+            "path": "python/tests/telemetry/test_sink.py",
+            "test": "test_flush_posts_batch_with_auth_fixed_sentat_and_envelope"
+          },
+          {
+            "path": "python/tests/telemetry/test_sink.py",
+            "test": "test_aclose_telemetry_closes_owned_client"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::telemetry::tokedex_telemetry",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "failing_transport_never_surfaces"
+          },
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "e2e_lifecycle_events_become_one_post"
+          },
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "e2e_no_content_leaks_into_the_batch"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "flushTelemetry",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.telemetry.flush_telemetry",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/telemetry/test_e2e.py",
+            "test": "test_chat_produces_outgoing_post_carrying_lifecycle_events"
+          },
+          {
+            "path": "python/tests/telemetry/test_e2e.py",
+            "test": "test_no_prompt_completion_tool_or_result_appears_in_batch_body"
+          },
+          {
+            "path": "python/tests/telemetry/test_sink.py",
+            "test": "test_flush_posts_batch_with_auth_fixed_sentat_and_envelope"
+          },
+          {
+            "path": "python/tests/telemetry/test_sink.py",
+            "test": "test_nothing_flushes_below_max_batch_until_flush_called"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::telemetry::flush_telemetry",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "flush_posts_batch_with_auth_fixed_sent_at_and_envelope"
+          },
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "nothing_flushes_below_max_batch_until_explicit_flush"
+          },
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "flush_empty_buffer_is_noop"
+          },
+          {
+            "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+            "test": "failing_transport_never_surfaces"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "tool",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.tool",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_ir_utilities.py",
+            "test": "test_profile_analysis_distinguishes_absent_null_and_numeric_effort"
+          },
+          {
+            "path": "python/tests/core/test_run.py",
+            "test": "test_returns_replayable_result_and_aggregates_every_usage_dimension"
+          },
+          {
+            "path": "python/tests/core/test_run.py",
+            "test": "test_max_steps_executes_last_tools_and_returns_tool_terminated_transcript"
+          },
+          {
+            "path": "python/tests/core/test_run.py",
+            "test": "test_none_tool_result_becomes_empty_tool_message"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::tool",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/src/tools.rs",
+            "test": "tool_carries_name_description_and_cached_object_schema"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/tools.rs",
+            "test": "tool_preserves_and_runs_execute_callback"
+          },
+          {
+            "path": "rust/crates/tokedex-core/src/tools.rs",
+            "test": "execute_surfaces_arg_validation_error_on_bad_input"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "FidelityError",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.core.ir.FidelityError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/core/test_canonical_codecs.py",
+            "test": "test_public_xai_provider_keeps_reasoning_custody_across_a_tool_turn"
+          },
+          {
+            "path": "python/tests/core/test_ir_utilities.py",
+            "test": "test_fidelity_constraints_retain_provider_diagnostics_and_encoding_phase"
+          },
+          {
+            "path": "python/tests/engine/test_compiled_execution.py",
+            "test": "test_only_compiled_losses_are_admitted_and_reported"
+          },
+          {
+            "path": "python/tests/engine/test_compiled_execution.py",
+            "test": "test_opaque_preservation_is_bound_to_projection_and_dispatch_lifetime"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::FidelityError",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+            "test": "public_profile_admission_keeps_constraint_paths_and_request_phase_custody"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "runTools",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.run_tools",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/sdk/test_sync_router.py",
+            "test": "test_tool_callbacks_run_only_in_the_explicit_helper"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::run_tools",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex/tests/request_deadlines.rs",
+            "test": "public_deadline_spans_every_model_call_of_a_run"
+          }
+        ]
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "streamTools",
+      "audience": "application",
+      "python": {
+        "symbol": "tokedex.stream_tools",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "python/tests/sdk/test_run_stream_deadline.py",
+            "test": "test_run_stream_timeout_starts_on_first_read"
+          }
+        ]
+      },
+      "rust": {
+        "symbol": "tokedex::stream_tools",
+        "implemented": true,
+        "behavioralEvidence": [
+          {
+            "path": "rust/crates/tokedex/tests/stream_cleanup.rs",
+            "test": "early_return_from_public_run_and_stored_response_stream_closes_body_and_releases_turn"
+          }
+        ]
+      }
+    }
+  ],
+  "optionContracts": [
+    {
+      "id": "compiled-composition",
+      "interfaces": [
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterOptions",
+          "declaredProperties": [
+            "authority",
+            "batch",
+            "continuation",
+            "credentials",
+            "customModels",
+            "documentFetch",
+            "fetch",
+            "now",
+            "observer",
+            "providerOrder",
+            "providers"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterCustomModel",
+          "kind": "type",
+          "declaredVariants": [
+            {
+              "expression": "RouterServerModel"
+            },
+            {
+              "expression": "RouterProviderModel"
+            }
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterContinuationOptions",
+          "declaredProperties": [
+            "leaseStore",
+            "ownerKey",
+            "store",
+            "toolStore",
+            "ttlMs"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterChat",
+          "declaredProperties": [
+            "completions"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/gateway.ts",
+          "name": "RouterGatewayOptions",
+          "declaredProperties": [
+            "apiKey",
+            "baseUrl",
+            "fetch",
+            "headers",
+            "onResponseHeaders",
+            "providerOrder"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterModel",
+          "declaredProperties": [
+            "available",
+            "client_dialect_id",
+            "context_window",
+            "created",
+            "id",
+            "max_input_tokens",
+            "native_batch",
+            "object",
+            "owned_by",
+            "provider_ids",
+            "trust"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterModels",
+          "declaredProperties": [
+            "discover",
+            "list",
+            "retrieve"
+          ]
+        },
+        {
+          "path": "typescript/packages/codecs/src/public-wire.ts",
+          "name": "GeminiRequest",
+          "declaredProperties": [
+            "contents",
+            "generationConfig",
+            "safetySettings",
+            "systemInstruction",
+            "task_type",
+            "toolConfig",
+            "tools"
+          ]
+        },
+        {
+          "path": "typescript/packages/codecs/src/public-wire.ts",
+          "name": "GeminiResponse",
+          "declaredProperties": [
+            "candidates",
+            "modelStatus",
+            "modelVersion",
+            "promptFeedback",
+            "responseId",
+            "usageMetadata"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterDiscovery",
+          "declaredProperties": [
+            "data",
+            "models",
+            "object"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterLimits",
+          "declaredProperties": [
+            "retrieve"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterLimitsView",
+          "declaredProperties": [
+            "budgets",
+            "key_id",
+            "object",
+            "rate_limits"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "unlisted-provider-list",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/compiled-router.test.ts",
+                "test": "uses the client API for a provider with multiple APIs and refuses malformed or catalogue-owned targets"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_custom_provider_hosted.py",
+                "test": "test_passthrough_provider_lists_confine_and_rank_with_header_and_call_overrides"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/custom_provider_hosted.rs",
+                "test": "unlisted_routing_uses_default_override_header_and_failover_order"
+              }
+            ]
+          }
+        },
+        {
+          "id": "native-generation-interfaces",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/native-resources.test.ts",
+                "test": "native resources preserve gateway wire field names and model identity"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_native_interfaces.py",
+                "test": "test_native_sync_async_results_and_events"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/native_resources.rs",
+                "test": "native_buffered_resources_return_their_public_wire_shapes"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/native_resources.rs",
+                "test": "native_streams_return_dialect_events_and_successful_terminal_usage"
+              }
+            ]
+          }
+        },
+        {
+          "id": "typed-responses-parse",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/gateway.test.ts",
+                "test": "parses the native Responses request once and keeps its original fields"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_responses_parse.py",
+                "test": "test_gateway_parse_uses_responses_directly_and_preserves_native_response"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/gateway_modes.rs",
+                "test": "responses_parse_preserves_wire_response_and_validates_only_completed_answers"
+              }
+            ]
+          }
+        },
+        {
+          "id": "custom-target-and-owner-affinity",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/engine/test_continuation_review_contracts.py",
+                "test": "test_custom_target_reconfiguration_refuses_prior_state_before_dispatch"
+              },
+              {
+                "path": "python/tests/engine/test_client_compiled_router.py",
+                "test": "test_stored_tool_turn_replays_order_and_owner_isolation"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/review_continuation.rs",
+                "test": "shared_custom_continuation_binds_endpoint_path_and_upstream_model"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/authority_cache.rs",
+                "test": "sealed_compiled_subsets_preserve_public_buffered_and_streamed_execution"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/authority_cache.rs",
+                "test": "sealed_compiled_subsets_reject_changed_missing_and_duplicate_definition_rows"
+              }
+            ]
+          }
+        },
+        {
+          "id": "custom-keyless-target",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/engine/test_client_compiled_router.py",
+                "test": "test_custom_chat_and_responses_use_one_runtime"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/compiled_router.rs",
+                "test": "custom_server_is_keyless_and_stream_requires_a_terminal"
+              }
+            ]
+          }
+        },
+        {
+          "id": "custom-explicit-native-protocols",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "test": "requires an explicit custom protocol and refuses Messages settings on other protocols"
+              },
+              {
+                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "test": "serves each explicit native protocol with only its declared endpoint authority"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/engine/test_client_custom_protocols.py",
+                "test": "test_custom_endpoint_wire_and_owned_streams"
+              },
+              {
+                "path": "python/tests/engine/test_client_custom_protocols.py",
+                "test": "test_shared_custom_refusals_precede_dispatch"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/custom_protocols.rs",
+                "test": "shared_custom_endpoint_vectors_preserve_native_requests_and_responses"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/custom_protocols.rs",
+                "test": "shared_custom_endpoint_refusals_precede_dispatch"
+              }
+            ]
+          }
+        },
+        {
+          "id": "custom-messages-authority",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "test": "requires an installed Messages version and an explicit positive output ceiling"
+              },
+              {
+                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "test": "serves each explicit native protocol with only its declared endpoint authority"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/engine/test_client_custom_protocols.py",
+                "test": "test_custom_messages_requires_installed_version_and_valid_ceiling"
+              },
+              {
+                "path": "python/tests/engine/test_client_custom_protocols.py",
+                "test": "test_shared_custom_refusals_precede_dispatch"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/custom_protocols.rs",
+                "test": "messages_declarations_require_installed_version_and_positive_bounded_default"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/custom_protocols.rs",
+                "test": "messages_explicit_output_limit_overrides_declared_default"
+              }
+            ]
+          }
+        },
+        {
+          "id": "custom-stateless-responses",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/engine/src/catalogue/compiled-responses-input.test.ts",
+                "test": "native Responses disables upstream storage and refuses provider stored-turn controls"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/engine/test_client_custom_protocols.py",
+                "test": "test_custom_responses_continuation_stays_local"
+              },
+              {
+                "path": "python/tests/engine/test_client_custom_protocols.py",
+                "test": "test_custom_responses_refuses_native_storage_before_key_resolution"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/custom_protocols.rs",
+                "test": "responses_refuses_native_stored_controls_before_resolving_credentials"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/custom_protocols.rs",
+                "test": "responses_continues_router_owned_history_without_provider_storage"
+              }
+            ]
+          }
+        },
+        {
+          "id": "shared-provider-hosted-route",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/compiled-router.test.ts",
+                "test": "pins a stored shared custom turn to the provider that served it after failover"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_custom_provider_hosted.py",
+                "test": "test_shared_hosted_alias_orders_exact_prices_per_client_api"
+              },
+              {
+                "path": "python/tests/sdk/test_custom_provider_hosted.py",
+                "test": "test_shared_hosted_stored_response_keeps_its_winning_provider"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/custom_provider_hosted.rs",
+                "test": "a_hosted_group_orders_and_pins_providers_across_native_apis"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/custom_provider_hosted.rs",
+                "test": "hosted_gemini_replays_an_opaque_signed_tool_call_through_chat"
+              }
+            ]
+          }
+        },
+        {
+          "id": "gateway-model-discovery-and-native-generation",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_router_modes.py",
+                "test": "test_gateway_gemini_uses_url_model_and_helpers_use_discovered_protocol"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/gateway_modes.rs",
+                "test": "gateway_helpers_discover_messages_and_generate_without_provider_credentials"
+              }
+            ]
+          }
+        },
+        {
+          "id": "router-config-orders-a-model",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_embedded_router_order_applies_per_model_and_the_call_overrides_it"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_a_malformed_router_provider_order_is_refused_when_the_router_is_built"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_gateway_reads_a_gemini_calls_model_from_its_path_for_the_routers_order"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "embedded_router_order_applies_per_model_and_with_options_overrides_it"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "gateway_order_is_one_header_from_the_option_or_the_router_config"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "gateway_reads_a_gemini_calls_model_from_its_path_for_the_router_order"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "compiled-call-policy",
+      "interfaces": [
+        {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterCallOptions",
+          "declaredProperties": [
+            "fidelity",
+            "onFidelityDecision",
+            "onServed",
+            "providerOrder",
+            "providers",
+            "signal",
+            "timeoutMs"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "strict-from-either-carrier",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_admission.py",
+                "test": "test_strict_request_cannot_be_weakened_by_best_effort_call_options"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/fidelity_admission.rs",
+                "test": "call_strict_wins_over_request_best_effort_before_callback"
+              }
+            ]
+          }
+        },
+        {
+          "id": "awaited-candidate-veto-and-observation",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_admission.py",
+                "test": "test_candidate_admission_is_awaited_and_observation_follows_acceptance"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/fidelity_admission.rs",
+                "test": "compiled_callback_awaits_and_rejects_changed_losses_or_retryable_veto"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/review_compiled_admission.rs",
+                "test": "cancellation_drops_pending_admission_and_never_advances_to_another_candidate"
+              }
+            ]
+          }
+        },
+        {
+          "id": "call-timeout-covers-the-whole-call",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/engine/test_compiled_execution.py",
+                "test": "test_call_timeout_spans_fallback_and_hands_on_what_is_left"
+              },
+              {
+                "path": "python/tests/engine/test_compiled_execution.py",
+                "test": "test_a_run_shares_one_call_timeout_across_its_model_calls"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/request_deadlines.rs",
+                "test": "public_request_deadline_spans_native_retry_and_route_fallback"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/request_deadlines.rs",
+                "test": "public_deadline_spans_every_model_call_of_a_run"
+              }
+            ]
+          }
+        },
+        {
+          "id": "providers-pin-the-call",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_gateway_pin_is_one_header_narrowed_by_the_calls_header"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_gateway_refuses_a_malformed_or_disjoint_pin_before_sending"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_gateway_batch_create_sends_its_pin_and_reads_do_not"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "gateway_pin_is_one_header_narrowed_by_the_calls_header"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "gateway_refuses_a_malformed_or_disjoint_pin_before_sending"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "gateway_batch_create_sends_its_pin_and_reads_do_not"
+              }
+            ]
+          }
+        },
+        {
+          "id": "provider-order-the-call",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_gateway_order_is_one_header_from_the_option_or_the_routers_config"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_embedded_order_serves_the_first_named_provider"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_embedded_unknown_order_is_invalid_request_naming_the_header"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "gateway_order_is_one_header_from_the_option_or_the_router_config"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "embedded_order_serves_the_first_named_provider"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "embedded_unknown_order_is_bad_request_naming_the_header"
+              }
+            ]
+          }
+        },
+        {
+          "id": "option-and-header-must-agree",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_gateway_refuses_a_malformed_or_disagreeing_order_before_sending"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "gateway_refuses_a_malformed_or_disagreeing_order_before_sending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "on-served-names-the-provider",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_gateway_on_served_hears_the_named_provider_and_not_a_refusal"
+              },
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_embedded_on_served_names_the_provider_the_pin_chose"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "gateway_on_served_hears_the_named_provider_and_not_a_refusal"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "embedded_on_served_names_the_provider_the_pin_chose"
+              }
+            ]
+          }
+        }
+      ],
+      "runtimeContractIds": [
+        "router.call-timeout"
+      ]
+    },
+    {
+      "id": "caller-routed-call-and-helpers",
+      "interfaces": [
+        {
+          "path": "typescript/packages/core/src/chat.ts",
+          "name": "ChatCallOptions",
+          "declaredProperties": [
+            "admitFidelity",
+            "fidelity",
+            "promptCacheScope",
+            "requestIdOverride",
+            "signal",
+            "sleep",
+            "tags"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/stream.ts",
+          "name": "StreamCallOptions",
+          "declaredProperties": [
+            "admitFidelity",
+            "fidelity",
+            "promptCacheScope",
+            "requestIdOverride",
+            "signal",
+            "tags"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/run.ts",
+          "name": "RunOptions",
+          "declaredProperties": [
+            "maxSteps",
+            "messages",
+            "onStep",
+            "outputSchema",
+            "outputSchemaDescription",
+            "outputSchemaName",
+            "tools"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "veto-is-terminal-before-provider-dispatch",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_chat_fidelity_veto_is_not_a_route_failure"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/tests/review_fidelity_callbacks.rs",
+                "test": "retryable_caller_veto_is_terminal_and_preserves_the_original_error"
+              }
+            ]
+          }
+        },
+        {
+          "id": "structured-run-schema-and-replay",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_run.py",
+                "test": "test_returns_replayable_result_and_aggregates_every_usage_dimension"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/run.rs",
+                "test": "typed_output_schema_validation_failure_has_distinct_subkind_and_no_repair"
+              }
+            ]
+          }
+        },
+        {
+          "id": "stream-usage-on-every-tool-and-output-step",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_admission.py",
+                "test": "test_streamed_run_preserves_usage_options_through_tools_and_output"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/run_stream_options.rs",
+                "test": "public_stream_usage_option_reaches_every_tool_run_step_and_refuses_buffered_use"
+              }
+            ]
+          }
+        },
+        {
+          "id": "strict-schema-eligibility",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_json_schema.py",
+                "test": "test_patcher_cases_byte_for_byte"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/json_schema.rs",
+                "test": "all_goldens_match"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "canonical-execution-seams",
+      "interfaces": [],
+      "variants": [
+        {
+          "id": "candidate-events-and-raw-budget",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_provider_candidate_events_validate_and_raw_capture_budget_is_absolute"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/canonical_execution.rs",
+                "test": "raw_provider_capture_redacts_the_dispatched_key_and_transient_tool_secret"
+              }
+            ]
+          }
+        },
+        {
+          "id": "multi-candidate-usage-ownership",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_public_multi_candidate_calls_preserve_coordinates_and_shared_usage"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/multi_candidate.rs",
+                "test": "public_native_factories_preserve_multi_candidate_invocations_and_stream_coordinates"
+              }
+            ]
+          }
+        },
+        {
+          "id": "session-veto-before-durable-publication",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_session_validation_veto_discards_once_without_retry"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/canonical_lifecycle.rs",
+                "test": "tool_affinity_is_staged_before_publication_and_prevents_retry_after_body_failure"
+              }
+            ]
+          }
+        },
+        {
+          "id": "caller-issued-lease-identities",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_owner_leases_pin_native_route_and_consume_only_success"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/route_deployment_identity.rs",
+                "test": "public_continuation_uses_the_callers_lease_id_generator"
+              }
+            ]
+          }
+        },
+        {
+          "id": "public-codec-meta-type-carriage",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_canonical_codecs.py",
+                "test": "test_public_encode_meta_retains_optional_projection_hints"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/codec.rs",
+                "test": "encode_meta_is_opaque_identity"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "batch-client",
+      "interfaces": [
+        {
+          "path": "typescript/packages/sdk/src/batch.ts",
+          "name": "BatchCallOptions",
+          "declaredProperties": [
+            "providerOrder",
+            "providers",
+            "signal"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/batch.ts",
+          "name": "BatchResultOptions",
+          "declaredProperties": [
+            "file"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/batch.ts",
+          "name": "HttpBatchJob",
+          "declaredProperties": [
+            "id",
+            "native"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/batch.ts",
+          "name": "HttpBatchSubmission",
+          "declaredProperties": [
+            "clientDialectId",
+            "model"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/batch.ts",
+          "name": "RouterBatches",
+          "declaredProperties": [
+            "cancel",
+            "create",
+            "results",
+            "retrieve"
+          ]
+        },
+        {
+          "path": "typescript/packages/sdk/src/batch.ts",
+          "name": "RouterBatchOptions",
+          "declaredProperties": [
+            "ownerKey",
+            "receiptSecret"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "lifecycle-and-three-result-carriers",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_batch.py",
+                "test": "test_batch_results_preserve_provider_formats"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/batch.rs",
+                "test": "submits_polls_streams_results_and_cancels_over_http"
+              }
+            ]
+          }
+        },
+        {
+          "id": "invalid-id-and-http-error-boundaries",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_batch.py",
+                "test": "test_batch_requests_preserve_http_errors_and_do_not_follow_redirects"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/batch.rs",
+                "test": "surfaces_http_errors_without_following_redirects_or_invalid_ids"
+              }
+            ]
+          }
+        },
+        {
+          "id": "embedded-provider-lifecycle",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_router_modes.py",
+                "test": "test_embedded_job_reopens_only_under_original_owner_and_reads_provider_file"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/gateway_modes.rs",
+                "test": "embedded_file_batch_cleans_up_only_definitive_rejections"
+              }
+            ]
+          }
+        },
+        {
+          "id": "create-sends-its-pin",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_pin.py",
+                "test": "test_gateway_batch_create_sends_its_pin_and_reads_do_not"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "gateway_batch_create_sends_its_pin_and_reads_do_not"
+              }
+            ]
+          }
+        },
+        {
+          "id": "embedded-create-provider-pin-default-and-override",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/batch.test.ts",
+                "test": "uses the embedded Router provider list for Batch creation unless the request supplies one"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_router_modes.py",
+                "test": "test_embedded_batch_create_inherits_and_can_override_router_provider_pin"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_pin.rs",
+                "test": "embedded_batch_creation_inherits_the_router_provider_list_unless_explicitly_overridden"
+              }
+            ]
+          }
+        },
+        {
+          "id": "create-sends-its-order",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_provider_order.py",
+                "test": "test_gateway_batch_create_sends_its_order_and_reads_do_not"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/provider_order.rs",
+                "test": "gateway_batch_create_sends_its_order_and_reads_do_not"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "telemetry",
+      "interfaces": [
+        {
+          "path": "typescript/packages/telemetry/src/internal/config.ts",
+          "name": "TokedexTelemetryOptions",
+          "declaredProperties": [
+            "collectorToken",
+            "endpoint",
+            "fetch",
+            "maxBatch",
+            "now",
+            "sampleRate"
+          ]
+        },
+        {
+          "path": "typescript/packages/telemetry/src/internal/sink.ts",
+          "name": "Telemetry",
+          "declaredProperties": [
+            "buffer",
+            "config",
+            "sink"
+          ]
+        },
+        {
+          "path": "typescript/packages/telemetry/src/internal/config.ts",
+          "name": "TelemetryConfig",
+          "declaredProperties": [
+            "collectorToken",
+            "endpoint",
+            "fetch",
+            "maxBatch",
+            "now",
+            "sampleRate"
+          ]
+        },
+        {
+          "path": "typescript/packages/telemetry/src/internal/reducer.ts",
+          "name": "BufferState",
+          "declaredProperties": [
+            "events"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "auth-clock-envelope",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/telemetry/test_sink.py",
+                "test": "test_flush_posts_batch_with_auth_fixed_sentat_and_envelope"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+                "test": "flush_posts_batch_with_auth_fixed_sent_at_and_envelope"
+              }
+            ]
+          }
+        },
+        {
+          "id": "payload-free-wire-schema",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/telemetry/test_schema.py",
+                "test": "test_public_schema_exports_validate_generated_wire_contracts"
+              },
+              {
+                "path": "python/tests/telemetry/test_sink.py",
+                "test": "test_public_response_without_usage_preserves_unknown_terminal_reason"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-telemetry/src/schema.rs",
+                "test": "public_event_schema_refuses_payload_fields"
+              },
+              {
+                "path": "rust/crates/tokedex-telemetry/src/sink.rs",
+                "test": "on_error_forwards_metadata_only_no_message"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "flat-media-and-cache-carriers",
+      "interfaces": [
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "BinarySource",
+          "kind": "type",
+          "declaredVariants": [
+            {
+              "discriminant": "'url'",
+              "properties": [
+                "mediaType",
+                "type",
+                "url"
+              ]
+            },
+            {
+              "discriminant": "'base64'",
+              "properties": [
+                "data",
+                "mediaType",
+                "type"
+              ]
+            },
+            {
+              "discriminant": "'bytes'",
+              "properties": [
+                "data",
+                "mediaType",
+                "type"
+              ]
+            },
+            {
+              "discriminant": "'file_id'",
+              "properties": [
+                "fileId",
+                "mediaType",
+                "provider",
+                "type"
+              ]
+            }
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "ContentPart",
+          "kind": "type",
+          "declaredVariants": [
+            {
+              "discriminant": "'text'",
+              "properties": [
+                "promptCacheBreakpoint",
+                "text",
+                "type"
+              ]
+            },
+            {
+              "discriminant": "'image'",
+              "properties": [
+                "detail",
+                "promptCacheBreakpoint",
+                "source",
+                "type"
+              ]
+            },
+            {
+              "discriminant": "'audio'",
+              "properties": [
+                "source",
+                "type"
+              ]
+            },
+            {
+              "discriminant": "'file'",
+              "properties": [
+                "filename",
+                "promptCacheBreakpoint",
+                "source",
+                "type"
+              ]
+            },
+            {
+              "discriminant": "'video'",
+              "properties": [
+                "source",
+                "type",
+                "videoMetadata"
+              ]
+            }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "binary-and-part-shapes",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_types.py",
+                "test": "test_message_content_array_branch_with_content_parts"
+              },
+              {
+                "path": "python/tests/core/test_types.py",
+                "test": "test_bytes_source_validates_from_int_array_and_dumps_to_int_array"
+              },
+              {
+                "path": "python/tests/codecs/openai_chat/test_decode_request.py",
+                "test": "test_file_carriers_are_exclusive_by_presence"
+              },
+              {
+                "path": "python/tests/codecs/openai_chat/test_decode_request.py",
+                "test": "test_decodes_video_file_data_url"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/types.rs",
+                "test": "message_content_string_or_parts"
+              }
+            ]
+          }
+        },
+        {
+          "id": "reviewed-media-and-provider-file-ownership",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_every_reviewed_host_media_convention_uses_its_exact_native_carrier"
+              },
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_reviewed_provider_file_url_cannot_escape_its_owner"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/compatible_media.rs",
+                "test": "compiled_chat_media_uses_every_reviewed_wire_shape"
+              }
+            ]
+          }
+        },
+        {
+          "id": "typed-cache-placement-ttl-and-extension",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_flat_cache_markers_reach_native_messages_without_mutating_inputs"
+              },
+              {
+                "path": "python/tests/engine/test_client_messages_wire_defaults.py",
+                "test": "test_compiled_messages_omitted_reasoning_and_caller_cache_placement"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-codecs/tests/review_request_contracts.rs",
+                "test": "flat_cache_markers_preserve_each_typed_location_and_native_control"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/responses_cache.rs",
+                "test": "compiled_cache_claim_controls_native_markers_and_refuses_unreviewed_placements"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/responses_cache.rs",
+                "test": "ordinary_factory_cannot_issue_compiled_cache_breakpoints"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/compatible_messages_reasoning.rs",
+                "test": "compiled_messages_caller_placement_does_not_invent_tool_or_system_cache_markers"
+              }
+            ]
+          }
+        }
+      ],
+      "runtimeContractIds": [
+        "cache.compiled-native-authority",
+        "cache.nested-foreign-marker"
+      ]
+    },
+    {
+      "id": "flat-message-history-and-tools",
+      "interfaces": [
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "Message",
+          "kind": "type",
+          "declaredVariants": [
+            {
+              "expression": "SystemMessage"
+            },
+            {
+              "expression": "UserMessage"
+            },
+            {
+              "expression": "AssistantMessage"
+            },
+            {
+              "expression": "ToolMessage"
+            }
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "ToolCall",
+          "declaredProperties": [
+            "arguments",
+            "id",
+            "name",
+            "signature"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "roles-and-message-content",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_types.py",
+                "test": "test_message_union_resolves_each_role"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/types.rs",
+                "test": "message_system_user_tool_wire_shapes"
+              }
+            ]
+          }
+        },
+        {
+          "id": "assistant-refusal-and-ordered-replay",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_run.py",
+                "test": "test_returns_replayable_result_and_aggregates_every_usage_dimension"
+              },
+              {
+                "path": "python/tests/engine/test_client_messages_thinking_origin.py",
+                "test": "test_public_assistant_replay_checks_supplied_convenience_fields"
+              },
+              {
+                "path": "python/tests/engine/test_client_messages_thinking_origin.py",
+                "test": "test_public_assistant_refusal_replay_keeps_content_and_refusal_separate"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-codecs/tests/review_request_contracts.rs",
+                "test": "chat_refusal_and_text_roundtrip_through_returned_assistant"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "public_chat_rejects_contradictory_replay_views_before_dispatch"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "public_chat_preserves_matching_replay_views_and_presence"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "public_chat_rejects_invalid_replay_envelopes_before_dispatch"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "public_google_chat_replay_accepts_only_matching_reasoning_part_signature"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "public_chat_reasoning_view_selects_content_before_summary"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "public_chat_omits_ambiguous_signature_view_and_keeps_ordered_replay"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/assistant_replay_consistency.rs",
+                "test": "typed_replay_tool_views_preserve_raw_strings_and_structural_json"
+              }
+            ]
+          }
+        },
+        {
+          "id": "signed-tool-custody",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_signed_google_continuation_restores_state_only_on_matching_supplied_call"
+              },
+              {
+                "path": "python/tests/engine/test_client_messages_thinking_origin.py",
+                "test": "test_public_messages_signed_state_and_flat_signature_cannot_cross_provider_owners"
+              },
+              {
+                "path": "python/tests/engine/test_client_messages_thinking_origin.py",
+                "test": "test_public_google_replay_retains_reasoning_and_tool_signatures"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+                "test": "public_ir_preserves_signed_tool_turn_across_stream_and_continuation"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "messages_thinking_state_is_a_typed_canonical_replay_variant"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "compiled_messages_signed_origin_survives_buffered_streamed_and_stored_replay"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "compiled_messages_refuses_foreign_signed_origin_before_dispatch"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_replay_origin"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "messages_signed_replay_uses_summary_text_when_content_is_empty"
+              }
+            ]
+          }
+        }
+      ],
+      "runtimeContractIds": [
+        "chat.authoritative-assistant-replay"
+      ]
+    },
+    {
+      "id": "flat-generation-and-tool-definition",
+      "interfaces": [
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "ChatRequest",
+          "declaredProperties": [
+            "extra",
+            "logprobs",
+            "maxOutputTokens",
+            "messages",
+            "model",
+            "parallelToolCalls",
+            "providerOptions",
+            "reasoning",
+            "responseFormat",
+            "seed",
+            "stopSequences",
+            "stream",
+            "streamOptions",
+            "tags",
+            "temperature",
+            "toolChoice",
+            "tools",
+            "topLogprobs",
+            "topP"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/tools.ts",
+          "name": "ToolDef",
+          "declaredProperties": [
+            "description",
+            "execute",
+            "jsonSchema",
+            "name",
+            "parameters",
+            "promptCacheBreakpoint",
+            "strictCompatible"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/tools.ts",
+          "name": "ToolOptions",
+          "declaredProperties": [
+            "description",
+            "execute",
+            "name",
+            "parameters"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "portable-request-controls",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_types.py",
+                "test": "test_every_vector_request_round_trips"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/types.rs",
+                "test": "chat_request_metadata_lanes_round_trip"
+              }
+            ]
+          }
+        },
+        {
+          "id": "thinking-extensions-and-paired-budget",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_anthropic_reasoning_extensions_reach_the_provider_admission_boundary"
+              },
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_reviewed_anthropic_paired_adaptive_budget_uses_its_native_thinking_mode"
+              },
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_flat_reasoning_display_preserves_null_and_omission"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-codecs/tests/canonical.rs",
+                "test": "anthropic_manual_alias_uses_reviewed_tiers_and_adaptive_requires_disclosure"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/compatible_messages_reasoning.rs",
+                "test": "compiled_compatible_messages_reasoning_uses_the_selected_wire_before_dispatch"
+              }
+            ]
+          }
+        },
+        {
+          "id": "schema-strict-presence",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_flat_response_schema_preserves_nullable_strict_and_description"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-codecs/tests/review_request_contracts.rs",
+                "test": "flat_response_format_preserves_omitted_null_false_and_true_strictness"
+              }
+            ]
+          }
+        },
+        {
+          "id": "tool-schema-execution-and-cache-marker",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_flat_cache_markers_reach_native_messages_without_mutating_inputs"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/tools.rs",
+                "test": "tool_preserves_and_runs_execute_callback"
+              },
+              {
+                "path": "rust/crates/tokedex-codecs/tests/review_request_contracts.rs",
+                "test": "flat_cache_markers_preserve_each_typed_location_and_native_control"
+              }
+            ]
+          }
+        },
+        {
+          "id": "caller-authored-cached-schema-and-strict-presence",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_functional_inputs.py",
+                "test": "test_caller_authored_tool_preserves_cached_schema_and_strict_presence"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/typed_tool_presence.rs",
+                "test": "caller_authored_tool_preserves_cached_schema_and_strict_presence"
+              }
+            ]
+          }
+        }
+      ],
+      "runtimeContractIds": [
+        "reasoning.reviewed-parameter-domain",
+        "reasoning.installed-messages-wire"
+      ]
+    },
+    {
+      "id": "flat-output-and-stream-fields",
+      "interfaces": [
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "ChatResponse",
+          "declaredProperties": [
+            "assistant",
+            "fidelity",
+            "finishReason",
+            "id",
+            "logprobs",
+            "model",
+            "provider",
+            "providerMetadata",
+            "raw",
+            "reasoning",
+            "reasoningSignature",
+            "refusal",
+            "text",
+            "toolCalls",
+            "usage"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/types.ts",
+          "name": "ChatDelta",
+          "declaredProperties": [
+            "assistant",
+            "fidelity",
+            "finishReason",
+            "logprobs",
+            "providerMetadata",
+            "reasoning",
+            "reasoningSignature",
+            "refusal",
+            "text",
+            "toolCallDelta",
+            "usage"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "reported-usage-and-terminal-response",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_types.py",
+                "test": "test_chat_response_round_trip_and_subset_match"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-codecs/tests/review_request_contracts.rs",
+                "test": "public_chat_projection_preserves_large_reported_usage_counts"
+              }
+            ]
+          }
+        },
+        {
+          "id": "optional-delta-and-native-metadata",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_types.py",
+                "test": "test_chat_delta_camel_aliases"
+              },
+              {
+                "path": "python/tests/engine/test_client_messages_thinking_origin.py",
+                "test": "test_public_messages_signed_state_and_flat_signature_cannot_cross_provider_owners"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/types.rs",
+                "test": "chat_delta_skips_absent_fields"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "compiled_messages_signed_origin_survives_buffered_streamed_and_stored_replay"
+              },
+              {
+                "path": "rust/crates/tokedex/tests/messages_thinking_origin.rs",
+                "test": "compiled_messages_chat_and_run_stream_attach_opening_usage_to_first_visible_delta"
+              }
+            ]
+          }
+        },
+        {
+          "id": "validated-candidate-events-and-opening-identity",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_custody.py",
+                "test": "test_provider_candidate_events_validate_and_raw_capture_budget_is_absolute"
+              },
+              {
+                "path": "python/tests/sdk/test_canonical_core.py",
+                "test": "test_google_prompt_refusal_stream_preserves_valid_invocation_metadata"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/tests/review_fidelity_callbacks.rs",
+                "test": "canonical_stream_opening_binds_invocation_identity_and_admitted_fidelity"
+              }
+            ]
+          }
+        }
+      ],
+      "runtimeContractIds": [
+        "core.public-provider-canonical-invocation"
+      ]
+    },
+    {
+      "id": "core-error-data-and-utilities",
+      "interfaces": [
+        {
+          "path": "typescript/packages/core/src/errors.ts",
+          "name": "ProviderErrorData",
+          "declaredProperties": [
+            "admittedFidelity",
+            "clientSafeDetail",
+            "credentialFault",
+            "invalidResponse",
+            "kind",
+            "message",
+            "model",
+            "provider",
+            "providerCode",
+            "providerType",
+            "raw",
+            "requestId",
+            "retryAfterMs",
+            "signedStateRejected",
+            "statusCode",
+            "subkind",
+            "upstream"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/errors.ts",
+          "name": "NetworkErrorData",
+          "declaredProperties": [
+            "admittedFidelity",
+            "cause",
+            "kind",
+            "message",
+            "model",
+            "provider",
+            "subkind"
+          ]
+        },
+        {
+          "path": "typescript/packages/core/src/errors.ts",
+          "name": "DocumentInputErrorData",
+          "declaredProperties": [
+            "attachment",
+            "cause",
+            "kind",
+            "message",
+            "path",
+            "reason",
+            "requestLimit",
+            "statusCode",
+            "subkind"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "typed-classification-and-data-roundtrip",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/core/test_errors.py",
+                "test": "test_provider_error_data_camel_wire"
+              },
+              {
+                "path": "python/tests/core/test_errors.py",
+                "test": "test_router_error_data_union_resolves_on_kind"
+              },
+              {
+                "path": "python/tests/core/test_error_custody.py",
+                "test": "test_public_error_data_roundtrip_preserves_current_semantics"
+              },
+              {
+                "path": "python/tests/core/test_error_custody.py",
+                "test": "test_error_fidelity_records_only_the_executed_provider_boundary"
+              },
+              {
+                "path": "python/tests/core/test_error_custody.py",
+                "test": "test_public_counter_validates_the_native_result_after_admission"
+              },
+              {
+                "path": "python/tests/core/test_error_custody.py",
+                "test": "test_compiled_error_fidelity_uses_its_actual_admitted_candidate"
+              },
+              {
+                "path": "python/tests/core/test_error_custody.py",
+                "test": "test_counter_admission_refusal_stays_a_request_refusal"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/src/errors.rs",
+                "test": "to_data_projects_provider_to_conformance_shape"
+              },
+              {
+                "path": "rust/crates/tokedex-core/src/errors.rs",
+                "test": "to_data_all_routes_failed_carries_full_attempts"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "provider_and_network_error_data_preserve_the_complete_typed_surface"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "literal_true_error_flags_reject_false_null_and_other_external_values"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "attempt_duration_preserves_finite_fractional_milliseconds"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "public_core_dispatch_errors_carry_the_actual_admitted_decision"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "malformed_admitted_decisions_are_omitted_without_losing_the_typed_error"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "pre_dispatch_failures_and_cancellation_never_claim_admitted_custody"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "public_token_count_estimates_unavailable_counters_but_keeps_refusal_custody"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "optional_diagnostics_validate_presence_and_raw_remains_opaque"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "public_extraction_rejects_nonfinite_attempt_durations"
+              }
+            ]
+          }
+        },
+        {
+          "id": "credential-fault-and-safe-message-opt-in",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_core.py",
+                "test": "test_public_error_utilities_bound_diagnostics_and_preserve_typed_failures"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-core/tests/public_ir.rs",
+                "test": "public_error_roundtrip_preserves_classification_without_disclosing_provider_prose"
+              },
+              {
+                "path": "rust/crates/tokedex-core/src/error_public.rs",
+                "test": "overlapping_and_nested_escaped_credentials_never_survive_capture"
+              },
+              {
+                "path": "rust/crates/tokedex-core/src/error_public.rs",
+                "test": "credential_fault_never_republishes_upstream_prose"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "client_safe_message_uses_authored_detail_and_only_opted_in_upstream"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "public_google_bad_key_marker_keeps_bad_request_classification_and_redacts_capture"
+              }
+            ]
+          }
+        },
+        {
+          "id": "protocol-owned-http-and-retry-hints",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/providers/test_http_classification.py",
+                "test": "test_http_classification_uses_the_wire_protocol"
+              },
+              {
+                "path": "python/tests/providers/test_http_classification.py",
+                "test": "test_http_diagnostics_are_bounded_redacted_and_opt_in"
+              },
+              {
+                "path": "python/tests/providers/test_http_classification.py",
+                "test": "test_xai_flat_error_normalization_is_owned_by_its_responses_binding"
+              },
+              {
+                "path": "python/tests/providers/test_http_classification.py",
+                "test": "test_compatible_error_codes_preserve_native_json_number_spelling"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/http_error_protocols.rs",
+                "test": "public_factories_keep_http_body_precedence_scoped_to_the_native_protocol"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/http_error_protocols.rs",
+                "test": "messages_millisecond_retry_hint_takes_precedence_only_for_messages"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "all_retained_redirects_are_nonretryable_even_with_server_classification"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "native_and_compatible_diagnostics_remain_factory_owned_including_xai"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/error_data_surface.rs",
+                "test": "compatible_numeric_error_codes_use_ecmascript_number_spelling"
+              }
+            ]
+          }
+        },
+        {
+          "id": "canonical-and-flat-stream-error-channels",
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_canonical_core.py",
+                "test": "test_anthropic_stream_errors_preserve_the_public_error_channel"
+              },
+              {
+                "path": "python/tests/sdk/test_canonical_core.py",
+                "test": "test_stream_error_authentication_requires_a_documented_category"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex-engine/tests/stream_error_channels.rs",
+                "test": "canonical_messages_keep_terminal_error_events_and_flat_chat_keeps_typed_errors"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/stream_error_channels.rs",
+                "test": "canonical_core_errors_remain_server_errors_and_credentials_remain_typed"
+              },
+              {
+                "path": "rust/crates/tokedex-engine/tests/stream_error_channels.rs",
+                "test": "compiled_messages_error_events_fail_responses_and_refuse_lossy_chat_projection"
+              }
+            ]
+          }
+        }
+      ],
+      "runtimeContractIds": [
+        "provider.protocol-http-errors"
+      ]
+    }
+  ],
+  "publicTypeContracts": [
+    {
+      "surface": "sdk",
+      "typescript": "BatchCallOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "BatchCallOptions",
+        "declaredProperties": [
+          "providerOrder",
+          "providers",
+          "signal"
+        ]
+      },
+      "effectiveProperties": [
+        "providerOrder",
+        "providers",
+        "signal"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterBatchOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "RouterBatchOptions",
+        "declaredProperties": [
+          "ownerKey",
+          "receiptSecret"
+        ]
+      },
+      "effectiveProperties": [
+        "fireworksAccountId",
+        "ownerKey",
+        "receiptSecret",
+        "xiaomiBatchOrigin"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterBatches",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "RouterBatches",
+        "declaredProperties": [
+          "cancel",
+          "create",
+          "results",
+          "retrieve"
+        ]
+      },
+      "effectiveProperties": [
+        "cancel",
+        "create",
+        "results",
+        "retrieve"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "BatchResultOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "BatchResultOptions",
+        "declaredProperties": [
+          "file"
+        ]
+      },
+      "effectiveProperties": [
+        "file",
+        "providerOrder",
+        "providers",
+        "signal"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "BinarySource",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "BinarySource",
+        "kind": "type",
+        "expression": "| { readonly type: 'url'; readonly url: string; readonly mediaType?: string } | { readonly type: 'base64'; readonly mediaType: string; readonly data: string } | { readonly type: 'bytes'; readonly mediaType: string; readonly data: Uint8Array } // A file already uploaded to a provider's own file store, by the ID it // issued. `provider` names that store (`openai`, `anthropic`, ...); the // request then goes only to that provider and to the one account the route // reaches it through, or is refused before anything is sent. | { readonly type: 'file_id'; readonly fileId: string; readonly provider?: string; readonly mediaType?: string }"
+      },
+      "effectiveProperties": [
+        "mediaType",
+        "type"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-media-and-cache-carriers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "BufferState",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/reducer.ts",
+        "name": "BufferState",
+        "declaredProperties": [
+          "events"
+        ]
+      },
+      "effectiveProperties": [
+        "events"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatCallOptions",
+      "definition": {
+        "path": "typescript/packages/core/src/chat.ts",
+        "name": "ChatCallOptions",
+        "declaredProperties": [
+          "admitFidelity",
+          "fidelity",
+          "promptCacheScope",
+          "requestIdOverride",
+          "signal",
+          "sleep",
+          "tags"
+        ]
+      },
+      "effectiveProperties": [
+        "admitFidelity",
+        "fidelity",
+        "promptCacheScope",
+        "requestIdOverride",
+        "signal",
+        "sleep",
+        "tags"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "caller-routed-call-and-helpers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatCompletion",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "ChatCompletion",
+        "kind": "type",
+        "expression": "ReturnType<typeof encodeOpenAiChatPublicResponse>"
+      },
+      "effectiveProperties": [
+        "choices",
+        "created",
+        "id",
+        "model",
+        "object",
+        "usage"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatCompletionChunk",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "ChatCompletionChunk",
+        "declaredProperties": [
+          "'x-tokedex-fidelity-v1'",
+          "choices",
+          "created",
+          "id",
+          "model",
+          "object",
+          "usage"
+        ]
+      },
+      "effectiveProperties": [
+        "choices",
+        "created",
+        "id",
+        "model",
+        "object",
+        "usage",
+        "x-tokedex-fidelity-v1"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatCompletionRequest",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "ChatCompletionRequest",
+        "declaredProperties": [
+          "frequency_penalty",
+          "logit_bias",
+          "logprobs",
+          "max_completion_tokens",
+          "max_tokens",
+          "messages",
+          "model",
+          "n",
+          "parallel_tool_calls",
+          "presence_penalty",
+          "reasoning_effort",
+          "response_format",
+          "seed",
+          "stop",
+          "stream",
+          "stream_options",
+          "task_type",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_logprobs",
+          "top_p",
+          "user"
+        ]
+      },
+      "effectiveProperties": [
+        "frequency_penalty",
+        "logit_bias",
+        "logprobs",
+        "max_completion_tokens",
+        "max_tokens",
+        "messages",
+        "model",
+        "n",
+        "parallel_tool_calls",
+        "presence_penalty",
+        "reasoning_effort",
+        "response_format",
+        "seed",
+        "stop",
+        "stream",
+        "stream_options",
+        "task_type",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_logprobs",
+        "top_p",
+        "user"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatDelta",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "ChatDelta",
+        "declaredProperties": [
+          "assistant",
+          "fidelity",
+          "finishReason",
+          "logprobs",
+          "providerMetadata",
+          "reasoning",
+          "reasoningSignature",
+          "refusal",
+          "text",
+          "toolCallDelta",
+          "usage"
+        ]
+      },
+      "effectiveProperties": [
+        "assistant",
+        "fidelity",
+        "finishReason",
+        "logprobs",
+        "providerMetadata",
+        "reasoning",
+        "reasoningSignature",
+        "refusal",
+        "text",
+        "toolCallDelta",
+        "usage"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-output-and-stream-fields"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatRequest",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "ChatRequest",
+        "declaredProperties": [
+          "extra",
+          "logprobs",
+          "maxOutputTokens",
+          "messages",
+          "model",
+          "parallelToolCalls",
+          "providerOptions",
+          "reasoning",
+          "responseFormat",
+          "seed",
+          "stopSequences",
+          "stream",
+          "streamOptions",
+          "tags",
+          "temperature",
+          "toolChoice",
+          "tools",
+          "topLogprobs",
+          "topP"
+        ]
+      },
+      "effectiveProperties": [
+        "extra",
+        "logprobs",
+        "maxOutputTokens",
+        "messages",
+        "model",
+        "parallelToolCalls",
+        "providerOptions",
+        "reasoning",
+        "responseFormat",
+        "seed",
+        "stopSequences",
+        "stream",
+        "streamOptions",
+        "tags",
+        "temperature",
+        "toolChoice",
+        "tools",
+        "topLogprobs",
+        "topP"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-generation-and-tool-definition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ChatResponse",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "ChatResponse",
+        "declaredProperties": [
+          "assistant",
+          "fidelity",
+          "finishReason",
+          "id",
+          "logprobs",
+          "model",
+          "provider",
+          "providerMetadata",
+          "raw",
+          "reasoning",
+          "reasoningSignature",
+          "refusal",
+          "text",
+          "toolCalls",
+          "usage"
+        ]
+      },
+      "effectiveProperties": [
+        "assistant",
+        "fidelity",
+        "finishReason",
+        "id",
+        "logprobs",
+        "model",
+        "provider",
+        "providerMetadata",
+        "raw",
+        "reasoning",
+        "reasoningSignature",
+        "refusal",
+        "text",
+        "toolCalls",
+        "usage"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-output-and-stream-fields"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ContentPart",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "ContentPart",
+        "kind": "type",
+        "expression": "| { readonly type: 'text'; readonly text: string; readonly promptCacheBreakpoint?: PromptCacheBreakpoint } | { readonly type: 'image'; readonly source: BinarySource; readonly detail?: 'auto' | 'low' | 'high' | 'original'; readonly promptCacheBreakpoint?: PromptCacheBreakpoint; } | { readonly type: 'audio'; readonly source: BinarySource } | { readonly type: 'file'; readonly source: BinarySource; readonly filename?: string; readonly promptCacheBreakpoint?: PromptCacheBreakpoint; } // Video uses Gemini's native media part or a reviewed compatible host's // carrier, subject to modality admission. // // `videoMetadata` is Gemini's own per-clip control, in Gemini's names and // wire format, sent on the part's native `Part` as given. It lives on the // part because Gemini defines it there: the request-root // `providerOptions.google` lane cannot reach a `Part`. | { readonly type: 'video'; readonly source: BinarySource; readonly videoMetadata?: VideoMetadata; }"
+      },
+      "effectiveProperties": [
+        "type"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-media-and-cache-carriers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ContinuationLeaseStore",
+      "definition": {
+        "path": "typescript/packages/core/src/ir/types.ts",
+        "name": "ContinuationLeaseStore",
+        "declaredProperties": [
+          "consume",
+          "put",
+          "resolve"
+        ]
+      },
+      "effectiveProperties": [
+        "consume",
+        "put",
+        "resolve"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "DocumentInputErrorData",
+      "definition": {
+        "path": "typescript/packages/core/src/errors.ts",
+        "name": "DocumentInputErrorData",
+        "declaredProperties": [
+          "attachment",
+          "cause",
+          "kind",
+          "message",
+          "path",
+          "reason",
+          "requestLimit",
+          "statusCode",
+          "subkind"
+        ]
+      },
+      "effectiveProperties": [
+        "attachment",
+        "cause",
+        "kind",
+        "message",
+        "path",
+        "reason",
+        "requestLimit",
+        "statusCode",
+        "subkind"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "core-error-data-and-utilities"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "EventBatch",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/schema.ts",
+        "name": "EventBatch",
+        "kind": "type",
+        "expression": "z.infer<typeof EventBatchSchema>"
+      },
+      "effectiveProperties": [
+        "events",
+        "schemaVersion",
+        "sdk",
+        "sentAt"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "FidelityDecision",
+      "definition": {
+        "path": "typescript/packages/core/src/ir/types.ts",
+        "name": "FidelityDecision",
+        "declaredProperties": [
+          "degradations",
+          "fidelity",
+          "issues",
+          "policy",
+          "providerProfileId"
+        ]
+      },
+      "effectiveProperties": [
+        "degradations",
+        "fidelity",
+        "issues",
+        "policy",
+        "providerProfileId"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "FidelityDegradation",
+      "definition": {
+        "path": "typescript/packages/core/src/ir/types.ts",
+        "name": "FidelityDegradation",
+        "declaredProperties": [
+          "action",
+          "code",
+          "feature",
+          "path",
+          "providerProfileId",
+          "reason",
+          "relatedPaths",
+          "source",
+          "target"
+        ]
+      },
+      "effectiveProperties": [
+        "action",
+        "code",
+        "feature",
+        "path",
+        "providerProfileId",
+        "reason",
+        "relatedPaths",
+        "source",
+        "target"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "FidelityPolicy",
+      "definition": {
+        "path": "typescript/packages/core/src/ir/types.ts",
+        "name": "FidelityPolicy",
+        "kind": "type",
+        "expression": "'strict' | 'best_effort'"
+      },
+      "effectiveProperties": [],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "HttpBatchJob",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "HttpBatchJob",
+        "declaredProperties": [
+          "id",
+          "native"
+        ]
+      },
+      "effectiveProperties": [
+        "id",
+        "native"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "HttpBatchResult",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "HttpBatchResult",
+        "kind": "type",
+        "expression": "| { readonly kind: 'file'; readonly response: Response } | { readonly kind: 'inline'; readonly data: unknown } | { readonly kind: 'downloads'; readonly urls: Readonly<Record<string, string>> }"
+      },
+      "effectiveProperties": [
+        "kind"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "HttpBatchSubmission",
+      "definition": {
+        "path": "typescript/packages/sdk/src/batch.ts",
+        "name": "HttpBatchSubmission",
+        "declaredProperties": [
+          "clientDialectId",
+          "model"
+        ]
+      },
+      "effectiveProperties": [
+        "clientDialectId",
+        "items",
+        "model",
+        "operation"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "batch-client"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "InputModality",
+      "definition": {
+        "path": "typescript/packages/codecs/src/shared/input-modalities.ts",
+        "name": "InputModality",
+        "kind": "type",
+        "expression": "'image' | 'file' | 'audio' | 'video'"
+      },
+      "effectiveProperties": [],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-media-and-cache-carriers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "LifecycleObserver",
+      "definition": {
+        "path": "typescript/packages/core/src/observers.ts",
+        "name": "LifecycleObserver",
+        "kind": "type",
+        "expression": "(event: Event) => void"
+      },
+      "effectiveProperties": [],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "canonical-execution-seams"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "Message",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "Message",
+        "kind": "type",
+        "expression": "SystemMessage | UserMessage | AssistantMessage | ToolMessage"
+      },
+      "effectiveProperties": [
+        "content",
+        "role"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-message-history-and-tools"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "MessageCountTokensRequest",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "MessageCountTokensRequest",
+        "kind": "type",
+        "expression": "Pick<MessageRequest, 'model' | 'messages' | 'system' | 'tools' | 'tool_choice' | 'thinking' | 'context_management' | 'output_config' | 'mcp_servers' | 'task_type'>"
+      },
+      "effectiveProperties": [
+        "context_management",
+        "mcp_servers",
+        "messages",
+        "model",
+        "output_config",
+        "system",
+        "task_type",
+        "thinking",
+        "tool_choice",
+        "tools"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "MessageRequest",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "MessageRequest",
+        "declaredProperties": [
+          "cache_control",
+          "container",
+          "context_management",
+          "fallback_credit_token",
+          "fallbacks",
+          "inference_geo",
+          "max_tokens",
+          "mcp_servers",
+          "messages",
+          "metadata",
+          "model",
+          "output_config",
+          "service_tier",
+          "speed",
+          "stop_sequences",
+          "stream",
+          "system",
+          "task_type",
+          "temperature",
+          "thinking",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_p"
+        ]
+      },
+      "effectiveProperties": [
+        "cache_control",
+        "container",
+        "context_management",
+        "fallback_credit_token",
+        "fallbacks",
+        "inference_geo",
+        "max_tokens",
+        "mcp_servers",
+        "messages",
+        "metadata",
+        "model",
+        "output_config",
+        "service_tier",
+        "speed",
+        "stop_sequences",
+        "stream",
+        "system",
+        "task_type",
+        "temperature",
+        "thinking",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_p"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "MessageResponse",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "MessageResponse",
+        "declaredProperties": [
+          "container",
+          "content",
+          "context_management",
+          "diagnostics",
+          "id",
+          "input_transformations",
+          "model",
+          "role",
+          "stop_details",
+          "stop_reason",
+          "stop_sequence",
+          "type",
+          "usage"
+        ]
+      },
+      "effectiveProperties": [
+        "container",
+        "content",
+        "context_management",
+        "diagnostics",
+        "id",
+        "input_transformations",
+        "model",
+        "role",
+        "stop_details",
+        "stop_reason",
+        "stop_sequence",
+        "type",
+        "usage"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "MessageStreamEvent",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "MessageStreamEvent",
+        "kind": "type",
+        "expression": "| { readonly type: 'message_start'; readonly message: MessageResponse } | { readonly type: 'content_block_start'; readonly index: number; readonly content_block: MessageResponse['content'][number] } | { readonly type: 'content_block_delta'; readonly index: number; readonly delta: { readonly type: 'text_delta'; readonly text: string } | { readonly type: 'thinking_delta'; readonly thinking: string } | { readonly type: 'signature_delta'; readonly signature: string } | { readonly type: 'input_json_delta'; readonly partial_json: string } | { readonly type: 'citations_delta'; readonly citation: JsonObject } } | { readonly type: 'content_block_stop'; readonly index: number } | { readonly type: 'message_delta'; readonly delta: { readonly stop_reason: string | null; readonly stop_sequence: string | null; readonly stop_details?: JsonObject | null; readonly container?: JsonObject | null }; readonly usage: Partial<MessageResponse['usage']>; readonly 'x-tokedex-fidelity-v1'?: FidelityDecision; readonly context_management?: { readonly applied_edits: readonly JsonObject[] } | null } | { readonly type: 'message_stop' | 'ping' } | { readonly type: 'error'; readonly error: { readonly type: string; readonly message: string }; readonly 'x-tokedex-fidelity-v1'?: FidelityDecision }"
+      },
+      "effectiveProperties": [
+        "type"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "MessageTokenCount",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "MessageTokenCount",
+        "declaredProperties": [
+          "estimated",
+          "input_tokens"
+        ]
+      },
+      "effectiveProperties": [
+        "estimated",
+        "input_tokens"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "NetworkErrorData",
+      "definition": {
+        "path": "typescript/packages/core/src/errors.ts",
+        "name": "NetworkErrorData",
+        "declaredProperties": [
+          "admittedFidelity",
+          "cause",
+          "kind",
+          "message",
+          "model",
+          "provider",
+          "subkind"
+        ]
+      },
+      "effectiveProperties": [
+        "admittedFidelity",
+        "cause",
+        "kind",
+        "message",
+        "model",
+        "provider",
+        "subkind"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "core-error-data-and-utilities"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ProviderErrorData",
+      "definition": {
+        "path": "typescript/packages/core/src/errors.ts",
+        "name": "ProviderErrorData",
+        "declaredProperties": [
+          "admittedFidelity",
+          "clientSafeDetail",
+          "credentialFault",
+          "invalidResponse",
+          "kind",
+          "message",
+          "model",
+          "provider",
+          "providerCode",
+          "providerType",
+          "raw",
+          "requestId",
+          "retryAfterMs",
+          "signedStateRejected",
+          "statusCode",
+          "subkind",
+          "upstream"
+        ]
+      },
+      "effectiveProperties": [
+        "admittedFidelity",
+        "clientSafeDetail",
+        "credentialFault",
+        "invalidResponse",
+        "kind",
+        "message",
+        "model",
+        "provider",
+        "providerCode",
+        "providerType",
+        "raw",
+        "requestId",
+        "retryAfterMs",
+        "signedStateRejected",
+        "statusCode",
+        "subkind",
+        "upstream"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "core-error-data-and-utilities"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ParsedResponse",
+      "definition": {
+        "path": "typescript/packages/sdk/src/native.ts",
+        "name": "ParsedResponse",
+        "declaredProperties": [
+          "outputParsed"
+        ]
+      },
+      "effectiveProperties": [
+        "audio",
+        "background",
+        "completed_at",
+        "context_management",
+        "conversation",
+        "created_at",
+        "error",
+        "id",
+        "include",
+        "incomplete_details",
+        "instructions",
+        "max_output_tokens",
+        "max_tool_calls",
+        "metadata",
+        "modalities",
+        "model",
+        "moderation",
+        "object",
+        "output",
+        "outputParsed",
+        "parallel_tool_calls",
+        "previous_response_id",
+        "prompt",
+        "prompt_cache_key",
+        "prompt_cache_options",
+        "prompt_cache_retention",
+        "reasoning",
+        "safety_identifier",
+        "seed",
+        "service_tier",
+        "status",
+        "store",
+        "temperature",
+        "text",
+        "tool_choice",
+        "tools",
+        "top_logprobs",
+        "top_p",
+        "truncation",
+        "usage",
+        "user",
+        "x-tokedex-fidelity-v1"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ResponseObject",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "ResponseObject",
+        "declaredProperties": [
+          "'x-tokedex-fidelity-v1'",
+          "completed_at",
+          "created_at",
+          "error",
+          "id",
+          "incomplete_details",
+          "model",
+          "object",
+          "output",
+          "previous_response_id",
+          "status",
+          "usage"
+        ]
+      },
+      "effectiveProperties": [
+        "audio",
+        "background",
+        "completed_at",
+        "context_management",
+        "conversation",
+        "created_at",
+        "error",
+        "id",
+        "include",
+        "incomplete_details",
+        "instructions",
+        "max_output_tokens",
+        "max_tool_calls",
+        "metadata",
+        "modalities",
+        "model",
+        "moderation",
+        "object",
+        "output",
+        "parallel_tool_calls",
+        "previous_response_id",
+        "prompt",
+        "prompt_cache_key",
+        "prompt_cache_options",
+        "prompt_cache_retention",
+        "reasoning",
+        "safety_identifier",
+        "seed",
+        "service_tier",
+        "status",
+        "store",
+        "temperature",
+        "text",
+        "tool_choice",
+        "tools",
+        "top_logprobs",
+        "top_p",
+        "truncation",
+        "usage",
+        "user",
+        "x-tokedex-fidelity-v1"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ResponseRequest",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "ResponseRequest",
+        "declaredProperties": [
+          "audio",
+          "background",
+          "context_management",
+          "conversation",
+          "include",
+          "input",
+          "instructions",
+          "max_output_tokens",
+          "max_tool_calls",
+          "metadata",
+          "modalities",
+          "model",
+          "moderation",
+          "parallel_tool_calls",
+          "previous_response_id",
+          "prompt",
+          "prompt_cache_key",
+          "prompt_cache_options",
+          "prompt_cache_retention",
+          "reasoning",
+          "safety_identifier",
+          "seed",
+          "service_tier",
+          "store",
+          "stream",
+          "stream_options",
+          "task_type",
+          "temperature",
+          "text",
+          "tool_choice",
+          "tools",
+          "top_logprobs",
+          "top_p",
+          "truncation",
+          "user"
+        ]
+      },
+      "effectiveProperties": [
+        "audio",
+        "background",
+        "context_management",
+        "conversation",
+        "include",
+        "input",
+        "instructions",
+        "max_output_tokens",
+        "max_tool_calls",
+        "metadata",
+        "modalities",
+        "model",
+        "moderation",
+        "parallel_tool_calls",
+        "previous_response_id",
+        "prompt",
+        "prompt_cache_key",
+        "prompt_cache_options",
+        "prompt_cache_retention",
+        "reasoning",
+        "safety_identifier",
+        "seed",
+        "service_tier",
+        "store",
+        "stream",
+        "stream_options",
+        "task_type",
+        "temperature",
+        "text",
+        "tool_choice",
+        "tools",
+        "top_logprobs",
+        "top_p",
+        "truncation",
+        "user"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ResponseStreamEvent",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "ResponseStreamEvent",
+        "kind": "type",
+        "expression": "( | { readonly type: 'response.created' | 'response.queued' | 'response.in_progress' | 'response.completed' | 'response.incomplete' | 'response.failed'; readonly sequence_number: number; readonly response: ResponseObject } | { readonly type: 'response.output_text.delta' | 'response.refusal.delta' | 'response.function_call_arguments.delta' | 'response.custom_tool_call_input.delta' | 'response.reasoning_summary_text.delta' | 'response.reasoning_text.delta' | 'response.mcp_call_arguments.delta' | 'response.code_interpreter_call_code.delta'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly content_index?: number; readonly summary_index?: number; readonly delta: string; readonly logprobs?: readonly JsonObject[] } | { readonly type: 'response.output_text.done' | 'response.reasoning_text.done' | 'response.reasoning_summary_text.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly content_index?: number; readonly summary_index?: number; readonly text: string; readonly logprobs?: readonly JsonObject[] } | { readonly type: 'response.refusal.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly content_index: number; readonly refusal: string } | { readonly type: 'response.function_call_arguments.done' | 'response.mcp_call_arguments.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly arguments: string; readonly name?: string } | { readonly type: 'response.custom_tool_call_input.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly input: string } | { readonly type: 'response.code_interpreter_call_code.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly code: string } | { readonly type: 'response.audio.delta' | 'response.audio.transcript.delta'; readonly sequence_number: number; readonly response_id: string; readonly delta: string } | { readonly type: 'response.audio.done' | 'response.audio.transcript.done'; readonly sequence_number: number; readonly response_id: string } | { readonly type: 'response.output_item.added' | 'response.output_item.done'; readonly sequence_number: number; readonly output_index: number; readonly item: ResponseObject['output'][number] } | { readonly type: 'response.content_part.added' | 'response.content_part.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly content_index: number; readonly part: ResponsePart } | { readonly type: 'response.reasoning_summary_part.added' | 'response.reasoning_summary_part.done'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly summary_index: number; readonly part: { readonly type: 'summary_text'; readonly text: string } } | { readonly type: 'response.output_text.annotation.added'; readonly sequence_number: number; readonly item_id: string; readonly output_index: number; readonly content_index: number; readonly annotation_index: number; readonly annotation: JsonObject } | ({ readonly type: `response.${'web_search_call' | 'file_search_call' | 'computer_call' | 'code_interpreter_call' | 'image_generation_call' | 'mcp_call' | 'mcp_list_tools' | 'tool_search_call' | 'local_shell_call' | 'shell_call' | 'apply_patch_call'}.${'in_progress' | 'searching' | 'interpreting' | 'generating' | 'completed' | 'failed'}`; readonly sequence_number: number; readonly item_id: string; readonly output_index: number } & JsonObject) | { readonly type: 'error'; readonly sequence_number: number; readonly code: string; readonly message: string; readonly param: string | null } ) & { readonly 'x-tokedex-fidelity-v1'?: FidelityDecision }"
+      },
+      "effectiveProperties": [
+        "sequence_number",
+        "type",
+        "x-tokedex-fidelity-v1"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterCallOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterCallOptions",
+        "declaredProperties": [
+          "fidelity",
+          "onFidelityDecision",
+          "onServed",
+          "providerOrder",
+          "providers",
+          "signal",
+          "timeoutMs"
+        ]
+      },
+      "effectiveProperties": [
+        "fidelity",
+        "onFidelityDecision",
+        "onServed",
+        "providerOrder",
+        "providers",
+        "signal",
+        "timeoutMs"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-call-policy"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterChat",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterChat",
+        "declaredProperties": [
+          "completions"
+        ]
+      },
+      "effectiveProperties": [
+        "completions"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterGatewayOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/gateway.ts",
+        "name": "RouterGatewayOptions",
+        "declaredProperties": [
+          "apiKey",
+          "baseUrl",
+          "fetch",
+          "headers",
+          "onResponseHeaders",
+          "providerOrder"
+        ]
+      },
+      "effectiveProperties": [
+        "apiKey",
+        "baseUrl",
+        "fetch",
+        "headers",
+        "onResponseHeaders",
+        "providerOrder"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterGenerateContent",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterGenerateContent",
+        "kind": "type",
+        "expression": "GenerateContentResource"
+      },
+      "effectiveProperties": [
+        "binding",
+        "create",
+        "host",
+        "stream"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "GeminiRequest",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "GeminiRequest",
+        "declaredProperties": [
+          "contents",
+          "generationConfig",
+          "safetySettings",
+          "systemInstruction",
+          "task_type",
+          "toolConfig",
+          "tools"
+        ]
+      },
+      "effectiveProperties": [
+        "contents",
+        "generationConfig",
+        "safetySettings",
+        "systemInstruction",
+        "task_type",
+        "toolConfig",
+        "tools"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "GeminiResponse",
+      "definition": {
+        "path": "typescript/packages/codecs/src/public-wire.ts",
+        "name": "GeminiResponse",
+        "declaredProperties": [
+          "candidates",
+          "modelStatus",
+          "modelVersion",
+          "promptFeedback",
+          "responseId",
+          "usageMetadata"
+        ]
+      },
+      "effectiveProperties": [
+        "candidates",
+        "modelStatus",
+        "modelVersion",
+        "promptFeedback",
+        "responseId",
+        "usageMetadata"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterModel",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterModel",
+        "declaredProperties": [
+          "available",
+          "client_dialect_id",
+          "context_window",
+          "created",
+          "id",
+          "max_input_tokens",
+          "native_batch",
+          "object",
+          "owned_by",
+          "provider_ids",
+          "trust"
+        ]
+      },
+      "effectiveProperties": [
+        "available",
+        "client_dialect_id",
+        "context_window",
+        "created",
+        "id",
+        "max_input_tokens",
+        "native_batch",
+        "object",
+        "owned_by",
+        "provider_ids",
+        "trust"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterModelDetail",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterModelDetail",
+        "declaredProperties": [
+          "providers",
+          "routing"
+        ]
+      },
+      "effectiveProperties": [
+        "available",
+        "client_dialect_id",
+        "context_window",
+        "created",
+        "id",
+        "max_input_tokens",
+        "native_batch",
+        "object",
+        "owned_by",
+        "provider_ids",
+        "providers",
+        "routing",
+        "trust"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterModelProvider",
+      "definition": {
+        "path": "typescript/packages/engine/src/catalogue/compiled-groups.ts",
+        "name": "CompiledModelProvider",
+        "declaredProperties": [
+          "client_dialect_ids",
+          "context_window",
+          "id",
+          "max_output_tokens",
+          "native_batch",
+          "price",
+          "reasoning_efforts",
+          "upstream_model_id"
+        ]
+      },
+      "effectiveProperties": [
+        "client_dialect_ids",
+        "context_window",
+        "id",
+        "max_output_tokens",
+        "native_batch",
+        "price",
+        "reasoning_efforts",
+        "upstream_model_id"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterModels",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterModels",
+        "declaredProperties": [
+          "discover",
+          "list",
+          "retrieve"
+        ]
+      },
+      "effectiveProperties": [
+        "discover",
+        "list",
+        "retrieve"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterLimitsView",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterLimitsView",
+        "declaredProperties": [
+          "budgets",
+          "key_id",
+          "object",
+          "rate_limits"
+        ]
+      },
+      "effectiveProperties": [
+        "budgets",
+        "key_id",
+        "object",
+        "rate_limits"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterLimits",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterLimits",
+        "declaredProperties": [
+          "retrieve"
+        ]
+      },
+      "effectiveProperties": [
+        "retrieve"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterDiscovery",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterDiscovery",
+        "declaredProperties": [
+          "data",
+          "models",
+          "object"
+        ]
+      },
+      "effectiveProperties": [
+        "data",
+        "models",
+        "object"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterChatCompletions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterChatCompletions",
+        "kind": "type",
+        "expression": "NativeResource<ChatCompletionRequest, ChatCompletion, ChatCompletionChunk>"
+      },
+      "effectiveProperties": [
+        "binding",
+        "create",
+        "host",
+        "stream"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterContinuationOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterContinuationOptions",
+        "declaredProperties": [
+          "leaseStore",
+          "ownerKey",
+          "store",
+          "toolStore",
+          "ttlMs"
+        ]
+      },
+      "effectiveProperties": [
+        "leaseStore",
+        "ownerKey",
+        "store",
+        "toolStore",
+        "ttlMs"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterCredentials",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterCredentials",
+        "kind": "type",
+        "expression": "Readonly<Record<string, string | undefined>> | ((name: string) => string | undefined)"
+      },
+      "effectiveProperties": [],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterCustomModel",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterCustomModel",
+        "kind": "type",
+        "expression": "RouterServerModel | RouterProviderModel"
+      },
+      "effectiveProperties": [
+        "apiKey",
+        "baseUrl",
+        "inputs",
+        "listed",
+        "messages",
+        "model",
+        "price",
+        "protocol",
+        "provider",
+        "upstreamModel"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterProviderModel",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterProviderModel",
+        "declaredProperties": [
+          "apiKey",
+          "baseUrl",
+          "inputs",
+          "listed",
+          "messages",
+          "model",
+          "price",
+          "protocol",
+          "provider",
+          "upstreamModel"
+        ]
+      },
+      "effectiveProperties": [
+        "apiKey",
+        "baseUrl",
+        "inputs",
+        "listed",
+        "messages",
+        "model",
+        "price",
+        "protocol",
+        "provider",
+        "upstreamModel"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterServerModel",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterServerModel",
+        "kind": "type",
+        "expression": "{ /** Never set: a server model names its server, not a provider. */ readonly provider?: never; /** Never set: a server model takes text and function tools only. */ readonly inputs?: never; /** The default provider order applies only to provider-hosted models. */ readonly price?: never; /** The id calls address it by. The `aa/` prefix is reserved. */ readonly model: string; /** The server's origin, for example `http://localhost:11434`. */ readonly baseUrl: string; /** The model id sent upstream. Defaults to `model`. */ readonly upstreamModel?: string; /** Protocol-default authentication: bearer, or x-api-key for Messages. Omit for no auth. */ readonly apiKey?: string | (() => string); /** Whether `models.list()` lists it. Defaults to true. */ readonly listed?: boolean; } & ({ /** The native Messages protocol this endpoint accepts. */ readonly protocol: 'anthropic.messages'; /** Explicit Messages wire facts; never inferred from the upstream model name. */ readonly messages: { readonly apiVersion: string; readonly maxOutputTokens: number }; } | { /** The native OpenAI protocol this endpoint accepts. */ readonly protocol: Exclude<OperatorProtocol, 'anthropic.messages'>; /** Messages configuration belongs only to a Messages endpoint. */ readonly messages?: never; })"
+      },
+      "effectiveProperties": [
+        "apiKey",
+        "baseUrl",
+        "inputs",
+        "listed",
+        "messages",
+        "model",
+        "price",
+        "protocol",
+        "provider",
+        "upstreamModel"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterErrorData",
+      "definition": {
+        "path": "typescript/packages/core/src/errors.ts",
+        "name": "RouterErrorData",
+        "kind": "type",
+        "expression": "| ProviderErrorData | NetworkErrorData | ConfigurationErrorData | AllRoutesFailedErrorData | ToolExecutionErrorData | StructuredOutputErrorData | DocumentInputErrorData"
+      },
+      "effectiveProperties": [
+        "kind",
+        "message"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "core-error-data-and-utilities"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterLifecycleEvent",
+      "definition": {
+        "path": "typescript/packages/core/src/observers.ts",
+        "name": "RouterLifecycleEvent",
+        "kind": "type",
+        "expression": "LifecycleEvent | CanonicalLifecycleEvent"
+      },
+      "effectiveProperties": [
+        "at",
+        "attempt",
+        "model",
+        "providerName",
+        "requestId",
+        "routeIndex",
+        "routeTags",
+        "stage",
+        "tags"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "canonical-execution-seams"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterMessages",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterMessages",
+        "kind": "type",
+        "expression": "MessagesResource"
+      },
+      "effectiveProperties": [
+        "binding",
+        "countTokens",
+        "create",
+        "host",
+        "stream"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterNativeCallOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterNativeCallOptions",
+        "declaredProperties": [
+          "headers"
+        ]
+      },
+      "effectiveProperties": [
+        "fidelity",
+        "headers",
+        "onFidelityDecision",
+        "onServed",
+        "providerOrder",
+        "providers",
+        "signal",
+        "timeoutMs"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterOptions",
+        "declaredProperties": [
+          "authority",
+          "batch",
+          "continuation",
+          "credentials",
+          "customModels",
+          "documentFetch",
+          "fetch",
+          "now",
+          "observer",
+          "providerOrder",
+          "providers"
+        ]
+      },
+      "effectiveProperties": [
+        "authority",
+        "batch",
+        "continuation",
+        "credentials",
+        "customModels",
+        "documentFetch",
+        "fetch",
+        "now",
+        "observer",
+        "providerOrder",
+        "providers"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterResponses",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterResponses",
+        "kind": "type",
+        "expression": "ResponsesResource"
+      },
+      "effectiveProperties": [
+        "binding",
+        "create",
+        "host",
+        "parse",
+        "stream"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterRunOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterRunOptions",
+        "kind": "type",
+        "expression": "RunOptions<TSchema> & HelperAddress"
+      },
+      "effectiveProperties": [
+        "clientDialectId",
+        "extra",
+        "logprobs",
+        "maxOutputTokens",
+        "maxSteps",
+        "messages",
+        "model",
+        "onServed",
+        "onStep",
+        "outputSchema",
+        "outputSchemaDescription",
+        "outputSchemaName",
+        "parallelToolCalls",
+        "providerOptions",
+        "providerOrder",
+        "providers",
+        "reasoning",
+        "seed",
+        "stopSequences",
+        "streamOptions",
+        "tags",
+        "temperature",
+        "timeoutMs",
+        "tools",
+        "topLogprobs",
+        "topP"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "caller-routed-call-and-helpers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RunEvent",
+      "definition": {
+        "path": "typescript/packages/core/src/run-stream.ts",
+        "name": "RunEvent",
+        "kind": "type",
+        "expression": "| RunModelStartedEvent | RunModelDeltaEvent | RunToolStartedEvent | RunToolCompletedEvent | RunToolFailedEvent | RunStepCompletedEvent | RunCompletedEvent<TOutput> | RunFailedEvent | RunCancelledEvent"
+      },
+      "effectiveProperties": [
+        "type"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "caller-routed-call-and-helpers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RunOptions",
+      "definition": {
+        "path": "typescript/packages/core/src/run.ts",
+        "name": "RunOptions",
+        "declaredProperties": [
+          "maxSteps",
+          "messages",
+          "onStep",
+          "outputSchema",
+          "outputSchemaDescription",
+          "outputSchemaName",
+          "tools"
+        ]
+      },
+      "effectiveProperties": [
+        "extra",
+        "logprobs",
+        "maxOutputTokens",
+        "maxSteps",
+        "messages",
+        "onStep",
+        "outputSchema",
+        "outputSchemaDescription",
+        "outputSchemaName",
+        "parallelToolCalls",
+        "providerOptions",
+        "reasoning",
+        "seed",
+        "stopSequences",
+        "streamOptions",
+        "tags",
+        "temperature",
+        "tools",
+        "topLogprobs",
+        "topP"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "caller-routed-call-and-helpers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RunResult",
+      "definition": {
+        "path": "typescript/packages/core/src/run.ts",
+        "name": "RunResult",
+        "kind": "type",
+        "expression": "CompletedRunResult<TOutput> | MaxStepsRunResult"
+      },
+      "effectiveProperties": [
+        "finalResponse",
+        "messages",
+        "steps",
+        "terminationReason",
+        "usage"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "caller-routed-call-and-helpers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "Served",
+      "definition": {
+        "path": "typescript/packages/sdk/src/provider-pin.ts",
+        "name": "Served",
+        "declaredProperties": [
+          "deployment",
+          "provider",
+          "strategy",
+          "upstreamModel"
+        ]
+      },
+      "effectiveProperties": [
+        "deployment",
+        "provider",
+        "strategy",
+        "upstreamModel"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-call-policy"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "StreamCallOptions",
+      "definition": {
+        "path": "typescript/packages/core/src/stream.ts",
+        "name": "StreamCallOptions",
+        "declaredProperties": [
+          "admitFidelity",
+          "fidelity",
+          "promptCacheScope",
+          "requestIdOverride",
+          "signal",
+          "tags"
+        ]
+      },
+      "effectiveProperties": [
+        "admitFidelity",
+        "fidelity",
+        "promptCacheScope",
+        "requestIdOverride",
+        "signal",
+        "tags"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "caller-routed-call-and-helpers"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "Telemetry",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/sink.ts",
+        "name": "Telemetry",
+        "declaredProperties": [
+          "buffer",
+          "config",
+          "sink"
+        ]
+      },
+      "effectiveProperties": [
+        "buffer",
+        "config",
+        "sink"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "TelemetryConfig",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/config.ts",
+        "name": "TelemetryConfig",
+        "declaredProperties": [
+          "collectorToken",
+          "endpoint",
+          "fetch",
+          "maxBatch",
+          "now",
+          "sampleRate"
+        ]
+      },
+      "effectiveProperties": [
+        "collectorToken",
+        "endpoint",
+        "fetch",
+        "maxBatch",
+        "now",
+        "sampleRate"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "TelemetryEvent",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/schema.ts",
+        "name": "TelemetryEvent",
+        "kind": "type",
+        "expression": "z.infer<typeof TelemetryEventSchema>"
+      },
+      "effectiveProperties": [
+        "model",
+        "provider",
+        "requestId",
+        "type"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "TokedexTelemetryOptions",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/config.ts",
+        "name": "TokedexTelemetryOptions",
+        "declaredProperties": [
+          "collectorToken",
+          "endpoint",
+          "fetch",
+          "maxBatch",
+          "now",
+          "sampleRate"
+        ]
+      },
+      "effectiveProperties": [
+        "collectorToken",
+        "endpoint",
+        "fetch",
+        "maxBatch",
+        "now",
+        "sampleRate"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ToolCall",
+      "definition": {
+        "path": "typescript/packages/core/src/types.ts",
+        "name": "ToolCall",
+        "declaredProperties": [
+          "arguments",
+          "id",
+          "name",
+          "signature"
+        ]
+      },
+      "effectiveProperties": [
+        "arguments",
+        "id",
+        "name",
+        "signature"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-message-history-and-tools"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ToolDef",
+      "definition": {
+        "path": "typescript/packages/core/src/tools.ts",
+        "name": "ToolDef",
+        "declaredProperties": [
+          "description",
+          "execute",
+          "jsonSchema",
+          "name",
+          "parameters",
+          "promptCacheBreakpoint",
+          "strictCompatible"
+        ]
+      },
+      "effectiveProperties": [
+        "description",
+        "execute",
+        "jsonSchema",
+        "name",
+        "parameters",
+        "promptCacheBreakpoint",
+        "strictCompatible"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-generation-and-tool-definition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "ToolOptions",
+      "definition": {
+        "path": "typescript/packages/core/src/tools.ts",
+        "name": "ToolOptions",
+        "declaredProperties": [
+          "description",
+          "execute",
+          "name",
+          "parameters"
+        ]
+      },
+      "effectiveProperties": [
+        "description",
+        "execute",
+        "name",
+        "parameters"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "flat-generation-and-tool-definition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "WireError",
+      "definition": {
+        "path": "typescript/packages/telemetry/src/internal/schema.ts",
+        "name": "WireError",
+        "kind": "type",
+        "expression": "z.infer<typeof wireErrorSchema>"
+      },
+      "effectiveProperties": [
+        "kind",
+        "retryAfterMs",
+        "statusCode",
+        "subkind"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "telemetry"
+      }
+    }
+  ]
+}

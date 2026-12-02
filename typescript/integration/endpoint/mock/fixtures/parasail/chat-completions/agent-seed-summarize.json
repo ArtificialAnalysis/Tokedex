@@ -1,0 +1,40 @@
+{
+  "key": "agent-seed-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "parasail",
+  "responses": {
+    "parasail-llama-4-maverick-instruct-fp8": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**CONTEXT CHECKPOINT COMPACTION SUMMARY**\n\n**Current Progress and Key Decisions:**\n- Executed the command `cat AA_MATRIX_PADDING_731.txt` with `max_output_tokens` set to 20000 to read the file.\n- The output was inert padding content, confirming the file was successfully read.\n\n**Important Context, Constraints, and User Preferences:**\n- The task is a native compaction test.\n- The shell tool was used exactly once.\n- The output of the command was not quoted or discussed.\n- The `max_output_tokens` was set to 20000 to ensure the whole file was read.\n- The task is being performed in a restricted filesystem sandbox with read-only access.\n\n**Remaining Work and Next Steps:**\n- The task is complete as per the given instructions.\n- No further actions are required.\n\n**Critical Data, Examples, or References:**\n- The content of `AA_MATRIX_PADDING_731.txt` was read and verified to be inert padding.\n\nREADY",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_76206adcc50b9ddd",
+        "model": "parasail-llama-4-maverick-instruct-fp8",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,81 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "siliconflow",
+  "responses": {
+    "deepseek-ai/DeepSeek-V4-Pro-0813": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Task Overview**: The goal is to invoke `exec_command` exactly once with the argument `printf AA_MATRIX_TOOL_731`, read its output, and then call the `finish` tool with the reason containing `AA_MATRIX_TOOL_731`.\n\n**Progress Made**:\n- The `exec_command` tool was called with `cmd` set to `\"printf AA_MATRIX_TOOL_731\"`.\n- The command executed successfully and returned the output: `AA_MATRIX_TOOL_731`.\n- No files were created or modified during this task.\n\n**Current State**: The command has been executed and the output has been read. The next and final step is to call the `finish` tool.\n\n**Next Steps**:\n- Call the `finish` tool with a reason that includes the string `AA_MATRIX_TOOL_731`.\n- Since no files were created or modified, the `paths` parameter should be an empty array.\n\n**Important Context**:\n- The user's message contained a large amount of filler text (`context-filler-731` repeated many times), which should be retained as instructed but is not relevant to the core task.\n- The task is straightforward: execute one command, then finish.\n- The finish reason must explicitly mention `AA_MATRIX_TOOL_731`.",
+              "reasoning_content": "The conversation is very simple. The user gave a task: use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then after reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason. There was also a lot of filler text (context-filler-731 repeated many times). I executed the command, got the output \"AA_MATRIX_TOOL_731\". Now I need to call finish with the reason including AA_MATRIX_TOOL_731 and paths (probably empty). The system is asking me to summarize before proceeding, but I should not use tools. I'll provide the summary as prose.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6f7ac6ea6db4c04e",
+        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_6f7ac6ea6db4c04e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Conversation Summary**\n\n1. **Task Overview**\n   - The instruction set specifies: use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, read its output, then call the `finish` tool, including the string `AA_MATRIX_TOOL_731` in the finish reason.\n   - The environment provides two tools: `exec_command` (arbitrary command execution) and `finish` (takes a `reason` string; optional `paths` list).\n   - No other substantive coding/analysis task has been assigned — the task is a simple tool-execution-and-finish workflow.\n\n2. **Progress Made**\n   - `exec_command` was called once with `printf AA_MATRIX_TOOL_731`.\n   - Output received: `AA_MATRIX_TOOL_731` (exact expected result, no errors).\n\n3. **Current State**\n   - The single required `exec_command` call has been completed successfully (count: 1 — the exact-use constraint is satisfied; no further calls to `exec_command` are allowed).\n   - The only remaining required action is the final `finish` tool call.\n\n4. **Next Steps**\n   - Call `finish` as the last step.\n   - The `reason` field must explicitly contain the string `AA_MATRIX_TOOL_731` (e.g., mention that the command was executed and output `AA_MATRIX_TOOL_731` was observed).\n   - No files were created or modified, so `paths` can be omitted or passed as an empty list.\n\n5. **Important Context**\n   - Marker/confirmation string to preserve in the finish reason: `AA_MATRIX_TOOL_731`.\n   - Constraint to retain: `exec_command` has been used once and must not be used again.\n   - Retain the harmless filler token for context continuity: `context-filler-731`.",
+              "reasoning_content": "The user asked me to summarize the conversation. There's no real coding task here beyond executing the printf command once and now producing a summary. I should follow the summarization instructions: no tools, just output the summary. The instruction also says the final step should be the finish tool with the reason including AA_MATRIX_TOOL_731 — but the summary request says \"Do not use any tools.\" The summarization instruction takes priority for this turn. I'll produce a concise summary including the required filler token context.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5a36e6a2c37811ee",
+        "model": "zai-org/GLM-5.3-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_5a36e6a2c37811ee",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

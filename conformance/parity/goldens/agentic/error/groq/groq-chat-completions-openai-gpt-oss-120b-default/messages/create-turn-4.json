@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/error/groq/groq-chat-completions-openai-gpt-oss-120b-default/messages/create-turn-4",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "groq"
+        },
+        "body": {
+          "model": "openai/gpt-oss-120b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "We need to call lookup for key \"alpha\" and \"beta\". Use function. Then output hyphen-joined."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "Retry."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+                  "content": "A5C16 59"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "Now beta."
+                },
+                {
+                  "type": "tool_use",
+                  "id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+                  "content": "Error: the lookup service is busy. Call lookup again with the same key.",
+                  "is_error": true
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "groq-chat-completions--openai/gpt-oss-120b--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[3].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages have no error flag, so 2 failed tool results are sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"groq:openai-chat\"}",
+          "x-tokedex-model": "openai/gpt-oss-120b",
+          "x-tokedex-provider": "groq",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "openai/gpt-oss-120b",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Retry."
+            },
+            {
+              "type": "tool_use",
+              "id": "fc_2930a481-6c95-4ba3-80f0-b357b10039d2",
+              "name": "lookup",
+              "input": {
+                "key": "beta"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 324,
+            "output_tokens": 21,
+            "output_tokens_details": {
+              "thinking_tokens": 3
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.groq.com/openai/v1/chat/completions",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning": "We need to call lookup for key \"alpha\" and \"beta\". Use function. Then output hyphen-joined.",
+            "tool_calls": [
+              {
+                "id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "fc_c3179e92-adbc-46ba-9b61-27c9bcfd4df7",
+            "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning": "Retry.",
+            "tool_calls": [
+              {
+                "id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"alpha\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "fc_16ae2b6f-7144-4eb1-bddf-21227396f562",
+            "content": "A5C16 59"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning": "Now beta.",
+            "tool_calls": [
+              {
+                "id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"beta\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "fc_2e80b09f-115c-425a-a80c-2efda0c9afc8",
+            "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "max_completion_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "reasoning_effort": "high",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "thinking": "Retry.",
+          "type": "thinking"
+        },
+        {
+          "id": "fc_2930a481-6c95-4ba3-80f0-b357b10039d2",
+          "input": {
+            "key": "beta"
+          },
+          "name": "lookup",
+          "type": "tool_use"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "openai/gpt-oss-120b",
+      "role": "assistant",
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 324,
+        "output_tokens": 21,
+        "output_tokens_details": {
+          "thinking_tokens": 3
+        }
+      }
+    }
+  },
+  "caseDigest": "c56a7c522bc12f3798a22dc33882b786a4c820847450c6f1d4a94e9b3fbd898d"
+}

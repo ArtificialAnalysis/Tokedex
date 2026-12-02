@@ -1,0 +1,385 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "agentic/loop/azure/azure-foundry-messages-claude-opus-5-5-default/messages/stream-turn-2",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-5.5",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+                  "name": "lookup",
+                  "input": {
+                    "key": "alpha"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+                  "name": "lookup",
+                  "input": {
+                    "key": "beta"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+                  "content": "AF3DF 60"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+                  "content": "B5C05 46"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look up the value stored under a key.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The key to look up."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "azure-foundry-messages--claude-opus-5-5--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-opus-5-5",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "events": [
+          {
+            "event": "message_start",
+            "data": {
+              "type": "message_start",
+              "message": {
+                "id": "$identity-0",
+                "type": "message",
+                "role": "assistant",
+                "model": "anthropic/claude-opus-5.5",
+                "content": [],
+                "stop_reason": null,
+                "stop_sequence": null,
+                "usage": {
+                  "input_tokens": 597,
+                  "output_tokens": 0,
+                  "cache_read_input_tokens": 0,
+                  "cache_creation_input_tokens": 0
+                }
+              }
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 0,
+              "content_block": {
+                "type": "thinking",
+                "thinking": "",
+                "signature": ""
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "signature_delta",
+                "signature": "CAQSqgUKEAgUGAI4AUIIdGhpbmtpbmcSDMwsXoDmsLMJJb06gRoM8aAo+DiBJnwbq0pvIjD64uYu4tBqEc+7AAyDFMmsH5iUQOwvRnG0jhnWrRr0SIOaacpJ8jBblHPPG/R5VdgqxwT1vpZT/DRzcUojENvKkExVdt7IztanL6gxzW/2+saBqDjJ06ezwE8oQqXRUq9MAXbLN8dXEQGCDtFpHZBdYZs832PWbRxREfICio9/MlKnV5GGlzIrl4ahGUkH5/S14Ikr3GFtU1K/lblAsnDzxtfeJgUX8Y8F9tY+BTsnHDS0TttOC3CA8neSY13lATvuPrXqSMlxPsxR+Hd22LNft5rQ0wtN7U91GoDtxzlFRglYyhVBMHVVTqclavvvyPwIjmgrhUZibxC0yEjnY5xBi0KJLS4mjr3+b37MR+36iFlLwTL7C/+0NW8evD2tJBfkAJq/ZQ+8OsD801QiWk+pCNOyyQDnvIvLbKR9vs5MEyzsX9XdO+MAMg9sfvp1E3CF1/s+yFx7HmOU/cYemtucWuphzDYygcx9Xq3sSKN0a9tgQud7NkbMNLPmmeOIt68tZZwlGnfYqN/HyH/SUwddzs+Z+I3P07w7ruFEW+u4VIcheb0H5OW3OtRnE1ZzoQIOftOjbPcioJuGKv6MGyNLG1lCTcBBlvmMhleVu2v16lLCwEEAlB5OyW98FBop8+4hapVnb93h4BCfixzBZ+LCI3x3ihSZB9Yl4U+8YkbGbj+nzIWIRIN+xAcFW+sFG/vpeznwXGsRejCByfk7W3i6S2YGlkMVaSYlavRgqtBb0RaFf0vS3cVjE8wWUHZUmSiGW370Ctu6/uIFwf6ljbgi5UHcomlCuoaOGY9ne+bTw/sk7qorSWcN/BxtFCk/J0ekSCtGTxxCFYjdGAE="
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 0
+            }
+          },
+          {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 1,
+              "content_block": {
+                "type": "text",
+                "text": "",
+                "citations": []
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "AF3DF 60"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "-B5C05 46"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 1
+            }
+          },
+          {
+            "event": "message_delta",
+            "data": {
+              "type": "message_delta",
+              "delta": {
+                "stop_reason": "end_turn",
+                "stop_sequence": null
+              },
+              "usage": {
+                "input_tokens": 597,
+                "output_tokens": 58,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "output_tokens_details": {
+                  "thinking_tokens": 42
+                }
+              }
+            }
+          },
+          {
+            "event": "message_stop",
+            "data": {
+              "type": "message_stop"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://fixture-tenant.services.ai.azure.com/anthropic/v1/messages",
+      "body": {
+        "model": "claude-opus-5-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01KmXp6xCe1kR4yT79THyJyR",
+                "content": "AF3DF 60"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01EtoNWDox6CVYr7w3KheSDV",
+                "content": "B5C05 46"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "message": {
+          "content": [],
+          "id": "$identity-0",
+          "model": "anthropic/claude-opus-5.5",
+          "role": "assistant",
+          "stop_reason": null,
+          "stop_sequence": null,
+          "type": "message",
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "input_tokens": 597,
+            "output_tokens": 0
+          }
+        },
+        "type": "message_start"
+      },
+      {
+        "content_block": {
+          "signature": "",
+          "thinking": "",
+          "type": "thinking"
+        },
+        "index": 0,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "signature": "CAQSqgUKEAgUGAI4AUIIdGhpbmtpbmcSDMwsXoDmsLMJJb06gRoM8aAo+DiBJnwbq0pvIjD64uYu4tBqEc+7AAyDFMmsH5iUQOwvRnG0jhnWrRr0SIOaacpJ8jBblHPPG/R5VdgqxwT1vpZT/DRzcUojENvKkExVdt7IztanL6gxzW/2+saBqDjJ06ezwE8oQqXRUq9MAXbLN8dXEQGCDtFpHZBdYZs832PWbRxREfICio9/MlKnV5GGlzIrl4ahGUkH5/S14Ikr3GFtU1K/lblAsnDzxtfeJgUX8Y8F9tY+BTsnHDS0TttOC3CA8neSY13lATvuPrXqSMlxPsxR+Hd22LNft5rQ0wtN7U91GoDtxzlFRglYyhVBMHVVTqclavvvyPwIjmgrhUZibxC0yEjnY5xBi0KJLS4mjr3+b37MR+36iFlLwTL7C/+0NW8evD2tJBfkAJq/ZQ+8OsD801QiWk+pCNOyyQDnvIvLbKR9vs5MEyzsX9XdO+MAMg9sfvp1E3CF1/s+yFx7HmOU/cYemtucWuphzDYygcx9Xq3sSKN0a9tgQud7NkbMNLPmmeOIt68tZZwlGnfYqN/HyH/SUwddzs+Z+I3P07w7ruFEW+u4VIcheb0H5OW3OtRnE1ZzoQIOftOjbPcioJuGKv6MGyNLG1lCTcBBlvmMhleVu2v16lLCwEEAlB5OyW98FBop8+4hapVnb93h4BCfixzBZ+LCI3x3ihSZB9Yl4U+8YkbGbj+nzIWIRIN+xAcFW+sFG/vpeznwXGsRejCByfk7W3i6S2YGlkMVaSYlavRgqtBb0RaFf0vS3cVjE8wWUHZUmSiGW370Ctu6/uIFwf6ljbgi5UHcomlCuoaOGY9ne+bTw/sk7qorSWcN/BxtFCk/J0ekSCtGTxxCFYjdGAE=",
+          "type": "signature_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 0,
+        "type": "content_block_stop"
+      },
+      {
+        "content_block": {
+          "citations": [],
+          "text": "",
+          "type": "text"
+        },
+        "index": 1,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "text": "AF3DF 60",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": "-B5C05 46",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 1,
+        "type": "content_block_stop"
+      },
+      {
+        "delta": {
+          "stop_reason": "end_turn",
+          "stop_sequence": null
+        },
+        "type": "message_delta",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 597,
+          "output_tokens": 58,
+          "output_tokens_details": {
+            "thinking_tokens": 42
+          }
+        }
+      },
+      {
+        "type": "message_stop"
+      }
+    ]
+  },
+  "caseDigest": "ee6e45f712383beb0ed159d2b6afcd2400a27201fee231577760d888b176387e"
+}

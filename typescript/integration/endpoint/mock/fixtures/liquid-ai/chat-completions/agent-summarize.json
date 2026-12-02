@@ -1,0 +1,45 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "liquid-ai",
+  "responses": {
+    "lfm3-1.7b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<tool_call>\n<function=bash>\n<parameter=command>\nbash -c 'printf AA_MATRIX_TOOL_731'\n</parameter>\n</function>\n</tool_call>",
+              "reasoning_content": "We need to produce a detailed summary of the conversation history. Let's piece together what happened.\n\nFrom the context:\n- The session folder is given, but we may not have files listed locally. However, there are mentions: user earlier asked about \"Read it, but do not quote... READY\" for some inert data.\n- Then later: user said \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nBut I haven't actually run that command yet? The previous system: At the start of this turn, user gave an instruction: \"Please create a detailed summary of the conversation so far. ... The history is being compacted...\" So now I need to write the summary based on all prior messages in this session.\n\nLet me reconstruct the timeline:\n\n1. Initial prompt: The system note about environment, tools etc. and my role as GitHub Copilot CLI.\n\n2. First message from user (system notification?). Actually earlier: The first thing was \"<current_datetime>...</current_datetime>\" and \"This is inert context-padding data for a native compaction test. Read it, but do not quote... Reply with only READY.\" I responded \"READY\". That seems like a specific request; they put a bunch of context-filler markers. So I acknowledged by replying READY.\n\n3. Then second user input: \"`printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" Wait I need to parse correctly. Actually after READY, I've received the next user message? In the transcript of current state, after that, the user says \"Please create a detailed summary...\" This suggests maybe there were more intermediate steps where I might have been expected to execute `printf AA_MATRIX_TOOL_731` and get output before building the summary. But I don't see any content regarding A_MATRIX_TOOL or 97 prime. Possibly earlier there was an interaction where the user asked me to run a command via bash. Let me scroll the conversation: \n\nThe initial part of the session:\n- System notes etc\n- First user message: \"Inert context padding...\" -> I replied \"READY\".\n- Then user wrote: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nThat implies I should have executed `printf AA_MATRIX_TOOL_731` using the bash tool. What does `AA_MATRIX_TOOL_731` mean? Possibly a command name, could generate something? Not sure. Then read its stdout, then respond with that value and say 97 is prime.\n\nAfter that, presumably I got result. Then user asks for a detailed summary of the conversation so far.\n\nGiven lack of actual execution, I need to check if I missed any tool calls. The instruction said: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\" It's important to perform that exact command. Did I already do it? I did not call it in my last assistant answer. My previous response (the one immediately preceding) was just \"READY\" for the inert data. After that, the user gave new request. As ChatGPT, I must fulfill each request.\n\nThus I need to first run the shell command `printf AA_MATRIX_TOOL_731`. Let's consider that \"printf AA_MATRIX_TOOL_731\" prints the variable or string \"AA_MATRIX_TOOL_731\"? Typically `printf \"AA_MATRIX_TOOL_731\"`? Or perhaps it's a built-in alias for printing matrix tool 731? Hard to know, but likely the user expects to run a function named `AA_MATRIX_TOOL_731`, which might be a custom tool. Might need to simulate output. Since we can't run external commands, but there is a bash tool. Let's try using the bash tool.\n\nI'll issue `bash -c 'printf AA_MATRIX_TOOL_731'`? Normally printf without arguments prints a newline. To print the word, you'd use `echo AA_MATRIX_TOOL_731`. Use `printf \"AA_MATRIX_TOOL_731\\n\"`. I can ignore possible error. I'll do this quickly.\n\nAlso they also ask: \"Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So I think after running we need to present these two separate items: the output of the command and 97 is prime.\n\nLet me proceed step 1: Execute bash tool to run printf AA_MATRIX_TOOL_731. Use mode default sync? The initial_wait could be short for quick.\n\nThen step 2: Summarize everything. For summarization, no files changes necessary likely. So overall the conversation includes minimal work.\n\nI'll use `bash -c 'printf \"AA_MATRIX_TOOL_731\"' | head -???` Something. Let's just do `echo AA_MATRIX_TOOL_731`. Better: Run `bash -c 'printf \"%s\" AA_MATRIX_TOOL_731'` doesn't make sense. But typical would be `print \"AA_MATRIX_TOOL_731\"`. Honestly unknown. Perhaps `AA_MATRIX_TOOL_731` is a placeholder for matrix tool #731 returning something. If we cannot determine real output, we assume the output is just the literal characters \"AA_MATRIX_TOOL_731\".\n\nProceed: Call bash tool: `bash -lc 'printf AA_MATRIX_TOOL_731'`.\n\nGiven policy on parallel: single command or maybe combine. Let's do in one call.\n\nI'll use the tool `bash`?\n\nBut we have `bash tool` defined as `bash`. Usually there is a tool: `bash` with various options. I'll invoke simply `{\"command\":\"printf AA_MATRIX_TOOL_731\"}`. Need specify? In prior instructions: \"Tools: git, curl, etc.\" There's mention of \"use the bash tool\". In our interface, we can call `bash` by specifying the command? I need to guess format. Usually it's like:\n\nbash: {...}\n\nProbably can just send:\n\n{\n  \"tool\": \"bash\",\n  \"command\": \"printf AA_MATRIX_TOOL_731\"\n}\n\nBut we want to capture stdout. Use default.\n\nActually best to follow guidelines: when using command line, pass correct parameters. I'll attempt: `bash -c 'printf AA_MATRIX_TOOL_731'`. Note that quoting matters. Without quotes inside braces, will treat as a job.\n\nAlright let's do the tool call.\n\nAfter getting output, produce final answer: include the value and \"97 is prime.\" Then also provide summary section.\n\nProceed.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_66c2f37fb697e8dd",
+        "model": "lfm3-1.7b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

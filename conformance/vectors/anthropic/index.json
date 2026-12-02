@@ -1,0 +1,15 @@
+{
+  "provider": "anthropic",
+  "suites": [
+    "base",
+    "vision",
+    "streaming",
+    "tool-streaming",
+    "structured",
+    "multiple-system",
+    "parallel-tools",
+    "reasoning",
+    "cache-control",
+    "tool-result-images"
+  ]
+}

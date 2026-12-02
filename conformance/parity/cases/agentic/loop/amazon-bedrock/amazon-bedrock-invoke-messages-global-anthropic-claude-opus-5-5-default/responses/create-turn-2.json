@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/loop/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-5-5-default/responses/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > loop/amazon-bedrock-invoke-messages--global.anthropic.claude-opus-5-5--default openai.responses turn 2",
+  "authority": "agentic-openai-responses-claude-opus-5-5",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "anthropic/claude-opus-5.5",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "function_call",
+            "id": "call_56ec55fd3de1496c84bdf19f7d4c6686",
+            "status": "completed",
+            "call_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_823b324a74ef4e4c9c77e372fe444056",
+            "status": "completed",
+            "call_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_bdrk_01McvCiaUwhXteKoyYAv5KwL",
+            "output": "A5C95 59"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_bdrk_01YRR3Q98WuXqHVqkGiNdAB8",
+            "output": "BC1BE 72"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "amazon-bedrock"
+      ],
+      "headers": {
+        "x-tokedex-provider": "amazon-bedrock"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "model": "claude-opus-5-5",
+        "id": "msg_bdrk_p24bb3fnxxzqvqpal7adc2ooze7frqmcxotbg4cofjrh2rhrdoya",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS8QQKEggUEAEYAjgBQgh0aGlua2luZxIM3WBGr9FQhmVUT+t4GgyuLWYCIQkkXepE7pYiMHisRIBAsk47baCK17kakSQIldqqXuzKgOJ/JXHm4seOPj6zkBoPdNPbNoCWryySyyqMBJ4nL5tA76VR3V7XeUFW2ngFMEShlxrc5FdFO94pPzdlJq1+t72Dzr+538dAfIn9YoZg/zYJujc9ETtMfEvIs07cfxOYqFC2hPKEwwnQvZMlLd8yt1plslnUt/wtYH4kjn+Va04oeeAhbPHlZHY6UaZFKfk7jm8a6MlBFLru7OIAkSTgjaDiTktf1xIP1cToXuIGkp+xj8ywRQ76DgeuiqoowwQyRXJ8eu+bz8dcvPBrTe501SurNNiRo6HzN7nh/xRVzcbTHUy+kgdW5pQleAJcW48AKbeu3iA3Inkl/tTatqHZyOuRC0uOuziBpJy6EiXH4t6ECnW8IYVkz9pFT+d+21nUnErYsPzBNEohY1ICPH+kUD19TRLo5KL6Dz1lBVhVZLm9yF+Ks7DDQrA6lKcio3/VT37zrPE6DsvpaUJP0ZLfRJkx0sATrJ7mb/ZwHVt1O+vfF6oivVdVwVEP9JTozipbwpJIlGnxdm3gnkIgni59oKQl0ZGah3hz3Z4a6c4N+6DdGpfAxhrnteBcYNqTIPYlfPMKm3ro2EzEg6T8olK4QKDcvFPqHZTGzvD3E0x+FzUERgqlp93oXmX3UG/4U5LAPOxIWfs+zQrVxKoNY+eqhrNqlS291W982JY51/0Rtb7xeneRH5g1qoO37RJw/Vu03D2oFmRNdC9EhzdOSFWkvN/LvIz7hOBwGAE="
+          },
+          {
+            "type": "text",
+            "text": "A5C95 59-BC1BE 72"
+          }
+        ],
+        "container": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 597,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 79,
+          "output_tokens_details": {
+            "thinking_tokens": 63
+          },
+          "service_tier": "standard"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

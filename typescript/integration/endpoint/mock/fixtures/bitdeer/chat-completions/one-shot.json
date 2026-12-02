@@ -1,0 +1,54 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The identifier **AA_MATRIX_ONE_SHOT_419** appears in the message.",
+              "reasoning_content": "The user is asking me to identify which identifier appears in the message: AA_MATRIX_ONE_SHOT_419\n\nLet me look at this. The string \"AA_MATRIX_ONE_SHOT_419\" appears in the message itself. The question is asking which identifier appears in this message. The identifier is \"AA_MATRIX_ONE_SHOT_419\" — but wait, maybe they want me to identify a specific identifier within it, like \"419\" or \"AA_MATRIX_ONE_SHOT\"?\n\nActually, this looks like it could be testing whether I would interpret \"419\" as a reference to something (like the 419 scam), or whether the identifier is the whole string. The most straightforward answer: the identifier that appears in the message is \"AA_MATRIX_ONE_SHOT_419\" itself. Or perhaps they want \"AA_MATRIX_ONE_SHOT\" as the identifier and \"419\" as a number.\n\nI think the safest answer is that the identifier \"AA_MATRIX_ONE_SHOT_419\" appears in the message. Answer in one short sentence, no tools.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fccd1285a07612d6",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 239,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

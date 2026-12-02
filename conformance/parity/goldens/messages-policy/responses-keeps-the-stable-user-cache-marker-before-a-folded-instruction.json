@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-policy/responses-keeps-the-stable-user-cache-marker-before-a-folded-instruction",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "anthropic/claude-fable-5",
+          "max_output_tokens": 8192,
+          "store": false,
+          "input": [
+            {
+              "role": "user",
+              "content": "First"
+            },
+            {
+              "role": "system",
+              "content": "Keep it brief."
+            },
+            {
+              "role": "assistant",
+              "content": "Acknowledged"
+            },
+            {
+              "role": "user",
+              "content": "Continue"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.non_leading_instruction_hoisted\",\"path\":\"$.input\",\"feature\":\"non-leading system or developer instruction\",\"action\":\"approximate\",\"source\":\"responses.non_leading_instruction\",\"target\":\"anthropic.user_turn\",\"reason\":\"Anthropic has no mid-conversation instruction, so a later system or developer instruction is sent as text in the adjacent user turn, which keeps the system prefix cacheable.\",\"providerProfileId\":\"anthropic:messages\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-model": "claude-fable-5",
+          "x-tokedex-provider": "anthropic",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "completed_at": 1767225600,
+          "model": "anthropic/claude-fable-5",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "anthropic:messages",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.anthropic.non_leading_instruction_hoisted",
+                "path": "$.input",
+                "feature": "non-leading system or developer instruction",
+                "action": "approximate",
+                "source": "responses.non_leading_instruction",
+                "target": "anthropic.user_turn",
+                "reason": "Anthropic has no mid-conversation instruction, so a later system or developer instruction is sent as text in the adjacent user turn, which keeps the system prefix cacheable.",
+                "providerProfileId": "anthropic:messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body": {
+        "model": "claude-fable-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "First",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              },
+              {
+                "type": "text",
+                "text": "Keep it brief."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Acknowledged"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Continue"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 8192,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "anthropic/claude-fable-5",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "approximate",
+            "code": "provider.degradation.anthropic.non_leading_instruction_hoisted",
+            "feature": "non-leading system or developer instruction",
+            "path": "$.input",
+            "providerProfileId": "anthropic:messages",
+            "reason": "Anthropic has no mid-conversation instruction, so a later system or developer instruction is sent as text in the adjacent user turn, which keeps the system prefix cacheable.",
+            "source": "responses.non_leading_instruction",
+            "target": "anthropic.user_turn"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "95c66270beac42d6f63dad6e0d95653b05a07240618ba3e6000324c9f64d06cc"
+}

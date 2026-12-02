@@ -1,0 +1,82 @@
+{{- if not (and .Values.image.repository (or .Values.image.tag .Values.image.digest)) }}
+  {{- fail "set image.repository and image.tag or image.digest to a gateway image" }}
+{{- end }}
+{{- if not .Values.secrets.existingSecret }}
+  {{- fail "set secrets.existingSecret to the name of the gateway Secret" }}
+{{- end }}
+{{- range $name, $backend := dict "postgresql" .Values.postgresql "redis" .Values.redis }}
+  {{- if eq $backend.mode "external" }}
+    {{- if not (and $backend.external.secretName $backend.external.secretKey) }}
+      {{- fail (printf "%s external mode requires external.secretName and external.secretKey" $name) }}
+    {{- end }}
+  {{- else if eq $backend.mode "bundled" }}
+    {{- if not $backend.bundled.secretName }}
+      {{- fail (printf "%s bundled mode requires bundled.secretName" $name) }}
+    {{- end }}
+    {{- if not (and $backend.bundled.image.repository (or $backend.bundled.image.tag $backend.bundled.image.digest)) }}
+      {{- fail (printf "%s bundled mode requires an image repository and tag or digest" $name) }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if and (eq .Values.custody.mode "kms") (not .Values.custody.kmsKeyId) }}
+  {{- fail "custody.kmsKeyId is required with KMS custody" }}
+{{- end }}
+{{- if and (eq .Values.postgresql.mode "disabled") (eq .Values.postgresql.migrationMode "check") }}
+  {{- fail "postgresql.migrationMode check requires Postgres" }}
+{{- end }}
+{{- $replicas := int .Values.replicaCount }}
+{{- $minimum := $replicas }}
+{{- $maximum := $replicas }}
+{{- if .Values.autoscaling.enabled }}
+  {{- if eq $replicas 0 }}
+    {{- fail "disable autoscaling when replicaCount is 0" }}
+  {{- end }}
+  {{- $minimum = int .Values.autoscaling.minReplicas }}
+  {{- $maximum = int .Values.autoscaling.maxReplicas }}
+  {{- if gt $minimum $maximum }}
+    {{- fail "autoscaling.minReplicas must be no greater than autoscaling.maxReplicas" }}
+  {{- end }}
+  {{- if not (dig "requests" "cpu" "" .Values.resources) }}
+    {{- fail "autoscaling requires resources.requests.cpu" }}
+  {{- end }}
+{{- end }}
+{{- if gt $maximum 1 }}
+  {{- if eq .Values.postgresql.mode "disabled" }}
+    {{- fail "multiple gateway replicas require Postgres" }}
+  {{- end }}
+  {{- if ne .Values.persistence.accessMode "ReadWriteMany" }}
+    {{- fail "multiple gateway replicas require persistence.accessMode: ReadWriteMany" }}
+  {{- end }}
+{{- end }}
+{{- if and .Values.podDisruptionBudget.enabled (gt $minimum 0) (ge (int .Values.podDisruptionBudget.minAvailable) $minimum) }}
+  {{- fail "podDisruptionBudget.minAvailable must be less than the minimum serving replica count" }}
+{{- end }}
+{{- if .Values.ingress.enabled }}
+  {{- if not (and .Values.ingress.host .Values.ingress.tlsSecretName) }}
+    {{- fail "ingress requires ingress.host and ingress.tlsSecretName" }}
+  {{- end }}
+  {{- if ne .Values.publicUrl (printf "https://%s" .Values.ingress.host) }}
+    {{- fail "publicUrl must match the ingress host as https://<host>" }}
+  {{- end }}
+{{- end }}
+{{- if and .Values.migrationJob.action (or (ne $replicas 0) (eq .Values.postgresql.mode "disabled")) }}
+  {{- fail "the migration Job requires Postgres and replicaCount: 0 with autoscaling disabled" }}
+{{- end }}
+{{- $reserved := list "HOME" "TOKEDEX_MASTER_KEY" "TOKEDEX_PASSWORD_PEPPER" "TOKEDEX_FINGERPRINT_KEY" "TOKEDEX_VERIFIER_ROOT" "TOKEDEX_REPLICA_ID" "TOKEDEX_PUBLIC_URL" "TOKEDEX_ENVIRONMENT" "TOKEDEX_COMMIT_SHA" "TOKEDEX_KEK_CUSTODY" "TOKEDEX_KEK_DIR" "TOKEDEX_KEK_KMS_KEY_ID" "TOKEDEX_SPEND_SPILL_DIR" "TOKEDEX_DATABASE_URL" "TOKEDEX_DATABASE_MIGRATE" "TOKEDEX_REDIS_URL" "TOKEDEX_BUNDLED_POSTGRES_PASSWORD" "TOKEDEX_BUNDLED_REDIS_PASSWORD" }}
+{{- $names := dict }}
+{{- range .Values.extraEnv }}
+  {{- if or (has .name $reserved) (hasKey $names .name) }}
+    {{- fail (printf "extraEnv cannot repeat or override %s" .name) }}
+  {{- end }}
+  {{- $_ := set $names .name true }}
+{{- end }}
+{{- range .Values.extraVolumes }}
+  {{- if has .name (list "state" "tmp") }}
+    {{- fail (printf "extraVolumes cannot override %s" .name) }}
+  {{- end }}
+{{- end }}
+{{- range .Values.extraVolumeMounts }}
+  {{- if has .mountPath (list "/home/node/.tokedex" "/tmp") }}
+    {{- fail (printf "extraVolumeMounts cannot override %s" .mountPath) }}
+  {{- end }}
+{{- end }}

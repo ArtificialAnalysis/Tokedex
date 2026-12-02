@@ -1,0 +1,55 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sambanova",
+  "responses": {
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning": "The user just wants a reply \"READY\". No other action. Follow instructions: reply with only READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_46b8ab25421e31f3",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_46b8ab25421e31f3",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "time_to_first_token_graph": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

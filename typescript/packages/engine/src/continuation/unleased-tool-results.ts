@@ -1,0 +1,44 @@
+import type {
+  CanonicalResponseRequest,
+  ContinuationLookupReference,
+  InputItem,
+  ProviderContinuationLease,
+} from '@tokedex/core/ir';
+import { hasPublicToolReplayHandles } from './public-tool-replay.js';
+
+function clientHeldState(items: readonly InputItem[]): boolean {
+  return items.some((item) => {
+    if (item.providerState !== undefined) return true;
+    if ((item.type === 'reasoning' || item.type === 'compaction' || item.type === 'context_compaction')
+      && typeof item.encryptedContent === 'string' && item.encryptedContent.length > 0) return true;
+    if (item.type === 'message') return Array.isArray(item.content) && item.content.some((part) => part.providerState !== undefined);
+    if (item.type === 'reasoning') return [...item.content, ...item.summary].some((part) => part.providerState !== undefined);
+    return false;
+  });
+}
+
+/**
+ * Admission after the exact authenticated owner and public namespace lookup.
+ * Client-held provider state is admitted only when every reachable deployment
+ * shares one credential: providers accept it across models on one key, but
+ * whether they accept it under another key is unproven. A Group whose members
+ * span continuation domains (`signerRetried`) is the exception: a host refuses
+ * state another issued, and the Group retries that refusal on a member of the
+ * other domain, so the state reaches the host that signed it.
+ */
+export function unleasedToolResultsAdmissible(
+  request: CanonicalResponseRequest,
+  references: readonly ContinuationLookupReference[],
+  leases: readonly ProviderContinuationLease[],
+  reachableCredentialCount: number,
+  signerRetried = false,
+): boolean {
+  if (references.length === 0 || leases.length !== 0 || reachableCredentialCount < 1
+    || references.some((reference) => reference.key.type !== 'tool_call')) return false;
+  const items: readonly InputItem[] = Array.isArray(request.input) ? request.input : [];
+  const instructions: readonly InputItem[] = Array.isArray(request.instructions) ? request.instructions : [];
+  if ([...items, ...instructions].some((item) => item.type === 'item_reference')) return false;
+  if (hasPublicToolReplayHandles(request.input) || references.some((reference) => reference.key.type === 'tool_call'
+    && hasPublicToolReplayHandles([{ type: 'function_call_output', callId: reference.key.callId, output: '' }]))) return false;
+  return reachableCredentialCount === 1 || signerRetried || (!clientHeldState(items) && !clientHeldState(instructions));
+}

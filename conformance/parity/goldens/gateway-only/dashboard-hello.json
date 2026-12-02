@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/dashboard-hello",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/api/hello",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "text": ""
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": ""
+  },
+  "caseDigest": "a844310f06b22efc52ec7d3a9a7e3331742f69c6fe08cedab94e7d7568feb8eb"
+}

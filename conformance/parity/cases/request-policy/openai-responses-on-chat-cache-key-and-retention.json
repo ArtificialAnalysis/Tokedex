@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-policy/openai-responses-on-chat-cache-key-and-retention",
+  "source": "all SDK paths match gateway admission of native policy controls > openai.responses on chat: cache key and retention",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-chat",
+        "input": "Hello",
+        "prompt_cache_retention": "in-memory",
+        "prompt_cache_key": "fixture"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.promptCache"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

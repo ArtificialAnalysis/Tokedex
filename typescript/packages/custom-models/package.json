@@ -1,0 +1,53 @@
+{
+  "name": "@tokedex/custom-models",
+  "version": "0.0.1",
+  "description": "Compiles operator-declared OpenAI-compatible models into their own sealed authority, for hosts that serve custom models beside the reviewed catalogue.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/anthropic": "workspace:*",
+    "@tokedex/codecs": "workspace:*",
+    "@tokedex/core": "workspace:*",
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/openai": "workspace:*",
+    "@tokedex/openai-compatible": "workspace:*",
+    "@tokedex/provider-configuration": "workspace:*",
+    "@tokedex/provider-runtime-assets": "workspace:*"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/custom-models"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "llm",
+    "ai",
+    "llm-gateway",
+    "tokedex",
+    "artificial-analysis",
+    "streaming",
+    "sse"
+  ]
+}

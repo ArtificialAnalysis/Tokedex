@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cache-affinity-xai/create-strict-key-set",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "x-ai/grok-4.20",
+          "input": "Hello",
+          "prompt_cache_key": "会話 fixture"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "xai-responses--grok-4.20-0309-reasoning--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.xai.reasoning_state_withheld\",\"path\":\"$.include\",\"feature\":\"encrypted reasoning\",\"fidelity\":\"native\",\"reason\":\"xAI returns encrypted reasoning whether or not it is asked for; the router passes it on only to a request whose include names reasoning.encrypted_content, so without it the model does not see its earlier reasoning on the next turn.\",\"providerProfileId\":\"xai-responses\"}],\"policy\":\"strict\",\"providerProfileId\":\"xai-responses\"}",
+          "x-tokedex-model": "grok-4.20-0309-reasoning",
+          "x-tokedex-provider": "xai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "x-ai/grok-4.20",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/responses",
+      "body": {
+        "model": "grok-4.20-0309-reasoning",
+        "input": "Hello",
+        "store": false,
+        "prompt_cache_key": "1c463373b0aa179a8270e965d84c6a045b9fa85fac737fc5203d273b44a5ac23",
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "x-ai/grok-4.20",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_fixture",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "98d978e15b70f94449ee2e8f6a96d88a00d1a3ca8cf55e7c85aab530e044fb67"
+}

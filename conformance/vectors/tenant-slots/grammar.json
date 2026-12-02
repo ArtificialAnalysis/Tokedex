@@ -1,0 +1,1220 @@
+{
+  "note": "Tenant endpoint slot grammar. Resolve each origin against its slots, reading each reference from environment; render expected.origin exactly, or refuse. Each reference is read once, however often its slot repeats.",
+  "cases": [
+    {
+      "name": "whole first label",
+      "origin": "https://{resource}.services.example.com/anthropic",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "origin": "https://fixture.services.example.com/anthropic"
+      }
+    },
+    {
+      "name": "whole inner label",
+      "origin": "https://runtime.{resource}.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "origin": "https://runtime.fixture.example.com"
+      }
+    },
+    {
+      "name": "leading first label, repeated in the path",
+      "origin": "https://{location}-aiplatform.example.com/v1/projects/{project}/locations/{location}",
+      "slots": {
+        "location": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+        },
+        "project": {
+          "kind": "path-segment",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+        }
+      },
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "FIXTURE_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "FIXTURE_PROJECT"
+        }
+      },
+      "environment": {
+        "FIXTURE_LOCATION": "north-east1",
+        "FIXTURE_PROJECT": "fixture-project"
+      },
+      "expected": {
+        "origin": "https://north-east1-aiplatform.example.com/v1/projects/fixture-project/locations/north-east1"
+      }
+    },
+    {
+      "name": "literal location with a project path slot",
+      "origin": "https://aiplatform.example.com/v1/projects/{project}/locations/global",
+      "slots": {
+        "project": {
+          "kind": "path-segment",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+        }
+      },
+      "slotResolverRefs": {
+        "project": {
+          "kind": "environment",
+          "reference": "FIXTURE_PROJECT"
+        }
+      },
+      "environment": {
+        "FIXTURE_PROJECT": "fixture-project"
+      },
+      "expected": {
+        "origin": "https://aiplatform.example.com/v1/projects/fixture-project/locations/global"
+      }
+    },
+    {
+      "name": "leading label rendered at 63 octets",
+      "origin": "https://{location}-aiplatform.example.com/v1/projects/{project}/locations/{location}",
+      "slots": {
+        "location": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        },
+        "project": {
+          "kind": "path-segment",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+        }
+      },
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "FIXTURE_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "FIXTURE_PROJECT"
+        }
+      },
+      "environment": {
+        "FIXTURE_LOCATION": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "FIXTURE_PROJECT": "fixture-project"
+      },
+      "expected": {
+        "origin": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aiplatform.example.com/v1/projects/fixture-project/locations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "leading label rendered at 64 octets",
+      "origin": "https://{location}-aiplatform.example.com/v1/projects/{project}/locations/{location}",
+      "slots": {
+        "location": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        },
+        "project": {
+          "kind": "path-segment",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+        }
+      },
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "FIXTURE_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "FIXTURE_PROJECT"
+        }
+      },
+      "environment": {
+        "FIXTURE_LOCATION": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "FIXTURE_PROJECT": "fixture-project"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "leads an inner label",
+      "origin": "https://api.{resource}-runtime.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "trails a label",
+      "origin": "https://runtime-{resource}.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "leads without a hyphen",
+      "origin": "https://{resource}runtime.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "suffix ends in a hyphen",
+      "origin": "https://{resource}-runtime-.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "suffix carries another slot",
+      "origin": "https://{resource}-{resource}.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "leads one of the last two labels",
+      "origin": "https://{resource}-runtime.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "fills one of the last two labels",
+      "origin": "https://runtime.{resource}.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "host label slot only in the path",
+      "origin": "https://runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "path slot in the host",
+      "origin": "https://{resource}.example.com",
+      "slots": {
+        "resource": {
+          "kind": "path-segment",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "partial path segment",
+      "origin": "https://{resource}.example.com/v1/locations-{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "mid path segment",
+      "origin": "https://{resource}.example.com/v1/x{resource}y",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "slot as the port",
+      "origin": "https://runtime.example.com:{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label value with a hyphen pair",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "ab--cd"
+      },
+      "expected": {
+        "origin": "https://ab--cd.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--bcher-kva",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--bcher-kva"
+      },
+      "expected": {
+        "origin": "https://xn--bcher-kva.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--fa-hia",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--fa-hia"
+      },
+      "expected": {
+        "origin": "https://xn--fa-hia.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--fiq228c",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--fiq228c"
+      },
+      "expected": {
+        "origin": "https://xn--fiq228c.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--mnchen-3ya",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--mnchen-3ya"
+      },
+      "expected": {
+        "origin": "https://xn--mnchen-3ya.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--4ca",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--4ca"
+      },
+      "expected": {
+        "origin": "https://xn--4ca.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--80ak6aa92e",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--80ak6aa92e"
+      },
+      "expected": {
+        "origin": "https://xn--80ak6aa92e.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--ls8h",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--ls8h"
+      },
+      "expected": {
+        "origin": "https://xn--ls8h.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--zca",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--zca"
+      },
+      "expected": {
+        "origin": "https://xn--zca.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn---4ca",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn---4ca"
+      },
+      "expected": {
+        "origin": "https://xn---4ca.services.example.com"
+      }
+    },
+    {
+      "name": "whole label A-label xn--a-ecp",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--a-ecp"
+      },
+      "expected": {
+        "origin": "https://xn--a-ecp.services.example.com"
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--a",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--a"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--zz",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--zz"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--ab",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--ab"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--0",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--0"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--bcher-kva1",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--bcher-kva1"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "whole label malformed A-label xn--a-0",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--a-0"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "leading value as a valid A-label",
+      "origin": "https://{resource}-runtime.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--bcher-kva"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "literal label with a hyphen pair",
+      "origin": "https://{resource}.ab--cd.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "fixture"
+      },
+      "expected": {
+        "origin": "https://fixture.ab--cd.example.com"
+      }
+    },
+    {
+      "name": "uppercase whole label value",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "FIXTURE"
+      },
+      "expected": {
+        "origin": "https://fixture.services.example.com"
+      }
+    },
+    {
+      "name": "uppercase leading value, repeated in the path",
+      "origin": "https://{location}-aiplatform.example.com/v1/projects/{project}/locations/{location}",
+      "slots": {
+        "location": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+        },
+        "project": {
+          "kind": "path-segment",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+        }
+      },
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "FIXTURE_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "FIXTURE_PROJECT"
+        }
+      },
+      "environment": {
+        "FIXTURE_LOCATION": "North-East1",
+        "FIXTURE_PROJECT": "fixture-project"
+      },
+      "expected": {
+        "origin": "https://north-east1-aiplatform.example.com/v1/projects/fixture-project/locations/north-east1"
+      }
+    },
+    {
+      "name": "header value keeps its case",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^[a-z]+$"
+        },
+        "workspace": {
+          "kind": "header",
+          "pattern": "^[A-Za-z-]+$",
+          "headerName": "x-fixture-workspace"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        },
+        "workspace": {
+          "kind": "environment",
+          "reference": "FIXTURE_WORKSPACE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "Fixture",
+        "FIXTURE_WORKSPACE": "Fixture-Workspace"
+      },
+      "expected": {
+        "origin": "https://fixture.services.example.com",
+        "headers": {
+          "x-fixture-workspace": "Fixture-Workspace"
+        }
+      }
+    },
+    {
+      "name": "path segment value keeps its case",
+      "origin": "https://aiplatform.example.com/v1/projects/{project}",
+      "slots": {
+        "project": {
+          "kind": "path-segment",
+          "pattern": "^[A-Za-z-]+$"
+        }
+      },
+      "slotResolverRefs": {
+        "project": {
+          "kind": "environment",
+          "reference": "FIXTURE_PROJECT"
+        }
+      },
+      "environment": {
+        "FIXTURE_PROJECT": "Fixture-Project"
+      },
+      "expected": {
+        "origin": "https://aiplatform.example.com/v1/projects/Fixture-Project"
+      }
+    },
+    {
+      "name": "non-ASCII capital \"norKth\"",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "norKth"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "non-ASCII capital \"İstanbul\"",
+      "origin": "https://{resource}.services.example.com",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "İstanbul"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"north.east1\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "north.east1"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"north%2eeast1\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "north%2eeast1"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"north/east1\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "north/east1"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"user@north\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "user@north"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"north:443\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "north:443"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"-north\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "-north"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"north-\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "north-"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"xn--a\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "xn--a"
+      },
+      "expected": {
+        "refused": true
+      }
+    },
+    {
+      "name": "value \"ab--cd\"",
+      "origin": "https://{resource}-runtime.example.com/v1/{resource}",
+      "slots": {
+        "resource": {
+          "kind": "host-label",
+          "pattern": "^.*$"
+        }
+      },
+      "slotResolverRefs": {
+        "resource": {
+          "kind": "environment",
+          "reference": "FIXTURE_RESOURCE"
+        }
+      },
+      "environment": {
+        "FIXTURE_RESOURCE": "ab--cd"
+      },
+      "expected": {
+        "refused": true
+      }
+    }
+  ]
+}

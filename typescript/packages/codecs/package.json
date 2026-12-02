@@ -1,0 +1,97 @@
+{
+  "name": "@tokedex/codecs",
+  "version": "0.0.1",
+  "description": "Provider-decoupled wire\u21c4IR codecs (one module per protocol) for Tokedex.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./public-wire": {
+      "types": "./dist/public-wire.d.ts",
+      "import": "./dist/public-wire.js"
+    },
+    "./openai-chat": {
+      "types": "./dist/openai-chat/index.d.ts",
+      "import": "./dist/openai-chat/index.js"
+    },
+    "./bedrock-converse": {
+      "types": "./dist/bedrock-converse/index.d.ts",
+      "import": "./dist/bedrock-converse/index.js"
+    },
+    "./anthropic": {
+      "types": "./dist/anthropic/index.d.ts",
+      "import": "./dist/anthropic/index.js"
+    },
+    "./internal/anthropic-native": {
+      "types": "./dist/anthropic/compiled-native.d.ts",
+      "import": "./dist/anthropic/compiled-native.js"
+    },
+    "./internal/input-modalities": {
+      "types": "./dist/shared/input-modalities.d.ts",
+      "import": "./dist/shared/input-modalities.js"
+    },
+    "./internal/public-wire": {
+      "types": "./dist/shared/public-wire.d.ts",
+      "import": "./dist/shared/public-wire.js"
+    },
+    "./internal/input-admission": {
+      "types": "./dist/shared/input-admission.d.ts",
+      "import": "./dist/shared/input-admission.js"
+    },
+    "./internal/compiled-request-guard": {
+      "types": "./dist/compiled-request-guard.d.ts",
+      "import": "./dist/compiled-request-guard.js"
+    },
+    "./responses": {
+      "types": "./dist/responses/index.d.ts",
+      "import": "./dist/responses/index.js"
+    },
+    "./google": {
+      "types": "./dist/google/index.d.ts",
+      "import": "./dist/google/index.js"
+    },
+    "./cohere": {
+      "types": "./dist/cohere/index.d.ts",
+      "import": "./dist/cohere/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/codecs"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "llm",
+    "ai",
+    "llm-gateway",
+    "tokedex",
+    "artificial-analysis",
+    "openai",
+    "anthropic",
+    "responses",
+    "codec"
+  ]
+}

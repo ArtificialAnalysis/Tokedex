@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-metadata/explicit-null-json-schema",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "maxOutputTokens": 512
+          },
+          "tools": [
+            {
+              "functionDeclarations": [
+                {
+                  "name": "lookup",
+                  "parametersJsonSchema": null
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "invalid request body: $.tools[0].functionDeclarations[].parametersJsonSchema: expected an object"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": 400,
+      "status": "INVALID_ARGUMENT",
+      "message": "invalid request body: $.tools[0].functionDeclarations[].parametersJsonSchema: expected an object"
+    }
+  },
+  "caseDigest": "0437eb7afd33a1ec445b173089f199ffe93c3d2ffdf4e3e63ad84d33e04ab669"
+}

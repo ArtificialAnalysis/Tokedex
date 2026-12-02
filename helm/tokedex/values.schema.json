@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "image", "replicaCount", "secrets", "persistence", "custody", "postgresql", "redis",
+    "ingress", "resources", "serviceAccount", "autoscaling", "podDisruptionBudget",
+    "networkPolicy", "migrationJob"
+  ],
+  "properties": {
+    "image": { "$ref": "#/definitions/image" },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "$ref": "#/definitions/name" }
+        }
+      }
+    },
+    "fullnameOverride": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^([a-z][a-z0-9-]*[a-z0-9]|[a-z])?$"
+    },
+    "replicaCount": { "type": "integer", "minimum": 0 },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": { "$ref": "#/definitions/optionalName" }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accessMode", "size"],
+      "properties": {
+        "existingClaim": { "$ref": "#/definitions/optionalName" },
+        "accessMode": { "enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany"] },
+        "size": { "$ref": "#/definitions/storageSize" },
+        "storageClass": { "$ref": "#/definitions/storageClass" }
+      }
+    },
+    "custody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["file", "kms"] },
+        "kmsKeyId": { "type": "string" }
+      }
+    },
+    "postgresql": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "external", "bundled", "migrationMode"],
+      "properties": {
+        "mode": { "$ref": "#/definitions/backendMode" },
+        "external": { "$ref": "#/definitions/externalBackend" },
+        "bundled": { "$ref": "#/definitions/bundledBackend" },
+        "migrationMode": { "enum": ["auto", "check"] }
+      }
+    },
+    "redis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "external", "bundled"],
+      "properties": {
+        "mode": { "$ref": "#/definitions/backendMode" },
+        "external": { "$ref": "#/definitions/externalBackend" },
+        "bundled": { "$ref": "#/definitions/bundledBackend" }
+      }
+    },
+    "releaseIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "environment": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,31}$" },
+        "commitSha": { "type": "string", "pattern": "^$|^[0-9a-f]{40}$" }
+      }
+    },
+    "publicUrl": {
+      "type": "string",
+      "pattern": "^$|^https?://\\S+$"
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "$ref": "#/definitions/optionalName" },
+        "annotations": { "$ref": "#/definitions/stringMap" },
+        "host": { "$ref": "#/definitions/optionalName" },
+        "tlsSecretName": { "$ref": "#/definitions/optionalName" }
+      }
+    },
+    "resources": { "$ref": "#/definitions/resources" },
+    "nodeSelector": { "$ref": "#/definitions/stringMap" },
+    "tolerations": { "$ref": "#/definitions/objectArray" },
+    "affinity": { "type": "object" },
+    "topologySpreadConstraints": { "$ref": "#/definitions/objectArray" },
+    "podAnnotations": { "$ref": "#/definitions/stringMap" },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["create", "automount"],
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "$ref": "#/definitions/optionalName" },
+        "annotations": { "$ref": "#/definitions/stringMap" },
+        "automount": { "type": "boolean" }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minReplicas", "maxReplicas", "targetCPUUtilizationPercentage"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "targetCPUUtilizationPercentage": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minAvailable"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minAvailable": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bundledBackends"],
+      "properties": {
+        "bundledBackends": { "type": "boolean" }
+      }
+    },
+    "migrationJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": { "enum": ["", "apply", "check"] }
+      }
+    },
+    "extraEnv": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "not": { "required": ["value", "valueFrom"] },
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "value": { "type": "string" },
+          "valueFrom": { "type": "object", "minProperties": 1, "maxProperties": 1 }
+        }
+      }
+    },
+    "extraVolumes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "$ref": "#/definitions/name" }
+        }
+      }
+    },
+    "extraVolumeMounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "mountPath"],
+        "properties": {
+          "name": { "$ref": "#/definitions/name" },
+          "mountPath": { "type": "string", "pattern": "^/" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "name": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
+    },
+    "optionalName": {
+      "anyOf": [{ "const": "" }, { "$ref": "#/definitions/name" }]
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "pullPolicy"],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^$|^([a-z0-9][a-z0-9._:-]*/)*[a-z0-9][a-z0-9._-]*$"
+        },
+        "tag": { "type": "string", "pattern": "^$|^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$" },
+        "digest": { "type": "string", "pattern": "^$|^sha256:[a-f0-9]{64}$" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "backendMode": { "enum": ["disabled", "bundled", "external"] },
+    "externalBackend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "secretName": { "$ref": "#/definitions/optionalName" },
+        "secretKey": { "type": "string", "pattern": "^[A-Za-z0-9._-]*$" }
+      }
+    },
+    "bundledBackend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "persistence", "resources"],
+      "properties": {
+        "secretName": { "$ref": "#/definitions/optionalName" },
+        "image": { "$ref": "#/definitions/image" },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["size"],
+          "properties": {
+            "size": { "$ref": "#/definitions/storageSize" },
+            "storageClass": { "$ref": "#/definitions/storageClass" }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "nodeSelector": { "$ref": "#/definitions/stringMap" },
+        "tolerations": { "$ref": "#/definitions/objectArray" },
+        "affinity": { "type": "object" }
+      }
+    },
+    "storageSize": { "type": "string", "minLength": 1 },
+    "storageClass": {
+      "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/optionalName" }]
+    },
+    "stringMap": { "type": "object", "additionalProperties": { "type": "string" } },
+    "objectArray": { "type": "array", "items": { "type": "object" } },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "$ref": "#/definitions/resourceQuantities" },
+        "limits": { "$ref": "#/definitions/resourceQuantities" }
+      }
+    },
+    "resourceQuantities": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "number", "minimum": 0 }]
+      }
+    }
+  }
+}

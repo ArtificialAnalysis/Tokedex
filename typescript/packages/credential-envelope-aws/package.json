@@ -1,0 +1,45 @@
+{
+  "name": "@tokedex/credential-envelope-aws",
+  "version": "0.0.1",
+  "description": "AWS KMS implementation of the Tokedex KeyWrapper port \u2014 GenerateDataKey/Decrypt over SigV4, WebCrypto only, no dependencies. Runs in Cloudflare Workers and Node 20+.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "prepack": "tsc -b"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/credential-envelope": "workspace:*"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/credential-envelope-aws"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": [
+    "tokedex",
+    "aws-kms",
+    "sigv4",
+    "envelope-encryption",
+    "byok",
+    "webcrypto"
+  ]
+}

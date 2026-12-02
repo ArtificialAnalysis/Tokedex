@@ -1,0 +1,50 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "anthropic",
+  "responses": {
+    "claude-haiku-5-5": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "signature": "MOCKENC:2317cc121795ebd10",
+            "thinking": "",
+            "type": "thinking"
+          },
+          {
+            "text": "**1. Task Overview**\nRun `printf AA_MATRIX_TOOL_731` once via `exec_command`, then call `finish` with `AA_MATRIX_TOOL_731` in the reason. The request also asked me to keep a long filler string (`context-filler-731`) until native compaction. It has no functional bearing on the task, so I have not treated it as a work item.\n\n**2. Progress Made**\n- Ran `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n- Output: `AA_MATRIX_TOOL_731`, which matches the expected marker.\n- Files created or modified: none.\n- Functions or classes implemented: none.\n\n**3. Current State**\n- The command ran successfully and the output was verified.\n- The `finish` tool has not been called yet.\n\n**4. Next Steps**\n- Call `finish` with a reason that includes `AA_MATRIX_TOOL_731`, and an empty `paths` list because no files were touched.\n- No TODOs, known issues, or unimplemented features.\n\n**5. Important Context**\n- The only tool call so far is the single permitted `exec_command`. Do not run it again.\n- The filler text is noise, not a dependency or configuration.\n- The task is complete once `finish` is called.",
+            "type": "text"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_2317cc121795ebd1",
+        "model": "claude-haiku-5-5",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 16955
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 131
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

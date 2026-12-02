@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-history/anthropic-messages-on-messages-programmatic-tool-use",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "call_fixture",
+                  "name": "patch",
+                  "input": {},
+                  "caller": {
+                    "type": "code_execution_20250825",
+                    "tool_id": "srv_fixture"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "call_fixture",
+                  "content": "done"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.messages[1].content[0].caller.tool_id: parameter is not installed on this gateway"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.messages[1].content[0].caller.tool_id: parameter is not installed on this gateway"
+    }
+  },
+  "caseDigest": "e2e0894898e4ebc2e1293b3000fab86818425372dc1e201c76b364ca5b1702dc"
+}

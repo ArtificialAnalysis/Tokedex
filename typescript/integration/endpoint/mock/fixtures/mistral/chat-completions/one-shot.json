@@ -1,0 +1,140 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "mistral",
+  "responses": {
+    "ministral-8b-2512": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier **`AA_MATRIX_ONE_SHOT_419`** contains the word **\"ONE_SHOT\"**.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ec3ab97b681ddab7",
+        "model": "ministral-8b-2512",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "mistral-large-4-0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". This is a straightforward question - the identifier is literally the string itself or perhaps \"AA_MATRIX_ONE_SHOT_419\" is the identifier. They want a one short sentence answer and explicitly say do not call tools.\n\nThe identifier that appears is AA_MATRIX_ONE_SHOT_419. I should answer in one short sentence.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "The identifier is **AA_MATRIX_ONE_SHOT_419**.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_55ae4d7a365a4326",
+        "model": "mistral-large-4-0",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "mistral-small-2603": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "Okay, the user is asking about an identifier in the message \"AA_MATRIX_ONE_SHOT_419\". They want to know which identifier appears in this message, and they want the answer in one short sentence without using any tools.\n\nFirst, let's look at the message: \"AA_MATRIX_ONE_SHOT_419\". This looks like a string composed of several parts separated by underscores. Typically, identifiers like this are composed of several segments that might represent different parts of a system or process.\n\nBreaking it down:\n- AA: Could stand for something like \"Application Area\" or just be an abbreviation.\n- MATRIX: Might refer to a matrix or a specific module or system.\n- ONE_SHOT: Could indicate a one-time operation or a specific type of process.\n- 419: This looks like a numerical identifier, possibly a version number or a specific instance number.\n\nThe question is asking which identifier appears in this message. Since the entire string is an identifier, but perhaps they are looking for a specific part of it. However, the question is phrased as \"which identifier appears in this message,\" implying that the entire message is an identifier composed of multiple parts.\n\nBut the instruction is to answer in one short sentence and not to call tools. So, perhaps the answer is simply the entire string itself, as it is an identifier.\n\nAlternatively, if we consider that identifiers can be composed of multiple parts, and the question is asking which identifier appears, then the entire string \"AA_MATRIX_ONE_SHOT_419\" is the identifier.\n\nBut perhaps they are looking for a specific part of it. For example, \"ONE_SHOT\" could be a specific identifier within the larger string.\n\nGiven that the question is phrased as \"which identifier appears in this message,\" and the message is \"AA_MATRIX_ONE_SHOT_419\", it's likely that the entire string is the identifier. However, if we consider that identifiers can be composed of multiple parts, then \"AA_MATRIX_ONE_SHOT_419\" is the full identifier, and its components are \"AA\", \"MATRIX\", \"ONE_SHOT\", and \"419\".\n\nBut the question is singular: \"which identifier appears in this message\". So, it's likely referring to the entire string as the identifier.\n\nTherefore, the answer would be that the identifier \"AA_MATRIX_ONE_SHOT_419\" appears in the message.\n\nBut to make it a short sentence, perhaps: The identifier \"AA_MATRIX_ONE_SHOT_419\" appears in the message.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "The identifier \"AA_MATRIX_ONE_SHOT_419\" appears in the message.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_84e6709acf6de80d",
+        "model": "mistral-small-2603",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,64 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "multiverse-computing",
+  "responses": {
+    "glm-5-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task requires:\n- Calling `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`\n- Reading its output\n- Then calling the `finish` tool with a reason that includes the string `AA_MATRIX_TOOL_731`\n\n### 2. Progress Made\n- **Tool call completed**: `exec_command` was invoked exactly once with the command `printf AA_MATRIX_TOOL_731`\n- **Output received**: The tool returned `AA_MATRIX_TOOL_731` as expected\n- No files were created or modified\n\n### 3. Current State\n- The single required `exec_command` call has been made successfully and its output (`AA_MATRIX_TOOL_731`) has been read\n- The task's tool-use requirement is fully satisfied — no additional `exec_command` calls should be made (it must be used exactly once)\n\n### 4. Next Steps\n- Call the `finish` tool as the final step\n- The `reason` field must include `AA_MATRIX_TOOL_731`\n- No other actions are required\n\n### 5. Important Context\n- The exec_command tool has a strict constraint: it was to be used exactly once, and that usage is already consumed\n- The exact string `AA_MATRIX_TOOL_731` must appear in the finish reason\n- No file paths need to be passed to the finish tool since no files were created or modified\n- The remaining filler text in the original task was harmless padding and does not affect task completion",
+              "function_call": null,
+              "reasoning": "The user is asking me to create a concise summary of the conversation so far. This appears to be a compaction request. Let me summarize what has happened:\n\n1. The task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then after reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason.\n\n2. Progress: I called exec_command with `printf AA_MATRIX_TOOL_731` and received the output \"AA_MATRIX_TOOL_731\".\n\n3. Current state: The exec_command call was completed successfully with the expected output.\n\n4. Next steps: I need to call the finish tool with a reason that includes AA_MATRIX_TOOL_731.\n\nLet me write this summary clearly and concisely.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 154827,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_55d5a52ee89a05e6",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "glm-5-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_55d5a52ee89a05e6",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

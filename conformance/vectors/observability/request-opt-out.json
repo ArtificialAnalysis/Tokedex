@@ -1,0 +1,244 @@
+{
+  "note": "Per-request observability opt-out conformance golden. Locks the tri-state x-tokedex-trace resolution against the resolved global switch, and what each outcome records. `recordSpan` = a metadata span is exported for the request; `recordTimeline` = lifecycle trace events / the emitted-tool-call metric are recorded; `captureText` = prompt/response/tool/error TEXT is persisted. Global OFF is a HARD FLOOR: a truthy x-tokedex-trace cannot re-enable recording. Text capture is INDEPENDENT and never turned on by observation. Generated from the TypeScript canonical request-surface in packages/_test-suite/src/export-conformance.ts. See conformance/VECTORS.md.",
+  "header": "x-tokedex-trace",
+  "headerAlias": "x-tokedex-trace-enabled",
+  "textHeader": "x-tokedex-trace-text",
+  "truthy": [
+    "1",
+    "true",
+    "yes",
+    "on"
+  ],
+  "falsy": [
+    "0",
+    "false",
+    "no",
+    "off"
+  ],
+  "cases": [
+    {
+      "name": "fresh-default-no-header-observes",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {},
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": false
+      }
+    },
+    {
+      "name": "per-trace-falsy-records-nothing",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace": "false"
+      },
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "per-trace-falsy-alias-header",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace-enabled": "off"
+      },
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "per-trace-truthy-is-a-noop-when-on",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace": "1"
+      },
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": false
+      }
+    },
+    {
+      "name": "unrecognized-header-uses-the-default",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace": "maybe"
+      },
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": false
+      }
+    },
+    {
+      "name": "padded-header-value-is-trimmed",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace": "  FALSE "
+      },
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "canonical-header-wins-over-alias",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace": "false",
+        "x-tokedex-trace-enabled": "true"
+      },
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "unrecognized-canonical-falls-through-to-alias",
+      "globalEnabled": true,
+      "traceByDefault": false,
+      "headers": {
+        "x-tokedex-trace": "maybe",
+        "x-tokedex-trace-enabled": "true"
+      },
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": false
+      }
+    },
+    {
+      "name": "per-app-default-off-records-nothing",
+      "globalEnabled": true,
+      "traceByDefault": false,
+      "headers": {},
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "per-app-default-off-header-opts-back-in",
+      "globalEnabled": true,
+      "traceByDefault": false,
+      "headers": {
+        "x-tokedex-trace": "true"
+      },
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": false
+      }
+    },
+    {
+      "name": "global-off-records-nothing",
+      "globalEnabled": false,
+      "traceByDefault": false,
+      "headers": {},
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "global-off-truthy-header-cannot-force-on",
+      "globalEnabled": false,
+      "traceByDefault": false,
+      "headers": {
+        "x-tokedex-trace": "true"
+      },
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "global-off-falsy-header-changes-nothing",
+      "globalEnabled": false,
+      "traceByDefault": false,
+      "headers": {
+        "x-tokedex-trace": "false"
+      },
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    },
+    {
+      "name": "text-header-alone-does-not-capture",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace-text": "true"
+      },
+      "serverTextCapture": false,
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": false
+      }
+    },
+    {
+      "name": "text-capture-needs-both-switches",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace-text": "true"
+      },
+      "serverTextCapture": true,
+      "expected": {
+        "traceEnabled": true,
+        "recordSpan": true,
+        "recordTimeline": true,
+        "captureText": true
+      }
+    },
+    {
+      "name": "opt-out-beats-text-capture",
+      "globalEnabled": true,
+      "traceByDefault": true,
+      "headers": {
+        "x-tokedex-trace": "false",
+        "x-tokedex-trace-text": "true"
+      },
+      "serverTextCapture": true,
+      "expected": {
+        "traceEnabled": false,
+        "recordSpan": false,
+        "recordTimeline": false,
+        "captureText": false
+      }
+    }
+  ]
+}

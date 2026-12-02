@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing-zero-attempt-ceiling/zero-native-attempt-ceiling",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "ZodError",
+      "message": "[\n  {\n    \"origin\": \"number\",\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"inclusive\": false,\n    \"path\": [\n      \"deploymentGroups\",\n      0,\n      \"totalNativeAttemptCeiling\"\n    ],\n    \"message\": \"Too small: expected number to be >0\"\n  }\n]",
+      "issues": [
+        {
+          "origin": "number",
+          "code": "too_small",
+          "minimum": 0,
+          "inclusive": false,
+          "path": [
+            "deploymentGroups",
+            0,
+            "totalNativeAttemptCeiling"
+          ],
+          "message": "Too small: expected number to be >0"
+        }
+      ]
+    }
+  },
+  "caseDigest": "6af98ea8d83b1a611c0648a92dd5db71232da9317baac6b9bfc1aca609d751c5"
+}

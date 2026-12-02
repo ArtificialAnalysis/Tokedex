@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-google-cancel/cancellation-acknowledged-before-the-provider-disconnects",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-eb11cb9c64edf48192104780b28a7f9b",
+          "operation": "generateContent",
+          "items": [
+            {
+              "customId": "row",
+              "body": {
+                "contents": [
+                  {
+                    "parts": [
+                      {
+                        "text": "Hello"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "$identity-0",
+          "native": {
+            "name": "batches/fixture-job"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches/%24identity-0/cancel",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "$identity-0",
+          "native": {}
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:batchGenerateContent",
+      "body": {
+        "batch": {
+          "displayName": "tokedex-batch",
+          "inputConfig": {
+            "requests": {
+              "requests": [
+                {
+                  "request": {
+                    "contents": [
+                      {
+                        "parts": [
+                          {
+                            "text": "Hello"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "key": "row"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/batches/fixture-job:cancel",
+      "body": {},
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "id": "$identity-0",
+        "native": {
+          "name": "batches/fixture-job"
+        }
+      },
+      {
+        "id": "$identity-0",
+        "native": {}
+      }
+    ]
+  },
+  "caseDigest": "e79b44b7e357856f328a36c6943ddb12ac9da457d23027f36688e87e7dd8d323"
+}

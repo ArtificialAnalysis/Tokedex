@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/coreweave/coreweave-chat-completions-nvidia-nvidia-nemotron-3-5-super-vl-120b-a12b-default/chat-completions-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default chat.completions.stream",
+  "authority": "catalogue-coreweave",
+  "credentials": {
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "sdk-qualification-ad83d4e674403e5d86722bc823c0b682",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

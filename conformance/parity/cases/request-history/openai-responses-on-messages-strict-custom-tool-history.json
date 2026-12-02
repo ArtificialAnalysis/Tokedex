@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-history/openai-responses-on-messages-strict-custom-tool-history",
+  "source": "all SDK paths match gateway admission and replay of native request history > openai.responses on messages: strict custom tool history",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-messages",
+        "input": [
+          {
+            "role": "user",
+            "content": "Hello"
+          },
+          {
+            "type": "custom_tool_call",
+            "id": "ctc_fixture",
+            "call_id": "custom-1",
+            "name": "patch",
+            "input": "one two"
+          },
+          {
+            "type": "custom_tool_call_output",
+            "call_id": "custom-1",
+            "output": "done"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.input[1]"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

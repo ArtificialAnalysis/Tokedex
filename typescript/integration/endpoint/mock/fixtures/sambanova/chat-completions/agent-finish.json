@@ -1,0 +1,173 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sambanova",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "The exec_command was already called once (per the summary). Now I need to call the finish tool with both `reason` and `paths`. The reason must include AA_MATRIX_TOOL_731. Paths should be an empty array since no files were created.\n\nLet me call finish now with both required fields.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\":[],\"reason\":\"Task complete: exec_command was used exactly once with `printf AA_MATRIX_TOOL_731`, and its output was successfully read as AA_MATRIX_TOOL_731. No files were created or modified.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_7147ab20d5bd0929_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7147ab20d5bd0929",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_7147ab20d5bd0929",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "The output was \"AA_MATRIX_TOOL_731\". Now call finish with reason containing AA_MATRIX_TOOL_731 and empty paths array.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"AA_MATRIX_TOOL_731\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_a312b4fbf30920e1_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a312b4fbf30920e1",
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_a312b4fbf30920e1",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "We have executed exec_command and got output \"AA_MATRIX_TOOL_731\". Now we need to call finish with reason \"AA_MATRIX_TOOL_731\" and empty paths array. The user says \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\"\n\nThus we need to call finish. The reason should be \"AA_MATRIX_TOOL_731\". Paths: [].\n\nThus we need to call the finish tool.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"AA_MATRIX_TOOL_731\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_be3b41b5644a14f0_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_be3b41b5644a14f0",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_be3b41b5644a14f0",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "time_to_first_token_graph": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

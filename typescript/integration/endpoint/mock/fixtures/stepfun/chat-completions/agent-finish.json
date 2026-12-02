@@ -1,0 +1,54 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "stepfun",
+  "responses": {
+    "step-5-preview": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "The command output `AA_MATRIX_TOOL_731` as expected. Now I'll complete the task by calling the finish tool.",
+              "reasoning": "The command output \"AA_MATRIX_TOOL_731\". Now I need to call finish tool with reason including AA_MATRIX_TOOL_731 and paths (empty list since no files created/modified).",
+              "reasoning_content": "The command output \"AA_MATRIX_TOOL_731\". Now I need to call finish tool with reason including AA_MATRIX_TOOL_731 and paths (empty list since no files created/modified).",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Successfully executed the required command `printf AA_MATRIX_TOOL_731`, which output AA_MATRIX_TOOL_731. No files were created or modified.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_2684c67b53fbec1d_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2684c67b53fbec1d",
+        "model": "step-5-preview",
+        "object": "chat.completion",
+        "usage": {
+          "cached_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

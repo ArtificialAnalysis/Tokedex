@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/google/google-generate-content-gemini-3-8-flash-default/generate-content/stream-turn-1",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/google-generate-content--gemini-3.8-flash--default google.generate-content turn 1 streamed",
+  "authority": "agentic-google-gemini-3-8-flash-generate-content",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.stream",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "lookup",
+                "description": "Look up the value stored under a key.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "The key to look up."
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "text/event-stream"
+      },
+      "text": "data: {\"candidates\": [{\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"lookup\",\"args\": {\"key\": \"alpha\"},\"id\": \"call_5647845109845890673\"},\"thoughtSignature\": \"EpcDCpQDAVjVB3vrSo5kQhxyFVfHDqFA53AVbIJROzSTediNqP7bIVKHetfPr2JH6VsfoI+oH+E1p+erdJVxCYol1ujldisgK1Co+q1q21QNDli0IgPTevjUKrpEkuUXYxAgEqImxcQw2C+PU5pFrr3HbaJ9Aysy43tRYCHN73khcToWFJMd2CaZYFNwa64a8U5xdgIYrZl+Yb5tkzBX7l/3Q2YptCrwfL3rn2ae4EfImBDiM9hBCjdSXh/yL08v3E+eb9yg82SgDYirfIMAR8oW9f/TSQeusYsYp/hYIHBopIQRwI4xKGOchYl3GcesdKjDTwfW2jpBb0VdFvFHBqjFPG+24ICjhUwycspUfbHYH0SR0rJc9pCI/eRQQqqL7Jm5HNrkJ+evRiK5l6hXg0++eFbU8KUrYpTWhunp628d+VBTCQQZFYJuh1H2uDUEvkIb4FNO+EkrttpGFkVZ4Kgdsn0XcE6NIsSj2Sbwk2qp9j4UBty2SbnqqxkOBQLAAjfMaDJle5osKYGsqjILGX/mGLYCYDtky3c=\"}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 98,\"candidatesTokenCount\": 14,\"totalTokenCount\": 167,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 98}],\"thoughtsTokenCount\": 55,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"HrkLa5K3McOez7sPpYLEwQE\"}\r\n\r\ndata: {\"candidates\": [{\"content\": {\"parts\": [{\"functionCall\": {\"name\": \"lookup\",\"args\": {\"key\": \"beta\"},\"id\": \"call_5647845109845891224\"}}],\"role\": \"model\"},\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 98,\"candidatesTokenCount\": 28,\"totalTokenCount\": 181,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 98}],\"thoughtsTokenCount\": 55,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"HrkLa5K3McOez7sPpYLEwQE\"}\r\n\r\ndata: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"\"}],\"role\": \"model\"},\"finishReason\": \"STOP\",\"index\": 0}],\"usageMetadata\": {\"promptTokenCount\": 98,\"candidatesTokenCount\": 28,\"totalTokenCount\": 181,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 98}],\"thoughtsTokenCount\": 55,\"serviceTier\": \"standard\"},\"modelVersion\": \"gemini-3.8-flash\",\"responseId\": \"HrkLa5K3McOez7sPpYLEwQE\"}\r\n\r\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

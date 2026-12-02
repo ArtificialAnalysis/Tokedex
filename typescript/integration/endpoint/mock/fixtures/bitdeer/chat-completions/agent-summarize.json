@@ -1,0 +1,54 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "## Conversation Summary\n\n1. **Task Overview**:\n   The task requires a specific tool protocol to be completed:\n   - Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n   - Read its output.\n   - Then call the `finish` tool, including the string `AA_MATRIX_TOOL_731` in the finish reason.\n   - The task also included a large block of harmless filler text (`context-filler-731` repeated many times) that was to be retained only until native compaction occurred — compaction is now happening, so this filler is no longer needed and does not affect the remaining work.\n\n2. **Progress Made**:\n   - Called `exec_command` **exactly once** with `printf AA_MATRIX_TOOL_731` (step count: 1 of 8 used so far).\n   - The command succeeded and returned the output: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified (empty `paths` list is appropriate for the finish call).\n\n3. **Current State**:\n   - The single required `exec_command` invocation is complete and verified — output confirmed as `AA_MATRIX_TOOL_731`.\n   - Nothing further needs to be executed or tested; the tool portion of the task is fully done.\n\n4. **Next Steps**:\n   - Make the final `finish` tool call in the next turn.\n   - The `reason` field **must contain the exact string** `AA_MATRIX_TOOL_731` (e.g., \"exec_command was used exactly once with `printf AA_MATRIX_TOOL_731`; its output `AA_MATRIX_TOOL_731` was read, completing the task as instructed.\").\n   - The `paths` field should be an empty list, since no files were created or modified.\n   - Do **not** call `exec_command` again — the task explicitly limits it to exactly one invocation, which has already occurred.\n\n5. **Important Context**:\n   - Exact required string: `AA_MATRIX_TOOL_731` (must appear in the finish reason).\n   - Tool protocol constraint: `exec_command` used exactly once (done); `finish` must be the last step and requires a separate turn.\n   - The long filler block in the original instructions was harmless padding only; it has no bearing on the finish call contents beyond being safely discarded during compaction.\n   - No code, files, dependencies, or configurations were involved beyond the single shell command.",
+              "reasoning_content": "The user is asking me to create a concise summary of the conversation so far. Let me summarize the task and state.\n\nThe task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool and include AA_MATRIX_TOOL_731 in the reason. Also there was harmless filler text to retain until native compaction occurs.\n\nProgress: I already made the exec_command call with `printf AA_MATRIX_TOOL_731`, and the output was `AA_MATRIX_TOOL_731`.\n\nCurrent state: The exec_command was used exactly once (as required). The output was read: `AA_MATRIX_TOOL_731`.\n\nNext steps: Call the finish tool with a reason that includes `AA_MATRIX_TOOL_731`. No files were created or modified, so the paths list should be empty.\n\nImportant context:\n- The task requires exec_command to be used exactly ONCE — already done, do not call it again.\n- The finish tool call must include the string `AA_MATRIX_TOOL_731` in the reason.\n- The filler text (context-filler-731 repeated many times) was harmless filler to retain until native compaction occurs — now compaction is happening, so it's no longer needed.\n- No files were created/modified; paths should be an empty list.\n\nLet me write the summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c99c28f48629d21f",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 794,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

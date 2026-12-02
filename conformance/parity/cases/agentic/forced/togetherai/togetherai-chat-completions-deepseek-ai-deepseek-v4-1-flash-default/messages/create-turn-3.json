@@ -1,0 +1,152 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/togetherai/togetherai-chat-completions-deepseek-ai-deepseek-v4-1-flash-default/messages/create-turn-3",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash--default anthropic.messages turn 3",
+  "authority": "agentic-deepinfra-deepseek-v4-1-flash-messages",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "The user wants me to look up \"alpha\" and \"beta\". Let me make both calls."
+              },
+              {
+                "type": "tool_use",
+                "id": "call_01a225c290c37ea1b6f6fd40",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_01a225c290c37ea1b6f6fd40",
+                "content": "A5CB4 59"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Now look up beta."
+              },
+              {
+                "type": "tool_use",
+                "id": "call_01a225c2965472a1bced9157",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_01a225c2965472a1bced9157",
+                "content": "B01C2 53"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      },
+      "providers": [
+        "togetherai"
+      ],
+      "headers": {
+        "x-tokedex-provider": "togetherai"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "id": "2518430d76084e4197bbf89202fe83f7-aws_as1",
+        "object": "chat.completion",
+        "created": 1795929839,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "A5CB4 59-B01C2 53",
+              "reasoning_content": null
+            },
+            "finish_reason": "stop",
+            "matched_stop": 1
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 483,
+          "completion_tokens": 14,
+          "total_tokens": 497,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "system_fingerprint": "default"
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

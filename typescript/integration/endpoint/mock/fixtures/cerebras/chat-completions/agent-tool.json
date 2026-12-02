@@ -1,0 +1,58 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cerebras",
+  "responses": {
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning": "We need to run bash command: printf AA_MATRIX_TOOL_731. Then read stdout. Then reply with \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So output should be: AA_MATRIX_TOOL_731 97 is prime? The instruction: \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" Probably format: AA_MATRIX_TOOL_731 97 is prime. Or two statements. I'll output exactly: AA_MATRIX_TOOL_731 and the statement that 97 is prime. Probably need to include both. I'll produce: AA_MATRIX_TOOL_731 97 is prime.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Run printf\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_fd86c41427511861_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fd86c41427511861",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_fd86c41427511861",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

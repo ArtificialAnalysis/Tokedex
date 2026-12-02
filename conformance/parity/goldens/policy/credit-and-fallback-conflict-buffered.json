@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "policy/credit-and-fallback-conflict-buffered",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "anthropic-beta": "server-side-fallback-2026-07-01"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "max_tokens": 128,
+          "messages": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "fallbacks": "default",
+          "fallback_credit_token": "obvious-fixture-credit"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request body: $.fallback_credit_token: cannot combine with active fallbacks"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request body: $.fallback_credit_token: cannot combine with active fallbacks"
+    }
+  },
+  "caseDigest": "80b52ba95eda15490c7720f4adb905f28bf772fbb51938484867c7de041da922"
+}

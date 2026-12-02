@@ -1,0 +1,52 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "tencent",
+  "responses": {
+    "hy4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "",
+              "reasoning_content": "We need to follow instructions. Need use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. Then after reading output, call finish tool and include AA_MATRIX_TOOL_731 in reason. Need be careful about tool call count: \"Use exec_command exactly once\" means one call to exec_command, then one call to finish. Need perhaps use multi_tool_use.parallel? No, that would call both simultaneously, not after reading output. Need sequential: first exec_command, then read output, then finish. Must not call exec_command again. The exec_command tool description: \"Run only `printf AA_MATRIX_TOOL_731`.\" So cmd must be exactly `printf AA_MATRIX_TOOL_731`. Need call with cmd parameter exactly. Then after output, call finish with reason including AA_MATRIX_TOOL_731. Need include paths list, likely empty array []. Need maybe mention output? Reason can be \"Executed printf AA_MATRIX_TOOL_731; output was AA_MATRIX_TOOL_731.\" Need ensure includes AA_MATRIX_TOOL_731. Need finish paths: \"List of file paths created or modified. Do not include directories, only files.\" No files created or modified. Use [].\n\nLet's do first tool call.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_b971347fc83ed11f_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b971347fc83ed11f",
+        "model": "hy4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

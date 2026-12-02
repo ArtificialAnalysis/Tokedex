@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "parity-normalize-vectors.v1",
+  "description": "Every language's parity normaliser must turn each input into its expected value, or refuse it when expected is an error. README.md gives the algorithm.",
+  "results": [
+    {
+      "name": "host-minted identities become placeholders in code-point key order; identical values share one",
+      "supplied": [],
+      "generatedClocks": [],
+      "input": { "z": { "id": "late" }, "id": "first", "item_id": "late", "response_id": "first", "a": [{ "call_id": "middle" }, { "tool_use_id": "middle" }] },
+      "expected": { "a": [{ "call_id": "$identity-0" }, { "tool_use_id": "$identity-0" }], "id": "$identity-1", "item_id": "$identity-2", "response_id": "$identity-1", "z": { "id": "$identity-2" } }
+    },
+    {
+      "name": "identities an upstream exchange supplied are kept exactly",
+      "supplied": ["resp_fixture", "msg_fixture"],
+      "generatedClocks": [],
+      "input": { "id": "resp_fixture", "output": [{ "id": "msg_fixture" }, { "id": "minted" }] },
+      "expected": { "id": "resp_fixture", "output": [{ "id": "msg_fixture" }, { "id": "$identity-0" }] }
+    },
+    {
+      "name": "only identity keys are normalised; other strings, numbers, booleans and nulls are kept",
+      "supplied": [],
+      "generatedClocks": [],
+      "input": { "model": "minted-looking", "name": "x", "count": 3, "flag": false, "nothing": null, "text": "id" },
+      "expected": { "count": 3, "flag": false, "model": "minted-looking", "name": "x", "nothing": null, "text": "id" }
+    },
+    {
+      "name": "a router reasoning id keeps its namespace marker",
+      "supplied": [],
+      "generatedClocks": [],
+      "input": { "output": [{ "type": "reasoning", "id": "rs_tokedex_0123456789abcdef0123456789abcdef" }, { "type": "reasoning", "id": "rs_provider" }, { "type": "message", "id": "rs_tokedex_0123456789abcdef0123456789abcdef" }] },
+      "expected": { "output": [{ "id": "router-reasoning:$identity-0", "type": "reasoning" }, { "id": "$identity-1", "type": "reasoning" }, { "id": "$identity-0", "type": "message" }] }
+    },
+    {
+      "name": "generated Responses clocks become $clock on response objects only",
+      "supplied": ["resp_fixture"],
+      "generatedClocks": ["completed_at", "created_at"],
+      "input": { "type": "response.completed", "created_at": 5, "response": { "object": "response", "id": "resp_fixture", "created_at": 7, "completed_at": 9 } },
+      "expected": { "created_at": 5, "response": { "completed_at": "$clock", "created_at": "$clock", "id": "resp_fixture", "object": "response" }, "type": "response.completed" }
+    },
+    {
+      "name": "a Responses clock the upstream supplied is kept",
+      "supplied": [],
+      "generatedClocks": ["completed_at"],
+      "input": { "object": "response", "created_at": 1, "completed_at": 2 },
+      "expected": { "completed_at": "$clock", "created_at": 1, "object": "response" }
+    },
+    {
+      "name": "a Chat completion's created clock is always host-stated",
+      "supplied": ["upstream-fixture"],
+      "generatedClocks": [],
+      "input": [{ "object": "chat.completion.chunk", "id": "upstream-fixture", "created": 1 }, { "object": "chat.completion", "id": "minted", "created": 1767225600 }],
+      "expected": [{ "created": "$clock", "id": "upstream-fixture", "object": "chat.completion.chunk" }, { "created": "$clock", "id": "$identity-0", "object": "chat.completion" }]
+    },
+    {
+      "name": "absent members stay absent and arrays keep their order",
+      "supplied": [],
+      "generatedClocks": [],
+      "input": { "b": [3, 1, 2], "a": [] },
+      "expected": { "a": [], "b": [3, 1, 2] }
+    },
+    {
+      "name": "an empty host-minted identity is refused",
+      "supplied": [],
+      "generatedClocks": [],
+      "input": { "id": "" },
+      "error": true
+    },
+    {
+      "name": "a non-numeric host clock is refused",
+      "supplied": [],
+      "generatedClocks": ["created_at"],
+      "input": { "object": "response", "created_at": "soon" },
+      "error": true
+    }
+  ],
+  "upstreamRequests": [
+    {
+      "name": "HTTP client defaults are dropped; reviewed header values are kept; names are sorted",
+      "input": {
+        "method": "POST",
+        "url": "https://api.example.test/v1/messages",
+        "body": { "model": "m" },
+        "headers": { "Content-Type": "application/json", "anthropic-beta": "b", "User-Agent": "client/1", "accept": "*/*", "x-api-key": "secret", "content-length": "15", "x-session-affinity": "digest" }
+      },
+      "expected": {
+        "method": "POST",
+        "url": "https://api.example.test/v1/messages",
+        "body": { "model": "m" },
+        "headers": { "anthropic-beta": "b", "content-type": "application/json", "x-session-affinity": "digest" },
+        "headerNames": ["anthropic-beta", "content-type", "x-api-key", "x-session-affinity"]
+      }
+    }
+  ],
+  "supplied": [
+    {
+      "name": "strings of JSON bodies and SSE data lines are supplied; terminal markers and non-JSON lines are not",
+      "upstream": [
+        { "json": { "id": "a", "nested": [{ "x": "b" }], "n": 1 } },
+        { "text": "event: e\ndata: {\"id\":\"c\"}\n\ndata: [DONE]\n\n: comment\n" }
+      ],
+      "expected": ["a", "b", "c"]
+    }
+  ]
+}

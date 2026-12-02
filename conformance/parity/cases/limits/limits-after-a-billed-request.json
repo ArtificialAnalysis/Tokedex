@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "limits/limits-after-a-billed-request",
+  "source": "discovery and limits preserve the gateway inference key’s visibility and current usage > limits after a billed request",
+  "authority": "native",
+  "gateway": "user-management",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "generate_content.create",
+      "body": {
+        "model": "fixture/fixture-google-no-context-window",
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "hi"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "operation": "limits.retrieve",
+      "body": {}
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": true,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "gateway-client"
+  ]
+}

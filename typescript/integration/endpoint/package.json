@@ -1,0 +1,48 @@
+{
+  "name": "@tokedex/_endpoint-integration",
+  "private": true,
+  "exports": {
+    "./clients/pins": "./clients/pins.ts",
+    "./config/markers": "./config/markers.ts",
+    "./mock/capture-parameters": "./mock/capture-parameters.ts",
+    "./mock/fixtures": "./mock/fixtures.ts",
+    "./mock/providers": "./mock/providers.ts",
+    "./mock/propose-recording-cover": "./mock/propose-recording-cover.ts",
+    "./mock/scope": "./mock/scope.ts",
+    "./mock/server": "./mock/server.ts",
+    "./mock/spend-guard": "./mock/spend-guard.ts",
+    "./report/evidence-store": "./report/evidence-store.ts",
+    "./targets/compiled-gateway-dist": "./targets/compiled-gateway-dist.ts",
+    "./targets/gateway-build": "./targets/gateway-build.ts",
+    "./targets/gateway-compiled": "./targets/gateway-compiled.ts",
+    "./targets/member-proof-authority": "./targets/member-proof-authority.ts"
+  },
+  "type": "module",
+  "description": "Endpoint integration suite: raw HTTP and native agent clients against an AA Router gateway variant (managed Worker, self-host Node gateway), with record/replay mocks and cross-run parity.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "integration:endpoint": "vitest run --config vitest.live.config.ts",
+    "integration:endpoint:mocked": "vitest run --config vitest.replay.config.ts",
+    "integration:mock:compare": "node mock/compare-runs.ts",
+    "integration:mockgen": "node mock/run-mockgen.ts",
+    "integration:results": "node report/render-results.ts",
+    "integration:target:serve": "node targets/serve.ts"
+  },
+  "devDependencies": {
+    "@tokedex/core": "workspace:*",
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/gateway": "workspace:*",
+    "@tokedex/llm-replay": "workspace:*",
+    "@tokedex/openai-compatible": "workspace:*",
+    "@hono/node-server": "^2.1.6",
+    "ajv": "8.20.0",
+    "prettier": "3.9.6",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  }
+}

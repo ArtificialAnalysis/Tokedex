@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "unlisted-provider-effort/chat-to-chat-with-unavailable-effort-max",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-f57550acac82182d rejects behavior parameter reasoning.effort"
+    }
+  },
+  "caseDigest": "0b3de29a65f5308a0a61678d1a4498766b5d79fe26f1cae287894aa4bd45398e"
+}

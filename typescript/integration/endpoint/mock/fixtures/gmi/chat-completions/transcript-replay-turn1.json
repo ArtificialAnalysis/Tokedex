@@ -1,0 +1,54 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "Noted — project codename is violet-731. I'll keep that in mind as we continue.",
+              "reasoning_content": "The user is giving me context to remember: the project codename is \"violet-731\". They want a brief acknowledgment. This is a simple, benign request — just acknowledging that I've noted this context for later in the conversation.\n\nI should keep it brief as requested. No need for lengthy explanations, lists, or headers. Just a short confirmation.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_45ddea3d0c4154e8",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 97,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "glm-5.3-flash",
+        "object": "chat.completion",
+        "request_id": "req_mock_45ddea3d0c4154e8",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

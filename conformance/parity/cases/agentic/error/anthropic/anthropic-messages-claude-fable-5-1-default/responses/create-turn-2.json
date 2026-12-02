@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/error/anthropic/anthropic-messages-claude-fable-5-1-default/responses/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/anthropic-messages--claude-fable-5-1--default openai.responses turn 2",
+  "authority": "agentic-openai-responses-claude-fable-5-1",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "anthropic/claude-fable-5.1",
+        "input": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "type": "function_call",
+            "id": "call_31d1cdf5113245c8a3dcc618b1acbcb5",
+            "status": "completed",
+            "call_id": "toolu_01F83buY6bBr9JPjpza7W4eo",
+            "name": "lookup",
+            "arguments": "{\"key\":\"alpha\"}"
+          },
+          {
+            "type": "function_call",
+            "id": "call_4d823acf62e742e28358026dda2e95f7",
+            "status": "completed",
+            "call_id": "toolu_01HriQ66rGQvUA62owB4eKX8",
+            "name": "lookup",
+            "arguments": "{\"key\":\"beta\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_01F83buY6bBr9JPjpza7W4eo",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "toolu_01HriQ66rGQvUA62owB4eKX8",
+            "output": "Error: the lookup service is busy. Call lookup again with the same key."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 2048,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "json": {
+        "model": "claude-fable-5-1",
+        "id": "msg_011ChWfHHYTJQQULGVFKxurX",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_0144XnwcgAt7imNQeqt2kwVg",
+            "name": "lookup",
+            "input": {
+              "key": "alpha"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01NHynxoZXpRfpdaeDXPWQrd",
+            "name": "lookup",
+            "input": {
+              "key": "beta"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 630,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 94,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "inference_geo": "global",
+          "speed": "standard"
+        },
+        "diagnostics": null
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

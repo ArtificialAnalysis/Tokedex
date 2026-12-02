@@ -1,0 +1,56 @@
+**
+
+!typescript/
+!typescript/**
+!python/
+!python/**
+!conformance/
+!conformance/**
+!docker/
+!docker/**
+!docs/
+!docs/**
+!docs-website/
+!docs-website/content/
+!docs-website/content/**
+!docs-website/src/
+!docs-website/src/lib/
+!docs-website/src/lib/views.mjs
+!docs-website/src/lib/example-models.mjs
+!docs-website/src/data/
+!docs-website/src/data/example-models.json
+
+# Docker build contexts must never include local credentials. Keep only the
+# checked-in template that documents the Compose environment contract.
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.example
+**/.venv
+**/.venv/**
+**/.cache
+**/.cache/**
+**/__pycache__
+**/__pycache__/**
+**/.pytest_cache
+**/.pytest_cache/**
+**/.ruff_cache
+**/.ruff_cache/**
+**/.mypy_cache
+**/.mypy_cache/**
+
+.git
+**/.DS_Store
+**/.next
+**/dist
+**/node_modules
+**/*.log
+**/*.sqlite
+**/*.sqlite-*
+**/*.tsbuildinfo
+
+# Rebuild dashboard outputs inside the image. Next's per-build identifiers in
+# a host export would otherwise invalidate COPY packages on identical CI runs.
+typescript/packages/gateway-dashboard/frontend/out

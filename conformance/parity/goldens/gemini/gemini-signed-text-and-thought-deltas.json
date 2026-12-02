@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini/gemini-signed-text-and-thought-deltas",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:streamGenerateContent?alt=sse",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Reply ready."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.1-pro-preview--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gemini-3.1-pro-preview",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "text": "thinking",
+                        "thought": true,
+                        "thoughtSignature": "c2ln"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "text": "one",
+                        "thoughtSignature": "c2ln"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      {
+                        "text": " two"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "candidates": [
+                {
+                  "index": 0,
+                  "finishReason": "STOP",
+                  "finishMessage": "Completed.",
+                  "groundingMetadata": {
+                    "groundingChunks": []
+                  }
+                }
+              ],
+              "modelVersion": "gemini-3.1-pro-preview",
+              "responseId": "google_fixture",
+              "usageMetadata": {
+                "promptTokenCount": 3,
+                "candidatesTokenCount": 2,
+                "totalTokenCount": 5
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent?alt=sse",
+      "body": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "thinking",
+                  "thought": true,
+                  "thoughtSignature": "c2ln"
+                }
+              ],
+              "role": "model"
+            },
+            "index": 0
+          }
+        ]
+      },
+      {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "one",
+                  "thoughtSignature": "c2ln"
+                }
+              ],
+              "role": "model"
+            },
+            "index": 0
+          }
+        ]
+      },
+      {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": " two"
+                }
+              ],
+              "role": "model"
+            },
+            "index": 0
+          }
+        ]
+      },
+      {
+        "candidates": [
+          {
+            "finishMessage": "Completed.",
+            "finishReason": "STOP",
+            "groundingMetadata": {
+              "groundingChunks": []
+            },
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-3.1-pro-preview",
+        "responseId": "google_fixture",
+        "usageMetadata": {
+          "candidatesTokenCount": 2,
+          "promptTokenCount": 3,
+          "totalTokenCount": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "f473aedd3845beb605f8881abb5646d14e63c74fdc8b8d6bdcc38cb56b85bc79"
+}

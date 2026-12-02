@@ -1,0 +1,1265 @@
+{
+  "schemaVersion": "model-metadata-validation.v1",
+  "baseline": {
+    "schemaVersion": "model-metadata.v3",
+    "revision": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "revisionInputs": {
+      "metadataSnapshotDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "projectionDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "priceLedgerDigest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "generatorContractVersion": "model-metadata-generator.v5"
+    },
+    "contentDigest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "priceUnit": "usd-per-million-tokens",
+    "qualityMetric": "aa-intelligence-index.v5",
+    "rankingAsOf": "2026-01-02T23:59:59.999Z",
+    "endpoints": [
+      {
+        "endpointId": "fixture-price-endpoint",
+        "prices": {
+          "input": "1",
+          "output": "2",
+          "cachedInput": null,
+          "cacheWrite": null,
+          "cacheWriteLong": null,
+          "tiers": [],
+          "toolCalls": {}
+        },
+        "sources": {
+          "rates": {
+            "kind": "capture",
+            "capturedAt": "2026-01-02"
+          }
+        },
+        "schedule": [
+          {
+            "start": {
+              "kind": "unknown"
+            },
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "kind": "capture",
+                "capturedAt": "2026-01-02"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "models": []
+  },
+  "cases": [
+    {
+      "id": "unknown-start",
+      "valid": true,
+      "patches": []
+    },
+    {
+      "id": "dated-first-start",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "start"
+          ],
+          "value": {
+            "kind": "first-observed",
+            "at": "2026-01-02T00:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "documented-start",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "start"
+          ],
+          "value": {
+            "kind": "documented",
+            "at": "2026-01-01T00:00:00.000Z",
+            "documentation": "https://example.invalid/prices"
+          }
+        }
+      ]
+    },
+    {
+      "id": "empty-schedule",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule"
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "late-unknown",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule"
+          ],
+          "value": [
+            {
+              "start": {
+                "kind": "unknown"
+              },
+              "prices": {
+                "input": "1",
+                "output": "2",
+                "cachedInput": null,
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "tiers": [],
+                "toolCalls": {}
+              },
+              "sources": {
+                "rates": {
+                  "kind": "capture",
+                  "capturedAt": "2026-01-02"
+                }
+              }
+            },
+            {
+              "start": {
+                "kind": "unknown"
+              },
+              "prices": {
+                "input": "1",
+                "output": "2",
+                "cachedInput": null,
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "tiers": [],
+                "toolCalls": {}
+              },
+              "sources": {
+                "rates": {
+                  "kind": "capture",
+                  "capturedAt": "2026-01-02"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ascending-starts",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule"
+          ],
+          "value": [
+            {
+              "start": {
+                "kind": "unknown"
+              },
+              "prices": {
+                "input": "1",
+                "output": "2",
+                "cachedInput": null,
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "tiers": [],
+                "toolCalls": {}
+              },
+              "sources": {
+                "rates": {
+                  "kind": "capture",
+                  "capturedAt": "2026-01-02"
+                }
+              }
+            },
+            {
+              "start": {
+                "kind": "first-observed",
+                "at": "2026-01-02T00:00:00.000Z"
+              },
+              "prices": {
+                "input": "1",
+                "output": "2",
+                "cachedInput": null,
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "tiers": [],
+                "toolCalls": {}
+              },
+              "sources": {
+                "rates": {
+                  "kind": "capture",
+                  "capturedAt": "2026-01-02"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate-dated-start",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule"
+          ],
+          "value": [
+            {
+              "start": {
+                "kind": "first-observed",
+                "at": "2026-01-02T00:00:00.000Z"
+              },
+              "prices": {
+                "input": "1",
+                "output": "2",
+                "cachedInput": null,
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "tiers": [],
+                "toolCalls": {}
+              },
+              "sources": {
+                "rates": {
+                  "kind": "capture",
+                  "capturedAt": "2026-01-02"
+                }
+              }
+            },
+            {
+              "start": {
+                "kind": "first-observed",
+                "at": "2026-01-02T00:00:00.000Z"
+              },
+              "prices": {
+                "input": "1",
+                "output": "2",
+                "cachedInput": null,
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "tiers": [],
+                "toolCalls": {}
+              },
+              "sources": {
+                "rates": {
+                  "kind": "capture",
+                  "capturedAt": "2026-01-02"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "future-start",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "start"
+          ],
+          "value": {
+            "kind": "first-observed",
+            "at": "2026-01-03T00:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "noncanonical-instant",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "start"
+          ],
+          "value": {
+            "kind": "first-observed",
+            "at": "2026-01-02T00:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "wrong-ranking-day",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "rankingAsOf"
+          ],
+          "value": "2026-01-01T23:59:59.999Z"
+        }
+      ]
+    },
+    {
+      "id": "wrong-active-price",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "prices",
+            "input"
+          ],
+          "value": "9"
+        }
+      ]
+    },
+    {
+      "id": "wrong-active-source",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "sources",
+            "rates",
+            "capturedAt"
+          ],
+          "value": "2026-01-01"
+        }
+      ]
+    },
+    {
+      "id": "noncanonical-decimal",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "input"
+          ],
+          "value": "1.0"
+        }
+      ]
+    },
+    {
+      "id": "null-required-price",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "input"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "unsourced-tools",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "toolCalls"
+          ],
+          "value": {
+            "web_search": "0.01"
+          }
+        }
+      ]
+    },
+    {
+      "id": "orphan-source",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "sources",
+            "tiers"
+          ],
+          "value": {
+            "kind": "capture",
+            "capturedAt": "2026-01-02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "invalid-calendar-day",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "sources",
+            "rates",
+            "capturedAt"
+          ],
+          "value": "2026-02-30"
+        }
+      ]
+    },
+    {
+      "id": "unknown-price-field",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "unexpected"
+          ],
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "http-documentation",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "sources",
+            "free"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "retrievedAt": "2026-01-02",
+            "documentation": "http://example.invalid"
+          }
+        }
+      ]
+    },
+    {
+      "id": "off-peak-valid",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "adjacent-windows",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "windows",
+            1,
+            "fromMinute"
+          ],
+          "value": 60
+        }
+      ]
+    },
+    {
+      "id": "overlap-windows",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "windows",
+            1,
+            "fromMinute"
+          ],
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "unsorted-windows",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "windows",
+            1,
+            "day"
+          ],
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "empty-window",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "windows",
+            0,
+            "toMinute"
+          ],
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "duplicate-holidays",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "dates"
+          ],
+          "value": [
+            "2026-01-01",
+            "2026-01-01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "different-tool-prices",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "prices",
+            "toolCalls"
+          ],
+          "value": {
+            "web_search": "0.01"
+          }
+        }
+      ]
+    },
+    {
+      "id": "off-peak-source-advances-ranking",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak",
+            "source",
+            "retrievedAt"
+          ],
+          "value": "2026-01-03"
+        },
+        {
+          "path": [
+            "rankingAsOf"
+          ],
+          "value": "2026-01-03T23:59:59.999Z"
+        }
+      ]
+    },
+    {
+      "id": "holidays-do-not-advance-ranking",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "offPeak"
+          ],
+          "value": {
+            "prices": {
+              "input": "1",
+              "output": "2",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "windows": [
+              {
+                "day": 1,
+                "fromMinute": 0,
+                "toMinute": 60
+              },
+              {
+                "day": 1,
+                "fromMinute": 120,
+                "toMinute": 180
+              }
+            ],
+            "dates": [
+              "2026-01-01",
+              "2026-12-25"
+            ],
+            "source": {
+              "kind": "reviewed",
+              "documentation": "https://example.invalid/pricing",
+              "retrievedAt": "2026-01-02",
+              "publishedZone": "UTC"
+            }
+          }
+        },
+        {
+          "path": [
+            "rankingAsOf"
+          ],
+          "value": "2026-12-25T23:59:59.999Z"
+        }
+      ]
+    },
+    {
+      "id": "empty-priced-artifact",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints"
+          ],
+          "value": []
+        },
+        {
+          "path": [
+            "rankingAsOf"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "unicode-integer-price",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "input"
+          ],
+          "value": "1١"
+        }
+      ]
+    },
+    {
+      "id": "unicode-fraction-price",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "input"
+          ],
+          "value": "1.١"
+        }
+      ]
+    },
+    {
+      "id": "year-zero-start",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "start"
+          ],
+          "value": {
+            "kind": "first-observed",
+            "at": "0000-01-01T00:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "id": "expanded-negative-start",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "start"
+          ],
+          "value": {
+            "kind": "documented",
+            "at": "-000001-01-01T00:00:00.000Z",
+            "documentation": "https://example.invalid/prices"
+          }
+        }
+      ]
+    },
+    {
+      "id": "documented-context-tier",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "prices",
+            "tiers"
+          ],
+          "value": [
+            {
+              "aboveInputTokens": 10000,
+              "input": "2",
+              "output": "3",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null
+            }
+          ]
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "sources",
+            "tiers"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "documentation": "https://vendor.example/pricing",
+            "retrievedAt": "2026-01-02"
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "prices",
+            "tiers"
+          ],
+          "value": [
+            {
+              "aboveInputTokens": 10000,
+              "input": "2",
+              "output": "3",
+              "cachedInput": null,
+              "cacheWrite": null,
+              "cacheWriteLong": null
+            }
+          ]
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "sources",
+            "tiers"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "documentation": "https://vendor.example/pricing",
+            "retrievedAt": "2026-01-02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reviewed-rates",
+      "valid": true,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "sources",
+            "rates"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "documentation": "https://vendor.example/pricing",
+            "retrievedAt": "2026-01-02"
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "sources",
+            "rates"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "documentation": "https://vendor.example/pricing",
+            "retrievedAt": "2026-01-02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reviewed-rates-over-http",
+      "valid": false,
+      "patches": [
+        {
+          "path": [
+            "endpoints",
+            0,
+            "sources",
+            "rates"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "documentation": "http://vendor.example/pricing",
+            "retrievedAt": "2026-01-02"
+          }
+        },
+        {
+          "path": [
+            "endpoints",
+            0,
+            "schedule",
+            0,
+            "sources",
+            "rates"
+          ],
+          "value": {
+            "kind": "reviewed",
+            "documentation": "http://vendor.example/pricing",
+            "retrievedAt": "2026-01-02"
+          }
+        }
+      ]
+    }
+  ]
+}

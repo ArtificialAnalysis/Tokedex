@@ -1,0 +1,64 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "groq",
+  "responses": {
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "reasoning": "We have executed the command and got output \"AA_MATRIX_TOOL_731\". Now we need to call finish. The user says we have 4 turns left, but we only need to call finish now.\n\nWe need to call functions.finish with Paths: [] and Reason: \"AA_MATRIX_TOOL_731\". Possibly we could include something like \"Read AA_MATRIX_TOOL_731 output\". But we need to include AA_MATRIX_TOOL_731. The instruction: \"include AA_MATRIX_TOOL_731 in the reason.\" So reason must contain that substring.\n\nThus call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\":[],\"reason\":\"AA_MATRIX_TOOL_731\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_cd041a2fd7b696d1_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cd041a2fd7b696d1",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "on_demand",
+        "system_fingerprint": "fp_mock_cd041a2fd7b696d1",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        },
+        "usage_breakdown": null,
+        "x_groq": {
+          "id": "req_01m8dbeyhje5g9p7j0d3qak4g7",
+          "seed": 661645274
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

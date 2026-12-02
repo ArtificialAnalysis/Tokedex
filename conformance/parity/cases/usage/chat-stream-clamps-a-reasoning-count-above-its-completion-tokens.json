@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "usage/chat-stream-clamps-a-reasoning-count-above-its-completion-tokens",
+  "source": "all SDK paths preserve gateway usage and streamed token probabilities > Chat stream clamps a reasoning count above its completion tokens",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.stream",
+      "body": {
+        "model": "fixture-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream_options": {
+          "include_usage": true
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"chat-latest\",\"created\":1,\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"chat-latest\",\"created\":1,\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"chat-latest\",\"created\":1,\"choices\":[],\"usage\":{\"prompt_tokens\":15,\"completion_tokens\":16,\"total_tokens\":31,\"completion_tokens_details\":{\"reasoning_tokens\":18}}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

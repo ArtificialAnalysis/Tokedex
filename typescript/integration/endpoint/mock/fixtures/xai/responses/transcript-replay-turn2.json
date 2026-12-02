@@ -1,0 +1,373 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "xai",
+  "responses": {
+    "grok-4.20-0309-reasoning": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_9ba06da6c5f007dc",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": {
+          "system_fingerprint": "fp_cd926fd5db"
+        },
+        "model": "grok-4.20-0309-reasoning",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:9ba06da6c5f007dc0",
+            "id": "rs_mock_9ba06da6c5f007dc_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "The user is asking for the project codename mentioned earlier.\n\nThe codename is violet-731.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "The project codename you mentioned earlier is violet-731.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_9ba06da6c5f007dc_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": {
+          "effort": "medium",
+          "summary": "detailed"
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "tool_choice": "auto",
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": {
+            "input_tokens": 242,
+            "output_tokens": 235
+          },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "request_parameters": {
+        "include": ["reasoning.encrypted_content"]
+      },
+      "status": 200
+    },
+    "grok-4.3": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_46cfc5b198a3ebe6",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": {
+          "system_fingerprint": "fp_eb3c003fc66c14ed"
+        },
+        "model": "grok-4.3",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:46cfc5b198a3ebe60",
+            "id": "rs_mock_46cfc5b198a3ebe6_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "The user is asking for the project codename mentioned earlier.\n\nThe project codename is violet-731.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "The project codename you mentioned is violet-731.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_46cfc5b198a3ebe6_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": {
+          "effort": "low",
+          "summary": "detailed"
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "tool_choice": "auto",
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": {
+            "input_tokens": 248,
+            "output_tokens": 184
+          },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "request_parameters": {
+        "include": ["reasoning.encrypted_content"]
+      },
+      "status": 200
+    },
+    "grok-4.5": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_83d075108a637db3",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": {
+          "system_fingerprint": "fp_a39489019fa99b6e"
+        },
+        "model": "grok-4.5",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:83d075108a637db30",
+            "id": "rs_mock_83d075108a637db3_0",
+            "status": "completed",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "The project codename is violet-731.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_83d075108a637db3_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": {
+          "effort": "high",
+          "summary": "detailed"
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "tool_choice": "auto",
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": {
+            "input_tokens": 1271,
+            "output_tokens": 44
+          },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "request_parameters": {
+        "include": ["reasoning.encrypted_content"]
+      },
+      "status": 200
+    },
+    "grok-4.7": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_a10bf2e98212cf3f",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": {
+          "system_fingerprint": "fp_c60958d81f66f847"
+        },
+        "model": "grok-4.7",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:a10bf2e98212cf3f0",
+            "id": "rs_mock_a10bf2e98212cf3f_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I need to recall the project codename mentioned earlier.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "The project codename is violet-731.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_a10bf2e98212cf3f_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": {
+          "effort": "high",
+          "summary": "detailed"
+        },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "tool_choice": "auto",
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": {
+            "input_tokens": 1370,
+            "output_tokens": 87
+          },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

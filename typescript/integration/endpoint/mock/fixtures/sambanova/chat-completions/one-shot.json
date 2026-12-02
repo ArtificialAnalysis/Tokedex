@@ -1,0 +1,143 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "sambanova",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier that appears in this message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning": "The user is asking me to identify which identifier appears in the message: AA_MATRIX_ONE_SHOT_419.\n\nLet me think about this. The question seems to be asking me to extract or identify the identifier from the given text. The text itself is \"AA_MATRIX_ONE_SHOT_419\" - so the identifier that appears in this message is literally \"AA_MATRIX_ONE_SHOT_419\".\n\nWait, let me reconsider. The user might be asking about a specific identifier format. Let me parse this:\n- AA_MATRIX_ONE_SHOT_419\n\nThis could be broken down as:\n- AA = could be a prefix\n- MATRIX = a component\n- ONE_SHOT = could indicate a one-time operation\n- 419 = a number\n\nActually, I think the user is simply asking me to identify the identifier that appears in the message, and the answer is simply \"AA_MATRIX_ONE_SHOT_419\" itself.\n\nOr perhaps they're asking about a specific part like \"419\" being an identifier, or \"MATRIX\" being an identifier.\n\nI think the most straightforward answer is that the identifier \"AA_MATRIX_ONE_SHOT_419\" appears in the message. The question seems simple - which identifier appears in this message - and the message contains the identifier \"AA_MATRIX_ONE_SHOT_419\".",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_41e28171722cc032",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_41e28171722cc032",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier in the message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning": "The user asks which identifier appears in this message: AA_MATRIX_ONE_SHOT_419. Answer in one short sentence, no tools.\n\nThe identifier is AA_MATRIX_ONE_SHOT_419. So answer: The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_56fceaa18c8d60ed",
+        "model": "MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_56fceaa18c8d60ed",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_creation_tokens": 0,
+            "cached_tokens": 0
+          },
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The identifier appearing in the message is **AA_MATRIX_ONE_SHOT_419**.",
+              "reasoning": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nWe need to parse the question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" The identifier is presumably \"AA_MATRIX_ONE_SHOT_419\". The user wants a short sentence answer. So we can answer: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Or \"The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\" That is a short sentence.\n\nWe must not call tools. So just answer.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5f383f532b1eaa59",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_5f383f532b1eaa59",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_after_first_per_sec": 0,
+          "completion_tokens_after_first_per_sec_first_ten": 0,
+          "completion_tokens_after_first_per_sec_graph": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "completion_tokens_per_sec": 0,
+          "end_time": 0,
+          "is_last_response": true,
+          "prompt_tokens": 0,
+          "start_time": 0,
+          "stop_reason": "stop",
+          "time_to_first_token": 0,
+          "time_to_first_token_graph": 0,
+          "total_latency": 0,
+          "total_tokens": 0,
+          "total_tokens_per_sec": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

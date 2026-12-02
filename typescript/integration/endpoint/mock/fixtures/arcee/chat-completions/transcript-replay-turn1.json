@@ -1,0 +1,47 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "arcee",
+  "responses": {
+    "zai-org/glm-5.3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged — project codename is violet-731. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user is just asking me to acknowledge some context for later in the conversation - the project codename \"violet-731\". This is a simple acknowledgment request. They explicitly say \"Acknowledge briefly.\"\n\nSo the appropriate response is a very brief acknowledgment. I should keep it short as requested. No need for headers, lists, or lengthy explanations. Just a simple one-line acknowledgment.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a371973f142f897b",
+        "model": "zai-org/glm-5.3-flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "audio_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

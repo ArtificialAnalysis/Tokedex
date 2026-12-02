@@ -1,0 +1,43 @@
+[package]
+name = "tokedex-bundle"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Multi-provider LLM router: feature-flagged re-exports of the Tokedex crates."
+
+[features]
+default = []
+openai = ["dep:tokedex-openai"]
+anthropic = ["dep:tokedex-anthropic"]
+google = ["dep:tokedex-google"]
+cohere = ["dep:tokedex-cohere"]
+local = ["dep:tokedex-local-llm", "dep:tokedex-openai-compatible"]
+telemetry = ["dep:tokedex-telemetry"]
+# Opt-in string helpers (`stream_text` / `collect_text`); not on by default.
+stream-utils = ["dep:tokedex-stream-utils"]
+# The async Router SDK, including direct-provider clients.
+sdk = ["dep:tokedex"]
+full = [
+    "openai",
+    "anthropic",
+    "google",
+    "cohere",
+    "local",
+    "telemetry",
+    "stream-utils",
+    "sdk",
+]
+
+[dependencies]
+tokedex-core = { workspace = true }
+tokedex-openai = { workspace = true, optional = true }
+tokedex-openai-compatible = { workspace = true, optional = true }
+tokedex-anthropic = { workspace = true, optional = true }
+tokedex-google = { workspace = true, optional = true }
+tokedex-cohere = { workspace = true, optional = true }
+tokedex-local-llm = { workspace = true, optional = true }
+tokedex = { workspace = true, optional = true }
+tokedex-stream-utils = { workspace = true, optional = true }
+tokedex-telemetry = { workspace = true, optional = true }

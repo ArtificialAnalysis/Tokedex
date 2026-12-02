@@ -1,0 +1,50 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The exec_command has been executed exactly once, and its output was \"AA_MATRIX_TOOL_731\". Now I'll call the finish tool as required.",
+              "reasoning": "I have executed the exec_command exactly once with `printf AA_MATRIX_TOOL_731` and the output was \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool and include AA_MATRIX_TOOL_731 in the reason.",
+              "reasoning_content": "I have executed the exec_command exactly once with `printf AA_MATRIX_TOOL_731` and the output was \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool and include AA_MATRIX_TOOL_731 in the reason.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"The exec_command was used exactly once with `printf AA_MATRIX_TOOL_731`, and the output returned was AA_MATRIX_TOOL_731. No files were created or modified.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_2f22d7dc7959ced7_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2f22d7dc7959ced7",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

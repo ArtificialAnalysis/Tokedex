@@ -1,0 +1,19 @@
+{
+  "provider": "local-llm",
+  "suite": "streaming",
+  "request": {
+    "model": "qwen2.5-coder-7b-instruct",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "basicStreamingSseBody": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen2.5-coder-7b-instruct\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"}}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen2.5-coder-7b-instruct\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello\"}}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen2.5-coder-7b-instruct\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"!\"}}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen2.5-coder-7b-instruct\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen2.5-coder-7b-instruct\",\"choices\":[],\"usage\":{\"prompt_tokens\":6,\"completion_tokens\":2,\"total_tokens\":8}}\n\ndata: [DONE]\n\n",
+  "midStreamErrorSseBody": "data: {\"id\":\"c3\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen2.5-coder-7b-instruct\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"partial\"}}]}\n\ndata: {malformed json here\n",
+  "midStreamErrorExpected": {
+    "subkind": "ServerError",
+    "message": "local-test stream: upstream returned malformed JSON in SSE data"
+  }
+}

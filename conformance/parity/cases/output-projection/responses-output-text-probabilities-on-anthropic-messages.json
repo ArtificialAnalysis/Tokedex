@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "output-projection/responses-output-text-probabilities-on-anthropic-messages",
+  "source": "all SDK paths match the gateway for refusals, citations and logprobs > Responses output-text probabilities on anthropic.messages",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "fixture-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply yes."
+          }
+        ],
+        "max_tokens": 64
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-5.3-codex",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "yes",
+                "annotations": [],
+                "logprobs": [
+                  {
+                    "token": "yes",
+                    "logprob": -0.12,
+                    "bytes": [
+                      121,
+                      101,
+                      115
+                    ],
+                    "top_logprobs": [
+                      {
+                        "token": "yes",
+                        "logprob": -0.12,
+                        "bytes": [
+                          121,
+                          101,
+                          115
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "agentic/forced/google/google-generate-content-gemini-3-8-flash-default/messages/create-turn-2",
+  "source": "recorded agentic conversations match the gateway in every API format their model is served on > forced/google-generate-content--gemini-3.8-flash--default anthropic.messages turn 2",
+  "authority": "agentic-google-gemini-3-8-flash-messages",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "tokedex_public_tool_171d1de6-1c04-4866-828b-1a3beeb82ff0_0",
+                "name": "lookup",
+                "input": {
+                  "key": "alpha"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "tokedex_public_tool_171d1de6-1c04-4866-828b-1a3beeb82ff0_1",
+                "name": "lookup",
+                "input": {
+                  "key": "beta"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "tokedex_public_tool_171d1de6-1c04-4866-828b-1a3beeb82ff0_0",
+                "content": "A1EBC 47"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "tokedex_public_tool_171d1de6-1c04-4866-828b-1a3beeb82ff0_1",
+                "content": "B371B 61"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 2048,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look up the value stored under a key.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "The key to look up."
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

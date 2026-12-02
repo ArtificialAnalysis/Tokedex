@@ -1,0 +1,158 @@
+{
+  "note": "Reviewed Vertex AI host rows. A deployment naming a row's implementation must carry its providerId, ProviderTenant and credential, one template's origin and slots with exactly that template's slot references, the row's native transport, the row's dialect on every operation, and exactly authProfile. reservedCredential is read only as these rows' primary credential: never as another deployment's credential, companion or slot.",
+  "reservedCredential": "VERTEX_SERVICE_ACCOUNT_JSON",
+  "authProfileId": "vertex.service-account",
+  "authProfile": {
+    "type": "oauth2-jwt-bearer",
+    "header": "authorization",
+    "credentialFormat": "service-account-json.v1",
+    "tokenEndpoint": "https://oauth2.googleapis.com/token",
+    "scope": "https://www.googleapis.com/auth/cloud-platform",
+    "assertionLifetimeSeconds": 3600,
+    "refreshSkewSeconds": 300,
+    "exchangeTimeoutSeconds": 30
+  },
+  "rows": [
+    {
+      "providerId": "vertex",
+      "providerTenantId": "vertex-default",
+      "credential": "VERTEX_SERVICE_ACCOUNT_JSON",
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "VERTEX_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "VERTEX_PROJECT"
+        }
+      },
+      "templates": [
+        {
+          "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+          "slots": {
+            "location": {
+              "kind": "host-label",
+              "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+            },
+            "project": {
+              "kind": "path-segment",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        },
+        {
+          "origin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+          "slots": {
+            "project": {
+              "kind": "path-segment",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        }
+      ],
+      "implementationId": "google.vertex",
+      "providerDialectId": "google.generate-content",
+      "nativeTransport": {
+        "basePath": "",
+        "requestPath": "/publishers/google/models/{model}:generateContent",
+        "streamPath": "/publishers/google/models/{model}:streamGenerateContent?alt=sse"
+      }
+    },
+    {
+      "providerId": "vertex",
+      "providerTenantId": "vertex-default",
+      "credential": "VERTEX_SERVICE_ACCOUNT_JSON",
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "VERTEX_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "VERTEX_PROJECT"
+        }
+      },
+      "templates": [
+        {
+          "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+          "slots": {
+            "location": {
+              "kind": "host-label",
+              "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+            },
+            "project": {
+              "kind": "path-segment",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        },
+        {
+          "origin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+          "slots": {
+            "project": {
+              "kind": "path-segment",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        }
+      ],
+      "implementationId": "anthropic.vertex",
+      "providerDialectId": "anthropic.messages",
+      "nativeTransport": {
+        "basePath": "",
+        "requestPath": "/publishers/anthropic/models/{model}:rawPredict",
+        "streamPath": "/publishers/anthropic/models/{model}:streamRawPredict",
+        "messagesEnvelope": {
+          "model": "path",
+          "anthropicVersion": "vertex-2023-10-16"
+        }
+      }
+    },
+    {
+      "providerId": "vertex",
+      "providerTenantId": "vertex-default",
+      "credential": "VERTEX_SERVICE_ACCOUNT_JSON",
+      "slotResolverRefs": {
+        "location": {
+          "kind": "environment",
+          "reference": "VERTEX_LOCATION"
+        },
+        "project": {
+          "kind": "environment",
+          "reference": "VERTEX_PROJECT"
+        }
+      },
+      "templates": [
+        {
+          "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+          "slots": {
+            "location": {
+              "kind": "host-label",
+              "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+            },
+            "project": {
+              "kind": "path-segment",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        },
+        {
+          "origin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+          "slots": {
+            "project": {
+              "kind": "path-segment",
+              "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+            }
+          }
+        }
+      ],
+      "implementationId": "openai-compatible.vertex",
+      "providerDialectId": "openai.chat-completions",
+      "nativeTransport": {
+        "basePath": "",
+        "requestPath": "/endpoints/openapi/chat/completions"
+      }
+    }
+  ]
+}

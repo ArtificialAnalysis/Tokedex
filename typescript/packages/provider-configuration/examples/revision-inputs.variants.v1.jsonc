@@ -1,0 +1,34 @@
+// REVIEW ARTIFACT — the two permitted CatalogueArtifact.revisionInputs variants,
+// side by side. A live instance with real digests is the authoring.catalogue
+// section of compiled.annotated.v1.jsonc; the digests here are placeholders so the two
+// shapes can be compared without either one looking authoritative.
+//
+// Companion prose: catalogue.v1-field-guide.md
+[
+  {
+    // Used when projecting a catalogue directly from reviewed source records.
+    "kind": "source-projection",
+
+    // The reviewed source snapshot the projection read.
+    "sourceSnapshotDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+
+    // The selector that decided what the projection kept.
+    "selectorDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+
+    // The generator contract that produced this shape.
+    "generatorContractVersion": "provider-catalogue-generator.v1"
+  },
+  {
+    // Used when selecting a dependency-closed slice from an existing catalogue.
+    "kind": "catalogue-selection",
+
+    "sourceSnapshotDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+
+    // Only a selection carries this: it binds the exact source catalogue being sliced.
+    "sourceCatalogueDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+
+    "selectorDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+
+    "generatorContractVersion": "provider-catalogue-generator.v1"
+  }
+]

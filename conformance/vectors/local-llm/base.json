@@ -1,0 +1,110 @@
+{
+  "provider": "local-llm",
+  "suite": "base",
+  "wire": {
+    "modelInWireBody": true,
+    "wireMessagesKey": "messages"
+  },
+  "request": {
+    "model": "qwen2.5-coder-7b-instruct",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ]
+  },
+  "nativeRequestSubset": {
+    "model": "qwen2.5-coder-7b-instruct",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hi"
+      }
+    ],
+    "stream": false
+  },
+  "nativeResponse": {
+    "id": "chatcmpl-local-1",
+    "object": "chat.completion",
+    "model": "qwen2.5-coder-7b-instruct",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "Hello!"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 6,
+      "completion_tokens": 2,
+      "total_tokens": 8
+    }
+  },
+  "expectedResponseSubset": {
+    "provider": "local-test",
+    "text": "Hello!",
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 6,
+      "outputTokens": 2,
+      "totalTokens": 8
+    }
+  },
+  "negative": [
+    {
+      "case": "auth401",
+      "response": {
+        "status": 401,
+        "body": {
+          "error": {
+            "message": "Unauthorized"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "Authentication",
+        "statusCode": 401
+      }
+    },
+    {
+      "case": "rateLimit429",
+      "response": {
+        "status": 429,
+        "headers": {
+          "Retry-After": "2"
+        },
+        "body": {
+          "error": {
+            "message": "Too Many Requests"
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "RateLimit",
+        "statusCode": 429,
+        "retryAfterMs": 2000
+      }
+    },
+    {
+      "case": "contextOverflow",
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "message": "This model's maximum context length is 4096 tokens. However, your messages resulted in 5000 tokens. Please reduce the length."
+          }
+        }
+      },
+      "expected": {
+        "kind": "Provider",
+        "subkind": "ContextWindowExceeded"
+      }
+    }
+  ]
+}

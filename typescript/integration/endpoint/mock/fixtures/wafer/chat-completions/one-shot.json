@@ -1,0 +1,131 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.动物园ёNeed final.</think>The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" Need infer likely from string? They ask which identifier appears in this message. The message itself contains \"AA_MATRIX_ONE_SHOT_419\". Need answer one short sentence. Maybe identifier is AA_MATRIX_ONE_SHOT_419. But maybe \"419\" identifier? Need parse.\n\nWe need be careful: They say \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" It likely asks to identify string, maybe \"AA_MATRIX_ONE_SHOT_419\" is identifier. They want \"The identifier is AA_MATRIX_ONE_SHOT_419.\" one short sentence. No tools. We can answer exactly. But maybe they want \"AA_MATRIX_ONE_SHOT_419\" appears. Let's think.\n\nThis is likely from benchmark where user asks \"Which identifier appears in this message: ...? Answer in one short sentence. Do not call tools.\" It might be a simple extraction task: identify identifier in prompt. Need not use tool. Answer should include identifier.\n\nFinal: \"The identifier is AA_MATRIX_ONE_SHOT_419.\" One short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_16a4bf8c0476a5c3",
+        "model": "GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "GLM-5.3-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "content": "The identifier that appears is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "User asks: which identifier appears in the message — AA_MATRIX_ONE_SHOT_419. Answer: that identifier itself.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_271f036368c2f47f",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 41,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "GLM-5.3-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 248046,
+            "message": {
+              "content": "\n\nThe identifier is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "We need answer user's request: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nNeed produce final one short sentence. Likely identifier is AA_MATRIX_ONE_SHOT_419. Need ensure no tools. Simple.\n",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9bd4f7e4114317ca",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 81,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "Qwen3.8-27B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

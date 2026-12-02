@@ -1,0 +1,14 @@
+{
+  "provider": "openai",
+  "suites": [
+    "base",
+    "vision",
+    "streaming",
+    "tool-streaming",
+    "structured",
+    "multiple-system",
+    "parallel-tools",
+    "reasoning",
+    "tool-result-images"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "gateway-only/compiled-custom-models-for-the-operator",
+  "source": "every gateway route that no SDK method reaches answers curl as pinned > compiled custom models for the operator",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "gateway.compiled.custom-models",
+      "body": {},
+      "headers": {
+        "authorization": "Bearer offline-parity-master"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": true,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": []
+}

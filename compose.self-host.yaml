@@ -1,0 +1,224 @@
+# The self-host profile: the gateway with Postgres for its configuration,
+# audit journal, observability and continuation state, and Redis for provider
+# key cooldowns and continuation. Every replica of `gateway` shares the same state;
+# scale it with `docker compose -f compose.self-host.yaml up --scale gateway=3`.
+#
+# The KEK that opens stored provider credentials lives on a volume every
+# replica mounts (`TOKEDEX_KEK_DIR`); a KMS tier replaces that volume in a
+# cloud deployment. docs/self-host.md documents the environment contract.
+#
+name: tokedex-self-host
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${TOKEDEX_POSTGRES_USER:-tokedex}
+      POSTGRES_PASSWORD: ${TOKEDEX_POSTGRES_PASSWORD:-tokedex-local-postgres}
+      POSTGRES_DB: ${TOKEDEX_POSTGRES_DB:-tokedex}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TOKEDEX_POSTGRES_USER:-tokedex} -d ${TOKEDEX_POSTGRES_DB:-tokedex}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    # Every key is state, not cache: eviction would drop a lease or a cooldown.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  gateway:
+    image: ${COMPOSE_PROJECT_NAME:-tokedex-self-host}-gateway
+    build:
+      context: .
+      dockerfile: docker/gateway.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - TOKEDEX_MASTER_KEY
+      - TOKEDEX_FINGERPRINT_KEY
+      - TOKEDEX_VERIFIER_ROOT
+      - TOKEDEX_STATE_DIR=/home/node/.tokedex
+      - CI
+      - TOKEDEX_KEK_DIR=/var/lib/tokedex/kek
+      - TOKEDEX_DATABASE_URL=postgres://${TOKEDEX_POSTGRES_USER:-tokedex}:${TOKEDEX_POSTGRES_PASSWORD:-tokedex-local-postgres}@postgres:5432/${TOKEDEX_POSTGRES_DB:-tokedex}
+      - TOKEDEX_DATABASE_MIGRATE=${TOKEDEX_DATABASE_MIGRATE:-auto}
+      - TOKEDEX_REDIS_URL=redis://redis:6379
+      - TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=0
+      # User management: the URL browsers open the dashboard at (unset answers
+      # localhost only, which the published loopback port satisfies), and the
+      # proxies whose X-Forwarded-For the sign-in limit may read.
+      - TOKEDEX_PUBLIC_URL
+      - TOKEDEX_TRUSTED_PROXIES
+      # The pepper every password is keyed with. Unset, it is the
+      # password-pepper.key on the auth-data volume below, which every replica
+      # mounts and every recreated container finds again; a gateway that finds
+      # passwords in the store but no pepper refuses to start rather than make
+      # them all wrong.
+      - TOKEDEX_PASSWORD_PEPPER
+      # Spend alerts: the SMTP server alert emails go through (a URL, or the
+      # host variables), its sender and TLS mode, and how often this replica
+      # evaluates budgets and sends what is due (0: never on this replica).
+      # Each is passed only when set; a replica without an SMTP server sends
+      # no email. Slack channels need nothing here: an administrator adds them
+      # in the dashboard.
+      - TOKEDEX_SMTP_URL
+      - TOKEDEX_SMTP_HOST
+      - TOKEDEX_SMTP_PORT
+      - TOKEDEX_SMTP_USER
+      - TOKEDEX_SMTP_PASSWORD
+      - TOKEDEX_SMTP_FROM
+      - TOKEDEX_SMTP_TLS
+      - TOKEDEX_SPEND_ALERTS_EVALUATE_INTERVAL_MS
+      - TOKEDEX_SPEND_ALERTS_DELIVERY_INTERVAL_MS
+      # The /v1 request body limit in bytes, passed only when set (default
+      # 12000000, 12 MB; docs/self-host.md, "Request body limit").
+      - TOKEDEX_MAX_REQUEST_BYTES
+      # Optional provider credentials, forwarded only when set. These are the
+      # credentials the compiled default configuration names; one missing here
+      # leaves its route configured but unservable.
+      #
+      # GOOGLE_AI_API_KEY is the google descriptor's declared alias for
+      # GEMINI_API_KEY, and the gateway resolves either spelling. It is listed
+      # because the forwarding is what decides: a bare name absent from this
+      # list never enters the container at all, so without the alias an operator
+      # whose key is held under it had to rename the variable by hand. Primary
+      # first — that is also the order the gateway resolves them in.
+      - OPENAI_API_KEY
+      - ANTHROPIC_API_KEY
+      - GEMINI_API_KEY
+      - GOOGLE_AI_API_KEY
+      - XAI_API_KEY
+      - FIREWORKS_API_KEY
+      - TOKEDEX_FIREWORKS_BATCH_ACCOUNT_ID
+      - DEEPINFRA_API_KEY
+      - NOVITA_API_KEY
+      - DEEPSEEK_API_KEY
+      - STEPFUN_API_KEY
+      - XIAOMI_API_KEY
+      - TOKEDEX_XIAOMI_BATCH_ORIGIN
+      - ZAI_API_KEY
+      - COREWEAVE_API_KEY
+      - MOONSHOT_API_KEY
+      - BASETEN_API_KEY
+      - TOGETHERAI_API_KEY
+      - MINIMAX_API_KEY
+      - AZURE_API_KEY
+      - AZURE_RESOURCE_NAME
+      - WAFER_API_KEY
+      - DIGITALOCEAN_API_KEY
+      - NEBIUS_API_KEY
+      - SILICONFLOW_API_KEY
+      - MISTRAL_API_KEY
+      - PARASAIL_API_KEY
+      - GMI_API_KEY
+      - MAKORA_API_KEY
+      - CRUSOE_API_KEY
+      - DASHSCOPE_API_KEY
+      - BITDEER_API_KEY
+      - CEREBRAS_API_KEY
+      - CELERIS_API_KEY
+      - GROQ_API_KEY
+      - COMPACTIFAI_API_KEY
+      - SAMBANOVA_API_KEY
+      - SCW_SECRET_KEY
+      - PUBLIC_AI_API_KEY
+      - TINKER_API_KEY
+      - COHERE_API_KEY
+      - AGNES_API_KEY
+      - ARCEE_API_KEY
+      - FRIENDLI_AI_API_KEY
+      - HYPERBOLIC_API_KEY
+      - INCO_API_KEY
+      - TENCENT_API_KEY
+      - LIQUID_API_KEY
+      - META_API_KEY
+      - MODULAR_API_KEY
+      - REKA_API_KEY
+      - SARVAM_API_KEY
+      - UPSTAGE_API_KEY
+      - CLOUDFLARE_WORKERS_AI_API_KEY
+      - CLOUDFLARE_WORKERS_AI_ACCOUNT_ID
+      - DATABRICKS_API_KEY
+      - DATABRICKS_WORKSPACE
+      - AWS_BEDROCK_SECRET_ACCESS_KEY
+      - AWS_BEDROCK_ACCESS_KEY_ID
+      - AWS_BEDROCK_SESSION_TOKEN
+      - AWS_BEDROCK_API_KEY
+      - AWS_BEDROCK_REGION
+      - SNOWFLAKE_PRIVATE_KEY
+      - SNOWFLAKE_USER
+      - SNOWFLAKE_ACCOUNT
+      - VERTEX_SERVICE_ACCOUNT_JSON
+      - VERTEX_PROJECT
+    # One replica publishes exactly 4000, which is the URL the docs give. A
+    # fixed port cannot be shared, so scaling needs a RANGE instead: set
+    # TOKEDEX_GATEWAY_PORTS=4000-4009 and each replica takes the next free
+    # one. Docker walks a range forward across restarts, so the range is not
+    # the default: a lone replica would drift off 4000.
+    ports:
+      - "127.0.0.1:${TOKEDEX_GATEWAY_PORTS:-4000}:4000"
+    volumes:
+      - state-data:/home/node/.tokedex
+      - kek-data:/var/lib/tokedex/kek
+      # Outlives the container, and is shared by every replica, like the KEK:
+      # the password pepper is created here once and read back ever after.
+      - auth-data:/home/node/.tokedex/auth
+      # Spend the database would not take yet (a full volume, say), kept until
+      # it can be written. Every replica shares it: the next one to start
+      # writes what a stopped one kept.
+      - spend-unwritten:/home/node/.tokedex/state/spend-unwritten
+    # Each readiness request checks the configured Postgres and Redis backends
+    # within one second; cached control-plane state cannot make it pass.
+    healthcheck:
+      test: ["CMD", "node", "dist/healthcheck.js", "http://127.0.0.1:4000/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    restart: unless-stopped
+
+  # Mailpit catches every email sent to it and delivers none, so spend-alert
+  # email can be tried without a real mail server. It starts only with its
+  # profile: `docker compose -f compose.self-host.yaml --profile mail up`, or
+  # COMPOSE_PROFILES=mail in .env. Point the gateway at it with
+  # TOKEDEX_SMTP_URL=smtp://mailpit:1025, TOKEDEX_SMTP_TLS=none and any
+  # sender, such as TOKEDEX_SMTP_FROM=alerts@example.com, then read what
+  # arrives at http://127.0.0.1:8025. Its SMTP port is published too, for a
+  # gateway run on the host (smtp://127.0.0.1:1025). No replica depends on
+  # it, so without the profile nothing else changes.
+  mailpit:
+    image: axllent/mailpit:v1.31.3
+    profiles: [mail]
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      # Otherwise Mailpit looks up the host name of each connecting address
+      # before it greets, and through Docker Desktop's resolver that can take
+      # several seconds: long enough for the gateway's first sends to time out
+      # and go out only on retry.
+      MP_SMTP_DISABLE_RDNS: "true"
+    restart: unless-stopped
+
+volumes:
+  state-data:
+  postgres-data:
+  redis-data:
+  kek-data:
+  auth-data:
+  spend-unwritten:

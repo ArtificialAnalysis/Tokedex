@@ -1,0 +1,58 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "reka-ai",
+  "responses": {
+    "reka-flash-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "Acknowledged: Project violet-731 noted. How can I assist you further?\n\n",
+              "function_call": null,
+              "reasoning": null,
+              "reasoning_content": "The user mentioned a project codename \"violet-731\" and wants me to acknowledge it briefly. In previous messages, the user said: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Then the assistant responded with \"Acknowledged: Project violet-731 noted. How can I assist you further?\"\n\nSo in the current conversation, the user might bring up violet-731 again. My task is to acknowledge it again when needed, but in a brief way.\n\nWait, in the example given, the assistant replied with a simple acknowledgment and then offered further assistance. So when the user brings up violet-731 later, I should probably just say something like \"Project violet-731 acknowledged. How can I help?\" or \"Understood: violet-731 is in focus. What do you need?\" without going into details unless asked.\n\nAlso, need to make sure that the acknowledgment is clear but not too verbose. Keep it concise so it's quick for the user and stays on topic. Maybe use phrases like \"Acknowledged: Project violet-731.\" followed by a question to move the conversation forward.\n\nI should check if there's any specific way the user wants it acknowledged, but since they only mentioned to acknowledge it briefly, sticking to a straightforward response is best. Let me think if there are other possible ways, but the example given is already a good model. So, in the current context, when violet-731 is mentioned again, reply with a brief acknowledgment and invite the user to ask for more help.\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": " <sep>",
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_7f26fa205e52b9ea",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "reka-flash-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_7f26fa205e52b9ea",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

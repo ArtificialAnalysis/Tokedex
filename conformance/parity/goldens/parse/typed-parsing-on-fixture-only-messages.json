@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "parse/typed-parsing-on-fixture-only-messages",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-only-messages",
+          "input": "Report readiness.",
+          "store": false,
+          "max_output_tokens": 64,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "response",
+              "strict": true,
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ready": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "ready"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "model_not_found",
+            "message": "model is not available on this gateway",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 404,
+    "error": {
+      "code": "model_not_found",
+      "message": "model is not available on this gateway",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "5a52d90177b968adbd14054c954fea6adb9e4585bbdd946c9e163a18820e3d11"
+}

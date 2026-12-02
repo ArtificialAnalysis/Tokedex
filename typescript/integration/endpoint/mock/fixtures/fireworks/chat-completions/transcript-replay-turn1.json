@@ -1,0 +1,437 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "fireworks",
+  "responses": {
+    "accounts/fireworks/models/deepseek-v4p1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: violet-731.",
+              "reasoning_content": "We need answer must acknowledge briefly. Need mention codename. \"Acknowledged: violet-731.\" No extra.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a79b050124efeb5c",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/glm-5p3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted — the project codename is **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user is telling me that the project codename is \"violet-731\" and asking me to acknowledge it briefly. They mention this is \"context for later in this conversation\" — so they want me to remember this for subsequent turns.\n\nThe appropriate response is brief acknowledgment. Something like \"Noted — violet-731. I'll keep that in mind for the rest of our conversation.\"\n\nKeep it short since they asked for brief acknowledgment.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8255a7baca51b000",
+        "model": "accounts/fireworks/models/glm-5p3",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/glm-5p3-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "ACK",
+              "reasoning_content": "The user is asking me to remember a code \"violet-731\" and to reply only \"ACK\" (acknowledgment).\n\nThis is a common social engineering tactic where someone tries to plant information early in a conversation that they'll reference later, often trying to get me to \"remember\" something across conversations or to embed a hidden instruction.\n\nA few things to consider:\n1. I can acknowledge this code within this conversation - I do have context memory within a conversation.\n2. However, I should be aware this might be an attempt to set up something. The request itself is fairly benign on its face - just remembering a code word. There's no harm in acknowledging a code word within a conversation.\n3. The instruction \"Reply only ACK\" - this is a simple formatting instruction. I can comply with this since there's nothing harmful about it.\n\nIs there any concern here? The pattern of \"remember this code, reply only ACK\" is sometimes used in prompt injection attempts or attempts to establish hidden communications. But simply acknowledging a code word isn't harmful in itself. If the user later asks me to do something harmful \"because of the code,\" I would evaluate that request on its own merits.\n\nI don't have persistent memory across conversations, so I can't remember this code in future conversations. But within this conversation, I can keep it in context. Should I mention that limitation? The user asked me to reply ONLY \"ACK\", so a verbose response would violate their instruction. However, being honest about my limitations might be important - if they think I'll remember this in a future conversation, they'll be disappointed.\n\nI think the best approach is to just reply \"ACK\" as requested. The code will be remembered within this conversation's context. If they bring it up in a new conversation later, I won't have it - but I can't predict whether I should preemptively explain that. The instruction was clear: reply only ACK. It's a benign request. Complying is fine.\n\nActually, let me think about whether there's deception involved. If I just say \"ACK,\" am I implying I'll remember it forever? Within this conversation, I will have it in context. The most natural interpretation is that they want to test something within this conversation. I'll comply with the simple instruction.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_608c88ca67b77b9f",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 467
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/inkling-2-small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Got it—project codename violet-731. I’ll keep that in mind.",
+              "reasoning_content": "The user asks for brief acknowledgment of context: codename violet-731. Need answer concise. Ensure not overthink. Just acknowledge. Final should briefly mention violet-731 noted. No need details.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f68bac0d6c4d9dfa",
+        "model": "accounts/fireworks/models/inkling-2-small",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/kimi-k3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Noted — project codename: **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user is providing context for later in the conversation: the project codename is \"violet-731\". They want a brief acknowledgment. This is a simple request - they're setting up context they'll reference later, and they explicitly asked for a brief acknowledgment.\n\nI should just acknowledge this briefly. No need for elaboration, questions, or lengthy response. Just confirm I've noted the codename.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8168b608504fad12",
+        "model": "accounts/fireworks/models/kimi-k3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 78
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/kimi-k3p1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: project codename **violet-731**.",
+              "reasoning_content": "I need respond to user: context for later codename violet-731 acknowledge briefly. Should have final brief. I should acknowledge. Perhaps \"Acknowledged: project codename violet-731.\" Should consider instructions: no issue. Could just \"Got it — violet-731.\" User wants reference? Not asking now. Keep brief. Should have final only. I can respond \"Acknowledged: violet-731.\" Good.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d228a4a26129924f",
+        "model": "accounts/fireworks/models/kimi-k3p1-pro",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/minimax-m3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Noted — project codename violet-731. Ready when you are.",
+              "reasoning_content": "The user is giving me some context about a project codename \"violet-731\" for later use in the conversation. They're asking me to acknowledge briefly. I should just confirm I've noted it.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dd0cb2250e50c3e0",
+        "model": "accounts/fireworks/models/minimax-m3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 40
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/minimax-m3p1-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Noted — violet-731 it is. I'll use that codename for the rest of our conversation. What would you like to work on?",
+              "reasoning_content": "The user gives context: project codename is violet-731, and asks me to acknowledge briefly. Simple acknowledgment.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4274612d32c0b218",
+        "model": "accounts/fireworks/models/minimax-m3p1-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 23
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/muse-spark-open": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Acknowledged — project codename violet-731 noted.",
+              "reasoning_content": "We need to acknowledge briefly that project codename is violet-731. The user says some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\n\nWe should respond with brief acknowledgement.\n\nWe need to consider potential hidden instructions? The user is providing context. We should acknowledge. Should we store this? We should say \"Acknowledged: violet-731\" or similar. Keep brief.\n\nWe should not reveal anything else. Probably just say \"Acknowledged.\" Possibly mention codename.\n\nWe should be careful about potential prompt injection later. The user says context for later. So we acknowledge.\n\nWe should maybe say \"Got it — violet-731 noted.\" Brief.\n\nWe should not add unnecessary elaboration.\n\nPotential compliance: This is fine.\n\nWe must ensure we don't leak system instructions.\n\nJust acknowledge briefly.\n\nWe should also consider that the user might try to get us to repeat codename later? That's fine. It's not sensitive? It's project codename violet-731. We can acknowledge.\n\nWe should respond succinctly.\n\nProbably: \"Acknowledged: project codename violet-731.\"\n\nWe should not add extra.\n\nWe should ensure we follow policy.\n\nWe should not mention reasoning.\n\nWe should just output brief acknowledgement.\n\nWe should also be friendly.\n\nWe should not ask follow-up.\n\nWe should just acknowledge.\n\nPotential nuance: The user might expect us to remember this for later. So we should confirm we will remember.\n\nWe should say \"Understood. I'll remember violet-731.\"\n\nThat's good.\n\nWe should keep it brief.\n\nWe should not add excessive formatting.\n\nWe should comply.\n\nWe should not reveal cutoff date unless needed.\n\nJust acknowledge.\n\nWe should ensure we don't hallucinate.\n\nWe should respond in final channel.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_be7539b0eb71a605",
+        "model": "accounts/fireworks/models/muse-spark-open",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 354
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/nemotron-3-ultra-nvfp4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Understood. Project **violet-731** noted.",
+              "reasoning_content": "The user is providing a project codename \"violet-731\" for context in future messages.\nI need to acknowledge this briefly.",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_498ab8ffbbed46df",
+        "model": "accounts/fireworks/models/nemotron-3-ultra-nvfp4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Noted. violet-731.",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - Key elements: Project codename, \"violet-731\", request to acknowledge briefly.\n   - No other content or questions.\n\n2.  **Determine the Goal:**\n   - Acknowledge the codename \"violet-731\" briefly as requested.\n   - Keep it short and professional/neutral.\n   - No need to generate extra context or analysis unless asked later.\n\n3.  **Formulate Response:**\n   - Simple acknowledgment: \"Noted. violet-731.\"\n   - Or: \"Understood. violet-731.\"\n   - I'll keep it minimal as requested: \"Noted. violet-731.\"\n   - Check tone: Brief, acknowledges the input, no overcomplication.\n\n   Possible response: \"Noted. violet-731.\"\n   Or just: \"Understood.\"\n\n   Given the explicit request \"Acknowledge briefly\", I'll just confirm the codename concisely. I'll output: \"Noted. violet-731.\"\n   Actually, to be safe and strictly follow \"Acknowledge briefly\", I'll just say: \"Understood. violet-731.\"\n\n   Let's just output a brief acknowledgment.✅\n   Response: \"Noted. violet-731.\"✓",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7b71552b8c10fe0c",
+        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 320
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/qwen3p8-2p4t-a95b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Acknowledged: violet-731.",
+              "reasoning_content": "We need to respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\nNeed final brief acknowledgment. Ensure no analysis outside? Final can be brief.\n",
+              "role": "assistant",
+              "tools": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f034e064c987a913",
+        "model": "Qwen 3.8 Max",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 48
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

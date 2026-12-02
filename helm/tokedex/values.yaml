@@ -1,0 +1,123 @@
+# Public gateway image. A digest takes precedence over a tag.
+image:
+  repository: tokedex/gateway
+  tag: "0.1.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+fullnameOverride: ""
+
+replicaCount: 1
+secrets:
+  existingSecret: ""
+
+# A chart-created claim is retained on uninstall. ReadWriteOncePod is available
+# with a compatible CSI driver. Use ReadWriteMany for concurrent gateway replicas.
+# An existing claim must already provide the selected access mode.
+persistence:
+  existingClaim: ""
+  accessMode: ReadWriteOnce
+  size: 1Gi
+  storageClass: null
+
+custody:
+  mode: file
+  kmsKeyId: ""
+
+postgresql:
+  mode: disabled
+  migrationMode: auto
+  external:
+    secretName: ""
+    secretKey: url
+  bundled:
+    secretName: ""
+    image:
+      repository: postgres
+      tag: 17.11-bookworm
+      digest: ""
+      pullPolicy: IfNotPresent
+    persistence:
+      size: 8Gi
+      storageClass: null
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+redis:
+  mode: disabled
+  external:
+    secretName: ""
+    secretKey: url
+  bundled:
+    secretName: ""
+    image:
+      repository: redis
+      tag: 7.4.12-bookworm
+      digest: ""
+      pullPolicy: IfNotPresent
+    persistence:
+      size: 4Gi
+      storageClass: null
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+# Served at /version and /readyz. Unset, the gateway reports "local" and no
+# commit. commitSha is the 40-character lowercase commit the image was built from.
+releaseIdentity:
+  environment: ""
+  commitSha: ""
+
+publicUrl: ""
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tlsSecretName: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+podAnnotations: {}
+terminationGracePeriodSeconds: 60
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automount: false
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+networkPolicy:
+  bundledBackends: true
+
+# Set action only when rendering the migration Job as a separate operation.
+migrationJob:
+  action: ""
+
+extraEnv: []
+extraVolumes: []
+extraVolumeMounts: []

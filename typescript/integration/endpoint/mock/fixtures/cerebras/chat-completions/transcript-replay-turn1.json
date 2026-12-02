@@ -1,0 +1,53 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cerebras",
+  "responses": {
+    "gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Got it—violet‑731 noted.",
+              "reasoning": "The user provided context: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" So the user expects a brief acknowledgment. Probably just \"Got it.\" or \"Understood, violet-731\". Should not reveal anything beyond that. So just a short acknowledgment.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_88703e042ded08de",
+        "model": "gpt-oss-120b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_88703e042ded08de",
+        "time_info": {
+          "completion_time": 0.034450739,
+          "created": 1795779275.7557783,
+          "prompt_time": 0.017224896,
+          "queue_time": 0.003918094000000002,
+          "total_time": 0.059271812438964844
+        },
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

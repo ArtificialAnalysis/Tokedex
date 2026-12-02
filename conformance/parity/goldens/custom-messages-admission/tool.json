@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-admission/tool",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "WireParseError",
+      "message": "$.tools[0].fixture_extra: parameter is not installed on this gateway"
+    }
+  },
+  "caseDigest": "5b72feac54d770650318a642c1a9727918e27106d8c3bd198b11083467bf5ecb"
+}

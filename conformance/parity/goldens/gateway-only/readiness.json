@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gateway-only/readiness",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/readyz",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "ok": true,
+          "release": {
+            "environment": "local"
+          },
+          "service": "tokedex"
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "ok": true,
+      "release": {
+        "environment": "local"
+      },
+      "service": "tokedex"
+    }
+  },
+  "caseDigest": "acd8b101770d879f96e20e31ec117349b0c5c11b5ab224d3cab8cc5cbb846614"
+}

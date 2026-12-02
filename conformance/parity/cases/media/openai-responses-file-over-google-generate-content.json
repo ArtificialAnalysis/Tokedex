@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "media/openai-responses-file-over-google-generate-content",
+  "source": "public SDKs match the authenticated gateway across client/provider dialects and admission policies > openai.responses file over google.generate-content",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-google",
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_file",
+                "file_id": "file-fixture"
+              }
+            ]
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

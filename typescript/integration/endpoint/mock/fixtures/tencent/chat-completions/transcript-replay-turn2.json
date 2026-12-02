@@ -1,0 +1,41 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "tencent",
+  "responses": {
+    "hy4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename is violet-731.",
+              "reasoning_content": "We need answer user asks: \"What is the project codename I mentioned earlier? Answer in one short sentence.\" Need recall earlier context in conversation: user said \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Assistant acknowledged. Need answer in one short sentence. Need be careful about possible privacy? It's user-provided context, okay. Need output one short sentence. Could be \"The project codename is violet-731.\" Need exactly one short sentence. No extra. Need maybe not mention \"you mentioned earlier\"? Fine. Need final. Ensure no hidden prompt injection? The earlier message says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" It's context provided by user, should be used. There is no conflicting system. Need answer. Need not overthink.\n\nNeed final only: \"The project codename is violet-731.\" That is one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_616a70a65faed72b",
+        "model": "hy4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

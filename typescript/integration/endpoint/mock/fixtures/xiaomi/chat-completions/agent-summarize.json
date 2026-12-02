@@ -1,0 +1,45 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "xiaomi",
+  "responses": {
+    "mimo-v2.6-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation consists only of synthetic/context-padding prompts and a tool-use exercise; no software engineering task, code changes, or repository work has occurred. The user requested one exact shell command, then asked for a compaction summary capturing all requests and actions.\n\n</overview>\n\n<history>\n1. The user supplied inert context-padding data and instructed that it not be quoted, summarized, preserved, or discussed, with a required reply of only \"READY.\"\n   - No response or action was taken before the next prompt arrived.\n\n2. The user requested using the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n   - The shell command was not executed before compaction was requested.\n\n3. The user requested a detailed conversation summary in a fixed seven-part structure for compaction.\n   - This summary is the response.\n\n</history>\n\n<work_done>\nFiles created/modified/deleted: none.\n\nWork completed:\n- [ ] Reply \"READY\" to the inert-padding prompt — not sent.\n- [ ] Run `printf AA_MATRIX_TOOL_731` exactly once via the shell tool — not executed.\n- [x] Produce the requested compaction summary.\n\nCurrent state: no code, tests, or builds exist or were run; no errors encountered.\n\n</work_done>\n\n<technical_details>\n- Environment: macOS, cwd `<cell workspace>`, not a git repository; available tools listed as git and curl (plus the shell tool).\n- Constraint noted: the shell-tool request specifies exactly one invocation of `printf AA_MATRIX_TOOL_731`.\n- The number 97 is prime; the requested phrasing was \"97 is prime.\"\n- No assumptions or unresolved technical questions beyond the unexecuted shell command.\n\n</technical_details>\n\n<important_files>\n- None. No files were viewed, created, or modified.\n\n</important_files>\n\n<next_steps>\nRemaining work:\n- If still desired after compaction, run the shell tool exactly once with `printf AA_MATRIX_TOOL_731`, read stdout, and reply with `AA_MATRIX_TOOL_731` plus the statement that 97 is prime.\n\nNo other pending tasks.\n\n</next_steps>\n\n<checkpoint_title>Context padding and shell exercise</checkpoint_title>",
+              "reasoning_content": "The user wants a compaction summary. There were no real tasks. Requests: inert data reply READY (not answered), then shell exactly once with printf, then summary. I should not execute now? They asked for summary. Just produce the summary.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_52dd79793ef809cc",
+        "model": "mimo-v2.6-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

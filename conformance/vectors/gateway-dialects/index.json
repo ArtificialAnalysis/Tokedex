@@ -1,0 +1,6 @@
+{
+  "suite": "gateway-dialects",
+  "files": [
+    "tool-call-signature.json"
+  ]
+}

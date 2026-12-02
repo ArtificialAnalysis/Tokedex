@@ -1,0 +1,12 @@
+{
+  "provider": "local-llm",
+  "suites": [
+    "base",
+    "vision",
+    "streaming",
+    "tool-streaming",
+    "structured",
+    "parallel-tools",
+    "tool-result-images"
+  ]
+}

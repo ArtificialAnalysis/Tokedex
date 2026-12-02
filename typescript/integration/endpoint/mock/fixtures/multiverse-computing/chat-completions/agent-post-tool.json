@@ -1,0 +1,64 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "multiverse-computing",
+  "responses": {
+    "glm-5-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "AA_MATRIX_TOOL_731\n\nThe command ran exactly once and its stdout was `AA_MATRIX_TOOL_731`. Additionally, 97 is prime — its only divisors are 1 and 97 itself.",
+              "function_call": null,
+              "reasoning": "The tool output shows AA_MATRIX_TOOL_731. Now I need to reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. 97 is indeed a prime number (it's not divisible by 2, 3, 5, or 7; 11² = 121 > 97).",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": 154827,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_9de3c4555aaa9f8a",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "glm-5-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_9de3c4555aaa9f8a",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

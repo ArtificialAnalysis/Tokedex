@@ -1,0 +1,125 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "batches-blank-xai/a-blank-pagination-cursor",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/batches",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
+          "operation": "chat.completions",
+          "items": [
+            {
+              "customId": "row",
+              "body": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Ready?"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "id": "$identity-0",
+          "native": {
+            "batch_id": "fixture-job"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/v1/batches/%24identity-0/results",
+        "headers": {
+          "authorization": "Bearer $api-key"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "batch_provider_error",
+            "message": "The Batch request could not be completed."
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/files",
+      "body": {
+        "$multipart": [
+          {
+            "name": "file",
+            "filename": "requests.jsonl",
+            "contentType": "application/jsonl",
+            "text": "{\"custom_id\":\"row\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Ready?\"}],\"model\":\"grok-4.6\"}}\n"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "multipart/form-data; boundary=$boundary"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/batches",
+      "body": {
+        "name": "tokedex",
+        "input_file_id": "fixture-file"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "GET",
+      "url": "https://api.x.ai/v1/batches/fixture-job/results?limit=100",
+      "body": null,
+      "headers": {},
+      "headerNames": [
+        "authorization"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "batch_provider_error",
+      "message": "The Batch request could not be completed."
+    }
+  },
+  "caseDigest": "f7e5d9d41a002de94d2558be46de3ca1f7d5193485ee667b93feda6093be6886"
+}

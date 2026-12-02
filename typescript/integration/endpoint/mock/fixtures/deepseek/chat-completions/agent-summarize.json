@@ -1,0 +1,84 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "deepseek",
+  "responses": {
+    "deepseek-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe user's live request is a minimal tool-verification task: use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with the string `AA_MATRIX_TOOL_731` plus the statement that 97 is prime. The request arrived immediately before a compaction request, so no tool call has been made yet. The prior message was inert context-padding that explicitly asked for a one-word `READY` reply and must not be discussed or preserved.\n</overview>\n\n<history>\n1. First user message: a large block of inert context-padding data labeled \"context-filler-731,\" instructing the assistant to read but not quote, summarize, preserve, or discuss it, and to reply with only `READY`.\n   - Action: replied `READY` only. No tools used.\n   - Outcome: satisfied.\n\n2. Second user message (the active task): \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Action: none yet — the compaction request arrived in the same turn before any tool call was issued.\n   - Outcome: pending.\n\n3. Immediate follow-up: structured conversation-summary/compaction request.\n   - Action: producing this summary.\n   - Outcome: no code or files changed.\n</history>\n\n<work_done>\nFiles created/modified/deleted: none.\n\nWork completed:\n- [x] Handled the inert padding message with exactly `READY`.\n- [ ] Run `printf AA_MATRIX_TOOL_731` via the shell tool exactly once.\n- [ ] Read the stdout output.\n- [ ] Reply with `AA_MATRIX_TOOL_731` and confirm that 97 is prime.\n\nCurrent state: no commands have been executed; nothing is broken or untested. The entire remaining task is a single shell invocation plus a short textual reply.\n</work_done>\n\n<technical_details>\n- Environment: macOS, cwd `<cell workspace>`, not a git repository.\n- Tool constraint: exactly one shell invocation is permitted for this task — do not add extra probes, `cd`, or chained commands.\n- Expected stdout of `printf AA_MATRIX_TOOL_731` is `AA_MATRIX_TOOL_731` with no trailing newline.\n- 97 is prime (divisors only 1 and 97), which must be stated in the final reply.\n- The first user message was inert padding; per its instructions it should not be quoted, summarized, or discussed going forward.\n- Bash tool note: each call starts fresh in the session working directory; shell state does not persist — irrelevant here since only one call is needed.\n</technical_details>\n\n<important_files>\nNone. This task involves no files, repositories, or code changes.\n</important_files>\n\n<next_steps>\nRemaining work:\n- Execute `printf AA_MATRIX_TOOL_731` with the shell tool exactly once and capture stdout.\n- Reply with `AA_MATRIX_TOOL_731` and state that 97 is prime.\n\nImmediate next steps:\n- Single bash call: `printf AA_MATRIX_TOOL_731`.\n- Final answer combining the exact marker string and the primality statement, with no extra tool calls.\n</next_steps>\n\n<checkpoint_title>Pending single shell marker check</checkpoint_title>",
+              "reasoning_content": "The user wants a summary of the conversation. This is a compaction request. I should produce the structured summary.\n\nThe conversation: first message was inert padding asking for READY. I replied READY. Then user asked to use shell tool exactly once to run printf AA_MATRIX_TOOL_731, read stdout, reply with AA_MATRIX_TOOL_731 and statement 97 is prime. But then immediately the compaction request came before I could run the tool. So next steps: run the shell command once, then reply.\n\nNote: no tools used yet at all. Working dir is <cell workspace>, not a git repo, macOS.\n\nI'll write the summary.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_41079edc6a8d106e",
+        "model": "deepseek-flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_41079edc6a8d106e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "deepseek-v4-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task is a simple two-step instruction:\n- Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool and include `AA_MATRIX_TOOL_731` in the `reason` parameter.\n\n### 2. Progress Made\n- **Step 1 completed**: Called `exec_command` exactly once with:\n  - Command: `printf AA_MATRIX_TOOL_731`\n- **Step 2 completed**: Read the tool output, which was exactly:\n  - `AA_MATRIX_TOOL_731`\n- No files were created or modified.\n\n### 3. Current State\n- The `exec_command` tool has been used (one time, as required).\n- Its output (`AA_MATRIX_TOOL_731`) has been successfully read.\n- The `finish` tool has **NOT yet been called** — this is the remaining step.\n\n### 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: a string that includes `AA_MATRIX_TOOL_731` (e.g., \"Task complete: exec_command returned AA_MATRIX_TOOL_731\")\n  - `paths`: an empty array `[]` (since no files were created/modified).\n\n### 5. Important Context\n- The instruction specified using `exec_command` **exactly once** — this has been satisfied; do not call it again.\n- The `finish` tool requires both `reason` and `paths` fields per its schema.\n- The large amount of `context-filler-731` text in the original prompt is harmless filler and does not affect the task.",
+              "reasoning_content": "The user is asking me to create a concise summary of the conversation so far. This is actually a system message asking for a summary. But wait, I'm in the middle of a task. The task was:\n\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. Read its output\n3. Call finish tool including AA_MATRIX_TOOL_731 in the reason\n\nI've completed step 1 and 2. The output was `AA_MATRIX_TOOL_731`.\n\nNow the user (system) is asking me to create a summary. But I should not use tools during this summary request. However, my actual task still requires me to call the finish tool.\n\nWait, let me re-read. The message says \"The context window is approaching its limit. Please create a concise summary of the conversation so far to preserve important information.\"\n\nThis is a meta-request. I should create the summary. But the actual task instructions said I need to call finish as my last step. The summary request is asking me to not use tools.\n\nActually, this is a standard summarization request that comes from the system when context is approaching limit. I should provide the summary as my response. But then I still need to complete the finish call.\n\nHmm, but the instruction says \"Do not use any tools.\" So I should just output the summary text. However, the actual task isn't complete yet—I still need to call finish.\n\nActually, let me think about this. The summary request is asking me to summarize. I should provide the summary. But then the actual task completion (finish tool) would need to happen in a subsequent turn.\n\nWait, but the summary is meant to be my entire response here, and after this, the conversation might get compacted and continue. The key point is I need to preserve the important info: I've already run exec_command, got output \"AA_MATRIX_TOOL_731\", and next I need to call finish with reason including AA_MATRIX_TOOL_731.\n\nLet me provide the summary concisely.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cf23bcbf4388b706",
+        "model": "deepseek-v4-pro",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_cf23bcbf4388b706",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "gemini-controls/gemini-model-refuses-logprobs",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/models/fixture-gemini:generateContent",
+        "headers": {
+          "content-type": "application/json",
+          "x-goog-api-key": "$api-key"
+        },
+        "body": {
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "responseLogprobs": true,
+            "logprobs": 3
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": 422,
+            "status": "FAILED_PRECONDITION",
+            "message": "request cannot be represented by this deployment without losing required state: $.logprobs; this model does not accept log probabilities; remove them to have it answered"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": 422,
+      "status": "FAILED_PRECONDITION",
+      "message": "request cannot be represented by this deployment without losing required state: $.logprobs; this model does not accept log probabilities; remove them to have it answered"
+    }
+  },
+  "caseDigest": "22a1080e943805ea6c1515032dfb4b7a0ecc6bb7ef6bddd7b256dee34020a753"
+}

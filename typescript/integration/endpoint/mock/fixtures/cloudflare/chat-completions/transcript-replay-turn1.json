@@ -1,0 +1,50 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cloudflare",
+  "responses": {
+    "@cf/openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Got it—project violet‑731 noted.",
+              "function_call": null,
+              "reasoning": "The user wants a brief acknowledgment of the context: project codename is violet-731. So we respond acknowledging. The user says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" So we should respond with brief acknowledgment, maybe \"Got it, violet-731.\" That's it.",
+              "reasoning_content": "The user wants a brief acknowledgment of the context: project codename is violet-731. So we respond acknowledging. The user says \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" So we should respond with brief acknowledgment, maybe \"Got it, violet-731.\" That's it.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bb5c61c6b1a22d96",
+        "model": "@cf/openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "neurons": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

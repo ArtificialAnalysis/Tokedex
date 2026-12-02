@@ -1,0 +1,888 @@
+{
+  "note": "Observability read-API (/observability/v1/*) DTO conformance golden for the DASH0 contract. Each `response` is the exact wire shape a conformant gateway must serialize; capture-off responses omit request/response/message/data entirely (their absence is the \"capture off\" signal), while the bounded SpanError structured fields and requestSummary are always present. Generated from the TypeScript canonical contract in packages/_test-suite/src/export-conformance.ts (typed against packages/gateway-dashboard/src/observability-dto.ts).",
+  "apiVersion": "v1",
+  "listEnvelope": {
+    "object": "list",
+    "pageKeys": [
+      "next",
+      "hasMore",
+      "limit"
+    ]
+  },
+  "errorFieldMaxLength": 64,
+  "traceList": {
+    "object": "list",
+    "data": [
+      {
+        "id": "trc_ok",
+        "traceId": "0123456789abcdef0123456789abcdef",
+        "title": "research agent run",
+        "status": "ok",
+        "agentName": "researcher",
+        "projectId": "proj_alpha",
+        "projectName": "Alpha",
+        "endpoint": "chat_completions",
+        "providers": [
+          "openai"
+        ],
+        "keyHash": "kh_ab12",
+        "keyLabel": "prod",
+        "tags": [
+          "prod",
+          "agent"
+        ],
+        "startedAt": "2026-06-01T00:00:00.000Z",
+        "endedAt": "2026-06-01T00:00:01.200Z",
+        "responseTimeMs": 1200,
+        "callCount": 2,
+        "toolCalls": 1,
+        "errors": 0,
+        "inputTokens": 100,
+        "outputTokens": 40,
+        "nonCachedInputTokens": 80,
+        "cachedInputTokens": 20,
+        "cacheCreationInputTokens": 0,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 140,
+        "costUsd": 0.0021
+      },
+      {
+        "id": "trc_err",
+        "traceId": null,
+        "title": "errored run",
+        "status": "error",
+        "agentName": null,
+        "projectId": null,
+        "projectName": null,
+        "endpoint": "messages",
+        "providers": [
+          "anthropic"
+        ],
+        "keyHash": "kh_ab12",
+        "keyLabel": "prod",
+        "tags": [],
+        "startedAt": "2026-06-01T00:01:00.000Z",
+        "endedAt": null,
+        "responseTimeMs": null,
+        "callCount": 1,
+        "toolCalls": 0,
+        "errors": 1,
+        "inputTokens": 10,
+        "outputTokens": 0,
+        "nonCachedInputTokens": 0,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 10,
+        "costUsd": 0
+      }
+    ],
+    "page": {
+      "next": "eyJ2IjoxLCJzdGFydGVkQXQiOiIyMDI2LTA2LTAxVDAwOjAxOjAwLjAwMFoiLCJpZCI6InRyY19lcnIifQ",
+      "hasMore": true,
+      "limit": 50
+    },
+    "summary": {
+      "trajectories": 2,
+      "errorTrajectories": 1,
+      "spans": 3,
+      "inputTokens": 110,
+      "outputTokens": 40,
+      "nonCachedInputTokens": 90,
+      "cachedInputTokens": 20,
+      "cacheCreationInputTokens": 0,
+      "reasoningOutputTokens": 0,
+      "totalTokens": 150,
+      "costUsd": 0.0021
+    }
+  },
+  "traceDetailCaptureOff": {
+    "id": "trc_err",
+    "traceId": null,
+    "title": "errored run",
+    "status": "error",
+    "agentName": null,
+    "projectId": null,
+    "projectName": null,
+    "endpoint": "messages",
+    "providers": [
+      "anthropic"
+    ],
+    "keyHash": "kh_ab12",
+    "keyLabel": "prod",
+    "tags": [],
+    "startedAt": "2026-06-01T00:01:00.000Z",
+    "endedAt": null,
+    "responseTimeMs": null,
+    "callCount": 1,
+    "toolCalls": 0,
+    "errors": 1,
+    "inputTokens": 10,
+    "outputTokens": 0,
+    "nonCachedInputTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheCreationInputTokens": 0,
+    "reasoningOutputTokens": 0,
+    "totalTokens": 10,
+    "costUsd": 0,
+    "captureText": false,
+    "calls": [
+      {
+        "id": "span_1",
+        "trajectoryId": "trc_err",
+        "provider": "anthropic",
+        "model": "claude-sonnet-4",
+        "agentName": "researcher",
+        "endpoint": "messages",
+        "status": "error",
+        "keyHash": "kh_ab12",
+        "keyLabel": "prod",
+        "startedAt": "2026-06-01T00:01:00.000Z",
+        "endedAt": "2026-06-01T00:01:00.500Z",
+        "durationMs": 500,
+        "finishReason": null,
+        "tags": [],
+        "requestSummary": {
+          "messageCount": 2,
+          "hasTools": true,
+          "hasImages": false,
+          "hasReasoning": false,
+          "toolCount": 3
+        },
+        "error": {
+          "httpStatus": 429,
+          "code": "rate_limit_exceeded",
+          "type": "rate_limit_error",
+          "retryable": true
+        },
+        "inputTokens": 10,
+        "outputTokens": 0,
+        "nonCachedInputTokens": 0,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 10,
+        "costUsd": 0,
+        "captureText": false
+      }
+    ],
+    "events": [
+      {
+        "id": 1,
+        "requestId": "span_1",
+        "at": "2026-06-01T00:01:00.100Z",
+        "stage": "error",
+        "provider": "anthropic",
+        "model": "claude-sonnet-4"
+      }
+    ]
+  },
+  "traceDetailCaptureOn": {
+    "id": "trc_err",
+    "traceId": null,
+    "title": "errored run",
+    "status": "error",
+    "agentName": null,
+    "projectId": null,
+    "projectName": null,
+    "endpoint": "messages",
+    "providers": [
+      "anthropic"
+    ],
+    "keyHash": "kh_ab12",
+    "keyLabel": "prod",
+    "tags": [],
+    "startedAt": "2026-06-01T00:01:00.000Z",
+    "endedAt": null,
+    "responseTimeMs": null,
+    "callCount": 1,
+    "toolCalls": 0,
+    "errors": 1,
+    "inputTokens": 10,
+    "outputTokens": 0,
+    "nonCachedInputTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheCreationInputTokens": 0,
+    "reasoningOutputTokens": 0,
+    "totalTokens": 10,
+    "costUsd": 0,
+    "captureText": true,
+    "calls": [
+      {
+        "id": "span_1",
+        "trajectoryId": "trc_err",
+        "provider": "anthropic",
+        "model": "claude-sonnet-4",
+        "agentName": "researcher",
+        "endpoint": "messages",
+        "status": "error",
+        "keyHash": "kh_ab12",
+        "keyLabel": "prod",
+        "startedAt": "2026-06-01T00:01:00.000Z",
+        "endedAt": "2026-06-01T00:01:00.500Z",
+        "durationMs": 500,
+        "finishReason": null,
+        "tags": [],
+        "requestSummary": {
+          "messageCount": 2,
+          "hasTools": true,
+          "hasImages": false,
+          "hasReasoning": false,
+          "toolCount": 3
+        },
+        "error": {
+          "httpStatus": 429,
+          "code": "rate_limit_exceeded",
+          "type": "rate_limit_error",
+          "retryable": true,
+          "message": "Rate limit reached for requests"
+        },
+        "inputTokens": 10,
+        "outputTokens": 0,
+        "nonCachedInputTokens": 0,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 10,
+        "costUsd": 0,
+        "captureText": true,
+        "request": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "summarize the doc"
+            }
+          ]
+        },
+        "response": {
+          "error": {
+            "message": "Rate limit reached for requests"
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "id": 1,
+        "requestId": "span_1",
+        "at": "2026-06-01T00:01:00.100Z",
+        "stage": "pre-submit",
+        "provider": "anthropic",
+        "model": "claude-sonnet-4",
+        "data": {
+          "request": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "summarize the doc"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "spanErrorCases": [
+    {
+      "name": "all-fields-structured",
+      "error": {
+        "httpStatus": 429,
+        "code": "rate_limit_exceeded",
+        "type": "rate_limit_error",
+        "retryable": true
+      }
+    },
+    {
+      "name": "all-null",
+      "error": {
+        "httpStatus": null,
+        "code": null,
+        "type": null,
+        "retryable": null
+      }
+    },
+    {
+      "name": "non-retryable-4xx",
+      "error": {
+        "httpStatus": 400,
+        "code": "invalid_request_error",
+        "type": "invalid_request_error",
+        "retryable": false
+      }
+    }
+  ],
+  "spanErrorSanitizer": [
+    {
+      "name": "valid-token",
+      "input": "rate_limit_exceeded",
+      "expected": "rate_limit_exceeded"
+    },
+    {
+      "name": "valid-token-punctuation",
+      "input": "billing:hard_limit.reached-v2",
+      "expected": "billing:hard_limit.reached-v2"
+    },
+    {
+      "name": "valid-64-chars",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "overlong-65-chars",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": null
+    },
+    {
+      "name": "whitespace-is-freeform",
+      "input": "rate limit exceeded",
+      "expected": null
+    },
+    {
+      "name": "newline-is-freeform",
+      "input": "error\ncode",
+      "expected": null
+    },
+    {
+      "name": "quote-charset-violation",
+      "input": "code\"drop",
+      "expected": null
+    },
+    {
+      "name": "empty-string",
+      "input": "",
+      "expected": null
+    },
+    {
+      "name": "non-string-number",
+      "input": 429,
+      "expected": null
+    },
+    {
+      "name": "non-string-null",
+      "input": null,
+      "expected": null
+    }
+  ],
+  "usageRollups": [
+    {
+      "groupBy": "agent",
+      "response": {
+        "object": "list",
+        "groupBy": "agent",
+        "data": [
+          {
+            "name": "agent-a",
+            "calls": 3,
+            "inputTokens": 90,
+            "outputTokens": 30,
+            "nonCachedInputTokens": 70,
+            "cachedInputTokens": 20,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0018
+          },
+          {
+            "name": "agent-b",
+            "calls": 1,
+            "inputTokens": 10,
+            "outputTokens": 0,
+            "nonCachedInputTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 10,
+            "costUsd": 0
+          }
+        ],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 4,
+          "inputTokens": 100,
+          "outputTokens": 30,
+          "nonCachedInputTokens": 80,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 130,
+          "costUsd": 0.0018
+        },
+        "window": {
+          "since": "2026-06-01T00:00:00.000Z",
+          "until": "2026-06-02T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "groupBy": "model",
+      "response": {
+        "object": "list",
+        "groupBy": "model",
+        "data": [
+          {
+            "name": "model-a",
+            "calls": 3,
+            "inputTokens": 90,
+            "outputTokens": 30,
+            "nonCachedInputTokens": 70,
+            "cachedInputTokens": 20,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0018
+          },
+          {
+            "name": "model-b",
+            "calls": 1,
+            "inputTokens": 10,
+            "outputTokens": 0,
+            "nonCachedInputTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 10,
+            "costUsd": 0
+          }
+        ],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 4,
+          "inputTokens": 100,
+          "outputTokens": 30,
+          "nonCachedInputTokens": 80,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 130,
+          "costUsd": 0.0018
+        },
+        "window": {
+          "since": "2026-06-01T00:00:00.000Z",
+          "until": "2026-06-02T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "groupBy": "provider",
+      "response": {
+        "object": "list",
+        "groupBy": "provider",
+        "data": [
+          {
+            "name": "provider-a",
+            "calls": 3,
+            "inputTokens": 90,
+            "outputTokens": 30,
+            "nonCachedInputTokens": 70,
+            "cachedInputTokens": 20,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0018
+          },
+          {
+            "name": "provider-b",
+            "calls": 1,
+            "inputTokens": 10,
+            "outputTokens": 0,
+            "nonCachedInputTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 10,
+            "costUsd": 0
+          }
+        ],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 4,
+          "inputTokens": 100,
+          "outputTokens": 30,
+          "nonCachedInputTokens": 80,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 130,
+          "costUsd": 0.0018
+        },
+        "window": {
+          "since": "2026-06-01T00:00:00.000Z",
+          "until": "2026-06-02T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "groupBy": "key",
+      "response": {
+        "object": "list",
+        "groupBy": "key",
+        "data": [
+          {
+            "name": "prod",
+            "calls": 3,
+            "inputTokens": 90,
+            "outputTokens": 30,
+            "nonCachedInputTokens": 70,
+            "cachedInputTokens": 20,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0018
+          },
+          {
+            "name": "kh_ab12",
+            "calls": 1,
+            "inputTokens": 10,
+            "outputTokens": 0,
+            "nonCachedInputTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 10,
+            "costUsd": 0
+          }
+        ],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 4,
+          "inputTokens": 100,
+          "outputTokens": 30,
+          "nonCachedInputTokens": 80,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 130,
+          "costUsd": 0.0018
+        },
+        "window": {
+          "since": "2026-06-01T00:00:00.000Z",
+          "until": "2026-06-02T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "groupBy": "tag",
+      "response": {
+        "object": "list",
+        "groupBy": "tag",
+        "data": [
+          {
+            "name": "tag-a",
+            "calls": 3,
+            "inputTokens": 90,
+            "outputTokens": 30,
+            "nonCachedInputTokens": 70,
+            "cachedInputTokens": 20,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0018
+          },
+          {
+            "name": "tag-b",
+            "calls": 1,
+            "inputTokens": 10,
+            "outputTokens": 0,
+            "nonCachedInputTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 10,
+            "costUsd": 0
+          }
+        ],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 4,
+          "inputTokens": 100,
+          "outputTokens": 30,
+          "nonCachedInputTokens": 80,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 130,
+          "costUsd": 0.0018
+        },
+        "window": {
+          "since": "2026-06-01T00:00:00.000Z",
+          "until": "2026-06-02T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "groupBy": "project",
+      "response": {
+        "object": "list",
+        "groupBy": "project",
+        "data": [
+          {
+            "name": "project-a",
+            "calls": 3,
+            "inputTokens": 90,
+            "outputTokens": 30,
+            "nonCachedInputTokens": 70,
+            "cachedInputTokens": 20,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0018
+          },
+          {
+            "name": "project-b",
+            "calls": 1,
+            "inputTokens": 10,
+            "outputTokens": 0,
+            "nonCachedInputTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "reasoningOutputTokens": 0,
+            "totalTokens": 10,
+            "costUsd": 0
+          }
+        ],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 4,
+          "inputTokens": 100,
+          "outputTokens": 30,
+          "nonCachedInputTokens": 80,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 130,
+          "costUsd": 0.0018
+        },
+        "window": {
+          "since": "2026-06-01T00:00:00.000Z",
+          "until": "2026-06-02T00:00:00.000Z"
+        }
+      }
+    }
+  ],
+  "storeStatus": {
+    "ok": {
+      "object": "observability_status",
+      "apiVersion": "v1",
+      "state": "ok",
+      "enabled": true,
+      "captureText": false,
+      "traces": 128,
+      "spans": 340,
+      "oldestStartedAt": "2026-05-30T00:00:00.000Z",
+      "newestStartedAt": "2026-06-01T00:01:00.000Z",
+      "storageBytes": 262144,
+      "retention": {
+        "maxAgeSeconds": 604800,
+        "maxBytes": 67108864,
+        "maxTraces": 100000,
+        "lastPrunedAt": "2026-06-01T00:00:00.000Z"
+      },
+      "ingest": {
+        "queueDepth": 0,
+        "queueCapacity": 1000,
+        "droppedEvents": 0,
+        "degraded": false,
+        "lastErrorAt": null
+      }
+    },
+    "degraded": {
+      "object": "observability_status",
+      "apiVersion": "v1",
+      "state": "degraded",
+      "enabled": true,
+      "captureText": true,
+      "traces": 128,
+      "spans": 340,
+      "oldestStartedAt": "2026-05-30T00:00:00.000Z",
+      "newestStartedAt": "2026-06-01T00:01:00.000Z",
+      "storageBytes": 262144,
+      "retention": {
+        "maxAgeSeconds": 604800,
+        "maxBytes": 67108864,
+        "maxTraces": 100000,
+        "lastPrunedAt": "2026-06-01T00:00:00.000Z"
+      },
+      "ingest": {
+        "queueDepth": 1000,
+        "queueCapacity": 1000,
+        "droppedEvents": 57,
+        "degraded": true,
+        "lastErrorAt": "2026-06-01T00:00:59.000Z"
+      }
+    },
+    "disabled": {
+      "object": "observability_status",
+      "apiVersion": "v1",
+      "state": "disabled",
+      "enabled": false,
+      "configEnabled": true,
+      "captureText": false,
+      "traces": 0,
+      "spans": 0,
+      "oldestStartedAt": null,
+      "newestStartedAt": null,
+      "storageBytes": null,
+      "retention": {
+        "maxAgeSeconds": null,
+        "maxBytes": null,
+        "maxTraces": null,
+        "lastPrunedAt": null
+      },
+      "ingest": {
+        "queueDepth": 0,
+        "queueCapacity": 0,
+        "droppedEvents": 0,
+        "degraded": false,
+        "lastErrorAt": null
+      }
+    }
+  },
+  "invalid": [
+    {
+      "name": "trace-list-missing-summary",
+      "reason": "summary is required on TraceListResponse",
+      "value": {
+        "object": "list",
+        "data": [],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        }
+      }
+    },
+    {
+      "name": "trace-list-non-list-object",
+      "reason": "object must be 'list'",
+      "value": {
+        "object": "traces",
+        "data": [],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "trajectories": 2,
+          "errorTrajectories": 1,
+          "spans": 3,
+          "inputTokens": 110,
+          "outputTokens": 40,
+          "nonCachedInputTokens": 90,
+          "cachedInputTokens": 20,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 150,
+          "costUsd": 0.0021
+        }
+      }
+    },
+    {
+      "name": "span-error-unsanitized-code",
+      "reason": "code must be a bounded token or null — freeform text is a contract violation",
+      "value": {
+        "httpStatus": 500,
+        "code": "Internal error: the model returned an unexpected response",
+        "type": null,
+        "retryable": false
+      }
+    },
+    {
+      "name": "span-error-message-without-capture",
+      "reason": "freeform message must be absent when the span captureText is false",
+      "value": {
+        "span": {
+          "captureText": false,
+          "error": {
+            "httpStatus": 429,
+            "code": "rate_limit_exceeded",
+            "type": "rate_limit_error",
+            "retryable": true,
+            "message": "leaked freeform text"
+          }
+        }
+      }
+    },
+    {
+      "name": "usage-missing-groupBy",
+      "reason": "groupBy is required on UsageRollupResponse",
+      "value": {
+        "object": "list",
+        "data": [],
+        "page": {
+          "next": null,
+          "hasMore": false,
+          "limit": 50
+        },
+        "summary": {
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "nonCachedInputTokens": 0,
+          "cachedInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 0,
+          "costUsd": 0
+        },
+        "window": {
+          "since": null,
+          "until": null
+        }
+      }
+    },
+    {
+      "name": "store-status-unknown-state",
+      "reason": "state must be one of ok|degraded|disabled",
+      "value": {
+        "object": "observability_status",
+        "apiVersion": "v1",
+        "state": "broken",
+        "enabled": true,
+        "captureText": false,
+        "traces": 128,
+        "spans": 340,
+        "oldestStartedAt": "2026-05-30T00:00:00.000Z",
+        "newestStartedAt": "2026-06-01T00:01:00.000Z",
+        "storageBytes": 262144,
+        "retention": {
+          "maxAgeSeconds": 604800,
+          "maxBytes": 67108864,
+          "maxTraces": 100000,
+          "lastPrunedAt": "2026-06-01T00:00:00.000Z"
+        },
+        "ingest": {
+          "queueDepth": 0,
+          "queueCapacity": 1000,
+          "droppedEvents": 0,
+          "degraded": false,
+          "lastErrorAt": null
+        }
+      }
+    }
+  ]
+}

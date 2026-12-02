@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-choice-effort/strict-create-on-the-member",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "deepseek"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "reasoning_effort": "high",
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, deepinfra, digitalocean, fireworks, nebius, novita.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "baseten",
+              "deepinfra",
+              "digitalocean",
+              "fireworks",
+              "nebius",
+              "novita"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, deepinfra, digitalocean, fireworks, nebius, novita.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "baseten",
+        "deepinfra",
+        "digitalocean",
+        "fireworks",
+        "nebius",
+        "novita"
+      ]
+    }
+  },
+  "caseDigest": "d19649ab07ef334f0055a63ea5db37582b3f6e6e00181466d4ac495b34b930d6"
+}

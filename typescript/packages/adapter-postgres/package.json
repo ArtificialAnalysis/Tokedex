@@ -1,0 +1,49 @@
+{
+  "name": "@tokedex/adapter-postgres",
+  "version": "0.0.1",
+  "description": "Postgres backends for the self-host gateway's state ports: config store, audit journal, observability write store and read model, continuation stores, access store, spend ledger and spend alerts, on Kysely and pg.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  },
+  "dependencies": {
+    "@tokedex/core": "workspace:*",
+    "@tokedex/engine": "workspace:*",
+    "@tokedex/ports": "workspace:*"
+  },
+  "peerDependencies": {
+    "kysely": "^0.28.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@tokedex/gateway-dashboard": "workspace:*",
+    "@types/pg": "^8.11.0",
+    "kysely": "^0.28.0",
+    "pg": "^8.13.0"
+  },
+  "author": "Artificial Analysis (https://artificialanalysis.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtificialAnalysis/Tokedex.git",
+    "directory": "typescript/packages/adapter-postgres"
+  },
+  "homepage": "https://tokedex.artificialanalysis.ai/",
+  "bugs": "https://github.com/ArtificialAnalysis/Tokedex/issues",
+  "keywords": ["tokedex", "gateway", "postgres", "kysely", "adapter"]
+}

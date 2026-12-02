@@ -1,0 +1,22 @@
+[package]
+name = "tokedex-local-llm"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "LM Studio and Ollama presets for Tokedex."
+
+[dependencies]
+tokedex-core = { workspace = true }
+tokedex-openai-compatible = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# For the delegation-negative pin: the claim "this preset defines
+# no error builders of its own" is only checkable by driving a real upstream
+# rejection through it.
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+wiremock = { workspace = true }
+futures = { workspace = true }

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-messages-admission/format",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "WireParseError",
+      "message": "Anthropic provider parameters are not installed on this gateway"
+    }
+  },
+  "caseDigest": "093bac20be3feeb8aad7db43129feae2a11ce613291d207407d85338a83b51b2"
+}

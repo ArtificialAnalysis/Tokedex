@@ -1,0 +1,43 @@
+[package]
+name = "tokedex-core"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Canonical request and response types and the composable Tokedex call surfaces."
+
+[features]
+default = []
+# Shared provider HTTP scaffolding (`provider_http`). Off by default so core-only
+# / default consumers do not compile the HTTP/TLS stack.
+provider-http = ["dep:reqwest", "dep:percent-encoding"]
+
+[dependencies]
+base64 = { workspace = true }
+tokedex-catalogue = { workspace = true }
+url = "2"
+jsonschema = { version = "0.33", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+futures = { workspace = true }
+futures-util = { workspace = true }
+async-trait = { workspace = true }
+async-stream = { workspace = true }
+bytes = { workspace = true }
+uuid = { workspace = true }
+schemars = { workspace = true }
+bon = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+rand = { workspace = true }
+rand_chacha = { workspace = true }
+reqwest = { workspace = true, optional = true }
+percent-encoding = { workspace = true, optional = true }
+
+[dev-dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio = { workspace = true, features = ["io-util"] }
