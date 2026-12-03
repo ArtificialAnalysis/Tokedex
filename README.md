@@ -51,7 +51,7 @@ See [Connect a coding agent](https://tokedex.artificialanalysis.ai/gateway/codin
 
 ## Use the SDK
 
-Install it with `npm install @tokedex/sdk`, `uv add tokedex` or `cargo add tokedex`. While the npm packages are restricted, the TypeScript install requires an npm account or token with read access to the `@tokedex` packages. See the [SDK quickstart](https://tokedex.artificialanalysis.ai/sdk/quickstart).
+Install it with `npm install @tokedex/sdk`, `uv add tokedex` or `cargo add tokedex`. See the [SDK quickstart](https://tokedex.artificialanalysis.ai/sdk/quickstart).
 
 ### Call a provider directly
 
