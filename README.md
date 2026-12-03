@@ -38,13 +38,8 @@ The gateway prints its master key in the log. Open <http://127.0.0.1:4000>, sign
 Without Docker, use Node 22.23.4+, 24.22.1+ or 26.12.1+ with npm or pnpm:
 
 ```bash
-npm install
-npm start
-```
-
-```bash
-pnpm install
-pnpm start
+npm install  # or: pnpm install
+npm start    # or: pnpm start
 ```
 
 To set provider keys or your own master key before the first start, copy `.env.example` to `.env`. Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart), or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
