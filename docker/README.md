@@ -15,7 +15,7 @@ docker run -d \
   -p 127.0.0.1:4000:4000 \
   -e TOKEDEX_MASTER_KEY=example-master-key-replace-before-use \
   -v tokedex-data:/home/node/.tokedex \
-  tokedex/gateway:0.1.0
+  tokedex/gateway:0.1.1
 ```
 
 Open the [dashboard](http://127.0.0.1:4000) and sign in with the master key you passed to `docker run`. Save that key for subsequent starts.
@@ -38,7 +38,7 @@ For access from other machines, configure HTTPS and the gateway's public URL. [H
 
 | Tag | Meaning |
 | --- | --- |
-| `0.1.0` | A specific published release |
+| `0.1.1` | A specific published release |
 | `next` | The most recently published prerelease |
 | `latest` | The most recently published stable release, available after the first stable publication |
 | `amd64-<version>` / `arm64-<version>` | Architecture-specific images |
