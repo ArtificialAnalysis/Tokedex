@@ -178,6 +178,8 @@ Each model ID has one row for every client API that serves it.
 
 Use `client.models.retrieve(id)` in the OpenAI or Anthropic SDK to read a listed model. For a direct request to `GET /v1/models/{id}`, URL-encode the full ID, including any slash.
 
+With a bearer API key, add `?client_dialect_id=openai.responses` to read one specific API's row and routing. Use the dialect ID from its list row. An unavailable row returns `404`. With no selector, a bearer request prefers OpenAI Chat Completions, then OpenAI Responses, then the first available row.
+
 | Field | Means |
 | --- | --- |
 | `id` | The model ID to send in `model` |

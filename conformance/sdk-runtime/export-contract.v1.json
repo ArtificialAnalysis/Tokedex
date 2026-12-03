@@ -1125,6 +1125,19 @@
           ]
         },
         {
+          "path": "typescript/packages/sdk/src/router.ts",
+          "name": "RouterModelRetrieveOptions",
+          "declaredProperties": [
+            "clientDialectId",
+            "signal"
+          ],
+          "requiredProperties": [],
+          "optionalProperties": [
+            "clientDialectId",
+            "signal"
+          ]
+        },
+        {
           "path": "typescript/packages/codecs/src/public-wire.ts",
           "name": "GeminiRequest",
           "declaredProperties": [
@@ -1177,6 +1190,33 @@
         }
       ],
       "variants": [
+        {
+          "id": "model-detail-client-api",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/gateway.test.ts",
+                "test": "requests model details for the selected client API on a gateway"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_router_modes.py",
+                "test": "test_gateway_model_detail_requests_the_selected_client_api"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/gateway_modes.rs",
+                "test": "gateway_model_detail_requests_the_selected_client_api"
+              }
+            ]
+          }
+        },
         {
           "id": "unlisted-provider-list",
           "typescript": {
@@ -4529,6 +4569,22 @@
         "price",
         "reasoning_efforts",
         "upstream_model_id"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "RouterModelRetrieveOptions",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterModelRetrieveOptions"
+      },
+      "effectiveProperties": [
+        "clientDialectId",
+        "signal"
       ],
       "coverage": {
         "kind": "behavioral-contract",

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
+import { RoutingStrategyRegistrySnapshotSchema, sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
 import type { ConfigDocumentPairStore } from '@tokedex/ports';
 import { createFileDocumentPairStore } from './file-document-pair.js';
 import { createSplitConfigStore, detachedRouterPlanDigest } from './split-store.js';
@@ -314,6 +314,59 @@ test('catalogue preview reports added, removed and changed public models without
   for (const field of ['added', 'removed', 'changed', 'addressKeys']) assert.deepEqual(review[field], prepared.review[field as keyof typeof prepared.review]);
   for (const secret of [before.config.server.masterKeyVerifier, before.sealedKeys!.RETAINED_CREDENTIAL!.ciphertext]) assert.equal(output.includes(secret), false);
   assert.deepEqual(await raw.read(), bytes, 'preview never publishes or repairs documents');
+});
+
+test('a supported predecessor with retired strategy fields requires exact approval when its detailed diff is unavailable', async (t) => {
+  const f = await fixture(t);
+  const previous = JSON.parse(await readFile(f.cataloguePath, 'utf8'));
+  const { revision: _revision, contentDigest: _digest, ...registry } = RoutingStrategyRegistrySnapshotSchema.parse(f.installed.authoring.routingStrategyRegistry);
+  const [strategy, ...rest] = registry.strategies;
+  assert.ok(strategy);
+  previous.authoring.routingStrategyRegistry = sealArtifact('routing-strategy-registry-snapshot.v1', {
+    ...registry,
+    strategies: [{ ...strategy, cooldown: {
+      shared: { minConsumers: 2, windowMs: 100, cooldownMs: 100, signalThreshold: 2 },
+      threshold: 2, windowMs: 100, cooldownMs: 100,
+    } }, ...rest],
+  });
+  previous.digest = authoringDigest(previous.authoring);
+  await writeFile(f.cataloguePath, JSON.stringify(previous));
+  const original = await f.raw.read();
+  const installed = {
+    ...f.installed,
+    detachedRouters: [{ modelGroupId: 'synthetic-detached', publicModelId: 'synthetic/detached' }],
+    cataloguePredecessors: {
+      target: authoringDigest(f.installed.authoring),
+      predecessors: [{ digest: previous.digest as string }],
+    },
+  };
+  const store = createSplitConfigStore(f.raw, f.env, installed);
+  const backends = { configStore: store, journalDir: join(f.path, '..', 'events') } as unknown as Backends;
+  const command = (...args: string[]) => runAdminCommand(args, backends, f.env, f.installed);
+  await assert.rejects(f.store.prepareCatalogueReplacement(), /catalogue rebuild --acknowledge/);
+  await assert.rejects(store.readAtStartup(), /catalogue preview and apply/);
+  const status = JSON.parse(await command('status'));
+  assert.equal(status.recoveryRequired, true);
+  assert.match(status.message, /catalogue apply --acknowledge <reviewDigest>/);
+  const preview = JSON.parse(await command('preview'));
+  assert.equal(preview.unknownSemanticChange, true);
+  for (const field of ['added', 'removed', 'changed', 'addressKeys']) assert.equal(preview[field], null);
+  assert.equal(preview.previousCatalogueRevision, createHash('sha256').update(original.catalogue!).digest('hex'));
+  assert.equal(preview.candidateDigest, installed.cataloguePredecessors.target);
+  await assert.rejects(command('apply'), /catalogue apply requires --acknowledge <reviewDigest>/);
+  const unapproved = await store.prepareCatalogueReplacement();
+  await assert.rejects(store.write(unapproved.candidate), /requires approval/);
+  assert.deepEqual(await f.raw.read(), original);
+
+  // A different stored document still needs review even if it carries the same sealed authoring.
+  await writeFile(f.cataloguePath, JSON.stringify(previous, null, 2));
+  await assert.rejects(command('apply', '--acknowledge', preview.reviewDigest), /approval does not match/);
+  await writeFile(f.cataloguePath, original.catalogue!);
+  await command('apply', '--acknowledge', preview.reviewDigest);
+  const restarted = await store.readAtStartup();
+  assert.deepEqual(restarted?.catalogueAuthoring, installed.authoring);
+  assert.deepEqual(restarted?.sealedKeys, f.state.sealedKeys);
+  assert.equal((await f.raw.read()).operator, original.operator);
 });
 
 

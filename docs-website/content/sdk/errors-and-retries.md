@@ -121,7 +121,19 @@ let request = wire::ResponsesRequest::new("{{models.openai}}", "Summarise the pl
 let response = patient.responses().create(request).await?;
 ```
 
-The timeout covers the whole call: every attempt, moving to another provider, a stream's reads, and every model call and tool of a [[runTools|run_tools]] run. A [[streamTools|stream_tools]] run starts the timeout at your first read, not when you call it. When it runs out, the call fails with `Network.Timeout`.
+The timeout covers the whole call, including every attempt, moving to another provider, a stream's reads, and every model call and tool of a [[runTools|run_tools]] run. A [[streamTools|stream_tools]] run starts the timeout at your first read.
+
+:::when lang=ts
+
+On timeout, an embedded Router raises a `NetworkError` with subkind `Timeout`. Through a gateway, the SDK raises a `DOMException` named `TimeoutError`.
+
+:::
+
+:::when lang=py,rust
+
+On timeout, the Router raises a network error with subkind `Timeout` in both modes.
+
+:::
 
 The Router also plans with it. When a provider fails a [follow-up turn](/sdk/models#order-the-providers) and asks to be retried after a wait longer than the time left, the call moves to the next provider at once rather than wait. Through a gateway, the timeout ends the call on your side only; the gateway retries by its own rules.
 
@@ -171,7 +183,25 @@ let request = wire::ResponsesRequest::new("{{models.openai}}", "Summarise the pl
 cancellable.responses().create(request).await?;
 ```
 
-Cancel from anywhere in your program, here after five seconds. The call fails with `Network.Abort`, and the Router neither retries it nor tries another provider.
+Cancel from anywhere in your program, here after five seconds. Cancellation ends the call immediately, including any retries or provider fallback.
+
+:::when lang=ts
+
+An embedded Router raises a `NetworkError` with subkind `Abort`. Through a gateway, the SDK propagates the signal's reason. Calling `abort()` without a reason raises a `DOMException` named `AbortError`.
+
+:::
+
+:::when lang=py
+
+An embedded Router raises a `NetworkError` with subkind `Abort`. Through a gateway, cancelling with `CancelToken` raises `asyncio.CancelledError`.
+
+:::
+
+:::when lang=rust
+
+Cancellation raises a network error with subkind `Abort` in both modes.
+
+:::
 
 ## Gateway errors
 

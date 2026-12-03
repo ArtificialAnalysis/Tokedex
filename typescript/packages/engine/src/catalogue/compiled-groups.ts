@@ -181,6 +181,8 @@ export interface TrustedProjectionImplementation {
     readonly group: CompiledDeploymentGroup;
     /** Actual output loss, available to terminal public metadata without delaying ordinary frames. */
     readonly responseProjectionReport?: () => FidelityDecision | undefined;
+    /** The request's include named reasoning.encrypted_content. */
+    readonly encryptedReasoningRequested?: boolean;
   }): TrustedStreamProjection;
 }
 
@@ -1009,7 +1011,7 @@ export interface CompiledModelProvider {
  * operator's provider order compiles to it too, so the strategy alone never
  * says who chose it: `setBy` is `operator` only when the host holds an
  * operator routing edit for the Group. An ordered Group lists its providers
- * in member order whoever set it.
+ * in member order among those ready for the caller, whoever set it.
  */
 export function compiledModelRouting(
   routingStrategyId: string,
@@ -1018,7 +1020,7 @@ export function compiledModelRouting(
   setBy: CompiledModelRouting['setBy'] = 'catalogue',
 ): CompiledModelRouting {
   if (routingStrategyId !== 'routing.ordered.v1') return Object.freeze({ strategy: routingStrategyId, setBy });
-  const providers = new Map(profiles.map((profile) => [profile.deploymentId, profile.providerId]));
+  const providers = new Map(profiles.filter((profile) => profile.ready).map((profile) => [profile.deploymentId, profile.providerId]));
   const order = [...new Set(deploymentIds.flatMap((deploymentId) => providers.get(deploymentId) ?? []))];
   return Object.freeze({ strategy: routingStrategyId, setBy, order: Object.freeze(order) });
 }
@@ -3127,6 +3129,19 @@ function candidateFidelityPolicy(group: CompiledPublicGroup, requested: Fidelity
   const modes = group.group.operation.fidelityAdmission.requestModes;
   if (modes.includes(requested)) return requested;
   return requested === 'best_effort' && modes.includes('strict') ? 'strict' : undefined;
+}
+
+/**
+ * The policy a router candidate serves a request under, and the request it
+ * prepares. A caller who named no policy is served as a direct request to
+ * that candidate's Group would be: under the Group's own default, through its
+ * default-eligible decisions only (the request stays unmarked, so preparation
+ * applies the Group's default). A named policy clamps as the Group would.
+ */
+function candidateAdmission(candidate: CompiledPublicGroup, request: CanonicalResponseRequest): { readonly policy: FidelityPolicy | undefined; readonly request: CanonicalResponseRequest } {
+  if (request.fidelity === undefined) return { policy: candidate.group.operation.fidelityAdmission.defaultMode, request };
+  const policy = candidateFidelityPolicy(candidate, request.fidelity);
+  return { policy, request: carryRequestAdmission(request, { ...request, fidelity: policy ?? request.fidelity }) };
 }
 
 function admissionRefusalCode(error: unknown): string {
@@ -7104,9 +7119,10 @@ export class CompiledGroupConfiguration {
     const dropped = new Set<string>();
     if (approved.efforts === undefined || request.reasoning?.effort != null || request.reasoning?.budgetTokens == null) return dropped;
     for (const candidate of approved.candidates) {
-      if (candidateFidelityPolicy(candidate, request.fidelity ?? 'strict') !== 'best_effort') continue;
+      const admission = candidateAdmission(candidate, request);
+      if (admission.policy !== 'best_effort') continue;
       try {
-        const prepared = this.#preparedRequest(candidate, carryRequestAdmission(request, { ...request, fidelity: 'best_effort' }));
+        const prepared = this.#preparedRequest(candidate, admission.request);
         if (prepared.reasoning?.budgetTokens == null) dropped.add(candidate.group.canonicalModelId);
       } catch (error) {
         if (!admissionRefusal(error)) throw error;
@@ -7126,18 +7142,18 @@ export class CompiledGroupConfiguration {
    */
   #effortDroppingCandidates(approved: ApprovedModelGroup, request: CanonicalResponseRequest): ReadonlySet<string> | undefined {
     const requested = request.reasoning?.effort;
-    if (approved.efforts === undefined || requested == null || (request.fidelity ?? 'strict') !== 'best_effort') return undefined;
+    if (approved.efforts === undefined || requested == null || request.fidelity === 'strict') return undefined;
     const ranked = new Set(statedEffortSlot(approved.efforts, requested).ranking.selection.ranked.map((member) => member.modelId));
     const dropped = new Set<string>();
     for (const candidate of approved.candidates) {
       const modelId = candidate.group.canonicalModelId;
-      const policy = candidateFidelityPolicy(candidate, 'best_effort');
+      const { policy, request: candidateRequest } = candidateAdmission(candidate, request);
       if (policy === undefined) {
         if (ranked.has(modelId)) return undefined;
         continue;
       }
       try {
-        const prepared = this.#preparedRequest(candidate, carryRequestAdmission(request, { ...request, fidelity: policy }));
+        const prepared = this.#preparedRequest(candidate, candidateRequest);
         if (ranked.has(modelId)) return undefined;
         if (policy === 'best_effort' && prepared.reasoning?.effort == null && nativeRequestPreservationCapability(prepared) === undefined) dropped.add(modelId);
       } catch (error) {
@@ -7158,8 +7174,8 @@ export class CompiledGroupConfiguration {
     const requests = new Map<CompiledPublicGroup, CanonicalResponseRequest>();
     for (const candidate of approved.candidates) {
       try {
-        const policy = candidateFidelityPolicy(candidate, request.fidelity ?? 'strict');
-        if (policy !== undefined) requests.set(candidate, withRankedEffort(this.#preparedRequest(candidate, carryRequestAdmission(request, { ...request, fidelity: policy })), ranking, candidate.group.canonicalModelId));
+        const admission = candidateAdmission(candidate, request);
+        if (admission.policy !== undefined) requests.set(candidate, withRankedEffort(this.#preparedRequest(candidate, admission.request), ranking, candidate.group.canonicalModelId));
       } catch (error) {
         if (!admissionRefusal(error)) throw error;
       }
@@ -7174,9 +7190,10 @@ export class CompiledGroupConfiguration {
   }
 
   /**
-   * Pins, ranks and admits once, before any credential or route. The policy is
-   * resolved at the ModelGroup — the caller's, else strict — so a candidate's
-   * own default can never make the outcome depend on ranking.
+   * Pins, ranks and admits once, before any credential or route. A caller's
+   * named policy applies to every candidate; a request that names none admits
+   * each candidate under that candidate Group's own default, as a direct
+   * request to it would be (candidateAdmission).
    */
   async #modelGroupPlan(
     handle: CompiledPublicModelGroup,
@@ -7237,9 +7254,7 @@ export class CompiledGroupConfiguration {
           code: 'provider_excluded', reason: `Group ${candidate.group.groupId} serves through a provider this request excludes` });
         continue;
       }
-      const useCandidateDefault = perDialect && request.fidelity === undefined;
-      const policy = candidateFidelityPolicy(candidate, useCandidateDefault ? candidate.group.operation.fidelityAdmission.defaultMode : requested);
-      const candidateRequest = useCandidateDefault ? request : carryRequestAdmission(request, { ...request, fidelity: policy ?? requested });
+      const { policy, request: candidateRequest } = candidateAdmission(candidate, request);
       try {
         if (policy === undefined) throw unsupportedRequestError(`Group ${candidate.group.groupId} rejects fidelity policy ${requested}`);
         const prepared = withRankedEffort(this.#preparedRequest(candidate, candidateRequest), ranking, candidate.group.canonicalModelId);
@@ -8030,8 +8045,7 @@ export class CompiledGroupConfiguration {
     let confined: CompiledProviderConfinementError | undefined;
     for (const candidate of approved.candidates) {
       if (pinned !== undefined && candidate !== pinned) continue;
-      const policy = candidateFidelityPolicy(candidate, requested);
-      const candidateRequest = carryRequestAdmission(request, { ...request, fidelity: policy ?? requested });
+      const { policy, request: candidateRequest } = candidateAdmission(candidate, request);
       try {
         if (policy === undefined) throw unsupportedRequestError(`Group ${candidate.group.groupId} rejects fidelity policy ${requested}`);
         return await this.#own(candidate).#countPreparedTokens(candidate, this.#preparedRequest(candidate, candidateRequest), modelGroupProviderContext(approved.modelGroup, candidate, context), target, context, this);
@@ -8484,6 +8498,7 @@ export class CompiledGroupConfiguration {
         tenantId: root.tenantId,
         group: scope === undefined ? root.group : { ...root.group, publicModelId: scope.handle.publicModelId },
         responseProjectionReport: () => responseReport,
+        encryptedReasoningRequested: request.include?.includes('reasoning.encrypted_content') === true,
       }));
     // A failed pre-commit attempt can have emitted lifecycle-only events and
     // then fall back within the same Group. Core is the only layer that knows

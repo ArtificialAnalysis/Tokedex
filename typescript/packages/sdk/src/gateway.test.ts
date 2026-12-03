@@ -12,6 +12,19 @@ it('rejects incomplete gateway connections and mixed embedded configuration from
   }
 });
 
+it('requests model details for the selected client API on a gateway', async () => {
+  const model = 'invented-maker/fixture-model';
+  const dialect = 'openai.responses';
+  const row = { id: model, object: 'model', client_dialect_id: dialect };
+  const router = new Router({ baseUrl: 'https://gateway.invalid/prefix', apiKey: 'gateway-key', fetch: async (input, init) => {
+    const request = new Request(input, init);
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, `https://gateway.invalid/prefix/v1/models/invented-maker%2Ffixture-model?client_dialect_id=${dialect}`);
+    return Response.json(row);
+  } });
+  assert.deepEqual(await router.models.retrieve(model, { clientDialectId: dialect }), row);
+});
+
 it('uses gateway discovery, Gemini URL-model routes and their single native credential carrier', async () => {
   const model = 'invented-maker/fixture-google';
   const row = { id: model, object: 'model', client_dialect_id: 'google.generate-content', native_batch: [] };

@@ -129,6 +129,8 @@ interface RequestOptions {
   body?: unknown;
   /** Whole-request deadline, including the body read; 3 seconds unless a caller needs longer. */
   timeoutMs?: number;
+  /** Maximum decoded response size, in MiB. */
+  responseLimitMiB?: number;
   /** Whether success means a change was applied; false marks a POST that the gateway never saves. Defaults by method. */
   mutating?: boolean;
   headers?: { 'Idempotency-Key'?: string };
@@ -156,6 +158,8 @@ async function request(connection: RequestTarget, path: string, options: Request
   if (idempotencyKey !== undefined && !/^[\x21-\x7e]{1,255}$/u.test(idempotencyKey)) throw usageError('Invalid Idempotency-Key.', 'Use 1-255 printable ASCII characters without spaces.');
   const controller = new AbortController();
   const limitMs = options.timeoutMs ?? 3000;
+  const responseLimitMiB = options.responseLimitMiB ?? 1;
+  const responseLimitBytes = responseLimitMiB * 1024 * 1024;
   const mutating = options.mutating ?? !['GET', 'HEAD', 'OPTIONS'].includes(options.method);
   const timeout = setTimeout(() => { controller.abort(); }, limitMs);
   let dispatcher: Dispatcher | undefined;
@@ -193,7 +197,7 @@ async function request(connection: RequestTarget, path: string, options: Request
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 1024 * 1024) throw new CliError(7, 'RESPONSE_TOO_LARGE', 'The gateway response exceeded the size limit.', 'Use a gateway response smaller than 1 MiB.');
+      if (size > responseLimitBytes) throw new CliError(7, 'RESPONSE_TOO_LARGE', 'The gateway response exceeded the size limit.', `Use a gateway response no larger than ${responseLimitMiB} MiB.`);
       chunks.push(value);
     }
     try { return { status: response.status, body: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))) as unknown, bodyFormat: 'json' }; }
@@ -220,8 +224,8 @@ async function request(connection: RequestTarget, path: string, options: Request
 }
 
 /** Preserve the existing route readers' exact-200, query-free JSON contract. */
-export async function getJson(connection: HttpCredential, path: string): Promise<unknown> {
-  return getTarget(connection, path);
+export async function getJson(connection: HttpCredential, path: string, options?: Pick<RequestOptions, 'responseLimitMiB'>): Promise<unknown> {
+  return getTarget(connection, path, options);
 }
 
 /** The same exact-200 read of a public route at a resolved origin, sending no credential. */
@@ -229,10 +233,10 @@ export async function getPublicJson(origin: string, path: string): Promise<unkno
   return getTarget({ token: null, source: { origin } }, path);
 }
 
-async function getTarget(target: RequestTarget, path: string): Promise<unknown> {
+async function getTarget(target: RequestTarget, path: string, options?: Pick<RequestOptions, 'responseLimitMiB'>): Promise<unknown> {
   const url = requestUrl(target.source.origin, path);
   if (url.search || path.includes('?')) throw usageError('Only an origin-relative route without a query is permitted.');
-  return (await request(target, path, { method: 'GET' }, 'exact-200')).body;
+  return (await request(target, path, { method: 'GET', ...options }, 'exact-200')).body;
 }
 
 /** The same exact-200 read with encoded query parameters in the order given; never a redirect or retry. */

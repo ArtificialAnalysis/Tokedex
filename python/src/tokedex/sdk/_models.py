@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.native_batch import EmbeddedBatches
@@ -86,17 +86,22 @@ class AsyncModelsResource(Resource):
         return ModelDiscovery(object="list", data=result, models=profiles)
 
     @Resource.owned_call
-    async def retrieve(self, model: str) -> ModelDetail:
-        """One model's row with the providers behind it and how it picks among them."""
+    async def retrieve(self, model: str, *, client_dialect_id: str | None = None) -> ModelDetail:
+        """Read a model and its routing, optionally for a specific client API."""
         if isinstance(self._host, GatewayHost):
-            response = await self._host.request("GET", f"/v1/models/{quote(model, safe='')}")
+            path = f"/v1/models/{quote(model, safe='')}"
+            if client_dialect_id is not None:
+                path += "?" + urlencode({"client_dialect_id": client_dialect_id})
+            response = await self._host.request("GET", path)
             return ModelDetail.model_validate(response.json())
         rows = [row for row in (await self.discover()).data if row.id == model]
-        # As a gateway answers a bearer client: the Chat row, else the Responses row.
-        row = next(
-            (r for r in rows if r.client_dialect_id == "openai.chat-completions"),
-            next((r for r in rows if r.client_dialect_id == "openai.responses"), None),
-        ) or (rows[0] if rows else None)
+        if client_dialect_id is None:
+            row = next(
+                (r for r in rows if r.client_dialect_id == "openai.chat-completions"),
+                next((r for r in rows if r.client_dialect_id == "openai.responses"), None),
+            ) or (rows[0] if rows else None)
+        else:
+            row = next((r for r in rows if r.client_dialect_id == client_dialect_id), None)
         if row is None:
             raise GatewayError("ModelNotFound", "The requested model is unavailable.")
         detail = ModelDetail.model_validate(row.model_dump(exclude_unset=True))
@@ -134,6 +139,8 @@ class ModelsResource:
         """Read the complete model discovery envelope."""
         return self._runtime.run(self._resource.discover())
 
-    def retrieve(self, model: str) -> ModelDetail:
-        """One model's row with the providers behind it and how it picks among them."""
-        return self._runtime.run(self._resource.retrieve(model))
+    def retrieve(self, model: str, *, client_dialect_id: str | None = None) -> ModelDetail:
+        """Read a model and its routing, optionally for a specific client API."""
+        return self._runtime.run(
+            self._resource.retrieve(model, client_dialect_id=client_dialect_id)
+        )

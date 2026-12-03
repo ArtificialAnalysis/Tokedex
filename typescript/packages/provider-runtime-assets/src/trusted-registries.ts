@@ -178,7 +178,7 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
         throw new CompiledGroupError('gateway projection cannot report a strict degradation');
       }
     },
-    createStreamProjection: ({ group, responseProjectionReport }) => {
+    createStreamProjection: ({ group, responseProjectionReport, encryptedReasoningRequested }) => {
       if (expected.clientDialectId === 'openai.chat-completions') {
         return createOpenAiChatPublicEventProjector({
           id: `chatcmpl_${crypto.randomUUID()}`,
@@ -198,7 +198,7 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
           fidelityPolicy: 'strict' as const,
         };
         return Object.freeze({
-          project: (event: ModelStreamEvent) => Object.freeze(encodeCanonicalResponsesEvent(event, ingress).map((wire) => {
+          project: (event: ModelStreamEvent) => Object.freeze(encodeCanonicalResponsesEvent(event, ingress, { encryptedReasoningRequested: encryptedReasoningRequested === true }).map((wire) => {
             const record = wire as Record<string, unknown>;
             const response = record.response;
             const publicWire = response !== null && typeof response === 'object' && !Array.isArray(response)

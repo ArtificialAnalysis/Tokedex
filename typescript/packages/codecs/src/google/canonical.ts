@@ -1202,7 +1202,7 @@ export function analyzeGeminiRequest(
       feature: "encrypted reasoning request",
       fidelity: "native",
       reason:
-        "Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep.",
+        "Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep. A thought with no state of its own carries the empty no-replay-state marker, so a stateless client can pass it back.",
     });
   for (const key of UNSUPPORTED)
     if (

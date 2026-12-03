@@ -196,7 +196,9 @@ function routingCases(): RoutingCases {
     && g.operation.fidelityAdmission.degradationDecisions.some((d: any) => d.degradationId === 'drop-reasoning-summary'));
   const strictModel = modelGroup('strict', [bestEffort]);
   const summary = respond(strictModel, { reasoning: { summary: 'auto' } });
-  scenario('ModelGroup defaults to strict summary admission', { ...summary, fixtures: [] }, false, [], (run) => assert.match(outcomeText(run), /summary/iu));
+  // A request naming no policy admits each candidate under its own Group's default, here best effort.
+  scenario('a headerless ModelGroup request admits the summary under its candidate\'s best-effort default', { ...summary, fixtures: [success(bestEffort)] }, true, [hosts(bestEffort)[0]]);
+  scenario('explicit strict refuses the same summary', { ...summary, fidelity: 'strict', nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' }, fixtures: [] }, false, [], (run) => assert.match(outcomeText(run), /summary/iu));
   scenario('explicit best-effort admits the same summary', { ...summary, fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' }, fixtures: [success(bestEffort)] }, true, [hosts(bestEffort)[0]]);
 
   const noKey = modelGroup('missing-credential', [bestEffort], { strategyRef: reviewedStrategy('model-group.ordered.v1') });

@@ -158,6 +158,22 @@ test('API transport returns bounded unknown JSON for consumer masking and withho
   } finally { await http.close(); }
 });
 
+test('a route reader can set its own bounded response size while generic reads retain the default', async () => {
+  const path = '/synthetic-inventory';
+  let data = 'x'.repeat(1024 * 1024);
+  const http = await gateway((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(data));
+  });
+  try {
+    await assert.rejects(getJson(http.connection, path), code('RESPONSE_TOO_LARGE'));
+    await assert.rejects(requestResponse(http.connection, path, { method: 'GET' }), code('RESPONSE_TOO_LARGE'));
+    assert.equal(await getJson(http.connection, path, { responseLimitMiB: 2 }), data);
+
+    data = 'x'.repeat(2 * 1024 * 1024);
+    await assert.rejects(getJson(http.connection, path, { responseLimitMiB: 2 }), code('RESPONSE_TOO_LARGE'));
+  } finally { await http.close(); }
+});
+
 test('all transport consumers refuse redirects, invalid methods, unsafe URLs and GET bodies without retries', async () => {
   const target = await gateway((_request, response) => { response.end('sentinel-target'); });
   const http = await gateway((_request, response) => {

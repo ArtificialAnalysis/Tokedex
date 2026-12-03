@@ -1,7 +1,7 @@
 {
   "schemaVersion": "parity-case.v1",
-  "id": "routing/modelgroup-defaults-to-strict-summary-admission",
-  "source": "embedded catalogue routing agrees with the TypeScript public SDK > ModelGroup defaults to strict summary admission",
+  "id": "routing/a-headerless-modelgroup-request-admits-the-summary-under-its-candidate-s-best-effort-default",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > a headerless ModelGroup request admits the summary under its candidate's best-effort default",
   "authority": "differential-routing",
   "credentials": {
     "AGNES_API_KEY": "obvious-offline-fixture-key",
@@ -36,10 +36,36 @@
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemini-3.8-flash",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
   "expect": {
-    "accepted": false,
-    "dispatches": 0
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

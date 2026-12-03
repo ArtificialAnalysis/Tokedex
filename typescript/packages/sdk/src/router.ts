@@ -396,6 +396,14 @@ export interface RouterModelDetail extends RouterModel {
   readonly providers?: readonly CompiledModelProvider[];
 }
 
+/** Options for reading one model's details. */
+export interface RouterModelRetrieveOptions {
+  /** Cancels the lookup. */
+  readonly signal?: AbortSignal;
+  /** Read the row for this client API, as listed in `client_dialect_id`. */
+  readonly clientDialectId?: string;
+}
+
 /** Per-dialect model discovery. */
 export interface RouterModels {
   /** Read both the OpenAI-compatible data and the reviewed Codex model profiles. */
@@ -403,7 +411,7 @@ export interface RouterModels {
   /** List the public discovery rows visible to this Router. */
   list(options?: { readonly signal?: AbortSignal }): Promise<readonly RouterModel[]>;
   /** One model's row with the providers behind it and how it picks among them. An unknown model is a NotFound refusal. */
-  retrieve(model: string, options?: { readonly signal?: AbortSignal }): Promise<RouterModelDetail>;
+  retrieve(model: string, options?: RouterModelRetrieveOptions): Promise<RouterModelDetail>;
 }
 
 /** The full GET /v1/models response for the calling principal. */
@@ -533,7 +541,7 @@ export class Router {
     this.models = {
       discover: async (call) => host.discover(call?.signal),
       list: async (call) => (await host.discover(call?.signal)).data,
-      retrieve: async (model, call) => host.retrieve(model, call?.signal),
+      retrieve: async (model, call) => host.retrieve(model, call),
     };
     this.limits = { retrieve: async (call) => host.limits(call?.signal) };
     toolHosts.set(this, host);
@@ -635,13 +643,15 @@ class SdkHost {
     throw new GatewayError('NotFound', 'Inference-key limits require a gateway with user management enabled');
   }
 
-  /** As the gateway answers `GET /v1/models/{id}`: the Chat row, else the Responses row, else the first. */
-  retrieve(model: string, signal?: AbortSignal): RouterModelDetail {
-    signal?.throwIfAborted();
+  /** Defaults to the Chat row, else the Responses row, else the first. */
+  retrieve(model: string, options?: RouterModelRetrieveOptions): RouterModelDetail {
+    options?.signal?.throwIfAborted();
+    const dialect = options?.clientDialectId;
     const entries = [...this.#catalogue.plan.discovery(), ...this.#catalogue.plan.modelGroupDiscovery()].filter((entry) => entry.publicModelId === model);
-    const entry = entries.find((row) => row.clientDialectId === 'openai.chat-completions') ?? entries.find((row) => row.clientDialectId === 'openai.responses') ?? entries[0];
+    const inDialect = (id: string) => entries.find((row) => row.clientDialectId === id);
+    const entry = dialect === undefined ? inDialect('openai.chat-completions') ?? inDialect('openai.responses') ?? entries[0] : inDialect(dialect);
     if (entry === undefined) {
-      const custom = this.discover().data.find((row) => row.id === model);
+      const custom = this.discover().data.find((row) => row.id === model && (dialect === undefined || row.client_dialect_id === dialect));
       if (custom !== undefined) return custom;
       throw new GatewayError('ModelNotFound', 'The requested model is unavailable.');
     }

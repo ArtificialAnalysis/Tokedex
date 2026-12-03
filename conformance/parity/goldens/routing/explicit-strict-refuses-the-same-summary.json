@@ -1,6 +1,6 @@
 {
   "schemaVersion": "parity-golden.v1",
-  "case": "routing/modelgroup-defaults-to-strict-summary-admission",
+  "case": "routing/explicit-strict-refuses-the-same-summary",
   "exchanges": [
     {
       "request": {
@@ -8,7 +8,8 @@
         "path": "/v1/responses",
         "headers": {
           "content-type": "application/json",
-          "authorization": "Bearer $api-key"
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
           "model": "fixture/strict",
@@ -44,5 +45,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "964a0460b800b60de7f9929f71c234cf81c550cbd8dc69f31416321a71afe861"
+  "caseDigest": "8c47eda9abe7b5ffd564246be0e3e3d85c603a1efc9b92524f853d8839bc5da6"
 }

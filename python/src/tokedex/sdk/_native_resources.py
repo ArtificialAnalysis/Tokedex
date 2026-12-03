@@ -17,7 +17,8 @@ from tokedex.codecs.public import (
     chat_completions_response,
     messages_request,
     messages_response,
-    responses_event,
+    responses_egress,
+    responses_projector,
     responses_request,
     responses_response,
 )
@@ -67,7 +68,8 @@ class AsyncResponsesResource(NativeResource[Response, ResponseStreamEvent]):
             responses_response,
             Response,
             ResponseStreamEvent,
-            lambda model: lambda event: responses_event(event, model),
+            responses_projector,
+            egress=responses_egress,
         )
 
     @overload

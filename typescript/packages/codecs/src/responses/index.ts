@@ -31,6 +31,7 @@ export {
   encodeCanonicalResponsesResponse,
 } from './public-canonical.js';
 export type {
+  ResponsesEgressOptions,
   ResponsesPublicWireEvent,
   ResponsesPublicWireRequest,
   ResponsesPublicWireResponse,

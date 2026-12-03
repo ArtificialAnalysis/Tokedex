@@ -646,14 +646,16 @@ def _group_default_mode(group: Json) -> FidelityPolicy:
 
 
 def _route_fidelity(
-    group: Json, model_group: Json | None, request: Json, fidelity: FidelityPolicy | None
+    group: Json, request: Json, fidelity: FidelityPolicy | None
 ) -> tuple[FidelityPolicy, bool]:
-    use_group_default = model_group is None or model_group.get("candidateCoverage") == "per-dialect"
+    """The policy a Group or router candidate serves a request under.
+
+    A request naming no policy takes the Group's own default, whether it was
+    addressed directly or reached through a router; a named policy applies as given.
+    """
     explicit = request.get("fidelity")
-    policy = requested_policy(
-        explicit, fidelity, _group_default_mode(group) if use_group_default else "strict"
-    )
-    return policy, use_group_default and explicit is None and fidelity is None
+    policy = requested_policy(explicit, fidelity, _group_default_mode(group))
+    return policy, explicit is None and fidelity is None
 
 
 def _hosted_replay_requires_lease(request: Json) -> bool:
@@ -2395,7 +2397,7 @@ class CompiledEngine:
             order: dict[str, None] = {}
             for deployment_id in group["deploymentIds"]:
                 deployment = self._deployments.get(deployment_id)
-                if deployment is not None:
+                if deployment is not None and self.deployment_ready(deployment):
                     order[deployment["providerId"]] = None
             routing["order"] = list(order)
         return routing
@@ -3681,7 +3683,7 @@ class CompiledEngine:
         ready_groups: list[Json] = []
         admitted_any = too_large = False
         for group in groups:
-            policy, defaulted = _route_fidelity(group, model_group, request, fidelity)
+            policy, defaulted = _route_fidelity(group, request, fidelity)
             ready_ids: list[str] = []
             for member in self._address_members([group]):
                 try:
@@ -3889,7 +3891,7 @@ class CompiledEngine:
                 ]
                 if affinity is None and not lookup["keys"] and not native_preservation:
                     policy: FidelityPolicy
-                    policy, defaulted = _route_fidelity(group, model_group, request, fidelity)
+                    policy, defaulted = _route_fidelity(group, request, fidelity)
 
                     def admits(member: Json) -> bool:
                         try:
@@ -4592,7 +4594,7 @@ class CompiledEngine:
             issues: list[FidelityIssue] = []
             accounts: AccountCache = {}
             for group in groups:
-                policy, defaulted = _route_fidelity(group, model_group, original, options.fidelity)
+                policy, defaulted = _route_fidelity(group, original, options.fidelity)
                 for key in group["deploymentIds"]:
                     member = self._deployments[key]
                     if (
@@ -5006,7 +5008,7 @@ class CompiledEngine:
                 route = _route_key(group)
                 if attempts.pending_wait_ms is not None:
                     await self._retry_wait(attempts, deployment, group, token, options, deadline)
-                policy, defaulted = _route_fidelity(group, model_group, request, options.fidelity)
+                policy, defaulted = _route_fidelity(group, request, options.fidelity)
                 if (
                     large_stored_input
                     and group["operation"]["continuationPolicyId"] == "canonical-history"

@@ -13,7 +13,7 @@ import math
 import re
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from pydantic import PrivateAttr
@@ -73,6 +73,48 @@ _ENVELOPES = {
     "bedrock.reasoning": "tokedex.bedrock-reasoning.v1:",
     "bedrock.redacted_reasoning": "tokedex.bedrock-redacted-reasoning.v1:",
 }
+# A router-issued reasoning item with no replay state (a Gemini thought, a
+# Cohere thinking block) has nothing to pass back; a stateless client that asked
+# for encrypted reasoning gets this exact marker, which carries nothing and is
+# dropped when it comes back.
+_NO_REPLAY_STATE_MARKER = "tokedex.no-replay-state.v1:"
+_ROUTER_REASONING_ID = r"rs_tokedex_[0-9a-f]{32}"
+# Opaque encrypted content (OpenAI's, or any not in a router envelope) that
+# looks like a router envelope rides in this escape and is decoded one layer,
+# so no provider's bytes are read as another's state. Mirrors TypeScript's
+# publicOpaqueEncryptedContent.
+_OPAQUE_ENCRYPTED_CONTENT_ENVELOPE = "tokedex.opaque-encrypted-content.v1:"
+_RESERVED_ENCRYPTED_CONTENT_NAMESPACES = tuple(
+    prefix[: -len("v1:")]
+    for prefix in (
+        *_ENVELOPES.values(),
+        _OPAQUE_ENCRYPTED_CONTENT_ENVELOPE,
+        _NO_REPLAY_STATE_MARKER,
+    )
+)
+
+
+def _public_opaque_encrypted_content(value: str) -> str:
+    if value.startswith(_RESERVED_ENCRYPTED_CONTENT_NAMESPACES):
+        return _OPAQUE_ENCRYPTED_CONTENT_ENVELOPE + json.dumps(
+            value, ensure_ascii=False, separators=(",", ":")
+        )
+    return value
+
+
+def _opaque_encrypted_content(value: str) -> str | None:
+    """The provider bytes an opaque escape carries; None when it is no escape."""
+    if not value.startswith(_OPAQUE_ENCRYPTED_CONTENT_ENVELOPE):
+        return None
+    try:
+        raw: Any = json.loads(value[len(_OPAQUE_ENCRYPTED_CONTENT_ENVELOPE) :])
+    except ValueError:
+        raw = None
+    if not isinstance(raw, str) or not raw:
+        raise ValueError("$.encrypted_content: invalid opaque encrypted content envelope")
+    return raw
+
+
 # The field each enveloped state carries on the Responses wire.
 _ENVELOPE_FIELDS = {
     "anthropic.thinking": "signature",
@@ -359,8 +401,24 @@ def _response_item(
         item.setdefault("summary", [])
         item["assistantMessageId"] = assistant
         encrypted = value.get("encrypted_content")
+        if isinstance(encrypted, str) and encrypted.startswith("tokedex.no-replay-state."):
+            # Dropped on the way in, never forwarded upstream.
+            if encrypted != _NO_REPLAY_STATE_MARKER:
+                raise ValueError("$.encrypted_content: malformed no-replay-state marker")
+            item_id = value.get("id")
+            if not isinstance(item_id, str) or not re.fullmatch(_ROUTER_REASONING_ID, item_id):
+                raise ValueError(
+                    "$.encrypted_content: no-replay-state marker on a reasoning item "
+                    "the router did not issue"
+                )
+            item.pop("encryptedContent", None)
+            encrypted = None
+        escaped = _opaque_encrypted_content(encrypted) if isinstance(encrypted, str) else None
+        if escaped is not None:
+            encrypted = escaped
+            item["encryptedContent"] = escaped
         for state, prefix in _ENVELOPES.items():
-            if isinstance(encrypted, str) and encrypted.startswith(prefix):
+            if escaped is None and isinstance(encrypted, str) and encrypted.startswith(prefix):
                 carried = encrypted[len(prefix) :]
                 if state.startswith("bedrock.") and not carried:
                     raise ValueError(f"$.encrypted_content: empty {state} envelope")
@@ -370,7 +428,7 @@ def _response_item(
         else:
             item_id = value.get("id")
             if isinstance(item_id, str) and (
-                isinstance(encrypted, str) or not re.fullmatch(r"rs_tokedex_[0-9a-f]{32}", item_id)
+                isinstance(encrypted, str) or not re.fullmatch(_ROUTER_REASONING_ID, item_id)
             ):
                 item["providerState"] = [
                     {
@@ -1507,7 +1565,7 @@ def chat_completions_request(body: Json) -> Json:
     return result
 
 
-def responses_public_item(item: Json) -> Json:
+def responses_public_item(item: Json, *, encrypted_reasoning_requested: bool = False) -> Json:
     """Project an item onto the public Responses wire, retaining its replay carriers."""
     if item["type"] == "opaque":
         if item["dialect"] != RESPONSES:
@@ -1515,12 +1573,16 @@ def responses_public_item(item: Json) -> Json:
         return {**item["data"], "type": item["nativeType"], "id": item["id"]}
     wire: Json = _keys(item, wire=True)
     states = item.get("providerState", [])
+    if item["type"] == "reasoning" and isinstance(wire.get("encrypted_content"), str):
+        wire["encrypted_content"] = _public_opaque_encrypted_content(wire["encrypted_content"])
     if item["type"] == "reasoning" and states:
         state = states[0]
         kind = state["type"]
         if kind == "openai.reasoning":
             if "encryptedContent" in state:
-                wire["encrypted_content"] = state["encryptedContent"]
+                wire["encrypted_content"] = _public_opaque_encrypted_content(
+                    state["encryptedContent"]
+                )
         elif kind in _ENVELOPES:
             wire["encrypted_content"] = _ENVELOPES[kind] + state[_ENVELOPE_FIELDS[kind]]
             if kind in {"anthropic.thinking", "minimax.thinking"} and not wire.get("summary"):
@@ -1529,6 +1591,13 @@ def responses_public_item(item: Json) -> Json:
                 ]
         else:
             refuse("$.output.providerState", "unsupported Responses replay carrier")
+    elif (
+        item["type"] == "reasoning"
+        and encrypted_reasoning_requested
+        and item.get("encryptedContent") is None
+        and re.fullmatch(_ROUTER_REASONING_ID, item["id"])
+    ):
+        wire["encrypted_content"] = _NO_REPLAY_STATE_MARKER
     elif item["type"] == "function_call" and states:
         if states[0]["type"] != "google.thought_signature":
             refuse("$.output.providerState", "unsupported function replay carrier")
@@ -1556,7 +1625,9 @@ def _responses_annotation_to_wire(annotation: Json) -> Json:
     return copy.deepcopy(annotation["citation"])
 
 
-def responses_response(response: CanonicalResponse, model: str) -> Json:
+def responses_response(
+    response: CanonicalResponse, model: str, *, encrypted_reasoning_requested: bool = False
+) -> Json:
     """Project a canonical response into the public Responses result."""
     raw: Json = response.model_dump(by_alias=True, exclude_unset=True)
     excluded = {
@@ -1574,7 +1645,10 @@ def responses_response(response: CanonicalResponse, model: str) -> Json:
     wire.update(
         object="response",
         model=model,
-        output=[responses_public_item(item) for item in raw["output"]],
+        output=[
+            responses_public_item(item, encrypted_reasoning_requested=encrypted_reasoning_requested)
+            for item in raw["output"]
+        ],
     )
     if raw.get("usage") is not None:
         usage = raw["usage"]
@@ -1801,7 +1875,9 @@ def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
     return wire
 
 
-def responses_event(event: CanonicalStreamEvent, model: str) -> list[Json]:
+def responses_event(
+    event: CanonicalStreamEvent, model: str, *, encrypted_reasoning_requested: bool = False
+) -> list[Json]:
     """Encode a native Responses JSON event (without SSE transport framing)."""
     raw: Json = event.model_dump(by_alias=True, exclude_unset=True)
     kind = raw["type"]
@@ -1822,7 +1898,9 @@ def responses_event(event: CanonicalStreamEvent, model: str) -> list[Json]:
             {
                 **base,
                 "response": responses_response(
-                    CanonicalResponse.model_validate(raw["response"]), model
+                    CanonicalResponse.model_validate(raw["response"]),
+                    model,
+                    encrypted_reasoning_requested=encrypted_reasoning_requested,
                 ),
             }
         ]
@@ -1852,7 +1930,9 @@ def responses_event(event: CanonicalStreamEvent, model: str) -> list[Json]:
     if kind == "response.output_text.annotation.added":
         wire["annotation"] = _responses_annotation_to_wire(raw["annotation"])
     if "item" in raw:
-        wire["item"] = responses_public_item(raw["item"])
+        wire["item"] = responses_public_item(
+            raw["item"], encrypted_reasoning_requested=encrypted_reasoning_requested
+        )
     if kind.startswith("response.output_text.") and kind.endswith((".delta", ".done")):
         wire.setdefault("logprobs", [])
     if "summary_text" in kind:
@@ -1867,6 +1947,28 @@ def responses_event(event: CanonicalStreamEvent, model: str) -> list[Json]:
     if kind == "error":
         wire = {**base, **wire["error"]}
     return [wire]
+
+
+def responses_egress(body: Json) -> dict[str, bool]:
+    """The request facts the Responses egress depends on, read from the public request body."""
+    include = body.get("include")
+    return {
+        "encrypted_reasoning_requested": isinstance(include, list)
+        and "reasoning.encrypted_content" in include
+    }
+
+
+def responses_projector(
+    model: str, *, encrypted_reasoning_requested: bool = False
+) -> Callable[[CanonicalStreamEvent], list[Json]]:
+    """A Responses stream projector for one request's public model and egress facts."""
+
+    def project(event: CanonicalStreamEvent) -> list[Json]:
+        return responses_event(
+            event, model, encrypted_reasoning_requested=encrypted_reasoning_requested
+        )
+
+    return project
 
 
 def _response_projection_report(event: CanonicalStreamEvent) -> Json:

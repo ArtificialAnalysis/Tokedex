@@ -600,6 +600,9 @@ impl CompiledEngine {
                 .into_iter()
                 .flatten()
                 .find(|deployment| &deployment["deploymentId"] == id)
+                .filter(|deployment| {
+                    deployment["enabled"] == true && self.credential(deployment).is_some()
+                })
                 .and_then(|deployment| deployment["providerId"].as_str());
             if let Some(provider) = provider.filter(|provider| !order.contains(provider)) {
                 order.push(provider);

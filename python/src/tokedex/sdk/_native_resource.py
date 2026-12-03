@@ -14,7 +14,6 @@ from tokedex.codecs.canonical import MESSAGES
 from tokedex.core._internal.json import is_object
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core.ir import (
-    CanonicalResponse,
     CanonicalResponseRequest,
     CanonicalStreamEvent,
     InvocationSecretRegistry,
@@ -102,15 +101,17 @@ class NativeResource(Resource, Generic[R, E]):
             [Json, Mapping[str, str] | None, InvocationSecretRegistry],
             Json | CanonicalResponseRequest,
         ],
-        encode: Callable[[CanonicalResponse, str], Json],
+        # Called with the response, the public model and the egress options.
+        encode: Callable[..., Json],
         result: type[R],
         event: type[E],
-        projector: Callable[[str], Callable[[CanonicalStreamEvent], list[Json]]],
+        projector: Callable[..., Callable[[CanonicalStreamEvent], list[Json]]],
         invocation: tuple[
             Callable[[ModelInvocationResult], Json],
             Callable[[], Callable[[ModelStreamEvent], list[Json]]],
         ]
         | None = None,
+        egress: Callable[[Json], Mapping[str, Any]] | None = None,
     ) -> None:
         super().__init__(owner)
         self._engine = engine
@@ -121,6 +122,8 @@ class NativeResource(Resource, Generic[R, E]):
         self._event = event
         self._projector = projector
         self._invocation = invocation
+        # Request facts a dialect's egress depends on, such as Responses' include.
+        self._egress = egress
 
     @staticmethod
     def _json(value: Any) -> Any:
@@ -195,7 +198,9 @@ class NativeResource(Resource, Generic[R, E]):
                 request, options, dialects=(self._dialect,), deadline=deadline
             )
             return self._result.model_validate(
-                self._encode(gemini.serving_response(response), body["model"])
+                self._encode(
+                    gemini.serving_response(response), body["model"], **self._egress_options(body)
+                )
             )
         finally:
             registry.dispose()
@@ -224,8 +229,13 @@ class NativeResource(Resource, Generic[R, E]):
         check()
         return parsed
 
-    def _stream_projector(self, model: str) -> Callable[[CanonicalStreamEvent], list[Json]]:
-        encode = self._projector(model)
+    def _egress_options(self, body: Json) -> Mapping[str, Any]:
+        return {} if self._egress is None else self._egress(body)
+
+    def _stream_projector(
+        self, model: str, options: Mapping[str, Any]
+    ) -> Callable[[CanonicalStreamEvent], list[Json]]:
+        encode = self._projector(model, **options)
 
         def project(event: CanonicalStreamEvent) -> list[Json]:
             if (
@@ -276,7 +286,9 @@ class NativeResource(Resource, Generic[R, E]):
                         request,
                         scoped,
                         dialects=(self._dialect,),
-                        stream_projection=lambda: self._stream_projector(body["model"]),
+                        stream_projection=lambda: self._stream_projector(
+                            body["model"], self._egress_options(body)
+                        ),
                     )
                 ) as stream:
                     async for event in stream:

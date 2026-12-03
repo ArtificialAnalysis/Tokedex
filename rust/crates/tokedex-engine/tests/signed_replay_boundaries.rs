@@ -482,7 +482,7 @@ async fn public_signed_replay_boundaries() {
                         assert_eq!(decision["fidelity"], "native");
                         assert_eq!(
                             decision["issues"],
-                            json!([{"code":"provider.google.reasoning_state_in_thought_signatures","path":"$.include","feature":"encrypted reasoning request","fidelity":"native","reason":"Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep."}])
+                            json!([{"code":"provider.google.reasoning_state_in_thought_signatures","path":"$.include","feature":"encrypted reasoning request","fidelity":"native","reason":"Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep. A thought with no state of its own carries the empty no-replay-state marker, so a stateless client can pass it back."}])
                         );
                     }
                     "result-named" => assert_eq!(

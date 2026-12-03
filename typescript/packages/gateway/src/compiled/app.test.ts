@@ -3628,10 +3628,11 @@ test('compiled gateway does not record a precommit stream cancellation as HTTP 2
   await streamOpened;
   abort.abort();
   const response = await pending;
-  assert.notEqual(response.status, 200);
+  assert.equal(response.status, 499);
+  assert.equal(await response.text(), '');
   assert.equal(records.length, 1);
   assert.equal(records[0]?.status, response.status);
-  assert.notEqual((records[0]?.error as { code?: string } | undefined)?.code, 'client_cancelled');
+  assert.equal(records[0]?.error?.code, 'client_cancelled');
   assert.doesNotMatch(JSON.stringify(records[0]), /cancelled before public frame/);
 });
 
@@ -4962,7 +4963,7 @@ test('Claude Code\'s strict tool turn is refused at plan on aa/openai-fast, befo
     const provider = providerHarness();
     const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/messages', {
       method: 'POST',
-      headers: { ...masterHeaders, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'prompt-caching-2024-07-31, fine-grained-tool-streaming-2025-05-14' },
+      headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict', 'anthropic-version': '2023-06-01', 'anthropic-beta': 'prompt-caching-2024-07-31, fine-grained-tool-streaming-2025-05-14' },
       body: JSON.stringify({ ...claudeCode, model: 'aa/fast', stream }),
     });
     assert.equal(response.status, 200, `aa/fast stream ${stream}: ${await response.clone().text()}`);
@@ -4975,7 +4976,7 @@ test('Claude Code\'s strict tool turn is refused at plan on aa/openai-fast, befo
       const provider = providerHarness();
       const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/messages', {
         method: 'POST',
-        headers: { ...masterHeaders, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'prompt-caching-2024-07-31, fine-grained-tool-streaming-2025-05-14' },
+        headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict', 'anthropic-version': '2023-06-01', 'anthropic-beta': 'prompt-caching-2024-07-31, fine-grained-tool-streaming-2025-05-14' },
         body: JSON.stringify({ ...claudeCode, model, stream }),
       });
       const text = await response.text();
@@ -10097,6 +10098,51 @@ test('aa/fireworks drops a prompt-cache hint that holds more than a key at best 
 // reasoning back in the router's plain envelope, and replays it from there.
 // The envelope is only base64 text: the reasoning_not_encrypted disclosure
 // stays on every such response.
+test('a stateless Gemini thought carries the no-replay-state marker to a client that asked for encrypted reasoning', async () => {
+  const MARKER = 'tokedex.no-replay-state.v1:';
+  const THOUGHT = 'Plan: answer briefly.';
+  const provider = providerHarness({ googleGenerateContentResponse: {
+    ...GOOGLE_GENERATE_CONTENT_RESPONSE,
+    candidates: [{ index: 0, content: { role: 'model', parts: [{ text: THOUGHT, thought: true }, { text: 'Hello from Google.' }] }, finishReason: 'STOP' }],
+    usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 4, thoughtsTokenCount: 5, totalTokenCount: 11 },
+  } });
+  const { app } = createCompiledGatewayApp(deps(provider));
+  const post = (body: Record<string, unknown>) => app.request('/v1/responses', {
+    method: 'POST', headers: masterHeaders, body: JSON.stringify({ model: GOOGLE, store: false, ...body }),
+  });
+  const include = ['reasoning.encrypted_content'];
+
+  // A stateless client (Stirrup) asks for encrypted reasoning: the thought's
+  // item carries the marker, and its visible text is unchanged.
+  const first = await post({ input: 'Hi', include });
+  assert.equal(first.status, 200, await first.clone().text());
+  const output = (await first.json() as { output: Record<string, unknown>[] }).output;
+  const reasoning = output.find((item) => item.type === 'reasoning')!;
+  assert.match(String(reasoning.id), /^rs_tokedex_/u);
+  assert.equal(reasoning.encrypted_content, MARKER);
+  assert.deepEqual(reasoning.content, [{ type: 'reasoning_text', text: THOUGHT }]);
+
+  // Not asked: no marker.
+  const plain = (await (await post({ input: 'Hi' })).json() as { output: Record<string, unknown>[] }).output;
+  assert.equal('encrypted_content' in plain.find((item) => item.type === 'reasoning')!, false);
+
+  // The client carries the item into its next turn; the marker is dropped and
+  // never reaches Gemini, and the thought replays as it does without it.
+  const second = await post({ include, input: [reasoning, ...output.filter((item) => item.type !== 'reasoning'), { role: 'user', content: 'Continue.' }] });
+  assert.equal(second.status, 200, await second.clone().text());
+  await second.text();
+  const forwarded = JSON.stringify(provider.calls.at(-1)?.body);
+  assert.doesNotMatch(forwarded, /no-replay-state/u);
+  assert.match(forwarded, /Plan: answer briefly\./u);
+
+  // A tampered marker is refused before anything is forwarded.
+  const calls = provider.calls.length;
+  const tampered = await post({ include, input: [{ ...reasoning, encrypted_content: `${MARKER}x` }, { role: 'user', content: 'Continue.' }] });
+  assert.equal(tampered.status, 400, await tampered.clone().text());
+  await tampered.text();
+  assert.equal(provider.calls.length, calls);
+});
+
 test('aa/fireworks hands reasoning back in the plain envelope and replays it as reasoning_content', async () => {
   const PREFIX = 'tokedex.plain-reasoning.v1:';
   const THOUGHT = 'Plan: list the files, then answer.';

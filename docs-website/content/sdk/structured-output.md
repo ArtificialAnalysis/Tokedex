@@ -404,6 +404,20 @@ The schema must be an object that strict JSON Schema can express. Every field is
 
 :::
 
+:::when api=responses,gemini lang=py
+
+```python tab=so-required-nullable
+from pydantic import BaseModel
+
+
+class Answer(BaseModel):
+    comment: str | None
+```
+
+Use `Answer` as `text_format` to require `comment` and allow it to be `None`. Adding `= None` makes the field optional, so `parse()` rejects the schema before sending a request.
+
+:::
+
 :::when api=responses,gemini lang=rust
 
 For a required nullable field such as `comment: Option<String>`, add `#[schemars(schema_with = "tokedex::nullable_schema::<String>")]`. This keeps the field in the schema and allows a JSON `null` value.

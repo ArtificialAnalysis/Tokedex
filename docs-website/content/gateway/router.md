@@ -136,7 +136,11 @@ curl -sS -X PATCH "$TOKEDEX_URL/control/compiled/source-edits/<group-id>" \
   -d '{ "routing": { "providerOrder": ["<provider-id>", "<other-provider-id>"] } }'
 ```
 
-`{ "routing": null }` restores the default order on that route. The gateway refuses an order naming a provider that does not serve the route with `400`. A model's details, `GET /v1/models/<model-id>`, report it as `routing`, with `set_by` `operator` and `order` listing the providers in the order a request tries them. Without your order, `set_by` is `catalogue` and `order` is the default order.
+`{ "routing": null }` restores the default order on that route. The gateway refuses an order naming a provider that does not serve the route with `400`.
+
+Read the model's `routing` for the API you edited with `GET /v1/models/<model-id>?client_dialect_id=openai.responses`. URL-encode the full model ID, including its slash. Use the `client_dialect_id` from the model list and authenticate with a bearer API key.
+
+`set_by` is `operator` for your order and `catalogue` for the default. `order` lists the route's ready providers in member order, filtered by the API key's provider access. A particular request can narrow the order further through its capabilities or provider options.
 
 With the CLI, `tdx models providers list` lists the routes, and [`tdx models providers show --id <group-id>`](/cli/reference/models#tdx-models-providers-show) prints a route's order, who set it and each provider's list price. [`tdx models providers edit`](/cli/reference/models#tdx-models-providers-edit) sets an order with one `--provider-order` per provider, first tried first, or restores the default with `--default-order`:
 

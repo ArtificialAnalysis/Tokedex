@@ -9,19 +9,29 @@ Move the gateway to a new release with its data intact, and check it before clie
 
 ```bash
 helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
-  --set replicaCount=0 --set autoscaling.enabled=false --wait --timeout 10m
+  --set replicaCount=0 --set autoscaling.enabled=false --wait --timeout 10m &&
 kubectl -n tokedex wait --for=delete pod --timeout=10m \
   -l app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway
-# Take a complete backup now.
-for action in apply check; do
-  migration=$(helm template tokedex ./helm/tokedex -n tokedex -f next-values.yaml \
-    --set replicaCount=0 --set autoscaling.enabled=false --set "migrationJob.action=$action" \
-    --show-only templates/migration-job.yaml | kubectl -n tokedex create -f - -o name) || break
-  kubectl -n tokedex wait --for=condition=complete --timeout=10m "$migration" || break
-  kubectl -n tokedex logs "$migration"
-done
-helm upgrade tokedex ./helm/tokedex -n tokedex -f next-values.yaml --wait --timeout 10m
-helm test tokedex -n tokedex
+```
+
+After both commands succeed, take a [complete backup](/gateway/backup-restore). The next commands run the migration and start the new release.
+
+```bash
+(
+  set -o pipefail
+  for action in apply check; do
+    migration=$(helm template tokedex ./helm/tokedex -n tokedex -f next-values.yaml \
+      --set replicaCount=0 --set autoscaling.enabled=false --set "migrationJob.action=$action" \
+      --show-only templates/migration-job.yaml | kubectl -n tokedex create -f - -o name) || exit 1
+    if ! kubectl -n tokedex wait --for=condition=complete --timeout=10m "$migration"; then
+      kubectl -n tokedex logs "$migration" || true
+      exit 1
+    fi
+    kubectl -n tokedex logs "$migration" || exit 1
+  done
+  helm upgrade tokedex ./helm/tokedex -n tokedex -f next-values.yaml --wait --timeout 10m || exit 1
+  helm test tokedex -n tokedex
+)
 ```
 
 The second Job's log ends with no migration pending:
@@ -41,7 +51,7 @@ The second Job's log ends with no migration pending:
 }
 ```
 
-`release-values.yaml` holds the running release's values and `next-values.yaml` a copy with the new `image.tag`; run the commands from the new release's chart. They stop the gateway, apply the new image's migrations in a Job, check that none is pending, and start the new release. A failed Job stops the loop once its ten-minute wait ends: read its log and keep the gateway stopped. Keep the release name, namespace, Secret references and claim unchanged in `next-values.yaml`.
+`release-values.yaml` holds the running release's values and `next-values.yaml` a copy with the new `image.tag`. Run the commands from the new release's chart. The script starts the new release after both Jobs succeed. If a Job fails, read its log and keep the gateway stopped. Keep the release name, namespace, Secret references and claim unchanged in `next-values.yaml`.
 
 You need: `kubectl`, Helm 3.17 or later, whose built-in Kubernetes version meets the chart's minimum, a release with Postgres and `postgresql.migrationMode: check` in `next-values.yaml`, a maintenance window, and a [complete backup](/gateway/backup-restore) taken with the release you run now.
 
@@ -63,7 +73,7 @@ A release without Postgres keeps its state on the claim and runs no migration co
 
 ## Models the new catalogue turns off
 
-Each release carries its own model catalogue, and the gateway switches to it when it starts. If the new catalogue drops a model that one of your routers or model IDs points to, the gateway turns that entry off and logs an `operator_entry_disabled` event for it.
+Each release carries its own model catalogue. A change to the built-in router plan can require your approval before the gateway becomes ready. If the new catalogue drops a model that one of your routers or model IDs points to, the gateway turns that entry off and logs an `operator_entry_disabled` event for it.
 
 In your rehearsal, and again after the upgrade, list the entries that are off. The command is read-only and calls no provider.
 
@@ -101,8 +111,10 @@ mv next-values.yaml release-values.yaml
 ## Recover a failed upgrade
 
 1. Keep clients blocked, and keep the logs of the failed run. Remove the master key and other secrets before you share them.
-2. If the log says the stored catalogue and the gateway's catalogue are out of sync, run the `catalogue rebuild --acknowledge <digest>` command it prints, with the gateway stopped, as [Run a gateway command while the gateway is stopped](/gateway/recover-access#run-a-gateway-command-while-the-gateway-is-stopped) shows, with `values=next-values.yaml`. Keys, people and settings stay.
-3. Otherwise, deploy a corrected release, or restore the pre-upgrade backup with the release and Secrets it was taken with.
+2. If the log says the catalogues are out of sync, [run a gateway command while the gateway is stopped](/gateway/recover-access#run-a-gateway-command-while-the-gateway-is-stopped), with `values=next-values.yaml`. Follow the recovery command in the startup log.
+   - For `catalogue preview`, review the proposed catalogue and router plan. When a detailed comparison is unavailable, the model and key change lists are `null`. Run `catalogue apply --acknowledge <reviewDigest>` with the exact `reviewDigest` from the preview when you accept the change.
+   - For `catalogue rebuild`, run it with `--acknowledge` and the digest printed in the rebuild command. The gateway keeps a backup of the stored catalogue.
+3. Start the repaired gateway and check it before unblocking clients. For other failures, deploy a corrected release or restore the pre-upgrade backup with the release and Secrets it was taken with.
 
 An earlier release cannot always read state that a later one wrote, so a restore is the way back. Keep the pre-upgrade backup until you are sure you will not need to go back. Never delete the gateway's claim to clear an upgrade error: it holds keys nothing else can rebuild.
 

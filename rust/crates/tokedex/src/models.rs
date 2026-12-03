@@ -187,9 +187,30 @@ impl ModelsResource<'_> {
 
     /// One model's row with the providers behind it and how it picks among them.
     pub async fn retrieve(&self, model: &str) -> Result<ModelDetail, Error> {
+        self.retrieve_matching(model, None).await
+    }
+
+    /// Read a model and its routing for the specified `client_dialect_id` from discovery.
+    pub async fn retrieve_for_dialect(
+        &self,
+        model: &str,
+        client_dialect_id: &str,
+    ) -> Result<ModelDetail, Error> {
+        self.retrieve_matching(model, Some(client_dialect_id)).await
+    }
+
+    async fn retrieve_matching(
+        &self,
+        model: &str,
+        client_dialect_id: Option<&str>,
+    ) -> Result<ModelDetail, Error> {
         let embedded = match &self.0.host {
             Host::Embedded(embedded) => embedded,
-            Host::Gateway(http) => return http.get_model(model, &self.0.options).await,
+            Host::Gateway(http) => {
+                return http
+                    .get_model(model, client_dialect_id, &self.0.options)
+                    .await;
+            }
         };
         let rows: Vec<Model> = self
             .list()
@@ -198,22 +219,21 @@ impl ModelsResource<'_> {
             .filter(|row| row.id == model)
             .collect();
         // As a gateway answers a bearer client: the Chat row, else the Responses row.
-        let row = rows
-            .iter()
-            .find(|row| row.client_dialect_id == "openai.chat-completions")
-            .or_else(|| {
-                rows.iter()
-                    .find(|row| row.client_dialect_id == "openai.responses")
+        let in_dialect = |id| rows.iter().find(|row| row.client_dialect_id == id);
+        let row = match client_dialect_id {
+            Some(id) => in_dialect(id),
+            None => in_dialect("openai.chat-completions")
+                .or_else(|| in_dialect("openai.responses"))
+                .or_else(|| rows.first()),
+        }
+        .cloned()
+        .ok_or_else(|| {
+            Error::Routing(tokedex_engine::GatewayError {
+                kind: tokedex_engine::GatewayErrorKind::NotFound,
+                message: "The requested model is unavailable.".into(),
+                code: Some("model_not_found".into()),
             })
-            .or_else(|| rows.first())
-            .cloned()
-            .ok_or_else(|| {
-                Error::Routing(tokedex_engine::GatewayError {
-                    kind: tokedex_engine::GatewayErrorKind::NotFound,
-                    message: "The requested model is unavailable.".into(),
-                    code: Some("model_not_found".into()),
-                })
-            })?;
+        })?;
         let routing = embedded.engine.model_routing(model, &row.client_dialect_id);
         let (Some(routing), None) = (routing, &row.trust) else {
             return Ok(ModelDetail {

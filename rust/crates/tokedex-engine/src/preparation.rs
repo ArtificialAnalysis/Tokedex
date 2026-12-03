@@ -117,18 +117,8 @@ impl CompiledEngine {
         let order = self.call_provider_order(&model, options.provider_order.as_deref())?;
         // Read from the public request, before stored history is loaded.
         let follow_up_request = crate::follow_up::is_follow_up_turn(&request);
-        // ModelGroup policy belongs to the public request, so member selection
-        // cannot silently turn an omitted policy into best effort.
-        if request.get("fidelity").is_none()
-            && self
-                .inner
-                .catalogue
-                .model_groups()
-                .iter()
-                .any(|group| group["publicModelId"] == model)
-        {
-            request["fidelity"] = json!("strict");
-        }
+        // A ModelGroup request naming no policy leaves it unset, so each
+        // candidate admits it under its own Group's default, as a direct request.
         let public_input = request["input"].as_array().cloned().unwrap_or_else(|| {
             vec![json!({"type":"message","role":"user","content":request["input"]})]
         });

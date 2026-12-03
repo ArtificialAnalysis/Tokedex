@@ -147,6 +147,8 @@ Give the Router a default order for each model as [[`providerOrder: { '<model-id
 
 When several providers serve a model, the Router tries them in the model's [provider order](#order-the-providers). To choose instead, name the providers allowed to serve the call in `providers`. Only those are tried, in the call's provider order; the order you list them in `providers` does not rank them. When none of them can serve the call, it fails with `ProviderNotServedError`, whose `providers` lists the ones that can, and nothing is sent. [[onServed|on_served|on_served]] hears which provider served, once, before the result or the first stream event. [[router.models.retrieve(id)|router.models.retrieve(id)|router.models().retrieve(id)]] lists a model's providers, each with its own model ID, context window, reasoning efforts and Batch support, and how it picks among them.
 
+For a particular client API's routing, use [[`router.models.retrieve(id, { clientDialectId: 'openai.responses' })`|`router.models.retrieve(id, client_dialect_id="openai.responses")`|`router.models().retrieve_for_dialect(id, "openai.responses")`]]. Take the dialect ID from the model's list row. An unavailable row returns a not-found error.
+
 ```ts tab=models-pin
 import { ProviderNotServedError, Router } from '@tokedex/sdk';
 

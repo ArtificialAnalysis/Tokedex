@@ -14,7 +14,7 @@ export type {
   RouterCallOptions, RouterChat,
   RouterChatCompletions, RouterContinuationOptions,
   RouterCredentials,
-  RouterCustomModel, RouterProviderModel, RouterServerModel, RouterDiscovery, RouterLimits, RouterLimitsView, RouterGenerateContent, RouterModel, RouterModelDetail, RouterModels, RouterMessages,
+  RouterCustomModel, RouterProviderModel, RouterServerModel, RouterDiscovery, RouterLimits, RouterLimitsView, RouterGenerateContent, RouterModel, RouterModelDetail, RouterModelRetrieveOptions, RouterModels, RouterMessages,
   RouterNativeCallOptions, RouterOptions, RouterResponses, RouterRunOptions
 } from './router.js';
 export type { ParsedResponse } from './native.js';
