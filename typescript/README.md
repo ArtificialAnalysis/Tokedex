@@ -96,7 +96,7 @@ Requests are recorded by default;
 in the embedded store requires both `TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=1`
 on the server and `x-tokedex-trace-text: true` on the request. Configured exporters
 receive text according to their own capture policy; see the
-[observability reference](https://tokedex.artificialanalysis.ai/gateway/export-traces#export-to-external-tools).
+[observability reference](https://tokedex.artificialanalysis.ai/gateway/export-traces#send-traces-to-a-named-service).
 
 ## Conformance
 

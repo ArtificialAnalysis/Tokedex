@@ -9,7 +9,7 @@ import { ArrowRight } from "lucide-react";
 export function SectionCards() {
   return (
     <section className="way-grid" aria-label="Gateway and SDK">
-      <div className="way-panel way-gateway">
+      <div id="gateway" className="way-panel way-gateway">
         <div className="way-copy">
           <h2 className="way-title">Gateway</h2>
           <p className="way-desc">
@@ -45,7 +45,7 @@ export function SectionCards() {
           />
         </div>
       </div>
-      <div className="way-panel">
+      <div id="sdk" className="way-panel">
         <div className="way-copy">
           <h2 className="way-title">SDK</h2>
           <p className="way-desc">

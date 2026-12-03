@@ -1,8 +1,8 @@
 {
   "schemaVersion": "parity-manifest.v1",
   "catalogue": {
-    "typescript/catalogue/production/expected/compiled.v1.json": "55fd7e3d394191fe9b570065dd68f4f151b9438cd8432e38fcc181324f362085",
-    "typescript/catalogue/sdk-runtime/runtime.v1.json": "059a4cea5515d089354840cd32f18aae5a0f78828ddb73a81e05fe29d91c0ca5"
+    "typescript/catalogue/production/expected/compiled.v1.json": "0c4598c19a55f728f7bf17f1bf412fb9b67eb1e13ba803b2c24fc7ba38fbf6b9",
+    "typescript/catalogue/sdk-runtime/runtime.v1.json": "c956cdbf75f2f400b0e55cb4328745fb73861d1dc7439f9239676226a0c09bea"
   },
   "contract": {
     "conformance/parity/operations.v1.json": "06fc3be1863bbe707d05b8e943522a8e8d17e6083b4aac181e47315005331f00",
@@ -2633,5 +2633,5 @@
     "wire-values/messages-integer-valued-provider-numbers": "2e7a825d4a80f6cbbfb68d29b8cd40124b2753922bf24657ad8b6ba55fa1ab28",
     "wire-values/responses-integer-valued-provider-numbers": "3901116793d128c569a27b3f56397b38ec8ff1a14ce36f9a889ee660aa926123"
   },
-  "authorities": "a95636d2e4b40eb00281fea6575099a6552565394bff6999d90c188b0deb9265"
+  "authorities": "2ce04573b6c529796f7a0390331ee85281630377057ac96c8581b85a1f16cd0b"
 }

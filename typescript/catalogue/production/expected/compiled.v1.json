@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:b360027a8908021f2b2c3ac922fb322e9bc276875a2ea5819bc3741c845fd913",
+      "contentDigest": "sha256:06f29cb654ec06be2a33fb781e6ebd0ebc49eb69ae9a304723d9c75ddda8ab04",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -19048,7 +19048,7 @@
           "nativeBatch": {
             "sourceUrls": [
               "https://ai.google.dev/gemma/docs/core/gemma_on_gemini_api",
-              "https://ai.google.dev/gemini-api/docs/rate-limits#batch-api-rate-limits"
+              "https://aistudio.google.com/docs/rate-limits#batch-api"
             ],
             "status": "unverified"
           },
@@ -19152,7 +19152,7 @@
           "nativeBatch": {
             "sourceUrls": [
               "https://ai.google.dev/gemma/docs/core/gemma_on_gemini_api",
-              "https://ai.google.dev/gemini-api/docs/rate-limits#batch-api-rate-limits"
+              "https://aistudio.google.com/docs/rate-limits#batch-api"
             ],
             "status": "unverified"
           },
@@ -22967,7 +22967,7 @@
           "modelId": "aa-release:deepseek-v4-flash",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+              "https://docs.novita.ai/guides/llm-batch-api"
             ],
             "status": "unverified"
           },
@@ -23277,7 +23277,7 @@
           "modelId": "aa-release:deepseek-v4-1-flash-1017",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+              "https://docs.novita.ai/guides/llm-batch-api"
             ],
             "status": "unverified"
           },
@@ -23390,7 +23390,7 @@
           "modelId": "aa-release:minimax-m3-1-flash",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+              "https://docs.novita.ai/guides/llm-batch-api"
             ],
             "status": "unverified"
           },
@@ -23873,7 +23873,7 @@
           "modelId": "aa-release:hy3",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+              "https://docs.novita.ai/guides/llm-batch-api"
             ],
             "status": "unsupported"
           },
@@ -25122,7 +25122,7 @@
           "modelId": "aa-release:gpt-5-6-luna",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -25274,7 +25274,7 @@
           "modelId": "aa-release:gpt-5-6-sol",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -25393,7 +25393,7 @@
           "modelId": "aa-release:gpt-5-6-terra",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -25512,7 +25512,7 @@
           "modelId": "aa-release:gpt-6-astra",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -25599,7 +25599,7 @@
           "modelId": "aa-release:gpt-6-luna",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -25750,7 +25750,7 @@
           "modelId": "aa-release:gpt-6-sol",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -25813,7 +25813,7 @@
           "modelId": "aa-release:gpt-6-1-sol",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -26228,7 +26228,7 @@
           "modelId": "aa-release:o3",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -27232,7 +27232,7 @@
           "modelId": "aa-release:gpt-5-6-luna",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -27411,7 +27411,7 @@
           "modelId": "aa-release:gpt-5-6-sol",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -27590,7 +27590,7 @@
           "modelId": "aa-release:gpt-5-6-terra",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -27769,7 +27769,7 @@
           "modelId": "aa-release:gpt-6-astra",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -27876,7 +27876,7 @@
           "modelId": "aa-release:gpt-6-luna",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -28054,7 +28054,7 @@
           "modelId": "aa-release:gpt-6-sol",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -28133,7 +28133,7 @@
           "modelId": "aa-release:gpt-6-1-sol",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -28681,7 +28681,7 @@
           "modelId": "aa-release:o3",
           "nativeBatch": {
             "sourceUrls": [
-              "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+              "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
               "https://developers.openai.com/api/reference/resources/batches/methods/create"
             ],
             "status": "supported"
@@ -28793,8 +28793,8 @@
           "modelId": "aa-release:minimax-m3",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -28894,8 +28894,8 @@
           "modelId": "aa-release:minimax-m3-1-flash",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29002,8 +29002,8 @@
           "modelId": "aa-release:qwen3-coder-next",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29110,8 +29110,8 @@
           "modelId": "aa-release:qwen3-5-397b-a17b",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29209,8 +29209,8 @@
           "modelId": "aa-release:qwen3-6-35b-a3b",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29314,8 +29314,8 @@
           "modelId": "aa-release:gemma-4-26b-a4b",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29428,8 +29428,8 @@
           "modelId": "aa-release:gemma-4-31b",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29541,8 +29541,8 @@
           "modelId": "aa-release:kimi-k3-1-pro",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29605,8 +29605,8 @@
           "modelId": "aa-release:gpt-oss-120b",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29721,8 +29721,8 @@
           "modelId": "aa-release:llama-3-3-instruct-70b",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29822,8 +29822,8 @@
           "modelId": "aa-release:llama-4-maverick",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -29930,8 +29930,8 @@
           "modelId": "aa-release:qwen3-next-80b-a3b-instruct",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -30030,8 +30030,8 @@
           "modelId": "aa-release:glm-5-3",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -30140,8 +30140,8 @@
           "modelId": "aa-release:glm-5-3-flash",
           "nativeBatch": {
             "sourceUrls": [
-              "https://docs.parasail.io/parasail-docs/batch",
-              "https://docs.parasail.io/parasail-docs/batch/api-reference"
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+              "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
             ],
             "status": "unverified"
           },
@@ -38293,17 +38293,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:473eaa97df74916b402dc12ddbebce2225a40bc11537278c9ab5f97fa5e9e037",
+      "revision": "sha256:e1aa79d4e2a14863bbabbf209f8eec124a79b89b6ea54aab05a2aaa4b96b4465",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-        "sourceSnapshotDigest": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "sourceSnapshotDigest": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:36ffccc273b49545ef01a9adf545f8befbad61f4ca53c1baa617f14c29fa44e5",
+      "contentDigest": "sha256:3edd000d693a58a9cb5cbcbe99dcf14a66b939e685d390c06cb8724209aaf714",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -104875,9 +104875,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:aab56de4d87804922041f3dc2b16322ba369f96e88f0d61f2c8dbf9ec0095ccf",
+      "revision": "sha256:d586988522734816a35b411d36678f239712c6b178094933beee8c2752200a6c",
       "revisionInputs": {
-        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "authorityRevision": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -105324,7 +105324,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:cba370d7e7e7432e3faf6b115027ca14b30962360c18ab451f8aeef7c85781ec",
+    "contentDigest": "sha256:5a5ed590f1ffe3c8a4415d58254de53104e9cd9ee2012685accb35d4fae8f868",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -221469,7 +221469,7 @@
         "nativeBatch": {
           "sourceUrls": [
             "https://ai.google.dev/gemma/docs/core/gemma_on_gemini_api",
-            "https://ai.google.dev/gemini-api/docs/rate-limits#batch-api-rate-limits"
+            "https://aistudio.google.com/docs/rate-limits#batch-api"
           ],
           "status": "unverified"
         },
@@ -221821,7 +221821,7 @@
         "nativeBatch": {
           "sourceUrls": [
             "https://ai.google.dev/gemma/docs/core/gemma_on_gemini_api",
-            "https://ai.google.dev/gemini-api/docs/rate-limits#batch-api-rate-limits"
+            "https://aistudio.google.com/docs/rate-limits#batch-api"
           ],
           "status": "unverified"
         },
@@ -233451,7 +233451,7 @@
         "modelId": "aa-release:deepseek-v4-flash",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+            "https://docs.novita.ai/guides/llm-batch-api"
           ],
           "status": "unverified"
         },
@@ -234337,7 +234337,7 @@
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+            "https://docs.novita.ai/guides/llm-batch-api"
           ],
           "status": "unverified"
         },
@@ -234658,7 +234658,7 @@
         "modelId": "aa-release:minimax-m3-1-flash",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+            "https://docs.novita.ai/guides/llm-batch-api"
           ],
           "status": "unverified"
         },
@@ -236152,7 +236152,7 @@
         "modelId": "aa-release:hy3",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.novita.ai/guides/llm-batch-api#supported-models"
+            "https://docs.novita.ai/guides/llm-batch-api"
           ],
           "status": "unsupported"
         },
@@ -239860,7 +239860,7 @@
         "modelId": "aa-release:gpt-5-6-luna",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -240175,7 +240175,7 @@
         "modelId": "aa-release:gpt-5-6-sol",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -240449,7 +240449,7 @@
         "modelId": "aa-release:gpt-5-6-terra",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -240723,7 +240723,7 @@
         "modelId": "aa-release:gpt-6-astra",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -240965,7 +240965,7 @@
         "modelId": "aa-release:gpt-6-luna",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -241289,7 +241289,7 @@
         "modelId": "aa-release:gpt-6-sol",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -241507,7 +241507,7 @@
         "modelId": "aa-release:gpt-6-1-sol",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -242542,7 +242542,7 @@
         "modelId": "aa-release:o3",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -245244,7 +245244,7 @@
         "modelId": "aa-release:gpt-5-6-luna",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -245550,7 +245550,7 @@
         "modelId": "aa-release:gpt-5-6-sol",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -245856,7 +245856,7 @@
         "modelId": "aa-release:gpt-5-6-terra",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -246162,7 +246162,7 @@
         "modelId": "aa-release:gpt-6-astra",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -246396,7 +246396,7 @@
         "modelId": "aa-release:gpt-6-luna",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -246701,7 +246701,7 @@
         "modelId": "aa-release:gpt-6-sol",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -246907,7 +246907,7 @@
         "modelId": "aa-release:gpt-6-1-sol",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -247963,7 +247963,7 @@
         "modelId": "aa-release:o3",
         "nativeBatch": {
           "sourceUrls": [
-            "https://developers.openai.com/api/docs/guides/your-data#data-residency",
+            "https://developers.openai.com/api/docs/guides/data-residency#api-endpoint-tool-and-model-support",
             "https://developers.openai.com/api/reference/resources/batches/methods/create"
           ],
           "status": "supported"
@@ -248202,8 +248202,8 @@
         "modelId": "aa-release:minimax-m3",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -248501,8 +248501,8 @@
         "modelId": "aa-release:minimax-m3-1-flash",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -248798,8 +248798,8 @@
         "modelId": "aa-release:qwen3-coder-next",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -249095,8 +249095,8 @@
         "modelId": "aa-release:qwen3-5-397b-a17b",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -249393,8 +249393,8 @@
         "modelId": "aa-release:qwen3-6-35b-a3b",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -249687,8 +249687,8 @@
         "modelId": "aa-release:gemma-4-26b-a4b",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -249999,8 +249999,8 @@
         "modelId": "aa-release:gemma-4-31b",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -250310,8 +250310,8 @@
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -250563,8 +250563,8 @@
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -250868,8 +250868,8 @@
         "modelId": "aa-release:llama-3-3-instruct-70b",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -251167,8 +251167,8 @@
         "modelId": "aa-release:llama-4-maverick",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -251474,8 +251474,8 @@
         "modelId": "aa-release:qwen3-next-80b-a3b-instruct",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -251763,8 +251763,8 @@
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -252062,8 +252062,8 @@
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
-            "https://docs.parasail.io/parasail-docs/batch",
-            "https://docs.parasail.io/parasail-docs/batch/api-reference"
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/README.md#parasail-example",
+            "https://github.com/parasail-ai/openai-batch/blob/6008221a5e56f6933e9609df4ecea9744ad8b8c0/openai_batch/batch.py"
           ],
           "status": "unverified"
         },
@@ -271026,22 +271026,22 @@
         ]
       }
     ],
-    "revision": "sha256:9a5bacd4bb676c1d05e542e43dfc4b611c7d6b1b151fbbd855bba8631211176e",
+    "revision": "sha256:b6755ddfcbd22af500f75320f6a72e5f8a8f4fec96f94576f65219843f06a244",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:43db5a552bfb1f0d1a42f0f8b1be1b920013360489e77789794f9f476f5c2e8f",
+      "adapterRegistryDigest": "sha256:cac172b57b4c1516fc2e6fd2800cccbe90168ab2be5101774189fafb8ff804ae",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:3320d6c45f8f9bd8c50ace62abdbec0bdda5e731232f7f4522c213c94ece090d",
-        "revision": "sha256:c88fa99afe2cb60ae132f825961e321fb0e81f0684349eaf1fc75e7a835a329d"
+        "contentDigest": "sha256:9a5ce9e004bea02589085bde794245343c304f7c368873190eb1bf3d3475ecb0",
+        "revision": "sha256:dd70190e8ff65d860bbdefad7281908f2fbfc442a855166e53744e5ea3f2e1bd"
       },
-      "catalogueDigest": "sha256:b360027a8908021f2b2c3ac922fb322e9bc276875a2ea5819bc3741c845fd913",
+      "catalogueDigest": "sha256:06f29cb654ec06be2a33fb781e6ebd0ebc49eb69ae9a304723d9c75ddda8ab04",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:c1241854c9c5f2e60355fc7723e9dc3dc62bd6187f0553a4898e8e5b108bda5c",
-      "projectionContractRegistryDigest": "sha256:7533ebe15df06970514d4461a769a76f54bf12cd47a077d16c226e50b8442953",
-      "reviewedSourceDigest": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef",
-      "routingStrategyRegistryDigest": "sha256:b3976cb37c9fa9b7e8ff03c8de8275f3de3ff10cf4606524b13f52cc29aa3969",
+      "modelGroupStrategyRegistryDigest": "sha256:eaa4de862de9037cd01af4b55fd08152af55b95e3767cf5984e1525129e361dc",
+      "projectionContractRegistryDigest": "sha256:2777c3f298d1d40fdd5db6e7aa7947fd7cccacf7bc0b61003a0a94f35b725bb5",
+      "reviewedSourceDigest": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d",
+      "routingStrategyRegistryDigest": "sha256:c51039dc329534b6fa7bd3731cfe1abc4713a27ceff8e462e4f0e41f3ab3e27a",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:36ffccc273b49545ef01a9adf545f8befbad61f4ca53c1baa617f14c29fa44e5"
+      "tenantConfigurationDigest": "sha256:3edd000d693a58a9cb5cbcbe99dcf14a66b939e685d390c06cb8724209aaf714"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
@@ -291732,7 +291732,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:43db5a552bfb1f0d1a42f0f8b1be1b920013360489e77789794f9f476f5c2e8f",
+      "contentDigest": "sha256:cac172b57b4c1516fc2e6fd2800cccbe90168ab2be5101774189fafb8ff804ae",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -313763,9 +313763,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:124c97a300385b684a508a983040b879e49b7e8281f4e534ce86fae69ebad26f",
+      "revision": "sha256:07441efdb96ceba25ccf7b5f7799fb2a507dc352a9d07acff90b62a8a13e215d",
       "revisionInputs": {
-        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "authorityRevision": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -314598,7 +314598,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:3320d6c45f8f9bd8c50ace62abdbec0bdda5e731232f7f4522c213c94ece090d",
+      "contentDigest": "sha256:9a5ce9e004bea02589085bde794245343c304f7c368873190eb1bf3d3475ecb0",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -323965,9 +323965,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:c88fa99afe2cb60ae132f825961e321fb0e81f0684349eaf1fc75e7a835a329d",
+      "revision": "sha256:dd70190e8ff65d860bbdefad7281908f2fbfc442a855166e53744e5ea3f2e1bd",
       "revisionInputs": {
-        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "authorityRevision": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -355545,10 +355545,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:c1241854c9c5f2e60355fc7723e9dc3dc62bd6187f0553a4898e8e5b108bda5c",
-      "revision": "sha256:bcfd19cec6f8ea9ca31d4bf50d768524734e3f9bde5e4618813107c79349edf9",
+      "contentDigest": "sha256:eaa4de862de9037cd01af4b55fd08152af55b95e3767cf5984e1525129e361dc",
+      "revision": "sha256:21c2863e7e84dd60c04a12f18156420f16f0d8601c4333ac7a9e747b22cdf113",
       "revisionInputs": {
-        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "authorityRevision": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -355634,7 +355634,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:7533ebe15df06970514d4461a769a76f54bf12cd47a077d16c226e50b8442953",
+      "contentDigest": "sha256:2777c3f298d1d40fdd5db6e7aa7947fd7cccacf7bc0b61003a0a94f35b725bb5",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -357211,17 +357211,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:a6657a565fb4f9ab7ed7e6a63a467c27c030baace8858bc8ce2df63dd16e43ea",
+      "revision": "sha256:5cba41c00e7ae1012e8f0da3c0bf7fc00f756e641a7db6684f032dd8c48760fe",
       "revisionInputs": {
-        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "authorityRevision": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:b3976cb37c9fa9b7e8ff03c8de8275f3de3ff10cf4606524b13f52cc29aa3969",
-      "revision": "sha256:16b1179bf21f4ddfc37194e827f044908316593564e60d1e74f030be21e64436",
+      "contentDigest": "sha256:c51039dc329534b6fa7bd3731cfe1abc4713a27ceff8e462e4f0e41f3ab3e27a",
+      "revision": "sha256:7c556764993a982b3d72bf81be08f26a06fb9ade7118b7a609a3cdbe11625b3a",
       "revisionInputs": {
-        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
+        "authorityRevision": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

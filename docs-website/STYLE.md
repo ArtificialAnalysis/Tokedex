@@ -192,7 +192,7 @@ The site has three sections, **Gateway**, **SDK** and **CLI**, each with its own
 
 - A gateway page shows requests a client sends to the gateway. An SDK page shows calls on the `Router` object. A CLI page shows `tdx` commands and the JSON they print. Do not teach one inside the other; link across instead.
 - A CLI page links to the gateway page that explains a concept, such as presets or budgets, rather than explaining it again. The `tdx` command reference in `content/cli/reference/` is generated from the CLI's command schema, with a paragraph many commands share explained once on its index; change the help text, then run `pnpm --filter @tokedex/cli docs:generate` from `typescript/`.
-- Link text that crosses sections names the section: "see [Deploy to production](/gateway/deploy) in the gateway docs".
+- Name the destination section when linking across sections, as in `See [Deploy to production](/gateway/deploy) in the gateway docs.`
 
 ## Show gateway requests with curl
 
