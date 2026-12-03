@@ -345,6 +345,34 @@ function lastProviderFailure(provider: string) {
 }
 
 describe('compiled ModelGroup execution', () => {
+  it('intersects namespace modes across available candidates only', () => {
+    const supported = 'fixture/fixture-openai-responses-native';
+    const unsupported = 'fixture/fixture-openai-chat-only';
+    const clientDialectId = 'openai.responses';
+    const publicModelId = 'test/namespace-support';
+    const plan = modelGroupPlan([{ modelGroupId: 'namespace-support', publicModelId, models: [supported, unsupported], dialects: [clientDialectId] }]);
+    let readyModels = new Set<string>();
+    const compiled = engine(plan, async () => assert.fail('discovery must not dispatch'), {
+      isReady: (deploymentId) => readyModels.has(plan.deployments.find((deployment) => deployment.deploymentId === deploymentId)!.modelId),
+    });
+    const structuralProfile = compiled.routes().modelGroups.find((row) => row.publicModelId === publicModelId)!.clientProfile!;
+    assert.equal(structuralProfile.toolNamespaceModes, undefined);
+
+    for (const [models, modes] of [
+      [[supported], ['strict']],
+      [[supported, unsupported], undefined],
+      [[unsupported], undefined],
+      [[], undefined],
+    ] as const) {
+      readyModels = new Set(models.map(testModelId));
+      const inventory = compiled.modelGroups().find((row) => row.publicModelId === publicModelId)!;
+      const { toolNamespaceModes, ...profile } = inventory.clientProfile!;
+      assert.equal(inventory.available, models.length > 0);
+      assert.deepEqual(toolNamespaceModes, modes);
+      assert.deepEqual(profile, structuralProfile);
+    }
+  });
+
   for (const stream of [false, true]) for (const fidelity of ['strict', 'best_effort'] as const) it(`does not rank different models by context fit, stream=${stream}, fidelity=${fidelity}`, async () => {
     const models = ['fixture/fixture-openai-chat-none-tools', 'fixture/fixture-anthropic-twin'];
     const original = modelGroupPlan([{ modelGroupId: 'context-pair', publicModelId: 'test/context-pair', models }]);

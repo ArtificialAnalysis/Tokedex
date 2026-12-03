@@ -630,8 +630,15 @@ function scenarios({ authority, cells, credentials }) {
     },
   });
 
-  for (const defaultMode of new Set(cells.filter((cell) => cell.dialect === 'openai.chat-completions').map((cell) => authority.deploymentGroups.find((group) => group.publicModelId === cell.alias)?.operation.fidelityAdmission.defaultMode))) {
-    const { cell, group } = target(authority, cells, (group) => group.operation.fidelityAdmission.defaultMode === defaultMode && ['strict', 'best_effort'].every((policy) => group.operation.fidelityAdmission.requestModes.includes(policy)));
+  // Each case requests and calls with either policy, so only a Group admitting both can serve it,
+  // and the default modes covered are those such Groups carry (a strict-only Group defaults to strict
+  // and refuses best effort: there is no precedence to prove on it).
+  const admitsBoth = (group) => ['strict', 'best_effort'].every((policy) => group.operation.fidelityAdmission.requestModes.includes(policy));
+  const chatGroups = cells.filter((cell) => cell.dialect === 'openai.chat-completions')
+    .map((cell) => authority.deploymentGroups.find((group) => group.publicModelId === cell.alias && group.clientDialectId === cell.dialect))
+    .filter((group) => group?.enabled && admitsBoth(group));
+  for (const defaultMode of new Set(chatGroups.map((group) => group.operation.fidelityAdmission.defaultMode))) {
+    const { cell, group } = target(authority, cells, (group) => group.operation.fidelityAdmission.defaultMode === defaultMode && admitsBoth(group));
     const scope = singletonScope(authority, cell);
     for (const operation of ['responses.create', 'responses.stream']) {
       for (const requested of [undefined, 'strict', 'best_effort']) for (const called of [undefined, 'strict', 'best_effort']) {

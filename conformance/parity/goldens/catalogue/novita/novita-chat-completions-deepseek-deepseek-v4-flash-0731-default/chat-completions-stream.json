@@ -27,7 +27,7 @@
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "novita-chat-completions--deepseek/deepseek-v4-flash-0731--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "deepseek/deepseek-v4-flash-0731",
           "x-tokedex-provider": "novita",
           "x-tokedex-strategy": "routing.single.v1"

@@ -346,6 +346,51 @@
       }
     },
     {
+      "name": "required_nullable_prop",
+      "description": "The key is required, and its value can be a string or JSON null.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jsonSchema": {
+          "type": "object",
+          "properties": {
+            "comment": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "comment"
+          ],
+          "additionalProperties": false
+        },
+        "strictCompatible": true
+      }
+    },
+    {
       "name": "discriminated_union",
       "description": "z.discriminatedUnion is written as anyOf (Zod writes oneOf, which strict modes refuse); each branch closed.",
       "input": {

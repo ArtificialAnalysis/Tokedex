@@ -80,6 +80,7 @@ export function zodToRawJsonSchema(schema: ZodTypeAny): unknown {
       dropSafeIntegerBounds(context);
       writeDiscriminatedUnionAsAnyOf(context);
       writeTupleItemsByPosition(context);
+      writeNullableAsAnyOf(context);
     },
   });
 }
@@ -131,6 +132,16 @@ function writeTupleItemsByPosition({ zodSchema, jsonSchema }: OverrideContext): 
     ...(variants.length > positions ? { additionalItems: variants[positions] } : {}),
     ...others,
   });
+}
+
+// OpenAPI encodes a nullable value with an annotation that JSON Schema
+// validators ignore. Keep the full non-null branch, including enum values
+// and object constraints, and give null a branch of its own.
+function writeNullableAsAnyOf({ jsonSchema }: OverrideContext): void {
+  if (jsonSchema.nullable !== true) return;
+  const { nullable: _nullable, ...nonNull } = jsonSchema;
+  for (const key of Object.keys(jsonSchema)) delete (jsonSchema as Record<string, unknown>)[key];
+  jsonSchema.anyOf = [nonNull, { type: 'null' }];
 }
 
 /**

@@ -172,6 +172,8 @@ test("maintained selection creation and approved runner require exact enabled li
     cataloguePath,
     targetKind: "gateway-compiled",
     environment: {},
+    // Production compaction pins refer to Groups outside this synthetic catalogue.
+    pinnedCells: [],
     record: true,
     cellIds: [
       "non-agent-one-shot::curl::responses::synthetic-record-public::strict",

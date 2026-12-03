@@ -562,7 +562,7 @@ An admin fixes these in [Model access and limits](/gateway/model-access-and-limi
 
 Support depends on the client API and the model. The model list gives each model's client API, context window and Batch support, but not the features it accepts. To find out, try the request in the dashboard's **Playground**: start with plain text, then add streaming, tools, structured output, reasoning or images one at a time, so a refusal points at one feature.
 
-When a model cannot take a request exactly as sent, the gateway approximates it or refuses it with `422` `unsupported`, by the model's default. Send `x-tokedex-fidelity-policy: strict` to get the refusal, or `best_effort` to allow the approximation. Send `strict` when your code depends on the feature, such as structured output it parses, so a model that cannot honour it fails with `422` instead of dropping or approximating it; use `best_effort` when an approximate answer is still useful. These response headers report what happened:
+When a model cannot take a request exactly as sent, the gateway approximates it where the model allows that, and reports what it changed; otherwise it refuses with `422` `unsupported`. Approximating is the default, `best_effort`. Send `x-tokedex-fidelity-policy: strict` to get the refusal instead. Send `strict` when your code depends on the feature, such as structured output it parses, so a model that cannot honour it fails with `422` instead of dropping or approximating it; use `best_effort` when an approximate answer is still useful. These response headers report what happened:
 
 | Header | Holds |
 | --- | --- |

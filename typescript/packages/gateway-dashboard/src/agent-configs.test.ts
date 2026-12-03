@@ -5,7 +5,9 @@ import {
   CODING_AGENT_APIS,
   KEY_PLACEHOLDER,
   PRIMARY_CODING_AGENTS,
+  agentModelCandidates,
   agentSetup,
+  agentSetupModels,
   agentSetupPresentation,
   CODING_AGENT_DOCS,
   agentSetups,
@@ -151,7 +153,7 @@ describe('coding agent setups', () => {
     };
     const row = {
       id: model, kind: 'custom' as const, clientDialects: ['openai.chat-completions', 'openai.responses'],
-      clientProfiles: { 'openai.chat-completions': clientProfile, 'openai.responses': clientProfile },
+      clientProfiles: { 'openai.chat-completions': clientProfile, 'openai.responses': { ...clientProfile, toolNamespaceModes: ['best_effort'] as const } },
     };
     const context = { models: { chat: model, responses: model, messages: null }, catalogue: [row] };
     assert.ok(codingAgentSupportsModel('copilot', row));
@@ -166,7 +168,7 @@ describe('coding agent setups', () => {
 
   it('uses bundled Codex instructions and applies the gateway context limit without a catalogue', () => {
     const catalogue = [{ id: models.responses!, clientDialects: ['openai.responses'], clientProfiles: {
-      'openai.responses': { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const, contextWindowTokens: 32768 },
+      'openai.responses': { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const, contextWindowTokens: 32768 },
     } }];
     const codex = setup('codex', { catalogue });
     assert.deepEqual(codex.methods.map(({ kind }) => kind), ['prompt', 'command', 'config', 'desktop']);
@@ -179,6 +181,26 @@ describe('coding agent setups', () => {
     assert.match(method(codex, 'prompt').text, /Remove any model_catalog_json and model_instructions_file/);
   });
 
+  it('offers Codex only routes admitting namespaces in the fidelity mode its setup sends', () => {
+    const responses = 'openai.responses';
+    const native = { providerDialectIds: [responses], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const };
+    const translated = { ...native, providerDialectIds: ['google.generate-content'], fidelityModes: ['strict', 'best_effort'] as const };
+    const compatible = [
+      { id: 'fixture-native-namespaces', clientDialects: [responses], clientProfiles: { [responses]: { ...native, toolNamespaceModes: ['strict'] as const } } },
+      { id: 'fixture-translated-namespaces', clientDialects: [responses], clientProfiles: { [responses]: { ...translated, toolNamespaceModes: ['best_effort'] as const } } },
+    ];
+    const unsupported = { id: 'fixture-native-no-namespaces', clientDialects: [responses], clientProfiles: { [responses]: native } };
+    const wrongFidelity = { id: 'fixture-namespace-wrong-fidelity', clientDialects: [responses], clientProfiles: { [responses]: { ...translated, toolNamespaceModes: ['strict'] as const } } };
+    const unknown = { id: 'fixture-missing-profile', clientDialects: [responses] };
+    const catalogue = [unsupported, ...compatible, wrongFidelity, unknown];
+    assert.deepEqual(agentModelCandidates('codex', catalogue, null).map(({ id }) => id), compatible.map(({ id }) => id));
+    assert.equal(agentSetupModels('codex', catalogue, [unsupported.id]).responses, null);
+    assert.equal(codingAgentSupportsModel('pi', unsupported), true);
+    assert.deepEqual(setup('codex', { catalogue, models: { chat: null, messages: null, responses: unsupported.id } }).methods.map(({ kind }) => kind), ['settings']);
+    const translatedSetup = setup('codex', { catalogue, models: { chat: null, messages: null, responses: compatible[1]!.id } });
+    assert.match(method(translatedSetup, 'config').text, /"x-tokedex-fidelity-policy" = "best_effort"/u);
+  });
+
   it('enables Codex reasoning summaries only when the route advertises a supported value', () => {
     for (const [reasoningSummaries, summary] of [
       [['auto', 'detailed'], 'auto'],
@@ -188,7 +210,7 @@ describe('coding agent setups', () => {
       [['future-value'], 'none'],
     ] as const) {
       const catalogue = [{ id: models.responses!, clientDialects: ['openai.responses'], clientProfiles: {
-        'openai.responses': { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], reasoningSummaries, fidelityModes: ['strict'] as const },
+        'openai.responses': { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], reasoningSummaries, fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const },
       } }];
       const codex = setup('codex', { catalogue });
       assert.ok(method(codex, 'config').text.includes(`model_reasoning_summary = "${summary}"`));
@@ -241,7 +263,7 @@ describe('coding agent setups', () => {
 
   it('selects Codex compatibility only where the catalogue permits it', () => {
     const catalogue = [{ id: 'fixture-responses', clientDialects: ['openai.responses'], clientProfiles: {
-      'openai.responses': { providerDialectIds: [], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict', 'best_effort'] as const },
+      'openai.responses': { providerDialectIds: [], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict', 'best_effort'] as const, toolNamespaceModes: ['best_effort'] as const },
     } }];
     const codex = setup('codex', { catalogue });
     assert.match(method(codex, 'config').text, /model_reasoning_effort = "medium"/);

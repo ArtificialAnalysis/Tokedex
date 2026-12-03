@@ -502,6 +502,11 @@ const SCHEMA_CASES: readonly SchemaCase[] = [
     schema: z.object({ a: z.string(), b: z.string().optional() }),
   },
   {
+    name: 'required_nullable_prop',
+    description: 'The key is required, and its value can be a string or JSON null.',
+    schema: z.object({ comment: z.string().nullable() }),
+  },
+  {
     name: 'discriminated_union',
     description: 'z.discriminatedUnion is written as anyOf (Zod writes oneOf, which strict modes refuse); each branch closed.',
     schema: z.object({

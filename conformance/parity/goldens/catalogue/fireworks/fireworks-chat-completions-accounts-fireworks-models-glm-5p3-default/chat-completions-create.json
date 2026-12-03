@@ -25,7 +25,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/glm-5p3--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "accounts/fireworks/models/glm-5p3",
           "x-tokedex-provider": "fireworks",
           "x-tokedex-strategy": "routing.single.v1"

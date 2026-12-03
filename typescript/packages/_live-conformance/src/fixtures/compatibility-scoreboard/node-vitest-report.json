@@ -220,8 +220,8 @@
         },
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies mistral-mistral-large-4-0-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies mistral-mistral-large-4-0-responses.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies mistral-ministral-8b-2512-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies mistral-ministral-8b-2512-responses.tool-history-replay across three public turns",
           "status": "passed"
         },
         {
@@ -634,8 +634,8 @@
         },
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies mistral-mistral-large-4-0-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies mistral-mistral-large-4-0-chat-completions.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies mistral-ministral-8b-2512-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies mistral-ministral-8b-2512-chat-completions.tool-history-replay across three public turns",
           "status": "passed"
         },
         {
@@ -736,8 +736,8 @@
         },
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies mistral-mistral-large-4-0-messages.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies mistral-mistral-large-4-0-messages.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies mistral-ministral-8b-2512-messages.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies mistral-ministral-8b-2512-messages.tool-history-replay across three public turns",
           "status": "passed"
         },
         {

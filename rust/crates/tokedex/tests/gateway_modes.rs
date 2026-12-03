@@ -255,6 +255,53 @@ async fn responses_parse_preserves_wire_response_and_validates_only_completed_an
 }
 
 #[tokio::test]
+async fn responses_parse_sends_a_required_nullable_field_and_parses_null() {
+    #[derive(Debug, schemars::JsonSchema, serde::Deserialize, PartialEq)]
+    struct Answer {
+        #[schemars(schema_with = "tokedex::nullable_schema::<String>")]
+        comment: Option<String>,
+    }
+
+    let http = mock(|request| {
+        assert!(request.url.ends_with("/v1/responses"));
+        assert_eq!(
+            request.body["text"]["format"]["schema"],
+            json!({
+                "type": "object",
+                "properties": { "comment": { "anyOf": [{ "type": "string" }, { "type": "null" }] } },
+                "required": ["comment"],
+                "additionalProperties": false,
+            }),
+        );
+        json_response(
+            200,
+            json!({
+                "object":"response", "id":"resp-fixture", "model":"fixture", "created_at":1,
+                "status":"completed", "output":[{
+                    "type":"message", "status":"completed", "role":"assistant",
+                    "content":[{"type":"output_text", "text":"{\"comment\":null}"}],
+                }],
+            }),
+        )
+    });
+    let router = Router::new(GatewayOptions {
+        transport: Some(http),
+        ..GatewayOptions::new("https://fixture.example", "fixture-key")
+    })
+    .unwrap();
+
+    let parsed = router
+        .responses()
+        .parse::<Answer>(tokedex::wire::ResponsesRequest::new(
+            "fixture",
+            "Return an empty comment.",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(parsed.output_parsed, Some(Answer { comment: None }));
+}
+
+#[tokio::test]
 async fn embedded_file_batch_cleans_up_only_definitive_rejections() {
     let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
     let compiled = catalogue.compiled();

@@ -337,21 +337,7 @@ The header does the same as the option, and a gateway reads it too. If either on
 
 ## Default policy
 
-With no policy set, the model's own default for [[api-name]] applies, and it differs between models:
-
-:::when api=responses
-
-- `openai/gpt-6-luna` and `anthropic/claude-haiku-5.5` are `strict`;
-- `google/gemini-3.5-flash-lite` is `best_effort`.
-
-:::
-
-:::when api=chat,messages
-
-- `anthropic/claude-haiku-5.5` is `strict`;
-- `openai/gpt-6-luna` and `google/gemini-3.5-flash-lite` are `best_effort`.
-
-:::
+With no policy set, a call is `best_effort`: the model applies the approximations reviewed for it on [[api-name]] and reports each one. Strict is yours to ask for. A model served natively on [[api-name]] usually has nothing to approximate, so it takes each request exactly or refuses it under either policy.
 
 :::when lang=ts
 
@@ -361,7 +347,7 @@ A [router](/sdk/models#routers) that chooses among several models, such as `aa/f
 
 :::when lang=py,rust
 
-A [router](/sdk/models#routers) that chooses among several models, such as `aa/fastest`, uses the default of each model it tries, so one attempt can be `strict` and the next `best_effort`. Set the policy on calls to such a router ID, so every attempt follows the same rule.
+A [router](/sdk/models#routers) that chooses among several models, such as `aa/fastest`, uses the default of each model it tries. Set the policy on calls to such a router ID, so every attempt follows the same rule.
 
 :::
 

@@ -92,6 +92,7 @@ export interface CatalogueClientProfile {
   readonly reasoningEfforts: readonly string[];
   readonly reasoningSummaries?: readonly string[];
   readonly reasoningModes: readonly string[];
+  readonly toolNamespaceModes?: readonly ('strict' | 'best_effort')[];
   readonly fidelityModes: readonly ('strict' | 'best_effort')[];
   readonly contextWindowTokens?: number;
   readonly maxOutputTokens?: number;

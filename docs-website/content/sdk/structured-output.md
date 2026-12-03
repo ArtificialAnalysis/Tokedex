@@ -404,6 +404,12 @@ The schema must be an object that strict JSON Schema can express. Every field is
 
 :::
 
+:::when api=responses,gemini lang=rust
+
+For a required nullable field such as `comment: Option<String>`, add `#[schemars(schema_with = "tokedex::nullable_schema::<String>")]`. This keeps the field in the schema and allows a JSON `null` value.
+
+:::
+
 :::when api=chat
 
 With `strict: true`, list every property in `required` and set `additionalProperties` to `false`.
@@ -496,13 +502,13 @@ match router.responses().parse::<Country>(request).await {
 
 :::when api=responses,gemini
 
-The call fails with [[StructuredOutputError|ValidationError|Error::StructuredOutput]], whether the reply is not JSON or does not match. The SDK makes one call and never retries, and a provider failure raises the usual Router error instead; see [Errors, retries and timeouts](/sdk/errors-and-retries). If a retry suits your task, write it yourself and cap the attempts, because each one is another billed call.
+If the reply is invalid JSON or fails schema validation, the call raises [[StructuredOutputError|ValidationError|Error::StructuredOutput]] without sending another request. Provider and network failures still follow the Router's [retry and fallback policy](/sdk/errors-and-retries#retries-and-provider-fallback). If you retry a validation failure yourself, cap the attempts because each can incur another charge.
 
 :::
 
 :::when api=chat,messages
 
-The check in the opening sample fails on text that is not JSON, at [[JSON.parse|model_validate_json|serde_json::from_str]], and on JSON that does not match, at [[Country.parse|model_validate_json|serde_json::from_str]]. The Router returns the reply as the model wrote it and never retries. If a retry suits your task, write it yourself and cap the attempts, because each one is another billed call.
+The check in the opening sample fails on invalid JSON at [[JSON.parse|model_validate_json|serde_json::from_str]] and on a schema mismatch at [[Country.parse|model_validate_json|serde_json::from_str]]. Your check runs after the Router returns the reply, so validation failures do not trigger another request. The Router's [retry and fallback policy](/sdk/errors-and-retries#retries-and-provider-fallback) applies to provider and network failures before you receive the reply. If you retry a validation failure yourself, cap the attempts because each can incur another charge.
 
 :::
 

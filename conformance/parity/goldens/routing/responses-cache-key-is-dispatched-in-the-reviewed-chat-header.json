@@ -22,7 +22,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
           "x-tokedex-provider": "fireworks",
           "x-tokedex-strategy": "routing.single.v1"
@@ -59,6 +59,12 @@
             "output_tokens_details": {
               "reasoning_tokens": 0
             }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "fireworks:openai-chat",
+            "fidelity": "native",
+            "degradations": []
           }
         }
       }
@@ -123,6 +129,12 @@
           "reasoning_tokens": 0
         },
         "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "fireworks:openai-chat"
       }
     }
   },

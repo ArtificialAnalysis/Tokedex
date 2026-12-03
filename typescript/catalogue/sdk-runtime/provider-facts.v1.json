@@ -1,10 +1,10 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:1b13961116c2319b4fee09f0f4557717a21f66e379925228e025e7d4fa4d133b",
-    "catalogueRevision": "sha256:a66fb6ea67c9eb8ec0dd03ef4cd5cfb1aa660fed8bff76665c274ab1212c9621",
-    "resolvedRoutersDigest": "sha256:36adf6f669be73c30e3cddb53c072780c0a1e2336519df1a88018c5ec8a4664f",
-    "reviewedSupplementDigest": "sha256:6ce40024df3c8c75a000e3573dc2e76e3a49d3c0cb2da32d19f5c1b9a697c753",
+    "runtimeDigest": "sha256:2525c5ded801b60d1ea34e8326cc8e3ee052f3b840a8dbccc8b5bac76f9d914a",
+    "catalogueRevision": "sha256:26fd308b139e70c5bb6aa3cf7d16901277e25a1965c7030579e0496f77479907",
+    "resolvedRoutersDigest": "sha256:33ff052c9e5434cf51e5d7759cc3a4f0dd7ab5faff92306726c2ad5811048c62",
+    "reviewedSupplementDigest": "sha256:4d2ceb749cdedf6d52eb7d3548ea89349fb72dc83c632ebf813985cbea229a92",
     "compatibleHostsDigest": "sha256:c8caa73316b4a3af547645c0c50bdd16c99fc0fd287a48f77d02ef3e4f870d28",
     "staticAuthProfilesDigest": "sha256:8205c831b307f1778cab402496e833b2a8d1be864f7f68ef494fc179b02d4da0",
     "reservedCredentialsDigest": "sha256:3a0c97b92e30164573687cedb169b4207f89ee6e4bba770488bebd50aeb444f7",
@@ -3242,6 +3242,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:5a6c48e4dbff973f071e83f733e53bf16db4348e4bcd276d05f36a7f8378af98",
-  "contentDigest": "sha256:22e55a9705f1745e98366050ec318b64e05c64df27aca1931c5e7203185724d0"
+  "revision": "sha256:f23a68565c7048939229dbb70d5efa1ffda8e79edd97d5e7a00e54e3e29893d4",
+  "contentDigest": "sha256:bb1304ba3e181c7959182b3451d5b99addfac3bd6e24b0781141846bc02960f2"
 }

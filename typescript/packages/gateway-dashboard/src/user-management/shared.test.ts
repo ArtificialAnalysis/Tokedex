@@ -758,6 +758,7 @@ describe('snippets', () => {
         reasoningEfforts: ['low', 7, 'high'], fidelityModes: ['strict', 'unknown', 'best_effort'],
         reasoningModes: ['adaptive', false],
         reasoningSummaries: ['auto', false, 'detailed'],
+        toolNamespaceModes: ['strict', 'unknown', 'best_effort'],
         contextWindowTokens: 32000, maxOutputTokens: -1,
       } },
     }, { id: 'fixture-custom', clientDialects: ['openai.responses'], kind: 'custom' }] });
@@ -766,6 +767,7 @@ describe('snippets', () => {
       reasoningEfforts: ['low', 'high'], fidelityModes: ['strict', 'best_effort'], contextWindowTokens: 32000,
       reasoningModes: ['adaptive'],
       reasoningSummaries: ['auto', 'detailed'],
+      toolNamespaceModes: ['strict', 'best_effort'],
     } });
     assert.equal(models[1]?.clientProfiles, undefined);
     const snippets = buildKeySnippets({ ...base, models: snippetModels(models, null), catalogue: models });

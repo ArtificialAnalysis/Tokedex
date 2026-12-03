@@ -13,7 +13,7 @@
 // `agent:<id>` (`x-tokedex-tags`), so a trace says which agent made it and the
 // quick start can tell an agent's request from its own curl.
 
-import { CLIENT_DIALECTS, catalogueCandidates, preferredCodingAgentModel, type CatalogueModelRow, type ClientApi, type ModelCandidate } from './model-choice.js';
+import { CLIENT_DIALECTS, catalogueCandidates, preferredCodingAgentModel, type CatalogueClientProfile, type CatalogueModelRow, type ClientApi, type ModelCandidate } from './model-choice.js';
 
 /** What a snippet or config names when no model is callable on its API yet: plainly a placeholder. */
 export const MODEL_PLACEHOLDER = '<model>';
@@ -284,12 +284,18 @@ export function codingAgentApis(id: CodingAgentId): readonly ClientApi[] {
   return id === 'pi' || id === 'opencode' || id === 'deepseek-harness' ? ['chat', 'responses'] : [CODING_AGENT_APIS[id]];
 }
 
+function agentFidelityMode(id: CodingAgentId, profile?: CatalogueClientProfile): 'strict' | 'best_effort' {
+  return (id === 'codex' || id === 'claude-code') && profile?.fidelityModes.includes('best_effort') ? 'best_effort' : 'strict';
+}
+
 function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi): boolean {
   const profile = row?.clientProfiles?.[CLIENT_DIALECTS[api]];
   // Without an explicit thinking effort Copilot CLI sends frequency_penalty and
   // presence_penalty, which the gateway's Chat ingress does not support.
   if (id === 'copilot' && row !== undefined && thinkingEffort(profile?.reasoningEfforts ?? []) === undefined) return false;
-  if (profile === undefined) return row === undefined || row.clientDialects.includes(CLIENT_DIALECTS[api]);
+  if (profile === undefined) return row === undefined || (id !== 'codex' && row.clientDialects.includes(CLIENT_DIALECTS[api]));
+  // Codex declares function-tool namespaces in its first Responses request.
+  if (id === 'codex' && !profile.toolNamespaceModes?.includes(agentFidelityMode(id, profile))) return false;
   if (thinkingEffort(profile.reasoningEfforts) !== undefined && thinkingEffort(agentThinkingEfforts(id, profile.reasoningEfforts)) === undefined) return false;
   const providers = profile.providerDialectIds;
   // Chat and Messages cannot express store:false; a translated Responses provider would
@@ -454,8 +460,8 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
   const effort = thinkingEffort(efforts);
   const label = CODING_AGENT_LABELS[id];
   const tag = agentTag(id);
-  const fidelity = (id === 'codex' || id === 'claude-code') && profile?.fidelityModes.includes('best_effort') ? 'best_effort' : undefined;
-  const headers = { [TAGS_HEADER]: tag, ...(fidelity === undefined ? {} : { 'x-tokedex-fidelity-policy': fidelity }) };
+  const fidelity = agentFidelityMode(id, profile);
+  const headers = { [TAGS_HEADER]: tag, ...(fidelity === 'strict' ? {} : { 'x-tokedex-fidelity-policy': fidelity }) };
   const thinking = effort === undefined
     ? 'This route does not advertise a supported thinking effort. Choose another model or agent to set an explicit effort.'
     : row?.kind === 'custom'
@@ -471,7 +477,8 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
   if (row !== undefined && !codingAgentSupportsModel(id, row)) {
     const reason = id === 'copilot' && effort === undefined
       ? 'Copilot CLI requires an explicit thinking effort to omit unsupported frequency_penalty and presence_penalty fields. This model does not advertise a supported effort on Chat Completions.'
-      : `${label} has no supported setup that preserves this model’s thinking and stateless requests through the gateway.`;
+      : id === 'codex' ? 'Codex requires support for tool namespaces and compatible thinking settings on OpenAI Responses.'
+        : `${label} has no supported setup that preserves this model’s thinking and stateless requests through the gateway.`;
     return setup(false, [plain('settings', 'Choose another model or agent', 'text', `${reason} Choose another listed model, or use Pi or OpenCode for ${model}.`)]);
   }
   switch (id) {

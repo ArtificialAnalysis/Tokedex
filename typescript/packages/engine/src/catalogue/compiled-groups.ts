@@ -769,6 +769,8 @@ export interface CompiledClientProfile {
   readonly reasoningModes: readonly string[];
   /** Summary values admitted by every serving member, omitted when none are shared. */
   readonly reasoningSummaries?: readonly string[];
+  /** Fidelity modes in which this route admits Responses function-tool namespaces. */
+  readonly toolNamespaceModes?: readonly FidelityPolicy[];
   readonly fidelityModes: readonly ('strict' | 'best_effort')[];
   readonly contextWindowTokens?: number;
   readonly maxOutputTokens?: number;
@@ -1364,10 +1366,38 @@ function largestKnown(values: readonly (number | undefined)[]): number | undefin
 /** A handle's approval is set once and frozen, so its profile is computed once. */
 const CLIENT_PROFILES = new WeakMap<CompiledPublicGroup, CompiledClientProfile>();
 
-function groupClientProfile(group: CompiledPublicGroup): CompiledClientProfile {
+function groupClientProfile(group: CompiledPublicGroup, readyMembers?: readonly CompiledGroupMember[]): CompiledClientProfile {
   let profile = CLIENT_PROFILES.get(group);
   if (profile === undefined) CLIENT_PROFILES.set(group, profile = computedGroupClientProfile(group));
-  return profile;
+  if (readyMembers === undefined || profile.toolNamespaceModes === undefined || readyMembers.length === APPROVED_GROUPS.get(group)!.members.length) return profile;
+  const { toolNamespaceModes: _modes, ...rest } = profile;
+  return Object.freeze({ ...rest, ...toolNamespaceProfile(groupToolNamespaceModes(group, readyMembers)) });
+}
+
+function toolNamespaceProfile(modes: readonly FidelityPolicy[]): Pick<CompiledClientProfile, 'toolNamespaceModes'> {
+  return modes.length === 0 ? {} : { toolNamespaceModes: Object.freeze(modes) };
+}
+
+function groupToolNamespaceModes(group: CompiledPublicGroup, members: readonly CompiledGroupMember[]): readonly FidelityPolicy[] {
+  const operation = group.group.operation;
+  if (operation.clientDialectId !== 'openai.responses') return [];
+  const native = sameProtocolTarget(group) && !declaresToolProjection(group);
+  const decision = native ? undefined : toolProjectionDecision(group, 'operational.tool-namespace');
+  if (!native && decision === undefined) return [];
+  const capabilityId = native ? 'tools.namespace' : 'tools.function-roundtrip';
+  const { behaviorContracts } = APPROVED_GROUPS.get(group)!;
+  const contractIds = new Set(operation.effectiveBehaviorBindings.filter(({ behaviorContractId }) => (
+    behaviorContracts.get(behaviorContractId)?.capabilityId === capabilityId
+  )).map(({ behaviorContractId }) => behaviorContractId));
+  if (contractIds.size === 0) return [];
+  const admissions = members.flatMap(({ binding: { deployment } }) => {
+    const target = deployment.operations.find(({ operationId }) => operationId === operation.operationId)!;
+    return target.effectiveBehaviorBindings.some(({ behaviorContractId }) => contractIds.has(behaviorContractId))
+      ? [memberFidelityAdmission(target.fidelityAdmission, group.group.projectionContract.fidelityCeiling)] : [];
+  });
+  return operation.fidelityAdmission.requestModes.filter((mode) => (native || mode === 'best_effort') && admissions.some((admission) => (
+    admission.requestModes.includes(mode) && (decision === undefined || admission.degradationDecisions.some((memberDecision) => sameJson(memberDecision, decision)))
+  )));
 }
 
 function computedGroupClientProfile(group: CompiledPublicGroup): CompiledClientProfile {
@@ -1394,6 +1424,7 @@ function computedGroupClientProfile(group: CompiledPublicGroup): CompiledClientP
     reasoningEfforts: clientEffortValues(sharedParameterValues('reasoning.effort'), group.group.clientDialectId, providerHosted),
     reasoningModes: sharedParameterValues('reasoning.mode'),
     ...(reasoningSummaries.length === 0 ? {} : { reasoningSummaries }),
+    ...toolNamespaceProfile(groupToolNamespaceModes(group, approved.members)),
     fidelityModes: Object.freeze([...operation.fidelityAdmission.requestModes]),
     ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
@@ -1402,8 +1433,9 @@ function computedGroupClientProfile(group: CompiledPublicGroup): CompiledClientP
 
 // A ModelGroup may send a request to any candidate Group, with no limit filter
 // across them, so it keeps the smallest of their advertised limits.
-function modelGroupClientProfile(candidates: readonly CompiledPublicGroup[]): CompiledClientProfile {
-  const profiles = candidates.map(groupClientProfile);
+function modelGroupClientProfile(candidates: readonly CompiledPublicGroup[], namespaceModesFor: (group: CompiledPublicGroup) => readonly FidelityPolicy[] | undefined): CompiledClientProfile {
+  const profiles = candidates.map((group) => groupClientProfile(group));
+  const namespaceModes = candidates.map(namespaceModesFor).filter((modes) => modes !== undefined);
   const contextWindowTokens = smallestKnown(profiles.map((profile) => profile.contextWindowTokens));
   const maxOutputTokens = smallestKnown(profiles.map((profile) => profile.maxOutputTokens));
   const reasoningSummaries = sharedValues(profiles.map((profile) => profile.reasoningSummaries ?? []));
@@ -1412,6 +1444,7 @@ function modelGroupClientProfile(candidates: readonly CompiledPublicGroup[]): Co
     reasoningEfforts: sharedValues(profiles.map((profile) => profile.reasoningEfforts)),
     reasoningModes: sharedValues(profiles.map((profile) => profile.reasoningModes)),
     ...(reasoningSummaries.length === 0 ? {} : { reasoningSummaries }),
+    ...toolNamespaceProfile(sharedValues(namespaceModes)),
     fidelityModes: sharedValues(profiles.map((profile) => profile.fidelityModes)),
     ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
@@ -1423,13 +1456,13 @@ function exceedsDeploymentOutputMaximum(request: CanonicalResponseRequest, deplo
   return request.maxOutputTokens != null && maximum !== undefined && request.maxOutputTokens > maximum;
 }
 
-function groupRoute(group: CompiledPublicGroup): CompiledGroupRoute {
+function groupRoute(group: CompiledPublicGroup, readyMembers?: readonly CompiledGroupMember[]): CompiledGroupRoute {
   const contextWindowTokens = groupContextWindowTokens(group);
   const providerManagedFallback = APPROVED_GROUPS.get(group)?.providerManagedFallback;
   return Object.freeze({
     providerIds: Object.freeze([...new Set((APPROVED_GROUPS.get(group)?.members ?? []).map((member) => member.binding.deployment.providerId))].sort()),
     routingStrategyId: group.group.routingStrategy.routingStrategyId,
-    clientProfile: groupClientProfile(group),
+    clientProfile: groupClientProfile(group, readyMembers),
     configurationRevision: group.configurationRevision,
     configurationContentDigest: group.configurationContentDigest,
     tenantId: group.tenantId,
@@ -1455,10 +1488,12 @@ function groupRoute(group: CompiledPublicGroup): CompiledGroupRoute {
   });
 }
 
-function modelGroupRoute(handle: CompiledPublicModelGroup, approved: ApprovedModelGroup): CompiledModelGroupRoute {
+function modelGroupRoute(handle: CompiledPublicModelGroup, approved: ApprovedModelGroup,
+  namespaceModesFor = (group: CompiledPublicGroup): readonly FidelityPolicy[] | undefined => groupClientProfile(group).toolNamespaceModes ?? []): CompiledModelGroupRoute {
+  const clientProfile = modelGroupClientProfile(approved.candidates, namespaceModesFor);
   return Object.freeze({
-    clientProfile: approved.efforts === undefined ? modelGroupClientProfile(approved.candidates)
-      : Object.freeze({ ...modelGroupClientProfile(approved.candidates), reasoningEfforts: approved.efforts.offered }),
+    clientProfile: approved.efforts === undefined ? clientProfile
+      : Object.freeze({ ...clientProfile, reasoningEfforts: approved.efforts.offered }),
     configurationRevision: handle.configurationRevision,
     configurationContentDigest: handle.configurationContentDigest,
     tenantId: handle.tenantId,
@@ -4904,9 +4939,7 @@ function customToolProjectionFeature(): string | undefined {
 
 function customToolApproximated(group: CompiledPublicGroup): boolean {
   const semanticFeatureId = customToolProjectionFeature();
-  return semanticFeatureId !== undefined && group.group.operation.fidelityAdmission.degradationDecisions.some((decision) => (
-    decision.when.canonicalPath === TOOL_PROJECTION_PATH && decision.when.semanticFeatureId === semanticFeatureId
-  ));
+  return semanticFeatureId !== undefined && toolProjectionDecision(group, semanticFeatureId) !== undefined;
 }
 
 // Continuation domains whose upstream has no custom tool: its codec sends one
@@ -4927,6 +4960,12 @@ function declaresToolProjection(group: CompiledPublicGroup): boolean {
   return group.group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.when.canonicalPath === TOOL_PROJECTION_PATH);
 }
 
+function toolProjectionDecision(group: CompiledPublicGroup, semanticFeatureId: string) {
+  return group.group.operation.fidelityAdmission.degradationDecisions.find((decision) => (
+    decision.when.canonicalPath === TOOL_PROJECTION_PATH && decision.when.semanticFeatureId === semanticFeatureId
+  ));
+}
+
 function projectUnsupportedToolFamilies(
   group: CompiledPublicGroup,
   request: CanonicalResponseRequest,
@@ -4945,9 +4984,7 @@ function projectUnsupportedToolFamilies(
   let projected: { readonly index: number; readonly tool: ToolDefinition } | undefined;
   const declare = (index: number | undefined, tool: ToolDefinition | undefined, semanticFeatureId: string, feature: string, target: string, reason: string, path = TOOL_PROJECTION_PATH): void => {
     if (index !== undefined && tool !== undefined) projected ??= { index, tool };
-    const decision = group.group.operation.fidelityAdmission.degradationDecisions.find((candidate) => (
-      candidate.when.canonicalPath === TOOL_PROJECTION_PATH && candidate.when.semanticFeatureId === semanticFeatureId
-    ));
+    const decision = toolProjectionDecision(group, semanticFeatureId);
     if (decision === undefined) {
       if (index !== undefined && tool !== undefined) throw unsupportedToolError('Group request has an unadmitted tool family', 'unadmitted-tool', index, tool);
       throw unsupportedRequestError('Group request has unadmitted custom tool history');
@@ -6186,7 +6223,7 @@ export class CompiledGroupConfiguration {
 
   routes(): CompiledRoutes {
     return Object.freeze({
-      groups: Object.freeze([...this.#byId.values()].map(groupRoute)),
+      groups: Object.freeze([...this.#byId.values()].map((group) => groupRoute(group))),
       modelGroups: Object.freeze(this.#modelGroups.map((handle) => modelGroupRoute(handle, APPROVED_MODEL_GROUPS.get(handle)!))),
     });
   }
@@ -6194,12 +6231,15 @@ export class CompiledGroupConfiguration {
   all(scope?: CompiledDiscoveryContext): readonly CompiledGroupInventory[] {
     const context = scope === undefined ? undefined : snapshotCallCredentials(scope);
     const memo: DiscoverableMemo = new Map();
-    return Object.freeze([...this.#byId.values()].map((group) => Object.freeze({
-      ...groupRoute(group),
-      available: this.#approval(group).members.some(({ binding: { deployment } }) => this.#discoverableOnce(memo, context, group.tenantId, deployment)),
-      readyProviderIds: this.#readyProviders(this.#reachableGroups(group), context, [], memo),
-      nativeBatch: this.#batchCapabilities([group], group.group.enabled),
-    })));
+    return Object.freeze([...this.#byId.values()].map((group) => {
+      const ready = this.#discoveryMembers(group, context, [], memo);
+      return Object.freeze({
+        ...groupRoute(group, ready),
+        available: ready.length > 0,
+        readyProviderIds: this.#readyProviders(this.#reachableGroups(group), context, [], memo),
+        nativeBatch: this.#batchCapabilities([group], group.group.enabled),
+      });
+    }));
   }
 
   /**
@@ -6215,6 +6255,12 @@ export class CompiledGroupConfiguration {
     const answer = this.#discoverable(context, tenantId, deployment);
     memo.set(key, answer);
     return answer;
+  }
+
+  #discoveryMembers(group: CompiledPublicGroup, context: CredentialContext | undefined, layers: ReturnType<typeof modelGroupProviderLayers>, memo: DiscoverableMemo): readonly CompiledGroupMember[] {
+    return this.#approval(group).members.filter(({ binding: { deployment } }) => (
+      providerAllowed(layers, deployment.providerId) && this.#discoverableOnce(memo, context, group.tenantId, deployment)
+    ));
   }
 
   /**
@@ -6321,13 +6367,19 @@ export class CompiledGroupConfiguration {
           return { ...candidate, providers };
         }),
       }, context);
-      const ready = approved.candidates.some((candidate) => {
-        if (servable !== undefined && !servable.has(candidate.group.canonicalModelId)) return false;
-        return readiness.candidates.some((entry) => entry.modelId === candidate.group.canonicalModelId && entry.available);
-      });
+      const readyModels = new Set(readiness.candidates.filter(({ available, modelId }) => available
+        && (servable === undefined || servable.has(modelId))).map(({ modelId }) => modelId));
+      const ready = approved.candidates.some(({ group }) => readyModels.has(group.canonicalModelId));
       const unavailableReason = approved.providerConfined ? 'no-ready-candidate' as const : !hasQualifyingMember(approved) ? 'no-qualifying-member' as const : ready ? undefined : 'no-ready-candidate' as const;
       return Object.freeze({
-        ...modelGroupRoute(handle, approved),
+        ...modelGroupRoute(handle, approved, (group) => {
+          if (!readyModels.has(group.group.canonicalModelId)) return undefined;
+          const owner = this.#own(group);
+          const layers = modelGroupProviderLayers(approved.modelGroup, approved.modelGroup.models.find((member) => member.modelId === group.group.canonicalModelId));
+          const members = owner.#discoveryMembers(group, context, layers, memoFor(owner));
+          // An available Group with no namespace support still vetoes these modes.
+          return members.length === 0 ? undefined : groupClientProfile(group, members).toolNamespaceModes ?? [];
+        }),
         available: unavailableReason === undefined,
         readyProviderIds: Object.freeze([...new Set(approved.dialect.candidates.flatMap((candidate) => {
           const group = this.#candidateGroup(candidate.groupId);

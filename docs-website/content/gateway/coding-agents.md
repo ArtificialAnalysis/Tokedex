@@ -19,7 +19,7 @@ You need: the agent, and an API key that can call the model or a role that can c
 
 ## Supported agents
 
-Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline. **Model** lists the models your key can call on the API the agent speaks; if the panel says there is no supported setup, choose another agent, such as Pi or OpenCode. For Claude Code, choose a model Anthropic serves, because on an OpenAI model it can stop when it compacts its context; see [below](#claude-code-compaction-on-openai-models).
+Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline. **Model** lists the compatible models your key can call with the selected agent. If the panel says there is no supported setup, choose another agent, such as Pi or OpenCode. For Claude Code, choose a model Anthropic serves. An OpenAI model can stop Claude Code when it [compacts its context](#claude-code-compaction-on-openai-models).
 
 A key made on **Home** is your Quick start key: it calls every model you may use and never expires. Keep it for your own computer. For an agent anywhere else, such as a shared machine, create a key from the **Coding agent** template under **API keys**: it expires after 30 days and has a $50 monthly budget, so a key left behind stops on its own and its spend is capped.
 

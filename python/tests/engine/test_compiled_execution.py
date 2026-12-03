@@ -2448,13 +2448,15 @@ async def test_compiled_cache_header_is_scoped_by_owner_model_and_public_key() -
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
 
-        async def invoke(owner: str, model: str, cache: Json) -> None:
+        async def invoke(
+            owner: str, model: str, cache: Json, options: CallOptions | None = None
+        ) -> None:
             engine = CompiledEngine(
                 credentials={"FIREWORKS_API_KEY": "fixture"},
                 http_client=client,
                 continuation=ContinuationOptions(owner_key=owner),
             )
-            await engine.create({"model": model, "input": "hi", "promptCache": cache})
+            await engine.create({"model": model, "input": "hi", "promptCache": cache}, options)
 
         for owner, model, key in [
             ("owner-one", first, "cache-one"),
@@ -2464,8 +2466,14 @@ async def test_compiled_cache_header_is_scoped_by_owner_model_and_public_key() -
             ("owner-one", first, "cache-two"),
         ]:
             await invoke(owner, model, {"key": key})
+        # Strict refuses a retention the deployment can't honour; best effort would drop it.
         with pytest.raises(FidelityError, match=r"\$\.promptCache"):
-            await invoke("owner-one", first, {"key": "cache-one", "retention": "24h"})
+            await invoke(
+                "owner-one",
+                first,
+                {"key": "cache-one", "retention": "24h"},
+                CallOptions(fidelity="strict"),
+            )
     affinity = [request.headers["x-session-affinity"] for request in sent]
     assert len(affinity) == 5
     assert affinity[0] == affinity[1]

@@ -6,6 +6,8 @@ tagged release, so changes accumulate under **Unreleased**.
 
 ## [Unreleased]
 
+- Use `nullable_schema` to include a required field that accepts JSON null in
+  typed structured output.
 - **Breaking: unlisted models use a provider list.** Pass the upstream model ID
   as written and set `RouterBuilder::providers` or `RequestOptions::providers`
   on the embedded Router. This replaces the `passthrough/` model syntax. A

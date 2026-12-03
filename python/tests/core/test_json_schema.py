@@ -90,6 +90,10 @@ class _OptionalProp(BaseModel):
     b: str | None = None
 
 
+class _RequiredNullableProp(BaseModel):
+    comment: str | None
+
+
 # Pydantic multiple inheritance merges the fields into one object, as a Zod
 # intersection of two objects does.
 class _IntersectA(BaseModel):
@@ -133,6 +137,7 @@ _MODEL_PRODUCERS: dict[str, Any] = {
     "open_record": _record_pipeline,
     "default_value": lambda: pydantic_to_strict_json_schema(_DefaultValue),
     "optional_prop": lambda: pydantic_to_strict_json_schema(_OptionalProp),
+    "required_nullable_prop": lambda: pydantic_to_strict_json_schema(_RequiredNullableProp),
     "intersection_merged_object": lambda: pydantic_to_strict_json_schema(_IntersectionMerged),
     "discriminated_union": lambda: pydantic_to_strict_json_schema(_DiscriminatedUnion),
 }
