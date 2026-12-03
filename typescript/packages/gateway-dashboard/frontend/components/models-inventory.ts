@@ -91,6 +91,11 @@ function pendingStatus(draft: ModelToggleDraft): InventoryStatus {
   };
 }
 
+/** No provider with ready credentials and endpoint hosts the model, so adding one is the fix. */
+const NO_PROVIDER: InventoryStatus = {
+  status: 'needs-attention', statusLabel: 'No provider available', statusDetail: 'Add a provider hosting the model.',
+};
+
 function groupStatus(enabled: boolean, group?: client.CompiledGroupView): InventoryStatus {
   if (!enabled || group?.gatewayStatus === 'disabled') return {
     status: 'disabled', statusLabel: 'Disabled', statusDetail: 'Requests are turned off for this route.',
@@ -98,6 +103,7 @@ function groupStatus(enabled: boolean, group?: client.CompiledGroupView): Invent
   if (group?.gatewayStatus === 'unsupported_by_gateway') return {
     status: 'needs-attention', statusLabel: 'Unsupported API', statusDetail: 'This gateway does not support this model on this API format.',
   };
+  if (group?.available === false && group.readyProviderIds?.length === 0) return NO_PROVIDER;
   if (group?.available === false) return {
     status: 'needs-attention', statusLabel: 'Needs setup', statusDetail: 'Check this route’s endpoint configuration and provider credentials.',
   };
@@ -187,6 +193,8 @@ function rowStatus(routes: readonly ModelInventoryRoute[]): InventoryStatus {
   const available = routes.filter((route) => route.status === 'available').length;
   const attention = routes.some((route) => route.status === 'needs-attention');
   const disabled = routes.some((route) => route.status === 'disabled');
+  const active = routes.filter((route) => route.status !== 'disabled');
+  if (active.length > 0 && active.every((route) => route.statusLabel === NO_PROVIDER.statusLabel)) return NO_PROVIDER;
   if (attention || (disabled && routes.some((route) => route.enabled === true))) return {
     status: 'needs-attention',
     statusLabel: available > 0 ? 'Partially available' : 'Needs attention',

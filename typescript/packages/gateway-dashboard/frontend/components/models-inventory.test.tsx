@@ -78,6 +78,25 @@ test('uses the address compiled instance for readiness and preserves unknown rea
 });
 
 
+test('says no provider is available when no provider hosting the model is ready, on one route or every route', () => {
+  const chat = source('fixture-chat');
+  const messages = source('fixture-messages', MESSAGES);
+  const addresses = [address(chat, 'team/model'), address(messages, 'team/model')];
+  const unready = { available: false, providerIds: ['fixture-provider'], readyProviderIds: [] };
+  const routes = (extra: Partial<client.CompiledGroupView>) => buildModelsInventory(input({
+    view: view([chat, messages], addresses),
+    groups: [group(chat, { groupId: addresses[0]!.groupId, ...unready }), group(messages, { groupId: addresses[1]!.groupId, ...unready, ...extra })],
+  })).models[0]!;
+  const none = routes({});
+  assert.equal(none.status, 'needs-attention');
+  assert.equal(none.statusLabel, 'No provider available');
+  assert.equal(none.statusDetail, 'Add a provider hosting the model.');
+  assert.deepEqual(none.routes.map((route) => route.statusLabel), ['No provider available', 'No provider available']);
+  const mixed = routes({ readyProviderIds: ['fixture-provider'] });
+  assert.equal(mixed.statusLabel, 'Needs attention', 'a route with a ready provider needs a different fix');
+  assert.match(mixed.statusDetail, /0 of 2 API routes reported available/);
+});
+
 test('keeps released IDs visible as unconfigured without treating them as disabled routes', () => {
   const base = source('fixture-source');
   const mapped = { ...address(base, 'fixture-public'), sourceGroupId: null, origin: 'released' as const };
