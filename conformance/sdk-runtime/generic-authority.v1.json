@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:4c77debbef5ca685281cda158bd24c2699cab87fdc64c0d5c03a9804556b1c3a",
+  "revision": "sha256:2f815dd6dae31a9b752a48899dcd806c28018c3a429faacf9bf0653687eb74ab",
   "revisionInputs": {
-    "reviewedSourceDigest": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef",
+    "reviewedSourceDigest": "sha256:dfa3500f273add29f7d6e2e82a8c9de4cadb1de3f1ce6c7c7791380687cec97d",
     "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-    "catalogueDigest": "sha256:91717b6fabd0269d0bed814b7dee22ba5928a13ee0f954c913b0dc0cf7c3b0e2",
-    "tenantConfigurationDigest": "sha256:22effaa380644cf3d4ac131dbad808b36423ce93788ef0052ccaf198facfebea",
-    "adapterRegistryDigest": "sha256:43db5a552bfb1f0d1a42f0f8b1be1b920013360489e77789794f9f476f5c2e8f",
+    "catalogueDigest": "sha256:e6dd186361ab8ec58b0f9165efbe5887dd9a9521b4059faeb9c53a10a20ffba9",
+    "tenantConfigurationDigest": "sha256:837da106d432d33a725ce444b8c696a92ba361cfd514ee72fb97d568ea0c1407",
+    "adapterRegistryDigest": "sha256:cac172b57b4c1516fc2e6fd2800cccbe90168ab2be5101774189fafb8ff804ae",
     "behaviorContractRegistry": {
-      "revision": "sha256:c88fa99afe2cb60ae132f825961e321fb0e81f0684349eaf1fc75e7a835a329d",
-      "contentDigest": "sha256:a99e5d496d72b422a0cbfe0ff48829cc403b757df4721579566d0d3799603883"
+      "revision": "sha256:dd70190e8ff65d860bbdefad7281908f2fbfc442a855166e53744e5ea3f2e1bd",
+      "contentDigest": "sha256:74faa250288a29d80dd405e75ecf481148bf0cee6cfeb48396a38fe44a037298"
     },
-    "projectionContractRegistryDigest": "sha256:7533ebe15df06970514d4461a769a76f54bf12cd47a077d16c226e50b8442953",
-    "routingStrategyRegistryDigest": "sha256:b3976cb37c9fa9b7e8ff03c8de8275f3de3ff10cf4606524b13f52cc29aa3969",
+    "projectionContractRegistryDigest": "sha256:2777c3f298d1d40fdd5db6e7aa7947fd7cccacf7bc0b61003a0a94f35b725bb5",
+    "routingStrategyRegistryDigest": "sha256:c51039dc329534b6fa7bd3731cfe1abc4713a27ceff8e462e4f0e41f3ab3e27a",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:fef915ec7cf7c9b000aa0eb27ae187894e415940a17fdfe036178e64e84d8023",
+  "contentDigest": "sha256:3c3db91f7c02708a0da4642393136ac9fb698a3729f5543360d23740c5c570db",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {

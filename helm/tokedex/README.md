@@ -145,7 +145,7 @@ planned data cutover. Installing a different mode does not copy existing data.
   `persistence.accessMode: ReadWriteOncePod` with a compatible CSI driver.
 - **Custody.** For AWS KMS, set `custody.mode: kms` and `custody.kmsKeyId`.
   Supply `TOKEDEX_KEK_KMS_REGION` and the AWS credentials required by the
-  [gateway custody implementation](../../docs/credential-custody.md#kms-aws-today)
+  [gateway custody implementation](../../docs/credential-custody.md#kms-aws)
   through `extraEnv`. The gateway volume still preserves unwritten spend.
 - **Scaling.** Use `replicaCount` for fixed capacity or `autoscaling` for CPU
   autoscaling. Autoscaling requires the Kubernetes resource metrics API and a

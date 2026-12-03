@@ -15,8 +15,9 @@ export const metadata: Metadata = {
 
 /**
  * The home page is built from components, not rendered from content/index.md.
- * That file is the page's Markdown twin for agents and the CLI's bundled guide:
- * when the copy here changes, change it there too.
+ * That file is the page's Markdown twin for the search index, agents and the
+ * CLI's bundled guide. Keep its copy and heading anchors in sync with the
+ * rendered sections.
  */
 export default function Home() {
   return (

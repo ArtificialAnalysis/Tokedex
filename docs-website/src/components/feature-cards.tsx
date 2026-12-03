@@ -43,7 +43,7 @@ const FEATURES = [
 
 export function FeatureCards() {
   return (
-    <section aria-labelledby="home-features">
+    <section id="what-it-does" aria-labelledby="home-features">
       <h2 className="home-heading" id="home-features">
         What it does
       </h2>

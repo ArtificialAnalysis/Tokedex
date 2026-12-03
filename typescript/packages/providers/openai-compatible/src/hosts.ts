@@ -293,7 +293,7 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     // max_tokens bounds reasoning on Kimi K3.1 Pro.
     maxTokensField: 'max_tokens',
   }),
-  // From https://docs.mistral.ai/openapi.yaml and https://docs.mistral.ai/studio/conversations/reasoning.
+  // From https://docs.mistral.ai/openapi.yaml and https://docs.mistral.ai/inference/conversations/reasoning.
   // Own-key transport only: Mistral's terms need its written authorisation before third parties get access.
   Object.freeze({
     providerId: 'mistral',

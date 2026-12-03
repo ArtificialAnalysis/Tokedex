@@ -23,7 +23,7 @@ const LINKS = [
 /** How to contribute: issues, not pull requests. Mirrors "Contribute" in content/index.md. */
 export function Contribute() {
   return (
-    <section aria-labelledby="home-contribute">
+    <section id="contribute" aria-labelledby="home-contribute">
       <h2 className="home-heading" id="home-contribute">
         Contribute
       </h2>

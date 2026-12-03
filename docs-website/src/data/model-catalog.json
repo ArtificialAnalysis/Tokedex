@@ -1,6 +1,6 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:cba370d7e7e7432e3faf6b115027ca14b30962360c18ab451f8aeef7c85781ec",
+  "authorityDigest": "sha256:5a5ed590f1ffe3c8a4415d58254de53104e9cd9ee2012685accb35d4fae8f868",
   "metadataDigest": "sha256:1e635f509e8c8e3e6ed7599959dda5fb90ddd4587f8ffb47a03816edbec1d9b4",
   "deploymentGroups": [
     {

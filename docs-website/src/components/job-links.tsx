@@ -27,7 +27,7 @@ const JOBS = [
 
 export function JobLinks() {
   return (
-    <section aria-labelledby="home-jobs">
+    <section id="start-with-your-job" aria-labelledby="home-jobs">
       <h2 className="home-heading" id="home-jobs">
         Start with your job
       </h2>
