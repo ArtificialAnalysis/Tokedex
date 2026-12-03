@@ -10,10 +10,7 @@ import { packSdkDependencies } from "./pack-sdk-dependencies.mjs";
 const registry = "https://registry.npmjs.org/";
 const cliPackage = "@tokedex/cli";
 const releaseRoots = ["@tokedex/sdk", cliPackage];
-// Private until Tokedex launches. Then set this to "public" and tag a release:
-// publishing with --access also changes the access of an existing package.
-const npmAccess = "restricted";
-const npmStatus = npmAccess === "public" ? "public" : "private";
+const npmAccess = "public";
 
 export function matchesPublishedIntegrity(artifact, publishedIntegrity) {
   if (publishedIntegrity === artifact.integrity) return true;
@@ -210,13 +207,13 @@ export function publishRelease(directory, { run = spawnSync, sleep = sleepSync }
     if (response.error || response.status !== 0 || (value !== "public" && value !== "private")) {
       throw new Error(`Cannot read the npm access of ${artifact.name}: ${response.stderr || response.error?.message || response.stdout}`);
     }
-    if (value !== npmStatus) mismatched.push(artifact.name);
+    if (value !== npmAccess) mismatched.push(artifact.name);
   }
   if (mismatched.length) {
-    throw new Error(`These npm packages are not ${npmStatus}: ${mismatched.join(", ")}. ` +
-      `An owner of the npm organization runs \`npm access set status=${npmStatus} <package>\` for each one.`);
+    throw new Error(`These npm packages are not ${npmAccess}: ${mismatched.join(", ")}. ` +
+      `An owner of the npm organization runs \`npm access set status=${npmAccess} <package>\` for each one.`);
   }
-  process.stdout.write(`Verified all ${packages.length} npm packages are ${npmStatus}.\n`);
+  process.stdout.write(`Verified all ${packages.length} npm packages are ${npmAccess}.\n`);
 }
 
 if (isInvokedAsMain(import.meta.url)) {

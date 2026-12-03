@@ -114,7 +114,7 @@ A timeout in a loaded local run is not evidence of a regression. Rerun that file
 
 ## Continuous Integration
 
-Validation runs before a change is published here: every Vitest project, the endpoint replays, SDK parity, the Python and Rust suites, the docs samples, the self-host artifacts and the gateway image. This repository's own workflows only publish. A `v*` tag runs `npm-publish.yml`, `pypi-publish.yml`, `crates-publish.yml` and `gateway-publish.yml` (Docker Hub), each of which checks the artifact it is about to upload (`.github/AGENTS.md`). The npm packages publish with restricted access until launch (`npmAccess` in `typescript/scripts/npm-release.mjs`).
+Validation runs before a change is published here: every Vitest project, the endpoint replays, SDK parity, the Python and Rust suites, the docs samples, the self-host artifacts and the gateway image. This repository's own workflows only publish. A `v*` tag runs `npm-publish.yml`, `pypi-publish.yml`, `crates-publish.yml` and `gateway-publish.yml` (Docker Hub), each of which checks the artifact it is about to upload (`.github/AGENTS.md`). The npm packages publish with public access (`npmAccess` in `typescript/scripts/npm-release.mjs`).
 
 ## Upstream
 
@@ -122,7 +122,7 @@ This tree is exported here verbatim from the private repository; `.github/` is t
 
 ## Commit & Pull Request Guidelines
 
-Use concise imperative subjects that say what changes, as `git log` shows ("Keep the npm packages private until launch"). Keep pull requests focused, and fill in the pull request template: Problem and Solution short enough to read in 30 seconds, Proof (Before/After screenshots for dashboard changes, a short recording for CLI output), and the commands you ran under Testing. Confirm CI passes.
+Use concise imperative subjects that say what changes, as `git log` shows ("Default Tokedex Compose to the published gateway image"). Keep pull requests focused, and fill in the pull request template: Problem and Solution short enough to read in 30 seconds, Proof (Before/After screenshots for dashboard changes, a short recording for CLI output), and the commands you ran under Testing. Confirm CI passes.
 
 ## Development Credentials
 

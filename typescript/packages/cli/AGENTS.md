@@ -50,4 +50,4 @@ CI installs gitleaks, fish and zsh, runs `build:refs` and the test typecheck, th
 
 When `TOKEDEX_MANAGED_WORKER_DIR` is set, it also refuses the names and hosts that directory declares; the maintainers' CI sets it.
 
-A `v*` tag publishes the CLI to npm together with the SDK (`npm-publish.yml`, `typescript/scripts/npm-release.mjs`), with restricted access until launch.
+A `v*` tag publishes the CLI and SDK to npm with public access (`npm-publish.yml`, `typescript/scripts/npm-release.mjs`).

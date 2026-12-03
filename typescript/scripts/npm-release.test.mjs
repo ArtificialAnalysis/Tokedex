@@ -42,7 +42,7 @@ function fixture(version = "1.2.3") {
 const absent = () => ({ status: 1, stdout: JSON.stringify({ error: { code: "E404" } }) });
 const success = () => ({ status: 0, stdout: "{}" });
 // `npm access get status <name> --registry <url> --json` names the package in args[3].
-const access = (args, status = "private") => ({ status: 0, stdout: JSON.stringify({ [args[3]]: status }) });
+const access = (args, status = "public") => ({ status: 0, stdout: JSON.stringify({ [args[3]]: status }) });
 
 test("release tags produce synchronized stable and prerelease versions", () => {
   assert.deepEqual(releaseVersion("v1.2.3"), { version: "1.2.3", distTag: "latest" });
@@ -70,7 +70,7 @@ test("publishes verified tarballs in dependency order after checking all version
     assert.equal(calls[index].command, "npm");
     assert.deepEqual(calls[index].args, ["view", `${artifact.name}@1.2.3`, "dist.integrity", "--registry", "https://registry.npmjs.org/", "--json"]);
     assert.deepEqual(calls[index + count].args, [
-      "publish", join(root, artifact.file), "--access", "restricted", "--tag", "latest",
+      "publish", join(root, artifact.file), "--access", "public", "--tag", "latest",
       "--ignore-scripts", "--registry", "https://registry.npmjs.org/", "--json",
     ]);
     assert.deepEqual(calls[index + 2 * count].args, [
@@ -79,19 +79,19 @@ test("publishes verified tarballs in dependency order after checking all version
   }
 });
 
-test("fails after publishing when any package in the private family is public", () => {
+test("fails after publishing when any package in the public family is private", () => {
   const { root, manifest } = fixture();
   const published = [];
   assert.throws(() => publishRelease(root, {
     run(command, args) {
       if (args[0] === "view") return absent();
       if (args[0] === "access") {
-        return access(args, ["@tokedex/sdk", "@tokedex/cli"].includes(args[3]) ? "public" : "private");
+        return access(args, ["@tokedex/sdk", "@tokedex/cli"].includes(args[3]) ? "private" : "public");
       }
       published.push(args[1]);
       return success();
     },
-  }), /not private: @tokedex\/sdk, @tokedex\/cli\. An owner of the npm organization runs `npm access set status=private <package>`/u);
+  }), /not public: @tokedex\/sdk, @tokedex\/cli\. An owner of the npm organization runs `npm access set status=public <package>`/u);
   assert.equal(published.length, manifest.packages.length);
 });
 
@@ -103,9 +103,9 @@ test("checks access even when every version was already published", () => {
     run(command, args) {
       if (args[0] === "view") return { status: 0, stdout: JSON.stringify(integrity.get(args[1])) };
       assert.equal(args[0], "access");
-      return access(args, args[3] === "@tokedex/example-support" ? "public" : "private");
+      return access(args, args[3] === "@tokedex/example-support" ? "private" : "public");
     },
-  }), /not private: @tokedex\/example-support\./u);
+  }), /not public: @tokedex\/example-support\./u);
 });
 
 test("fails when npm cannot report a package's access", () => {
@@ -386,7 +386,7 @@ test("prepares the real tagged SDK and CLI deterministically without changing so
     run(command, args) {
       if (args[0] === "view") return absent();
       if (args[0] === "access") return access(args);
-      assert.equal(args[args.indexOf("--access") + 1], "restricted");
+      assert.equal(args[args.indexOf("--access") + 1], "public");
       assert.equal(args[args.indexOf("--tag") + 1], "next");
       published += 1;
       return success();
