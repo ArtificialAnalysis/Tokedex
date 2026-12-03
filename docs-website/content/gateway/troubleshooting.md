@@ -43,7 +43,7 @@ You need: `kubectl` access to the release, here `tokedex` in the namespace `toke
 
 :::when platform=docker
 
-You need: the clone you started the gateway in with `docker compose up --build`, as in the [Gateway quickstart](/gateway/quickstart). For an error a request returns, see [Errors, limits and request IDs](/gateway/errors-and-limits).
+Run these commands from the clone you used in the [Gateway quickstart](/gateway/quickstart). For an error a request returns, see [Errors, limits and request IDs](/gateway/errors-and-limits).
 
 :::
 

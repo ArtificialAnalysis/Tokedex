@@ -166,13 +166,14 @@ export function createInMemoryAccessStore(options: InMemoryAccessStoreOptions = 
       if (liveEphemeral(key, storeClock()) !== undefined) return undefined;
       return writeEphemeral(draft, (ephemeralRows.get(key)?.version ?? 0) + 1);
     },
-    async compareAndSet(namespace, kind, id, expectedVersion, next) {
+    async compareAndSet(namespace, kind, id, expectedVersion, next, expectedExpiresAt) {
       open();
       assertAccessTarget(namespace, kind, id);
       if (next !== null) assertEphemeralDraftTarget(next, namespace, kind, id);
+      if (expectedExpiresAt !== undefined) assertAccessTimestamp(expectedExpiresAt, 'expectedExpiresAt');
       const key = ephemeralId(namespace, kind, id);
       const current = liveEphemeral(key, storeClock());
-      if (current === undefined || current.version !== expectedVersion) return false;
+      if (current === undefined || current.version !== expectedVersion || (expectedExpiresAt !== undefined && current.expiresAt !== expectedExpiresAt)) return false;
       if (next === null) ephemeralRows.delete(key);
       else writeEphemeral(next, current.version + 1);
       return true;

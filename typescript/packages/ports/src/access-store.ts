@@ -188,8 +188,8 @@ export interface EphemeralStore {
   put(record: EphemeralDraft): Promise<EphemeralRecord>;
   /** Single winner: undefined when a live record already holds the id. */
   putIfAbsent(record: EphemeralDraft): Promise<EphemeralRecord | undefined>;
-  /** `next: null` deletes; single-use consumption is a compare-and-set to null. */
-  compareAndSet(namespace: string, kind: string, id: string, expectedVersion: number, next: EphemeralDraft | null): Promise<boolean>;
+  /** `next: null` deletes. Match the observed expiry too when a reclaimed id may have restarted at the same version after pruning. */
+  compareAndSet(namespace: string, kind: string, id: string, expectedVersion: number, next: EphemeralDraft | null, expectedExpiresAt?: AccessTimestamp): Promise<boolean>;
   /** Atomic delete-and-insert (session rotation); false when the old record is gone or moved on. */
   replace(namespace: string, kind: string, oldId: string, expectedVersion: number, next: EphemeralDraft): Promise<boolean>;
   listByParent(namespace: string, kind: string, parentId: string, now: AccessTimestamp, limit: number): Promise<readonly EphemeralRecord[]>;

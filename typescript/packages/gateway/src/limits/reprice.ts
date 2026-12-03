@@ -77,7 +77,7 @@ export interface RepriceOutcome {
   /** Those priced from an estimate of their usage. */
   readonly estimatedCalls: number;
   readonly costNanoUsd: number;
-  /** Calls still without a price: no price covers them, or (priced meanwhile) another request priced them. */
+  /** Calls the scan found without a covering price. */
   readonly unpricedCalls: number;
   /** The workspaces whose spend the priced calls added to, sorted. */
   readonly workspaceIds: readonly string[];
@@ -125,7 +125,6 @@ export async function repriceUnpriced(request: RepriceRequest): Promise<RepriceO
         return [{ ...settlement, costNanoUsd: entry.costNanoUsd, pricing: entry.pricing }];
       })
       : entries.length === 0 ? [] : (await request.ledger.reprice(entries)).repriced;
-    unpricedCalls += entries.length - priced.length;
     for (const settlement of priced) {
       calls += 1;
       estimatedCalls += settlement.pricing === 'estimated' ? 1 : 0;

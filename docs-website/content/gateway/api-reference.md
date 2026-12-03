@@ -54,6 +54,8 @@ The paths take no other query string: a `key` parameter, or a stream request wit
 
 An upload goes to Google under the gateway's own Google key, in the SDK's own chunks, each no larger than the gateway's request limit. Google keeps a file for 48 hours; each key's files count against limits the operator sets with `TOKEDEX_FILES_MAX_FILES_PER_KEY` and `TOKEDEX_FILES_MAX_BYTES_PER_KEY`, and an upload past them returns `413`. Every Files call takes a request from the key's rate limit and spends no budget. A prompt may name in `fileData.fileUri` only a file your key uploaded through the gateway: any other URI on Google's API host returns `403`, and such a prompt is served only by a model on that Google key.
 
+The gateway ties files and unfinished uploads to the Google API key that opened them. After changing that key, upload again even if both keys belong to the same Google Cloud project. If the original key is restored, its unexpired files and uploads become available again. Files and uploads recorded before the gateway started tracking the Google key also need to be uploaded again.
+
 Use the exact public model ID from discovery in `{model}`, such as `{{models.google}}`. The slash may be literal, as Google's SDK sends it, or encoded once as uppercase `%2F`, as the Tokedex SDK sends it. The same rule applies to model lookups. The gateway decodes once and matches the installed ID exactly: it does not infer a maker, retain retired bare IDs as aliases, or change case. Double or mixed encoding, empty or extra components, and dot-segment model components are rejected. Explicitly installed custom model atoms remain addressable; these public URL rules do not rename provider-native wire models.
 
 :::

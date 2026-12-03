@@ -144,8 +144,10 @@ const cached = createRouter({
     onCacheLookup: [
       (req, ctx) => {
         const key = JSON.stringify(req.messages);
+        const hit = cache.get(key);
+        if (hit !== undefined) return hit;
         keys.set(ctx.requestId, key);
-        return cache.get(key);
+        return undefined;
       },
     ],
     onCompletion: [
@@ -154,6 +156,12 @@ const cached = createRouter({
         if (key !== undefined) cache.set(key, res);
         keys.delete(ctx.requestId);
         return res;
+      },
+    ],
+    onError: [
+      (_error, _req, ctx) => {
+        keys.delete(ctx.requestId);
+        return undefined;
       },
     ],
   },
@@ -171,8 +179,11 @@ keys: dict[str, str] = {}
 
 def lookup(req, ctx):
     key = json.dumps([m.model_dump(by_alias=True, mode="json") for m in req.messages])
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
     keys[ctx.request_id] = key
-    return cache.get(key)
+    return None
 
 
 def store(res, ctx):
@@ -182,9 +193,13 @@ def store(res, ctx):
     return res
 
 
+def forget(_error, _req, ctx):
+    keys.pop(ctx.request_id, None)
+
+
 cached = create_router(
     routes=[Route(provider=provider, model="gpt-6-luna")],
-    hooks=Hooks(on_cache_lookup=[lookup], on_completion=[store]),
+    hooks=Hooks(on_cache_lookup=[lookup], on_completion=[store], on_error=[forget]),
 )
 ```
 
@@ -194,7 +209,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use tokedex_core::errors::RouterError;
-use tokedex_core::hooks::{Hook, HookCtx};
+use tokedex_core::hooks::{Hook, HookCtx, OnErrorDecision};
 use tokedex_core::types::{ChatRequest, ChatResponse};
 
 #[derive(Default)]
@@ -207,8 +222,11 @@ struct ResponseCache {
 impl Hook for ResponseCache {
     async fn on_cache_lookup(&self, req: &ChatRequest, ctx: &HookCtx) -> Result<Option<ChatResponse>, RouterError> {
         let key = serde_json::to_string(&req.messages).unwrap_or_default();
-        self.keys.lock().unwrap().insert(ctx.request_id.clone(), key.clone());
-        Ok(self.entries.lock().unwrap().get(&key).cloned())
+        if let Some(hit) = self.entries.lock().unwrap().get(&key).cloned() {
+            return Ok(Some(hit));
+        }
+        self.keys.lock().unwrap().insert(ctx.request_id.clone(), key);
+        Ok(None)
     }
 
     async fn on_completion(&self, res: ChatResponse, ctx: &HookCtx) -> Result<ChatResponse, RouterError> {
@@ -217,10 +235,15 @@ impl Hook for ResponseCache {
         }
         Ok(res)
     }
+
+    async fn on_error(&self, _err: &RouterError, _req: &ChatRequest, ctx: &HookCtx) -> Result<Option<OnErrorDecision>, RouterError> {
+        self.keys.lock().unwrap().remove(&ctx.request_id);
+        Ok(None)
+    }
 }
 ```
 
-A response from [[onCacheLookup|on_cache_lookup]] goes back without calling the provider. [[onCompletion|on_completion]] sees each provider response, so the cache stores it there under the same request ID.
+A cache hit returns straight from [[onCacheLookup|on_cache_lookup]]. On a miss, save the key by request ID so [[onCompletion|on_completion]] can store the provider response. The completion and error hooks both remove the temporary key. A retry looks up the cache again.
 
 > **Tip:** Build the key from every part of the request that changes the answer, not only the messages as here, so a call with other tools or settings does not get another call's response. Limit the cache's size too: this one grows with every new request.
 

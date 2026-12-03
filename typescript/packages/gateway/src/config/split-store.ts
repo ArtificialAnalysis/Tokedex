@@ -16,6 +16,7 @@ import type { ConfigStore, StoreWriteOptions } from './store.js';
 import { catalogueUpgradeReport } from '../compiled/catalogue-report.js';
 import { parseCatalogueReports } from '@tokedex/gateway-dashboard/client';
 import { publicModelIdKey, storedOperatorModelId } from '../compiled/operator/declarations.js';
+import { gatewayAdminLauncher } from '../admin-cli/launcher.js';
 
 const OPERATOR_SCHEMA = 'gateway-operator-config.v1';
 const CATALOGUE_SCHEMA = 'gateway-catalogue.v1';
@@ -161,7 +162,7 @@ export function createSplitConfigStore(
     const operatorApproved = derived.planDigest !== undefined && operator.approval?.planDigest === derived.planDigest &&
       operator.approval.cataloguePublicationId === catalogue.storePublicationId;
     if (catalogue.detachedPlanDigest !== derived.planDigest && !operatorApproved) throw catalogueOutOfSync(catalogueText, catalogue.digest,
-      configuration('effective detached router plan was not approved for this publication'), true);
+      configuration('effective detached router plan was not approved for this publication'), 'review');
     const { generated } = derived;
     const publication = latestPublication(operator.state, catalogue);
     return { ...operator.state, ...publication, catalogueAuthoring: structuredClone(catalogue.authoring),
@@ -192,10 +193,11 @@ export function createSplitConfigStore(
       ...(state.catalogueRecovery === undefined ? {} : { recovery: state.catalogueRecovery }) };
     return { catalogue, generated };
   }
-  function catalogueOutOfSync(text: string | undefined, storedRevision = 'unknown', error?: unknown, readable = false): CatalogueOutOfSync {
+  function catalogueOutOfSync(text: string | undefined, storedRevision = 'unknown', error?: unknown,
+    recovery: 'rebuild' | 'review' | 'approval-required' = 'rebuild'): CatalogueOutOfSync {
     return new CatalogueOutOfSync({ location: documents.catalogueLocation, storedRevision,
-      installedRevision: authoringDigest(installed.authoring), ownership: readable && error instanceof Error ? error : upstreamCapabilityFailure(error),
-      ...(readable ? { readable: true as const } : { digest: hash(text ?? '') }) });
+      installedRevision: authoringDigest(installed.authoring), ownership: recovery !== 'rebuild' && error instanceof Error ? error : upstreamCapabilityFailure(error),
+      ...(recovery === 'review' ? { recovery } : { recovery, digest: hash(text ?? '') }) });
   }
   function parseCatalogue(text: string, admit = true): CatalogueDocument {
     if (parsedCatalogue?.text === text) return parsedCatalogue.catalogue;
@@ -246,7 +248,7 @@ export function createSplitConfigStore(
         if (catalogue.detachedPlanDigest !== undefined || !tenant.success ||
           !installed.detachedRouters.every(({ modelGroupId }) => tenant.data.modelGroups?.some((row) => row.modelGroupId === modelGroupId))) {
           return { kind: 'refused', refusal: catalogueOutOfSync(text, catalogue.digest,
-            configuration('detached router plan changes require catalogue preview and apply'), true) };
+            configuration('detached router plan changes require catalogue preview and apply'), 'approval-required') };
         }
       }
       return { kind: 'known-predecessor' };
@@ -256,7 +258,7 @@ export function createSplitConfigStore(
       if (!(error instanceof CatalogueOutOfSync)) throw error;
       return { kind: 'refused', refusal: error };
     }
-    return { kind: 'refused', refusal: catalogueOutOfSync(text, catalogue.digest, undefined, true) };
+    return { kind: 'refused', refusal: catalogueOutOfSync(text, catalogue.digest, undefined, 'review') };
   }
   function isKnownPredecessor(digest: string, target: string): boolean {
     const lineage = installed.cataloguePredecessors;
@@ -398,13 +400,16 @@ export function createSplitConfigStore(
       const operator = operatorState(pair.operator);
       let reason: CatalogueRecovery['reason'] = 'unparseable';
       if (pair.catalogue !== undefined) {
-        let readable = true;
-        try { parseCatalogue(pair.catalogue); } catch (error) {
+        try {
+          const inspection = inspectCatalogue(pair.catalogue, parseCatalogue(pair.catalogue));
+          if (inspection.refusal?.recovery !== 'approval-required') {
+            throw configuration('the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest> with the exact digest from preview; nothing was changed');
+          }
+          reason = 'installed upgrade';
+        } catch (error) {
           if (!(error instanceof UnreadableCatalogue)) throw error;
-          readable = false;
           reason = error.reason;
         }
-        if (readable) throw configuration('the stored catalogue is readable; use catalogue preview and catalogue apply instead; nothing was changed');
       }
       const raw = pair.catalogue === undefined ? undefined : optionalObjectJson(pair.catalogue);
       const publication = latestPublication(operator.state, raw === undefined ? undefined : opaquePublication(raw));
@@ -627,32 +632,68 @@ class UnreadableCatalogue extends Error {
   }
 }
 
-/**
- * A stored catalogue this gateway cannot safely adopt, including obsolete schemas.
- * Whole-authoring digests identify checked envelopes, not their relative age;
- * an invalid schema has no trusted revision. Offer both repairs without guessing.
- */
+type CatalogueRefusal =
+  | { readonly recovery: 'review' }
+  | { readonly recovery: 'approval-required' | 'rebuild'; readonly digest: string };
+
+export const CATALOGUE_PREDECESSOR_APPROVAL = 'The stored catalogue is a recognized predecessor. The detached router transition requires approval.';
+export const CATALOGUE_REBUILD_EFFECT = 'Rebuild keeps operator settings, keys and users. It saves the old catalogue and its reports in a backup. The installed catalogue replaces the old routing, including its detached plan and any catalogue overrides. Saved operator overrides stay in the operator store.';
+export const CATALOGUE_REBUILD_FAILURE = 'If rebuild fails, stop. Keep the status JSON and the masked error for support. Remove credentials before sharing diagnostics.';
+
+/** A stored catalogue this gateway cannot adopt automatically. */
 export class CatalogueOutOfSync extends UnreadableCatalogue {
-  constructor(facts: { location: string; storedRevision: string; installedRevision: string; ownership: Error | undefined } &
-    ({ readonly readable: true } | { readonly readable?: false; readonly digest: string })) {
+  readonly recovery: CatalogueRefusal['recovery'];
+
+  constructor(facts: { location: string; storedRevision: string; installedRevision: string; ownership: Error | undefined } & CatalogueRefusal) {
+    const { label, command: launcher, stop, access, envNote } = gatewayAdminLauncher(process.env);
+    const command = `${launcher} catalogue`;
+    const detail = facts.ownership === undefined ? '' : ` (${facts.ownership.message})`;
     super('schema', facts.ownership, [
-      `The stored catalogue and this gateway's catalogue are out of sync: the stored authority is unrecognized or incompatible, so this gateway cannot safely adopt it${facts.ownership === undefined ? '' : ' (' + facts.ownership.message + ')'}.`,
-      `  Stored catalogue:    ${facts.location}, revision ${facts.storedRevision}`,
-      `  Installed catalogue: revision ${facts.installedRevision}`,
-      'Keys, users and settings are safe; nothing was changed.',
-      ...(facts.readable ? [
-        'The stored catalogue is readable, but is not a supported automatic predecessor. Review and explicitly apply the installed catalogue:',
-        '  Compose: docker compose run --rm --no-deps gateway catalogue preview',
-        '           docker compose run --rm --no-deps gateway catalogue apply --acknowledge <reviewDigest>',
-        '  Node:    node packages/gateway/dist/cli.js catalogue preview',
-        '           node packages/gateway/dist/cli.js catalogue apply --acknowledge <reviewDigest>',
-      ] : [
-      'If you upgraded this gateway, rebuild the stored catalogue from the installed one (the old one is kept as a backup):',
-      `  Compose: docker compose run --rm --no-deps gateway catalogue rebuild --acknowledge ${facts.digest}`,
-      `  Node:    node packages/gateway/dist/cli.js catalogue rebuild --acknowledge ${facts.digest}`,
+      facts.recovery === 'approval-required'
+        ? CATALOGUE_PREDECESSOR_APPROVAL
+        : `The stored catalogue and this gateway's catalogue are out of sync: the stored authority is unrecognized or incompatible, so this gateway cannot safely adopt it${detail}.`,
+      'Inference and administration are unavailable while catalogue recovery is required.',
+      '',
+      `1. Check catalogue status (read-only, ${label}).`,
+      ...(access === undefined ? [] : [`   ${access}`]),
+      `   ${command} status --json`,
+      ...(envNote === undefined ? [] : [`   ${envNote}`]),
+      '',
+      ...(facts.recovery === 'rebuild' ? [] : [
+        '2. Preview the change (read-only).',
+        `   ${command} preview`,
+        ...(facts.recovery === 'review' ? [
+          '   If preview fails, use the gateway version that wrote this catalogue or restore a backup.',
+        ] : []),
+        '',
+        `${facts.recovery === 'approval-required' ? '3a' : '3'}. Apply if preview succeeds and you accept the change (writes catalogue state).`,
+        '   Review the proposed catalogue, router plan, and disabled entries.',
+        `   ${stop}`,
+        `   ${command} apply --acknowledge '<reviewDigest>'`,
+        '   Replace <reviewDigest> with the exact value from the preview. Restart after applying.',
+        '',
       ]),
-      'If a newer gateway stored this catalogue, upgrade this gateway or restore a backup instead.',
+      ...(facts.recovery === 'review' ? [] : [
+        facts.recovery === 'approval-required'
+          ? '3b. Rebuild if preview fails or you decline the reviewed change (writes catalogue state).'
+          : '2. If you upgraded this gateway, rebuild from the installed catalogue (writes catalogue state).',
+        `   ${CATALOGUE_REBUILD_EFFECT}`,
+        `   ${stop}`,
+        `   ${command} rebuild --acknowledge ${facts.digest}`,
+        '   The command already contains the SHA-256 of the stored catalogue bytes. Copy it from startup or status JSON.',
+        '   Restart after rebuilding.',
+        `   ${CATALOGUE_REBUILD_FAILURE}`,
+        '',
+      ]),
+      'Details',
+      `  Stored catalogue: ${facts.location}`,
+      `  Stored catalogue revision: ${facts.storedRevision}`,
+      `  Installed catalogue revision: ${facts.installedRevision}`,
+      ...(facts.recovery === 'review' ? [] : [`  File digest for rebuild: ${facts.digest}`]),
+      '  Keys, users and settings are safe; nothing was changed.',
+      '  If a newer gateway stored this catalogue, upgrade this gateway or restore a backup instead.',
     ].join('\n'));
+    this.recovery = facts.recovery;
   }
 }
 

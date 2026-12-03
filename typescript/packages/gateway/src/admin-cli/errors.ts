@@ -15,8 +15,9 @@ export function usageError(hint: string, fix = `Run ${BIN} <command> --help for 
 }
 
 /** The envelope for any failure; an unexpected one says nothing of its cause. */
-export function errorEnvelope(error: unknown): { readonly exitCode: AdminExitCode; readonly text: string } {
+export function errorEnvelope(error: unknown) {
   const safe = error instanceof AdminCliError ? error : new AdminCliError(1, 'INTERNAL',
     'An unexpected local failure occurred.', 'Inspect gateway state with a list or status command before repeating any write.');
-  return { exitCode: safe.exitCode, text: `${JSON.stringify({ error: { code: safe.code, hint: safe.hint, fix: safe.fix } })}\n` };
+  const detail = { code: safe.code, hint: safe.hint, fix: safe.fix };
+  return { exitCode: safe.exitCode, detail, text: `${JSON.stringify({ error: detail })}\n` };
 }

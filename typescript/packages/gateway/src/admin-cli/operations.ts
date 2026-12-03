@@ -13,6 +13,7 @@ import { adminCommandTarget, runCatalogueCommand } from '../compiled/admin-comma
 import { verifyAdminState } from '../compiled/admin-lifecycle.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import type { StoreState } from '../config/store-state.js';
+import { CatalogueOutOfSync } from '../config/split-store.js';
 import { dispatchVerb, setProviderCredential, type VerbResult } from '../control-plane/cli-verbs.js';
 import { createCredentialCustody, type CredentialCustody } from '../control-plane/credential-custody.js';
 import { assertSuppliedMasterKeyShape, canShowMasterKey } from '../control-plane/master-key-provisioning.js';
@@ -24,6 +25,7 @@ import { commitOfflineMutation } from '../control-plane/offline-audit.js';
 import { createTerminalPromptIo, type TerminalStreams } from '../control-plane/terminal-prompt.js';
 import type { PromptIo } from '../control-plane/wizard.js';
 import { adminFailure, publicFieldNames, type AdminFailure } from './boundary.js';
+import { gatewayAdminLauncher, quoteLauncherArgument } from './launcher.js';
 import { coordinatorBackendOf, createBackendsFromEnv, resolveBackendsContract, type Backends, type BackendsOptions } from '../runtime/backends.js';
 
 export interface AdminContext {
@@ -269,7 +271,17 @@ const catalogueOperation = (command: string, field: 'review' | 'status' | 'outco
     ...(acknowledge === undefined ? [] : ['--acknowledge', acknowledge]),
     ...(storePath === undefined ? [] : ['--store', storePath]),
   ];
-  return { [field]: JSON.parse(await runCatalogueCommand(argv, context.env, context.warn, undefined, read ? READ_MIGRATE : undefined)) as unknown };
+  try {
+    return { [field]: JSON.parse(await runCatalogueCommand(argv, context.env, context.warn, undefined, read ? READ_MIGRATE : undefined)) as unknown };
+  } catch (error) {
+    if ((command !== 'preview' && command !== 'apply') || !(error instanceof CatalogueOutOfSync) || error.recovery !== 'rebuild') throw error;
+    const launcher = gatewayAdminLauncher(context.env);
+    const store = text(input, 'store');
+    const target = store === undefined ? '' : ` --store ${quoteLauncherArgument(store)}`;
+    throw new GatewayError('Configuration', 'This gateway cannot read the stored catalogue for preview or apply. ' +
+      `First run the read-only command \`${launcher.command} catalogue status --json${target}\`. ` +
+      'Stop the gateway, then copy the exact catalogue rebuild --acknowledge command from data.status.message. Rebuild writes catalogue state.');
+  }
 });
 
 const providerKeysSet = operation((input, context) => {

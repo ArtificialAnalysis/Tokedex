@@ -396,6 +396,9 @@ describe('control-plane request builders', () => {
       ] },
     };
     assert.deepEqual(parseModelGroupPreview(json), json);
+    const blocked = { ...json, addressProblem: 'The models do not share one projection contract' };
+    assert.deepEqual(parseModelGroupPreview(blocked), blocked);
+    assert.throws(() => parseModelGroupPreview({ ...json, addressProblem: true }), ClientError);
     const withCustom = { ...json, customMembers: [{ position: 2, customModel: 'fixture-custom', modelId: 'custom-model/fixture-custom', available: false, reason: 'qualification_required' }] };
     assert.deepEqual(parseModelGroupPreview(withCustom), withCustom);
     assert.throws(() => parseModelGroupPreview({ ...json, customMembers: [{ position: 2, customModel: 'fixture-custom' }] }), ClientError);

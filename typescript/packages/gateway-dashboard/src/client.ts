@@ -1751,6 +1751,8 @@ function parseModelGroupReadiness(value: unknown, fail: () => never): ModelGroup
 /** What the gateway says a router's draft would do, before it is saved. */
 export interface ModelGroupPreview {
   readonly selection: 'ordered' | 'custom' | 'price' | 'intelligence' | 'cost-per-task' | 'time-per-task';
+  /** Why the gateway could not attach a callable address to this draft. */
+  readonly addressProblem?: string;
   readonly readiness?: readonly (ModelGroupReadiness & { readonly clientDialectId: string })[];
   /** One per member, in the order sent: the model its Groups serve, and that model's benchmarked variants. */
   readonly members: ReadonlyArray<{ readonly modelId: string; readonly displayName: string; readonly rankingVariants: ReadonlyArray<RankingVariant>;
@@ -1772,8 +1774,10 @@ export function parseModelGroupPreview(json: unknown): ModelGroupPreview {
   const fail = (): never => { throw new ClientError('unexpected /control/compiled/model-groups/preview response shape'); };
   if (!isObject(json) || !Array.isArray(json.members) || !isObject(json.explanation) || !Array.isArray(json.explanation.members)) return fail();
   if (typeof json.selection !== 'string' || !['ordered', 'custom', 'price', 'intelligence', 'cost-per-task', 'time-per-task'].includes(json.selection)) return fail();
+  if (json.addressProblem !== undefined && typeof json.addressProblem !== 'string') return fail();
   return {
     selection: json.selection as ModelGroupPreview['selection'],
+    ...(json.addressProblem === undefined ? {} : { addressProblem: json.addressProblem }),
     ...(json.readiness === undefined ? {} : { readiness: Array.isArray(json.readiness) ? json.readiness.map((row: unknown) => {
       if (!isObject(row) || typeof row.clientDialectId !== 'string') return fail();
       return { ...parseModelGroupReadiness(row, fail), clientDialectId: row.clientDialectId };

@@ -12,7 +12,7 @@ import { createInMemorySpendAlertStore, type SpendAlert, type SpendAlertDelivery
 import { MASTER } from '../access.fixtures.js';
 import { ADMIN_USER, PLANE_ENV, T0, accessHarness, assignmentEntity, seedIdentity, signIn, userEntity, type AccessHarness } from '../control-plane.fixtures.js';
 import { ALERT_CHANNEL_KIND, LIMITS_NAMESPACE } from '../../limits/entities.js';
-import { createSpendAlertDispatcher, backoffMs } from './dispatcher.js';
+import { createSpendAlertDispatcher, backoffMs, GIVE_UP_AFTER_MS } from './dispatcher.js';
 import { slackHookUrl, slackMessageOf, startSlackMock, startStubSmtp, type SlackMock, type StubSmtp, type StubSmtpOptions } from './alerts.fixtures.js';
 import type { SpendAlertsOptions } from './plane.js';
 import { createSlackSender } from './slack.js';
@@ -155,7 +155,7 @@ describe('spend alerts: the backoff', () => {
     assert.equal(backoffMs(9, () => 1), 8_640_000);
     assert.equal(backoffMs(1, middle, 120_000), 120_000);
     assert.equal(backoffMs(3, middle, 10_000), 270_000, 'a Retry-After shorter than the backoff does not hurry it');
-    assert.equal(backoffMs(1, middle, 86_400_000), 7_200_000, 'nor holds it past two hours');
+    assert.equal(backoffMs(1, middle, 10_800_000), 10_800_000, 'the cap on internal backoff does not shorten the receiver wait');
   });
 });
 
@@ -267,20 +267,32 @@ describe('spend alerts: delivering to Slack', () => {
     }
   });
 
-  it('honours Retry-After, up to two hours', async () => {
+  it('honours a long Slack Retry-After until the delivery expires', async () => {
     const r = await rig();
     try {
       await r.channel({ kind: 'slack', name: 'Ops', url: HOOK_URL });
-      r.slack.respond = () => ({ status: 429, headers: { 'retry-after': '120' } });
+      r.slack.respond = () => ({ status: 429, headers: { 'retry-after': '10800' } });
       const first = await r.raise();
       await r.h.plane.alerts.deliverNow();
       const throttled = only(await r.deliveries(first.alertId));
-      assert.deepEqual([throttled.lastError, throttled.nextAttemptAt - throttled.updatedAt], ['http_throttled', 120_000]);
+      assert.deepEqual([throttled.lastError, throttled.nextAttemptAt - throttled.updatedAt], ['http_throttled', 10_800_000]);
+      r.h.now = throttled.nextAttemptAt - 1;
+      assert.equal(await r.h.plane.alerts.deliverNow(), 0);
+      r.h.now = throttled.nextAttemptAt;
+      r.slack.respond = () => ({ status: 200 });
+      assert.equal(await r.h.plane.alerts.deliverNow(), 1);
+      assert.equal(only(await r.deliveries(first.alertId)).status, 'sent');
+
       r.slack.respond = () => ({ status: 503, headers: { 'retry-after': '86400' } });
       const second = await r.raise();
       await r.h.plane.alerts.deliverNow();
       const held = only(await r.deliveries(second.alertId));
-      assert.equal(held.nextAttemptAt - held.updatedAt, 7_200_000);
+      assert.equal(held.nextAttemptAt - held.updatedAt, 86_400_000);
+      r.h.now = held.createdAt + GIVE_UP_AFTER_MS;
+      assert.equal(await r.h.plane.alerts.deliverNow(), 0);
+      const expired = only(await r.deliveries(second.alertId));
+      assert.deepEqual([expired.status, expired.lastError, expired.attempts], ['failed', 'expired', 1]);
+      assert.equal(r.slack.received.length, 3);
     } finally {
       await r.close();
     }

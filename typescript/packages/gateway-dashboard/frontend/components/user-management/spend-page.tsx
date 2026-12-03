@@ -74,7 +74,36 @@ import { BUDGET_ANCHOR } from './workspaces/policy.js';
 
 
 const TITLE = 'Spend & budgets';
+const UTC_DAY_MS = 24 * 60 * 60_000;
 const count = (value: number): string => value.toLocaleString('en-US');
+
+function utcDayStart(now: number): number {
+  return Math.floor(now / UTC_DAY_MS) * UTC_DAY_MS;
+}
+
+/** Every budget window that resets does so at a UTC midnight. */
+function useUtcDayStart(): number {
+  const [day, setDay] = useState(() => utcDayStart(Date.now()));
+  useEffect(() => {
+    let timer: number | undefined;
+    const update = () => {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      const midnight = utcDayStart(now);
+      setDay(midnight);
+      timer = window.setTimeout(update, midnight + UTC_DAY_MS - now);
+    };
+    update();
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+  return day;
+}
 
 function guide(): ReactNode {
   return <DocumentationLink slug="budgets">Budgets guide</DocumentationLink>;
@@ -128,8 +157,8 @@ function Named({ name, sub, mono = false, strong = true }: { name: ReactNode; su
 
 /**
  * The page once the workspace, or every workspace, is chosen: one read of the
- * spend report and one of the budgets, shared by every part, and the Set
- * budget drawer, after which both are read again.
+ * spend report and one of the budgets, shared by every part. Read again at
+ * UTC midnight, and refresh budgets and their meter after an edit.
  */
 function SpendAndBudgets({ scope }: { scope: ChosenScope }) {
   const um = useRequiredUserManagement();
@@ -143,22 +172,24 @@ function SpendAndBudgets({ scope }: { scope: ChosenScope }) {
   const readable = um.can('budgets.read');
 
   // The month and the grouping, from the address. All workspaces shows each workspace's spend beside its budget.
-  const [periods] = useState(() => spendPeriods(Date.now()));
+  const day = useUtcDayStart();
+  const periods = useMemo(() => spendPeriods(day), [day]);
+  const rollover = { automaticRevision: day };
   const groups: readonly SpendGroupChoice[] = workspace === null ? [{ id: 'workspace', label: 'Workspace' }] : spendGroups(scope.data.disclosure, true);
   const asked = spendQuery({ month: query.get('month'), by: query.get('by'), spendKey: workspace === null ? '' : query.get('spendKey') }, periods, groups);
   const { period, groupBy, keyId } = asked;
   const spec = useMemo(() => workspacesRequests.spendReport({ period, groupBy, keyId }, workspace?.id), [period, groupBy, keyId, workspace?.id]);
-  const report = useLoaded(spec, parseSpendReport);
+  const report = useLoaded(spec, parseSpendReport, undefined, rollover);
   // Only a report of the query on screen: the last one read stays behind while the next is read, or after it failed.
   const value = report.error === '' && report.value !== null && spendReportAnswers(report.value, asked) ? report.value : null;
   const current = period === periods[0]?.id;
   const month = monthLabel(period);
 
-  // Every budget the reader is shown here, read again after the drawer saves.
+  // Every budget the reader is shown here, read again after the drawer saves or the window may have reset.
   const [revision, setRevision] = useState(0);
   const [opening, setOpening] = useState<SetBudgetOpening | null>(null);
   const [done, setDone] = useState('');
-  const budgetList = useLoaded(readable ? (workspace === null ? controlRequests.allBudgets() : controlRequests.budgetsIn(workspace.id)) : null, parseBudgetList, `${scope.id ?? 'all'}#${revision}`);
+  const budgetList = useLoaded(readable ? (workspace === null ? controlRequests.allBudgets() : controlRequests.budgetsIn(workspace.id)) : null, parseBudgetList, `${scope.id ?? 'all'}#${revision}`, rollover);
   const budgets = budgetList.value ?? [];
   const place: BudgetPlace = useMemo(() => ({
     workspaceId: workspace?.id ?? null,
@@ -201,7 +232,7 @@ function SpendAndBudgets({ scope }: { scope: ChosenScope }) {
 
   // This month's spend, for a meter with no budget: the organisation's, or the workspace's for whoever reads all of it.
   const monthSubject = workspace === null ? (um.canInstallWide('spend.read') ? { scopeKind: 'org' as const } : null) : showsWorkspaceBudgetMeter(workspace.detail?.access) ? { workspaceId: workspace.id } : null;
-  const monthSpend = useLoaded(monthSubject === null ? null : controlRequests.spendSubject(monthSubject), parseSubjectLimits, `${JSON.stringify(monthSubject)}#${revision}`);
+  const monthSpend = useLoaded(monthSubject === null ? null : controlRequests.spendSubject(monthSubject), parseSubjectLimits, `${JSON.stringify(monthSubject)}#${revision}`, rollover);
 
   const readsAll = workspace === null || (workspace.detail !== null && readsWholeWorkspace(scope.data.disclosure, workspace.detail.access));
   const members = useMemo(() => (workspace === null ? [] : membersOf(people.value?.data ?? [], workspace.id, Date.now())), [people.value, workspace?.id]);

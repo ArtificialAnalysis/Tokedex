@@ -93,8 +93,40 @@ tokedex-gateway model-groups list
 tokedex-gateway catalogue --help
 ```
 
-Catalogue preview and apply operations use the guarded administration lifecycle. Review the proposed changes before applying them; credential bindings, verifiers and custody roots have a separate preservation contract. Declarative `--config` serving is read-only and does not install management routes.
+If startup asks for catalogue approval, inference and administration are unavailable until recovery completes.
+
+1. Check catalogue status (read-only).
+
+   ```sh
+   tokedex-gateway catalogue status --json
+   ```
+
+2. Preview the change (read-only).
+
+   ```sh
+   tokedex-gateway catalogue preview
+   ```
+
+3. Choose how to recover.
+
+   - **Apply if preview succeeds and you accept the change (writes catalogue state).** Review the proposed catalogue, router plan and entries the upgrade will disable. Stop the gateway before running the write command. Replace `<reviewDigest>` with the exact value from preview.
+
+     ```sh
+     tokedex-gateway catalogue apply --acknowledge '<reviewDigest>'
+     ```
+
+   - **Rebuild if preview fails or you decline the reviewed change (writes catalogue state).** Stop the gateway before running the write command. Copy the full rebuild command from the startup log or from the status JSON's `data.status.message`. It already contains the SHA-256 of the stored catalogue bytes, labelled **File digest for rebuild** in Details. The catalogue revision is listed separately.
+
+     ```sh
+     tokedex-gateway catalogue rebuild --acknowledge '<stored-catalogue-digest>'
+     ```
+
+     Rebuild keeps operator settings, keys and users. It backs up the old catalogue and its reports, then replaces the old catalogue routing, detached plan and catalogue overrides with the installed catalogue. Saved operator overrides stay in the operator store. If rebuild fails, stop and keep the status JSON and masked error for support. Remove credentials before sharing them.
+
+4. Start the gateway again with `tokedex-gateway`.
+
+Catalogue preview and apply operations use the guarded administration lifecycle. Credential bindings, verifiers and custody roots have a separate preservation contract. Declarative `--config` serving is read-only and does not install management routes.
 
 ## Embedding
 
-Use `createCompiledGatewayApp` with trusted compiled authority, bindings, ports and authentication, or `startCompiledNodeGateway` from `@tokedex/gateway/compiled/node`. The gateway selects its public bindings explicitly. Provider authority is installed application code and reviewed data, not request input. See `src/compiled/config-server.ts` for the declarative composition root and `src/compiled/installed-authority.ts` for installed authority.
+Use `createCompiledConfigGateway` from `@tokedex/gateway/compiled/node` to build a `fetch` handler from trusted declarative configuration and the installed catalogue. The [embedding guide](../../../docs/embedding-gateway.md) runs it in a parent Hono app. To supply your own compiled authority, bindings, ports and authentication, use `createCompiledGatewayApp` or `startCompiledNodeGateway`.

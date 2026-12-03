@@ -17,11 +17,42 @@ import type { MockProxyOptions } from "@tokedex/llm-replay";
 async function startMockProxy(
   options: Omit<MockProxyOptions, "appendRecording" | "classify" | "serve"> & {
     readonly redactions?: readonly string[];
+    /**
+     * Explicit opt-in, run-mockgen's gateway record lane only: an xAI Responses
+     * exchange is forwarded and recorded without its optional top-level
+     * prompt_cache_key. The gateway sends there an owner-scoped affinity digest
+     * that replay never reads (fixtures placeholder it) but that secret scanners
+     * report, as they do the provider's echo of it. Nothing else changes.
+     */
+    readonly omitXaiResponsesPromptCacheHint?: boolean;
   },
 ) {
-  const { redactions = [], ...proxyOptions } = options;
+  const {
+    redactions = [],
+    omitXaiResponsesPromptCacheHint = false,
+    ...proxyOptions
+  } = options;
+  if (omitXaiResponsesPromptCacheHint && options.mode !== "record")
+    throw new Error("omitting the prompt cache hint is for record mode only");
+  const beforeForward = proxyOptions.beforeForward;
   const proxy = await startMockProxyCore({
     ...proxyOptions,
+    ...(omitXaiResponsesPromptCacheHint
+      ? {
+          beforeForward: (exchange) => {
+            const decision = beforeForward?.(exchange);
+            // Before reservation, forwarding and recording, which all read this body.
+            if (
+              decision === undefined &&
+              exchange.provider === "xai" &&
+              exchange.wire === "responses" &&
+              typeof exchange.body.prompt_cache_key === "string"
+            )
+              delete exchange.body.prompt_cache_key;
+            return decision;
+          },
+        }
+      : {}),
     appendRecording: async (path, row, secrets) => {
       await appendEvidence(path, row, [...secrets, ...redactions]);
     },

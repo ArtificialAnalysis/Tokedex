@@ -134,6 +134,8 @@ Every replica must share:
 - The verifier root, which checks every key and session; the fingerprint key, which identifies callers in the audit log; and the password pepper. All three are in `tokedex-keys`.
 - The key that encrypts stored provider credentials, on the claim. To keep it in AWS KMS instead, set `custody.mode: kms` and `custody.kmsKeyId`, and pass `TOKEDEX_KEK_KMS_REGION` and AWS credentials with `extraEnv`.
 
+Revoking KMS access blocks future unwraps. A running replica can still use provider credentials it has already decrypted. To stop that use, revoke the provider credential at the provider or stop every replica that loaded it.
+
 To scale on CPU in place of `replicaCount`, which needs the Kubernetes resource metrics API:
 
 ```yaml

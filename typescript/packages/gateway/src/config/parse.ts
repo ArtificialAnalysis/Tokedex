@@ -83,9 +83,7 @@ function narrowVirtualKeys(value: unknown): NonNullable<GatewayConfig['virtualKe
 
 export function narrowVirtualKey(value: unknown): VirtualKey {
   if (!isObject(value)) throw new GatewayError('Configuration', 'config: each virtualKey must be an object');
-  const allowedModels = Array.isArray(value['allowedModels'])
-    ? { allowedModels: value['allowedModels'].map((m) => stringField(m, 'virtualKeys[].allowedModels[]')) }
-    : {};
+  const allowedModels = narrowVirtualKeyModels(value['allowedModels']);
   // ONE SHAPE. A virtual key is `keyId` + `verifier`. The legacy plaintext `key` is rejected outright:
   // there is no compatibility window, because a window is exactly a period
   // during which a live bearer token sits readable in `config.json`.
@@ -101,8 +99,14 @@ export function narrowVirtualKey(value: unknown): VirtualKey {
   return {
     keyId: stringField(value['keyId'], 'virtualKeys[].keyId'),
     verifier: stringField(value['verifier'], 'virtualKeys[].verifier'),
-    ...allowedModels,
+    ...(allowedModels === undefined ? {} : { allowedModels }),
   };
+}
+
+export function narrowVirtualKeyModels(value: unknown): readonly string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new GatewayError('Configuration', 'config: virtualKeys[].allowedModels must be an array');
+  return value.map((model) => stringField(model, 'virtualKeys[].allowedModels[]'));
 }
 
 function stringField(value: unknown, field: string): string {

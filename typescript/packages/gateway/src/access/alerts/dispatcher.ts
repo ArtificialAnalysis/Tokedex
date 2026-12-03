@@ -37,8 +37,8 @@
 // not load, a shutdown) hands the row back without spending an attempt, for
 // another replica or a later try; the give-up age still ends it. A reply
 // worth another attempt is retried with backoff: 30 s, tripling, at most two
-// hours, ±20 %, never sooner than the receiver's `Retry-After` (up to two
-// hours). The store gives up a row after ten attempts or a day.
+// hours before ±20 % jitter, never sooner than the receiver's `Retry-After`.
+// The store gives up a row after ten attempts or a day, even while waiting.
 //
 // Logs name a channel by its id alone: never a URL, an address, a header, a
 // reply or an error's message. A channel that starts failing is warned about
@@ -95,14 +95,14 @@ const CLOSE_WAIT_MS = 4_000;
 const MAX_ROUNDS = 50;
 
 /**
- * When a delivery is tried again after its `attempts`-th try: 30 s, tripling,
- * at most two hours, spread ±20 % so a burst does not retry in step; never
- * sooner than a receiver's `Retry-After`, up to two hours of it.
+ * The backoff after a try starts at 30 s, triples up to two hours before
+ * ±20 % jitter, and honors any longer wait the receiver asks for. Claiming
+ * still ends deliveries past their lifetime before they can be sent again.
  */
 export function backoffMs(attempts: number, random: () => number, retryAfterMs?: number): number {
   const base = Math.min(BACKOFF_BASE_MS * 3 ** Math.max(0, attempts - 1), BACKOFF_MAX_MS);
   const spread = Math.round(base * (0.8 + 0.4 * random()));
-  return retryAfterMs === undefined ? spread : Math.max(spread, Math.min(retryAfterMs, BACKOFF_MAX_MS));
+  return Math.max(spread, retryAfterMs ?? 0);
 }
 
 export interface SpendAlertDispatcherOptions {

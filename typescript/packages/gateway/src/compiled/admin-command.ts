@@ -83,9 +83,8 @@ export async function runAdminCommand(
       ...(backends.auditJournal === undefined ? {} : { journal: backends.auditJournal }),
     });
     try {
-      // The predecessor cannot be loaded. Do not invent a before revision or
-      // reconcile earlier intents against a synthetic state; startup does that
-      // once the repaired durable state can actually be read.
+      // Recovery cannot use the old publication as an admitted startup baseline.
+      // Reconcile earlier intents once startup can read the repaired state.
       let recovery: CatalogueRecovery | undefined;
       await coordinator.runMutation({
         action: 'catalogue.release.apply', source: 'control_cli', actor: { kind: 'operator', authMethod: 'none' },

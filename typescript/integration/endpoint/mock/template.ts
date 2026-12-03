@@ -11,7 +11,7 @@ import {
   codeModeExecDeclared,
 } from "../clients/codex-code-mode.ts";
 import { COPILOT_SHELL_TOOL } from "../config/client-tools.ts";
-import { CODEX_COMPACTION } from "../config/compaction.ts";
+import { codexSeed } from "../config/compaction.ts";
 import { TOOL_MARKER } from "../config/markers.ts";
 import { CODEX_PADDING_FILE } from "../scenarios/prompts.ts";
 import { advertisedToolNames } from "./classify.ts";
@@ -32,8 +32,8 @@ type ShellCommand = {
 /**
  * The command each retargeted fixture's call runs: the tool turn prints the
  * matrix tool marker the scenario asserts on, and Codex's seed turn reads
- * the padding file from the cell's workspace, with a budget that keeps all
- * of it (a recorded call may have asked for less). Neither names a
+ * the padding file from the cell's workspace (retargetedCommand adds the
+ * budget that keeps all of it; a recorded call may have asked for less). Neither names a
  * directory, so a recorded one never reaches the client.
  */
 const RETARGETED_COMMANDS = new Map<string, ShellCommand>([
@@ -49,10 +49,23 @@ const RETARGETED_COMMANDS = new Map<string, ShellCommand>([
     {
       command: `cat ${CODEX_PADDING_FILE}`,
       description: "Read the padding",
-      maxOutputTokens: CODEX_COMPACTION.toolOutputTokenLimit,
     },
   ],
 ]);
+
+/**
+ * The command a fixture's call is retargeted to. Codex's seed read states the
+ * budget the provider's seed prompt asks for (config/compaction.ts), and
+ * none where that prompt asks for none.
+ */
+function retargetedCommand(fixture: { provider: string; key: string }) {
+  const shell = RETARGETED_COMMANDS.get(fixture.key);
+  if (shell === undefined || fixture.key !== "agent-seed-tool") return shell;
+  const { statedBudget } = codexSeed([fixture.provider]);
+  return statedBudget === undefined
+    ? shell
+    : { ...shell, maxOutputTokens: statedBudget };
+}
 
 /**
  * Argument shapes per known tool name, taken from recorded live traffic:
@@ -184,7 +197,7 @@ function serveFixture(options: Parameters<typeof serveFixtureCore>[0]) {
   const served = serveFixtureCore({
     ...options,
     retarget: (fixture, body, requestBody) => {
-      const shell = RETARGETED_COMMANDS.get(fixture.key);
+      const shell = retargetedCommand(fixture);
       if (shell === undefined) return;
       retargetToolCall(fixture.wire, body, requestBody, shell);
     },
@@ -205,4 +218,4 @@ function serveFixture(options: Parameters<typeof serveFixtureCore>[0]) {
   };
 }
 
-export { RETARGETED_COMMANDS, computedTokens, serveFixture };
+export { RETARGETED_COMMANDS, computedTokens, retargetedCommand, serveFixture };

@@ -200,7 +200,25 @@ describe('gateway package artifact', () => {
     await run(process.execPath, [
       '--input-type=module',
       '--eval',
-      "import { createCompiledGatewayApp } from '@tokedex/gateway'; import { startCompiledNodeGateway } from '@tokedex/gateway/compiled/node'; if (typeof createCompiledGatewayApp !== 'function' || typeof startCompiledNodeGateway !== 'function') process.exit(1);",
+      `import assert from 'node:assert/strict';
+      import { randomBytes } from 'node:crypto';
+      import { computeMasterKeyVerifier, createCompiledGatewayApp, mintVirtualKey } from '@tokedex/gateway';
+      import { createCompiledConfigGateway, startCompiledNodeGateway } from '@tokedex/gateway/compiled/node';
+      assert.equal(typeof createCompiledGatewayApp, 'function');
+      assert.equal(typeof startCompiledNodeGateway, 'function');
+      const baseEnv = { TOKEDEX_VERIFIER_ROOT: randomBytes(32).toString('hex'), TOKEDEX_OBSERVABILITY: '0' };
+      const { token, entry } = mintVirtualKey(undefined, baseEnv);
+      const { gateway, close } = await createCompiledConfigGateway({
+        schemaVersion: 'compiled-gateway-config.v2',
+        server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(randomBytes(32).toString('hex'), baseEnv) },
+        virtualKeys: [entry],
+      }, { baseEnv });
+      try {
+        const response = await gateway.app.request('/v1/models', { headers: { authorization: 'Bearer ' + token } });
+        assert.equal(response.status, 200, await response.text());
+      } finally {
+        await close();
+      }`,
     ], { cwd: consumer, timeout: 30_000 });
 
     // The fixtures' way to brand an installed authority over other registries is not part of the package: no

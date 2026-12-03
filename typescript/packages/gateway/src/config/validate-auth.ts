@@ -1,7 +1,7 @@
 import { GatewayError } from '@tokedex/engine';
 import { isMasterKeyVerifier } from '../auth/master-key.js';
 import { VERIFIER_SCHEME } from '../auth/credential-verifier.js';
-import { MASTER_KEY_VERIFIER_GUIDANCE } from './parse.js';
+import { MASTER_KEY_VERIFIER_GUIDANCE, narrowVirtualKeyModels } from './parse.js';
 import type { GatewayConfig } from './types.js';
 
 /**
@@ -50,5 +50,6 @@ export function validateAuthConfiguration(config: Pick<GatewayConfig, 'server' |
     if (vk.keyId === undefined || vk.verifier === undefined) {
       throw new GatewayError('Configuration', 'gateway config: each virtualKey must carry `keyId` + `verifier`');
     }
+    narrowVirtualKeyModels(vk.allowedModels);
   }
 }

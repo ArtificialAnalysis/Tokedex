@@ -143,8 +143,9 @@ test('an out-of-sync Postgres catalogue stays byte-identical on read and startup
     const bytes = JSON.stringify(catalogue);
     const digest = createHash('sha256').update(bytes).digest('hex');
     const outOfSync = (error: Error) => {
-      for (const line of ["The stored catalogue and this gateway's catalogue are out of sync", `Stored catalogue:    ${database.location}`,
-        'Keys, users and settings are safe; nothing was changed.', `gateway catalogue rebuild --acknowledge ${digest}`,
+      for (const line of ["The stored catalogue and this gateway's catalogue are out of sync", `Stored catalogue: ${pair.catalogueLocation}`,
+        `Stored catalogue revision: ${catalogue.digest}`, `File digest for rebuild: ${digest}`,
+        'Keys, users and settings are safe; nothing was changed.', 'catalogue status --json',
         `cli.js catalogue rebuild --acknowledge ${digest}`, 'upgrade this gateway or restore a backup instead']) {
         assert.ok(error.message.includes(line), `missing ${JSON.stringify(line)} in ${error.message}`);
       }

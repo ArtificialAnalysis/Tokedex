@@ -145,7 +145,7 @@ Choose **Send test** on the connection's card. Each recipient, or the Slack chan
 
 :::
 
-A connection takes one test every 30 seconds, or another at once after a change.
+A connection takes one test every 30 seconds across all replicas, or another at once after a change.
 
 ## Check deliveries
 
@@ -155,7 +155,7 @@ A connection takes one test every 30 seconds, or another at once after a change.
 
 :::
 
-A failed send is retried for up to 10 tries or 24 hours and reads **Retrying** meanwhile.
+A failed send is retried for up to 10 tries or 24 hours and reads **Retrying** meanwhile. Slack can specify a minimum wait before the next attempt. If the delivery expires first, the gateway gives up.
 
 | You see | What to do |
 | --- | --- |

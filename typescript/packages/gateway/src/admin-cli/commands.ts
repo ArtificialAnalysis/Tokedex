@@ -115,9 +115,9 @@ export const ADMIN_COMMANDS: AdminNamespace = group('', 'Administer this machine
       [field('outcome', 'catalogue-outcome', 'Message and disabled entries')],
       [text('acknowledge', 'Exact review digest from catalogue preview, required when the detached router plan changes')]),
     verb('catalogue rebuild', 'Rebuild an out-of-sync stored catalogue',
-      'Replace a stored catalogue this gateway cannot load with the installed one, after backing it up. Keys, users and settings are retained.',
+      'Back up and replace a stored catalogue this gateway cannot load, or a recognized predecessor whose router transition requires approval. Keep operator settings, keys and users. Use the full command printed in the startup log or catalogue status.',
       [field('outcome', 'catalogue-outcome', 'Message, recovery record and disabled entries')],
-      [text('acknowledge', 'Stored catalogue digest named by the startup error', true)]),
+      [text('acknowledge', 'Stored catalogue digest printed in the recovery command', true)]),
   ], 'Inspect, activate or rebuild the stored catalogue. Ordinary upgrades need no command.'),
   group('keys', 'Manage provider credential bindings', [
     verb('keys list', 'List provider credential binding names', 'List the provider credential bindings stored in this gateway\'s state by name only, never values.',
@@ -188,10 +188,10 @@ export function* walkAdminCommands(node: AdminNode = ADMIN_COMMANDS): Generator<
 }
 
 /** The command list under a namespace, one line per command with its full path. */
-export function commandLines(namespace: AdminNamespace): string[] {
+export function commandLines(namespace: AdminNamespace, effects = false, launcher = BIN): string[] {
   const lines: string[] = [];
   const walk = (node: AdminNode) => {
-    if (node.kind === 'command') lines.push(`  ${[BIN, ...node.path].join(' ')}  ${node.summary}`);
+    if (node.kind === 'command') lines.push(`  ${[launcher, ...node.path].join(' ')}  ${node.summary}${effects ? (node.effect === 'write' ? ' (writes state)' : ' (read-only)') : ''}`);
     else node.children.forEach(walk);
   };
   namespace.children.forEach(walk);

@@ -13,7 +13,7 @@ const WS = '/workspaces/:workspaceId';
 export const WORKSPACE_ROUTE_ROWS: readonly RouteRow[] = [
   filteringRows(row('GET', '/workspaces', 'workspaces.read', 'list')),
   row('POST', '/workspaces', 'workspaces.manage', 'install'),
-  filteringRows(row('GET', '/workspaces/spend-report', 'spend.read', 'list')),
+  { ...filteringRows(row('GET', '/workspaces/spend-report', 'spend.read', 'list')), passive: 'when-asked' },
   row('GET', WS, 'workspaces.read', 'workspace'),
   row('PATCH', WS, 'workspaces.manage', 'workspace'),
   row('PUT', `${WS}/guardrail`, 'workspaces.manage', 'workspace'),
@@ -33,7 +33,7 @@ export const WORKSPACE_ROUTE_ROWS: readonly RouteRow[] = [
   // Who authorized a key and under which rule: its handler shows only a key the reader may read.
   row('GET', `${WS}/keys/:keyId/provenance`, 'workspaces.read', 'workspace'),
   // A developer's report shows their own keys alone, so their own spend there reaches it.
-  row('GET', `${WS}/spend-report`, 'spend.read', 'workspace_spend'),
+  { ...row('GET', `${WS}/spend-report`, 'spend.read', 'workspace_spend'), passive: 'when-asked' },
   // What the workspace's keys can call: every model the gateway serves, as allowed there.
   row('GET', `${WS}/availability`, 'workspaces.read', 'workspace'),
   row('GET', '/policy', 'workspaces.read', 'install'),

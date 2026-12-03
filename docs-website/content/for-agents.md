@@ -90,11 +90,15 @@ The same object speaks Anthropic Messages (`router.messages`) and Gemini Generat
 
 > **Tip:** To create keys and do other administration from a shell or script, use the CLI, as [Quickstart — CLI](#quickstart--cli) shows.
 
-Start the gateway, create an API key, then send a request. Docker Compose is the recommended default. The [Gateway quickstart](/gateway/quickstart) covers Docker, npm and the first request in the dashboard, and [Deploy to production](/gateway/deploy) covers Kubernetes.
+Start the gateway, create an API key, then send a request. Docker Compose runs the published gateway image. The [Gateway quickstart](/gateway/quickstart) covers Docker, npm and the first request in the dashboard, and [Deploy to production](/gateway/deploy) covers Kubernetes.
 
 ```bash
-# 1. Start the gateway from the repository root.
-docker compose up --build
+# 1. Start the gateway.
+git clone https://github.com/ArtificialAnalysis/Tokedex.git
+cd Tokedex
+grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
+  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
+docker compose up --no-build
 ```
 
 The gateway prints its master key in the log and saves it in `/home/node/.tokedex/master-key` in the `gateway-data` volume. With `-d`, read the key with `docker compose logs gateway`.

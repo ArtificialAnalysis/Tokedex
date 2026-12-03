@@ -150,8 +150,12 @@ export function providerRequestRejection(error: unknown): ProviderRequestRejecti
   // as a 400 FAILED_PRECONDITION. The client's own classification comes first:
   // a long body is truncated past parsing while its message survives.
   if (classified.providerType === 'FAILED_PRECONDITION' || detail.status === 'FAILED_PRECONDITION') return undefined;
+  const invalidThinkingSignature = classified.provider === 'anthropic' && classified.providerType === 'invalid_request_error'
+    && classified.statusCode === 400 && /^messages\.\d+\.content\.\d+: Invalid `signature` in `thinking` block\.?$/u.test(message);
   return {
-    message,
+    message: invalidThinkingSignature
+      ? `${message.replace(/\.$/u, '')}. Start a new session after switching providers or models, or replay the original unmodified thinking with the same provider and model.`
+      : message,
     ...(detail.param === undefined ? {} : { param: detail.param }),
     ...(detail.code === undefined ? {} : { code: detail.code }),
   };

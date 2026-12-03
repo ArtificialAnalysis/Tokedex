@@ -2137,8 +2137,8 @@ the test was addressed), beside each recipient's result.
   to a long list never holds up a delivery. A recipient whose message has not
   started when the 20 seconds run out is reported as not reached, and is
   never sent it later.
-- Each channel takes one test every 30 seconds on each replica; another is
-  refused with 429 `test_send_throttled` and `Retry-After`. The count starts
+- Each channel takes one test every 30 seconds across all replicas. An extra
+  test returns 429 `test_send_throttled` and `Retry-After`. The cooldown starts
   afresh once the channel is changed, so a URL or recipients just replaced
   can be tested at once.
 - It answers within 20 seconds.
@@ -2189,11 +2189,10 @@ Before each send, the delivery is checked again:
 | Worth another try | 408, 425, 429, 5xx; no connection, DNS, TLS or a timeout | A 4xx reply; no connection or a timeout | Retried |
 | Refused | 3xx (a redirect is never followed); 404 or 410 (the incoming webhook or its Slack channel is gone); any other 4xx; a URL the rules above refuse | A 5xx reply | Not retried |
 
-Retries wait 30 seconds, then three times as long each time (90 s, 4.5 min,
-and so on), at most 2 hours, give or take 20%. A retry never comes sooner than
-the receiver's `Retry-After`, honoured up to 2 hours. A delivery is given up
-after 10 attempts, or 24 hours after the alert was raised, whichever comes
-first.
+The retry delay starts at 30 seconds and triples each time (90 s, 4.5 min,
+and so on), up to 2 hours before the 20% jitter. The gateway waits longer
+when the receiver's `Retry-After` requires it. The delivery expires after
+10 attempts or 24 hours after the alert was raised, whichever comes first.
 
 Some faults are the replica's own, not the receiver's:
 

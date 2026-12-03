@@ -2,7 +2,7 @@ name: tokedex
 
 services:
   gateway:
-    image: ${COMPOSE_PROJECT_NAME:-tokedex}-gateway
+    image: ${TOKEDEX_GATEWAY_IMAGE:-${COMPOSE_PROJECT_NAME:-tokedex}-gateway}
     build:
       context: .
       dockerfile: docker/gateway.Dockerfile

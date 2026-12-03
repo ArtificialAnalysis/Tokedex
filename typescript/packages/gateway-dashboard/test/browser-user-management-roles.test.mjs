@@ -1180,6 +1180,91 @@ test('an offboarding\'s new secrets stay on screen until each is copied: Escape 
   assert.equal((await control('GET', `/control/v1/users/${people.leaver}`)).status, 'deprovisioned');
 });
 
+test('a stale workspace review can be retried after the refresh fails', async ({ t }) => {
+  const workspace = await control('POST', '/control/v1/workspaces', { name: 'Review Recovery', purpose: 'project' });
+  const mint = (name) => control('POST', '/control/v1/inference-keys', { name, allowedModels: null, owner: { kind: 'service', workspaceId: workspace.id } });
+  await mint('reviewed app');
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  await page.goto(`${base}/settings/?ws=${workspace.id}`);
+  await page.getByRole('region', { name: 'Pause and archive' }).getByRole('button', { name: 'Pause Review Recovery' }).click();
+  await page.getByRole('button', { name: 'Review the pause' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Pause Review Recovery?' });
+  const apply = dialog.getByRole('button', { name: 'Pause Review Recovery', exact: true });
+  await dialog.getByText('reviewed app stops working').waitFor();
+  await mint('new app');
+  const path = `/control/v1/workspaces/${workspace.id}/pause`;
+  await page.route((url) => url.pathname === path && url.searchParams.has('dryRun'), (route) => route.fulfill({
+    status: 503, json: { error: { code: 'gateway_unavailable', message: 'Review temporarily unavailable.' } },
+  }), { times: 1 });
+  const applyStatus = () => statusOfClick(page, new RegExp(`${path}$`), () => apply.click());
+  assert.equal(await applyStatus(), 409);
+  await dialog.getByRole('alert').filter({ hasText: 'Review temporarily unavailable.' }).waitFor();
+  assert.equal(await apply.count(), 0, 'the stale acknowledgement cannot be resubmitted');
+  assert.equal(await dialog.getByRole('button', { name: 'Cancel', exact: true }).isEnabled(), true);
+  assert.equal((await control('GET', `/control/v1/workspaces/${workspace.id}`)).status, 'active');
+
+  await dialog.getByRole('button', { name: 'Retry review' }).click();
+  await dialog.getByText('new app stops working').waitFor();
+  assert.equal((await control('GET', `/control/v1/workspaces/${workspace.id}`)).status, 'active', 'retry reviews without applying');
+  assert.equal(await applyStatus(), 200);
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal((await control('GET', `/control/v1/workspaces/${workspace.id}`)).status, 'paused');
+});
+
+test('a stale offboarding plan cannot be used while reloading or after a failed reload', async ({ t }) => {
+  const leaver = { name: 'Plan Tester', email: 'plan@roles.example', password: 'paper spruce canoe rain' };
+  const userId = await invited(leaver, { workspaceId: atlas, role: 'admin' });
+  const leaving = await openPage(t, browser, base);
+  await signInWithPassword(leaving, base, leaver.email, leaver.password);
+  const mint = (name) => asPage(leaving, 'POST', '/control/v1/inference-keys', { name, allowedModels: null, owner: { kind: 'service', workspaceId: atlas } });
+  assert.equal((await mint('original key')).status, 201);
+
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  await page.goto(`${base}/members/?user=${userId}`);
+  const drawer = page.getByRole('dialog', { name: leaver.name });
+  await drawer.getByRole('tab', { name: 'Danger zone' }).click();
+  await drawer.getByRole('button', { name: 'Offboard…' }).click();
+  const wizard = page.getByRole('dialog', { name: `Offboard ${leaver.name}` });
+  const next = wizard.getByRole('button', { name: 'Next', exact: true });
+  const confirmation = wizard.getByLabel(`Type ${leaver.email} to offboard them`);
+  await wizard.getByRole('cell', { name: /^original key/ }).waitFor();
+  await next.click();
+  await next.click();
+  await confirmation.fill(leaver.email);
+  assert.equal((await mint('new key')).status, 201);
+
+  const planPath = `/control/v1/users/${userId}/offboarding`;
+  const held = Promise.withResolvers();
+  await page.route((url) => url.pathname === planPath, async (route) => {
+    await held.promise;
+    await route.fulfill({ status: 503, json: { error: { code: 'gateway_unavailable', message: 'Plan temporarily unavailable.' } } });
+  }, { times: 1 });
+  try {
+    const outcome = await statusOfClick(page, new RegExp(`/control/v1/users/${userId}/deprovision$`), () => wizard.getByRole('button', { name: 'Offboard', exact: true }).click());
+    assert.equal(outcome, 409);
+    await wizard.getByRole('status').filter({ hasText: 'Reading what they hold…' }).waitFor();
+    assert.equal(await next.isDisabled(), true);
+    assert.equal(await wizard.getByRole('cell', { name: /^original key/ }).count(), 0);
+  } finally {
+    held.resolve();
+  }
+  await wizard.getByRole('alert').filter({ hasText: 'Plan temporarily unavailable.' }).waitFor();
+  assert.equal(await next.isDisabled(), true);
+  assert.equal((await control('GET', `/control/v1/users/${userId}`)).status, 'active');
+
+  await wizard.getByRole('button', { name: 'Retry review' }).click();
+  await wizard.getByRole('cell', { name: /^new key/ }).waitFor();
+  await next.click();
+  await next.click();
+  assert.equal(await confirmation.inputValue(), '', 'the refreshed plan needs a new confirmation');
+  assert.equal(await wizard.getByRole('button', { name: 'Offboard', exact: true }).isDisabled(), true);
+  await wizard.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await wizard.waitFor({ state: 'detached' });
+  assert.equal((await control('GET', `/control/v1/users/${userId}`)).status, 'active');
+});
+
 test('a workspace chosen again in the selector shows its refused read, not the page an earlier read offered', async ({ t }) => {
   const page = await openPage(t, browser, base);
   await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);

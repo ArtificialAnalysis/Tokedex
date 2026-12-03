@@ -11,9 +11,11 @@ Start the gateway on your machine, send it a first request and see the request's
 :::when platform=docker
 
 ```bash
-git clone https://github.com/ArtificialAnalysis/tokedex.git
-cd tokedex
-docker compose up --build
+git clone https://github.com/ArtificialAnalysis/Tokedex.git
+cd Tokedex
+grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
+  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
+docker compose up --no-build
 ```
 
 ```text
@@ -24,7 +26,7 @@ gateway-1  |
 gateway-1  | Find it as /home/node/.tokedex/master-key. Follow the Quick start on Home after signing in.
 ```
 
-You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. The first start builds the image, which takes a few minutes.
+You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. Docker pulls the published image on the first start. Compose reads the image and tag from `.env` on subsequent starts.
 
 Keep the container logs private because they contain the master key.
 
@@ -33,8 +35,8 @@ Keep the container logs private because they contain the master key.
 :::when platform=npm
 
 ```bash
-git clone https://github.com/ArtificialAnalysis/tokedex.git
-cd tokedex
+git clone https://github.com/ArtificialAnalysis/Tokedex.git
+cd Tokedex
 npm install
 npm start
 ```
@@ -54,7 +56,7 @@ npm start
   on Home.
 ```
 
-You need: Node.js 22.23.4+, 24.22.1+ or 26.12.1+, and an API key from a model provider, such as OpenAI, Anthropic or Google. `npm start` builds the gateway and its dashboard first, which takes a few minutes. With pnpm, `pnpm install` and `pnpm start` do the same.
+You need a supported Node.js LTS release (see `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/package.json)) and an API key from a model provider, such as OpenAI, Anthropic or Google. `npm start` builds the gateway and its dashboard first, which takes a few minutes. With pnpm, `pnpm install` and `pnpm start` do the same.
 
 :::
 
@@ -120,13 +122,79 @@ To back up the volume and rehearse a restore, choose **Docker** under **Run with
 
 > **Important:** Stop the gateway with `docker compose down`, without `-v`. Deleting the volume deletes your accounts, API keys and saved provider keys, and the gateway starts again as a new installation.
 
+If startup asks you to approve a catalogue change, inference and administration are unavailable until recovery completes. Run these commands from your Compose project directory.
+
+1. Check catalogue status (read-only).
+
+   ```bash
+   docker compose run --rm --no-deps gateway catalogue status --json
+   ```
+
+2. Preview the change (read-only).
+
+   ```bash
+   docker compose run --rm --no-deps gateway catalogue preview
+   ```
+
+3. Choose how to recover.
+
+   - **Apply if preview succeeds and you accept the change (writes catalogue state).** Review the proposed catalogue, router plan and entries the upgrade will disable. Stop the gateway with `docker compose stop gateway` before running the write command. Replace `<reviewDigest>` with the exact value from preview.
+
+     ```bash
+     docker compose run --rm --no-deps gateway catalogue apply --acknowledge '<reviewDigest>'
+     ```
+
+   - **Rebuild if preview fails or you decline the reviewed change (writes catalogue state).** Stop the gateway with `docker compose stop gateway` before running the write command. Copy the full rebuild command from the startup log or from the status JSON's `data.status.message`. It already contains the SHA-256 of the stored catalogue bytes, labelled **File digest for rebuild** in Details. The catalogue revision is listed separately.
+
+     ```bash
+     docker compose run --rm --no-deps gateway catalogue rebuild --acknowledge '<stored-catalogue-digest>'
+     ```
+
+     Rebuild keeps operator settings, keys and users. It backs up the old catalogue and its reports, then replaces the old catalogue routing, detached plan and catalogue overrides with the installed catalogue. Saved operator overrides stay in the operator store. If rebuild fails, stop and keep the status JSON and masked error for support. Remove credentials before sharing them.
+
+4. Start the gateway again with `docker compose start gateway`.
+
 :::
 
 :::when platform=npm
 
 The gateway keeps its state and the master key in `~/.tokedex`. To back it up, stop the gateway and archive that directory with your `.env` if you made one. Keep the archive in private, encrypted storage because it contains credentials.
 
-To upgrade, take a backup, check out the new release, then run `npm install` and `npm start`. The gateway keeps using `~/.tokedex`. If the new release fails, use the backup to restore the release you ran and its state.
+To upgrade, take a backup, check out the new release, then run `npm install` and `npm start`. The gateway keeps using its saved state.
+
+If startup asks you to approve a catalogue change, inference and administration are unavailable until recovery completes. Run these commands from the repository root so they use the same `.env` as `npm start`. A missing `.env` is fine if startup used the default store or selected it through your shell. Use the settings from your original startup when they select a custom store.
+
+1. Check catalogue status (read-only).
+
+   ```bash
+   node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue status --json
+   ```
+
+2. Preview the change (read-only).
+
+   ```bash
+   node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue preview
+   ```
+
+3. Choose how to recover.
+
+   - **Apply if preview succeeds and you accept the change (writes catalogue state).** Review the proposed catalogue, router plan and entries the upgrade will disable. Stop the gateway before running the write command. Replace `<reviewDigest>` with the exact value from preview.
+
+     ```bash
+     node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue apply --acknowledge '<reviewDigest>'
+     ```
+
+   - **Rebuild if preview fails or you decline the reviewed change (writes catalogue state).** Stop the gateway before running the write command. Copy the full rebuild command from the startup log or from the status JSON's `data.status.message`. It already contains the SHA-256 of the stored catalogue bytes, labelled **File digest for rebuild** in Details. The catalogue revision is listed separately.
+
+     ```bash
+     node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue rebuild --acknowledge '<stored-catalogue-digest>'
+     ```
+
+     Rebuild keeps operator settings, keys and users. It backs up the old catalogue and its reports, then replaces the old catalogue routing, detached plan and catalogue overrides with the installed catalogue. Saved operator overrides stay in the operator store. If rebuild fails, stop and keep the status JSON and masked error for support. Remove credentials before sharing them.
+
+4. Start the gateway again with `npm start`.
+
+If the new release fails, use the backup to restore the release you ran and its state.
 
 To choose your own master key, set `TOKEDEX_MASTER_KEY` to at least 32 characters in a `.env` file in the repository root before the first start. `.env.example` lists the other settings.
 

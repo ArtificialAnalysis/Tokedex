@@ -553,12 +553,14 @@ export function RouterDrawer({ view, groups, customModels = [], capabilities, mo
   });
   const shown = [...warnings, ...(ranking === undefined ? [] : excludedMemberWarnings(
     members.map((member) => needsVariant && member.rankingVariantId === undefined ? undefined : member.modelId), alignedRanking ?? []))];
+  const addressProblem = typedId === '' ? '' : result?.addressProblem !== undefined ? 'Resolve the router preview error before connecting this model ID.'
+    : previewKey !== '' && current === undefined ? 'Checking this router…' : '';
   const problem = routerSaveProblem({
     idProblem, members, warnings, attempts, maximumAttempts, ...(missingVariant === undefined ? {} : { missingVariant }),
     strategyChosen: card !== undefined && (kind !== 'custom' || custom !== undefined),
     // An empty explanation means authored provider limits denied every member, which is valid saved intent.
     ...(ranking === undefined || unranked ? {} : { qualifies: ranking.length === 0 || ranking.some((entry) => entry.outcome === 'ranked') }),
-  });
+  }) || addressProblem;
   const flow = requestFlow({
     kind, members: ids, fallback: chosenClasses.length > 0, attempts,
     ...(kind === 'custom' ? { customId } : {}),

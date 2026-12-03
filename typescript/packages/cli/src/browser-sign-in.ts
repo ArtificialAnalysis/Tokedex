@@ -22,7 +22,11 @@ const WAIT_LIMIT_MS = 15 * 60_000;
 const PROFILE_COMMITTED = new Set(['PROFILE_COMMIT_UNCERTAIN', 'PROFILE_COMMITTED_CLEANUP_FAILED']);
 
 const expired = () => new CliError(3, 'SIGN_IN_EXPIRED', 'The sign-in request expired before it was approved, or was already used.',
-  `Run ${commandName} auth login again and approve the new code in the browser. If a token was issued anyway, revoke it under Account → Access tokens.`);
+  `Run ${commandName} auth login again and approve the new code in the browser.`);
+
+const unconfirmedDelivery = () => new CliError(7, 'SIGN_IN_DELIVERY_UNCONFIRMED',
+  'The gateway may have issued a personal access token. This sign-in saved no token to the profile.',
+  `Open Account → Access tokens on the gateway and revoke any token issued by this sign-in before running ${commandName} auth login again.`);
 
 /** `tdx on <hostname>`, trimmed to what a token name may hold. */
 function defaultName(): string {
@@ -132,26 +136,33 @@ export async function browserLogin(parsed: ParsedCommand, env: Environment): Pro
   process.stderr.write(opened ? 'Opened your browser. Waiting for approval… (Ctrl-C to cancel)\n' : 'Waiting for approval… (Ctrl-C to cancel)\n');
 
   let issued: { token: string; keyId: string; expiresAt: string } | undefined;
+  let redemptionUncertain = false;
   while (issued === undefined) {
-    if (Date.now() >= deadline) throw expired();
+    if (Date.now() >= deadline) throw redemptionUncertain ? unconfirmedDelivery() : expired();
     await delay(started.interval * 1000);
     let reply: unknown;
     try {
       reply = await publicJson(host.origin, '/control/v1/cli-sign-in/redeem', { method: 'POST', body: { userCode, secret }, mutating: true, timeoutMs: 10_000 });
     } catch (error) {
-      if (error instanceof CliError && error.code === 'AUTHENTICATION_FAILED') throw expired();
-      // A dropped connection or a busy gateway is asked again; a redemption
-      // that did go through answers the next ask as used, never twice.
-      if (error instanceof CliError && ['GATEWAY_UNAVAILABLE', 'REQUEST_TIMEOUT', 'TRANSPORT_FAILED', 'CHANGE_APPLIED_RESPONSE_INVALID'].includes(error.code)) {
+      if (!(error instanceof CliError)) throw error;
+      if (error.code === 'CHANGE_APPLIED_RESPONSE_INVALID') throw unconfirmedDelivery();
+      if (error.code === 'AUTHENTICATION_FAILED') throw redemptionUncertain ? unconfirmedDelivery() : expired();
+      // A used code looks like an expired one. Keep polling after a transport
+      // failure, but remember that a request may have redeemed the code.
+      if (['GATEWAY_UNAVAILABLE', 'REQUEST_TIMEOUT', 'TRANSPORT_FAILED'].includes(error.code)) {
+        redemptionUncertain = true;
         continue;
       }
       throw error;
     }
-    if (!record(reply) || reply.object !== 'cli_sign_in_redemption') throw invalidResponse();
-    if (reply.status === 'pending') continue;
+    if (!record(reply) || reply.object !== 'cli_sign_in_redemption') throw unconfirmedDelivery();
+    if (reply.status === 'pending') {
+      redemptionUncertain = false;
+      continue;
+    }
     if (reply.status === 'denied') throw new CliError(3, 'SIGN_IN_DENIED', 'The sign-in was denied in the browser.', `Run ${commandName} auth login again if that was a mistake.`);
     if (reply.status !== 'approved' || typeof reply.token !== 'string' || !/^tokedex_mk_[A-Za-z0-9._~+/-]+=*$/u.test(reply.token) || reply.token.length > 8192
-      || !browserKeyId(reply.id) || typeof reply.expiresAt !== 'string' || !Number.isFinite(Date.parse(reply.expiresAt))) throw invalidResponse();
+      || !browserKeyId(reply.id) || typeof reply.expiresAt !== 'string' || !Number.isFinite(Date.parse(reply.expiresAt))) throw unconfirmedDelivery();
     issued = { token: reply.token, keyId: reply.id, expiresAt: reply.expiresAt };
   }
 

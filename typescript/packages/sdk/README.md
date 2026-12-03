@@ -8,7 +8,7 @@ The TypeScript SDK for Tokedex. Its `Router` object speaks OpenAI Responses, Ope
 npm install @tokedex/sdk
 ```
 
-Use Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and an ESM project (`"type": "module"` in `package.json`). TypeScript declarations are included.
+Use a supported Node.js LTS release (see `engines` in [the SDK’s `package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/packages/sdk/package.json)) and an ESM project (`"type": "module"` in `package.json`). TypeScript declarations are included.
 
 ## Call a model
 

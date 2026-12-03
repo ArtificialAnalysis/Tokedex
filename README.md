@@ -21,28 +21,55 @@ Tokedex is the open-source router and token management gateway from [Artificial 
 
 ## Quick start
 
-### Run the gateway
-
-Run the gateway when applications, people or coding agents share provider access: it holds the provider credentials, and clients call it with API keys you issue.
-
-Docker Compose is the recommended default. You need Docker with Compose.
-
 ```bash
-git clone https://github.com/ArtificialAnalysis/tokedex.git
-cd tokedex
-docker compose up --build
-```
+git clone https://github.com/ArtificialAnalysis/Tokedex.git
+cd Tokedex
 
-The gateway prints its master key in the log. Open <http://127.0.0.1:4000>, sign in with the key, and follow the **Quick start** on **Home** to connect a provider and send your first request.
+# Docker (recommended)
+grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
+  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
+docker compose up --no-build
 
-Without Docker, use Node 22.23.4+, 24.22.1+ or 26.12.1+ with npm or pnpm:
-
-```bash
+# or npm
 npm install  # or: pnpm install
 npm start    # or: pnpm start
 ```
 
-To set provider keys or your own master key before the first start, copy `.env.example` to `.env`. Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart), or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
+The gateway prints its master key in the log. Open <http://127.0.0.1:4000>, sign in with the key, and follow the **Quick start** on **Home** to connect a provider and send your first request.
+
+Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart), or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
+
+If startup asks you to approve a catalogue change, inference and administration are unavailable until recovery completes. Run these commands from the repository root so they use the same `.env` as `npm start`. A missing `.env` is fine if startup used the default store or selected it through your shell. Use the settings from your original startup when they select a custom store.
+
+1. Check catalogue status (read-only).
+
+   ```bash
+   node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue status --json
+   ```
+
+2. Preview the change (read-only).
+
+   ```bash
+   node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue preview
+   ```
+
+3. Choose how to recover.
+
+   - **Apply if preview succeeds and you accept the change (writes catalogue state).** Review the proposed catalogue, router plan and entries the upgrade will disable. Stop the gateway before running the write command. Replace `<reviewDigest>` with the exact value from preview.
+
+     ```bash
+     node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue apply --acknowledge '<reviewDigest>'
+     ```
+
+   - **Rebuild if preview fails or you decline the reviewed change (writes catalogue state).** Stop the gateway before running the write command. Copy the full rebuild command from the startup log or from the status JSON's `data.status.message`. It already contains the SHA-256 of the stored catalogue bytes, labelled **File digest for rebuild** in Details. The catalogue revision is listed separately.
+
+     ```bash
+     node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue rebuild --acknowledge '<stored-catalogue-digest>'
+     ```
+
+     Rebuild keeps operator settings, keys and users. It backs up the old catalogue and its reports, then replaces the old catalogue routing, detached plan and catalogue overrides with the installed catalogue. Saved operator overrides stay in the operator store. If rebuild fails, stop and keep the status JSON and masked error for support. Remove credentials before sharing them.
+
+4. Start the gateway again with `npm start`.
 
 ### Connect a coding agent
 
@@ -86,7 +113,7 @@ const router = new Router({ baseUrl: 'http://127.0.0.1:4000', apiKey: process.en
 
 ## Contributing
 
-We take bug reports, feature requests and docs fixes as [GitHub issues](https://github.com/ArtificialAnalysis/tokedex/issues). We do not accept outside pull requests; [`CONTRIBUTING.md`](./CONTRIBUTING.md) explains what to put in an issue. Report a vulnerability privately, as [`SECURITY.md`](./SECURITY.md) describes, and follow the [code of conduct](./CODE_OF_CONDUCT.md).
+We take bug reports, feature requests and docs fixes as [GitHub issues](https://github.com/ArtificialAnalysis/Tokedex/issues). We do not accept outside pull requests; [`CONTRIBUTING.md`](./CONTRIBUTING.md) explains what to put in an issue. Report a vulnerability privately, as [`SECURITY.md`](./SECURITY.md) describes, and follow the [code of conduct](./CODE_OF_CONDUCT.md).
 
 ## License
 

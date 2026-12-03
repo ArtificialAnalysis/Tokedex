@@ -65,7 +65,8 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
     const pick = enabled && availableFormat ? readiness?.pick : undefined;
     const selected = rows.find((row) => row.member.modelId === pick && row.available);
     const alternatives = rows.filter((row) => row.available && row.member.modelId !== selected?.member.modelId).slice(0, 2);
-    const headline = !enabled ? 'Router disabled'
+    const headline = result.addressProblem !== undefined ? 'Router can’t connect'
+      : !enabled ? 'Router disabled'
       : selected?.member.displayName ?? (!availableFormat ? 'API not served' : readiness === undefined ? 'Readiness unavailable' : 'No model is ready');
     return { clientDialectId, rows, selected, alternatives, headline };
   });
@@ -82,6 +83,7 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
     {differing && apiChoices}
     <div className="rt-preview-answer" role="status">
       <h4 className={`rt-preview-headline${current.selected === undefined ? '' : ' rt-preview-picked'}`}>{current.headline}</h4>
+      {result.addressProblem !== undefined && <p className="rt-preview-note">{result.addressProblem}</p>}
       {current.selected !== undefined && <p className="rt-preview-label">{STRATEGY_LABEL[result.selection]}</p>}
       {enabled && alternatives.length > 0 && <div className="rt-preview-alternatives"><span>Also ready</span>{alternatives.map((row) => <span className="rt-preview-chip" key={row.member.modelId}>{row.member.displayName}</span>)}</div>}
     </div>
@@ -103,7 +105,7 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
         })}
       </ul>
     </details>
-    <p className="rt-preview-note">Can change per request.</p>
+    {result.addressProblem === undefined && <p className="rt-preview-note">Can change per request.</p>}
   </section>;
 }
 

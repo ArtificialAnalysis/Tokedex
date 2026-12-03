@@ -176,8 +176,7 @@ export const CODING_AGENT_DOCS: Readonly<Record<CodingAgentId, readonly { readon
     { label: 'Copilot CLI configuration', url: 'https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference' },
     { label: 'VS Code custom models', url: 'https://code.visualstudio.com/docs/agent-customization/language-models' },
   ],
-  cursor: [{ label: 'Cursor API keys', url: 'https://cursor.com/help/models-and-usage/api-keys' },
-    { label: 'Cursor gateway settings', url: 'https://forum.cursor.com/t/how-to-adjust-settings-for-custom-added-models/173253/21' }],
+  cursor: [{ label: 'Cursor editor gateway settings', url: 'https://forum.cursor.com/t/how-to-adjust-settings-for-custom-added-models/173253/21' }],
   opencode: [{ label: 'OpenCode providers', url: 'https://opencode.ai/docs/providers' }, { label: 'OpenCode configuration', url: 'https://opencode.ai/docs/config' }, { label: 'OpenCode desktop', url: 'https://opencode.ai/docs/#desktop' }, { label: 'OpenCode background service', url: 'https://opencode.ai/docs/cli/#background-service' }],
   pi: [{ label: 'Pi custom models', url: 'https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md' }],
   'grok-build': [{ label: 'Grok Build custom models', url: 'https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/11-custom-models.md' },
@@ -262,7 +261,7 @@ export function agentSetupPresentation(setup: AgentSetup, token: string | null):
   ].join('\n');
   const originalPrompt = find('prompt');
   const prompt = plain('prompt', 'Paste into a coding agent on this computer.', 'text', [
-    ...(originalPrompt?.text.includes('ask me whether') === true || desktopMethods.length === 0 ? [] : ['Before making changes, ask whether to configure the CLI, desktop app, or both. Wait for my answer.']),
+    ...(originalPrompt?.text.includes('ask me whether') === true || desktopMethods.length === 0 || cliMethods.length === 0 ? [] : ['Before making changes, ask whether to configure the CLI, desktop app, or both. Wait for my answer.']),
     originalPrompt?.text ?? fallback,
     ...(setup.id !== 'codex' && setup.id !== 'claude-code' ? desktopMethods.flatMap((method) => [method.where, method.containsSecret ? method.masked.split(maskKey(token ?? KEY_PLACEHOLDER)).join(`<the value of ${KEY_VARIABLE}>`) : method.text]) : []),
     '', 'Documentation', 'https://tokedex.artificialanalysis.ai/gateway/coding-agents', ...docs,
@@ -661,10 +660,10 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
       ], profile?.contextWindowTokens === undefined ? 'Replace maxInputTokens with the model’s input limit before saving.' : null);
     case 'cursor':
       return setup(false, [
-        plain('settings', 'In Cursor → Settings → Models', 'text', [`OpenAI API key: your Tokedex key (tokedex_ik_…)`, `Override OpenAI Base URL: ${base}/v1`, `Add model: ${model}`].join('\n')),
+        plain('settings', 'In the Cursor editor, open Settings → Models → API Keys.', 'text', [`OpenAI API key: your Tokedex key (tokedex_ik_…)`, 'Use OpenAI API Key: on', `Override OpenAI Base URL: ${base}/v1`, `Add model: ${model}`].join('\n')),
       ], `${privateOrigin(base)
-        ? 'Cursor cannot reach this address. Use a public HTTPS gateway URL.'
-        : 'Cursor needs a public HTTPS gateway address.'}`);
+        ? 'Cursor cannot reach this address. Use a public HTTPS gateway URL with the Cursor editor.'
+        : 'Use these settings in the Cursor editor with a public HTTPS gateway URL.'}`);
     case 'opencode': {
       const key = slug(model);
       const config = json({

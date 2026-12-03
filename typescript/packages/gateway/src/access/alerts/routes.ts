@@ -95,8 +95,9 @@ import { parseSlackWebhookUrl, type SlackSender } from './slack.js';
 import { slackSettingsView } from './slack-app-routes.js';
 import type { TransportResult } from './transport.js';
 
-/** One test send per channel this often, on each replica, counted afresh once the channel is changed. */
+/** One test send per channel this often across replicas, counted afresh once the channel is changed. */
 export const TEST_SEND_INTERVAL_MS = 30_000;
+const TEST_SEND_KIND = 'alert_channel_test';
 /** A test send answers within this, whatever its recipients do. */
 export const TEST_SEND_CAP_MS = 20_000;
 
@@ -238,13 +239,6 @@ export function registerSpendAlertRoutes(app: Hono, options: SpendAlertRoutesOpt
   const publicOrigin = options.publicUrl?.origin ?? null;
   const testSendCapMs = options.testSendCapMs ?? TEST_SEND_CAP_MS;
   const writer = createAlertChannelWriter({ service, keyWrapper, now: clock, warn });
-  /**
-   * When each channel was last sent a test from this replica, by its id and
-   * the time it was last changed: a channel changed since (its URL or
-   * recipients replaced, or its name or filter) may be tested again at once,
-   * as the dashboard offers once the earlier result no longer shows.
-   */
-  const testedAt = new Map<string, number>();
 
   function mutateOptions() {
     return { requestId: randomUUID() };
@@ -538,22 +532,26 @@ export function registerSpendAlertRoutes(app: Hono, options: SpendAlertRoutesOpt
     if (before.kind === 'email' && email === null) {
       throw new AccessApiError('email_not_configured', 'this replica has no SMTP server (TOKEDEX_SMTP_*), so it cannot send email');
     }
-    // Claimed before anything waits, so two tests at once cannot both pass.
+    // Claim in the shared store before journaling. An edit starts a new
+    // cooldown because the previous result no longer describes this channel.
     const now = clock();
     const allowance = `${channelId}@${before.updatedAt}`;
-    for (const [key, at] of testedAt) if (now - at >= TEST_SEND_INTERVAL_MS) testedAt.delete(key);
-    const last = testedAt.get(allowance);
-    if (last !== undefined) {
-      const wait = Math.max(1, Math.ceil((last + TEST_SEND_INTERVAL_MS - now) / 1_000));
+    const ephemeral = service.store.ephemeral;
+    const claim = await ephemeral.putIfAbsent({
+      namespace: LIMITS_NAMESPACE, kind: TEST_SEND_KIND, id: allowance, parentId: null,
+      body: {}, expiresAt: iso(now + TEST_SEND_INTERVAL_MS),
+    });
+    if (claim === undefined) {
+      const readAt = clock();
+      const current = await ephemeral.get(LIMITS_NAMESPACE, TEST_SEND_KIND, allowance, iso(readAt));
+      const wait = current === undefined ? 1 : Math.max(1, Math.ceil((Date.parse(current.expiresAt) - readAt) / 1_000));
       c.header('Retry-After', String(wait));
       throw new AccessApiError('test_send_throttled', `this channel was sent a test moments ago; try again in ${wait} s`, { extra: { retryAfterSeconds: wait } });
     }
-    testedAt.set(allowance, now);
     let target: { readonly channel: AlertChannel; readonly secrets: AlertChannelSecrets | null };
     try {
-      // Writes nothing: the event is the record that a test went out, and
-      // it is journaled before anything leaves. The plan reads the channel
-      // and its sealed record as they are now.
+      // The audit event is written before anything leaves. Read the channel
+      // and sealed record this claim covers after refreshing the snapshot.
       target = await service.mutate(principal, {
         action: 'alert_channel.test',
         resource: { type: 'alert_channel', id: channelId },
@@ -562,11 +560,14 @@ export function registerSpendAlertRoutes(app: Hono, options: SpendAlertRoutesOpt
         plan: (tx) => {
           const channel = tx.alertChannels.get(channelId);
           if (channel === undefined) throw new AccessApiError('not_found', 'not found');
+          if (channel.updatedAt !== before.updatedAt) throw new AccessApiError('write_conflict', 'the channel changed before its test was sent; re-read it and retry');
           return { channel, secrets: channel.kind === 'slack' ? sealedRecord(tx, channelId) : null };
         },
       }, mutateOptions());
     } catch (error) {
-      testedAt.delete(allowance);
+      await ephemeral.compareAndSet(LIMITS_NAMESPACE, TEST_SEND_KIND, allowance, claim.version, null, claim.expiresAt).catch(() => {
+        warn('[tokedex] spend alerts: a failed test-send claim could not be released; it will expire');
+      });
       throw error;
     }
     const signal = AbortSignal.any([AbortSignal.timeout(testSendCapMs), options.shutdown]);

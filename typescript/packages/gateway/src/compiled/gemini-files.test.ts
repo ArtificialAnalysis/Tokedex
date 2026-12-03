@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
+import { providerFileIdentity } from '@tokedex/engine';
 import { createInMemoryProviderFileStore } from '@tokedex/ports';
 import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
@@ -36,7 +37,7 @@ interface UpstreamCall {
 }
 
 /** Google's Files API and generateContent, in memory. */
-function fakeGoogle(options: { readonly expiresInMs?: number } = {}) {
+function fakeGoogle(options: { readonly expiresInMs?: number; readonly key?: string } = {}) {
   const calls: UpstreamCall[] = [];
   const sessions = new Map<string, { received: number; displayName?: string; mimeType: string; declared: number }>();
   const files = new Map<string, Record<string, unknown>>();
@@ -50,7 +51,7 @@ function fakeGoogle(options: { readonly expiresInMs?: number } = {}) {
     const json = typeof body === 'string' && body !== '' ? JSON.parse(body) as Record<string, unknown> : undefined;
     calls.push({ method, url: url.href, headers, bytes, ...(json === undefined ? {} : { json }) });
     assert.equal(url.origin, ORIGIN);
-    assert.equal(headers.get('x-goog-api-key'), 'gateway-google-key', 'every call to Google carries the gateway\'s own key');
+    assert.equal(headers.get('x-goog-api-key'), options.key ?? 'gateway-google-key', 'every call to Google carries the gateway\'s own key');
     if (url.pathname === '/upload/v1beta/files' && url.searchParams.get('upload_id') === null) {
       const id = `session-${next += 1}`;
       const file = (json?.['file'] ?? {}) as { displayName?: string };
@@ -60,6 +61,10 @@ function fakeGoogle(options: { readonly expiresInMs?: number } = {}) {
     if (url.pathname === '/upload/v1beta/files') {
       const session = sessions.get(url.searchParams.get('upload_id') ?? '');
       if (session === undefined) return Response.json({ error: { code: 404, message: 'Upload not found.', status: 'NOT_FOUND' } }, { status: 404 });
+      if (headers.get('x-goog-upload-command') === 'cancel') {
+        sessions.delete(url.searchParams.get('upload_id')!);
+        return new Response(null, { headers: { 'x-goog-upload-status': 'cancelled' } });
+      }
       assert.equal(Number(headers.get('x-goog-upload-offset')), session.received, 'chunks arrive in order');
       session.received += bytes;
       if (!(headers.get('x-goog-upload-command') ?? '').includes('finalize')) return new Response(null, { status: 200, headers: { 'x-goog-upload-status': 'active' } });
@@ -152,12 +157,93 @@ test('each key lists, reads and deletes only its own files, and another key\'s a
 test('an upload past the key\'s byte ceiling is refused before any bytes move, and deleting frees the room', async () => {
   await withGateway(async (sdk, { google }) => {
     const first = await sdk(0).files.upload({ file: blob(600), config: { mimeType: 'video/mp4' } });
+    const before = google.calls.length;
     await assert.rejects(sdk(0).files.upload({ file: blob(500), config: { mimeType: 'video/mp4' } }), /file storage is full|429|413/u);
-    assert.equal(google.calls.filter((call) => call.url.includes('upload_id=')).length, 1, 'the refused upload sent no bytes');
+    assert.equal(google.calls.length, before, 'the refused upload never opens an upstream session');
     await sdk(1).files.upload({ file: blob(900), config: { mimeType: 'video/mp4' } });
     await sdk(0).files.delete({ name: first.name! });
     await sdk(0).files.upload({ file: blob(900), config: { mimeType: 'video/mp4' } });
   }, { deps: { providerFileStore: createInMemoryProviderFileStore({ maxBytesPerOwner: 1_000 }) } });
+});
+
+test('a failed Google start releases the local quota reservation', async () => {
+  const google = fakeGoogle();
+  let failed = false;
+  const refused: typeof fetch = async (input, init) => {
+    if (!failed && new Headers(init?.headers).get('x-goog-upload-command') === 'start') {
+      failed = true;
+      return Response.json({ error: { message: 'start refused' } }, { status: 400 });
+    }
+    return google.fetch(input, init);
+  };
+  await withGateway(async (sdk) => {
+    await assert.rejects(sdk(0).files.upload({ file: blob(10), config: { mimeType: 'video/mp4' } }), /start refused/u);
+    const uploaded = await sdk(0).files.upload({ file: blob(10), config: { mimeType: 'video/mp4' } });
+    assert.ok(uploaded.name, 'the failed attempt held no room');
+  }, { google: { ...google, fetch: refused }, deps: { providerFileStore: createInMemoryProviderFileStore({ maxFilesPerOwner: 1 }) } });
+});
+
+test('a successful upstream start is cancelled when the local session cannot be activated', async () => {
+  const store = createInMemoryProviderFileStore({ maxFilesPerOwner: 1 });
+  let activate = false;
+  await withGateway(async (sdk, { google }) => {
+    await assert.rejects(sdk(0).files.upload({ file: blob(10), config: { mimeType: 'video/mp4' } }));
+    assert.deepEqual(google.calls.map((call) => call.headers.get('x-goog-upload-command')), ['start', 'cancel']);
+    activate = true;
+    const uploaded = await sdk(0).files.upload({ file: blob(10), config: { mimeType: 'video/mp4' } });
+    assert.ok(uploaded.name);
+  }, { deps: { providerFileStore: { ...store, activateUpload: async (...args) => activate && store.activateUpload(...args) } } });
+});
+
+test('a new Google credential cannot send or erase another credential\'s files or uploads', async () => {
+  const original = fakeGoogle();
+  const replacement = fakeGoogle({ key: 'replacement-google-key' });
+  const providerFileStore = createInMemoryProviderFileStore();
+  const deps = gatewayDeps(original, { providerFileStore });
+  const first = createCompiledGatewayApp(deps);
+  const second = createCompiledGatewayApp({
+    ...deps, compiled: { ...deps.compiled, ports: { ...deps.compiled.ports,
+      authentication: testStaticAuthentication(() => () => 'replacement-google-key'), fetchImpl: replacement.fetch,
+    } },
+  });
+  try {
+    const headers = { 'x-goog-api-key': deps.keys[0]!.token };
+    const start = (host = first) => host.app.request('/upload/v1beta/files', {
+      method: 'POST', headers: { ...headers, 'x-goog-upload-protocol': 'resumable', 'x-goog-upload-command': 'start', 'x-goog-upload-header-content-length': '4' },
+    });
+    const pathOf = (response: Response) => {
+      assert.equal(response.status, 200);
+      const url = new URL(response.headers.get('x-goog-upload-url')!);
+      return `${url.pathname}${url.search}`;
+    };
+    const complete = (path: string, host = first) => host.app.request(path, {
+      method: 'POST', headers: { ...headers, 'x-goog-upload-command': 'upload, finalize', 'x-goog-upload-offset': '0' }, body: new Uint8Array(4),
+    });
+    const uploaded = await complete(pathOf(await start()));
+    assert.equal(uploaded.status, 200);
+    const { file } = await uploaded.json() as { file: { name: string; uri: string } };
+    const pending = pathOf(await start());
+    const prompt = (host: typeof first) => host.app.request(`/v1/models/${GOOGLE_PUBLIC_MODEL}:generateContent`, {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ fileData: { mimeType: 'application/pdf', fileUri: file.uri } }, { text: 'Summarize.' }] }] }),
+    });
+    assert.equal((await second.app.request(`/v1/${file.name}`, { headers })).status, 404);
+    assert.equal((await second.app.request(`/v1/${file.name}`, { method: 'DELETE', headers })).status, 404);
+    assert.deepEqual(await (await second.app.request('/v1/files', { headers })).json(), {});
+    assert.equal((await prompt(second)).status, 403);
+    assert.equal((await complete(pending, second)).status, 404);
+    assert.equal(replacement.calls.length, 0, 'the new credential sent no requests about the old files or session');
+    const collision = await complete(pathOf(await start(second)), second);
+    assert.equal(collision.status, 404);
+    assert.deepEqual(replacement.calls.filter((call) => call.method === 'DELETE').map((call) => call.url), [`${ORIGIN}/v1beta/${file.name}`]);
+    assert.equal(replacement.files.has(file.name), false, 'the replacement account retained no orphan');
+    assert.equal(original.files.has(file.name), true, 'the original account kept its file');
+    assert.equal((await first.app.request(`/v1/${file.name}`, { headers })).status, 200);
+    assert.equal((await prompt(first)).status, 200);
+    assert.equal((await complete(pending)).status, 200);
+  } finally {
+    await Promise.all([first.runtime.close(), second.runtime.close()]);
+  }
 });
 
 test('a chunk may not run past the size its upload declared', async () => {
@@ -234,4 +320,51 @@ test('a Native Batch may name only files its key uploaded, as a prompt may', asy
     }
     assert.equal(google.calls.length, before, 'a refused batch never reaches Google');
   });
+});
+
+test('a Gemini Files page token only continues the same owner and Google account', async () => {
+  const original = fakeGoogle();
+  const replacement = fakeGoogle({ key: 'replacement-google-key' });
+  const now = 2_000;
+  const providerFileStore = createInMemoryProviderFileStore({ now: () => now });
+  const deps = gatewayDeps(original, { providerFileStore });
+  const first = createCompiledGatewayApp(deps);
+  const second = createCompiledGatewayApp({
+    ...deps, compiled: { ...deps.compiled, ports: { ...deps.compiled.ports,
+      authentication: testStaticAuthentication(() => () => 'replacement-google-key'), fetchImpl: replacement.fetch,
+    } },
+  });
+  try {
+    const ownerKey = `virtual:${deps.auth!.virtualKeys![0]!.keyId}`;
+    const save = async (key: string, name: string, createdAt: number) => {
+      const account = await providerFileIdentity(ORIGIN, { 'x-goog-api-key': key });
+      assert.ok(account);
+      const expiresAt = now + 1;
+      await providerFileStore.beginUpload({ ownerKey, uploadId: name, account, createdAt, expiresAt, declaredBytes: 4, sessionUrl: `${ORIGIN}/upload/session` });
+      assert.equal(await providerFileStore.completeUpload(ownerKey, name, { ownerKey, name, account, createdAt, expiresAt, sizeBytes: 4, resource: { name } }), true);
+    };
+    await save('gateway-google-key', 'files/previous', now - 2);
+    await save('gateway-google-key', 'files/current', now - 1);
+    await save('replacement-google-key', 'files/replacement', now);
+    const list = (gateway: typeof first, key = 0, pageToken?: string) => {
+      const params = new URLSearchParams({ pageSize: '1' });
+      if (pageToken !== undefined) params.set('pageToken', pageToken);
+      return gateway.app.request(`/v1/files?${params}`, { headers: { 'x-goog-api-key': deps.keys[key]!.token } });
+    };
+    const page = await list(first);
+    assert.equal(page.status, 200);
+    const { files, nextPageToken } = await page.json() as { files: { name: string }[]; nextPageToken: string };
+    assert.deepEqual(files, [{ name: 'files/current' }]);
+    assert.ok(nextPageToken);
+
+    const switched = await list(second, 0, nextPageToken);
+    assert.equal(switched.status, 400, 'reject the cursor issued for the previous Google account');
+    assert.deepEqual(await (await list(second)).json(), { files: [{ name: 'files/replacement' }] });
+    assert.equal((await list(first, 1, nextPageToken)).status, 400, 'another gateway key cannot reuse the token');
+    assert.equal((await list(first, 0, `${nextPageToken.slice(0, -1)}${nextPageToken.endsWith('0') ? '1' : '0'}`)).status, 400);
+    assert.deepEqual(await (await list(first, 0, nextPageToken)).json(), { files: [{ name: 'files/previous' }] });
+    assert.deepEqual([...original.calls, ...replacement.calls], [], 'pagination does not contact Google');
+  } finally {
+    await Promise.all([first.runtime.close(), second.runtime.close()]);
+  }
 });

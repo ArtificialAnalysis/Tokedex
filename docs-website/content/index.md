@@ -19,12 +19,14 @@ A self-hosted server between your applications and the providers. It holds the p
 - Gives each team a workspace with its own API keys, roles and budgets.
 - Records a trace of every request, with its model, tokens, latency and cost.
 
-Start it on your machine with Docker, then call it with an API key you create in its dashboard:
+Run the published Docker image on your machine, then call the gateway with an API key you create in its dashboard:
 
 ```bash
-git clone https://github.com/ArtificialAnalysis/tokedex.git
-cd tokedex
-docker compose up --build
+git clone https://github.com/ArtificialAnalysis/Tokedex.git
+cd Tokedex
+grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
+  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
+docker compose up --no-build
 ```
 
 Then follow the [Gateway quickstart](/gateway/quickstart), read the [Gateway overview](/gateway), or manage it from a terminal with the [CLI](/cli).
@@ -59,6 +61,6 @@ Start with the [SDK quickstart](/sdk/quickstart), or read the [SDK overview](/sd
 
 Tokedex does not accept pull requests, so an issue is the way to suggest a change.
 
-- [Open an issue](https://github.com/ArtificialAnalysis/tokedex/issues/new): report a bug, request a feature or point out a problem in the docs.
-- [Read the contributing guide](https://github.com/ArtificialAnalysis/tokedex/blob/main/CONTRIBUTING.md): see what to include so an issue can be acted on.
-- [Report a vulnerability](https://github.com/ArtificialAnalysis/tokedex/blob/main/SECURITY.md): report a security problem privately, as the security policy describes.
+- [Open an issue](https://github.com/ArtificialAnalysis/Tokedex/issues/new): report a bug, request a feature or point out a problem in the docs.
+- [Read the contributing guide](https://github.com/ArtificialAnalysis/Tokedex/blob/main/CONTRIBUTING.md): see what to include so an issue can be acted on.
+- [Report a vulnerability](https://github.com/ArtificialAnalysis/Tokedex/blob/main/SECURITY.md): report a security problem privately, as the security policy describes.

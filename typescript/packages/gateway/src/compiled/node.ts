@@ -3,6 +3,9 @@ import { createCompiledGatewayApp, type CompiledGatewayApp, type CompiledGateway
 import { createProviderTransport } from '../runtime/provider-transport.js';
 import { resourceCleanup } from '../runtime/resource-cleanup.js';
 
+export { createCompiledConfigGateway } from './config-server.js';
+export type { CompiledConfigGateway, CompiledConfigServerOptions } from './config-server.js';
+
 export interface StartedCompiledGateway {
   readonly port: number;
   readonly host: string;

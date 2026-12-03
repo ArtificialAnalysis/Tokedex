@@ -3,6 +3,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 import { narrowConfigShape } from './parse.js';
+import { validateAuthConfiguration } from './validate-auth.js';
 import { validateConfig } from './validate-config.js';
 import { isGatewayError } from '@tokedex/engine';
 import { ROOT_ENV } from '../test-env.fixtures.js';
@@ -81,4 +82,22 @@ describe('upstreamErrorMessages', () => {
     }
   });
 
+});
+
+describe('virtual key model scopes', () => {
+  const server = { port: 0, masterKeyVerifier: computeMasterKeyVerifier('fixture-master', ROOT_ENV) };
+  const key = { keyId: 'fixture-id', verifier: 'fixture-verifier' };
+
+  it('rejects malformed scopes in declarative configuration and embedding', () => {
+    for (const allowedModels of [null, false, 'fixture/model', { model: 'fixture/model' }, [null]]) {
+      const config = { server, virtualKeys: [{ ...key, allowedModels }] };
+      assert.throws(() => narrowConfigShape(config, 'fixture'), /virtualKeys\[\]\.allowedModels/u);
+      assert.throws(() => validateAuthConfiguration({ ...config, virtualKeys: [{ ...key, allowedModels: allowedModels as never }] }), /virtualKeys\[\]\.allowedModels/u);
+    }
+  });
+
+  it('preserves an omitted scope, an empty scope, and an explicit allow-list', () => {
+    const virtualKeys = [key, { ...key, allowedModels: [] }, { ...key, allowedModels: ['fixture/model'] }];
+    assert.deepEqual(narrowConfigShape({ server, virtualKeys }, 'fixture').virtualKeys, virtualKeys);
+  });
 });

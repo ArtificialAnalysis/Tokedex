@@ -11,6 +11,7 @@ import {
   ProviderFileRecordError,
   ProviderFileStoreUnavailableError,
   assertProviderFilePageRequest,
+  assertProviderFileSessionUrl,
   assertProviderFileUpload,
   assertStoredProviderFile,
   decodeProviderFileCursor,
@@ -20,7 +21,6 @@ import {
   resolveProviderFileCapacity,
   type ProviderFileCapacity,
   type ProviderFileStore,
-  type ProviderFileUpload,
   type StoredProviderFile,
 } from '@tokedex/ports';
 import type { Database, ProviderFileTable } from './schema.js';
@@ -58,7 +58,7 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
   };
 
   return {
-    beginUpload: (upload: ProviderFileUpload) => run(async () => {
+    beginUpload: (upload) => run(async () => {
       assertProviderFileUpload(upload);
       await db.transaction().execute(async (trx) => {
         await sql`SELECT pg_advisory_xact_lock(${OWNER_LOCK_CLASS}::int, hashtext(${upload.ownerKey}))`.execute(trx);
@@ -78,7 +78,7 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
           owner_key: upload.ownerKey,
           upload_id: upload.uploadId,
           account: upload.account,
-          session_url: upload.sessionUrl,
+          session_url: upload.sessionUrl ?? '',
           declared_bytes: upload.declaredBytes,
           created_at: upload.createdAt,
           expires_at: upload.expiresAt,
@@ -86,9 +86,18 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
       });
     }),
 
+    activateUpload: (ownerKey, uploadId, sessionUrl) => run(async () => {
+      assertProviderFileSessionUrl(sessionUrl);
+      const changed = await db.updateTable('aa_provider_file_uploads').set({ session_url: sessionUrl })
+        .where('owner_key', '=', ownerKey).where('upload_id', '=', uploadId)
+        .where('session_url', '=', '').where('expires_at', '>', now()).executeTakeFirst();
+      return Number(changed.numUpdatedRows) === 1;
+    }),
+
     getUpload: (ownerKey, uploadId) => run(async () => {
       const row = await db.selectFrom('aa_provider_file_uploads').selectAll()
         .where('owner_key', '=', ownerKey).where('upload_id', '=', uploadId).where('expires_at', '>', now())
+        .where('session_url', '!=', '')
         .executeTakeFirst();
       return row === undefined ? undefined : {
         ownerKey: row.owner_key,
@@ -108,9 +117,10 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
       return db.transaction().execute(async (trx) => {
         const removed = await trx.deleteFrom('aa_provider_file_uploads')
           .where('owner_key', '=', ownerKey).where('upload_id', '=', uploadId).where('expires_at', '>', now())
+          .where('account', '=', file.account).where('session_url', '!=', '')
           .executeTakeFirst();
         if (Number(removed.numDeletedRows) === 0) return false;
-        await trx.insertInto('aa_provider_files').values({
+        const written = await trx.insertInto('aa_provider_files').values({
           owner_key: file.ownerKey,
           name: file.name,
           account: file.account,
@@ -119,13 +129,12 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
           expires_at: file.expiresAt,
           resource,
         }).onConflict((conflict) => conflict.columns(['owner_key', 'name']).doUpdateSet({
-          account: file.account,
           size_bytes: file.sizeBytes,
           created_at: file.createdAt,
           expires_at: file.expiresAt,
           resource,
-        })).execute();
-        return true;
+        }).where('aa_provider_files.account', '=', file.account)).executeTakeFirst();
+        return Number(written.numInsertedOrUpdatedRows) === 1;
       });
     }),
 
@@ -145,6 +154,7 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
       await db.updateTable('aa_provider_files')
         .set({ resource: encodeProviderFileResource(file.resource), expires_at: file.expiresAt })
         .where('owner_key', '=', file.ownerKey).where('name', '=', file.name)
+        .where('account', '=', file.account)
         .execute();
     }),
 
@@ -154,6 +164,7 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
       if (page.pageToken !== undefined && cursor === undefined) throw new ProviderFileRecordError('pageToken is invalid');
       let query = db.selectFrom('aa_provider_files').selectAll()
         .where('owner_key', '=', ownerKey).where('expires_at', '>', now());
+      if (page.account !== undefined) query = query.where('account', '=', page.account);
       // Newest first, then by name descending in byte order, as the engine's
       // cursor compares: the row after the cursor is older, or as old with a
       // smaller name.
@@ -169,10 +180,11 @@ export function createPostgresProviderFileStore(db: Kysely<Database>, options: P
       return rows.length > page.pageSize && last !== undefined ? { files, nextPageToken: encodeProviderFileCursor(last) } : { files };
     }),
 
-    deleteFile: (ownerKey, name) => run(async () => {
-      const removed = await db.deleteFrom('aa_provider_files')
-        .where('owner_key', '=', ownerKey).where('name', '=', name).where('expires_at', '>', now())
-        .executeTakeFirst();
+    deleteFile: (ownerKey, name, account) => run(async () => {
+      let query = db.deleteFrom('aa_provider_files')
+        .where('owner_key', '=', ownerKey).where('name', '=', name).where('expires_at', '>', now());
+      if (account !== undefined) query = query.where('account', '=', account);
+      const removed = await query.executeTakeFirst();
       return Number(removed.numDeletedRows) > 0;
     }),
   };

@@ -5,13 +5,17 @@
 // known secrets before it is printed; a mask limit withholds the output.
 import { maskOutput, type MaskLimit } from '@tokedex/cli/output-mask';
 import type { EnvSource } from '@tokedex/engine';
+import { homedir } from 'node:os';
 import { ACCESS_TOKEN_TYPES, LEGACY_VIRTUAL_KEY_PREFIX } from '../auth/access-token.js';
+import { formatCatalogueResult, formatTerminalHelp, formatWarning, resolveTerminalStyle, type TerminalStyle } from '../cli-terminal.js';
 import {
   ADMIN_COMMANDS, BIN, ENVIRONMENT, commandLines, ERROR_SHAPE, EXIT_CODES, HELP_VERSION, SUCCESS_VERSION, operationId,
   type AdminCommand, type AdminNode, type AdminOption,
 } from './commands.js';
 import { AdminCliError, errorEnvelope, usageError, type AdminExitCode } from './errors.js';
 import { readBody, readCredential } from './inputs.js';
+import { gatewayAdminLauncher } from './launcher.js';
+import { formatAdminFailure, formatAdminOperation, hasAdminView } from './terminal.js';
 import type { AdminFailure, AdminInput, AdminOperation, AdminResult } from './operations.js';
 
 export interface AdminIo {
@@ -33,6 +37,10 @@ const GLOBAL_OPTIONS: readonly AdminOption[] = [
 const DRY_RUN: AdminOption = { name: 'dry-run', kind: 'boolean', description: 'Preview the requested change; opens and reads nothing' };
 
 type LoadOperations = () => Promise<{ readonly adminOperations: Readonly<Record<string, AdminOperation>> }>;
+interface TerminalSession {
+  readonly style: TerminalStyle;
+  store?: string;
+}
 
 /**
  * Run administration argv; resolves the exit code, having written the
@@ -41,17 +49,25 @@ type LoadOperations = () => Promise<{ readonly adminOperations: Readonly<Record<
  */
 export async function runAdministration(argv: readonly string[], io: AdminIo,
   load: LoadOperations = () => import('./operations.js')): Promise<0 | AdminExitCode> {
+  const catalogue = argv[0] === 'catalogue' && ['status', 'preview', 'apply', 'rebuild'].includes(argv[1] ?? '');
+  const machine = argv.some((token) => token === '--json' || token.startsWith('--json=') || token === '--dry-run');
+  const style = machine ? undefined : resolveTerminalStyle(io, io.env['HOME'] ?? homedir());
+  const terminal: TerminalSession | undefined = style === undefined ? undefined : { style };
   try {
-    await dispatch(argv, io, load);
+    await dispatch(argv, io, load, terminal);
     return 0;
   } catch (error) {
     const safe = errorEnvelope(error);
-    io.stderr.write(safe.text);
+    const { code, hint, fix } = safe.detail;
+    const formatted = style === undefined || io.stderr.isTTY !== true ? undefined
+      : catalogue ? formatWarning(style, `${code}  ${hint} ${fix}`)
+      : formatAdminFailure(style, io.env, argv.slice(0, 2).join('.'), safe.detail, terminal?.store);
+    io.stderr.write(formatted === undefined ? safe.text : `${formatted}\n`);
     return safe.exitCode;
   }
 }
 
-function resolveNode(argv: readonly string[]): { node: AdminNode; rest: readonly string[] } {
+function resolveNode(argv: readonly string[], launcher: string): { node: AdminNode; rest: readonly string[] } {
   let node: AdminNode = ADMIN_COMMANDS;
   let index = 0;
   while (node.kind === 'namespace') {
@@ -59,7 +75,7 @@ function resolveNode(argv: readonly string[]): { node: AdminNode; rest: readonly
     if (token === undefined || token.startsWith('-')) break;
     const child: AdminNode | undefined = node.children.find((entry) => entry.path.at(-1) === token);
     // The token is never echoed: it may be a mistyped credential.
-    if (child === undefined) throw usageError('Unknown command.', `Run ${[BIN, ...node.path].filter(Boolean).join(' ')} --help for its commands.`);
+    if (child === undefined) throw usageError('Unknown command.', `Run ${[launcher, ...node.path].join(' ')} --help for its commands.`);
     node = child;
     index++;
   }
@@ -69,46 +85,63 @@ function resolveNode(argv: readonly string[]): { node: AdminNode; rest: readonly
 // A secret on argv has already reached shell history and process listings,
 // so its refusal says so, and wins over --help. Keyed by the verb, and checked
 // wherever the flag sits after it, ahead of the subcommand included.
-const ARGV_SECRETS: Readonly<Record<string, { readonly flags: readonly string[]; readonly hint: string; readonly fix: string }>> = {
+const ARGV_SECRETS: Readonly<Record<string, { readonly flags: readonly string[]; readonly hint: string; readonly fix: (launcher: string) => string }>> = {
   'master-key': {
     flags: ['key', 'value'],
     hint: 'The master key is never read from a command line: argv reaches shell history and every process listing on the box.',
-    fix: `Drop --key/--value: on a terminal \`${BIN} master-key rotate\` generates a key and shows it once, and with no terminal it reads TOKEDEX_MASTER_KEY.`,
+    fix: (launcher) => `Drop --key/--value: on a terminal \`${launcher} master-key rotate\` generates a key and shows it once, and with no terminal it reads TOKEDEX_MASTER_KEY.`,
   },
   'keys': {
     flags: ['key', 'value'],
     hint: 'A provider credential is never read from a command line: argv reaches shell history and every process listing on the box.',
-    fix: 'Drop --key/--value: supply the credential with --value-file <protected owner-only file> or --value-stdin.',
+    fix: () => 'Drop --key/--value: supply the credential with --value-file <protected owner-only file> or --value-stdin.',
   },
 };
 
-async function dispatch(argv: readonly string[], io: AdminIo, load: LoadOperations): Promise<void> {
+async function dispatch(argv: readonly string[], io: AdminIo, load: LoadOperations, terminal?: TerminalSession): Promise<void> {
+  const launcher = gatewayAdminLauncher(io.env).command;
   const secret = argv[0] !== undefined && Object.hasOwn(ARGV_SECRETS, argv[0]) ? ARGV_SECRETS[argv[0]] : undefined;
   if (secret !== undefined && argv.slice(1).some((token) => secret.flags.some((flag) => token === `--${flag}` || token.startsWith(`--${flag}=`)))) {
-    throw usageError(secret.hint, secret.fix);
+    throw usageError(secret.hint, secret.fix(launcher));
   }
-  const { node, rest } = resolveNode(argv);
+  const { node, rest } = resolveNode(argv, launcher);
   const help = rest.some((token) => token === '--help' || token === '-h');
   const json = rest.some((token) => token === '--json' || token.startsWith('--json='));
   if (help || node.kind === 'namespace') {
-    io.stdout.write(json ? `${JSON.stringify({ schemaVersion: HELP_VERSION, command: node.path.join(' '), data: machineHelp(node) }, null, 2)}\n` : humanHelp(node));
+    io.stdout.write(json ? `${JSON.stringify({ schemaVersion: HELP_VERSION, command: node.path.join(' '), data: machineHelp(node) }, null, 2)}\n`
+      : humanHelp(node, io.env, terminal?.style));
     return;
   }
-  const parsed = parseOptions(node, rest);
+  const parsed = parseOptions(node, rest, launcher);
   const selected = selection(node, parsed.json);
   const write = node.effect === 'write';
   const input = publicInput(parsed.values);
+  const store = parsed.values.get('store');
+  if (terminal !== undefined && typeof store === 'string' && hasAdminView(operationId(node))) {
+    const safe = mask(store, knownSecrets(io.env, []));
+    const singleLine = [...store].every((char) => {
+      const code = char.charCodeAt(0);
+      return code >= 32 && (code < 127 || code > 159);
+    });
+    terminal.store = singleLine && 'value' in safe && safe.value === store ? store : '<absolute-store-path>';
+  }
   if (node.path.join(' ') === 'master-key rotate' && parsed.json !== undefined && io.stdin.isTTY === true && io.stdout.isTTY === true) {
     throw new AdminCliError(2, 'MASTER_KEY_JSON_REFUSED',
       'JSON output is refused on a terminal: interactive rotation displays the new master key there, and a key never reaches JSON.',
       'Run without --json on the terminal, or supply TOKEDEX_MASTER_KEY with stdin or stdout redirected for a machine-readable result. Nothing was read or changed.');
   }
-  let data: Record<string, unknown>;
-  if (write && parsed.dryRun) {
-    data = maskedData({ preview: preview(node, input) }, [], false);
-  } else {
-    data = await execute(node, parsed, input, io, write, load);
+  const { data, previewSummary } = write && parsed.dryRun
+    ? { data: maskedData({ preview: preview(node, input) }, [], false), previewSummary: undefined }
+    : await execute(node, parsed, input, io, write, load);
+  if (terminal !== undefined) {
+    const { style } = terminal;
+    const id = operationId(node);
+    const launcher = id === 'catalogue.rebuild' ? gatewayAdminLauncher(io.env) : undefined;
+    const formatted = formatCatalogueResult(style, id, data, previewSummary, launcher)
+      ?? formatAdminOperation(style, io.env, id, data, terminal.store);
+    if (formatted !== undefined) { io.stdout.write(`${formatted}\n`); return; }
   }
+  if (previewSummary !== undefined) io.stderr.write(`${previewSummary}\n`);
   const envelope = { schemaVersion: SUCCESS_VERSION, command: node.path.join(' '), data: selected === undefined ? data
     : Object.fromEntries(selected.filter((name) => Object.hasOwn(data, name)).map((name) => [name, data[name]])) };
   io.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
@@ -120,11 +153,11 @@ interface Parsed {
   readonly dryRun: boolean;
 }
 
-function parseOptions(command: AdminCommand, tokens: readonly string[]): Parsed {
+function parseOptions(command: AdminCommand, tokens: readonly string[], launcher: string): Parsed {
   const values = new Map<string, string | true>();
   let json: string | true | undefined;
   let dryRun = false;
-  const fix = `Run ${BIN} ${command.path.join(' ')} --help for accepted input.`;
+  const fix = `Run ${launcher} ${command.path.join(' ')} --help for accepted input.`;
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index]!;
     if (!token.startsWith('--')) throw usageError('Unexpected argument.', fix);
@@ -251,7 +284,7 @@ function knownSecrets(env: EnvSource, extra: readonly string[]): string[] {
 }
 
 async function execute(command: AdminCommand, parsed: Parsed, input: Record<string, string | true>, io: AdminIo, write: boolean,
-  load: LoadOperations): Promise<Record<string, unknown>> {
+  load: LoadOperations): Promise<{ data: Record<string, unknown>; previewSummary?: string }> {
   const id = operationId(command);
   const shape = SHAPES[id];
   if (shape === undefined) throw new Error(`no output shape for ${id}`);
@@ -279,7 +312,13 @@ async function execute(command: AdminCommand, parsed: Parsed, input: Record<stri
     'Output withheld because the gateway could not give its result public field names.', withheldFix(write));
   if (!result.ok) throw failure(result.error, secrets);
   const data = project(result.data, shape, write) as Record<string, unknown>;
-  return maskedData(write ? { ...data, preview: null } : data, secrets, write);
+  const safe = maskedData(write ? { ...data, preview: null } : data, secrets, write);
+  const review = safe['review'];
+  if (id === 'catalogue.preview' && record(review) && review['unknownSemanticChange'] === true && review['changed'] === null) {
+    const summary = 'A detailed comparison is unavailable. Review the proposed router plan and any disabled entries. Approving installs the proposed catalogue and router plan, and model access or routing may change.';
+    return { data: safe, previewSummary: maskedText(summary, secrets, 'preview summary') };
+  }
+  return { data: safe };
 }
 
 // A projection names every field a result may carry; anything else is dropped.
@@ -349,10 +388,10 @@ function optionsOf(node: AdminNode): readonly AdminOption[] {
   return node.kind === 'command' ? [...node.options, ...GLOBAL_OPTIONS, ...(node.effect === 'write' ? [DRY_RUN] : [])] : GLOBAL_OPTIONS;
 }
 
-function usage(node: AdminNode): string {
-  if (node.kind === 'namespace') return [BIN, ...node.path, '<command>', '[flags]'].filter(Boolean).join(' ');
+function usage(node: AdminNode, launcher: string = BIN): string {
+  if (node.kind === 'namespace') return [launcher, ...node.path, '<command>', '[flags]'].filter(Boolean).join(' ');
   const required = node.options.filter((option) => option.required === true).map((option) => `--${option.name}${option.kind === 'boolean' ? '' : ` <${option.kind}>`}`);
-  return [BIN, ...node.path, ...required, '[flags]'].join(' ');
+  return [launcher, ...node.path, ...required, '[flags]'].join(' ');
 }
 
 function machineHelp(node: AdminNode): Record<string, unknown> {
@@ -372,17 +411,26 @@ function flagLine(option: AdminOption): string {
   return `  --${option.name}${value}  ${option.required === true ? 'required; ' : ''}${option.description}`;
 }
 
-function humanHelp(node: AdminNode): string {
+function humanHelp(node: AdminNode, env: EnvSource, style?: TerminalStyle): string {
   const title = [BIN, ...node.path].filter(Boolean).join(' ');
-  const blocks = [`${title} — ${node.summary}`, `Usage:\n  ${usage(node)}`, node.description];
-  if (node.kind === 'namespace') blocks.push(`Commands:\n${commandLines(node).join('\n')}`);
+  const launcher = style === undefined ? undefined : gatewayAdminLauncher(env);
+  const blocks = [`Usage:\n  ${usage(node, launcher?.command)}`, node.description];
+  if (launcher !== undefined) {
+    const list = node.kind === 'namespace' ? node.children.find((child) =>
+      child.kind === 'command' && child.effect === 'read' && child.path.at(-1) === 'list') : undefined;
+    blocks.unshift(`Read-only diagnostic:\n  ${launcher.command} ${list?.path.join(' ') ?? 'catalogue status'} --json`);
+  }
+  if (style !== undefined && node.kind === 'command') blocks.splice(2, 0, node.effect === 'write' ? 'Writes gateway state.' : 'Read-only.');
+  if (node.kind === 'namespace') blocks.push(`Commands:\n${commandLines(node, style !== undefined, launcher?.command).join('\n')}`);
   blocks.push(`Flags:\n${optionsOf(node).map(flagLine).join('\n')}`);
   if (node.kind === 'command') {
     if (node.exactlyOne.length > 0) blocks.push(`Constraints:\n${node.exactlyOne.map((names) => `  Exactly one: ${names.map((name) => `--${name}`).join(', ')}`).join('\n')}`);
     blocks.push(`Output fields (inside data):\n${node.fields.map((field) => `  ${field.name}  ${field.type}; ${field.description}`).join('\n')}`);
     blocks.push(`Environment:\n${ENVIRONMENT.map((entry) => `  ${entry.name}  ${entry.description}`).join('\n')}`);
   }
-  blocks.push(`Errors:\n  stderr carries {"error":{"code","hint","fix"}}; hints never repeat input values`);
+  blocks.push(style === undefined
+    ? `Errors:\n  stderr carries {"error":{"code","hint","fix"}}; hints never repeat input values`
+    : 'Errors:\n  Use --json for machine-readable output. Command hints omit credentials.');
   blocks.push(`Exit codes:\n  ${EXIT_CODES.map((entry) => `${entry.code} ${entry.meaning}`).join('; ')}`);
-  return `${blocks.join('\n\n')}\n`;
+  return `${style === undefined ? [`${title} — ${node.summary}`, ...blocks].join('\n\n') : formatTerminalHelp(style, title, blocks)}\n`;
 }

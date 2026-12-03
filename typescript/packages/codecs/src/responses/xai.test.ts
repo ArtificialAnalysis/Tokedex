@@ -341,6 +341,48 @@ describe('xAI Responses wire differences', () => {
     assert.equal(encodeXaiResponsesRequest({ ...asked, serviceTier: 'priority' }, egress('strict'))['service_tier'], 'priority');
   });
 
+  // xAI refuses tool_choice auto and the parallel switch with no tools declared,
+  // empty or absent, and accepts an empty list without them.
+  it('leaves out an auto choice and the parallel switch when no tools are declared, keeping an empty list and the tool history, without a disclosure', () => {
+    // The shape of Codex's compaction request: earlier tool calls in history,
+    // an empty tool list, tool_choice auto and the parallel switch.
+    const request: CanonicalResponseRequest = {
+      ...toolTurn({ type: 'reasoning', id: 'rs_1', assistantMessageId: 'am_1', content: [], summary: [], providerState: [{ type: 'xai.reasoning', encryptedContent: BLOB }] }),
+      include: ['reasoning.encrypted_content'],
+      tools: [],
+      toolChoice: 'auto',
+      parallelToolCalls: false,
+    };
+    for (const policy of ['strict', 'best_effort'] as const) {
+      assert.deepEqual(analyzeXaiResponsesRequest(request, XAI_RESPONSES_PROFILE, policy).issues, [], policy);
+      const body = encodeXaiResponsesRequest(request, egress(policy));
+      assert.deepEqual(body['tools'], [], policy);
+      assert.equal('tool_choice' in body, false, policy);
+      assert.equal('parallel_tool_calls' in body, false, policy);
+      assert.deepEqual(wireInput(body).map((item) => item['type']), ['message', 'reasoning', 'function_call', 'function_call_output'], policy);
+      const { tools: _tools, ...absent } = request;
+      const withoutList = encodeXaiResponsesRequest(absent, egress(policy));
+      assert.equal('tools' in withoutList, false, policy);
+      assert.equal('tool_choice' in withoutList, false, policy);
+      assert.equal('parallel_tool_calls' in withoutList, false, policy);
+    }
+  });
+
+  it('keeps a declared tool list, its choice and its parallel switch', () => {
+    const body = encodeXaiResponsesRequest({ ...asked, tools: [{ type: 'function', name: 'shell', parameters: { type: 'object' } }], toolChoice: 'auto', parallelToolCalls: false }, egress('strict'));
+    assert.equal((body['tools'] as unknown[]).length, 1);
+    assert.equal(body['tool_choice'], 'auto');
+    assert.equal(body['parallel_tool_calls'], false);
+  });
+
+  it('forwards any choice but auto beside an empty list, for xAI to judge', () => {
+    for (const toolChoice of ['none', 'required'] as const) {
+      const body = encodeXaiResponsesRequest({ ...asked, tools: [], toolChoice }, egress('best_effort'));
+      assert.deepEqual(body['tools'], [], toolChoice);
+      assert.equal(body['tool_choice'], toolChoice);
+    }
+  });
+
   it('never sends raw metadata beside typed metadata, and keeps an unrelated raw field', () => {
     const body = encodeXaiResponsesRequest({
       ...base, metadata: { a: 'b' }, extensions: { 'openai.responses': { metadata: { c: 'd' }, user: 'u-1' } },

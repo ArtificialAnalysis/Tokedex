@@ -134,9 +134,9 @@ test('local catalogue commands require backed-up rebuild for opaque authority an
   const command = (verb: string, input: Record<string, string> = {}) => runLocal(`catalogue.${verb}`, { store: path, ...input }, env);
   for (const verb of ['preview', 'apply']) {
     await assert.rejects(command(verb), (error: Error) => {
-      assert.match(error.message, /stored catalogue and this gateway's catalogue are out of sync/);
-      assert.ok(error.message.includes(`gateway catalogue rebuild --acknowledge ${digest}`));
-      assert.ok(error.message.includes(`packages/gateway/dist/cli.js catalogue rebuild --acknowledge ${digest}`));
+      assert.match(error.message, /cannot read the stored catalogue for preview or apply/u);
+      assert.ok(error.message.includes(`catalogue status --json --store ${path}`));
+      assert.match(error.message, /copy the exact catalogue rebuild --acknowledge command from data\.status\.message/u);
       return true;
     });
     assert.equal(await readFile(cataloguePath, 'utf8'), bytes);
@@ -144,6 +144,10 @@ test('local catalogue commands require backed-up rebuild for opaque authority an
     await assert.rejects(stat(backup), { code: 'ENOENT' });
     await assert.rejects(stat(join(stateDir, 'events')), { code: 'ENOENT' });
   }
+  const { status } = await command('status');
+  assert.equal(status.recoveryRequired, true);
+  assert.ok(status.message.includes(`catalogue rebuild --acknowledge ${digest}`));
+  assert.ok(status.message.includes(`File digest for rebuild: ${digest}`));
   const rebuilt = (await command('rebuild', { acknowledge: digest })).outcome;
   const plan = await adoptedPlan(cataloguePath, installed);
   assert.deepEqual(rebuilt.detachedPlan, plan);

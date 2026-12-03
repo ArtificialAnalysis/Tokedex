@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, describe, it, onTestFinished, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
 import type { StoreState } from '../config/store-state.js';
-import { accessStoresOf, createBackendsFromEnv, resolveBackendsContract } from './backends.js';
+import { accessStoresOf, createBackendsFromEnv, resolveBackendsContract, type Backends } from './backends.js';
 import { initializeAdminState, prepareAdminUpdate } from '../compiled/admin-lifecycle.js';
 import { authoringDigest, createAdminConfiguration } from '../compiled/admin-configuration.js';
 import { sealArtifact } from '@tokedex/provider-configuration';
@@ -283,6 +283,62 @@ const DATABASE_URL = process.env.TOKEDEX_TEST_DATABASE_URL;
 const REDIS_URL = process.env.TOKEDEX_TEST_REDIS_URL;
 
 describe('shared backends', () => {
+  it('applies Postgres audit retention at startup and while replicas are idle', async () => {
+    const schema = `aa_audit_retention_${Date.now().toString(36)}`;
+    const env = testEnv({ ...SHARED, TOKEDEX_DATABASE_URL: DATABASE_URL ?? '', TOKEDEX_DATABASE_SCHEMA: schema });
+    const boundedEnv = { ...env, TOKEDEX_CONTROL_JOURNAL_MAX_AGE_SECONDS: '2', TOKEDEX_CONTROL_JOURNAL_MAX_EVENTS: '2' };
+    let now = Date.now();
+    const options = { now: () => now, installed: defaultTestAuthority(), warn: () => undefined };
+    let before: Backends | undefined;
+    let after: Backends | undefined;
+    try {
+      before = await createBackendsFromEnv(env, options);
+      await before.auditJournal!.append({ eventType: 'synthetic-expired' });
+      now += 3_000;
+      for (const eventType of ['synthetic-first', 'synthetic-second', 'synthetic-third']) {
+        await before.auditJournal!.append({ eventType });
+      }
+      await before.close();
+      before = undefined;
+
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      after = await createBackendsFromEnv(boundedEnv, options);
+      const journal = after.auditJournal!;
+      assert.deepEqual((await journal.readAll()).map((entry) => entry.sequence), [3, 4]);
+
+      const prune = vi.spyOn(journal, 'prune');
+      assert.equal((await journal.append({ eventType: 'synthetic-next' })).sequence, 5);
+      await vi.advanceTimersByTimeAsync(2_000);
+      assert.equal(prune.mock.calls.length, 1);
+      await prune.mock.results[0]!.value;
+      assert.deepEqual((await journal.readAll()).map((entry) => entry.sequence), [4, 5]);
+
+      now += 3_000;
+      await vi.advanceTimersByTimeAsync(2_000);
+      assert.equal(prune.mock.calls.length, 2);
+      await prune.mock.results[1]!.value;
+      assert.deepEqual(await journal.readAll(), []);
+      assert.equal((await journal.append({ eventType: 'synthetic-after-sweep' })).sequence, 6);
+
+      await after.close();
+      after = undefined;
+      await vi.advanceTimersByTimeAsync(2_000);
+      assert.equal(prune.mock.calls.length, 2, 'closing the backend stops retention before releasing its pool');
+    } finally {
+      await after?.close();
+      vi.useRealTimers();
+      await before?.close();
+      const { sql } = await import('kysely');
+      const { createPostgresDatabase } = await import('@tokedex/adapter-postgres');
+      const database = createPostgresDatabase({ url: DATABASE_URL ?? '', schema: 'public' });
+      try {
+        await sql`DROP SCHEMA IF EXISTS ${sql.id(schema)} CASCADE`.execute(database.db);
+      } finally {
+        await database.close();
+      }
+    }
+  });
+
   it('open Postgres and Redis backends from the contract', async (t) => {
     const env = testEnv({
       TOKEDEX_DATABASE_URL: DATABASE_URL ?? '',

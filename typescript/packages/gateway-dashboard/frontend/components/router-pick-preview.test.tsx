@@ -73,6 +73,13 @@ test('disabled and none-ready cases do not invent a winner or repeat status', ()
   assert.doesNotMatch(none, /Maker one/);
 });
 
+test('the draft preview explains why the gateway refused a callable address', () => {
+  const html = render({ ...result, readiness: [{ ...inspection(), candidates: [] }],
+    addressProblem: 'The models do not share one projection contract' });
+  assert.match(answer(html), /Router can’t connect/);
+  assert.match(answer(html), /The models do not share one projection contract/);
+  assert.doesNotMatch(html, /No model is ready|Can change per request/);
+});
 
 
 

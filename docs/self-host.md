@@ -70,9 +70,11 @@ Google's Gemini SDK uploads files through the gateway into the Google project be
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `TOKEDEX_STATE_DIR` | Absolute path of the gateway's state directory, which holds the saved master key | `~/.tokedex`; `/home/node/.tokedex` in the container |
-| `TOKEDEX_SPEND_SPILL_DIR` | Where the gateway keeps spend it could not yet write to its store, so a restart loses none. Replicas can share one directory. | `~/.tokedex/spend-unwritten`; with Postgres, `~/.tokedex/state/spend-unwritten` |
+| `TOKEDEX_SPEND_SPILL_DIR` | Where the gateway keeps spend on disk when it cannot write to the ledger yet. Replicas can share one directory. | `~/.tokedex/spend-unwritten`; with Postgres, `~/.tokedex/state/spend-unwritten` |
 | `TOKEDEX_CONTROL_JOURNAL_MAX_AGE_SECONDS` | How long Postgres keeps audit log entries | 30 days |
 | `TOKEDEX_CONTROL_JOURNAL_MAX_EVENTS` | How many audit log entries Postgres keeps | No limit |
+
+On restart, the gateway replays spend it already saved to this directory. A hard crash can lose recent settlements still in memory, including while a ledger write is pending. Mount the directory on persistent storage so the files survive container replacement. [Spend recovery details](user-management/README.md#7-budgets-and-limits)
 
 ## Share keys across replicas
 

@@ -139,9 +139,15 @@ export TOKEDEX_KEK_KMS_REGION=us-east-1
 # plus standard AWS credentials in the environment
 ```
 
-`TOKEDEX_KEK_KMS_ENDPOINT` points at a local emulator for testing. Missing a
-required value is a hard error, never a fall back to `file` — a deployment must
-never believe it is on KMS while writing envelopes only a local file can open.
+`TOKEDEX_KEK_KMS_ENDPOINT` points at a local emulator for testing. The gateway
+refuses startup if you select KMS without a key ID, and a failed wrap or unwrap
+never falls back to file custody.
+
+Revoking KMS access blocks new wraps and unwraps. Running replicas can still use
+provider credentials they have already decrypted and held in memory. To stop
+that use, revoke the provider credential at the provider or stop every replica
+that loaded it. On startup, a replica must unwrap its stored credentials before
+it can serve requests.
 
 ---
 

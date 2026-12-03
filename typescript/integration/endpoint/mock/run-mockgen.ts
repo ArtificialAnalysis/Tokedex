@@ -358,6 +358,9 @@ await runMockSession({
       recordingPath,
       spend,
       ...slotted,
+      // The gateway record lane forwards and records xAI Responses without the
+      // optional cache hint (see mock/server.ts).
+      omitXaiResponsesPromptCacheHint: scope.targetKind === "gateway-compiled",
     }),
   afterRun: async (exchanges, _proxy, runDirectory) => {
     console.log(`provider exchanges recorded: ${exchanges}`);

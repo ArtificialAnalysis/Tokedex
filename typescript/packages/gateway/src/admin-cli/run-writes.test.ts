@@ -2,12 +2,189 @@
 // stores in throwaway homes: the writes that need an approved preview or a
 // protected secret.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { BUILT_CLI_CHILD_TIMEOUT_MS, BUILT_CLI_ENTRY, runLocal } from '../compiled/built-cli.fixtures.js';
-import { PROVIDER_VALUE, home, storeEnv, seeded, gateway, errorCode, files } from './run.fixtures.js';
+import { PROVIDER_VALUE, home, storeEnv, seeded, gateway, errorCode, files, retire } from './run.fixtures.js';
+
+function dropStoredPlan(catalogue: string): string {
+  const { detachedPlanDigest, ...document } = JSON.parse(readFileSync(catalogue, 'utf8'));
+  assert.ok(detachedPlanDigest);
+  writeFileSync(catalogue, JSON.stringify(document));
+  return detachedPlanDigest;
+}
+
+function installGatewayPackage(target: string): void {
+  const installed = dirname(dirname(BUILT_CLI_ENTRY));
+  mkdirSync(target, { recursive: true });
+  cpSync(join(installed, 'dist'), join(target, 'dist'), { recursive: true });
+  copyFileSync(join(installed, 'package.json'), join(target, 'package.json'));
+  symlinkSync(join(installed, 'node_modules'), join(target, 'node_modules'), 'dir');
+}
+
+function startupGuidance(entry: string, cwd: string, env: Record<string, string>, timeout = BUILT_CLI_CHILD_TIMEOUT_MS): Promise<string> {
+  const startup = spawn(process.execPath, [entry, '--quickstart'], {
+    cwd, env, stdio: ['ignore', 'ignore', 'pipe'], timeout,
+  });
+  return new Promise<string>((resolve, reject) => {
+    let output = '';
+    startup.stderr.on('data', (chunk: Buffer) => {
+      output += String(chunk);
+      if (output.includes('upgrade this gateway or restore a backup instead.')) startup.kill();
+    });
+    startup.once('error', reject);
+    startup.once('close', () => resolve(output));
+  });
+}
+
+test('the startup recovery commands run in order from the public repository root and use its .env store', async () => {
+  const root = home();
+  onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
+  const store = await seeded(root);
+  const catalogue = join(dirname(store), 'catalogue.json');
+  const detachedPlanDigest = dropStoredPlan(catalogue);
+  const operatorBytes = readFileSync(store);
+  const catalogueBytes = readFileSync(catalogue);
+
+  const cwd = join(root, 'checkout');
+  const packagePath = 'typescript/packages/gateway';
+  const entry = `${packagePath}/dist/cli.js`;
+  installGatewayPackage(join(cwd, packagePath));
+  writeFileSync(join(cwd, '.env'), `TOKEDEX_STATE_DIR=${JSON.stringify(dirname(store))}\n`);
+  const emptyHome = join(root, 'empty-home');
+  mkdirSync(emptyHome);
+  const env = storeEnv(emptyHome);
+  const log = await startupGuidance(entry, cwd, env);
+  const commands = [...log.matchAll(/^ {3}(node .* catalogue .+)$/gmu)].map((match) => match[1]);
+  const node = `node --env-file-if-exists=.env ${entry} catalogue`;
+  assert.deepEqual(commands, [
+    `${node} status --json`, `${node} preview`, `${node} apply --acknowledge '<reviewDigest>'`,
+  ], log);
+  const run = (command: string) => JSON.parse(execFileSync('sh', ['-ec', command], {
+    cwd, env, encoding: 'utf8', timeout: BUILT_CLI_CHILD_TIMEOUT_MS,
+  })).data;
+  const { status } = run(commands[0]!);
+  assert.equal(status.recoveryRequired, true);
+  assert.ok(status.message.includes(catalogue));
+  const { review } = run(commands[1]!);
+  assert.equal(review.store, store);
+  assert.match(review.reviewDigest, /^sha256:[a-f0-9]{64}$/u);
+  assert.deepEqual(readFileSync(store), operatorBytes);
+  assert.deepEqual(readFileSync(catalogue), catalogueBytes);
+  run(commands[2]!.replace('<reviewDigest>', review.reviewDigest));
+  assert.deepEqual(readFileSync(store), operatorBytes);
+  assert.equal(JSON.parse(readFileSync(catalogue, 'utf8')).detachedPlanDigest, detachedPlanDigest);
+});
+
+test('the npm bin with --quickstart prints package recovery commands for its .env store', async () => {
+  const root = home();
+  onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
+  const store = await seeded(root);
+  const catalogue = join(dirname(store), 'catalogue.json');
+  dropStoredPlan(catalogue);
+  const cwd = join(root, 'install');
+  const pkg = join(cwd, 'node_modules', '@tokedex', 'gateway');
+  installGatewayPackage(pkg);
+  const bin = join(cwd, 'node_modules', '.bin', 'tokedex-gateway');
+  mkdirSync(dirname(bin));
+  const cli = join(pkg, 'dist', 'cli.js');
+  chmodSync(cli, 0o755);
+  symlinkSync(cli, bin);
+  writeFileSync(join(cwd, '.env'), `TOKEDEX_STATE_DIR=${JSON.stringify(dirname(store))}\n`);
+  const emptyHome = join(root, 'empty-home');
+  mkdirSync(emptyHome);
+  const env = storeEnv(emptyHome, { PATH: [dirname(bin), process.env.PATH ?? ''].join(delimiter) });
+
+  const log = await startupGuidance(bin, cwd, env);
+  assert.match(log, /1\. Check catalogue status \(read-only, Node package\)\./u);
+  assert.doesNotMatch(log, /Node source|node_modules/u);
+  const commands = [...log.matchAll(/^ {3}(.+ catalogue status --json)$/gmu)].map((match) => match[1]);
+  assert.equal(commands.length, 1, log);
+  const output = execFileSync('sh', ['-ec', commands[0]!], { cwd, env, encoding: 'utf8', timeout: BUILT_CLI_CHILD_TIMEOUT_MS });
+  const { status } = JSON.parse(output).data;
+  assert.equal(status.recoveryRequired, true);
+  assert.ok(status.message.includes(catalogue));
+});
+
+test.each(['schema-unreadable', 'readable predecessor'] as const)(
+  'the printed rebuild command repairs a %s from the repository root', async (mode) => {
+    // Readable recovery may compile both the installed and stored catalogues.
+    const timeout = 90_000;
+    const root = home();
+    onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
+    const store = await seeded(root);
+    const catalogue = join(dirname(store), 'catalogue.json');
+    const document = JSON.parse(readFileSync(catalogue, 'utf8'));
+    const cwd = join(root, 'checkout');
+    const packagePath = 'typescript/packages/gateway';
+    const entry = `${packagePath}/dist/cli.js`;
+    installGatewayPackage(join(cwd, packagePath));
+    if (mode === 'schema-unreadable') {
+      writeFileSync(catalogue, JSON.stringify({ ...document, schemaVersion: 'synthetic-obsolete' }));
+    } else {
+      retire(store, 'synthetic-retired-model');
+      const predecessor = JSON.parse(readFileSync(catalogue, 'utf8')).digest;
+      const directory = join(cwd, packagePath, 'dist', 'compiled');
+      const module = join(directory, 'installed-authority.js');
+      const original = readFileSync(module, 'utf8');
+      // Only the predecessor list is varied in this disposable package. Its
+      // actual compiler and installed authority still admit both catalogues.
+      const installed = '@tokedex/provider-runtime-assets/installed-authoring';
+      assert.ok(original.includes(installed));
+      writeFileSync(module, original.replace(installed, './rebuild-fixture-authoring.js'));
+      writeFileSync(join(directory, 'rebuild-fixture-authoring.js'), [
+        `export { getInstalledAuthoring } from '${installed}';`,
+        `export const getSupportedCataloguePredecessors = () => (${JSON.stringify({ target: document.digest, predecessors: [{ digest: predecessor }] })});`,
+      ].join('\n'));
+    }
+    if (mode === 'readable predecessor') writeFileSync(join(cwd, '.env'), `TOKEDEX_STATE_DIR=${JSON.stringify(dirname(store))}\n`);
+    const emptyHome = join(root, 'empty-home');
+    mkdirSync(emptyHome);
+    const env = storeEnv(emptyHome, mode === 'schema-unreadable' ? { TOKEDEX_STATE_DIR: dirname(store) } : {});
+    const before = { operator: readFileSync(store), catalogue: readFileSync(catalogue) };
+    const log = await startupGuidance(entry, cwd, env, timeout);
+    assert.match(log, mode === 'readable predecessor' ? /recognized predecessor.*requires approval/u : /unrecognized or incompatible/u);
+    const statusCommand = log.match(/^ {3}(node .* catalogue status --json)$/mu)?.[1];
+    const rebuildCommand = log.match(/^ {3}(node .* catalogue rebuild --acknowledge [a-f0-9]{64})$/mu)?.[1];
+    const prefix = `node --env-file-if-exists=.env ${entry} catalogue`;
+    const digest = createHash('sha256').update(before.catalogue).digest('hex');
+    assert.equal(statusCommand, `${prefix} status --json`, log);
+    assert.equal(rebuildCommand, `${prefix} rebuild --acknowledge ${digest}`, log);
+    assert.ok(log.includes(`File digest for rebuild: ${digest}`));
+    assert.match(log, /Stored catalogue revision: (?:sha256:|unknown)/u);
+    assert.ok(log.includes('.env is optional'));
+    const run = (command: string) => JSON.parse(execFileSync('sh', ['-ec', command], {
+      cwd, env, encoding: 'utf8', timeout,
+    })).data;
+    const { status } = run(statusCommand);
+    assert.equal(status.recoveryRequired, true);
+    assert.ok(status.message.includes(rebuildCommand));
+    assert.deepEqual(readFileSync(catalogue), before.catalogue);
+    if (mode === 'schema-unreadable') {
+      const failed = spawnSync('sh', ['-ec', `${prefix} apply --json`], {
+        cwd, env, encoding: 'utf8', timeout,
+      });
+      assert.equal(failed.status, 7, failed.stderr);
+      const { error } = JSON.parse(failed.stderr.trim().split('\n').at(-1)!);
+      assert.equal(error.code, 'LOCAL_CONFIGURATION');
+      assert.ok(error.hint.includes(statusCommand));
+      assert.match(error.hint, /copy the exact catalogue rebuild --acknowledge command/u);
+      assert.deepEqual(readFileSync(catalogue), before.catalogue);
+    }
+    const { outcome } = run(rebuildCommand);
+    assert.equal(outcome.recovery.reason, mode === 'readable predecessor' ? 'installed upgrade' : 'schema');
+    assert.equal(outcome.recovery.hash, digest);
+    assert.equal(outcome.recovery.backup, `${catalogue}.unreadable-${digest.slice(0, 16)}`);
+    assert.deepEqual(readFileSync(outcome.recovery.backup), before.catalogue);
+    const repaired = run(statusCommand).status;
+    assert.equal(repaired.recoveryRequired, undefined);
+    assert.equal(repaired.recovery.hash, digest);
+    assert.deepEqual(readFileSync(store), before.operator);
+  },
+);
 
 // Each of the five fresh processes opens the installed catalogue.
 test('public catalogue apply requires the exact preview approval before the gateway can start', async (t) => {
@@ -20,11 +197,7 @@ test('public catalogue apply requires the exact preview approval before the gate
   // actual preview, both rejected applies and the successful apply.
   const stale = (await runLocal('catalogue.preview', { store }, env)).review.reviewDigest;
   assert.match(stale, /^sha256:[a-f0-9]{64}$/u);
-  const document = JSON.parse(readFileSync(catalogue, 'utf8'));
-  const expectedPlan = document.detachedPlanDigest;
-  assert.ok(expectedPlan);
-  delete document.detachedPlanDigest;
-  writeFileSync(catalogue, JSON.stringify(document));
+  const expectedPlan = dropStoredPlan(catalogue);
   const operatorBytes = readFileSync(store);
   const catalogueBytes = readFileSync(catalogue);
   const preview = await gateway(['catalogue', 'preview', '--json=review'], env);

@@ -25,12 +25,13 @@ const CODE = 'canary-code.replicas';
 interface Reply {
   readonly status: number;
   readonly body: Body;
+  readonly headers: Headers;
 }
 
 async function call(replica: Replica, method: string, path: string, headers: Record<string, string>, body?: unknown): Promise<Reply> {
   const response = await replica.request(`/control/v1${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, HTTPS);
   const text = await response.text();
-  return { status: response.status, body: text === '' ? {} : (JSON.parse(text) as Body) };
+  return { status: response.status, body: text === '' ? {} : (JSON.parse(text) as Body), headers: response.headers };
 }
 
 describe('Add to Slack across replicas sharing a Postgres store', () => {
@@ -114,6 +115,22 @@ describe('Add to Slack across replicas sharing a Postgres store', () => {
     assert.equal((await call(replicaB, 'POST', '/alert-slack/installs/cancel', owner, started)).status, 204);
     assert.equal((await complete(replicaA, owner, started)).status, 410);
     assert.equal(api.received.length, exchanged);
+  });
+
+  it('sends one test when two replicas race on the same Slack connection', async () => {
+    const owner = await page(ADMIN_USER);
+    const created = await call(replicaA, 'POST', '/alert-channels', owner, { kind: 'slack', name: 'Ops', url: slackHookUrl('canaryTestAcrossReplicas') });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    await replicaB.poll();
+    const path = `/alert-channels/${String(created.body['id'])}/test`;
+    const before = hooks.received.length;
+    const replies = await Promise.all([call(replicaA, 'POST', path, owner), call(replicaB, 'POST', path, owner)]);
+    assert.deepEqual(replies.map((reply) => reply.status).sort(), [200, 429], JSON.stringify(replies.map((reply) => reply.body)));
+    const throttled = replies.find((reply) => reply.status === 429)!;
+    const retry = Number(throttled.headers.get('retry-after'));
+    assert.ok(retry > 0 && retry <= 30);
+    assert.equal((throttled.body['error'] as Body)['code'], 'test_send_throttled');
+    assert.equal(hooks.received.length, before + 1);
   });
 
   it('refuses at the gate a person whose alert administration another replica removed between start and complete', async () => {

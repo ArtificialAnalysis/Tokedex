@@ -9,7 +9,7 @@ In this guide, you add a TypeScript provider package that lets the router call o
 
 ## Prerequisites
 
-- A checkout of this repository with dependencies installed (`cd typescript && pnpm install`). Node 22.23.4+, 24.22.1+ or 26.12.1+.
+- A checkout of this repository with dependencies installed (`cd typescript && pnpm install`). Use a supported Node.js LTS release as specified by `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/package.json).
 - A recorded success response and recorded error responses from the vendor's API, for the contract fixtures.
 
 Paths below are relative to `typescript/`. Run `pnpm` from there.
@@ -80,7 +80,6 @@ packages/providers/my-provider/
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "prepack": "tsc -b"
   },
-  "engines": { "node": "^22.23.4 || ^24.22.1 || ^26.12.1" },
   "dependencies": {
     "@tokedex/core": "workspace:*"
   },
@@ -92,7 +91,7 @@ packages/providers/my-provider/
 
 - `@tokedex/core` is the only required runtime dependency. Add `@tokedex/codecs` if you reuse a shared wire codec.
 - `@tokedex/_test-suite` is a development dependency: the contract suite never ships.
-- Use `workspace:*` for every in-repository package.
+- Use `workspace:*` for every in-repository package. Copy the `engines` field from the TypeScript workspace manifest.
 
 ### `tsconfig.json`
 
@@ -326,7 +325,7 @@ pnpm --filter @tokedex/my-provider test
 
 The gateway and the SDK `Router` serve only providers in the compiled catalogue in `typescript/catalogue/`. The maintainers generate it from reviewed inputs that are not part of this repository, so a new catalogue entry is a maintainer change: open an issue to request one. Catalogue bytes select installed code; they cannot register new code, so the provider's trusted implementation is also installed in `packages/provider-runtime-assets/src/trusted-adapters.ts` and `trusted-composition.ts`.
 
-See the [compiled gateway guide](https://github.com/ArtificialAnalysis/tokedex/blob/main/typescript/packages/gateway/src/compiled/README.md) for the registration and host boundaries.
+See the [compiled gateway guide](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/packages/gateway/src/compiled/README.md) for the registration and host boundaries.
 
 ## Check your work
 

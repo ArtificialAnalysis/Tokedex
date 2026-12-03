@@ -9,7 +9,7 @@ description = "Tokedex Python SDK for multi-provider LLM routing."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-authors = [{ name = "Artificial Analysis", email = "support@artificialanalysis.ai" }]
+authors = [{ name = "Artificial Analysis", email = "tokedex@artificialanalysis.ai" }]
 keywords = ["llm", "ai", "tokedex", "router", "failover", "streaming"]
 dependencies = [
     "pydantic>=2.11",

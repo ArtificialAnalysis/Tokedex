@@ -1,19 +1,29 @@
+import { homedir } from 'node:os';
+import type { EnvSource } from '@tokedex/engine';
 import { ADMIN_COMMANDS, commandLines } from './admin-cli/commands.js';
+import { gatewayAdminLauncher } from './admin-cli/launcher.js';
+import { formatTerminalHelp, resolveTerminalStyle, type TerminalStyle } from './cli-terminal.js';
 import { MASTER_KEY_ENV } from './control-plane/master-key-provisioning.js';
 
 export function printHelp(): void {
-  console.log(
-    [
+  const env = process.env;
+  console.log(formatGatewayHelp(env, resolveTerminalStyle({ stdout: process.stdout, env }, homedir())));
+}
+
+export function formatGatewayHelp(env: EnvSource, style?: TerminalStyle): string {
+  const launcher = style === undefined ? undefined : gatewayAdminLauncher(env);
+  const command = launcher?.command ?? 'tokedex-gateway';
+  const lines = [
       'tokedex-gateway — self-hostable, OpenAI-compatible LLM gateway',
       '',
       'Usage:',
-      '  tokedex-gateway                      Init wizard (first run) then start the server',
-      '  tokedex-gateway --quickstart         Start locally with a master key from .env or the environment',
-      '  tokedex-gateway --config <path>      Start from a declarative config (read-only, no control plane)',
+      `  ${command}                      Init wizard (first run) then start the server`,
+      `  ${command} --quickstart         Start locally with a master key from .env or the environment`,
+      `  ${command} --config <path>      Start from a declarative config (read-only, no control plane)`,
       '',
-      'Administration of this machine\'s state (each answers --help, --help --json, --json[=fields],',
-      'and --dry-run on every write):',
-      ...commandLines(ADMIN_COMMANDS),
+      'Administration of this machine\'s state:',
+      'Each command accepts --help, --help --json, and --json[=fields]. Writes also accept --dry-run.',
+      ...commandLines(ADMIN_COMMANDS, style !== undefined, command),
       '',
       'Options:',
       // Name the mint paths, never a flag or field that would take the key itself.
@@ -27,7 +37,7 @@ export function printHelp(): void {
       '                        @tokedex/gateway (docs/hardening.md, "Master key").',
       '  -h, --help            Show this help',
       '  --quickstart          Skip the wizard. On a fresh install with no master key, generate',
-      '                        one in the current directory’s .env. Provider keys are optional.',
+      '                        one in the gateway state directory. Provider keys are optional.',
       '',
       'Environment:',
       // Documented HERE because the failure it prevents is a first run in a
@@ -39,6 +49,9 @@ export function printHelp(): void {
       '  TOKEDEX_DATABASE_URL, TOKEDEX_REDIS_URL',
       '                        Shared state backends for a multi-replica self-host (docs/self-host.md).',
       '                        Unset, the gateway keeps its state in local files.',
-    ].join('\n')
-  );
+    ];
+  return style === undefined || launcher === undefined ? lines.join('\n') : formatTerminalHelp(style, lines[0]!, [
+    `Read-only diagnostic:\n  ${launcher.command} catalogue status --json`,
+    ...lines.slice(2).join('\n').split('\n\n'),
+  ]);
 }

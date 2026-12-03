@@ -439,4 +439,13 @@ describe('coding agent setups', () => {
     for (const candidate of ['https://gateway.example.test', 'http://172.32.0.1', 'not a url']) assert.equal(privateOrigin(candidate), false, candidate);
   });
 
+  it('offers Cursor gateway settings only for the editor', () => {
+    const presentation = agentSetupPresentation(setup('cursor'), null);
+    assert.deepEqual(presentation.tabs.map((tab) => tab.kind), ['prompt', 'desktop']);
+    const prompt = presentation.tabs[0]!.methods[0]!.text;
+    assert.match(prompt, /In the Cursor editor/);
+    assert.doesNotMatch(prompt, /ask whether to configure the CLI/);
+    assert.match(prompt, /Use OpenAI API Key: on/);
+  });
+
 });

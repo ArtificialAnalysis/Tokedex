@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, vi, onTestFinished } from 'vitest';
-import { memberOnlyGroupId, sealArtifact, type ModelGroup, type TenantConfiguration } from '@tokedex/provider-configuration';
+import { memberOnlyGroupId, sealArtifact, type ModelGroup, type ProjectionContractRegistrySnapshot, type TenantConfiguration } from '@tokedex/provider-configuration';
 import { compileStoredAuthoring } from './authoring.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { createControlPlaneApp } from '../control-plane/router.js';
@@ -352,6 +352,35 @@ describe('router preview', () => {
   const body = (members: ReadonlyArray<{ groupId: string; rankingVariantId?: string }>, strategy: unknown = { reviewed: QUALITY_REF }) => ({
     ...TEAM, strategy, maxRequestNativeAttempts: 2, fallbackEligibleFailureClasses: ['rate-limited'],
     members: members.map(({ groupId, rankingVariantId }) => ({ sourceGroupIds: { [CHAT]: groupId }, ...(rankingVariantId === undefined ? {} : { rankingVariantId }) })),
+  });
+
+  it('explains incompatible address projections before an unbound draft is saved', async () => {
+    const { authoring } = modelGroupAuthority();
+    const { revision: _revision, contentDigest: _digest, ...tenant } = authoring.tenantConfiguration as TenantConfiguration;
+    const { revision: _registryRevision, contentDigest: _registryDigest, ...registry } = authoring.projectionContractRegistry as ProjectionContractRegistrySnapshot;
+    const chat = registry.contracts.find((contract) => contract.clientDialectId === CHAT)!;
+    const alternate = { ...chat, projectionContractId: 'gateway.openai-chat.custom.v5', trustedImplementationId: 'projection.gateway.openai-chat.custom.v5' };
+    const projectionContractRegistry = sealArtifact('projection-contract-registry-snapshot.v1', { ...registry, contracts: [...registry.contracts, alternate] });
+    const tenantConfiguration = sealArtifact('tenant-configuration.v1', { ...tenant, deploymentGroups: tenant.deploymentGroups.map((group) => group.groupId !== ANTHROPIC_CHAT ? group : {
+      ...group, projectionContractRef: { projectionContractId: alternate.projectionContractId, projectionContractVersion: alternate.projectionContractVersion },
+    }) });
+    const installed = testAuthorityOver({ ...authoring, projectionContractRegistry, tenantConfiguration });
+    const { call, audited, persisted } = harness({ installed });
+    const draft = body([{ groupId: PRIMARY_CHAT }, { groupId: ANTHROPIC_CHAT }], { reviewed: ORDERED });
+
+    const result = await call('POST', '/compiled/model-groups/preview', draft);
+
+    assert.equal(result.status, 200, errorMessage(result.body));
+    const inspected = dashboard.parseModelGroupPreview(result.body);
+    assert.equal(inspected.addressProblem, `candidates on client dialect ${CHAT} do not share one projection contract`);
+    assert.ok(inspected.explanation.members.every((member) => member.outcome === 'ranked'));
+    assert.ok(inspected.readiness?.every((row) => row.pick === undefined));
+    assert.deepEqual([audited.length, persisted.length], [0, 0]);
+    assert.deepEqual((await call('POST', '/compiled/model-groups/preview', draft)).body, result.body, 'the temporary preview id is never exposed');
+    assert.equal((await call('PUT', '/compiled/model-groups/mixed-draft', draft)).status, 201);
+    const bind = await call('PATCH', '/compiled/addresses', point('mixed-draft', 'mixed-draft'));
+    assert.equal(bind.status, 400);
+    assert.ok(errorMessage(bind.body).endsWith(inspected.addressProblem), errorMessage(bind.body));
   });
 
 

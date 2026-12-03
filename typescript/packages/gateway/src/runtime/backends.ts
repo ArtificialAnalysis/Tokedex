@@ -91,6 +91,7 @@ export const SPEND_SPILL_DIR_NAME = 'spend-unwritten';
 
 /** The longest delay a Node timer holds; it runs a longer one after 1 ms instead. */
 const MAX_TIMER_INTERVAL_MS = 2_147_483_647;
+const JOURNAL_PRUNE_INTERVAL_MS = 60_000;
 
 export type BackendMode = 'embedded' | 'postgres' | 'redis' | 'postgres+redis';
 
@@ -506,13 +507,29 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
       };
       lines.push(`config store: postgres ${database.location} (migrations: ${status.applied.length} applied, ${status.pending.length} pending)`);
       configStore = createSplitConfigStore(postgres.createPostgresConfigDocumentPairStore(database.db, { location: database.location }), env, installed, warn);
-      auditJournal = await postgres.openPostgresAuditJournal(database.db, {
+      const postgresJournal = await postgres.openPostgresAuditJournal(database.db, {
         replicaId: contract.replicaId,
         fingerprintKey: installFingerprintKey(env),
+        now: () => new Date(now()),
         retention: {
           ...(contract.journalMaxAgeMs === undefined ? {} : { maxAgeMs: contract.journalMaxAgeMs }),
           ...(contract.journalMaxEvents === undefined ? {} : { maxEvents: contract.journalMaxEvents }),
         },
+      });
+      auditJournal = postgresJournal;
+      await postgresJournal.prune();
+      let retentionPass: Promise<void> | undefined;
+      const retentionIntervalMs = Math.max(1_000, Math.min(JOURNAL_PRUNE_INTERVAL_MS, contract.journalMaxAgeMs ?? JOURNAL_PRUNE_INTERVAL_MS));
+      const retentionTimer = setInterval(() => {
+        retentionPass ??= postgresJournal.prune().catch((error: unknown) => {
+          warn(`[tokedex] audit journal retention prune failed: ${describeError(error)}`);
+        }).finally(() => { retentionPass = undefined; });
+      }, retentionIntervalMs);
+      retentionTimer.unref();
+      closers.push(async () => {
+        clearInterval(retentionTimer);
+        await retentionPass;
+        await postgresJournal.close();
       });
       lines.push('audit journal: postgres (shared, sequence under a row lock)');
       observability = { write: postgres.createPostgresObservabilityWriteStore(database.db), readModel: postgres.createPostgresObservabilityReadModel(database.db) };

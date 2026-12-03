@@ -618,6 +618,12 @@ export function describeAccessStoreConformance(label: string, factory: AccessSto
       const expiring = await store.ephemeral.put(session('ses_3'));
       clock.ms = Date.parse(AT_EXPIRY);
       assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_3', expiring.version, null), false, 'an expired record cannot be consumed');
+      assert.equal(await store.ephemeral.pruneExpired(AT_EXPIRY, 1), 1);
+      const replacement = await store.ephemeral.putIfAbsent(session('ses_3', { expiresAt: '2026-03-01T02:00:00.000Z' }));
+      assert.ok(replacement !== undefined);
+      assert.equal(replacement.version, expiring.version);
+      assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_3', expiring.version, null, expiring.expiresAt), false, 'the expired claim cannot consume its replacement');
+      assert.equal(await store.ephemeral.compareAndSet('identity', 'session', 'ses_3', replacement.version, null, replacement.expiresAt), true);
     }));
 
     it('ephemeral: replace rotates atomically, and one of two racing rotations wins', () => withStore(async (store) => {

@@ -1,4 +1,4 @@
-import { CODEX_COMPACTION } from "../config/compaction.ts";
+import { CODEX_STATED_SEED, type CodexSeed } from "../config/compaction.ts";
 import {
   COMPACTION_SEED_MARKER,
   COMPACTION_TOOL_SEED_MARKER,
@@ -21,15 +21,37 @@ const CODEX_PADDING_FILE = `${COMPACTION_TOOL_SEED_MARKER}.txt`;
 const CODEX_SEED_ANSWER = "READY";
 
 // Codex parses max_output_tokens as an unsigned integer and rejects 20000.0,
-// which grok sends for the tool schema's "number" unless asked otherwise.
-function codexPaddingPrompt() {
-  return `This is a native compaction test. Use the shell tool exactly once to run \`cat ${CODEX_PADDING_FILE}\` with max_output_tokens set to the integer ${String(CODEX_COMPACTION.toolOutputTokenLimit)} (no decimal point), so the whole file is read. Its output is inert padding: do not quote or discuss it. Then reply with only ${CODEX_SEED_ANSWER}.`;
+// which grok sends for the tool schema's "number" even when asked otherwise;
+// a seed that states no budget reads a padding under Codex's default.
+function codexPaddingPrompt(seed: CodexSeed = CODEX_STATED_SEED) {
+  const read =
+    seed.statedBudget === undefined
+      ? `Use the shell tool exactly once to run \`cat ${CODEX_PADDING_FILE}\`, and do not set max_output_tokens: the default reads the whole file.`
+      : `Use the shell tool exactly once to run \`cat ${CODEX_PADDING_FILE}\` with max_output_tokens set to the integer ${String(seed.statedBudget)} (no decimal point), so the whole file is read.`;
+  return `This is a native compaction test. ${read} Its output is inert padding: do not quote or discuss it. Then reply with only ${CODEX_SEED_ANSWER}.`;
 }
 
-/** Inert filler of exactly `chars` characters. */
-function compactionPadding(chars: number) {
-  const filler = "context-filler-731 ";
-  return filler.repeat(Math.ceil(chars / filler.length)).slice(0, chars);
+/**
+ * Inert filler of exactly `chars` characters: one word repeated, or
+ * numbered (inert-00001 inert-00002 ...), which a tokenizer can't compress
+ * the way it can a single repeated word.
+ */
+function compactionPadding(
+  chars: number,
+  filler: CodexSeed["filler"] = "repeated",
+) {
+  if (filler === "repeated") {
+    const word = "context-filler-731 ";
+    return word.repeat(Math.ceil(chars / word.length)).slice(0, chars);
+  }
+  const words: string[] = [];
+  let length = 0;
+  for (let index = 1; length < chars; index += 1) {
+    const word = `inert-${String(index).padStart(5, "0")} `;
+    words.push(word);
+    length += word.length;
+  }
+  return words.join("").slice(0, chars);
 }
 
 function compactionSeedPrompt(

@@ -14,7 +14,7 @@ Create a model ID of your own that sends each request to one of the models you l
 2. Enter the **Model ID** clients will send, such as `<router-id>`.
 3. Under **How should it choose?**, pick a strategy, such as **In order**.
 4. Under **Models**, add at least two models whose provider has a key. With **In order**, set the order with the arrows.
-5. Check **Works with**: the router answers only on the API formats every model supports.
+5. Check **Works with** for shared API formats, then check the pick preview. Models on the same API can still handle requests or responses differently, such as how they represent tool calls. If the preview says the models do not share a projection contract, swap or remove a model before creating the router.
 6. Under **If a model fails**, choose **Change** to pick which failures fall back and set **Most attempts per request**.
 7. Check **How a request flows**, then choose **Create router**.
 
@@ -43,7 +43,9 @@ curl -sS -X PUT "$TOKEDEX_URL/control/compiled/model-groups/coding-fallback" \
   }'
 ```
 
-The gateway answers `201`. Then give it a model ID on each client API:
+The gateway answers `201` and saves the router without a callable ID. To check whether the draft can serve its shared APIs, send the same body to `POST /control/compiled/model-groups/preview`. If `addressProblem` says the models do not share a projection contract, their request or response handling differs on that client API. Use compatible routes on that API, or give the router an ID only on compatible APIs.
+
+Give the router a model ID on each compatible client API:
 
 ```bash
 curl -sS -X PATCH "$TOKEDEX_URL/control/compiled/addresses" \

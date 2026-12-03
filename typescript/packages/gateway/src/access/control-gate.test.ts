@@ -272,6 +272,31 @@ describe('control gate: authorization', () => {
     } finally { await root.close(); }
   });
 
+  it('refreshes spend and budgets at rollover without extending an idle dashboard session', async () => {
+    const root = await accessHarness();
+    try {
+      const page = await signIn(root, ADMIN_USER);
+      const repeat = { ...page, [PASSIVE_REQUEST_HEADER]: '1' };
+      const paths = [
+        '/control/v1/budgets',
+        `/control/v1/spend/subject?workspaceId=${DEFAULT_WORKSPACE_ID}`,
+        '/control/v1/workspaces/spend-report',
+        `/control/v1/workspaces/${DEFAULT_WORKSPACE_ID}/spend-report`,
+      ];
+      const signedInAt = await sessionLastSeen(root, ADMIN_USER);
+      for (const path of paths) {
+        root.now += 60_000;
+        assert.equal((await root.request(path, { headers: repeat })).status, 200, path);
+        assert.equal(await sessionLastSeen(root, ADMIN_USER), signedInAt, path);
+      }
+      for (const path of paths) {
+        root.now += 60_000;
+        assert.equal((await root.request(path, { headers: page })).status, 200, path);
+        assert.equal(await sessionLastSeen(root, ADMIN_USER), root.now, path);
+      }
+    } finally { await root.close(); }
+  });
+
   it('journals correlated endpoint and price intents on one publication and refuses a failed price intent before writing', async (t) => {
     const declaration = { publicModelId: 'synthetic-audited-endpoint', baseUrl: 'https://custom.example.test/private-path-sentinel', upstreamModelId: 'synthetic-upstream',
       protocol: 'openai.responses', price: { free: true } };

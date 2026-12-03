@@ -1,16 +1,38 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { CatalogueOutOfSync } from '../config/split-store.js';
+import { CATALOGUE_PREDECESSOR_APPROVAL, CATALOGUE_REBUILD_EFFECT, CATALOGUE_REBUILD_FAILURE, CatalogueOutOfSync } from '../config/split-store.js';
 import type { StateStore } from '../config/store.js';
 import type { StoreState } from '../config/store-state.js';
 import type { MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 
 /** Public recovery exposes no stored identities, paths, credentials or administrative mutations. */
-export function createCatalogueRecoveryApp() {
+export function createCatalogueRecoveryApp(recovery: CatalogueOutOfSync['recovery']) {
+  const diagnosis = recovery === 'approval-required'
+    ? CATALOGUE_PREDECESSOR_APPROVAL
+    : 'The gateway cannot adopt the stored catalogue automatically.';
+  const message = [
+    diagnosis,
+    'Inference and administration are unavailable.',
+    'Start with the read-only `catalogue status --json` command for your launcher in the startup log.',
+    ...(recovery === 'rebuild' ? [] : [
+      'Run `catalogue preview` (read-only). If preview succeeds and you approve the change, stop the gateway and run `catalogue apply --acknowledge <reviewDigest>` with the exact review digest from preview (writes catalogue state).',
+    ]),
+    ...(recovery === 'review' ? [
+      'If preview fails, use the gateway version that wrote this catalogue or restore a backup.',
+    ] : [
+      recovery === 'approval-required'
+        ? 'If preview fails or you decline the reviewed change, rebuild.'
+        : 'If you upgraded this gateway, rebuild.',
+      'Stop the gateway and use the logged launcher command for `catalogue rebuild --acknowledge <stored-catalogue-digest>` (writes catalogue state). The exact digest is printed in the startup log and comes from the stored catalogue bytes.',
+      CATALOGUE_REBUILD_EFFECT,
+      CATALOGUE_REBUILD_FAILURE,
+    ]),
+    'Restart after recovery.',
+  ].join(' ');
   const app = new Hono();
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
   app.get('/readyz', (c) => c.json({ status: 'unavailable', unavailable: ['catalogue_recovery_required'],
-    message: 'The stored catalogue is unrecognized or incompatible. Run `tokedex-gateway catalogue status` and follow the startup log repair instructions: readable authority requires `catalogue preview` then `catalogue apply`; unadmittable authority requires `catalogue rebuild --acknowledge <stored-catalogue-digest>`. Alternatively install the gateway version that wrote this catalogue. Restart after repair.' }, 503));
+    message }, 503));
   app.all('*', (c) => c.json({ error: { code: 'catalogue_recovery_required', message: 'Inference and administration are unavailable until catalogue recovery. Check gateway startup logs for repair instructions.' } }, 503));
   return app;
 }
@@ -47,8 +69,8 @@ export async function readCatalogueAtBoot(store: StateStore, recover: (port: num
 }
 
 /** Health-only listener. Authentication is deliberately not re-created in recovery. */
-export async function startCatalogueRecoveryServer(port: number, onShutdown: () => Promise<void>, host = '127.0.0.1') {
-  const app = createCatalogueRecoveryApp();
+export async function startCatalogueRecoveryServer(port: number, recovery: CatalogueOutOfSync['recovery'], onShutdown: () => Promise<void>, host = '127.0.0.1') {
+  const app = createCatalogueRecoveryApp(recovery);
   return new Promise<{ readonly port: number; close(): Promise<void> }>((resolve, reject) => {
     const server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
       server.off('error', reject);

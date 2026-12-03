@@ -2598,6 +2598,45 @@ test('saved generated router pick preview loads by identity without an editable 
   assert.ok(await page.getByRole('table', { name: 'Built-in routers', exact: true }).evaluate((table) => table.getBoundingClientRect().width <= window.innerWidth));
 });
 
+test('the router drawer waits for the address preview and blocks incompatible projections', async ({ t }) => {
+  const page = await session(t);
+  await managementRoutes(page);
+  await modelGroupGatewayRoutes(page);
+  const addressProblem = 'candidates on client dialect openai.chat-completions do not share one projection contract';
+  const { promise: pendingPreview, resolve: finishPreview } = Promise.withResolvers();
+  await page.route('**/control/compiled/model-groups/preview', async (route) => {
+    const body = route.request().postDataJSON();
+    const preview = routerPreview(body);
+    if (body.members.some((member) => member.sourceGroupIds[CHAT] === 'terra-chat')) {
+      await pendingPreview;
+      return route.fulfill({ json: { ...preview, readiness: [], addressProblem } });
+    }
+    return route.fulfill({ json: preview });
+  });
+  await page.goto(new URL('/models/', base).href);
+  await modelsTab(page, 'Routing');
+  await page.getByRole('button', { name: '+ New router', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'New router', exact: true });
+  const create = dialog.getByRole('button', { name: 'Create router', exact: true });
+  await dialog.getByLabel('Model ID').fill('team/mixed-router');
+  for (const model of ['fixture-sol', 'fixture-terra']) await dialog.getByRole('button', { name: `Add ${model}`, exact: true }).click();
+  try {
+    await dialog.getByText('Checking this router…', { exact: true }).waitFor();
+    assert.equal(await create.isDisabled(), true);
+  } finally {
+    finishPreview();
+  }
+  await dialog.getByRole('status').getByRole('heading', { name: 'Router can’t connect', exact: true }).waitFor();
+  assert.equal(await dialog.getByText(addressProblem, { exact: true }).isVisible(), true);
+  assert.equal(await create.isDisabled(), true);
+  if (shots) await dialog.screenshot({ path: `${shots}/router-incompatible-projections.png`, animations: 'disabled' });
+
+  await dialog.getByRole('button', { name: 'Remove fixture-terra', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Add fixture-haiku', exact: true }).click();
+  await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
+  assert.equal(await create.isEnabled(), true);
+});
+
 test('editing a disabled router keeps the drawer preview disabled', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);

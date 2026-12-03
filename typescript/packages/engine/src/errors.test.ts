@@ -102,6 +102,14 @@ describe('providerRequestRejection', () => {
     );
   });
 
+  it('explains how to continue after Anthropic rejects a signed thinking block', () => {
+    const message = 'messages.5.content.0: Invalid `signature` in `thinking` block';
+    const invalidThinking = { providerType: 'invalid_request_error', upstream: body({ message }) };
+    const rejection = providerRequestRejection(new ProviderError(provider({ ...invalidThinking, provider: 'anthropic' })));
+    assert.match(rejection?.message ?? '', /Start a new session after switching providers or models/);
+    assert.equal(providerRequestRejection(new ProviderError(provider(invalidThinking)))?.message, message);
+  });
+
 
   it('never carries credential, rate-limit, server or invalid-response failures', () => {
     for (const overrides of [

@@ -21,6 +21,7 @@ import { reviewedSourceGroup, reviewedSourceGroupPair, defaultTestAuthority, tes
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { runAdminCommand } from '../compiled/admin-command.js';
 import type { Backends } from '../runtime/backends.js';
+import { createCatalogueRecoveryApp, readCatalogueAtBoot } from '../runtime/catalogue-recovery.js';
 import { fixture } from './split-store.fixtures.js';
 
 
@@ -344,10 +345,21 @@ test('a supported predecessor with retired strategy fields requires exact approv
   const backends = { configStore: store, journalDir: join(f.path, '..', 'events') } as unknown as Backends;
   const command = (...args: string[]) => runAdminCommand(args, backends, f.env, f.installed);
   await assert.rejects(f.store.prepareCatalogueReplacement(), /catalogue rebuild --acknowledge/);
-  await assert.rejects(store.readAtStartup(), /catalogue preview and apply/);
+  assert.equal(await readCatalogueAtBoot(store, async (_port, error) => {
+    assert.match(error.message, /recognized predecessor.*requires approval/u);
+    assert.doesNotMatch(error.message, /unsupported|not a supported automatic predecessor/u);
+    const ready = await createCatalogueRecoveryApp(error.recovery).request('/readyz');
+    assert.equal(ready.status, 503);
+    const { unavailable, message } = await ready.json() as { unavailable: string[]; message: string };
+    assert.deepEqual(unavailable, ['catalogue_recovery_required']);
+    assert.match(message, /recognized predecessor.*requires approval.*catalogue status --json.*catalogue preview.*catalogue apply --acknowledge <reviewDigest>/u);
+    assert.match(message, /If preview fails or you decline the reviewed change, rebuild\..*catalogue rebuild --acknowledge <stored-catalogue-digest>.*If rebuild fails, stop/u);
+    assert.doesNotMatch(message, /unrecognized|sha256:/u);
+    assert.ok(!message.includes(f.cataloguePath));
+  }), null);
   const status = JSON.parse(await command('status'));
   assert.equal(status.recoveryRequired, true);
-  assert.match(status.message, /catalogue apply --acknowledge <reviewDigest>/);
+  assert.match(status.message, /catalogue apply --acknowledge '<reviewDigest>'/);
   const preview = JSON.parse(await command('preview'));
   assert.equal(preview.unknownSemanticChange, true);
   for (const field of ['added', 'removed', 'changed', 'addressKeys']) assert.equal(preview[field], null);
@@ -366,6 +378,16 @@ test('a supported predecessor with retired strategy fields requires exact approv
   const restarted = await store.readAtStartup();
   assert.deepEqual(restarted?.catalogueAuthoring, installed.authoring);
   assert.deepEqual(restarted?.sealedKeys, f.state.sealedKeys);
+  assert.equal((await f.raw.read()).operator, original.operator);
+
+  // Rebuild the same predecessor as a separate recovery choice. Its strategy
+  // fields still fail full admission, even though startup recognizes it.
+  await writeFile(f.cataloguePath, original.catalogue!);
+  const digest = createHash('sha256').update(original.catalogue!).digest('hex');
+  const { recovery } = JSON.parse(await command('rebuild', '--acknowledge', digest));
+  assert.equal(recovery.reason, 'schema');
+  assert.equal(recovery.backup, `${f.cataloguePath}.unreadable-${digest.slice(0, 16)}`);
+  assert.equal(await readFile(recovery.backup, 'utf8'), original.catalogue);
   assert.equal((await f.raw.read()).operator, original.operator);
 });
 
@@ -564,11 +586,12 @@ function outOfSyncMessage(location: string, bytes: string, revisions?: { stored:
   return (error) => {
     for (const line of [
       "The stored catalogue and this gateway's catalogue are out of sync",
-      `Stored catalogue:    ${location}, revision ${revisions?.stored ?? 'sha256:'}`,
-      `Installed catalogue: revision ${revisions?.installed ?? 'sha256:'}`,
+      `Stored catalogue: ${location}`,
+      `Stored catalogue revision: ${revisions?.stored ?? 'sha256:'}`,
+      `Installed catalogue revision: ${revisions?.installed ?? 'sha256:'}`,
+      `File digest for rebuild: ${digest}`,
       'Keys, users and settings are safe; nothing was changed.',
-      `Compose: docker compose run --rm --no-deps gateway catalogue rebuild --acknowledge ${digest}`,
-      `Node:    node packages/gateway/dist/cli.js catalogue rebuild --acknowledge ${digest}`,
+      `catalogue rebuild --acknowledge ${digest}`,
       'If a newer gateway stored this catalogue, upgrade this gateway or restore a backup instead.',
     ]) assert.ok(error.message.includes(line), `missing ${JSON.stringify(line)} in ${error.message}`);
     return true;
@@ -744,7 +767,7 @@ test('an out-of-sync catalogue refuses startup with the rebuild command, and cat
     assert.equal(completed!.data.outcome, 'committed');
   } finally { reader.close(); }
   const rebuiltDigest = createHash('sha256').update(await readFile(f.cataloguePath, 'utf8')).digest('hex');
-  await assert.rejects(command(['rebuild', '--acknowledge', rebuiltDigest]), /readable; use catalogue preview and catalogue apply/);
+  await assert.rejects(command(['rebuild', '--acknowledge', rebuiltDigest]), /readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest>/);
 });
 
 test('catalogue rebuild follows best-effort append failure and explicit unaudited override policy', async (t) => {
