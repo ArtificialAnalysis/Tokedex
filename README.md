@@ -21,28 +21,22 @@ Tokedex is the open-source router and token management gateway from [Artificial 
 
 ## Quick start
 
-### Run the gateway
-
-Run the gateway when applications, people or coding agents share provider access: it holds the provider credentials, and clients call it with API keys you issue.
-
-Docker Compose is the recommended default. You need Docker with Compose.
-
 ```bash
 git clone https://github.com/ArtificialAnalysis/tokedex.git
 cd tokedex
+
+# Docker (recommended)
 docker compose up --build
+
+# or npm
+npm install  # or: pnpm install
+npm start    # or: pnpm start
+
 ```
 
 The gateway prints its master key in the log. Open <http://127.0.0.1:4000>, sign in with the key, and follow the **Quick start** on **Home** to connect a provider and send your first request.
 
-Without Docker, use Node 22.23.4+, 24.22.1+ or 26.12.1+ with npm or pnpm:
-
-```bash
-npm install  # or: pnpm install
-npm start    # or: pnpm start
-```
-
-To set provider keys or your own master key before the first start, copy `.env.example` to `.env`. Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart), or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
+Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart), or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
 
 ### Connect a coding agent
 
