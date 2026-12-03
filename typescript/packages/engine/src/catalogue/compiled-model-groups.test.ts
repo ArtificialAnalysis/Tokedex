@@ -52,7 +52,6 @@ import {
   CompiledProviderConfinementError,
   admitCompiledGroups,
   inspectAdmittedRouterRankings,
-  inspectShadowRouterRowRankings,
   resolveShadowRouter,
   type CompiledModelGroupAdmission,
   type CompiledServingReceipt,
@@ -2807,12 +2806,11 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
       const revisionInputs = { catalogueRevision: 'invented', configurationContentDigest: input.contentDigest, modelMetadataContentDigest: modelMetadata.modelMetadataContentDigest };
       const shadow = resolveShadowRouter(plan, revisionInputs.catalogueRevision, {
         revisionInputs,
-        variants: [a, d].map((modelId) => ({ modelId, variantId: 'displayed', coverage: 'reviewed', shownOnAaSite: true, deprecated: false })),
         endpoints: [...new Set(input.deployments.map(({ endpointId }) => endpointId))].map((endpointId) => ({ endpointId, keptSourceDeleted: false })),
       }, {
         modelGroupId: 'test-shadow-effort', publicModelId: 'test/shadow-effort', enabled: true, discovery: { listed: true },
         strategyRef: { modelGroupStrategyId: strategy.modelGroupStrategyId, modelGroupStrategyVersion: strategy.modelGroupStrategyVersion },
-        clientDialectIds: [dialect], maxRequestNativeAttempts: 2, fallbackEligibleFailureClasses: [],
+        clientDialectIds: [dialect], capabilities: { [dialect]: [] }, maxRequestNativeAttempts: 2, fallbackEligibleFailureClasses: [],
       });
       assert.equal(shadow.state, 'resolved');
       const placements = ({ order, explanation }: typeof ordinary.ranking) => order.map((modelId) => {
@@ -2822,16 +2820,9 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
       });
       const high = swapped ? [[a, 1, { intelligence: aHigh }], [d, 2, { intelligence: 68 }]]
         : [[d, 1, { intelligence: 68 }], [a, 2, { intelligence: aHigh }]];
-      assert.equal(shadow.rankings[0]!.efforts, undefined, 'reviewed display variants are pinned, including on the shadow path');
-      assert.deepEqual(placements(shadow.rankings[0]!.ranking), high);
-
-      // The production pool pins variants, so exercise the same unaddressed ranking step
-      // with an invented unpinned row to cover ordinary request-effort slots independently.
-      const unpinned = inspectShadowRouterRowRankings(plan, { ...shadow.row,
-        models: shadow.row.models.map(({ rankingVariantId: _variant, ...member }) => member),
-      });
-      assert.equal(unpinned.state, 'resolved');
-      const ranked = unpinned.rankings[0]!;
+      // Shadow members pin no variant, so each request ranks them per effort, as ordinary admission does.
+      assert.ok(shadow.row.models.every((member) => !('rankingVariantId' in member)));
+      const ranked = shadow.rankings[0]!;
       assert.deepEqual(ranked, expectedRanking);
       assert.deepEqual(placements(ranked.ranking), [[a, 1, { intelligence: swapped ? 78 : 70 }], [d, 2, { intelligence: 68 }]]);
       assert.deepEqual(ranked.efforts!.offered, ['low', 'high', 'xhigh']);

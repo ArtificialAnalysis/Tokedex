@@ -76,6 +76,10 @@ test('an operator HTTP save that drops an installed router member is audited, an
   const initial = (await f.store.read())!;
   const plan = (state: StoreState) => installed.resolve!(state).composition.admittedPlan!;
   const compiled = installed.authority.input as CompiledProviderConfiguration;
+  const initialPlan = plan(initial);
+  const routerIds = new Set(initialPlan.installedRouters.map(({ modelGroupId }) => modelGroupId));
+  const routerRows = (admitted: ReturnType<typeof plan>) => admitted.modelGroups.filter(({ modelGroupId }) => routerIds.has(modelGroupId));
+  const initialRouters = routerRows(initialPlan);
   // A reviewed Anthropic Messages source shared by every installed router. This environment
   // carries only Anthropic's key, so it serves the Group's Anthropic members; another host's
   // member (Bedrock InvokeModel) has no credential here and stays unready.
@@ -86,15 +90,26 @@ test('an operator HTTP save that drops an installed router member is audited, an
       && members.some((deployment) => deployment.providerApiOrigin === 'https://api.anthropic.com')
       && members.every((deployment) => deployment.providerApiOrigin === 'https://api.anthropic.com'
         || (deployment.credentialResolverRef.kind === 'environment' && env[deployment.credentialResolverRef.reference] === undefined))
-      && plan(initial).installedRouters.every(({ modelGroupId }) => plan(initial).modelGroups.find((row) => row.modelGroupId === modelGroupId)!
-        .models.some(({ deploymentGroups }) => deploymentGroups.some(({ groupId }) => groupId === id || groupId === memberOnlyGroupId(id))));
+      && initialRouters.every(({ models }) => models.some(({ deploymentGroups }) =>
+        deploymentGroups.some(({ groupId }) => groupId === id || groupId === memberOnlyGroupId(id))));
   });
   assert.ok(member, 'the installed routers need a shared Anthropic Messages member');
   const publicModelId = compiled.deploymentGroups.find(({ groupId }) => groupId === member)!.publicModelId;
-  const memberModels = new Map(plan(initial).installedRouters.map(({ modelGroupId }) => [modelGroupId,
-    plan(initial).modelGroups.find((row) => row.modelGroupId === modelGroupId)!.models
-      .filter(({ deploymentGroups }) => deploymentGroups.some(({ groupId }) => groupId === member || groupId === memberOnlyGroupId(member)))
-      .map(({ modelId }) => modelId)]));
+  const disabledBindings = new Set([member, memberOnlyGroupId(member)]);
+  const expectedRouters = initialRouters.map(({ modelGroupId, models }) => ({
+    modelGroupId,
+    models: models.flatMap(({ modelId, deploymentGroups }) => {
+      const bindings = deploymentGroups.filter(({ groupId }) => !disabledBindings.has(groupId));
+      return bindings.length === 0 ? [] : [{ modelId, deploymentGroups: bindings }];
+    }),
+  }));
+  // The HTTP diff reports whole-model membership. A model with another enabled
+  // dialect stays in the pool even though the approved binding set changes.
+  const removedModels = initialRouters.flatMap(({ modelGroupId, models }) => {
+    const removed = models.filter(({ deploymentGroups }) => deploymentGroups.every(({ groupId }) => disabledBindings.has(groupId)))
+      .map(({ modelId }) => modelId).sort();
+    return removed.length === 0 ? [] : [{ modelGroupId, removed, added: [] }];
+  }).sort((a, b) => a.modelGroupId.localeCompare(b.modelGroupId));
 
   const upstream: string[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
@@ -135,8 +150,7 @@ test('an operator HTTP save that drops an installed router member is audited, an
   assert.equal(await readFile(f.cataloguePath, 'utf8'), catalogueBytes);
   const candidateDigest = (JSON.parse(await readFile(f.path, 'utf8')) as { detachedPlanApproval: { planDigest: string } }).detachedPlanApproval.planDigest;
   assert.notEqual(candidateDigest, previousDigest);
-  assert.deepEqual(body.detachedPlanChange, { previousDigest, candidateDigest,
-    routers: [...memberModels].sort(([a], [b]) => a.localeCompare(b)).map(([modelGroupId, removed]) => ({ modelGroupId, removed, added: [] })) });
+  assert.deepEqual(body.detachedPlanChange, { previousDigest, candidateDigest, routers: removedModels });
   // The durable intent names both plans; its terminal joins the candidate plan.
   const events = (await Promise.all((await readdir(journalDir)).filter((name) => name.endsWith('.jsonl'))
     .map((name) => readFile(join(journalDir, name), 'utf8')))).join('\n').split('\n').filter((line) => line !== '')
@@ -162,10 +176,10 @@ test('an operator HTTP save that drops an installed router member is audited, an
   const restarted = (await createSplitConfigStore(f.raw, f.env, installed).readAtStartup())!;
   assert.equal(restarted.adminConfiguration!.aliases.sourceEdits[member]?.enabled, false);
   assert.equal(storeRevisionIdentity(restarted), intent.revisions.candidate);
-  for (const [modelGroupId, removed] of memberModels) {
-    const models = plan(restarted).modelGroups.find((row) => row.modelGroupId === modelGroupId)!.models.map(({ modelId }) => modelId);
-    assert.ok(removed.every((id) => !models.includes(id)), `${modelGroupId} drops the disabled member`);
-  }
+  assert.deepEqual(routerRows(plan(restarted)).map(({ modelGroupId, models }) => ({
+    modelGroupId,
+    models: models.map(({ modelId, deploymentGroups }) => ({ modelId, deploymentGroups })),
+  })), expectedRouters, 'each router retains only its surviving bindings');
   const calls = upstream.length;
   assert.notEqual((await messages(publicModelId)).status, 200, 'the disabled source no longer serves');
   assert.equal(upstream.length, calls);

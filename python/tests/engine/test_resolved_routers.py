@@ -181,11 +181,6 @@ async def test_installed_routers_keep_canonical_members_rankings_and_native_disp
         sent.append(request)
         return upstream(request)
 
-    metric_fields = {
-        "cost-per-task": ("costPerTask", "usd"),
-        "time-per-task": ("timePerTask", "seconds"),
-        "intelligence": ("intelligenceIndex", "value"),
-    }
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(transport)) as client:
         async with ManagedEngine(credentials=options, http_client=client) as engine:
             records = sidecar["routers"]
@@ -195,56 +190,49 @@ async def test_installed_routers_keep_canonical_members_rankings_and_native_disp
             compiled = catalogue.load_runtime()["compiled"]
             assert engine.authority == compiled  # No combining or resealing the provider plan.
             deployments = {row["deploymentId"]: row for row in compiled["deployments"]}
-            variants = {
-                (model["modelId"], variant["variantId"]): variant
-                for model in engine.metadata["models"]
-                for variant in model["variants"]
-            }
-            seen: set[str] = set()
-            # Routers that rank each member at one pinned variant; per-effort ones are
-            # covered by the shared effort-ranking vectors.
-            pinned = [
+            # Every router ranks its members per effort; the shared effort-ranking vectors
+            # cover the order. Here each router plans its own row on every client dialect it
+            # projects and dispatches natively to one of its Responses candidates.
+            served = [
                 record
                 for record in records
-                if all("rankingVariantId" in member for member in record["row"]["models"])
+                if any(
+                    binding["clientDialectId"] == "openai.responses"
+                    for binding in record["row"]["clientDialects"]
+                )
             ]
-            for record in pinned:
+            assert served
+            for record in records:
                 row = record["row"]
-                [key] = row["modelGroupStrategy"]["facts"]
-                seen.add(key)
-                field, observation = metric_fields[key]
-                scores = {
-                    member["modelId"]: float(
-                        variants[member["modelId"], member["rankingVariantId"]][field][observation]
-                    )
-                    for member in row["models"]
-                }
-                last_deployments: set[str] = set()
+                assert row["candidateCoverage"] == "per-dialect"
                 for binding in row["clientDialects"]:
-                    dialect = binding["clientDialectId"]
-                    expected = sorted(
-                        binding["candidates"],
-                        key=lambda item: scores[item["modelId"]],
-                        reverse=key == "intelligence",
-                    )
-                    groups, group = engine._plan(record["publicModelId"], (dialect,))  # pyright: ignore[reportPrivateUsage]
+                    dialects = (binding["clientDialectId"],)
+                    groups, group = engine._plan(record["publicModelId"], dialects)  # pyright: ignore[reportPrivateUsage]
                     assert group == row
                     ranked = engine._rank(groups, group)  # pyright: ignore[reportPrivateUsage]
-                    assert [entry["groupId"] for entry in ranked] == [
-                        entry["groupId"] for entry in expected
-                    ]
-                    if dialect == "openai.responses":
-                        last_deployments.update(ranked[0]["deploymentIds"])
+                    assert {entry["groupId"] for entry in ranked} <= {
+                        candidate["groupId"] for candidate in binding["candidates"]
+                    }
+            for record in served:
+                [binding] = [
+                    binding
+                    for binding in record["row"]["clientDialects"]
+                    if binding["clientDialectId"] == "openai.responses"
+                ]
+                candidates = {candidate["groupId"] for candidate in binding["candidates"]}
+                upstream_models = {
+                    deployments[deployment]["upstreamModelId"]
+                    for group in compiled["deploymentGroups"]
+                    if group["groupId"] in candidates
+                    for deployment in group["deploymentIds"]
+                }
                 response = await engine.create(
                     {"model": record["publicModelId"], "input": "route fixture", "store": False},
                     CallOptions(),
                 )
                 assert output_text(response) == "mock-routed"
-                assert sent_model(sent[-1]) in {
-                    deployments[identifier]["upstreamModelId"] for identifier in last_deployments
-                }
-            assert seen == metric_fields.keys()
-            assert len(sent) == len(pinned)
+                assert sent_model(sent[-1]) in upstream_models
+            assert len(sent) == len(served)
 
 
 @pytest.mark.parametrize(
@@ -256,7 +244,7 @@ async def test_installed_routers_keep_canonical_members_rankings_and_native_disp
         "resealed",
         "stale",
         "variant",
-        "missing-variant",
+        "unprojected-dialect",
         "candidate",
         "strategy",
     ],
@@ -290,13 +278,9 @@ def test_default_engine_refuses_untrusted_router_authority(
     else:
         if failure == "variant":
             row["models"][0]["rankingVariantId"] = "uninstalled-variant"
-        elif failure == "missing-variant":
-            pinned = next(
-                record["row"]
-                for record in sidecar["routers"]
-                if "rankingVariantId" in record["row"]["models"][0]
-            )
-            pinned["models"][0]["rankingVariantId"] = "fixture-unknown-variant"
+        elif failure == "unprojected-dialect":
+            # A member bound on a client dialect the row does not project.
+            row["clientDialects"].pop()
         elif failure == "candidate":
             row["clientDialects"][0]["candidates"].reverse()
         else:

@@ -45,22 +45,26 @@ export async function installedRouterMemberEdit(t: TestContext) {
   const routers = new Set(installed.detachedRouters!.map(({ modelGroupId }) => modelGroupId));
   const plan = (state: typeof before) => installed.resolve!(state).composition.admittedPlan!;
   const routerRows = (admitted: ReturnType<typeof plan>) => admitted.modelGroups.filter(({ modelGroupId }) => routers.has(modelGroupId));
-  const pools = (admitted: ReturnType<typeof plan>) => routerRows(admitted).map(({ models }) => models.length);
+  const hasSource = ({ models }: ReturnType<typeof routerRows>[number], id: string) => {
+    const memberOnly = memberOnlyGroupId(id);
+    return models.some(({ deploymentGroups }) => deploymentGroups.some(({ groupId }) => groupId === id || groupId === memberOnly));
+  };
   // Find a shared source in the already admitted plan. Recompiling the whole
   // catalogue for each potential member makes this selection quadratic.
   const installedRouters = routerRows(plan(before));
   assert.ok(installedRouters.length > 0);
   const member = installed.memberRoots!.members.find((id) => id.endsWith('-messages') &&
-    installedRouters.every(({ models }) => models.some(({ deploymentGroups }) =>
-      deploymentGroups.some(({ groupId }) => groupId === id || groupId === memberOnlyGroupId(id)))));
+    installedRouters.every((router) => hasSource(router, id)));
   assert.ok(member, 'the installed routers need a shared Messages member');
   const edit = prepareAdminAliasEdit(before, installed, { sourceEdits: { [member]: { enabled: false } }, addresses: {} });
   const editedPlan = plan(edit);
-  const editedPools = pools(editedPlan);
-  assert.deepEqual(editedPools, installedRouters.map(({ models }) => models.length - 1));
+  const editedRouters = routerRows(editedPlan);
+  assert.deepEqual(editedRouters.map(({ modelGroupId }) => modelGroupId), installedRouters.map(({ modelGroupId }) => modelGroupId));
+  assert.ok(editedRouters.every((router) => !hasSource(router, member)), 'the disabled source must leave every router');
   const candidateDigest = detachedRouterPlanDigest(editedPlan.detachedRouterReview!);
   const catalogueBytes = await readFile(f.cataloguePath, 'utf8');
   const catalogueBefore = JSON.parse(catalogueBytes) as { detachedPlanDigest: string; storePublicationId: string };
   assert.notEqual(candidateDigest, catalogueBefore.detachedPlanDigest);
-  return { f, installed, before, edit, member, candidateDigest, catalogueBytes, catalogueBefore, editedPools, readPools: (state: typeof before) => pools(plan(state)) };
+  return { f, installed, before, edit, member, candidateDigest, catalogueBytes, catalogueBefore,
+    readPlanDigest: (state: typeof before) => detachedRouterPlanDigest(plan(state).detachedRouterReview!) };
 }

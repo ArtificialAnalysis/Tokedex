@@ -74,14 +74,21 @@ test("reviewed native Chat observations remove only two tool cells and request w
   assert.deepEqual(
     cells
       .filter((cell) => cell.reasoningToolEffort !== undefined)
-      .map((cell) => cell.reasoningToolEffort),
-    ["max", "max"],
+      .map((cell) => [cell.slug, cell.reasoningToolEffort]),
+    // DeepInfra's witnessed effort, which MiMo's explicit-effort evidence
+    // binds too, so neither may answer a tool turn without reasoning.
+    [
+      ["deepseek/deepseek-v4.1-flash", "max"],
+      ["deepseek/deepseek-v4.1-flash", "max"],
+      ["xiaomi/mimo-v2.6-flash", "max"],
+      ["xiaomi/mimo-v2.6-flash", "max"],
+    ],
   );
   assert.deepEqual(
     cells
       .filter((cell) => reasoningToolExpectation(cell).allowAbsentReasoning)
       .map((cell) => cell.slug),
-    ["xiaomi/mimo-v2.6-flash", "xiaomi/mimo-v2.6-flash"],
+    [],
   );
   for (const cell of cells) {
     const requests: Record<string, unknown>[] = [];
@@ -100,9 +107,9 @@ test("reviewed native Chat observations remove only two tool cells and request w
     });
     assert.deepEqual(
       requests.map((body) => body.reasoning_effort),
-      cell.slug === "deepseek/deepseek-v4.1-flash"
-        ? ["max", "max"]
-        : [undefined, undefined],
+      cell.reasoningToolEffort === undefined
+        ? [undefined, undefined]
+        : [cell.reasoningToolEffort, cell.reasoningToolEffort],
     );
   }
 });

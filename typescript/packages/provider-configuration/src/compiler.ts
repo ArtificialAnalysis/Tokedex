@@ -1026,7 +1026,6 @@ function compileModelGroup(
 ): CompiledModelGroup {
   const refuse = (detail: string) => new ModelGroupError(group.modelGroupId, detail);
   if (!group.enabled && group.discovery.listed) throw refuse('is disabled, so it cannot be discoverable');
-  if (group.candidateCoverage !== undefined && strategySource !== 'operator') throw refuse('per-dialect candidates require an operator strategy');
   modelGroupUnique(group.modelGroupId, group.models, (member) => member.modelId, (modelId) => `lists member model ${modelId} twice`);
   for (const member of group.models) {
     modelGroupUnique(group.modelGroupId, member.deploymentGroups, (entry) => entry.clientDialectId, (clientDialectId) => `member ${member.modelId} lists client dialect ${clientDialectId} twice`);

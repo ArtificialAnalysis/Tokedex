@@ -216,10 +216,11 @@ fn validate_row(
         .ok_or_else(invalid)?;
     let fallback = list(row, "fallbackEligibleFailureClasses")?;
     let mut seen = BTreeSet::new();
-    if cap
-        > strategy["maximumNativeAttempts"]
-            .as_u64()
-            .ok_or_else(invalid)?
+    if row["candidateCoverage"] != "per-dialect"
+        || cap
+            > strategy["maximumNativeAttempts"]
+                .as_u64()
+                .ok_or_else(invalid)?
         || fallback.iter().any(|class| {
             !class.as_str().is_some_and(|c| seen.insert(c))
                 || !strategy["fallbackEligibleFailureClasses"]
@@ -236,18 +237,15 @@ fn validate_row(
     let metadata = list(&catalogue.runtime()["modelMetadata"], "models")?;
     for model in list(row, "models")? {
         let id = string(model, "modelId")?;
-        // A per-effort member is unpinned; a pinned one must name a known variant.
-        let variant = model
-            .get("rankingVariantId")
-            .map(|_| string(model, "rankingVariantId"))
-            .transpose()?;
-        if !metadata.iter().any(|entry| {
-            entry["modelId"] == id
-                && entry["variants"].as_array().is_some_and(|variants| {
-                    variant.is_none_or(|variant| variants.iter().any(|v| v["variantId"] == variant))
-                })
-        }) {
-            return Err(fail("installed router names an unknown ranking variant"));
+        // Every member ranks per effort, so none pins a variant.
+        if model.get("rankingVariantId").is_some()
+            || !metadata
+                .iter()
+                .any(|entry| entry["modelId"] == id && entry["variants"].is_array())
+        {
+            return Err(fail(
+                "installed router names an unknown or pinned ranking variant",
+            ));
         }
         let mut dialects = BTreeSet::new();
         let bindings = list(model, "deploymentGroups")?;
@@ -282,7 +280,8 @@ fn validate_row(
             .iter()
             .map(|entry| Ok((string(entry, "modelId")?, string(entry, "groupId")?)))
             .collect::<Result<Vec<_>, CatalogueError>>()?;
-        if expected != actual || actual.len() != model_ids.len() {
+        // A member serves only the client dialects where it qualifies.
+        if expected != actual {
             return Err(invalid());
         }
         let mut candidates = actual.iter().map(|(_, id)| groups[id]);

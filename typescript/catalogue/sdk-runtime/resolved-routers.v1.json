@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:42d40e2d272d5d26337799cd1c8d2b49fd9cfddf3e1e8fabc46bba5e2748de71",
-  "contentDigest": "sha256:2f10719525400659b1c89a75d3620feafec4d62b3d1b8a584b55b63b95535781",
+  "revision": "sha256:c612e407817ac40c1ac0b256de80714de0b6779e25f6ef0922a95c3628cafd1c",
+  "contentDigest": "sha256:36adf6f669be73c30e3cddb53c072780c0a1e2336519df1a88018c5ec8a4664f",
   "revisionInputs": {
-    "catalogueRevision": "sha256:5048802099a4917e18e918783d2d64a52b37a296a084687c9e9432df227a2ea7",
-    "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-    "configurationContentDigest": "sha256:cc02a0749899e7b1132d265b78b897851fe0581945c7a5ccf1e390c557beab86",
+    "catalogueRevision": "sha256:a66fb6ea67c9eb8ec0dd03ef4cd5cfb1aa660fed8bff76665c274ab1212c9621",
+    "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+    "configurationContentDigest": "sha256:b799ef40cc7f6cb120d6bac2cf86cc910c36e352e0ba0621d99e37df4d37ae73",
     "modelMetadataContentDigest": "sha256:07c753faa1b97534a368e0afc6a8062327ad8c73340cc2c2a6cf06fa0efaddf5",
-    "selectionFactsDigest": "sha256:79ddccfd0a0b2ad182d64b0b9228e7988f6d10dcb6f5bfba5c944d539a79eea1",
+    "selectionFactsDigest": "sha256:b0681af58212be4ec3c8016d6a79664c792d84bc20b1bbda33d8988e89b518d0",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -15,10 +15,11 @@
     {
       "id": "aa-cheapest-30-intelligence",
       "publicModelId": "aa/cheapest-30-intelligence",
-      "routerDefinitionVersion": "sha256:d307c9d6eff660ae2786524e866f75a789d6b6fcdc72d3b21b3f5684e7999ea0",
+      "routerDefinitionVersion": "sha256:838559b6a519553da547dd865e3a16add1fbd0fb364d9e45d67b01417c644474",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-30-intelligence",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/cheapest-30-intelligence",
         "enabled": true,
         "discovery": {
@@ -139,6 +140,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gemini-3-8-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "google-gemini-3-8-flash-responses"
               }
             ]
           },
@@ -296,6 +314,15 @@
             ]
           },
           {
+            "modelId": "aa-release:muse-wonder",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:tencent-hy4",
             "deploymentGroups": [
               {
@@ -334,6 +361,10 @@
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-messages"
               },
@@ -370,6 +401,10 @@
                 "groupId": "meta-muse-ember-1-0-messages"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:tencent-hy4",
                 "groupId": "tencent-hy4-messages"
               }
@@ -381,7 +416,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 500000,
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 21
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -401,6 +436,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-4-argon",
@@ -449,7 +488,7 @@
               "streaming.lifecycle"
             ],
             "contextWindowTokens": 500000,
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 20
           },
           {
             "clientDialectId": "openai.responses",
@@ -469,6 +508,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-responses"
               },
               {
                 "modelId": "aa-release:gemini-4-argon",
@@ -519,7 +562,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 500000,
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 20
           }
         ]
       }
@@ -527,10 +570,11 @@
     {
       "id": "aa-cheapest-40-intelligence",
       "publicModelId": "aa/cheapest-40-intelligence",
-      "routerDefinitionVersion": "sha256:30e39b4fb8edc291beb3c57f75329878aecb4027f230fc65ae7214a2511e9d61",
+      "routerDefinitionVersion": "sha256:4427d7294b69a535c7a738d13333d8a906a809c2cdb11bd68532dc60090e2ba0",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-40-intelligence",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/cheapest-40-intelligence",
         "enabled": true,
         "discovery": {
@@ -842,10 +886,11 @@
     {
       "id": "aa-cheapest-50-intelligence",
       "publicModelId": "aa/cheapest-50-intelligence",
-      "routerDefinitionVersion": "sha256:c0829300640f4b9e05ead4e5d2bf9f28ebf92c3498aeced4fefb7f36058bf4ef",
+      "routerDefinitionVersion": "sha256:c6329b2c095956fdb4ba416d094934c8a40c175e251aacfc9b8c7667ef9dc7ab",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-50-intelligence",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/cheapest-50-intelligence",
         "enabled": true,
         "discovery": {
@@ -1157,10 +1202,11 @@
     {
       "id": "aa-cost-per-task",
       "publicModelId": "aa/cheapest",
-      "routerDefinitionVersion": "sha256:07c3132681250251fb9f2e20c7d38664f1c033b32035ec9af0472f3a6757d165",
+      "routerDefinitionVersion": "sha256:8b6d3745d3ef9b2b7f17f512f5d13840c44371744148db5cda5d7741e5c6c60c",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cost-per-task",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/cheapest",
         "enabled": true,
         "discovery": {
@@ -1221,8 +1267,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-haiku-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:claude-opus-5-5",
@@ -1239,8 +1284,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-opus-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:claude-sonnet-5-5",
@@ -1257,8 +1301,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-sonnet-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:deepseek-v4-1-flash-1017",
@@ -1275,8 +1318,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -1293,8 +1335,24 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
+          },
+          {
+            "modelId": "aa-release:gemini-3-8-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "google-gemini-3-8-flash-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-argon",
@@ -1311,8 +1369,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-argon-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-carbon",
@@ -1329,8 +1386,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-carbon-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-hydrogen",
@@ -1347,8 +1403,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-hydrogen-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-neon",
@@ -1365,8 +1420,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-neon-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
           },
           {
             "modelId": "aa-release:glm-5-3",
@@ -1383,8 +1437,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-5-6-luna",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:gpt-6-1-terra",
@@ -1401,8 +1467,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:gpt-6-luna",
@@ -1419,8 +1484,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-luna-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-oss-120b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "groq-gpt-oss-120b-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:grok-4-7",
@@ -1437,8 +1514,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "xai-grok-4-7-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:inkling-2-mini",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:inkling-2-small",
@@ -1455,8 +1544,37 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-inkling-2-small-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "fireworks-kimi-k3-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:lfm3-1-7b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:mimo-v2-6-flash",
@@ -1473,8 +1591,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-mimo-v2-6-flash-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:mimo-v2-6-pro",
@@ -1491,8 +1608,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "xiaomi-mimo-v2-6-pro-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:minimax-m3",
@@ -1509,8 +1625,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-minimax-m3-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:minimax-m3-1-flash",
@@ -1527,8 +1642,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:muse-ember",
@@ -1545,8 +1659,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "meta-muse-ember-1-0-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:muse-spark-open",
@@ -1563,8 +1676,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-muse-spark-open-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:muse-wonder",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
@@ -1581,8 +1706,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
@@ -1599,8 +1723,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-nemotron-ultra-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:qwen3-8-27b",
@@ -1617,8 +1740,46 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "coreweave-qwen3-8-27b-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen3-8-flash-next",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen3-8-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:reflection-beam",
@@ -1635,8 +1796,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-reflection-beam-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
+          },
+          {
+            "modelId": "aa-release:solar-pro-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-pro-4-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-pro-4-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:step-5-preview",
@@ -1653,8 +1826,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "stepfun-step-5-preview-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:tencent-hy4",
@@ -1671,8 +1843,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "tencent-hy4-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           }
         ],
         "clientDialects": [
@@ -1700,6 +1871,10 @@
                 "groupId": "anthropic-gemini-3-5-flash-lite-messages"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-messages"
               },
@@ -1720,6 +1895,10 @@
                 "groupId": "deepinfra-glm-5-3-messages"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
@@ -1728,12 +1907,28 @@
                 "groupId": "anthropic-gpt-6-luna-messages"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-messages"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -1760,6 +1955,10 @@
                 "groupId": "fireworks-muse-spark-open-messages"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-messages"
               },
@@ -1772,8 +1971,24 @@
                 "groupId": "coreweave-qwen3-8-27b-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-messages"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -1789,7 +2004,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 51
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -1813,6 +2028,10 @@
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
                 "groupId": "openai-chat-gemini-3-5-flash-lite"
+              },
+              {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-4-argon",
@@ -1849,6 +2068,10 @@
               {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-chat-completions"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-chat-completions"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -1903,7 +2126,7 @@
               "conversation.history",
               "streaming.lifecycle"
             ],
-            "totalNativeAttemptCeiling": 39
+            "totalNativeAttemptCeiling": 42
           },
           {
             "clientDialectId": "openai.responses",
@@ -1929,6 +2152,10 @@
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-responses"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-responses"
               },
@@ -1949,6 +2176,10 @@
                 "groupId": "deepinfra-glm-5-3-responses"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
@@ -1957,12 +2188,28 @@
                 "groupId": "openai-gpt-6-luna-responses"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-responses"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-responses"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -1989,6 +2236,10 @@
                 "groupId": "fireworks-muse-spark-open-responses"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               },
@@ -2001,8 +2252,24 @@
                 "groupId": "coreweave-qwen3-8-27b-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              },
+              {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-responses"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -2018,7 +2285,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 39
+            "totalNativeAttemptCeiling": 52
           }
         ]
       }
@@ -2026,10 +2293,11 @@
     {
       "id": "aa-fastest-40-intelligence",
       "publicModelId": "aa/fastest-40-intelligence",
-      "routerDefinitionVersion": "sha256:86e9b63113700027a23fb07b7e293edae0096a0e0f76edd48b8ed60cf2ab7926",
+      "routerDefinitionVersion": "sha256:2dcaa9cab8b1de5b9a5b369b1296d3a1b8fff5799744b411590b81e1372c207f",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-40-intelligence",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/fastest-40-intelligence",
         "enabled": true,
         "discovery": {
@@ -2341,10 +2609,11 @@
     {
       "id": "aa-fastest-under-1-dollars-per-task",
       "publicModelId": "aa/fastest-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:f30f06c61a686a8d38d10330cfc6be5076183ba64214b16667cacd93c4ff9b5b",
+      "routerDefinitionVersion": "sha256:7f950795c7e3ba89cbd0711871fca6231ddedbbfa4e9f32850c4db5a7a86acb6",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-under-1-dollars-per-task",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/fastest-under-1-dollars-per-task",
         "enabled": true,
         "discovery": {
@@ -2486,6 +2755,19 @@
             ]
           },
           {
+            "modelId": "aa-release:gpt-5-6-luna",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-6-1-terra",
             "deploymentGroups": [
               {
@@ -2516,6 +2798,62 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-luna-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-oss-120b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "groq-gpt-oss-120b-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:inkling-2-mini",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:lfm3-1-7b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:mimo-v2-6-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-mimo-v2-6-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-mimo-v2-6-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-mimo-v2-6-flash-responses"
               }
             ]
           },
@@ -2588,6 +2926,19 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen3-8-flash-next",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:reflection-beam",
             "deploymentGroups": [
               {
@@ -2630,12 +2981,32 @@
                 "groupId": "anthropic-gemini-3-5-flash-lite-messages"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "anthropic-gpt-6-luna-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "modelId": "aa-release:mimo-v2-6-flash",
+                "groupId": "deepinfra-mimo-v2-6-flash-messages"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-pro",
@@ -2654,6 +3025,10 @@
                 "groupId": "nebius-nemotron-3-5-super-vl-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
               }
@@ -2663,7 +3038,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 27
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -2697,6 +3072,10 @@
                 "groupId": "openai-gpt-6-luna-chat"
               },
               {
+                "modelId": "aa-release:mimo-v2-6-flash",
+                "groupId": "deepinfra-mimo-v2-6-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:mimo-v2-6-pro",
                 "groupId": "xiaomi-mimo-v2-6-pro-chat-completions"
               },
@@ -2721,7 +3100,7 @@
               "conversation.history",
               "streaming.lifecycle"
             ],
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 21
           },
           {
             "clientDialectId": "openai.responses",
@@ -2747,12 +3126,32 @@
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "openai-gpt-6-luna-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-responses"
+              },
+              {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              },
+              {
+                "modelId": "aa-release:mimo-v2-6-flash",
+                "groupId": "deepinfra-mimo-v2-6-flash-responses"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-pro",
@@ -2771,6 +3170,10 @@
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
               }
@@ -2780,7 +3183,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 27
           }
         ]
       }
@@ -2788,10 +3191,11 @@
     {
       "id": "aa-intelligence",
       "publicModelId": "aa/most-intelligent",
-      "routerDefinitionVersion": "sha256:4137dfd7671651770b27224a5c51e970341d631288a56e053d3ba977a12a38b8",
+      "routerDefinitionVersion": "sha256:c6d283cb7b76a7f21cc84d24d0de99f669527f343f65140168348c30c1cb19c6",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-intelligence",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/most-intelligent",
         "enabled": true,
         "discovery": {
@@ -2852,8 +3256,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-haiku-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:claude-opus-5-5",
@@ -2870,8 +3273,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-opus-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:claude-sonnet-5-5",
@@ -2888,8 +3290,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-sonnet-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:deepseek-v4-1-flash-1017",
@@ -2906,8 +3307,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -2924,8 +3324,24 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
+          },
+          {
+            "modelId": "aa-release:gemini-3-8-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "google-gemini-3-8-flash-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-argon",
@@ -2942,8 +3358,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-argon-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-carbon",
@@ -2960,8 +3375,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-carbon-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-hydrogen",
@@ -2978,8 +3392,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-hydrogen-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-neon",
@@ -2996,8 +3409,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-neon-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
           },
           {
             "modelId": "aa-release:glm-5-3",
@@ -3014,8 +3426,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-5-6-luna",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:gpt-6-1-terra",
@@ -3032,8 +3456,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:gpt-6-luna",
@@ -3050,8 +3473,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-luna-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-oss-120b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "groq-gpt-oss-120b-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:grok-4-7",
@@ -3068,8 +3503,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "xai-grok-4-7-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:inkling-2-mini",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:inkling-2-small",
@@ -3086,8 +3533,37 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-inkling-2-small-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "fireworks-kimi-k3-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:lfm3-1-7b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:mimo-v2-6-flash",
@@ -3104,8 +3580,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-mimo-v2-6-flash-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:mimo-v2-6-pro",
@@ -3122,8 +3597,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "xiaomi-mimo-v2-6-pro-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:minimax-m3",
@@ -3140,8 +3614,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-minimax-m3-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:minimax-m3-1-flash",
@@ -3158,8 +3631,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:muse-ember",
@@ -3176,8 +3648,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "meta-muse-ember-1-0-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:muse-spark-open",
@@ -3194,8 +3665,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-muse-spark-open-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:muse-wonder",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
@@ -3212,8 +3695,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
@@ -3230,8 +3712,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-nemotron-ultra-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:qwen3-8-27b",
@@ -3248,8 +3729,46 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "coreweave-qwen3-8-27b-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen3-8-flash-next",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen3-8-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:reflection-beam",
@@ -3266,8 +3785,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-reflection-beam-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
+          },
+          {
+            "modelId": "aa-release:solar-pro-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-pro-4-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-pro-4-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:step-5-preview",
@@ -3284,8 +3815,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "stepfun-step-5-preview-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:tencent-hy4",
@@ -3302,8 +3832,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "tencent-hy4-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           }
         ],
         "clientDialects": [
@@ -3331,6 +3860,10 @@
                 "groupId": "anthropic-gemini-3-5-flash-lite-messages"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-messages"
               },
@@ -3351,6 +3884,10 @@
                 "groupId": "deepinfra-glm-5-3-messages"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
@@ -3359,12 +3896,28 @@
                 "groupId": "anthropic-gpt-6-luna-messages"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-messages"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -3391,6 +3944,10 @@
                 "groupId": "fireworks-muse-spark-open-messages"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-messages"
               },
@@ -3403,8 +3960,24 @@
                 "groupId": "coreweave-qwen3-8-27b-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-messages"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -3420,7 +3993,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 51
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -3444,6 +4017,10 @@
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
                 "groupId": "openai-chat-gemini-3-5-flash-lite"
+              },
+              {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-4-argon",
@@ -3480,6 +4057,10 @@
               {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-chat-completions"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-chat-completions"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -3534,7 +4115,7 @@
               "conversation.history",
               "streaming.lifecycle"
             ],
-            "totalNativeAttemptCeiling": 39
+            "totalNativeAttemptCeiling": 42
           },
           {
             "clientDialectId": "openai.responses",
@@ -3560,6 +4141,10 @@
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-responses"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-responses"
               },
@@ -3580,6 +4165,10 @@
                 "groupId": "deepinfra-glm-5-3-responses"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
@@ -3588,12 +4177,28 @@
                 "groupId": "openai-gpt-6-luna-responses"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-responses"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-responses"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -3620,6 +4225,10 @@
                 "groupId": "fireworks-muse-spark-open-responses"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               },
@@ -3632,8 +4241,24 @@
                 "groupId": "coreweave-qwen3-8-27b-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              },
+              {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-responses"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -3649,7 +4274,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 39
+            "totalNativeAttemptCeiling": 52
           }
         ]
       }
@@ -3657,10 +4282,11 @@
     {
       "id": "aa-most-intelligent-under-1-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:2b2b241f61d38bb030d008096d62664d275501b6bf3c72d95c40fac645571400",
+      "routerDefinitionVersion": "sha256:01f74eb4eaa47774c02175facabfad8caf3c52890a1c8b1293556f3dac55d9db",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-1-dollars-per-task",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
         "enabled": true,
         "discovery": {
@@ -3802,6 +4428,19 @@
             ]
           },
           {
+            "modelId": "aa-release:gpt-5-6-luna",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-6-1-terra",
             "deploymentGroups": [
               {
@@ -3832,6 +4471,62 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-luna-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-oss-120b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "groq-gpt-oss-120b-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:inkling-2-mini",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:lfm3-1-7b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:mimo-v2-6-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-mimo-v2-6-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-mimo-v2-6-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-mimo-v2-6-flash-responses"
               }
             ]
           },
@@ -3904,6 +4599,19 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen3-8-flash-next",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:reflection-beam",
             "deploymentGroups": [
               {
@@ -3946,12 +4654,32 @@
                 "groupId": "anthropic-gemini-3-5-flash-lite-messages"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "anthropic-gpt-6-luna-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "modelId": "aa-release:mimo-v2-6-flash",
+                "groupId": "deepinfra-mimo-v2-6-flash-messages"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-pro",
@@ -3970,6 +4698,10 @@
                 "groupId": "nebius-nemotron-3-5-super-vl-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
               }
@@ -3979,7 +4711,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 27
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -4013,6 +4745,10 @@
                 "groupId": "openai-gpt-6-luna-chat"
               },
               {
+                "modelId": "aa-release:mimo-v2-6-flash",
+                "groupId": "deepinfra-mimo-v2-6-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:mimo-v2-6-pro",
                 "groupId": "xiaomi-mimo-v2-6-pro-chat-completions"
               },
@@ -4037,7 +4773,7 @@
               "conversation.history",
               "streaming.lifecycle"
             ],
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 21
           },
           {
             "clientDialectId": "openai.responses",
@@ -4063,12 +4799,32 @@
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "openai-gpt-6-luna-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-responses"
+              },
+              {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              },
+              {
+                "modelId": "aa-release:mimo-v2-6-flash",
+                "groupId": "deepinfra-mimo-v2-6-flash-responses"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-pro",
@@ -4087,6 +4843,10 @@
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
               }
@@ -4096,7 +4856,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 19
+            "totalNativeAttemptCeiling": 27
           }
         ]
       }
@@ -4104,10 +4864,11 @@
     {
       "id": "aa-most-intelligent-under-5-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
-      "routerDefinitionVersion": "sha256:033de0ba76e9bea38f8c6e10ba8f9892ae1b83599b99a66749fb989103449889",
+      "routerDefinitionVersion": "sha256:ba226c8db54a27c4d02f0bbfa91d45b9e68045e57073ee4a5b56d09b960c34f4",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-5-dollars-per-task",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
         "enabled": true,
         "discovery": {
@@ -4249,6 +5010,23 @@
             ]
           },
           {
+            "modelId": "aa-release:gemini-3-8-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "google-gemini-3-8-flash-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gemini-4-hydrogen",
             "deploymentGroups": [
               {
@@ -4279,6 +5057,19 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-5-6-luna",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-5-6-luna-responses"
               }
             ]
           },
@@ -4317,6 +5108,19 @@
             ]
           },
           {
+            "modelId": "aa-release:gpt-oss-120b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "groq-gpt-oss-120b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:grok-4-7",
             "deploymentGroups": [
               {
@@ -4334,6 +5138,19 @@
             ]
           },
           {
+            "modelId": "aa-release:inkling-2-mini",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:inkling-2-small",
             "deploymentGroups": [
               {
@@ -4347,6 +5164,36 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-inkling-2-small-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "fireworks-kimi-k3-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:lfm3-1-7b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
               }
             ]
           },
@@ -4453,6 +5300,19 @@
             ]
           },
           {
+            "modelId": "aa-release:muse-wonder",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:nemotron-3-5-super-vl",
             "deploymentGroups": [
               {
@@ -4504,6 +5364,32 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen3-8-flash-next",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:reflection-beam",
             "deploymentGroups": [
               {
@@ -4517,6 +5403,19 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-reflection-beam-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:solar-pro-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-pro-4-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-pro-4-responses"
               }
             ]
           },
@@ -4580,12 +5479,20 @@
                 "groupId": "anthropic-gemini-3-5-flash-lite-messages"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gemini-4-hydrogen",
                 "groupId": "google-gemini-4-hydrogen-messages"
               },
               {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-1-terra",
@@ -4596,12 +5503,28 @@
                 "groupId": "anthropic-gpt-6-luna-messages"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-messages"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -4628,6 +5551,10 @@
                 "groupId": "fireworks-muse-spark-open-messages"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-messages"
               },
@@ -4640,8 +5567,20 @@
                 "groupId": "coreweave-qwen3-8-27b-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-messages"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -4657,7 +5596,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 34
+            "totalNativeAttemptCeiling": 46
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -4683,6 +5622,10 @@
                 "groupId": "openai-chat-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gemini-4-hydrogen",
                 "groupId": "google-gemini-4-hydrogen-chat-completions"
               },
@@ -4705,6 +5648,10 @@
               {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-chat-completions"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-chat-completions"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -4759,7 +5706,7 @@
               "conversation.history",
               "streaming.lifecycle"
             ],
-            "totalNativeAttemptCeiling": 35
+            "totalNativeAttemptCeiling": 38
           },
           {
             "clientDialectId": "openai.responses",
@@ -4785,12 +5732,20 @@
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-responses"
+              },
+              {
                 "modelId": "aa-release:gemini-4-hydrogen",
                 "groupId": "google-gemini-4-hydrogen-responses"
               },
               {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "openai-gpt-5-6-luna-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-1-terra",
@@ -4801,12 +5756,28 @@
                 "groupId": "openai-gpt-6-luna-responses"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-responses"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-responses"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -4833,6 +5804,10 @@
                 "groupId": "fireworks-muse-spark-open-responses"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               },
@@ -4845,8 +5820,20 @@
                 "groupId": "coreweave-qwen3-8-27b-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-responses"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -4862,7 +5849,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 35
+            "totalNativeAttemptCeiling": 47
           }
         ]
       }
@@ -4870,10 +5857,11 @@
     {
       "id": "aa-time-per-task",
       "publicModelId": "aa/fastest",
-      "routerDefinitionVersion": "sha256:852df0c65e95e8f655a54b7033f0a49d47d3f4ded9b3f581824752357bf59d9f",
+      "routerDefinitionVersion": "sha256:8ea41cf62e4d507701f8c920b196ba1face5819b55768e2212517f4a7861f95c",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-time-per-task",
+        "candidateCoverage": "per-dialect",
         "publicModelId": "aa/fastest",
         "enabled": true,
         "discovery": {
@@ -4934,8 +5922,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-haiku-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:claude-opus-5-5",
@@ -4952,8 +5939,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-opus-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:claude-sonnet-5-5",
@@ -4970,8 +5956,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-claude-sonnet-5-5"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:deepseek-v4-1-flash-1017",
@@ -4988,8 +5973,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -5006,8 +5990,24 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
+          },
+          {
+            "modelId": "aa-release:gemini-3-8-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "google-gemini-3-8-flash-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-argon",
@@ -5024,8 +6024,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-argon-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-carbon",
@@ -5042,8 +6041,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-carbon-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-hydrogen",
@@ -5060,8 +6058,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-hydrogen-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
           },
           {
             "modelId": "aa-release:gemini-4-neon",
@@ -5078,8 +6075,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "google-gemini-4-neon-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
           },
           {
             "modelId": "aa-release:glm-5-3",
@@ -5096,8 +6092,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-5-6-luna",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:gpt-6-1-terra",
@@ -5114,8 +6122,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:gpt-6-luna",
@@ -5132,8 +6139,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-luna-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-oss-120b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "groq-gpt-oss-120b-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:grok-4-7",
@@ -5150,8 +6169,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "xai-grok-4-7-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:inkling-2-mini",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:inkling-2-small",
@@ -5168,8 +6199,37 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-inkling-2-small-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "fireworks-kimi-k3-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:lfm3-1-7b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:mimo-v2-6-flash",
@@ -5186,8 +6246,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-mimo-v2-6-flash-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:mimo-v2-6-pro",
@@ -5204,8 +6263,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "xiaomi-mimo-v2-6-pro-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:minimax-m3",
@@ -5222,8 +6280,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-minimax-m3-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:minimax-m3-1-flash",
@@ -5240,8 +6297,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:muse-ember",
@@ -5258,8 +6314,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "meta-muse-ember-1-0-responses"
               }
-            ],
-            "rankingVariantId": "max"
+            ]
           },
           {
             "modelId": "aa-release:muse-spark-open",
@@ -5276,8 +6331,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-muse-spark-open-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:muse-wonder",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:nemotron-3-5-super-vl",
@@ -5294,8 +6361,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               }
-            ],
-            "rankingVariantId": "high"
+            ]
           },
           {
             "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
@@ -5312,8 +6378,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-nemotron-ultra-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:qwen3-8-27b",
@@ -5330,8 +6395,46 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "coreweave-qwen3-8-27b-responses"
               }
-            ],
-            "rankingVariantId": "xhigh"
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen3-8-flash-next",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen3-8-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:reflection-beam",
@@ -5348,8 +6451,20 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "nebius-reflection-beam-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
+          },
+          {
+            "modelId": "aa-release:solar-pro-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-pro-4-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-pro-4-responses"
+              }
+            ]
           },
           {
             "modelId": "aa-release:step-5-preview",
@@ -5366,8 +6481,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "stepfun-step-5-preview-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           },
           {
             "modelId": "aa-release:tencent-hy4",
@@ -5384,8 +6498,7 @@
                 "clientDialectId": "openai.responses",
                 "groupId": "tencent-hy4-responses"
               }
-            ],
-            "rankingVariantId": "default"
+            ]
           }
         ],
         "clientDialects": [
@@ -5413,6 +6526,10 @@
                 "groupId": "anthropic-gemini-3-5-flash-lite-messages"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-messages"
               },
@@ -5433,6 +6550,10 @@
                 "groupId": "deepinfra-glm-5-3-messages"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "anthropic-gpt-5-6-luna-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
@@ -5441,12 +6562,28 @@
                 "groupId": "anthropic-gpt-6-luna-messages"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-messages"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-messages"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-messages"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-messages"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -5473,6 +6610,10 @@
                 "groupId": "fireworks-muse-spark-open-messages"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-messages"
               },
@@ -5485,8 +6626,24 @@
                 "groupId": "coreweave-qwen3-8-27b-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-messages"
+              },
+              {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-messages"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -5502,7 +6659,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 51
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -5526,6 +6683,10 @@
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
                 "groupId": "openai-chat-gemini-3-5-flash-lite"
+              },
+              {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-4-argon",
@@ -5562,6 +6723,10 @@
               {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-chat-completions"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-chat-completions"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -5616,7 +6781,7 @@
               "conversation.history",
               "streaming.lifecycle"
             ],
-            "totalNativeAttemptCeiling": 39
+            "totalNativeAttemptCeiling": 42
           },
           {
             "clientDialectId": "openai.responses",
@@ -5642,6 +6807,10 @@
                 "groupId": "openai-responses-gemini-3-5-flash-lite"
               },
               {
+                "modelId": "aa-release:gemini-3-8-flash",
+                "groupId": "google-gemini-3-8-flash-responses"
+              },
+              {
                 "modelId": "aa-release:gemini-4-argon",
                 "groupId": "google-gemini-4-argon-responses"
               },
@@ -5662,6 +6831,10 @@
                 "groupId": "deepinfra-glm-5-3-responses"
               },
               {
+                "modelId": "aa-release:gpt-5-6-luna",
+                "groupId": "openai-gpt-5-6-luna-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
@@ -5670,12 +6843,28 @@
                 "groupId": "openai-gpt-6-luna-responses"
               },
               {
+                "modelId": "aa-release:gpt-oss-120b",
+                "groupId": "groq-gpt-oss-120b-responses"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-responses"
               },
               {
+                "modelId": "aa-release:inkling-2-mini",
+                "groupId": "thinking-machines-inkling-2-mini-responses"
+              },
+              {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3",
+                "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:lfm3-1-7b",
+                "groupId": "liquid-ai-lfm3-1-7b-responses"
               },
               {
                 "modelId": "aa-release:mimo-v2-6-flash",
@@ -5702,6 +6891,10 @@
                 "groupId": "fireworks-muse-spark-open-responses"
               },
               {
+                "modelId": "aa-release:muse-wonder",
+                "groupId": "meta-muse-wonder-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:nemotron-3-5-super-vl",
                 "groupId": "nebius-nemotron-3-5-super-vl-responses"
               },
@@ -5714,8 +6907,24 @@
                 "groupId": "coreweave-qwen3-8-27b-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-flash-next",
+                "groupId": "alibaba-qwen3-8-flash-responses"
+              },
+              {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
+              },
+              {
+                "modelId": "aa-release:solar-pro-4",
+                "groupId": "upstage-solar-pro-4-responses"
               },
               {
                 "modelId": "aa-release:step-5-preview",
@@ -5731,7 +6940,7 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "totalNativeAttemptCeiling": 39
+            "totalNativeAttemptCeiling": 52
           }
         ]
       }

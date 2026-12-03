@@ -41,6 +41,8 @@ import {
 } from "../targets/slug-bindings.ts";
 import { fixtureValue } from "./fixture-values.ts";
 import { LOCAL_PLACEHOLDER, parsePathTags } from "@tokedex/llm-replay";
+import { inspectAdmittedRouterRankings } from "../../../packages/engine/dist/catalogue/compiled-groups.js";
+import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
 
 const COMMIT = "c".repeat(40);
 const AUTHORITY = (
@@ -713,6 +715,7 @@ test("the compiled gateway target logs the admission digest the budget proxy com
     // and best-effort candidates. Its exact bytes are sent through the proxy.
     const model = "aa/fastest";
     const body = `{\n  "model": "${model}",\n  "messages": [{ "role": "user", "content": "Weather?" }],\n  "tools": [{ "type": "function", "function": { "name": "weather", "parameters": { "type": "object", "properties": {} } } }]\n}`;
+    const served = new Map<string, string | null>();
     for (const policy of ["strict", "best_effort"]) {
       const response = await fetch(`${budget.baseUrl}/v1/chat/completions`, {
         body,
@@ -724,6 +727,7 @@ test("the compiled gateway target logs the admission digest the budget proxy com
         method: "POST",
       });
       assert.equal(response.status, 200, await response.clone().text());
+      served.set(policy, response.headers.get("x-tokedex-deployment"));
       await response.text();
     }
     const sent = budget.sent().map((request) => request.digest);
@@ -739,17 +743,50 @@ test("the compiled gateway target logs the admission digest the budget proxy com
     // just ["none"] need that effort stated, so strict refuses the unstated
     // request and best effort admits it; every other candidate admits both.
     // The log keeps the gateway's own candidate order, not the declared one.
-    const candidates = fixtureValue(
-      fixtureValue(
-        AUTHORITY.modelGroups?.find((group) => group.publicModelId === model),
-      ).clientDialects.find(
-        (dialect) => dialect.clientDialectId === "openai.chat-completions",
-      ),
-    ).candidates.map(({ groupId }) =>
-      fixtureValue(
-        AUTHORITY.deploymentGroups.find((group) => group.groupId === groupId),
+    // The router ranks each member per effort, so a request without one
+    // reaches only the members its effortless ranking holds.
+    const router = fixtureValue(
+      AUTHORITY.modelGroups?.find((group) => group.publicModelId === model),
+    );
+    const ranking = fixtureValue(
+      inspectAdmittedRouterRankings(getInstalledRouterPlan()).find(
+        (entry) =>
+          entry.modelGroupId === router.modelGroupId &&
+          entry.id === "openai.chat-completions",
       ),
     );
+    const ranked = new Set(ranking.ranking.order);
+    // At best effort the router sends each candidate the effort it ranked it
+    // at, and that effort binds: a Group that pins effort none for tools can
+    // degrade a caller's stated effort, but not the router's, so it refuses a
+    // tool request ranked at any other effort and the request moves on.
+    const sends = new Map(
+      (ranking.efforts?.best.sends ?? []).map(
+        ({ modelId, effort }) => [modelId, effort] as const,
+      ),
+    );
+    const modelOf = new Map(
+      fixtureValue(
+        router.clientDialects.find(
+          (dialect) => dialect.clientDialectId === "openai.chat-completions",
+        ),
+      ).candidates.map(({ groupId, modelId }) => [groupId, modelId] as const),
+    );
+    const refusesRankedEffort = (group: (typeof candidates)[number]) => {
+      const effort = sends.get(fixtureValue(modelOf.get(group.groupId)));
+      return pinsTools(group) && effort !== undefined && effort !== "none";
+    };
+    const candidates = fixtureValue(
+      router.clientDialects.find(
+        (dialect) => dialect.clientDialectId === "openai.chat-completions",
+      ),
+    )
+      .candidates.filter(({ modelId }) => ranked.has(modelId))
+      .map(({ groupId }) =>
+        fixtureValue(
+          AUTHORITY.deploymentGroups.find((group) => group.groupId === groupId),
+        ),
+      );
     // A tool request without a stated effort is refused under strict only by
     // a Group that pins effort none for tools.
     const pinsTools = (group: (typeof candidates)[number]) =>
@@ -760,6 +797,7 @@ test("the compiled gateway target logs the admission digest the budget proxy com
     const toolless = (group: (typeof candidates)[number]) =>
       group.capabilities?.includes("tools.function-roundtrip") !== true;
     assert.ok(candidates.some(pinsTools));
+    assert.ok(candidates.some(refusesRankedEffort));
     const byGroup = <T extends { groupId: string }>(entries: readonly T[]) =>
       [...entries].sort((a, b) => a.groupId.localeCompare(b.groupId));
     for (const [index, policy] of ["strict", "best_effort"].entries()) {
@@ -779,10 +817,30 @@ test("the compiled gateway target logs the admission digest the budget proxy com
                     admitted: false,
                     code: "fidelity_unsupported",
                   }
-                : { groupId: group.groupId, admitted: true },
+                : refusesRankedEffort(group) && policy === "best_effort"
+                  ? {
+                      groupId: group.groupId,
+                      admitted: false,
+                      code: "unsupported_request",
+                    }
+                  : { groupId: group.groupId, admitted: true },
           ),
         ),
         policy,
+      );
+      // The request is served by a candidate that admitted it, never failed
+      // by one that refused its ranked effort.
+      const admittedGroups = fixtureValue(logged[index])
+        .admissions.filter((entry) => entry.admitted)
+        .map((entry) => entry.groupId);
+      const servedDeployment = fixtureValue(served.get(policy));
+      assert.ok(
+        candidates.some(
+          (group) =>
+            admittedGroups.includes(group.groupId) &&
+            group.deploymentIds.includes(servedDeployment),
+        ),
+        `${policy} served ${servedDeployment}`,
       );
     }
   } finally {

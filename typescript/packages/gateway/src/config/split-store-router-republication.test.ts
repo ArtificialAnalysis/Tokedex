@@ -6,7 +6,7 @@ import { nextStoreState } from './store-state.js';
 import { installedRouterMemberEdit } from './split-store.fixtures.js';
 
 test('republishing the catalogue retires an operator router approval until the new plan is reviewed', async (t) => {
-  const { f, installed, before, edit, candidateDigest, catalogueBytes, catalogueBefore, editedPools, readPools } = await installedRouterMemberEdit(t);
+  const { f, installed, before, edit, candidateDigest, catalogueBytes, catalogueBefore, readPlanDigest } = await installedRouterMemberEdit(t);
   await f.store.write(nextStoreState(before, edit), { approvedDetachedPlan: candidateDigest });
   const approvedOperator = await readFile(f.path, 'utf8');
 
@@ -32,5 +32,5 @@ test('republishing the catalogue retires an operator router approval until the n
   assert.notEqual(reapplied.storePublicationId, catalogueBefore.storePublicationId);
   assert.equal(reapplied.detachedPlanDigest, candidateDigest);
   assert.equal(await readFile(f.path, 'utf8'), approvedOperator, 'a catalogue apply keeps the operator bytes');
-  assert.deepEqual(readPools((await createSplitConfigStore(f.raw, f.env, installed).readAtStartup())!), editedPools);
+  assert.equal(readPlanDigest((await createSplitConfigStore(f.raw, f.env, installed).readAtStartup())!), candidateDigest);
 });
