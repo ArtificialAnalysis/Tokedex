@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isRecord } from "./types.ts";
-import { CODEX_COMPACTION } from "../config/compaction.ts";
+import { CODEX_COMPACTION, CODEX_STATED_SEED } from "../config/compaction.ts";
 import {
   COMPACTION_OUTPUT_LIMIT_BYTES,
   COMPACTION_TIMEOUT_MS,
@@ -187,12 +187,13 @@ async function executeCodex(
   };
   let events;
   if (compaction) {
+    const seedShape = context.codexSeed ?? CODEX_STATED_SEED;
     await writeFile(
       join(workspace, CODEX_PADDING_FILE),
-      compactionPadding(CODEX_COMPACTION.paddingChars),
+      compactionPadding(seedShape.paddingChars, seedShape.filler),
     );
     const seed = await run(
-      [...baseArgs, "exec", ...execOptions, codexPaddingPrompt()],
+      [...baseArgs, "exec", ...execOptions, codexPaddingPrompt(seedShape)],
       "context-filling turn",
     );
     const truncated = await truncationFailure();

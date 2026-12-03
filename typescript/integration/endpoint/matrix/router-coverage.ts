@@ -10,9 +10,10 @@ type RouterCoverage = Readonly<{
 }>;
 
 // Copilot's Chat tool turn states effort medium and declares apply_patch as a
-// custom tool. At medium, aa/cheapest-40-intelligence ranks only Opus 5.5,
-// whose Chat Group takes no custom tool, so both fidelities are refused at
-// admission. aa/cheapest-30-intelligence also ranks Sonnet 5.5, which takes
+// custom tool. At medium, aa/cheapest-40-intelligence ranks Gemini 4 Hydrogen
+// ahead of Opus 5.5, whose Chat Group takes no custom tool; Hydrogen takes it
+// only reshaped, so strict alone is refused and best effort is served by
+// Hydrogen. aa/cheapest-30-intelligence also ranks Sonnet 5.5, which takes
 // it only reshaped, so strict alone is refused and best effort is served.
 // Neither refusal reaches a provider: an SDK replay with a recording fetch
 // made no upstream call. Mocked compiled runs
@@ -70,26 +71,20 @@ export const ROUTER_COVERAGE: Readonly<Record<string, RouterCoverage>> =
     }),
     "aa/cheapest-40-intelligence": Object.freeze({
       ...LEVEL_DEFAULTS,
-      expectedRefusals: Object.freeze([
-        copilotCustomToolRefusal(["strict", "best_effort"]),
-      ]),
+      expectedRefusals: Object.freeze([copilotCustomToolRefusal(["strict"])]),
     }),
-    // No member reaches 50 at Copilot's medium on Chat, so its stated effort
-    // is refused at admission at either fidelity, naming the efforts that do.
-    // The mocked compiled runs named above refused both cells, before any
-    // provider call.
+    // At Copilot's medium on Chat, Gemini 4 Neon reaches 50 and takes the
+    // custom tool only reshaped, so strict is refused at admission, naming the
+    // tool, and best effort is served by Neon.
     "aa/cheapest-50-intelligence": Object.freeze({
       ...LEVEL_DEFAULTS,
       expectedRefusals: Object.freeze([
         Object.freeze({
           clients: Object.freeze(["copilot-cli"]),
-          fidelities: Object.freeze(["strict", "best_effort"]),
+          fidelities: Object.freeze(["strict"]),
           protocols: Object.freeze(["chat-completions"]),
-          publicReason: "reasoning-effort-value-unadmitted",
-          reasonFragments: Object.freeze([
-            "$.reasoning.effort",
-            "accepts only",
-          ]),
+          publicReason: "tool-requires-best-effort",
+          reasonFragments: Object.freeze(["custom", "only at best effort"]),
           refusalOnlyTargets: Object.freeze([
             "gateway-compiled",
             "worker-compiled",
@@ -111,15 +106,12 @@ export const ROUTER_COVERAGE: Readonly<Record<string, RouterCoverage>> =
       ...LEVEL_DEFAULTS,
       expectedRefusals: Object.freeze([]),
     }),
-    // Keeps aa/cheapest-40-intelligence's threshold over the same three
-    // members and is refused the same way at either fidelity, with no serving
-    // route: mocked compiled runs endpoint-2026-11-24T07-53-22-774Z-5f8bcab7
-    // (gateway) and endpoint-2026-11-24T07-54-23-132Z-80607822 (Worker).
+    // Keeps aa/cheapest-40-intelligence's threshold and is served the same
+    // way: strict is refused at the custom tool and best effort is served by
+    // Gemini 4 Hydrogen.
     "aa/fastest-40-intelligence": Object.freeze({
       ...LEVEL_DEFAULTS,
-      expectedRefusals: Object.freeze([
-        copilotCustomToolRefusal(["strict", "best_effort"]),
-      ]),
+      expectedRefusals: Object.freeze([copilotCustomToolRefusal(["strict"])]),
     }),
     "aa/fastest-under-1-dollars-per-task": Object.freeze({
       ...LEVEL_DEFAULTS,

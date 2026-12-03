@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { test as playwrightTest } from './node-test-context.mjs';
 import { chromium } from 'playwright';
@@ -948,6 +949,27 @@ test('creating the first account signs its owner in, still solo, and still witho
   assert.equal(await page.getByLabel('Email', { exact: true }).isEnabled(), true);
   assert.equal(await page.getByText('You can create a user account later', { exact: false }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Where do I find it?' }).count(), 0);
+});
+
+test('CLI approval asks the person to confirm sign-in in the terminal', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, OWNER.email, OWNER.password);
+  const name = 'Terminal awaiting redemption';
+  const started = await fetch(`${base}/control/v1/cli-sign-in/start`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name, secret: randomBytes(32).toString('base64url') }),
+  });
+  assert.equal(started.status, 200);
+  const { userCode, verificationUri } = await started.json();
+  await page.goto(verificationUri);
+  await page.getByRole('textbox', { name: 'Code from your terminal' }).fill(userCode);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: /^Request approved\. Return to your terminal to confirm that sign-in completed\.$/u }).waitFor();
+
+  const tokens = await page.request.get(`${base}/control/v1/management-keys?owner=self&status=active`);
+  assert.equal(tokens.status(), 200);
+  assert.equal((await tokens.json()).data.some((token) => token.name === name), false, 'browser approval alone does not issue a token');
 });
 
 test('a second person\'s quick start is their own: the master key\'s key and a request served for someone else do not finish it', async ({ t }) => {

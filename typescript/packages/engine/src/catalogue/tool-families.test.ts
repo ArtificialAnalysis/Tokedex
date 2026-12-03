@@ -268,6 +268,61 @@ it('advertises native and projected tool namespace modes only on admitting Respo
   assert.equal(namespaceModes(catalogue.all({ excludedProviders: ['openai'] }), OPENAI_MODEL), undefined);
 });
 
+it('replays historical tool namespaces without making their tools callable in the current turn', async () => {
+  const model = 'fixture/fixture-google-thinking-budget';
+  const address = { publicModelId: model, tenantId: 'production', clientDialectId: 'openai.responses' } as const;
+  const bodies: unknown[] = [];
+  const engine = toolFamilyEngine(artifact('compiled.v1.json'), async (_input, init) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'replayed' }] }, finishReason: 'STOP' }] });
+  });
+  const request = {
+    model,
+    store: false,
+    tools: [{ type: 'function', name: 'current_tool', parameters: { type: 'object' } }],
+    input: [
+      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'first' }] },
+      { type: 'additional_tools', role: 'developer', tools: [{ type: 'namespace', config: { name: 'previous', description: 'previous tools', tools: [
+        { type: 'custom', name: 'exec', format: { type: 'grammar', syntax: 'lark', definition: 'start: WORD' } },
+        { type: 'function', name: 'wait', parameters: { type: 'object' } },
+      ] } }] },
+      { type: 'function_call', id: 'old_call', callId: 'old_call_id', assistantMessageId: 'old_turn', callIdSource: 'provider', namespace: 'previous', name: 'wait', arguments: '{}' },
+      { type: 'function_call_output', callId: 'old_call_id', output: 'done' },
+      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'continue' }] },
+    ],
+  } as const satisfies CanonicalResponseRequest;
+  const reports: FidelityDecision[] = [];
+  const context = { ownerKey: 'test-owner', onFidelityDecision: (report: FidelityDecision) => { reports.push(report); } };
+
+  await assert.rejects(() => engine.respond(address, { ...request, fidelity: 'strict' }, context), /unadmitted input-contained tool family|unadmitted tool family/);
+  await assert.rejects(() => engine.respond(address, {
+    ...request, fidelity: 'best_effort', input: [...request.input, request.input[1]],
+  }, context), /unadmitted input-contained tool family|unadmitted tool family/);
+  assert.equal(bodies.length, 0);
+
+  const { tools: currentTools, ...historyRequest } = request;
+  for (const tools of [currentTools, [], undefined]) {
+    await engine.respond(address, {
+      ...historyRequest, ...(tools === undefined ? {} : { tools }), fidelity: 'best_effort',
+    }, context);
+    assert.equal(bodies.length, 1);
+    const sent = bodies.shift() as {
+      readonly tools?: readonly { readonly functionDeclarations: readonly { readonly name: string }[] }[];
+      readonly toolConfig?: unknown;
+      readonly contents: readonly { readonly parts: readonly { readonly functionCall?: { readonly name: string }; readonly functionResponse?: { readonly name: string } }[] }[];
+    };
+    assert.deepEqual((sent.tools ?? []).flatMap((tool) => tool.functionDeclarations.map(({ name }) => name)),
+      tools === currentTools ? ['current_tool'] : []);
+    if (tools !== currentTools) assert.equal(sent.toolConfig, undefined);
+    const parts = sent.contents.flatMap((content) => content.parts);
+    assert.equal(parts.find((part) => part.functionCall !== undefined)?.functionCall?.name, 'previous__wait');
+    assert.equal(parts.find((part) => part.functionResponse !== undefined)?.functionResponse?.name, 'previous__wait');
+    assert.ok(reports.splice(0).some((report) => report.degradations.some(({ path, target }) => (
+      path === '$.input[1].tools' && target === 'name_prefixed_tool_history'
+    ))));
+  }
+});
+
 it('preserves literal tool-family admission outcomes', async (t) => {
   const bound = admissionHarness();
   const unbound = admissionHarness(withoutToolBindings());

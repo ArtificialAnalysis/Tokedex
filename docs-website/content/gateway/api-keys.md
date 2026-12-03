@@ -135,6 +135,10 @@ The response holds the new key in `token`, and the old secret under `secrets` wi
 
 The key keeps its ID, budget and history. Only a personal key's holder can rotate it. Rotate a key when someone who has seen its secret leaves, with a grace period so clients move over before the old secret stops.
 
+On a gateway with Postgres replicas, the replica that handles the change applies it immediately. The others pick it up on their next poll, every two seconds by default (`TOKEDEX_CONFIG_POLL_INTERVAL_MS`). Until then, another replica can refuse the new secret or still accept a secret you ended, even after **End it now** or **End grace now**.
+
+If you lose the rotation response before saving the secret, inspect the key's generation on the replica that handled the rotation. If you can only read through the load balancer, wait at least one configured polling interval before checking because another replica can still show the previous generation. The new secret is available only in the rotation response. Once you confirm the change, rotate again after any active grace period ends, or end that grace period during the new rotation.
+
 ## Disable or revoke a key
 
 :::when interface=dashboard
@@ -158,7 +162,7 @@ The response is the key with `"status": "revoked"`. `POST …/disable` and `…/
 
 A disabled key gets `403` `key_disabled`, and a revoked one `401` `invalid_api_key`. Revoking ends a budget set on that key alone; its usage and spend history stay. Revoke a key that may have leaked, then create a replacement.
 
-A restored backup brings keys back as they were; see [Backup and restore](/gateway/backup-restore).
+A disabled or revoked key can still work on another replica until its next [configuration poll](#rotate-a-key). A restored backup brings keys back as they were. [Backup and restore](/gateway/backup-restore)
 
 ## Give a script an admin key
 

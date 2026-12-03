@@ -1,5 +1,6 @@
 import type { MatrixCell as MatrixCellType } from "../matrix/cells.ts";
 import type { CapturedProcessOutput } from "./process.ts";
+import type { CodexSeed } from "../config/compaction.ts";
 
 export type MatrixCell = MatrixCellType;
 export type ClientTools = {
@@ -27,6 +28,8 @@ export type ExecutionContext = ClientTools & {
   requestHeaders: Record<string, string>;
   autoCompactTokenLimit?: number;
   compactionSeedRepetitions?: Record<string, readonly number[]>;
+  /** How a Codex compaction cell's seed turn reads its padding. */
+  codexSeed?: CodexSeed;
   /**
    * On a compiled route, the fidelity policy the serving deployment admits
    * for the cell's requested one, which its response must echo.

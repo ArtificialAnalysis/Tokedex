@@ -90,7 +90,7 @@ export interface CompiledEngine {
   /** Reopen a trusted locator after revalidating its compiled deployment and credential binding. */
   reopenBatch(locator: CompiledBatchLocator, context?: CompiledBatchContext): Promise<NativeBatchLifecycle>;
   /** The one account a caller keeps Gemini Files in, with its signed file-store sender; refused when there is none or more than one. */
-  providerFileAccount(context?: CompiledBatchContext): CompiledProviderFileAccount;
+  providerFileAccount(context?: CompiledBatchContext): Promise<CompiledProviderFileAccount>;
   stream(address: CompiledPublicAddress, request: CanonicalResponseRequest, context: CompiledExecutionContext): AsyncGenerator<ModelStreamEvent, void, void>;
   /** Exact trusted public projection packets for a compiled stream. */
   streamProjected(address: CompiledPublicAddress, request: CanonicalResponseRequest, context: CompiledExecutionContext): AsyncGenerator<CompiledProjectedStreamEvent, void, void>;

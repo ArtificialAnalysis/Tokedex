@@ -1,5 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { RequestSpec } from '../../../src/client.js';
+import { passiveRead } from '../../../src/client-kit.js';
 import { capabilityReadKey, capabilityValue, loadedReadKey, recheckRequest } from '../../../src/user-management/shared.js';
 import { HttpError, useGateway, type GatewayContext } from '../gateway.js';
 import { useUserManagement } from './features.js';
@@ -79,7 +80,7 @@ export interface Loaded<T> {
 }
 
 /** Capture each read's completion, then release its boundary only after that result commits. */
-function useReadBoundary(readKey: string | null, revision: number, request: GatewayContext['request']) {
+function useReadBoundary(readKey: string | null, revision: number, request: GatewayContext['request'], automaticRevision: number | undefined) {
   const beginRead = useContext(ReadScope);
   const finishRead = useRef<(() => void) | null>(null);
   const [renderedRead, setRenderedRead] = useState<(() => void) | null>(null);
@@ -88,7 +89,7 @@ function useReadBoundary(readKey: string | null, revision: number, request: Gate
     const finish = readKey === null ? null : beginRead?.() ?? null;
     finishRead.current = finish;
     return () => finish?.();
-  }, [beginRead, request, readKey, revision]);
+  }, [beginRead, request, readKey, revision, automaticRevision]);
   // A reply alone is not ready: its parsed value or error must have committed to the DOM.
   useLayoutEffect(() => { renderedRead?.(); }, [renderedRead]);
   // Changing scope must also re-run the caller's read, even under the same request key.
@@ -104,9 +105,11 @@ function useReadBoundary(readKey: string | null, revision: number, request: Gate
  * superseded read never lands, so a quick filter change cannot show the
  * previous filter's rows. With `rechecks`, `key` is a `recheckReadKey`, and a
  * read whose check alone moved on is sent as the page's own repeat
- * (`recheckRequest`), never counted as the reader's activity.
+ * (`recheckRequest`), never counted as the reader's activity. If
+ * `automaticRevision` changes, the repeat is passive even if the URL moves
+ * with it, such as a report that follows the current month.
  */
-export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) => T, key: string = spec?.url ?? '', options: { readonly rechecks?: boolean } = {}): Loaded<T> {
+export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) => T, key: string = spec?.url ?? '', options: { readonly rechecks?: boolean; readonly automaticRevision?: number } = {}): Loaded<T> {
   const { request } = useGateway();
   const [read, setRead] = useState<{ readonly value: T; readonly key: string } | null>(null);
   const [error, setError] = useState('');
@@ -115,8 +118,9 @@ export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) =>
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision((current) => current + 1), []);
   const readKey = loadedReadKey(spec, key);
-  const attempted = useRef<string | null>(null);
-  const captureSettlement = useReadBoundary(readKey, revision, request);
+  const attempted = useRef<{ readonly key: string; readonly automaticRevision: number | undefined } | null>(null);
+  const automaticRevision = options.automaticRevision;
+  const captureSettlement = useReadBoundary(readKey, revision, request, automaticRevision);
   useEffect(() => {
     if (spec === null) {
       // Nothing is read now: an earlier read's error is not shown with a Retry
@@ -126,8 +130,11 @@ export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) =>
       return;
     }
     const rendered = captureSettlement();
-    const sent = options.rechecks === true ? recheckRequest(spec, key, attempted.current) : spec;
-    attempted.current = key;
+    const previous = attempted.current;
+    const sent = previous !== null && previous.automaticRevision !== automaticRevision
+      ? passiveRead(spec)
+      : options.rechecks === true ? recheckRequest(spec, key, previous?.key ?? null) : spec;
+    attempted.current = { key, automaticRevision };
     const abort = new AbortController();
     setLoading(true);
     setError('');
@@ -147,7 +154,7 @@ export function useLoaded<T>(spec: RequestSpec | null, parse: (json: unknown) =>
       },
     );
     return () => abort.abort();
-  }, [captureSettlement, request, readKey, revision]);
+  }, [captureSettlement, request, readKey, revision, automaticRevision]);
   return { value: read === null ? null : read.value, valueKey: read === null ? null : read.key, error, failed, loading, reload };
 }
 

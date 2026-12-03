@@ -1698,6 +1698,65 @@ async function budgetedWorkspace(name, window, limit) {
   return { id: created.id, resetsAt: budgets.data[0]?.progress?.resetsAt ?? null };
 }
 
+teamTest('the open Spend page refreshes its budgets at UTC midnight and follows the current month unless a historical one is selected', async ({ t }) => {
+  const page = await openPage(t, browser, base, { colorScheme: 'light' });
+  await signInWithPassword(page, base, OWNER.email, OWNER.password);
+  const atlasId = await workspaceId('Atlas');
+  // February 1, 2027 is a Monday, so the daily, weekly and monthly budgets all reset.
+  const reset = Date.parse('2027-02-01T00:00:00.000Z');
+  await page.clock.install({ time: reset - 60_000 });
+  await page.clock.pauseAt(reset - 1_000);
+  let rolled = false;
+  const limits = { day: '2027-02-02T00:00:00.000Z', week: '2027-02-08T00:00:00.000Z', month: '2027-03-01T00:00:00.000Z' };
+  const budgetPath = '/control/v1/budgets';
+  const subjectPath = '/control/v1/spend/subject';
+  const reportPath = `/control/v1/workspaces/${atlasId}/spend-report`;
+  await page.route((url) => url.pathname === budgetPath, (route) => route.fulfill({ json: {
+    data: Object.entries(limits).map(([window, nextReset]) => ({
+      id: `rollover-${window}`,
+      target: { kind: 'workspace', id: atlasId },
+      window,
+      limit: { amount: '1.00', currency: 'USD' },
+      progress: {
+        state: rolled ? 'ok' : 'exceeded',
+        spent: { amount: rolled ? '0.00' : '1.00', currency: 'USD' },
+        resetsAt: rolled ? nextReset : new Date(reset).toISOString(),
+      },
+    })),
+  } }));
+  await page.route((url) => url.pathname === reportPath, (route) => route.fulfill({ json: spendReply(new URL(route.request().url()), atlasId) }));
+
+  await openAt(page, `/spend/?ws=${atlasId}`);
+  const month = page.getByLabel('Month', { exact: true });
+  const budgets = page.getByRole('table', { name: 'Budgets that apply here' });
+  const refusing = budgets.getByText('Refusing now', { exact: true });
+  await refusing.first().waitFor();
+  assert.equal(await refusing.count(), 3);
+  assert.equal(await month.inputValue(), '2027-01');
+  await shot(page, 'spend-rollover-before');
+
+  const repeats = [budgetPath, subjectPath, reportPath].map((path) => page.waitForRequest((request) => new URL(request.url()).pathname === path && request.headers()['x-tokedex-passive'] === '1'));
+  rolled = true;
+  await page.clock.runFor(1_000);
+  const [, , readReport] = await Promise.all(repeats);
+  assert.equal(new URL(readReport.url()).searchParams.get('period'), '2027-02');
+  await refusing.first().waitFor({ state: 'detached' });
+  assert.equal(await budgets.getByText('$0.00 of $1', { exact: true }).count(), 3);
+  assert.equal(await month.inputValue(), '2027-02');
+  await shot(page, 'spend-rollover-after');
+
+  const manual = page.waitForRequest((request) => new URL(request.url()).pathname === reportPath && new URL(request.url()).searchParams.get('period') === '2027-01');
+  await month.selectOption('2027-01');
+  assert.equal((await manual).headers()['x-tokedex-passive'], undefined);
+  const nextMonth = page.waitForRequest((request) => new URL(request.url()).pathname === reportPath && request.headers()['x-tokedex-passive'] === '1');
+  // A tab whose timers did not run while it was asleep catches up on focus.
+  await page.clock.setSystemTime(new Date('2027-03-01T00:00:00.000Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(new URL((await nextMonth).url()).searchParams.get('period'), '2027-01');
+  assert.equal(await month.inputValue(), '2027-01');
+  assert.equal(await month.locator('option').first().textContent(), 'March 2027 (to date)');
+});
+
 teamTest('Settings sets each of a workspace\'s limits in one place, says beside it what the organisation holds, and keeps a budget\'s window the API set', async ({ t }) => {
   const page = await openPage(t, browser, base);
   await signInWithPassword(page, base, OWNER.email, OWNER.password);

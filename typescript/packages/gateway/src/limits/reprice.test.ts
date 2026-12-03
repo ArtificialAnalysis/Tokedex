@@ -3,10 +3,10 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import type { SpendSettlement } from '@tokedex/ports';
+import { createInMemorySpendStore, type SpendSettlement } from '@tokedex/ports';
 import { compilePriceCard } from '@tokedex/provider-configuration/pricing';
 import type { PriceKey, Pricer } from '../pricing/types.js';
-import { repriceKey, repriceOf, type RepriceSources } from './reprice.js';
+import { repriceKey, repriceOf, repriceUnpriced, type RepriceSources } from './reprice.js';
 
 function unpriced(settlementId: string, overrides: Partial<SpendSettlement> = {}): SpendSettlement {
   return {
@@ -36,6 +36,37 @@ describe('pricing a call recorded with no price', () => {
     assert.deepEqual(repriceKey({ provider: 'other', model: 'beta-1', deploymentId: 'acme-beta', providerApiId: 'other.chat' }, sources),
       { provider: 'other', model: 'beta-1', providerApiId: 'other.chat' });
     assert.equal(repriceOf(unpriced('req-d:1', { deploymentId: 'acme-beta', model: 'older-beta' }), sources), undefined);
+  });
+
+  it('counts only calls without a covering price when two reprices read the same page', async () => {
+    const store = createInMemorySpendStore();
+    await store.apply([
+      unpriced('covered:1', { usageDetail: { providerApiId: 'acme.chat' } }),
+      unpriced('uncovered:1'),
+    ]);
+    let release!: () => void;
+    const bothRead = new Promise<void>((resolve) => { release = resolve; });
+    let readers = 0;
+    const request = {
+      store: { unpricedSettlements: async (query: Parameters<typeof store.unpricedSettlements>[0]) => {
+        const page = await store.unpricedSettlements(query);
+        if (++readers === 2) release();
+        await bothRead;
+        return page;
+      } },
+      ledger: store,
+      sources: { pricer: routePricer('acme.chat'), deploymentOf: () => undefined, at: 3_000 },
+      provider: 'acme', model: 'beta-1', dryRun: false,
+    };
+
+    const outcomes = await Promise.all([repriceUnpriced(request), repriceUnpriced(request)]);
+
+    assert.deepEqual(outcomes.map((result) => result.calls).sort(), [0, 1]);
+    assert.deepEqual(outcomes.map((result) => result.unpricedCalls), [1, 1]);
+    assert.equal(outcomes.reduce((total, result) => total + result.costNanoUsd, 0), 1_000_000_000);
+    const remaining = await store.unpricedSettlements({ provider: request.provider, model: request.model, limit: 10 });
+    assert.deepEqual(remaining.map((entry) => entry.settlementId), ['uncovered:1']);
+    await store.close();
   });
 
 });

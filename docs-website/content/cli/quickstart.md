@@ -7,7 +7,7 @@ description: Install tdx, sign in to your gateway from the browser, check the co
 
 Install `tdx`, sign in to your gateway and read its workspaces, in about five minutes.
 
-You need Node.js 22.23.4+, 24.22.1+ or 26.12.1+, a running gateway and an account on its dashboard. The [Gateway quickstart](/gateway/quickstart) starts a gateway at `http://127.0.0.1:4000`.
+You need a supported Node.js LTS release (see `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/package.json)), a running gateway and an account on its dashboard. The [Gateway quickstart](/gateway/quickstart) starts a gateway at `http://127.0.0.1:4000`.
 
 ## Install the CLI
 
@@ -21,8 +21,8 @@ tdx --version
 To build the CLI from a checkout, use pnpm 10.34.9. Open your Tokedex checkout or clone the repository.
 
 ```bash
-git clone https://github.com/ArtificialAnalysis/tokedex.git
-cd tokedex
+git clone https://github.com/ArtificialAnalysis/Tokedex.git
+cd Tokedex
 ```
 
 From the checkout, build and install the CLI.
@@ -55,7 +55,7 @@ In the browser page that opens:
 2. Enter the code from your terminal and choose **Continue**.
 3. Check the request: the CLI's name, the network it asked from and how long its token lasts. Choose **Approve**. If you signed in more than 10 minutes ago, confirm it's you first.
 
-The page says **Signed in**, and the terminal prints:
+The page says **Request approved. Return to your terminal to confirm that sign-in completed.** The terminal prints the saved profile when sign-in completes.
 
 ```json
 {
@@ -81,7 +81,15 @@ The page says **Signed in**, and the terminal prints:
 
 `tdx auth login` saved a personal access token, with the gateway's address, in a file only your user can read under `~/.config/tokedex/`. The token can do what your role lets you do, except what only the dashboard does, and lasts 30 days; ask for less with `--expires-in 7d`. It is listed under **Account → Access tokens**, where you can revoke it.
 
-Approve only a code your own terminal shows you: anyone who sends you a code and a link is asking for your access. On a machine with no browser, such as over SSH, add `--no-browser` and open the address on any device where you can sign in.
+Approve only a code your own terminal shows you. Anyone who sends you a code and a link is asking for your access.
+
+On a machine without a browser, including SSH without a terminal, select browser sign-in explicitly. Replace the host with your gateway's address.
+
+```bash
+tdx auth login --host https://gateway.example.com --method browser --no-browser
+```
+
+Open the printed address on a device that can reach the gateway and approve the code there.
 
 ## Check the connection
 
@@ -114,6 +122,24 @@ tdx auth status --json=principal,expiresAt,source
 ```
 
 `expiresAt` is when the token stops working; run `tdx auth login` again before then. `browserSignIn` shows the token came from browser sign-in, and plain `tdx auth status` also lists your `permissions`.
+
+### Diagnose a proxy connection
+
+Run [`tdx doctor`](/cli/reference/doctor) when you connect through an HTTPS proxy. If it reports `TRANSPORT_FAILED`, test the proxy tunnel and TLS handshake against the same gateway URL. This health check needs no gateway credentials.
+
+```bash
+export TOKEDEX_URL='https://gateway.example.com'
+curl --silent --show-error --output /dev/null \
+  --write-out 'Proxy CONNECT status %{http_connect}\n' "$TOKEDEX_URL/healthz"
+```
+
+| Result | What to check |
+| --- | --- |
+| Proxy CONNECT returns `407` | Check the credentials for your proxy. Set the proxy URL in `HTTPS_PROXY` or its lowercase equivalent. |
+| Proxy CONNECT returns `200` and curl reports a certificate trust error | Ask your network administrator for the trusted CA certificate. For `tdx`, set `NODE_EXTRA_CA_CERTS` to the path of its PEM file, then run `tdx doctor` again. |
+| Proxy CONNECT returns `000` and you expected a proxy | Check for a matching `NO_PROXY` entry and check the lowercase proxy variables. The CLI gives lowercase settings precedence. |
+
+If the connection passes and the login check reports `AUTHENTICATION_FAILED`, sign in to the gateway again. See the [CLI environment variables](/cli/reference#environment-variables).
 
 ## List workspaces
 

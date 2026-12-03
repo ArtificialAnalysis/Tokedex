@@ -13,8 +13,8 @@ export function resourceCleanup(steps: readonly (() => unknown | Promise<unknown
       if (errors.length === 0) throw original;
       throw new AggregateError([original, ...errors], `${message} startup cleanup failed`);
     },
-    async close(httpClose: () => Promise<void>): Promise<void> {
-      const errors = await failures([httpClose, ...steps]);
+    async close(httpClose?: () => Promise<void>): Promise<void> {
+      const errors = await failures(httpClose === undefined ? steps : [httpClose, ...steps]);
       if (errors.length > 0) throw new AggregateError(errors, `${message} cleanup failed`);
     },
   };

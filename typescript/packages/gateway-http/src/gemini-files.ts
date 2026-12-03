@@ -69,7 +69,7 @@ export interface GeminiFilesContext {
   readonly store: ProviderFileStore;
   readonly ownerKey: string;
   /** The caller's file account; asked only when a route needs Google. */
-  readonly account: () => CompiledProviderFileAccount;
+  readonly account: () => Promise<CompiledProviderFileAccount>;
   /** The URL a caller sends an upload's chunks to, naming its id. */
   readonly uploadUrl: (uploadId: string) => string;
   /** The most bytes one chunk may carry. */
@@ -233,53 +233,68 @@ async function start(request: Request, context: GeminiFilesContext): Promise<Res
   if (declaredBytes === undefined || declaredBytes === 0) throw new PublicError('invalid_request', 'X-Goog-Upload-Header-Content-Length must give the file\'s size in bytes.');
   const mimeType = request.headers.get('x-goog-upload-header-content-type');
   const metadata = await startMetadata(request);
-  const account = context.account();
-  const started = await exchange(account, {
-    method: 'POST',
-    url: `${account.origin}${GEMINI_UPLOAD_PATH}`,
-    headers: {
-      'content-type': 'application/json',
-      'x-goog-upload-protocol': 'resumable',
-      'x-goog-upload-command': 'start',
-      'x-goog-upload-header-content-length': String(declaredBytes),
-      ...(mimeType === null ? {} : { 'x-goog-upload-header-content-type': mimeType }),
-    },
-    body: JSON.stringify(metadata.displayName === undefined ? {} : { file: { displayName: metadata.displayName } }),
-  }, context.signal);
-  if (!started.response.ok) throw await upstreamFailure(started);
-  await started.response.body?.cancel().catch(() => undefined);
-  const session = started.response.headers.get('x-goog-upload-url');
-  let sessionUrl: URL | undefined;
-  try { sessionUrl = session === null ? undefined : new URL(session); } catch { sessionUrl = undefined; }
-  // A session elsewhere would have the gateway's key signed for another host.
-  if (sessionUrl === undefined || sessionUrl.origin !== account.origin) {
-    throw new PublicError('invalid_upstream_response', 'The file store upstream answered with no upload session.');
-  }
+  const account = await context.account();
   const uploadId = (context.randomId ?? (() => crypto.randomUUID().replace(/-/gu, '')))();
   const createdAt = context.now();
+  const uploadUrl = context.uploadUrl(uploadId);
   await stored(() => context.store.beginUpload({
-    ownerKey: context.ownerKey, uploadId, account: account.account, sessionUrl: sessionUrl.href,
+    ownerKey: context.ownerKey, uploadId, account: account.account,
     declaredBytes, createdAt, expiresAt: createdAt + GEMINI_UPLOAD_TTL_MS,
   }));
-  const granularity = started.response.headers.get('x-goog-upload-chunk-granularity');
-  return new Response(null, {
-    status: 200,
-    headers: {
-      'x-goog-upload-url': context.uploadUrl(uploadId),
-      'x-goog-upload-status': 'active',
-      ...(granularity === null ? {} : { 'x-goog-upload-chunk-granularity': granularity }),
-    },
-  });
+  let sessionUrl: string | undefined;
+  try {
+    const started = await exchange(account, {
+      method: 'POST',
+      url: `${account.origin}${GEMINI_UPLOAD_PATH}`,
+      headers: {
+        'content-type': 'application/json',
+        'x-goog-upload-protocol': 'resumable',
+        'x-goog-upload-command': 'start',
+        'x-goog-upload-header-content-length': String(declaredBytes),
+        ...(mimeType === null ? {} : { 'x-goog-upload-header-content-type': mimeType }),
+      },
+      body: JSON.stringify(metadata.displayName === undefined ? {} : { file: { displayName: metadata.displayName } }),
+    }, context.signal);
+    if (!started.response.ok) throw await upstreamFailure(started);
+    await started.response.body?.cancel().catch(() => undefined);
+    const session = started.response.headers.get('x-goog-upload-url');
+    const url = session === null ? null : URL.parse(session);
+    // A session elsewhere would have the gateway's key signed for another host.
+    if (url === null || url.origin !== account.origin) {
+      throw new PublicError('invalid_upstream_response', 'The file store upstream answered with no upload session.');
+    }
+    sessionUrl = url.href;
+    context.signal?.throwIfAborted();
+    if (!await stored(() => context.store.activateUpload(context.ownerKey, uploadId, url.href))) {
+      throw new PublicError('not_found', 'The upload session has expired.');
+    }
+    const granularity = started.response.headers.get('x-goog-upload-chunk-granularity');
+    return new Response(null, {
+      status: 200,
+      headers: {
+        'x-goog-upload-url': uploadUrl,
+        'x-goog-upload-status': 'active',
+        ...(granularity === null ? {} : { 'x-goog-upload-chunk-granularity': granularity }),
+      },
+    });
+  } catch (error) {
+    const cleanup = [context.store.abandonUpload(context.ownerKey, uploadId)];
+    if (sessionUrl !== undefined) {
+      cleanup.push(account.send({ method: 'POST', url: sessionUrl, headers: { 'x-goog-upload-command': 'cancel' } }, AbortSignal.timeout(3_000))
+        .then(({ response }) => response.body?.cancel()));
+    }
+    await Promise.allSettled(cleanup);
+    throw error;
+  }
 }
 
 async function chunk(uploadId: string, request: Request, context: GeminiFilesContext): Promise<Response> {
   const upload = await stored(() => context.store.getUpload(context.ownerKey, uploadId));
   if (upload === undefined) throw new PublicError('not_found', 'The upload session is not found or has expired.');
   const words = uploadCommand(request);
-  const account = context.account();
+  const account = await context.account();
   // A key whose account changed since the start cannot finish into the new one.
   if (!sameAccount(account, upload)) {
-    await stored(() => context.store.abandonUpload(context.ownerKey, uploadId));
     throw new PublicError('not_found', 'The upload session is not found or has expired.');
   }
   const command = words.join(', ');
@@ -332,9 +347,12 @@ async function chunk(uploadId: string, request: Request, context: GeminiFilesCon
     createdAt, expiresAt: fileExpiry(resource) ?? upload.expiresAt, resource,
   };
   if (!await stored(() => context.store.completeUpload(context.ownerKey, uploadId, file))) {
-    // The upload expired while it finished: nobody owns the file, so it goes.
-    await exchange(account, { method: 'DELETE', url: `${account.origin}/${GOOGLE_FILES_VERSION}/${name}` }, context.signal)
-      .then((deleted) => deleted.response.body?.cancel()).catch(() => undefined);
+    // A matching name only identifies the same file within the same provider account.
+    const recorded = await stored(() => context.store.getFile(context.ownerKey, name));
+    if (recorded?.account !== file.account) {
+      await exchange(account, { method: 'DELETE', url: `${account.origin}/${GOOGLE_FILES_VERSION}/${name}` }, context.signal)
+        .then((deleted) => deleted.response.body?.cancel()).catch(() => undefined);
+    }
     throw new PublicError('not_found', 'The upload session is not found or has expired.');
   }
   return json({ file: resource }, { 'x-goog-upload-status': 'final' });
@@ -344,7 +362,7 @@ async function owned(name: string, context: GeminiFilesContext): Promise<{ reado
   const file = await stored(() => context.store.getFile(context.ownerKey, name));
   const notFound = () => new PublicError('not_found', `File ${name.slice('files/'.length)} is not found.`);
   if (file === undefined) throw notFound();
-  const account = context.account();
+  const account = await context.account();
   if (!sameAccount(account, file)) throw notFound();
   return { file, account };
 }
@@ -352,7 +370,7 @@ async function owned(name: string, context: GeminiFilesContext): Promise<{ reado
 async function get(name: string, context: GeminiFilesContext): Promise<Response> {
   const { file, account } = await owned(name, context);
   const read = await exchange(account, { method: 'GET', url: `${account.origin}/${GOOGLE_FILES_VERSION}/${name}` }, context.signal);
-  if (read.response.status === 404) await stored(() => context.store.deleteFile(context.ownerKey, name));
+  if (read.response.status === 404) await stored(() => context.store.deleteFile(context.ownerKey, name, account.account));
   if (!read.response.ok) throw await upstreamFailure(read);
   const resource = await fileResource(read.response, false);
   if (resource['name'] !== name) throw new PublicError('invalid_upstream_response', 'The file store upstream answered with another file.');
@@ -365,8 +383,25 @@ async function remove(name: string, context: GeminiFilesContext): Promise<Respon
   const deleted = await exchange(account, { method: 'DELETE', url: `${account.origin}/${GOOGLE_FILES_VERSION}/${name}` }, context.signal);
   if (!deleted.response.ok && deleted.response.status !== 404) throw await upstreamFailure(deleted);
   await deleted.response.body?.cancel().catch(() => undefined);
-  await stored(() => context.store.deleteFile(context.ownerKey, name));
+  await stored(() => context.store.deleteFile(context.ownerKey, name, account.account));
   return json({});
+}
+
+const pageTokenEncoder = new TextEncoder();
+
+function pageTokenKey(account: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey('raw', pageTokenEncoder.encode(account), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+function pageTokenMessage(ownerKey: string, cursor: string): Uint8Array<ArrayBuffer> {
+  return pageTokenEncoder.encode(JSON.stringify(['tokedex-gemini-files-page-v1', ownerKey, cursor]));
+}
+
+function readPageToken(value: string) {
+  const [, cursor, hex] = /^([A-Za-z0-9_-]+)\.([0-9a-f]{64})$/u.exec(value) ?? [];
+  if (cursor === undefined || hex === undefined || decodeProviderFileCursor(cursor) === undefined) return undefined;
+  const signature = Uint8Array.from({ length: 32 }, (_, index) => Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16));
+  return { cursor, signature };
 }
 
 async function list(url: URL, context: GeminiFilesContext): Promise<Response> {
@@ -374,12 +409,29 @@ async function list(url: URL, context: GeminiFilesContext): Promise<Response> {
   const requested = sizeParameter === null ? DEFAULT_PAGE_SIZE : nonNegativeInteger(sizeParameter);
   if (requested === undefined) throw new PublicError('invalid_request', 'pageSize must be a whole number.');
   const pageSize = Math.min(Math.max(requested === 0 ? DEFAULT_PAGE_SIZE : requested, 1), MAX_PROVIDER_FILE_PAGE_SIZE);
-  const pageToken = url.searchParams.get('pageToken') ?? undefined;
-  if (pageToken !== undefined && pageToken !== '' && decodeProviderFileCursor(pageToken) === undefined) throw new PublicError('invalid_request', 'pageToken is invalid.');
-  const page = await stored(() => context.store.listFiles(context.ownerKey, { pageSize, ...(pageToken === undefined || pageToken === '' ? {} : { pageToken }) }));
+  const pageToken = url.searchParams.get('pageToken');
+  const token = pageToken ? readPageToken(pageToken) : undefined;
+  if (pageToken && token === undefined) throw new PublicError('invalid_request', 'pageToken is invalid.');
+  const { account } = await context.account();
+  // Use the account fingerprint as a private key for the pagination boundary.
+  let key: CryptoKey | undefined;
+  if (token !== undefined) {
+    key = await pageTokenKey(account);
+    if (!await crypto.subtle.verify('HMAC', key, token.signature, pageTokenMessage(context.ownerKey, token.cursor))) {
+      throw new PublicError('invalid_request', 'pageToken is invalid.');
+    }
+  }
+  const page = await stored(() => context.store.listFiles(context.ownerKey, { account, pageSize, ...(token === undefined ? {} : { pageToken: token.cursor }) }));
+  let nextPageToken: string | undefined;
+  if (page.nextPageToken !== undefined) {
+    key ??= await pageTokenKey(account);
+    const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, pageTokenMessage(context.ownerKey, page.nextPageToken)));
+    const hex = Array.from(signature, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    nextPageToken = `${page.nextPageToken}.${hex}`;
+  }
   return json({
     ...(page.files.length === 0 ? {} : { files: page.files.map((file) => file.resource) }),
-    ...(page.nextPageToken === undefined ? {} : { nextPageToken: page.nextPageToken }),
+    ...(nextPageToken === undefined ? {} : { nextPageToken }),
   });
 }
 
@@ -395,14 +447,20 @@ const FILE_URI_PATH = /^\/v1(?:beta)?\/files\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$
  * spelling, is refused before routing. The store is opened only when a URI
  * is named.
  */
-export async function assertOwnedProviderFiles(uris: readonly ProviderFileUri[], store: () => ProviderFileStore, ownerKey: string): Promise<void> {
+export async function assertOwnedProviderFiles(
+  uris: readonly ProviderFileUri[], store: () => ProviderFileStore, ownerKey: string,
+  resolveAccount: () => Promise<CompiledProviderFileAccount>,
+): Promise<string | undefined> {
+  let account: string | undefined;
   for (const { path, url } of uris) {
     const id = FILE_URI_PATH.exec(new URL(url).pathname)?.[1];
     const file = id === undefined ? undefined : await stored(() => store().getFile(ownerKey, `files/${id}`));
-    if (file === undefined) {
+    if (file !== undefined) account ??= (await resolveAccount()).account;
+    if (file === undefined || file.account !== account) {
       throw new PublicError('permission_denied', `You do not have permission to access the file at ${path}, or it does not exist.`);
     }
   }
+  return account;
 }
 
 /** Serves one Files route for one authenticated caller. Refusals are thrown as `PublicError`s for the host to encode. */

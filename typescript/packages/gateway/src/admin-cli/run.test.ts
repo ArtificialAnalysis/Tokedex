@@ -117,6 +117,14 @@ function probeStatus(mode: string, master: string): unknown {
 
 function probeOperations(mode: string): Record<string, AdminOperation> {
   return {
+    'catalogue.preview': async () => {
+      if (mode === 'error') return { ok: false, error: { kind: 'Configuration', message: 'The stored catalogue cannot be reviewed.' } };
+      const review = mode === 'terminal' ? {
+        unknownSemanticChange: true, changed: null, reviewDigest: 'sha256:' + 'a'.repeat(64),
+        disabled: [{ message: 'A synthetic alias is disabled.' }],
+      } : { unknownSemanticChange: true, changed: mode === 'unknown-comparison' ? null : [] };
+      return { ok: true, data: { review } };
+    },
     'catalogue.status': async (_input, { env, warn }) => {
       const master = env['TOKEDEX_MASTER_KEY'] ?? '';
       if (mode === 'withheld') return { ok: false, error: { kind: 'ResultWithheld', message: 'synthetic withheld detail' } };
@@ -124,6 +132,11 @@ function probeOperations(mode: string): Record<string, AdminOperation> {
       if (mode === 'warn') warn?.(`warning carries Bearer synthetic-bearer-warn-61 and ${encodeURIComponent(master)}`);
       return { ok: true, data: { status: probeStatus(mode, master) } };
     },
+    'catalogue.apply': async () => ({ ok: true, data: { outcome: { message: 'Catalogue document replaced.', disabled: [] } } }),
+    'catalogue.rebuild': async () => ({ ok: true, data: { outcome: {
+      recovery: { backup: '/synthetic/state/catalogue.backup', hash: 'b'.repeat(64) },
+      detachedPlan: { digest: 'sha256:' + 'c'.repeat(64), routers: ['synthetic-router'] }, disabled: [],
+    } } }),
     'keys.set': async (input) => {
       const value = String(input['value']);
       if (mode === 'withheld') return { ok: false, error: { kind: 'ResultWithheld', message: 'synthetic withheld detail' } };
@@ -134,18 +147,83 @@ function probeOperations(mode: string): Record<string, AdminOperation> {
   };
 }
 
-async function probe(args: readonly string[], mode: string, env: Record<string, string>, input: string): Promise<Run> {
+async function probe(args: readonly string[], mode: string, env: Record<string, string>, input: string, tty = false): Promise<Run> {
   let stdout = '';
   let stderr = '';
   const io = {
     env, stdin: Object.assign(Readable.from([Buffer.from(input)]), { isTTY: false }),
-    stdout: { isTTY: false, write: (text: string) => { stdout += text; return true; } },
-    stderr: { isTTY: false, write: (text: string) => { stderr += text; return true; } },
+    stdout: { isTTY: tty, columns: 80, write: (text: string) => { stdout += text; return true; } },
+    stderr: { isTTY: tty, write: (text: string) => { stderr += text; return true; } },
   } as unknown as AdminIo;
   const code = await runAdministration(args, io, () => Promise.resolve({ adminOperations: probeOperations(mode) }));
   return { code, stdout, stderr };
 }
 
+test('catalogue commands use the startup look on terminals and preserve their JSON for scripts', async () => {
+  for (const [verb, title, field] of [
+    ['status', 'Catalogue status', 'status'],
+    ['preview', 'Catalogue preview', 'review'],
+    ['apply', 'Catalogue applied', 'outcome'],
+  ] as const) {
+    const args = ['catalogue', verb];
+    const plain = await probe(args, 'terminal', {}, '');
+    assert.equal(plain.code, 0);
+    assert.ok(field in JSON.parse(plain.stdout).data);
+    const human = await probe(args, 'terminal', {}, '', true);
+    assert.equal(human.code, 0);
+    assert.ok(human.stdout.includes(title));
+    assert.ok(human.stdout.includes('\x1b['));
+    assert.equal(human.stderr, '');
+    if (verb === 'preview') {
+      assert.ok(human.stdout.includes('A detailed comparison is unavailable.'));
+      assert.ok(human.stdout.includes('A synthetic alias is disabled.'));
+      assert.ok(human.stdout.includes('sha256:' + 'a'.repeat(64)));
+    }
+    const noColor = await probe(args, 'terminal', { NO_COLOR: '1' }, '', true);
+    assert.ok(noColor.stdout.includes(title));
+    assert.ok(!noColor.stdout.includes('\x1b'));
+    assert.deepEqual(await probe([...args, '--json'], 'terminal', {}, '', true), plain);
+    const selected = await probe([...args, '--json=' + field], 'terminal', {}, '', true);
+    assert.deepEqual(Object.keys(JSON.parse(selected.stdout).data), [field]);
+    for (const env of [{ CI: '1' }, { TERM: 'dumb' }] as const) {
+      assert.deepEqual(await probe(args, 'terminal', env, '', true), plain);
+    }
+  }
+
+  const args = ['catalogue', 'preview'];
+  const failure = await probe(args, 'error', {}, '', true);
+  assert.equal(failure.code, 7);
+  assert.ok(failure.stderr.includes('▲') && failure.stderr.includes('LOCAL_CONFIGURATION'));
+  assert.equal(JSON.parse((await probe([...args, '--json'], 'error', {}, '', true)).stderr).error.code, 'LOCAL_CONFIGURATION');
+});
+
+test('catalogue rebuild displays the backup, replanned routers and launcher restart command', async () => {
+  const args = ['catalogue', 'rebuild', '--acknowledge', 'a'.repeat(64)];
+  const env = { KUBERNETES_SERVICE_HOST: '127.0.0.1' };
+  const human = await probe(args, 'terminal', env, '', true);
+  assert.equal(human.code, 0);
+  assert.ok(human.stdout.includes('Catalogue rebuilt'));
+  assert.match(human.stdout, /Operator settings, keys and users were kept/u);
+  assert.match(human.stdout, /helm upgrade tokedex/u);
+  assert.match(human.stdout, /\/synthetic\/state\/catalogue\.backup/u);
+  assert.match(human.stdout, /synthetic-router/u);
+  const plain = await probe([...args, '--json'], 'terminal', env, '', true);
+  assert.deepEqual(plain, await probe(args, 'terminal', env, ''));
+  assert.equal(JSON.parse(plain.stdout).data.outcome.recovery.backup, '/synthetic/state/catalogue.backup');
+});
+
+test('catalogue preview explains unavailable comparisons on stderr and preserves the JSON review', async () => {
+  const args = ['catalogue', 'preview', '--json=review'];
+  const unavailable = await probe(args, 'unknown-comparison', {}, '');
+  assert.equal(unavailable.code, 0);
+  assert.deepEqual(JSON.parse(unavailable.stdout).data.review, { unknownSemanticChange: true, changed: null });
+  assert.equal(unavailable.stderr.trim().split('\n').length, 1);
+  assert.match(unavailable.stderr, /^A detailed comparison is unavailable\. Review the proposed router plan and any disabled entries\. Approving installs the proposed catalogue and router plan, and model access or routing may change\./u);
+  const available = await probe(args, 'available-comparison', {}, '');
+  assert.equal(available.code, 0);
+  assert.equal(available.stderr, '');
+  assert.deepEqual(JSON.parse(available.stdout).data.review, { unknownSemanticChange: true, changed: [] });
+});
 
 test('every result, error and warning is fully masked before field selection and output', async () => {
   // A master key may itself look like one of the gateway's variable names.

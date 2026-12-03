@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:8878b6dcf60fe5420447dbd065feee898b84a096a1f548df5c935dde813b3ea1",
-  "metadataDigest": "sha256:3fd34f028a39c3ac282c836a61692cfb82f144d44e072457142cace82d02f8fa",
+  "authorityDigest": "sha256:4397d6efe0e1ff4187fd43fcc45269580595bfd1eaac5165114a27576a7ab844",
+  "metadataDigest": "sha256:207460c67f76c09fb5c12c2c978452f1a8c00d86e0c82370d6efdbab27705017",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -12675,6 +12675,21 @@
           "timePerTask": {
             "seconds": 1269.1
           }
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 47.6,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "8.629243"
+          },
+          "timePerTask": {
+            "seconds": 976.7
+          }
         }
       ]
     },
@@ -12695,12 +12710,87 @@
           "timePerTask": {
             "seconds": 1650.8
           }
+        },
+        {
+          "variantId": "low",
+          "effort": "low",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 54.2,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "7.186577"
+          },
+          "timePerTask": {
+            "seconds": 1235.4
+          }
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 58.3,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "6.585777"
+          },
+          "timePerTask": {
+            "seconds": 1518.2
+          }
         }
       ]
     },
     {
       "modelId": "aa-release:gemini-4-hydrogen",
       "variants": [
+        {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 50.8,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "1.873314"
+          },
+          "timePerTask": {
+            "seconds": 404.1
+          }
+        },
+        {
+          "variantId": "low",
+          "effort": "low",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 26.9,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.367371"
+          },
+          "timePerTask": {
+            "seconds": 63.1
+          }
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 41.2,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.797987"
+          },
+          "timePerTask": {
+            "seconds": 194.1
+          }
+        },
         {
           "variantId": "xhigh",
           "effort": "xhigh",
@@ -12721,6 +12811,51 @@
     {
       "modelId": "aa-release:gemini-4-neon",
       "variants": [
+        {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 59.6,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "3.74275"
+          },
+          "timePerTask": {
+            "seconds": 831.6
+          }
+        },
+        {
+          "variantId": "low",
+          "effort": "low",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 44.1,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.881896"
+          },
+          "timePerTask": {
+            "seconds": 191.3
+          }
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 54.9,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "1.904556"
+          },
+          "timePerTask": {
+            "seconds": 436.4
+          }
+        },
         {
           "variantId": "xhigh",
           "effort": "xhigh",
@@ -13536,6 +13671,36 @@
       "modelId": "aa-release:gpt-6-2-astra",
       "variants": [
         {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 60.1,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "2.073875"
+          },
+          "timePerTask": {
+            "seconds": 545.1
+          }
+        },
+        {
+          "variantId": "low",
+          "effort": "low",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 45.7,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.661705"
+          },
+          "timePerTask": {
+            "seconds": 171.8
+          }
+        },
+        {
           "variantId": "max",
           "effort": "max",
           "reasoning": true,
@@ -13549,12 +13714,72 @@
           "timePerTask": {
             "seconds": 715.5
           }
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 57,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "1.617688"
+          },
+          "timePerTask": {
+            "seconds": 405.5
+          }
+        },
+        {
+          "variantId": "xhigh",
+          "effort": "xhigh",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 61.6,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "2.521143"
+          },
+          "timePerTask": {
+            "seconds": 680.2
+          }
         }
       ]
     },
     {
       "modelId": "aa-release:gpt-6-2-sol",
       "variants": [
+        {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 54.9,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.563645"
+          },
+          "timePerTask": {
+            "seconds": 385.6
+          }
+        },
+        {
+          "variantId": "low",
+          "effort": "low",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 40.6,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.183585"
+          },
+          "timePerTask": {
+            "seconds": 119.1
+          }
+        },
         {
           "variantId": "max",
           "effort": "max",
@@ -13568,6 +13793,36 @@
           },
           "timePerTask": {
             "seconds": 620.2
+          }
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 52.7,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.406056"
+          },
+          "timePerTask": {
+            "seconds": 261.2
+          }
+        },
+        {
+          "variantId": "xhigh",
+          "effort": "xhigh",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 55.7,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.647968"
+          },
+          "timePerTask": {
+            "seconds": 445.6
           }
         }
       ]

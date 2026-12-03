@@ -156,6 +156,10 @@ export function OffboardWizard({ user, onClose, onDone }: { user: UserView; onCl
     return () => abort.abort();
   }, [request, user.id, revision]);
   const incomplete = plan === null ? [] : offboardingIncomplete(plan, choices);
+  function retryReview() {
+    setError('');
+    setRevision((value) => value + 1);
+  }
   async function apply() {
     if (plan === null || pending) return;
     setPending(true);
@@ -167,9 +171,11 @@ export function OffboardWizard({ user, onClose, onDone }: { user: UserView; onCl
     } catch (e) {
       if (e instanceof HttpError && e.code === 'plan_stale') {
         setNotice(`What ${user.displayName} holds changed since you reviewed it. Review it again.`);
+        setPlan(null);
+        setChoices({});
         setTyped('');
         setStep('Review');
-        setRevision((value) => value + 1);
+        retryReview();
       } else setError(e instanceof Error ? e.message : String(e));
     } finally {
       setPending(false);
@@ -217,12 +223,17 @@ export function OffboardWizard({ user, onClose, onDone }: { user: UserView; onCl
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={pending}>
               Cancel
             </button>
+            {plan === null && error !== '' && (
+              <button type="button" className="btn btn-secondary" onClick={retryReview}>
+                Retry review
+              </button>
+            )}
             {next !== null ? (
               <button type="button" className="btn btn-primary" disabled={plan === null || (next === 'Confirm' && incomplete.length > 0)} onClick={() => setStep(next)}>
                 Next
               </button>
             ) : (
-              <button type="button" className="btn btn-danger" disabled={pending || typed !== user.email} onClick={() => void apply()}>
+              <button type="button" className="btn btn-danger" disabled={plan === null || pending || typed !== user.email} onClick={() => void apply()}>
                 {pending ? 'Offboarding…' : 'Offboard'}
               </button>
             )}
@@ -243,7 +254,7 @@ export function OffboardWizard({ user, onClose, onDone }: { user: UserView; onCl
         </p>
       )}
       <ErrorMessage error={error} />
-      {plan === null && !error && <p className="notice">Reading what they hold…</p>}
+      {plan === null && !error && <p className="notice" role="status">Reading what they hold…</p>}
       {plan !== null && step === 'Review' && (
         <>
           <p className="notice">

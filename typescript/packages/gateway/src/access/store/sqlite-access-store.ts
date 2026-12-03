@@ -293,8 +293,9 @@ export async function openSqliteAccessStore(options: SqliteAccessStoreOptions): 
     return row === undefined ? undefined : Number(row['record_revision']);
   }
 
-  function liveEphemeralVersion(handle: DatabaseSync, namespace: string, kind: string, id: string, at: string): number | undefined {
-    const row = prepare(handle, 'SELECT version FROM aa_access_ephemeral WHERE namespace = ? AND kind = ? AND id = ? AND expires_at > ?').get(namespace, kind, id, at) as Row | undefined;
+  function liveEphemeralVersion(handle: DatabaseSync, namespace: string, kind: string, id: string, at: string, expectedExpiresAt?: string): number | undefined {
+    const expiry = expectedExpiresAt ?? null;
+    const row = prepare(handle, 'SELECT version FROM aa_access_ephemeral WHERE namespace = ? AND kind = ? AND id = ? AND expires_at > ? AND (? IS NULL OR expires_at = ?)').get(namespace, kind, id, at, expiry, expiry) as Row | undefined;
     return row === undefined ? undefined : Number(row['version']);
   }
 
@@ -365,11 +366,12 @@ export async function openSqliteAccessStore(options: SqliteAccessStoreOptions): 
       });
       return version === undefined ? undefined : copyEphemeral(draft, version);
     },
-    async compareAndSet(namespace, kind, id, expectedVersion, next) {
+    async compareAndSet(namespace, kind, id, expectedVersion, next, expectedExpiresAt) {
       assertAccessTarget(namespace, kind, id);
       if (next !== null) assertEphemeralDraftTarget(next, namespace, kind, id);
+      if (expectedExpiresAt !== undefined) assertAccessTimestamp(expectedExpiresAt, 'expectedExpiresAt');
       return transaction('IMMEDIATE', (handle) => {
-        if (liveEphemeralVersion(handle, namespace, kind, id, storeClock()) !== expectedVersion) return false;
+        if (liveEphemeralVersion(handle, namespace, kind, id, storeClock(), expectedExpiresAt) !== expectedVersion) return false;
         if (next === null) prepare(handle, 'DELETE FROM aa_access_ephemeral WHERE namespace = ? AND kind = ? AND id = ?').run(namespace, kind, id);
         else writeEphemeral(handle, next, expectedVersion + 1);
         return true;

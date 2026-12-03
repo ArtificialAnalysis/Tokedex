@@ -83,6 +83,18 @@ async function probe(input: {
   return { options, port, counts };
 }
 
+test('standalone startup refuses incomplete KMS custody before listening on a fresh store', async () => {
+  const { options, port } = await probe({ name: 'invalid-kms-custody', publicationUpdate: false });
+  await assert.rejects(startStandaloneServer({
+    ...options,
+    baseEnv: { ...options.baseEnv, TOKEDEX_KEK_CUSTODY: 'kms', TOKEDEX_KEK_KMS_KEY_ID: '' },
+  }), {
+    name: 'KekCustodyConfigError',
+    message: /TOKEDEX_KEK_KMS_KEY_ID/,
+  });
+  await assertNotListening(port);
+});
+
 test('compiled controller construction failure disposes the attempt once and serves nothing', async () => {
   const failure = new Error('synthetic construction failure');
   const { options, port, counts } = await probe({ name: 'compiled-construct', publicationUpdate: false, failOnTracker: failure });

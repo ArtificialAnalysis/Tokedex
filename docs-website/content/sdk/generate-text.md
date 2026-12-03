@@ -314,7 +314,7 @@ let count = router.messages().count_tokens(request).await?;
 println!("{} {}", count.input_tokens, count.estimated);
 ```
 
-Counting is an Anthropic Messages call, and it works for any model that Messages serves. It generates nothing. `estimated` is true when the provider has no counter and the number is the Router's own estimate.
+Counting is an Anthropic Messages call, and it works for any model that Messages serves. It generates nothing. `estimated` is true when the Router uses its own estimate because the provider has no counter or its counter is temporarily unavailable, such as when it returns a rate limit. A provider authentication error still fails the count.
 
 Count a long prompt before you send it, to check that it fits the model's context window, since a prompt that does not fit fails the call with `ContextWindowExceeded`. Leave room below the limit when `estimated` is true, because the number is then approximate.
 

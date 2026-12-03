@@ -346,6 +346,20 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
     if (choice.type === 'custom') next.toolChoice = { type: 'function', name: choice.name };
     else issues.push(refusal('$.toolChoice', `${choice.type} tool choice`, 'xAI Responses accepts auto, none, required or one named function.'));
   }
+  // xAI refuses tool_choice auto and the parallel-call switch on a request
+  // that declares no tools, whether the list is empty or absent, and accepts
+  // an empty list without them (a reviewed live probe on 2026-12-03). Codex's
+  // compaction request sends exactly that: an empty list, auto and the switch.
+  // With nothing to call, auto and the switch say nothing, so they are left
+  // out. Any other choice is forwarded for xAI to judge.
+  if ((request.tools ?? []).length === 0) {
+    const { parallelToolCalls: _parallel, ...rest } = next;
+    next = rest;
+    if (next.toolChoice === 'auto') {
+      const { toolChoice: _choice, ...withoutChoice } = next;
+      next = withoutChoice;
+    }
+  }
 
   if (Array.isArray(request.input)) {
     const input: InputItem[] = [];

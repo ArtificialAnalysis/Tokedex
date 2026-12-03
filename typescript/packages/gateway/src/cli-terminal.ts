@@ -1,9 +1,10 @@
-// What store-mode startup and the request log look like in a terminal.
+// Terminal layout for store-mode startup, catalogue recovery and request logs.
 //
 // Used only when a person is watching: stdout is a terminal and the run is not
 // CI. Redirected output keeps the plain banner and one JSON object per request
 // (`cli-output.ts`, `logging/logger.ts`), which is what collectors and the
-// documented examples read. Everything here is a pure function of its
+// documented examples read. Catalogue commands keep their JSON envelopes
+// outside an interactive terminal. Everything here is a pure function of its
 // arguments, so the layout can be tested without a terminal.
 
 import type { KekCustodyResolution } from './control-plane/kek-custody.js';
@@ -90,6 +91,154 @@ function heading(style: TerminalStyle, title: string, note?: string): string {
   return `${INDENT}${paint(style, title, 'bold')}${note === undefined ? '' : `  ${paint(style, note, 'dim')}`}`;
 }
 
+function banner(style: TerminalStyle, marker: string, title: string, color: Paint): string {
+  return `${INDENT}${paint(style, marker, color)} ${color === 'cyan' ? paint(style, title, 'bold') : paint(style, title, 'bold', color)}`;
+}
+
+export interface AdminTerminalPanel {
+  readonly title: string;
+  readonly tone: 'read' | 'write' | 'warning';
+  readonly diagnostic?: { readonly command: string; readonly label: string; readonly access?: string; readonly purpose?: 'usage' };
+  readonly next?: string;
+  readonly details?: ReadonlyArray<readonly [string, string]>;
+}
+
+export function formatAdminPanel(style: TerminalStyle, panel: AdminTerminalPanel): string {
+  const { title, tone, diagnostic, next, details } = panel;
+  const prose = (text: string) => wrap(printable(text), style.width - INDENT.length).map((line) => INDENT + line);
+  const mark = tone === 'read' ? banner(style, '◆', title, 'cyan') :
+    tone === 'write' ? banner(style, '●', title, 'green') : banner(style, '▲', title, 'yellow');
+  return [
+    '', mark,
+    ...(tone === 'read' ? [] : prose(tone === 'warning' ? 'Gateway serving state unknown.' :
+      'Write command completed. Gateway serving state unknown.')),
+    ...(diagnostic === undefined ? [] : [
+      '', heading(style, diagnostic.purpose === 'usage' ? '1. Check usage' : '1. Check state (read-only)'), ...prose(diagnostic.label),
+      ...(diagnostic.access === undefined ? [] : prose(diagnostic.access)),
+      `    ${printable(diagnostic.command)}`,
+    ]),
+    ...(next === undefined ? [] : ['', heading(style, diagnostic === undefined ? 'Next step' : '2. Next step'), ...prose(next)]),
+    ...(details === undefined || details.length === 0 ? [] : [
+      '', heading(style, 'Details'), ...rows(style, details.map(([label, value]) => [printable(label), printable(value)])),
+    ]),
+  ].join('\n');
+}
+
+/** The help content still comes from the command table and startup help. */
+export function formatTerminalHelp(style: TerminalStyle, title: string, blocks: readonly string[]): string {
+  return ['', banner(style, '◆', title, 'cyan'), ...blocks.flatMap((block) => [
+    '', ...block.split('\n').flatMap((line) => {
+      const text = printable(line.trim());
+      if (!line.startsWith(' ') && text.endsWith(':')) return [heading(style, text.slice(0, -1))];
+      if (line.startsWith('  ') && /^(?:node|docker compose|tokedex-gateway) /u.test(text)) return [`    ${text}`];
+      const indent = line.startsWith('  ') ? '    ' : INDENT;
+      return wrap(text, style.width - indent.length).map((value) => indent + value);
+    }),
+  ])].join('\n');
+}
+
+/** Keeps the authored guidance used by logs and JSON, with commands intact on their own lines. */
+export function formatCatalogueRecovery(style: TerminalStyle, message: string): string {
+  const lines = message.split('\n').flatMap((line) => {
+    if (line === '') return [''];
+    const text = printable(line.trim());
+    if (line === 'Details') return [heading(style, text)];
+    const indent = INDENT + (line.startsWith(' ') ? INDENT : '');
+    if (/^ {3}(?:node|docker compose|tokedex-gateway) /u.test(line)) return [indent + text];
+    const step = /^\d+[a-z]?\. /u.test(line);
+    return wrap(tilde(style, text), style.width - indent.length).map((part) => indent + paint(style, part, ...(step ? ['bold' as const] : [])));
+  });
+  return ['', banner(style, '▲', 'Catalogue recovery', 'yellow'), '', ...lines].join('\n');
+}
+
+function object(value: unknown): Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function fieldRows(data: Readonly<Record<string, unknown>>, fields: ReadonlyArray<readonly [string, string]>): [string, string][] {
+  return fields.flatMap(([label, key]) => {
+    const value = data[key];
+    if (Array.isArray(value)) return [[label, String(value.length)]];
+    return typeof value === 'string' ? [[label, printable(value)]] : [];
+  });
+}
+
+/** Human-readable catalogue results, built solely from the masked CLI projection. */
+export function formatCatalogueResult(style: TerminalStyle, command: string, data: Readonly<Record<string, unknown>>, previewSummary?: string,
+  launcher?: { readonly restart: string; readonly restartNote?: string }): string | undefined {
+  const status = object(data['status']);
+  if (command === 'catalogue.status' && status['recoveryRequired'] === true && typeof status['message'] === 'string') {
+    return formatCatalogueRecovery(style, status['message']);
+  }
+
+  const prose = (message: string) => wrap(printable(message), style.width - INDENT.length).map((line) => INDENT + line);
+  const section = (label: string, entries: ReadonlyArray<readonly [string, string]>) =>
+    entries.length === 0 ? [] : ['', heading(style, label), ...rows(style, entries)];
+  const disabled = (value: unknown): string[] => !Array.isArray(value) ? [] : [
+    '', heading(style, 'Disabled entries', String(value.length)),
+    ...value.flatMap((entry: unknown) => {
+      const message = object(entry)['message'];
+      return typeof message === 'string' ? wrap(printable(message), style.width - 4).map((line, index) => `  ${index === 0 ? '·' : ' '} ${line}`) : [];
+    }),
+  ];
+  switch (command) {
+    case 'catalogue.status':
+      return [
+        '', banner(style, '◆', 'Catalogue status', 'cyan'), heading(style, 'Read-only'),
+        ...section('State', fieldRows(status, [['Store', 'store'], ['Catalogue', 'catalogue'], ['Reports', 'reports']])),
+        ...section('Last recovery', fieldRows(object(status['recovery']), [['Reason', 'reason'], ['Backup', 'backup']])),
+        ...disabled(status['disabled']),
+      ].join('\n');
+    case 'catalogue.preview': {
+      const review = object(data['review']);
+      const plan = object(review['detachedPlan']);
+      const digest = review['reviewDigest'];
+      return [
+        '', banner(style, '◆', 'Catalogue preview', 'cyan'), heading(style, 'Read-only'),
+        ...(previewSummary === undefined ? [] : ['', formatWarning(style, previewSummary)]),
+        ...section('Model changes', fieldRows(review, [['Added', 'added'], ['Removed', 'removed'], ['Changed', 'changed']])),
+        ...section('Router plan', typeof plan['candidateDigest'] !== 'string' ? [] :
+          [['Detached plan', plan['previousDigest'] === plan['candidateDigest'] ? 'unchanged' : 'changed']]),
+        ...disabled(review['disabled']),
+        ...(typeof digest !== 'string' ? [] : ['', heading(style, 'Review digest'), `    ${printable(digest)}`]),
+        ...section('State', fieldRows(review, [['Store', 'store'], ['Catalogue', 'catalogue']])),
+        '', ...prose('Run catalogue preview --json to inspect the full review before approving.'),
+      ].join('\n');
+    }
+    case 'catalogue.apply': {
+      const outcome = object(data['outcome']);
+      return [
+        '', banner(style, '●', 'Catalogue applied', 'green'), heading(style, 'Catalogue state written'),
+        ...(typeof outcome['message'] === 'string' ? ['', ...prose(outcome['message'])] : []),
+        ...disabled(outcome['disabled']),
+      ].join('\n');
+    }
+    case 'catalogue.rebuild': {
+      const outcome = object(data['outcome']);
+      const recovery = object(outcome['recovery']);
+      const plan = object(outcome['detachedPlan']);
+      const routers = Array.isArray(plan['routers']) ? plan['routers'].filter((router): router is string => typeof router === 'string') : [];
+      return [
+        '', banner(style, '●', 'Catalogue rebuilt', 'green'), heading(style, 'Catalogue state written'),
+        '', ...prose('Operator settings, keys and users were kept.'),
+        ...(launcher === undefined ? [] : [
+          '', heading(style, 'Start the gateway'),
+          ...(launcher.restartNote === undefined ? [] : prose(launcher.restartNote)),
+          `    ${printable(launcher.restart)}`,
+        ]),
+        ...disabled(outcome['disabled']),
+        ...section('Routers re-planned', routers.map((router) => ['Router', printable(router)])),
+        ...section('Backup and digests', [
+          ...fieldRows(recovery, [['Backup', 'backup'], ['File digest for rebuild', 'hash']]),
+          ...(recovery['backup'] === null ? [['Backup', 'No stored catalogue existed'] as const] : []),
+          ...fieldRows(plan, [['New plan digest', 'digest']]),
+        ]),
+      ].join('\n');
+    }
+    default: return undefined;
+  }
+}
+
 export interface StartupDetails {
   readonly custody: KekCustodyResolution;
   /** `formatSpendAlertsLine`'s line. */
@@ -113,7 +262,7 @@ export function formatStartupDetails(style: TerminalStyle, details: StartupDetai
   });
   return [
     '',
-    `${INDENT}${paint(style, '◆', 'cyan')} ${paint(style, 'tokedex gateway', 'bold')}`,
+    banner(style, '◆', 'tokedex gateway', 'cyan'),
     '',
     heading(style, 'Key custody', `${custody.tier}${custody.source === 'default' ? ' (default)' : ` (from ${KEK_CUSTODY_ENV})`}`),
     ...rows(style, [
@@ -152,7 +301,7 @@ export function formatReady(style: TerminalStyle, ready: ReadyDetails): string {
   const key = ready.masterKey;
   const lines = [
     '',
-    `${INDENT}${paint(style, '●', 'green')} ${paint(style, 'Gateway is up', 'bold', 'green')}`,
+    banner(style, '●', 'Gateway is up', 'green'),
     '',
     ...rows(style, [
       ['Dashboard', `${ready.dashboard}/`],

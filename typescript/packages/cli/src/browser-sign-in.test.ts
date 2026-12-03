@@ -231,6 +231,14 @@ describe('auth login --method browser', () => {
     assert.equal(g.received.length, 0);
   });
 
+  it('reports an expired code when the gateway refuses it after a confirmed pending poll', async () => {
+    g.outcome('expired');
+    const result = await invoke(signIn, env);
+    assert.equal(result.code, 3);
+    assert.equal(errorCode(result), 'SIGN_IN_EXPIRED');
+    await assert.rejects(stat(profileFile()), { code: 'ENOENT' });
+  });
+
   it('starts nothing without --method when there is no terminal to show the code in', async () => {
     const result = await invoke(['auth', 'login', '--json'], env);
     assert.equal(result.code, 2, result.stderr);
@@ -240,15 +248,23 @@ describe('auth login --method browser', () => {
 });
 
 /** The assembled gateway on a loopback port, so the CLI reaches it over HTTP as it would a real one. */
-async function loopback(h: AccessHarness) {
+async function loopback(h: AccessHarness, loseRedemption?: 'response' | 'body') {
   const server = createServer((request, response) => {
     void (async () => {
       const body = await readBody(request);
       const headers = new Headers();
       for (const [name, value] of Object.entries(request.headers)) if (name !== 'host' && typeof value === 'string') headers.set(name, value);
       const reply = await h.request(request.url ?? '/', { method: request.method ?? 'GET', headers, ...(body === null ? {} : { body: JSON.stringify(body) }) });
+      const bytes = Buffer.from(await reply.arrayBuffer());
+      if (loseRedemption !== undefined && request.url === '/control/v1/cli-sign-in/redeem' && reply.ok
+        && (JSON.parse(bytes.toString()) as { status: string }).status === 'approved') {
+        if (loseRedemption === 'response') { request.socket.destroy(); return; }
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': bytes.length, Connection: 'close' });
+        response.end(bytes.subarray(0, 1));
+        return;
+      }
       response.writeHead(reply.status, Object.fromEntries(reply.headers));
-      response.end(Buffer.from(await reply.arrayBuffer()));
+      response.end(bytes);
     })().catch(() => { response.writeHead(500); response.end(); });
   });
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
@@ -296,6 +312,37 @@ describe('browser sign-in against the assembled gateway', () => {
       assert.equal((JSON.parse(logout.stdout) as { data: { remoteRevoked: boolean } }).data.remoteRevoked, true);
       assert.equal(h.runtime.service.model().records.get(saved.browserSignIn.keyId)?.status, 'revoked');
       assert.equal((await h.request('/control/v1/me', { headers: { authorization: `Bearer ${saved.token}` } })).status, 401);
+    } finally {
+      await gateway.close();
+      await h.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each(['response', 'body'] as const)('reports unconfirmed sign-in when the gateway mints a token but the redemption %s is lost', async (fault) => {
+    const h = await accessHarness({ dashboardAssets: { html: '<!doctype html>' } });
+    const gateway = await loopback(h, fault);
+    const directory = await mkdtemp(join(tmpdir(), 'tokedex-browser-sign-in-e2e-'));
+    const tokenName = 'tdx interrupted sign-in';
+    try {
+      const env = { XDG_CONFIG_HOME: directory, HOME: directory, TOKEDEX_HOST: gateway.origin };
+      const page = await dashboardSignIn(h, MEMBER_USER);
+      let approval: Promise<Response> | undefined;
+      const result = await invoke([...signIn, '--name', tokenName], env, (terminal) => {
+        const code = /Enter this code in the browser: ([A-Z]{4}-[A-Z]{4})/u.exec(terminal)?.[1];
+        approval ??= code === undefined ? undefined
+          : h.request('/auth/v1/cli-sign-in/decide', { method: 'POST', headers: page, body: JSON.stringify({ userCode: code, decision: 'approve' }) });
+      });
+      assert.equal((await approval)?.status, 200);
+      const tokens = [...h.runtime.service.model().records.values()].filter((record) => record.name === tokenName);
+      assert.equal(tokens.length, 1, 'the gateway committed exactly one token');
+      assert.equal(tokens[0]?.owner.userId, MEMBER_USER);
+      assert.equal(result.code, 7, result.stderr);
+      assert.equal(errorCode(result), 'SIGN_IN_DELIVERY_UNCONFIRMED');
+      assert.match(result.stderr, /Account → Access tokens/u);
+      assert.equal(result.stdout, '');
+      assert.doesNotMatch(result.stderr, /tokedex_mk_/u);
+      await assert.rejects(stat(join(directory, 'tokedex', 'default.json')), { code: 'ENOENT' });
     } finally {
       await gateway.close();
       await h.close();

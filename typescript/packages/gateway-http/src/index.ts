@@ -58,6 +58,7 @@ export async function serveHttpBatch(options: HttpBatchOptions): Promise<Respons
   const { engine, route, tenantId, signal, exposureScope, excludedProviders, providerConfinement, providerOrder } = options;
   const context = {
     ...(options.credentialScope === undefined ? {} : { credentialScope: options.credentialScope }),
+    ...(options.providerFileAccount === undefined ? {} : { providerFileAccount: options.providerFileAccount }),
     ...(signal === undefined ? {} : { signal }),
     ...(exposureScope === undefined ? {} : { exposureScope }),
     ...(excludedProviders === undefined ? {} : { excludedProviders }),

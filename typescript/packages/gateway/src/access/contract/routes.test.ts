@@ -406,7 +406,8 @@ describe('table validation', () => {
     ]);
     assert.deepEqual(FOUNDATION_ROUTE_ROWS.filter((entry) => entry.passive !== undefined).map((entry) => [entry.pattern, entry.passive]), [
       ['/control/compiled/custom-models', 'when-asked'], ['/control/v1/catalogue/custom-models', 'when-asked'],
-    ], 'only the joined qualification status reads may declare a background read; manual reads remain activity');
+      ['/control/v1/budgets', 'when-asked'], ['/control/v1/spend/subject', 'when-asked'],
+    ], 'only qualification status and spend rollover reads may be marked passive');
   });
 
 });

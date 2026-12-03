@@ -121,21 +121,30 @@ appendFileSync(process.env.SETUP_LOG, JSON.stringify(['start', process.cwd(), ..
     });
   }
 
-  const pages = [
-    'README.md',
-    'docs-website/content/for-agents.md',
-    'typescript/packages/gateway/README.md',
-  ];
-  for (const page of pages) {
+  function assertDockerBeforeSource(markdown, published, pnpmInCode) {
+    const blocks = [...markdown.matchAll(/```(?:bash|sh)\n([^]*?)\n```/gu)].map((match) => match[1]);
+    const compose = published ? 'docker compose up --no-build' : 'docker compose up --build';
+    const docker = blocks.findIndex((body) => body.split('\n').includes(compose));
+    assert.ok(docker >= 0, `expected ${compose}`);
+    // The source commands may follow Docker in its own block or in later ones, with pnpm in a trailing `# or:` comment.
+    const source = [blocks[docker].slice(blocks[docker].indexOf(compose) + compose.length), ...blocks.slice(docker + 1)].join('\n');
+    assert.match(source, /(?:^|\n)npm install(?: && |[^\S\n]*(?:#[^\n]*)?\n)npm start(?:\s|$)/u, 'expected npm install and npm start after Docker');
+    if (published) {
+      assert.match(blocks[docker], /TOKEDEX_GATEWAY_IMAGE=tokedex\/gateway:[\w.-]+[^\n]*\ndocker compose up --no-build/u);
+    }
+    if (pnpmInCode) {
+      assert.match(source, /(?:^|\n|# or: )pnpm install(?: && |\n|\n[^\n]*# or: )pnpm start(?:\s|$)/u, 'expected pnpm install and pnpm start after Docker');
+    }
+    assert.equal(markdown.includes('npm exec --yes --package=pnpm@10.27.0 -- pnpm build:gateway-dashboard'), false);
+  }
+
+  for (const [page, published] of [
+    ['README.md', true],
+    ['docs-website/content/for-agents.md', true],
+    ['typescript/packages/gateway/README.md', false],
+  ]) {
     it(`${page} recommends Docker before the npm and pnpm alternatives`, () => {
-      const markdown = readFileSync(join(ROOT, page), 'utf8');
-      const blocks = [...markdown.matchAll(/```(?:bash|sh)\n([^]*?)\n```/gu)].map((match) => match[1]);
-      assert.ok(blocks.some((body) => /(?:^|\n)pnpm install(?: && |\n)pnpm start(?:\n|$)/u.test(body)), 'expected pnpm install followed by pnpm start');
-      assert.ok(blocks.some((body) => /(?:^|\n)npm install(?: && |\n)npm start(?:\n|$)/u.test(body)), 'expected npm install followed by npm start');
-      assert.match(markdown, /Docker Compose is the recommended default/u);
-      assert.ok(markdown.indexOf('docker compose up --build') < markdown.indexOf('npm install'), 'Docker instructions come first');
-      assert.ok(markdown.indexOf('docker compose up --build') < markdown.indexOf('pnpm install'), 'Docker instructions precede pnpm too');
-      assert.equal(markdown.includes('npm exec --yes --package=pnpm@10.27.0 -- pnpm build:gateway-dashboard'), false);
+      assertDockerBeforeSource(readFileSync(join(ROOT, page), 'utf8'), published, true);
     });
   }
 
@@ -143,12 +152,8 @@ appendFileSync(process.env.SETUP_LOG, JSON.stringify(['start', process.cwd(), ..
     // The page shows one view at a time: the first platform it lists is the one a new reader sees.
     const markdown = readFileSync(join(ROOT, 'docs-website/content/gateway/quickstart.md'), 'utf8');
     assert.match(markdown, /^platforms: \[docker, npm\]$/mu);
-    const blocks = [...markdown.matchAll(/```(?:bash|sh)\n([^]*?)\n```/gu)].map((match) => match[1]);
-    assert.ok(blocks.some((body) => /(?:^|\n)docker compose up --build(?:\n|$)/u.test(body)), 'expected docker compose up --build');
-    assert.ok(blocks.some((body) => /(?:^|\n)npm install(?: && |\n)npm start(?:\n|$)/u.test(body)), 'expected npm install followed by npm start');
-    assert.ok(markdown.indexOf('docker compose up --build') < markdown.indexOf('npm install'), 'Docker instructions come first');
+    assertDockerBeforeSource(markdown, true, false);
     assert.match(markdown, /`pnpm install` and `pnpm start`/u);
-    assert.equal(markdown.includes('npm exec --yes --package=pnpm@10.27.0 -- pnpm build:gateway-dashboard'), false);
   });
 
   for (const page of ['docs-website/content/gateway/index.md']) {

@@ -14,8 +14,10 @@ import { readCatalogueAtBoot, startCatalogueRecoveryServer } from '../typescript
 import { createInstalledCompiledGatewayAuthority } from '../typescript/packages/gateway/src/compiled/installed-authority.js';
 import { initializeAdminState, assertAdminStateInitialized } from '../typescript/packages/gateway/src/compiled/admin-lifecycle.js';
 import { announceQuickstart } from '../typescript/packages/gateway/src/cli-quickstart.js';
+import { formatCatalogueRecovery, formatWarning, resolveTerminalStyle } from '../typescript/packages/gateway/src/cli-terminal.js';
 import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, resolveGatewayStateDirectory } from '../typescript/packages/gateway/src/control-plane/master-key-initialization.js';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 
 const MASTER_KEY_ENV = 'TOKEDEX_MASTER_KEY';
 const BIND_HOST = '0.0.0.0';
@@ -57,9 +59,11 @@ async function main(): Promise<void> {
   });
   const store = backends.configStore;
   const existing = await readCatalogueAtBoot(store, async (port, error) => {
-    console.error(error.message);
-    await startCatalogueRecoveryServer(port, () => backends.close(), BIND_HOST);
-    console.warn('gateway: catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.');
+    const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: CONTAINER_ENV }, homedir()) : undefined;
+    console.error(style === undefined ? error.message : formatCatalogueRecovery(style, error.message));
+    await startCatalogueRecoveryServer(port, error.recovery, () => backends.close(), BIND_HOST);
+    const notice = 'catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.';
+    console.warn(style === undefined ? `gateway: ${notice}` : formatWarning(style, notice));
   }, () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)));
   if (existing === null) return;
   const prepared = prepareGatewayMasterKey({

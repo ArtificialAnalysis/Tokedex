@@ -64,9 +64,16 @@ When its context fills during a tool loop, Claude Code asks the model for a text
 - **No key.** Start the CLI where `TOKEDEX_API_KEY` is set. For the desktop app, fully quit it; on macOS run `launchctl setenv TOKEDEX_API_KEY "$TOKEDEX_API_KEY"` and `open -a Codex`, again after each macOS sign-out; on Windows, add the variable in **Edit environment variables for your account**.
 - **The app's picker lacks the model.** Codex uses the one in `config.toml`.
 
+## Switch providers in a session
+
+For **Codex**, apply the generated setup for the new model before you resume. On a best-effort route, the gateway replays compatible namespaced tool calls and their results using prefixed names. The current tool list determines which tools the new model can call.
+
+When you switch **Kimi Code** from OpenAI Responses to Anthropic Messages, start a new session on the new model. Carry forward a text summary of your work and any results the new session needs. A resumed session can send the old provider's signed thinking as Anthropic thinking, which Anthropic rejects with `Invalid signature`.
+
 ## Troubleshoot other agents
 
-- **Cursor** needs the gateway at a public HTTPS address; see [HTTPS and reverse proxies](/gateway/https).
+- In the **Cursor editor**, open **Settings → Models → API Keys**. Turn on **Use OpenAI API Key**, enable **Override OpenAI Base URL**, then add the exact model ID from the dashboard. This setup requires a public HTTPS gateway address and a signed-in editor. Use one of the other agents for a loopback-only gateway. [Cursor editor setup](https://forum.cursor.com/t/how-to-adjust-settings-for-custom-added-models/173253/21) · [HTTPS and reverse proxies](/gateway/https)
+- To resume **Cline**, open a terminal and run `cline --id <session-id>` for an interactive session. Use a fresh session for headless `--json` commands, which cannot currently resume by ID. [Cline CLI reference](https://docs.cline.bot/cli/cli-reference)
 - **Copilot** needs a model with a thinking effort on Chat Completions. In VS Code, keep the `apiKey` VS Code wrote, and restart VS Code if the model is missing.
 - **OpenCode** needs OpenCode 2 (`@opencode/cli`), **Mistral Vibe** 3.1.2 or later, and **DeepSeek Harness** Node.js 24.9 or newer.
 - **A snippet says `<model>`.** The key can call no model on that API. Put a model ID from [Find a model](/gateway/models) in its place.

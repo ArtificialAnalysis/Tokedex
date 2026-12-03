@@ -150,6 +150,8 @@ export function checkOperatorModelGroup(
 export interface ModelGroupPreview {
   /** Only a single, recognized sort earns a metric-specific presentation label. */
   readonly selection: 'ordered' | 'custom' | 'price' | 'intelligence' | 'cost-per-task' | 'time-per-task';
+  /** Why the gateway could not attach a callable address to this draft. */
+  readonly addressProblem?: string;
   /** One per member, in the order sent. */
   readonly members: readonly {
     /** The model the member's Groups serve. */

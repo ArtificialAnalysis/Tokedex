@@ -11959,6 +11959,36 @@ test('aa/xai forwards a request for encrypted reasoning and replays the state it
   }
 });
 
+// Codex's compaction request: earlier tool calls in history, an empty tool
+// list, tool_choice auto and the parallel switch.
+test('aa/xai sends Codex\'s compaction request without its auto choice or parallel switch, keeping the empty tool list and the tool history', async () => {
+  for (const policy of ['strict', 'best_effort']) {
+    const provider = providerHarness({ openAiResponsesResponses: [XAI_TOOL_TURN, XAI_ANSWER] });
+    const app = createCompiledGatewayApp(deps(provider)).app;
+    const post = (body: Record<string, unknown>) => app.request('/v1/responses', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
+      body: JSON.stringify({ model: 'aa/xai', store: false, include: ['reasoning.encrypted_content'], ...body }),
+    });
+    const ask = [{ role: 'user', content: 'List the files.' }];
+    const first = await post({ tools: [XAI_RESPONSES_TOOL], tool_choice: 'auto', parallel_tool_calls: false, input: ask });
+    assert.equal(first.status, 200, await first.clone().text());
+    assert.equal((provider.calls[0]?.body.tools as unknown[]).length, 1, `${policy}: a declared tool list is kept`);
+    assert.equal(provider.calls[0]?.body.tool_choice, 'auto', policy);
+    assert.equal(provider.calls[0]?.body.parallel_tool_calls, false, policy);
+    const { output } = await first.json() as { output: Record<string, unknown>[] };
+    const compaction = await post({
+      tools: [], tool_choice: 'auto', parallel_tool_calls: false,
+      input: [...ask, ...output, { type: 'function_call_output', call_id: 'call_ls', output: 'README.md' }, { role: 'user', content: 'Summarize the conversation.' }],
+    });
+    assert.equal(compaction.status, 200, `${policy}: ${await compaction.clone().text()}`);
+    const sent = provider.calls[1]?.body ?? {};
+    assert.deepEqual(sent.tools, [], policy);
+    assert.equal('tool_choice' in sent, false, policy);
+    assert.equal('parallel_tool_calls' in sent, false, policy);
+    assert.deepEqual((sent.input as Record<string, unknown>[]).map((item) => item.type), ['message', 'reasoning', 'function_call', 'function_call_output', 'message'], policy);
+  }
+});
+
 test('aa/xai resumes previous_response_id from router-held history that keeps the encrypted reasoning', async () => {
   const provider = providerHarness({ openAiResponsesResponses: [XAI_TOOL_TURN, XAI_ANSWER] });
   const app = createCompiledGatewayApp(deps(provider)).app;

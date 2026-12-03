@@ -224,13 +224,26 @@ kubectl -n tokedex wait --for=delete pod --timeout=10m \
 ```
 
 ```bash
-for action in apply check; do
-  migration=$(helm template tokedex ./helm/tokedex -n tokedex -f next.yaml \
-    --set replicaCount=0 --set autoscaling.enabled=false --set "migrationJob.action=$action" \
-    --show-only templates/migration-job.yaml | kubectl -n tokedex create -f - -o name) || break
-  kubectl -n tokedex wait --for=condition=complete --timeout=10m "$migration" || break
-  kubectl -n tokedex logs "$migration"
-done
+(
+  set -o pipefail
+  for action in apply check; do
+    migration=$(helm template tokedex ./helm/tokedex -n tokedex -f next.yaml \
+      --set replicaCount=0 --set autoscaling.enabled=false --set "migrationJob.action=$action" \
+      --show-only templates/migration-job.yaml | kubectl -n tokedex create -f - -o name) || exit 1
+    deadline=$((SECONDS + 600))
+    while :; do
+      conditions=$(kubectl -n tokedex get "$migration" --request-timeout=10s \
+        -o jsonpath='{range .status.conditions[?(@.status=="True")]}{.type}{" "}{end}') || exit 1
+      if [[ " $conditions " == *" Failed "* ]] || (( SECONDS >= deadline )); then
+        kubectl -n tokedex logs "$migration" || true
+        exit 1
+      fi
+      [[ " $conditions " == *" Complete "* ]] && break
+      sleep 2
+    done
+    kubectl -n tokedex logs "$migration" || exit 1
+  done
+)
 ```
 
 Wait for both Jobs to succeed before restoring replicas. After a failure, inspect

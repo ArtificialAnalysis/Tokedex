@@ -8,6 +8,7 @@ import {
   nativeProviderFileUris,
   PublicError,
   requestedProviderFileUris,
+  type ProviderFileUri,
   type DecodedCompiledRequest,
 } from '@tokedex/engine';
 import { createInMemoryProviderFileStore, type ProviderFileStore } from '@tokedex/ports';
@@ -1873,6 +1874,9 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
       // Async jobs cannot settle into the synchronous inference budget gate.
       if (principal.kind === 'inference') throw new GatewayError('Forbidden', 'Batch is unavailable for managed inference keys');
       let body: unknown;
+      let providerFileAccount: string | undefined;
+      const snapshot = snapshotFor(runtime);
+      const exposureScope = exposureScopeOf(principal, () => routedPublicIds(snapshot));
       // Only creation routes: reopening a job follows its receipt.
       const batchPin = route.kind === 'create' ? providerPinFromHeader(context.req.header(PROVIDER_PIN_HEADER)) : undefined;
       const batchOrder = route.kind === 'create' ? providerOrderFromHeader(context.req.header(PROVIDER_ORDER_HEADER)) : undefined;
@@ -1886,11 +1890,13 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         if (read === undefined) throw new RequestBodyTooLargeError(inputs.maxRequestBytes);
         body = read.value;
         // A Gemini item may name only a file this key uploaded here, as a prompt may.
-        await assertOwnedProviderFiles(nativeProviderFileUris(body), () => providerFiles, ownerKey(principal));
+        providerFileAccount = await assertOwnedProviderFiles(nativeProviderFileUris(body), () => providerFiles, ownerKey(principal),
+          () => snapshot.engine.providerFileAccount({ exposureScope, credentialScope: DEFAULT_WORKSPACE_ID, signal: context.req.raw.signal }));
       }
       response = await serveHttpBatch({
-        route, body, file: url.searchParams.get('file'), engine: snapshotFor(runtime).engine,
-        tenantId: inputs.tenantId, ownerKey: ownerKey(principal), exposureScope: exposureScopeFor(runtime, principal),
+        route, body, file: url.searchParams.get('file'), engine: snapshot.engine,
+        tenantId: inputs.tenantId, ownerKey: ownerKey(principal), exposureScope,
+        ...(providerFileAccount === undefined ? {} : { providerFileAccount }),
         credentialScope: DEFAULT_WORKSPACE_ID,
         ...(batchPin === undefined ? {} : { providerConfinement: [requestProviderLayer(batchPin)] }),
         ...(batchOrder === undefined ? {} : { providerOrder: batchOrder }),
@@ -2116,9 +2122,11 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           throw new CompiledInputError('InvalidBody');
         }
         request = withRequestedFidelity(request, requestedFidelity);
-        // A Gemini Files URI may name only a file this key uploaded here: the
-        // project behind it is shared by every key on this gateway.
-        await assertOwnedProviderFiles(requestedProviderFileUris(request), () => providerFiles, ownerKey(authenticated));
+        // A Gemini Files URI must belong to this caller and the same upstream credential.
+        let fileAccount: ReturnType<CompiledEngine['providerFileAccount']> | undefined;
+        const authorizeProviderFiles = (uris: readonly ProviderFileUri[]) => assertOwnedProviderFiles(uris, () => providerFiles, ownerKey(authenticated),
+          () => fileAccount ??= snapshot.engine.providerFileAccount({ exposureScope, ...discoveryScope(authenticated), signal: context.req.raw.signal }));
+        await authorizeProviderFiles(requestedProviderFileUris(request));
         if (request.background === true) throw new CompiledInputError('BackgroundExecution');
         if (typeof request.model !== 'string' || request.model === '') {
           throw new CompiledInputError('MissingModel');
@@ -2261,6 +2269,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         if (counted !== undefined) {
           const count = await engine.countTokens(address, request, {
             secrets: decoded.secrets,
+            authorizeProviderFiles,
             ownerKey: owner,
             ...(credentialScope === undefined ? {} : { credentialScope }),
             exposureScope,
@@ -2273,6 +2282,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           admission?.finish();
           decoded.dispose();
           return context.json(answer, 200, {
+            ...admission?.headers,
             ...fidelityEcho(fidelityPolicy ?? count.policy),
             ...(count.estimated ? { [TOKEN_COUNT_HEADER]: 'estimated' } : {}),
           });
@@ -2370,6 +2380,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           },
           context: {
             secrets: decoded.secrets,
+            authorizeProviderFiles,
             ...(credentialScope === undefined ? {} : { credentialScope }),
             onProviderKeyAttempt: () => { providerKeyObserved = true; },
             onProviderKeySigned: (key: CompiledServingKey) => {

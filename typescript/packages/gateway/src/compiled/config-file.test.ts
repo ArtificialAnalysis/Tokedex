@@ -1,4 +1,5 @@
 import { GatewayError } from '@tokedex/engine';
+import { Hono } from 'hono';
 import assert from 'node:assert/strict';
 import { sealArtifact, indexModelMetadata, type ModelMetadataArtifact, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -12,6 +13,7 @@ import { testEnv } from '../test-env.fixtures.js';
 import { resolveAdminState } from './admin-lifecycle.js';
 import { COMPILED_CONFIG_SCHEMA_VERSION, compiledConfigState, narrowCompiledConfigFile } from './config-file.js';
 import { startCompiledConfigServer } from './config-server.js';
+import { createCompiledConfigGateway } from './node.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { testCatalogueInstalledAuthority as defaultTestAuthority, testAuthorityOver } from './installed-authority.fixtures.js';
 import { testModelId } from '../../../provider-configuration/src/model-group-coverage.fixtures.js';
@@ -320,6 +322,36 @@ describe('compiled config file: custom models', () => {
 });
 
 describe('compiled config file: serving', () => {
+  it('embeds the declarative handler in a parent app with virtual-key auth and no listener', async () => {
+    const upstream = chatUpstream();
+    const virtual = mintVirtualKey(0, ENV);
+    const { gateway, close } = await createCompiledConfigGateway(
+      document({ virtualKeys: [{ ...virtual.entry, allowedModels: ['team-target'] }] }),
+      { installed: defaultTestAuthority(), baseEnv: ENV, fetchImpl: upstream.fetchImpl },
+    );
+    const app = new Hono();
+    app.use('*', async (context, next) => {
+      await next();
+      context.header('x-parent', 'embedded');
+    });
+    app.all('*', (context) => gateway.app.fetch(context.req.raw));
+    try {
+      const call = (model: string, headers: Record<string, string>) => app.request('/v1/chat/completions', {
+        method: 'POST', headers: { ...json, ...headers }, body: chat(model),
+      });
+      const scoped = { authorization: `Bearer ${virtual.token}` };
+      assert.equal((await call('team-target', {})).status, 401);
+      assert.equal((await call('fixture/fixture-openai-responses-native', scoped)).status, 403);
+      const served = await call('team-target', scoped);
+      assert.equal(served.status, 200, await served.clone().text());
+      assert.equal(served.headers.get('x-parent'), 'embedded');
+      assert.deepEqual(upstream.models, ['fixture-openai-responses-native']);
+      assert.equal(close(), close());
+    } finally {
+      await close();
+    }
+  });
+
   it('boots read-only, serves reviewed Groups and added addresses, and honours file virtual keys', async () => {
     const upstream = chatUpstream();
     const virtual = mintVirtualKey(0, ENV);

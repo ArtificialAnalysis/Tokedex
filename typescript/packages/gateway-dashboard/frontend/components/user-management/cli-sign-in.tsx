@@ -120,7 +120,7 @@ export function CliSignInApproval({ theme }: { theme: string }) {
       <h1 id="cli-sign-in-title">Sign in the CLI</h1>
       <p className="notice">Approve only a code your own terminal shows you right now. Anyone who gives you a code is asking for access to your account.</p>
       {!person && <p className="form-error" role="alert">Sign in as yourself to approve a CLI sign-in: admin keys and the master key cannot. Sign out, then sign in with your password or identity provider.</p>}
-      {outcome === 'approved' && <p className="form-ok" role="status">Signed in. Return to your terminal. The token is listed under <a href="/account/">Account → Access tokens</a>.</p>}
+      {outcome === 'approved' && <p className="form-ok" role="status">Request approved. Return to your terminal to confirm that sign-in completed.</p>}
       {outcome === 'denied' && <p className="form-ok" role="status">Denied. Nothing was issued, and the CLI has been told.</p>}
       {outcome === null && found === null && person && <form className="stack" onSubmit={(event) => { event.preventDefault(); void lookup(); }}>
         <div className="field">

@@ -428,7 +428,7 @@ const VERSIONED_CONTROL_ROWS: readonly RowInput[] = [
   // playground keys in a loop.
   revealing(gated('POST', `${V1}/playground-keys`, 'playground.use', 'self', { sessionOnly: true })),
 
-  filteringRows(gated('GET', `${V1}/budgets`, 'budgets.read', 'list')),
+  { ...filteringRows(gated('GET', `${V1}/budgets`, 'budgets.read', 'list')), passive: 'when-asked' },
   gated('POST', `${V1}/budgets`, 'budgets.manage', 'budget_body'),
   gated('GET', `${V1}/budgets/:budgetId`, 'budgets.read', 'budget_read'),
   gated('PATCH', `${V1}/budgets/:budgetId`, 'budgets.manage', 'budget'),
@@ -445,7 +445,7 @@ const VERSIONED_CONTROL_ROWS: readonly RowInput[] = [
   gated('POST', `${V1}/pricing/overrides`, 'pricing.manage', 'install'),
   gated('PATCH', `${V1}/pricing/overrides/:overrideId`, 'pricing.manage', 'price_override'),
   gated('DELETE', `${V1}/pricing/overrides/:overrideId`, 'pricing.manage', 'price_override'),
-  gated('GET', `${V1}/spend/subject`, 'spend.read', 'query'),
+  { ...gated('GET', `${V1}/spend/subject`, 'spend.read', 'query'), passive: 'when-asked' },
   gated('GET', `${V1}/spend/series`, 'spend.read', 'query'),
   gated('GET', `${V1}/spend/settlements`, 'spend.read', 'query'),
 

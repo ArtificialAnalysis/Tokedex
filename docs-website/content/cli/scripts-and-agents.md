@@ -120,6 +120,8 @@ stdout has the unfiltered result, with the key's `"status": "disabled"`, and std
 
 The key is disabled anyway. `CHANGE_APPLIED_RESPONSE_INVALID`, `KEY_CREATED_DELIVERY_FAILED` and `KEY_ROTATED_DELIVERY_FAILED` also mean the change was made. After exit code 1, or a timed-out write, read the current state, such as `tdx api-keys list`, before you run the write again: repeating `api-keys create` makes a second key. A filter that `jq` cannot compile is refused with exit code 2 before anything is sent.
 
+If browser sign-in exits 7 with `SIGN_IN_DELIVERY_UNCONFIRMED`, the gateway may have issued a personal access token. Revoke any token issued by that attempt under **Account → Access tokens** before signing in again.
+
 ## Choose how to pass credentials
 
 | Source | Use it for | How it behaves |

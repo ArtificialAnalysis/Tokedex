@@ -18,7 +18,7 @@ import { createGatewayObservabilityFromEnv } from '../observability/env.js';
 import { observabilityEnvWarning, resolveObservabilityEnabled } from '../observability/store/index.js';
 import { disabledAdminEntries, resolveAdminState, type AdminInstalledAuthority } from './admin-lifecycle.js';
 import { createCompiledGatewayApp, type CompiledGatewayApp } from './app.js';
-import { compiledConfigState, type CompiledConfigFile } from './config-file.js';
+import { compiledConfigState, narrowCompiledConfigFile, type CompiledConfigFile } from './config-file.js';
 import type { GatewayLogger } from '../logging/logger.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority, type InstalledCompiledGatewayAuthority } from './installed-authority.js';
@@ -38,18 +38,21 @@ export interface CompiledConfigServerOptions {
   readonly warn?: (message: string) => void;
 }
 
-export interface StartedCompiledConfigServer {
-  readonly port: number;
-  /** The address actually bound: every interface, as legacy declarative mode binds. */
-  readonly host: string;
+export interface CompiledConfigGateway {
   readonly gateway: CompiledGatewayApp;
   close(): Promise<void>;
 }
 
-export async function startCompiledConfigServer(
+export interface StartedCompiledConfigServer extends CompiledConfigGateway {
+  readonly port: number;
+  /** The address actually bound: every interface, as legacy declarative mode binds. */
+  readonly host: string;
+}
+
+async function composeCompiledConfigGateway(
   file: CompiledConfigFile,
   options: CompiledConfigServerOptions,
-): Promise<StartedCompiledConfigServer> {
+) {
   const installed = options.installed === undefined ? createInstalledCompiledGatewayAuthority() : assertInstalledAuthority(options.installed);
   const baseEnv = withSuppliedVerifierRoot(options.baseEnv);
   const maxRequestBytes = resolveMaxRequestBytes(baseEnv, file.server.maxRequestBytes);
@@ -93,7 +96,25 @@ export async function startCompiledConfigServer(
   } catch (error) {
     return cleanup.failedStartup(error);
   }
-  const serving = gateway;
+  return { gateway, cleanup };
+}
+
+/** Build a Node gateway from trusted declarative configuration without opening a listener. */
+export async function createCompiledConfigGateway(
+  config: unknown,
+  options: CompiledConfigServerOptions,
+): Promise<CompiledConfigGateway> {
+  const file = narrowCompiledConfigFile(config, 'embedded gateway');
+  const { gateway, cleanup } = await composeCompiledConfigGateway(file, options);
+  let closing: Promise<void> | undefined;
+  return { gateway, close: () => closing ??= cleanup.close() };
+}
+
+export async function startCompiledConfigServer(
+  file: CompiledConfigFile,
+  options: CompiledConfigServerOptions,
+): Promise<StartedCompiledConfigServer> {
+  const { gateway: serving, cleanup } = await composeCompiledConfigGateway(file, options);
 
   return new Promise((resolveServer, reject) => {
     const failListen = (error: unknown): void => {

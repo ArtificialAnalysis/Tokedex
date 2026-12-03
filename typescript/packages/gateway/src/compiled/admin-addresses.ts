@@ -508,9 +508,14 @@ export function createAdminAddressManager(installed: AdminInstalledAuthority): C
         try {
           candidate = prepareAdminAliasEdit(state, installed, { ...intent, addresses, modelGroups: { ...intent.modelGroups, [id]: modelGroup } });
         } catch (error) {
-          // Editors still explain incomplete/unavailable drafts. They cannot
-          // inspect a publication the save path refuses, so claim no pick.
+          // Editors can still explain incomplete drafts alongside the reason
+          // the ordinary publication refused the address.
           if (!(error instanceof GatewayError) || error.kind !== 'BadRequest') throw error;
+          const address = JSON.stringify(id);
+          const prefix = `ModelGroup ${address}: at ${address}: `;
+          const addressProblem = error.message.startsWith(prefix) ? error.message.slice(prefix.length)
+            : error.message.replaceAll(address, 'this router');
+          return effective({ ...preview, addressProblem }, undefined);
         }
       }
       return effective(preview, candidate);

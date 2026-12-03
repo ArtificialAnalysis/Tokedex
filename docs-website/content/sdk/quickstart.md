@@ -12,7 +12,7 @@ Install the SDK, set one key and get your first reply from a model, in about fiv
 
 :::when lang=ts
 
-Use Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and an ESM project, with `"type": "module"` in `package.json`. While the npm packages are restricted, authenticate with an npm account or token that has read access to the `@tokedex` packages before installing.
+Use a supported Node.js LTS release (see `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/package.json)) and an ESM project, with `"type": "module"` in `package.json`. While the npm packages are restricted, authenticate with an npm account or token that has read access to the `@tokedex` packages before installing.
 
 :::
 

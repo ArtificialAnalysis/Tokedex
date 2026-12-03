@@ -6,24 +6,55 @@ the gateway's authentication, model scopes and routing.
 
 ## Shared setup
 
-`createCompiledGatewayApp` from `@tokedex/gateway` builds the handler from your
-application's model configuration, provider bindings, storage and
-authentication. Assemble these dependencies in application code; see the
-[configuration composition root](../typescript/packages/gateway/src/compiled/config-server.ts).
-Do not let request JSON supply executable configuration.
+Build the [gateway package tarball](../typescript/packages/gateway/README.md#installing-a-release-artifact).
+In a Node.js project, run `npm install hono /path/to/tokedex-gateway.tgz`,
+using your actual tarball path. Set `OPENAI_API_KEY` in your shell. Save this
+example as `embed.mjs` and run `node embed.mjs`. It sends one request to OpenAI,
+which can incur charges.
 
-```ts
+```js
+import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
-import { createCompiledGatewayApp } from '@tokedex/gateway';
+import { computeMasterKeyVerifier, mintVirtualKey } from '@tokedex/gateway';
+import { createCompiledConfigGateway } from '@tokedex/gateway/compiled/node';
 
-// compiledDeps is the embedding application's trusted host composition.
-const { app: gateway } = createCompiledGatewayApp(compiledDeps);
+const baseEnv = { ...process.env, TOKEDEX_VERIFIER_ROOT: randomBytes(32).toString('hex') };
+const model = 'openai/gpt-6-luna';
+const { token, entry } = mintVirtualKey(undefined, baseEnv);
+const { gateway, close } = await createCompiledConfigGateway({
+  schemaVersion: 'compiled-gateway-config.v2',
+  server: {
+    port: 0,
+    masterKeyVerifier: computeMasterKeyVerifier(randomBytes(32).toString('hex'), baseEnv),
+  },
+  virtualKeys: [{ ...entry, allowedModels: [model] }],
+}, { baseEnv });
 const app = new Hono();
+
+app.use('*', async (context, next) => {
+  await next();
+  context.header('x-application', 'example');
+});
+app.all('*', (context) => gateway.app.fetch(context.req.raw));
+
+try {
+  const response = await app.request('/v1/responses', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model, input: 'Hello' }),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  console.log(await response.json());
+} finally {
+  await close();
+}
 ```
 
-The examples below continue from this setup. Supply `compiledDeps` from your
-application's composition, and use an API key minted for that store-mode host
-when calling `/v1`, not its master key.
+The gateway uses the installed catalogue and reads provider credentials from
+`baseEnv`. This example creates a virtual key and verifier root for the current
+process. For a persistent deployment, load their existing values from your
+application's trusted configuration. Keep the gateway open for the lifetime of
+the parent app, then call `close()` after active requests finish.
 
 ## Middleware in a parent Hono app
 
@@ -31,14 +62,6 @@ Add request logging, application authentication, rate limiting or headers in
 the parent app. Its middleware runs before the gateway's built-in
 authentication and can short-circuit a request. It does not replace the
 gateway's bearer, model-scope or admission checks.
-
-```ts
-app.use('*', async (context, next) => {
-  await next();
-  context.header('x-application', 'example');
-});
-app.all('*', (context) => gateway.fetch(context.req.raw));
-```
 
 Parent middleware runs before the compiled host's bearer and scope checks. A parent response can short-circuit before provider dispatch. Add middleware in the parent app; the gateway has no middleware option of its own.
 
@@ -78,21 +101,9 @@ gateway configuration.
 
 ## Calling the gateway in-process
 
-The app accepts an ordinary `Request`. Set `apiKey` to an API key minted for
-your store-mode host:
-
-```ts
-const response = await app.fetch(new Request('http://localhost:4000/v1/responses', {
-  method: 'POST',
-  headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
-  body: JSON.stringify({ model: 'aa/openai', input: 'Hello' }),
-}));
-```
-
-This calls the same handler and parent middleware without opening a socket.
-It still dispatches to providers unless your application supplies an offline
-transport. To call the gateway without the parent middleware, use
-`gateway.fetch` instead.
+The example's `app.request` calls the handler and parent middleware without
+opening a socket. It dispatches to your configured provider. To call the
+gateway directly, pass a `Request` to `gateway.app.fetch`.
 
 ### Responses request and response shape
 
@@ -117,7 +128,7 @@ for how to start one):
 curl http://localhost:4000/v1/responses \
   -H "Authorization: Bearer $TOKEDEX_API_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"model":"aa/openai","input":"Hello"}'
+  -d '{"model":"openai/gpt-6-luna","input":"Hello"}'
 ```
 
 For streaming, add `"stream": true` and read the Responses typed-event SSE

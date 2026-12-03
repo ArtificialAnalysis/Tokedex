@@ -42,7 +42,9 @@ export interface ReviewedChange {
 type Phase =
   | { readonly kind: 'checking' }
   | { readonly kind: 'reviewing'; readonly review: AccessReviewView; readonly refreshed: boolean }
-  | { readonly kind: 'applying'; readonly review: AccessReviewView };
+  | { readonly kind: 'applying'; readonly review: AccessReviewView }
+  | { readonly kind: 'refreshing' }
+  | { readonly kind: 'refreshFailed'; readonly message: string };
 
 function Section({ title, lines, empty }: { title: string; lines: readonly ReviewLine[]; empty?: string }) {
   if (lines.length === 0 && empty === undefined) return null;
@@ -79,12 +81,16 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
   const [clampDays, setClampDays] = useState<number>(7);
   const [error, setError] = useState('');
   const started = useRef(false);
+  const previewRevision = useRef(0);
   const remediation = remediate ? { clampExpiryDays: clampDays } : undefined;
 
   async function check(options: { readonly refreshed: boolean; readonly remediation?: { readonly clampExpiryDays: number } }): Promise<void> {
+    const revision = ++previewRevision.current;
+    if (options.refreshed) setPhase({ kind: 'refreshing' });
     setError('');
     try {
       const reply = await um.withStepUp(() => request(change.preview(options.remediation === undefined ? {} : { remediation: options.remediation })));
+      if (revision !== previewRevision.current) return;
       const review = reviewOfReply(reply);
       if (review === null) throw new Error('The gateway answered without a review.');
       if (!review.requiresAcknowledgment && !options.refreshed && phase.kind === 'checking') {
@@ -102,10 +108,15 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
       }
       setPhase({ kind: 'reviewing', review, refreshed: options.refreshed });
     } catch (e) {
-      if (phase.kind === 'checking') onClose(e instanceof Error ? e.message : String(e));
-      else setError(e instanceof Error ? e.message : String(e));
+      if (revision !== previewRevision.current) return;
+      const message = e instanceof Error ? e.message : String(e);
+      if (options.refreshed) setPhase({ kind: 'refreshFailed', message });
+      else if (phase.kind === 'checking') onClose(message);
+      else setError(message);
     }
   }
+
+  const refresh = () => check({ refreshed: true, ...(remediation === undefined ? {} : { remediation }) });
 
   useEffect(() => {
     if (started.current) return;
@@ -114,6 +125,7 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
   }, []);
 
   async function apply(review: AccessReviewView): Promise<void> {
+    ++previewRevision.current;
     setPhase({ kind: 'applying', review });
     setError('');
     try {
@@ -121,7 +133,7 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
       onApplied(reply);
     } catch (e) {
       if (e instanceof HttpError && rechecksReview(e.code)) {
-        await check({ refreshed: true, ...(remediation === undefined ? {} : { remediation }) });
+        await refresh();
         return;
       }
       setPhase({ kind: 'reviewing', review, refreshed: false });
@@ -135,6 +147,34 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
         <p className="notice" role="status" aria-live="polite">
           Checking what this changes…
         </p>
+      </Modal>
+    );
+  }
+  if (phase.kind === 'refreshing' || phase.kind === 'refreshFailed') {
+    return (
+      <Modal
+        title={change.title ?? 'Review before applying'}
+        wide
+        role="alertdialog"
+        onClose={() => onClose()}
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => onClose()}>
+              Cancel
+            </button>
+            {phase.kind === 'refreshFailed' && (
+              <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
+                Retry review
+              </button>
+            )}
+          </>
+        }
+      >
+        {phase.kind === 'refreshing' ? (
+          <p className="notice" role="status">Refreshing what this changes…</p>
+        ) : (
+          <p className="form-error" role="alert">Couldn’t refresh the review. {phase.message}</p>
+        )}
       </Modal>
     );
   }
@@ -177,6 +217,7 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
               <input
                 type="checkbox"
                 checked={remediate}
+                disabled={pending}
                 onChange={(event) => {
                   setRemediate(event.target.checked);
                   void check({ refreshed: false, ...(event.target.checked ? { remediation: { clampExpiryDays: clampDays } } : {}) });
@@ -187,6 +228,7 @@ export function ReviewFlow({ change, words, onApplied, onClose }: { change: Revi
                 className="input input-narrow"
                 aria-label="Days an overdue key keeps"
                 value={clampDays}
+                disabled={pending}
                 onChange={(event) => {
                   const days = Number(event.target.value);
                   setClampDays(days);

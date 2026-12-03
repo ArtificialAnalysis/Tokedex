@@ -83,6 +83,8 @@ import {
 import { ProviderAwareScheduler } from "./scheduler.ts";
 import {
   ENDPOINT_COMPACTION_SEED_REPETITIONS,
+  codexSeed,
+  type CodexSeed,
   compactionLimits,
 } from "../config/compaction.ts";
 import {
@@ -166,10 +168,12 @@ function endpointExecutionContext<T extends { contextWindow: number }>(
   baseContext: T,
   cell: MatrixCell,
   advertisedContextWindow: number | undefined,
+  routeProviders: readonly string[] = [],
 ): T & {
   advertisedContextWindow: number | undefined;
   autoCompactTokenLimit?: number;
   compactionSeedRepetitions?: Record<string, readonly number[]>;
+  codexSeed?: CodexSeed;
 } {
   const compaction = isCompactionScenario(cell.scenario);
   const limits = compactionLimits(cell.client);
@@ -183,6 +187,9 @@ function endpointExecutionContext<T extends { contextWindow: number }>(
       ? {
           autoCompactTokenLimit: limits.autoCompactTokenLimit,
           compactionSeedRepetitions: ENDPOINT_COMPACTION_SEED_REPETITIONS,
+          ...(cell.client === "codex-cli"
+            ? { codexSeed: codexSeed(routeProviders) }
+            : {}),
         }
       : {}),
   };
@@ -916,6 +923,9 @@ class EndpointIntegrationRun {
       this.context,
       cell,
       advertisedContextWindow,
+      this.compiledCellRoute(cell, binding)?.deployments.map(
+        ({ providerId }) => providerId,
+      ),
     );
     const contextEvidence = {
       ...endpointCompactionEvidence(cell, advertisedContextWindow),

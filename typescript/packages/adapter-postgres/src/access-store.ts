@@ -404,11 +404,13 @@ export function createPostgresAccessStore(db: Kysely<Database>, options: Postgre
         return version === undefined ? undefined : copyEphemeral(draft, version);
       });
     },
-    async compareAndSet(namespace, kind, id, expectedVersion, next) {
+    async compareAndSet(namespace, kind, id, expectedVersion, next, expectedExpiresAt) {
       assertAccessTarget(namespace, kind, id);
       if (next !== null) assertEphemeralDraftTarget(next, namespace, kind, id);
+      if (expectedExpiresAt !== undefined) assertAccessTimestamp(expectedExpiresAt, 'expectedExpiresAt');
       return call(async () => {
-        const guard = sql`namespace = ${namespace} AND kind = ${kind} AND id = ${id} AND version = ${expectedVersion} AND expires_at > ${storeClock()}`;
+        const guard = sql`namespace = ${namespace} AND kind = ${kind} AND id = ${id} AND version = ${expectedVersion} AND expires_at > ${storeClock()}
+          ${expectedExpiresAt === undefined ? sql`` : sql`AND expires_at = ${expectedExpiresAt}`}`;
         if (next === null) return (await sql`DELETE FROM aa_access_ephemeral WHERE ${guard}`.execute(db)).numAffectedRows === 1n;
         const row = ephemeralRowValues(next, expectedVersion + 1);
         const result = await sql`UPDATE aa_access_ephemeral SET parent_id = ${row.parent_id}, body = ${row.body}::jsonb, expires_at = ${row.expires_at}, version = ${row.version}

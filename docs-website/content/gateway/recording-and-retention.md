@@ -103,6 +103,6 @@ curl -sS "$TOKEDEX_URL/readyz"
 
 The **Audit log** records who changed the gateway's configuration and access, such as keys, provider credentials, models, prices and workspaces, and each attempt to authenticate to manage it. It records no model requests. Organisation Owners, Admins and Viewers see it in the sidebar.
 
-The audit log keeps 30 days of changes. With a shared Postgres database, set `TOKEDEX_CONTROL_JOURNAL_MAX_AGE_SECONDS` or `TOKEDEX_CONTROL_JOURNAL_MAX_EVENTS` to change that, and include it in your backups. Without one, it also stops at 256 MiB. With a shared Postgres database, match the age to the period your audit policy requires, since older changes are gone.
+The audit log keeps 30 days of changes. With a shared Postgres database, set `TOKEDEX_CONTROL_JOURNAL_MAX_AGE_SECONDS` to change the age limit and `TOKEDEX_CONTROL_JOURNAL_MAX_EVENTS` to cap the number of events. The gateway checks both limits at startup and every minute, even when nobody makes changes. An age limit under a minute shortens the sweep interval to that limit, down to one second. Include the audit log in your backups and export anything you need before lowering a limit. Without Postgres, the audit log also stops at 256 MiB.
 
 Next: [Find and inspect a request](/gateway/requests-and-sessions), [Export traces with OpenTelemetry](/gateway/export-traces) or [Backup and restore](/gateway/backup-restore).

@@ -1,4 +1,5 @@
-// Focused, credential-free replay through the self-host gateway with pinned clients.
+// Focused, credential-free replays with pinned clients: through the self-host
+// gateway, and pinned Codex against a loopback double.
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
@@ -13,6 +14,11 @@ export default defineConfig({
         "endpoint:provider-hosted-effort",
         fileURLToPath(new URL(".", import.meta.url)),
         ["replay/provider-hosted-effort.replay.test.ts"],
+      ),
+      defineTestProject(
+        "endpoint:codex-unstated-seed",
+        fileURLToPath(new URL(".", import.meta.url)),
+        ["replay/codex-unstated-seed.replay.test.ts"],
       ),
     ],
   },

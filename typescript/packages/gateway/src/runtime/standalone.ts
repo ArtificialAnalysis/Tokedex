@@ -46,7 +46,7 @@ import { createHealthTracker, type HealthTracker } from '@tokedex/engine';
 import { createDisabledObservabilityReadApp, createObservabilityReadApp } from '../observability/read-api/router.js';
 import { AuditDisabledError, AuditUnavailableError, createControlCoordinatorFromEnv, type MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import { createCredentialCustody, type CredentialCustody } from '../control-plane/credential-custody.js';
-import { createKekKeyWrapper } from '../control-plane/kek-custody.js';
+import { createKekKeyWrapper, resolveKekCustody } from '../control-plane/kek-custody.js';
 import type { KeyWrapper } from '@tokedex/credential-envelope';
 import { reuseAuthorityForUnchangedInputs } from '../compiled/authority-reuse.js';
 import { createCompiledGatewayController } from '../compiled/controller.js';
@@ -152,6 +152,9 @@ export interface StandaloneOptions {
 }
 
 export async function startStandaloneServer(opts: StandaloneOptions): Promise<StandaloneServer> {
+  // Docker and embedded hosts enter here without the Node CLI's custody preflight.
+  // Validate the configured tier even when there are no credentials to open yet.
+  resolveKekCustody(opts.baseEnv);
   const ingestToken = opts.baseEnv.TOKEDEX_OBSERVABILITY_INGEST_TOKEN;
   if (ingestToken !== undefined && ingestToken !== '' && !isGatewayCredentialToken(ingestToken)) {
     throw new GatewayError('Configuration', 'TOKEDEX_OBSERVABILITY_INGEST_TOKEN must be 1..512 visible ASCII characters, excluding comma');

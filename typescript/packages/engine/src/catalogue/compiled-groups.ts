@@ -4,7 +4,7 @@ import { providerAllowed, snapshotProviderConfinement, type ProviderConfinementL
 import { PROVIDER_ORDER_HEADER, PROVIDER_PIN_HEADER, REQUEST_PROVIDER_SOURCE, orderByProviders, providerOrder, refuseUnknownProviders, requestProviderPin, withoutRequestProviderLayer } from '../provider-pin.js';
 import { followUpRetryDecision, followUpRetryFailure, isFollowUpTurn, MAX_NATIVE_CALLS_PER_REQUEST } from './follow-up-retry.js';
 import { carriesFileReference, providerFileUrlOwner, requestedDocumentType, requestedFileReferences, requestsFileInput, requestsImageInput, requestsMediaInput, type RequestedFileReference } from '@tokedex/codecs/internal/input-modalities';
-import { prepareDocumentParts, prepareImageUrlParts } from '@tokedex/core/provider-utils';
+import { prepareDocumentParts, prepareImageUrlParts, requestAuthorization } from '@tokedex/core/provider-utils';
 import { documentUrlsFetchedFor, INLINE_IMAGE_ONLY_CAPABILITY } from './document-input.js';
 import { isImmutableUpstreamCapabilityAuthority, type UpstreamCapabilityAuthority } from '@tokedex/provider-configuration/upstream-capability-authority';
 import { CHAT_REASONING_OUTPUT, CHAT_REASONING_OUTPUT_STATES, ReasoningEffortSchema } from '@tokedex/provider-configuration/schemas';
@@ -54,7 +54,7 @@ import {
 } from '@tokedex/core';
 import { WireParseError } from '@tokedex/codecs';
 import { builtInToolOfPart, geminiBuiltInTools, isGeminiServerToolItem, type GeminiBuiltInTool } from '@tokedex/codecs/google';
-import { xaiReasoningOrigin } from '@tokedex/codecs/responses';
+import { assertCompiledOpenAiResponsesNamespacedCustomTools, xaiReasoningOrigin } from '@tokedex/codecs/responses';
 import { TOOL_FAMILIES, admitsToolControl, assertToolFamilyReplay, chosenToolFamily, declaredToolFamily, inputToolFamily, nativeInputTypes, requestedRegistryCapability, toolDeclarations, unnestableTool, type ToolDeclaration } from './tool-families.js';
 import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, compiledAnthropicFallbackIntent, compiledNativeDefaultReasoningEffort, analyzeCompiledAnthropicFallbackRequest, assertCompiledAnthropicCountControls, hasCompiledAnthropicMessageEffort, omitCompiledAnthropicReasoning, compiledAnthropicOpenAiReasoning, resolveAnthropicMaxOutputTokens, withCompiledAnthropicReasoning, type CompiledAnthropicFallbackTarget } from '@tokedex/codecs/anthropic';
 import { NamedFallbackObservationSession, type NamedFallbackTerminalObservation, type NativeFallbackMemberPlan } from './named-fallback-observation.js';
@@ -130,7 +130,8 @@ import {
   type TrustedAdapterRegistry,
 } from './compiled-bindings.js';
 import { memberProviderManagedFallback, PROVIDER_MANAGED_NAMED_FALLBACK, PROVIDER_MANAGED_DEFAULT_FALLBACK, SHARED_FALLBACK_TARGET_PARAMETERS } from '@tokedex/provider-configuration/provider-managed-fallback';
-import { providerFileSender, type CompiledProviderFileAccount } from '../files/provider-file-account.js';
+import { providerFileIdentity, providerFileSender, requireProviderFileAccount, type CompiledProviderFileAccount } from '../files/provider-file-account.js';
+import { requestedProviderFileUris, type ProviderFileUri } from '../files/provider-file-uris.js';
 
 /** The provider wire whose own Files API keeps a file, and reads one back by its URI as `fileData`. */
 const GEMINI_FILE_STORE_DIALECT = 'google.generate-content';
@@ -368,6 +369,8 @@ export interface CompiledExecutionContext {
    * method ignores it.
    */
   readonly credentialScope?: string;
+  /** Host authorization for file references, including those replayed from stored history. */
+  readonly authorizeProviderFiles?: (uris: readonly ProviderFileUri[]) => Promise<string | undefined>;
   readonly ownerKey: string;
   readonly lookupReferences?: readonly ContinuationLookupReference[];
   readonly signal?: AbortSignal;
@@ -462,6 +465,8 @@ export interface CompiledBatchDispatch {
 
 /** Submission honours `excludedProviders`; reopening an existing job ignores it. */
 export type CompiledBatchContext = Pick<CompiledExecutionContext, 'exposureScope' | 'excludedProviders' | 'providerConfinement' | 'providerOrder' | 'credentialScope' | 'signal'> & {
+  /** The account that owns the files named in this submission, when present. */
+  readonly providerFileAccount?: string;
   /** Trusted metadata only, after admission and before provider dispatch. */
   readonly onBatchDispatch?: (identity: CompiledBatchDispatch) => void;
 };
@@ -4981,6 +4986,18 @@ function toolProjectionDecision(group: CompiledPublicGroup, semanticFeatureId: s
   ));
 }
 
+/** The target has only a current tool list. Never promote a previous turn's tools into it. */
+function replayedNamespaceDeclarations(input: readonly InputItem[]): readonly number[] {
+  const user = input.findLastIndex((item) => item.type === 'message' && item.role === 'user');
+  const previousTurn = input.slice(0, user < 0 ? 0 : user).findLastIndex((item) => (
+    item.type === 'function_call' || item.type === 'custom_tool_call' || (item.type === 'message' && item.role === 'assistant')
+  ));
+  return input.flatMap((item, index) => (
+    index < previousTurn && item.type === 'additional_tools' && item.role === 'developer'
+      && item.tools.length > 0 && item.tools.every((tool) => tool.type === 'namespace') ? [index] : []
+  ));
+}
+
 function projectUnsupportedToolFamilies(
   group: CompiledPublicGroup,
   request: CanonicalResponseRequest,
@@ -5069,6 +5086,30 @@ function projectUnsupportedToolFamilies(
       historyPath,
     );
   }
+  let input = request.input;
+  let replayedNamespaces = false;
+  if (!sameProtocolTarget(group) && request.fidelity === 'best_effort' && Array.isArray(input)
+    && toolProjectionDecision(group, 'operational.tool-namespace') !== undefined) {
+    const indices = replayedNamespaceDeclarations(input);
+    const replayed = new Set(indices);
+    if (replayed.size > 0) {
+      try {
+        assertCompiledOpenAiResponsesNamespacedCustomTools({ ...request, input: input.filter((_item, index) => replayed.has(index)) }, true);
+      } catch (error) {
+        if (error instanceof FidelityError) throw new FidelityError(error.issues.map((issue) => ({
+          ...issue, path: issue.path.replace(/^\$\.input\[(\d+)\]/u, (_match, index: string) => `$.input[${indices[Number(index)]}]`),
+        })), 'request', { cause: error });
+        throw error;
+      }
+      declare(
+        undefined, undefined, 'operational.tool-namespace', 'replayed tool namespaces', 'name_prefixed_tool_history',
+        'The target has no declaration carrier in replayed turns, so historical calls keep prefixed names and only current tools can be called.',
+        `$.input[${indices[0]}].tools`,
+      );
+      input = input.filter((_item, index) => !replayed.has(index));
+      replayedNamespaces = true;
+    }
+  }
   if (degradations.length === 0) return { request, degradations: [] };
   // Two tools of the same name reach the target as one ambiguous declaration,
   // so a flattened name that a sibling tool already holds is refused here
@@ -5078,7 +5119,7 @@ function projectUnsupportedToolFamilies(
   if (collision !== undefined) {
     throw unsupportedRequestError(`Group request declares tool ${collision} twice once its namespace is flattened`);
   }
-  const input = flattenedNames.size > 0 && Array.isArray(request.input) ? request.input.map(flattenedNamespacedItem) : request.input;
+  if ((flattenedNames.size > 0 || replayedNamespaces) && Array.isArray(input)) input = input.map(flattenedNamespacedItem);
   return { request: { ...request, ...(request.tools == null ? {} : { tools }), input }, degradations, ...(projected === undefined ? {} : { projected }) };
 }
 
@@ -6098,7 +6139,8 @@ export class CompiledGroupConfiguration {
     const { deploymentId, upstreamModelId } = identity.deployment;
     const binding = await nativeBatchBinding(identity.deployment, operation, origin, headers, this.#ports.nativeBatch);
     const requests = format === 'generateContent' ? items : items.map(({ customId, body }) => ({ customId, body: { ...body, model: upstreamModelId } }));
-    const authorize = authorizer();
+    const resolved = authorizer();
+    const authorize = context?.providerFileAccount === undefined ? resolved : requireProviderFileAccount(resolved, context.providerFileAccount);
     const http = nativeBatchConnection(format, origin, headers, authorize, this.#ports.fetchImpl ?? fetch);
     observeBatchDispatch(context, { publicModelId, deploymentId, providerId: identity.deployment.providerId, operation: format });
     // Submission can create a paid job even if its response is lost.
@@ -6133,7 +6175,7 @@ export class CompiledGroupConfiguration {
    * here is read there. None is refused, and so is more than one (two
    * credentials, or a pool of keys), since a file lives in exactly one.
    */
-  providerFileAccount(context?: CompiledBatchContext): CompiledProviderFileAccount {
+  async providerFileAccount(context?: CompiledBatchContext): Promise<CompiledProviderFileAccount> {
     const scope = context?.exposureScope;
     const exclusion = snapshotCallCredentials(context);
     const inScope = (publicModelId: string) => scope?.kind !== 'models' || scope.publicModelIds.includes(publicModelId);
@@ -6159,18 +6201,23 @@ export class CompiledGroupConfiguration {
     }
     if (accounts.size === 0) throw new CompiledGroupError('no Gemini model this key may use keeps files on this gateway', { kind: 'NotFound' });
     if (accounts.size > 1) throw unsupportedRequestError('Files need exactly one Google key, and this key reaches more than one');
-    const [account, { identity, operation }] = [...accounts][0]!;
+    const { identity, operation } = accounts.values().next().value!;
     const endpoint = resolveCompiledEndpoint(identity, this.#ports.slotResolver);
     const origin = new URL(endpoint.origin);
     // The store's paths sit at the origin's root; a path-scoped override has none.
     if (origin.pathname !== '/') throw unsupportedRequestError('Files are unavailable through a path-scoped Gemini endpoint');
     const keys = this.#keyOrder(exclusion, identity.tenantId, identity.deployment);
     const authorize = keys === undefined ? this.#ports.authentication.resolve(identity, operation) : keys[0]!.authorizer(operation);
+    const url = `${origin.origin}/v1beta/files`;
+    const authorization = requestAuthorization(authorize, origin.origin);
+    const headers = await authorization.headers({ method: 'GET', url, headers: endpoint.headers, body: '' }, context?.signal ?? new AbortController().signal);
+    const account = await providerFileIdentity(url, headers);
+    if (account === undefined) throw unsupportedRequestError('Files need a Google API key');
     return Object.freeze({
       providerId: identity.deployment.providerId,
       account,
       origin: origin.origin,
-      send: providerFileSender(origin.origin, endpoint.headers, authorize, this.#ports.fetchImpl ?? fetch),
+      send: providerFileSender(origin.origin, endpoint.headers, requireProviderFileAccount(authorize, account), this.#ports.fetchImpl ?? fetch),
     });
   }
 
@@ -7647,6 +7694,8 @@ export class CompiledGroupConfiguration {
     countMember?: CompiledGroupMember,
     followUp = false,
   ) {
+    const fileUris = context.authorizeProviderFiles === undefined ? [] : requestedProviderFileUris(request);
+    let fileAccount: Promise<string | undefined> | undefined;
     const credentials = (context as CredentialContext)[REQUEST_CREDENTIALS];
     const pin = credentials?.continuation;
     const pinnedDeploymentId = pin?.deploymentId ?? (context.requiredServingReceipt?.kind === 'provider-managed' ? context.requiredServingReceipt.dispatch.deploymentId : context.requiredServingReceipt?.serving.deploymentId);
@@ -7731,7 +7780,16 @@ export class CompiledGroupConfiguration {
         const keys = enabled === undefined ? undefined : untried(enabled);
         const routeFor = (authentication: CompiledAuthenticationResolver) => createCompiledRoute(member.binding, {
           operationId: group.group.operation.operationId,
-          authentication,
+          authentication: fileUris.length === 0 ? authentication : {
+            ...authentication,
+            resolve: (identity, operation) => {
+              const authorize = authentication.resolve(identity, operation);
+              return async (request, signing) => {
+                const account = await (fileAccount ??= context.authorizeProviderFiles!(fileUris));
+                return (account === undefined ? authorize : requireProviderFileAccount(authorize, account))(request, signing);
+              };
+            },
+          },
           ...(this.#ports.slotResolver === undefined ? {} : { slotResolver: this.#ports.slotResolver }),
           ...(this.#ports.fetchImpl === undefined ? {} : { fetchImpl: this.#ports.fetchImpl }),
           ...(this.#ports.keepRaw === undefined ? {} : { keepRaw: this.#ports.keepRaw }),
@@ -8867,7 +8925,7 @@ export class CompiledGroupEngine {
     return this.#configuration.reopenBatch(locator, context);
   }
 
-  providerFileAccount(context?: CompiledBatchContext): CompiledProviderFileAccount {
+  providerFileAccount(context?: CompiledBatchContext): Promise<CompiledProviderFileAccount> {
     return this.#configuration.providerFileAccount(context);
   }
 

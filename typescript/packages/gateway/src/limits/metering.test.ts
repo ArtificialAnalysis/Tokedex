@@ -905,6 +905,14 @@ describe('metering: the prices a request arrived under', () => {
 });
 
 describe('metering: count_tokens', () => {
+  function assertCountLimitHeaders(counted: Response): void {
+    assert.deepEqual(Object.fromEntries([...counted.headers].filter(([name]) => name.startsWith('x-tokedex-budget') || name.startsWith('x-tokedex-ratelimit'))), {
+      'x-tokedex-ratelimit-limit': '2',
+      'x-tokedex-ratelimit-remaining': '0',
+      'x-tokedex-ratelimit-reset-ms': '60000',
+    });
+  }
+
   it('counts toward the rate limit but no budget binds it', async () => {
     const harness: LimitsHarness = await limitsHarness();
     await harness.price(DOLLAR);
@@ -920,6 +928,7 @@ describe('metering: count_tokens', () => {
     assert.equal((await drained(harness.request('google', token))).status, 402);
     const counted = await count();
     assert.equal(counted.status, 200, `a spent budget does not bind count_tokens: ${await counted.text()}`);
+    assertCountLimitHeaders(counted);
     assert.equal((await count()).status, 429, 'but it took a rate token');
     assert.equal((await harness.settlements()).length, 1, 'count_tokens settles nothing');
   });
@@ -939,6 +948,7 @@ describe('metering: count_tokens', () => {
     assert.equal((await drained(harness.request('google', token))).status, 402);
     const counted = await count();
     assert.equal(counted.status, 200, `a spent budget does not bind countTokens: ${await counted.clone().text()}`);
+    assertCountLimitHeaders(counted);
     assert.deepEqual(await counted.json(), { totalTokens: 7 });
     assert.equal((await count()).status, 429, 'but it took a rate token');
     assert.equal((await harness.settlements()).length, 1, 'countTokens settles nothing');

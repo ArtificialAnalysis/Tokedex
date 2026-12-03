@@ -187,7 +187,7 @@ While a budget applies, a model with no known price is refused with `403` `price
 
 :::
 
-A successful response reports the tightest of the key's and its holder's own budgets, before this request:
+A successful response reports the tightest of the key's and its holder's own budgets as it stood when the gateway accepted the request. The reset timestamp is for that same period.
 
 ```text
 x-tokedex-budget-remaining-usd: 0.500000
@@ -202,6 +202,8 @@ The scope is `key`, `member` (a person in one workspace) or `user` (a person in 
 ## Budget resets
 
 Daily budgets reset at midnight UTC, weekly ones on Monday and monthly ones on the 1st, also at midnight UTC. A budget in total never resets and counts from when you set it; the others count everything spent in the current period, including before you set them.
+
+The gateway counts each request's cost in the UTC period when it accepted the request, even if the request finishes after the reset.
 
 > **Important:** Check the period's spend so far before you set a day, week or month budget. A limit below it refuses requests at once.
 

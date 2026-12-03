@@ -68,6 +68,35 @@ export function describeProviderFileConformance(label: string, factory: Provider
       });
     });
 
+    it('reserves quota before an upstream session is attached', async () => {
+      await withStore(async (store) => {
+        const { sessionUrl, ...pending } = upload();
+        await store.beginUpload(pending);
+        assert.equal(await store.getUpload('owner-a', 'upload-1'), undefined);
+        assert.equal(await store.completeUpload('owner-a', 'upload-1', file()), false);
+        await assert.rejects(store.beginUpload({ ...pending, uploadId: 'upload-2' }), ProviderFileCapacityError);
+        assert.equal(await store.activateUpload('owner-a', 'upload-1', sessionUrl), true);
+        assert.equal(await store.activateUpload('owner-a', 'upload-1', sessionUrl), false);
+        assert.deepEqual(await store.getUpload('owner-a', 'upload-1'), upload());
+        await store.abandonUpload('owner-a', 'upload-1');
+        await store.beginUpload({ ...pending, uploadId: 'upload-2' });
+      }, { maxFilesPerOwner: 1 });
+    });
+
+    it('a second provider account cannot overwrite, refresh or delete the original account file', async () => {
+      await withStore(async (store) => {
+        await store.beginUpload(upload());
+        assert.equal(await store.completeUpload('owner-a', 'upload-1', file()), true);
+        const other = file({ account: 'account-2', expiresAt: 10_000 });
+        await store.beginUpload(upload({ uploadId: 'upload-2', account: other.account }));
+        assert.equal(await store.completeUpload('owner-a', 'upload-2', other), false);
+        await store.refreshFile(other);
+        assert.equal(await store.deleteFile(other.ownerKey, other.name, other.account), false);
+        assert.deepEqual((await store.listFiles(other.ownerKey, { pageSize: 5, account: other.account })).files, []);
+        assert.deepEqual(await store.getFile('owner-a', 'files/one'), file());
+      });
+    });
+
     it('records no file for an upload that is missing or another owner\'s', async () => {
       await withStore(async (store) => {
         await store.beginUpload(upload());

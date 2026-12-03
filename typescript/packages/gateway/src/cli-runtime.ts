@@ -31,7 +31,7 @@ import { setSealedKey } from './control-plane/operations.js';
 import { createInstalledCompiledGatewayAuthority } from './compiled/installed-authority.js';
 import { initializeAdminState } from './compiled/admin-lifecycle.js';
 import { announceQuickstart, copyToClipboard, loadQuickstartEnv } from './cli-quickstart.js';
-import { formatReady, formatRequestLine, formatStartupDetails, formatWarning, resolveTerminalStyle } from './cli-terminal.js';
+import { formatCatalogueRecovery, formatReady, formatRequestLine, formatStartupDetails, formatWarning, resolveTerminalStyle } from './cli-terminal.js';
 import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, resolveGatewayStateDirectory, updateSavedGatewayMasterKey } from './control-plane/master-key-initialization.js';
 
 const DEFAULT_PORT = 4000;
@@ -60,9 +60,11 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
     ? { storePath: join(stateDirectory, 'config.json') } : {});
   const store = backends.configStore;
   let state = await readCatalogueAtBoot(store, async (port, error) => {
-    console.error(error.message);
-    await startCatalogueRecoveryServer(port, () => backends.close());
-    console.warn('[tokedex] catalogue recovery listener is live; readiness and inference remain unavailable. Repair the catalogue using the command above, then restart.');
+    const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: process.env }, homedir()) : undefined;
+    console.error(style === undefined ? error.message : formatCatalogueRecovery(style, error.message));
+    await startCatalogueRecoveryServer(port, error.recovery, () => backends.close());
+    const notice = '[tokedex] catalogue recovery listener is live; readiness and inference remain unavailable. Repair the catalogue using the command above, then restart.';
+    console.warn(style === undefined ? notice : formatWarning(style, notice));
   }, () => createControlCoordinatorFromEnv(process.env, store.location, coordinatorBackend(backends)));
   if (state === null) return;
   const compiled = createInstalledCompiledGatewayAuthority();

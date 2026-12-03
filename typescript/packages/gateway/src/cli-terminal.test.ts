@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { formatReady, formatRequestLine, formatStartupDetails, formatWarning, type TerminalStyle } from './cli-terminal.js';
+import { formatCatalogueRecovery, formatReady, formatRequestLine, formatStartupDetails, formatWarning, type TerminalStyle } from './cli-terminal.js';
 import type { RequestLogEntry } from './logging/logger.js';
 
 const PLAIN: TerminalStyle = { color: false, width: 80, home: '/home/operator' };
 const COLOR: TerminalStyle = { ...PLAIN, color: true };
 const AT = new Date(2001, 1, 3, 4, 5, 6);
+
+test('the recovery banner wraps the diagnosis without altering a copyable command', () => {
+  const command = 'node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue status --json';
+  const message = ['The stored catalogue is a recognized predecessor. The detached router transition requires approval.',
+    '', '1. Check catalogue status (read-only).', `   ${command}`, '', 'Details', '  Operator data retained.'].join('\n');
+  const styled = formatCatalogueRecovery({ ...COLOR, width: 40 }, message);
+  assert.ok(styled.includes('▲') && styled.includes('\x1b['));
+  assert.ok(styled.includes(`\n    ${command}\n`));
+  assert.ok(styled.includes('recognized\n  predecessor.'));
+  assert.ok(!formatCatalogueRecovery(PLAIN, message).includes('\x1b'));
+});
 
 const ENTRY: RequestLogEntry = {
   id: 'request-1',

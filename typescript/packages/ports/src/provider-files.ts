@@ -43,6 +43,8 @@ export interface ProviderFileUpload {
 
 export interface ProviderFilePageRequest {
   readonly pageSize: number;
+  /** Only files this provider account can still read. */
+  readonly account?: string;
   /** A previous page's `nextPageToken`; absent for the first page. */
   readonly pageToken?: string;
 }
@@ -55,10 +57,13 @@ export interface ProviderFilePage {
 
 export interface ProviderFileStore {
   /**
-   * Records an upload, counted at its declared size. Throws
+   * Reserves room at the upload's declared size. A reservation with no
+   * session URL is not readable until activation. Throws
    * `ProviderFileCapacityError` when the owner's ceilings cannot hold it.
    */
-  beginUpload(upload: ProviderFileUpload): Promise<void>;
+  beginUpload(upload: Omit<ProviderFileUpload, 'sessionUrl'> & { readonly sessionUrl?: string }): Promise<void>;
+  /** Connects the reservation to its upstream session. False if it is no longer reserved. */
+  activateUpload(ownerKey: string, uploadId: string, sessionUrl: string): Promise<boolean>;
   getUpload(ownerKey: string, uploadId: string): Promise<ProviderFileUpload | undefined>;
   /**
    * Replaces an upload with the file it produced. False when the upload is no
@@ -73,7 +78,7 @@ export interface ProviderFileStore {
   refreshFile(file: StoredProviderFile): Promise<void>;
   listFiles(ownerKey: string, page: ProviderFilePageRequest): Promise<ProviderFilePage>;
   /** Forgets a file. False when the owner held no such file. */
-  deleteFile(ownerKey: string, name: string): Promise<boolean>;
+  deleteFile(ownerKey: string, name: string, account?: string): Promise<boolean>;
 }
 
 export interface ProviderFileCapacity {
@@ -137,11 +142,15 @@ export function assertProviderFileKey(value: unknown, name: string): asserts val
   boundedString(value, name, MAX_KEY_BYTES);
 }
 
-export function assertProviderFileUpload(upload: ProviderFileUpload): void {
+export function assertProviderFileSessionUrl(sessionUrl: string): void {
+  boundedString(sessionUrl, 'sessionUrl', MAX_SESSION_URL_BYTES);
+}
+
+export function assertProviderFileUpload(upload: Parameters<ProviderFileStore['beginUpload']>[0]): void {
   assertProviderFileKey(upload.ownerKey, 'ownerKey');
   assertProviderFileKey(upload.uploadId, 'uploadId');
   assertProviderFileKey(upload.account, 'account');
-  boundedString(upload.sessionUrl, 'sessionUrl', MAX_SESSION_URL_BYTES);
+  if (upload.sessionUrl !== undefined) assertProviderFileSessionUrl(upload.sessionUrl);
   positiveInteger(upload.declaredBytes, 'declaredBytes');
   positiveInteger(upload.createdAt, 'createdAt');
   positiveInteger(upload.expiresAt, 'expiresAt');
@@ -239,18 +248,32 @@ export function createInMemoryProviderFileStore(options: InMemoryProviderFileSto
       for (const file of files.values()) if (file.ownerKey === upload.ownerKey) { count += 1; bytes += file.sizeBytes; }
       for (const held of uploads.values()) if (held.ownerKey === upload.ownerKey) { count += 1; bytes += held.declaredBytes; }
       if (count > maxFilesPerOwner || bytes > maxBytesPerOwner) throw new ProviderFileCapacityError();
-      uploads.set(id(upload.ownerKey, upload.uploadId), { ...upload });
+      uploads.set(id(upload.ownerKey, upload.uploadId), { ...upload, sessionUrl: upload.sessionUrl ?? '' });
+    },
+    async activateUpload(ownerKey, uploadId, sessionUrl) {
+      assertProviderFileSessionUrl(sessionUrl);
+      const key = id(ownerKey, uploadId);
+      const upload = uploads.get(key);
+      if (upload === undefined || upload.sessionUrl !== '' || upload.expiresAt <= now()) return false;
+      uploads.set(key, { ...upload, sessionUrl });
+      return true;
     },
     async getUpload(ownerKey, uploadId) {
       const upload = uploads.get(id(ownerKey, uploadId));
-      return upload === undefined || upload.expiresAt <= now() ? undefined : { ...upload };
+      return upload === undefined || upload.sessionUrl === '' || upload.expiresAt <= now() ? undefined : { ...upload };
     },
     async completeUpload(ownerKey, uploadId, file) {
       assertStoredProviderFile(file);
       if (file.ownerKey !== ownerKey) throw new ProviderFileRecordError('a completed upload must belong to its owner');
       sweep();
-      if (!uploads.delete(id(ownerKey, uploadId))) return false;
-      files.set(id(ownerKey, file.name), copyFile(file));
+      const key = id(ownerKey, uploadId);
+      const upload = uploads.get(key);
+      if (upload === undefined || upload.sessionUrl === '' || upload.account !== file.account) return false;
+      uploads.delete(key);
+      const name = id(ownerKey, file.name);
+      const held = files.get(name);
+      if (held !== undefined && held.account !== file.account) return false;
+      files.set(name, copyFile(file));
       return true;
     },
     async abandonUpload(ownerKey, uploadId) {
@@ -264,7 +287,7 @@ export function createInMemoryProviderFileStore(options: InMemoryProviderFileSto
       assertStoredProviderFile(file);
       const key = id(file.ownerKey, file.name);
       const held = files.get(key);
-      if (held === undefined) return;
+      if (held === undefined || held.account !== file.account) return;
       files.set(key, { ...held, resource: copyFile(file).resource, expiresAt: file.expiresAt });
     },
     async listFiles(ownerKey, page) {
@@ -273,7 +296,8 @@ export function createInMemoryProviderFileStore(options: InMemoryProviderFileSto
       if (page.pageToken !== undefined && cursor === undefined) throw new ProviderFileRecordError('pageToken is invalid');
       const at = now();
       const owned = [...files.values()]
-        .filter((file) => file.ownerKey === ownerKey && file.expiresAt > at && (cursor === undefined || afterProviderFileCursor(file, cursor)))
+        .filter((file) => file.ownerKey === ownerKey && (page.account === undefined || page.account === file.account)
+          && file.expiresAt > at && (cursor === undefined || afterProviderFileCursor(file, cursor)))
         .sort(compareProviderFiles);
       const listed = owned.slice(0, page.pageSize).map(copyFile);
       const last = listed.at(-1);
@@ -281,11 +305,12 @@ export function createInMemoryProviderFileStore(options: InMemoryProviderFileSto
         ? { files: listed, nextPageToken: encodeProviderFileCursor(last) }
         : { files: listed };
     },
-    async deleteFile(ownerKey, name) {
+    async deleteFile(ownerKey, name, account) {
       const key = id(ownerKey, name);
       const file = files.get(key);
+      if (file === undefined || (account !== undefined && file.account !== account)) return false;
       files.delete(key);
-      return file !== undefined && file.expiresAt > now();
+      return file.expiresAt > now();
     },
   };
 }

@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:f2f24f3cab04445474e0506829a6ea73823ab19127a5cbae3f39feb932dcf47f",
+      "contentDigest": "sha256:275ffca3a3807ab97015955f6f3470a8db77f4c12b16f3ec98e26c3347f383dc",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -18616,6 +18616,12 @@
               "effort": "high",
               "reasoning": "enabled",
               "variantId": "high"
+            },
+            {
+              "displayName": "Gemini 4 Argon (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
             }
           ]
         },
@@ -18736,6 +18742,18 @@
               "effort": "high",
               "reasoning": "enabled",
               "variantId": "high"
+            },
+            {
+              "displayName": "Gemini 4 Carbon (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
+              "displayName": "Gemini 4 Carbon (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
             }
           ]
         },
@@ -18851,6 +18869,24 @@
           ],
           "upstreamModelId": "gemini-4-hydrogen",
           "variants": [
+            {
+              "displayName": "Gemini 4 Hydrogen (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "Gemini 4 Hydrogen (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
+              "displayName": "Gemini 4 Hydrogen (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
             {
               "displayName": "Gemini 4 Hydrogen (Xhigh)",
               "effort": "xhigh",
@@ -18971,6 +19007,24 @@
           ],
           "upstreamModelId": "gemini-4-neon",
           "variants": [
+            {
+              "displayName": "Gemini 4 Neon (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "Gemini 4 Neon (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
+              "displayName": "Gemini 4 Neon (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
             {
               "displayName": "Gemini 4 Neon (Xhigh)",
               "effort": "xhigh",
@@ -26035,10 +26089,34 @@
           "upstreamModelId": "gpt-6.2-astra",
           "variants": [
             {
+              "displayName": "GPT-6.2 Astra (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "GPT-6.2 Astra (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
               "displayName": "GPT-6.2 Astra (Max)",
               "effort": "max",
               "reasoning": "enabled",
               "variantId": "max"
+            },
+            {
+              "displayName": "GPT-6.2 Astra (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "GPT-6.2 Astra (Xhigh)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
             }
           ]
         },
@@ -26104,10 +26182,34 @@
           "upstreamModelId": "gpt-6.2-sol",
           "variants": [
             {
+              "displayName": "GPT-6.2 Sol (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "GPT-6.2 Sol (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
               "displayName": "GPT-6.2 Sol (Max)",
               "effort": "max",
               "reasoning": "enabled",
               "variantId": "max"
+            },
+            {
+              "displayName": "GPT-6.2 Sol (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "GPT-6.2 Sol (Xhigh)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
             }
           ]
         },
@@ -28390,6 +28492,15 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.responses.image-input.v1",
                   "parameterBindings": []
                 },
@@ -28416,10 +28527,34 @@
           "upstreamModelId": "gpt-6.2-astra",
           "variants": [
             {
+              "displayName": "GPT-6.2 Astra (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "GPT-6.2 Astra (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
               "displayName": "GPT-6.2 Astra (Max)",
               "effort": "max",
               "reasoning": "enabled",
               "variantId": "max"
+            },
+            {
+              "displayName": "GPT-6.2 Astra (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "GPT-6.2 Astra (Xhigh)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
             }
           ]
         },
@@ -28465,6 +28600,15 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.responses.image-input.v1",
                   "parameterBindings": []
                 },
@@ -28491,10 +28635,34 @@
           "upstreamModelId": "gpt-6.2-sol",
           "variants": [
             {
+              "displayName": "GPT-6.2 Sol (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "GPT-6.2 Sol (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
               "displayName": "GPT-6.2 Sol (Max)",
               "effort": "max",
               "reasoning": "enabled",
               "variantId": "max"
+            },
+            {
+              "displayName": "GPT-6.2 Sol (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "GPT-6.2 Sol (Xhigh)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
             }
           ]
         },
@@ -33959,6 +34127,12 @@
               "effort": "high",
               "reasoning": "enabled",
               "variantId": "high"
+            },
+            {
+              "displayName": "Gemini 4 Argon (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
             }
           ]
         },
@@ -38110,17 +38284,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:83c3f935cae52ef004f878f8482215a5a4be91661324da8035c51344560563cd",
+      "revision": "sha256:7ea6d602c3e5d56a7b35ff5bef5d3840b4e5793308243e3e40173876394c48b2",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-        "sourceSnapshotDigest": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "sourceSnapshotDigest": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:559af4994c8eea209613e1f9e5bb7ef8dc76270890b626e0db1956acdc4c00ff",
+      "contentDigest": "sha256:18cb4896d862500078cba58105439ace8aace2131f605b951467a847335d0630",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -38195,6 +38369,15 @@
                 {
                   "parameterDomainId": "domain.openai.gpt-6-2-astra.responses.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
                 }
               ]
             },
@@ -38309,6 +38492,15 @@
                 {
                   "parameterDomainId": "domain.openai.gpt-6-2-sol.responses.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
                 }
               ]
             },
@@ -91044,6 +91236,15 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.responses.image-input.v1",
                   "parameterBindings": []
                 },
@@ -91102,6 +91303,15 @@
                 {
                   "behaviorContractId": "behavior.openai.responses.namespace.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
                 },
                 {
                   "behaviorContractId": "behavior.responses.image-input.v1",
@@ -104638,9 +104848,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:7870ade0136d0db6ea9d95eb14e0578013a5164c03e64b38bb0f81fd1d6079fd",
+      "revision": "sha256:f9ed75ccbcbd9944dc762927e1fd51d196e377db729af0ff520b2cdaff8ba388",
       "revisionInputs": {
-        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -105087,7 +105297,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:8878b6dcf60fe5420447dbd065feee898b84a096a1f548df5c935dde813b3ea1",
+    "contentDigest": "sha256:4397d6efe0e1ff4187fd43fcc45269580595bfd1eaac5165114a27576a7ab844",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -153127,6 +153337,7 @@
       {
         "canonicalModelId": "aa-release:gpt-6-2-astra",
         "capabilities": [
+          "continuation.provider-state",
           "conversation.history",
           "input.file",
           "input.image",
@@ -153156,6 +153367,15 @@
             {
               "behaviorContractId": "behavior.openai.responses.namespace.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.responses.reasoning.v1",
@@ -153299,6 +153519,7 @@
       {
         "canonicalModelId": "aa-release:gpt-6-2-sol",
         "capabilities": [
+          "continuation.provider-state",
           "conversation.history",
           "input.file",
           "input.image",
@@ -153328,6 +153549,15 @@
             {
               "behaviorContractId": "behavior.openai.responses.namespace.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.responses.reasoning.v1",
@@ -219956,6 +220186,12 @@
             "effort": "high",
             "reasoning": "enabled",
             "variantId": "high"
+          },
+          {
+            "displayName": "Gemini 4 Argon (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
           }
         ]
       },
@@ -220343,6 +220579,18 @@
             "effort": "high",
             "reasoning": "enabled",
             "variantId": "high"
+          },
+          {
+            "displayName": "Gemini 4 Carbon (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Gemini 4 Carbon (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
           }
         ]
       },
@@ -220725,6 +220973,24 @@
         "trustedImplementationId": "google.direct",
         "upstreamModelId": "gemini-4-hydrogen",
         "variants": [
+          {
+            "displayName": "Gemini 4 Hydrogen (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "Gemini 4 Hydrogen (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Gemini 4 Hydrogen (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
           {
             "displayName": "Gemini 4 Hydrogen (Xhigh)",
             "effort": "xhigh",
@@ -221112,6 +221378,24 @@
         "trustedImplementationId": "google.direct",
         "upstreamModelId": "gemini-4-neon",
         "variants": [
+          {
+            "displayName": "Gemini 4 Neon (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "Gemini 4 Neon (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Gemini 4 Neon (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
           {
             "displayName": "Gemini 4 Neon (Xhigh)",
             "effort": "xhigh",
@@ -241914,10 +242198,34 @@
         "upstreamModelId": "gpt-6.2-astra",
         "variants": [
           {
+            "displayName": "GPT-6.2 Astra (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "GPT-6.2 Astra (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
             "displayName": "GPT-6.2 Astra (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
+          },
+          {
+            "displayName": "GPT-6.2 Astra (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "GPT-6.2 Astra (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
           }
         ]
       },
@@ -242138,10 +242446,34 @@
         "upstreamModelId": "gpt-6.2-sol",
         "variants": [
           {
+            "displayName": "GPT-6.2 Sol (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "GPT-6.2 Sol (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
             "displayName": "GPT-6.2 Sol (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
+          },
+          {
+            "displayName": "GPT-6.2 Sol (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "GPT-6.2 Sol (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
           }
         ]
       },
@@ -247147,6 +247479,15 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                    "parameterId": "continuation.provider-state-kind"
+                  }
+                ]
+              },
+              {
                 "behaviorContractId": "behavior.openai.responses.reasoning.v1",
                 "parameterBindings": [
                   {
@@ -247291,10 +247632,34 @@
         "upstreamModelId": "gpt-6.2-astra",
         "variants": [
           {
+            "displayName": "GPT-6.2 Astra (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "GPT-6.2 Astra (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
             "displayName": "GPT-6.2 Astra (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
+          },
+          {
+            "displayName": "GPT-6.2 Astra (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "GPT-6.2 Astra (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
           }
         ]
       },
@@ -247347,6 +247712,15 @@
               {
                 "behaviorContractId": "behavior.openai.responses.namespace.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                    "parameterId": "continuation.provider-state-kind"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.responses.reasoning.v1",
@@ -247493,10 +247867,34 @@
         "upstreamModelId": "gpt-6.2-sol",
         "variants": [
           {
+            "displayName": "GPT-6.2 Sol (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "GPT-6.2 Sol (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
             "displayName": "GPT-6.2 Sol (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
+          },
+          {
+            "displayName": "GPT-6.2 Sol (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "GPT-6.2 Sol (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
           }
         ]
       },
@@ -263477,6 +263875,12 @@
             "effort": "high",
             "reasoning": "enabled",
             "variantId": "high"
+          },
+          {
+            "displayName": "Gemini 4 Argon (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
           }
         ]
       },
@@ -270576,28 +270980,28 @@
         ]
       }
     ],
-    "revision": "sha256:7fc8f60d58a760c96e45ebba7e0dd931922ba9e66c641af7edafff6664dbd65a",
+    "revision": "sha256:b5540df119d45d5be8b949b35de97825479d5baacac5bbd6fa5394dc105c3fe5",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:a4123246a0b84581b3b865e820d609581c55e8807c93c7bc5ea2a7406378b11b",
+      "adapterRegistryDigest": "sha256:6d6fd44bc9d637f1efb01c17f9a4e2f7c4a1b294af3395346ba9497174b48d2c",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:255ab987dea0909a58f62b607720dd7f7b8f7367ed80b3e55fb391b4c6b76a15",
-        "revision": "sha256:8547c7c9f98e7c9097cc1bb268ed58ac42c21983a0d26cdf9851e1a99ad01942"
+        "contentDigest": "sha256:aa61519989a38c1f09a1dba724fa2a62a3e25d53d5ba466b281ff89305ce9f07",
+        "revision": "sha256:c67ced7327aa7cfdc3b3d4e3b97c341460f9a84251576d48cd81dc3fc4084e2d"
       },
-      "catalogueDigest": "sha256:f2f24f3cab04445474e0506829a6ea73823ab19127a5cbae3f39feb932dcf47f",
+      "catalogueDigest": "sha256:275ffca3a3807ab97015955f6f3470a8db77f4c12b16f3ec98e26c3347f383dc",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:fc36ec8cd4ee3e24edea23659ab3d358cef7f8457a6c617dc8a325c87506c2cd",
-      "projectionContractRegistryDigest": "sha256:5c4bcdfac20cfe379d932472012ae27a520b452f0c52b8be9c503e65ce3bb940",
-      "reviewedSourceDigest": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371",
-      "routingStrategyRegistryDigest": "sha256:42d3b3c47d07f9cb2a2d3ebc64693f1a748b703b75f655939fa5d48dad14c3e6",
+      "modelGroupStrategyRegistryDigest": "sha256:8dccc7c3ace997f8807d526595c494d2796c4d98833f7b48402445ca315e3c58",
+      "projectionContractRegistryDigest": "sha256:96d6dd5559c330b26cd591d56e2ffbce679e72de822d4fade815de96036d0391",
+      "reviewedSourceDigest": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c",
+      "routingStrategyRegistryDigest": "sha256:5626ef044d8497e3a7ba39dc852b62600e53a03a43528985a121940f9b05a1b4",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:559af4994c8eea209613e1f9e5bb7ef8dc76270890b626e0db1956acdc4c00ff"
+      "tenantConfigurationDigest": "sha256:18cb4896d862500078cba58105439ace8aace2131f605b951467a847335d0630"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:3fd34f028a39c3ac282c836a61692cfb82f144d44e072457142cace82d02f8fa",
+    "contentDigest": "sha256:207460c67f76c09fb5c12c2c978452f1a8c00d86e0c82370d6efdbab27705017",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -288361,6 +288765,21 @@
               "seconds": 1269.1
             },
             "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "8.629243"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 47.6
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 976.7
+            },
+            "variantId": "medium"
           }
         ]
       },
@@ -288381,12 +288800,87 @@
               "seconds": 1650.8
             },
             "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "7.186577"
+            },
+            "effort": "low",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 54.2
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 1235.4
+            },
+            "variantId": "low"
+          },
+          {
+            "costPerTask": {
+              "usd": "6.585777"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 58.3
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 1518.2
+            },
+            "variantId": "medium"
           }
         ]
       },
       {
         "modelId": "aa-release:gemini-4-hydrogen",
         "variants": [
+          {
+            "costPerTask": {
+              "usd": "1.873314"
+            },
+            "effort": "high",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 50.8
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 404.1
+            },
+            "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.367371"
+            },
+            "effort": "low",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 26.9
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 63.1
+            },
+            "variantId": "low"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.797987"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 41.2
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 194.1
+            },
+            "variantId": "medium"
+          },
           {
             "costPerTask": {
               "usd": "3.160159"
@@ -288407,6 +288901,51 @@
       {
         "modelId": "aa-release:gemini-4-neon",
         "variants": [
+          {
+            "costPerTask": {
+              "usd": "3.74275"
+            },
+            "effort": "high",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 59.6
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 831.6
+            },
+            "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.881896"
+            },
+            "effort": "low",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 44.1
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 191.3
+            },
+            "variantId": "low"
+          },
+          {
+            "costPerTask": {
+              "usd": "1.904556"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 54.9
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 436.4
+            },
+            "variantId": "medium"
+          },
           {
             "costPerTask": {
               "usd": "6.444838"
@@ -289223,6 +289762,36 @@
         "variants": [
           {
             "costPerTask": {
+              "usd": "2.073875"
+            },
+            "effort": "high",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 60.1
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 545.1
+            },
+            "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.661705"
+            },
+            "effort": "low",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 45.7
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 171.8
+            },
+            "variantId": "low"
+          },
+          {
+            "costPerTask": {
               "usd": "3.997906"
             },
             "effort": "max",
@@ -289235,12 +289804,72 @@
               "seconds": 715.5
             },
             "variantId": "max"
+          },
+          {
+            "costPerTask": {
+              "usd": "1.617688"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 57
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 405.5
+            },
+            "variantId": "medium"
+          },
+          {
+            "costPerTask": {
+              "usd": "2.521143"
+            },
+            "effort": "xhigh",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 61.6
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 680.2
+            },
+            "variantId": "xhigh"
           }
         ]
       },
       {
         "modelId": "aa-release:gpt-6-2-sol",
         "variants": [
+          {
+            "costPerTask": {
+              "usd": "0.563645"
+            },
+            "effort": "high",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 54.9
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 385.6
+            },
+            "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.183585"
+            },
+            "effort": "low",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 40.6
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 119.1
+            },
+            "variantId": "low"
+          },
           {
             "costPerTask": {
               "usd": "1.01438"
@@ -289255,6 +289884,36 @@
               "seconds": 620.2
             },
             "variantId": "max"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.406056"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 52.7
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 261.2
+            },
+            "variantId": "medium"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.647968"
+            },
+            "effort": "xhigh",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 55.7
+            },
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 445.6
+            },
+            "variantId": "xhigh"
           }
         ]
       },
@@ -291009,10 +291668,10 @@
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
     "rankingAsOf": "2026-12-02T23:59:59.999Z",
-    "revision": "sha256:f106a96062d411a17b8f6412a39b4802dc69b0e17e239ee2c799e2573d4e0ff3",
+    "revision": "sha256:766abd586b2d9c6ef49285480a3b90c5991945780229f4b773404a0dd597b38f",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
-      "metadataSnapshotDigest": "sha256:bd985886d3f676e63bd06752a48e8f0d1ea1fdd1daa2ca56c1bcb79afeceaeeb",
+      "metadataSnapshotDigest": "sha256:15156a51f57bf124c719423021c2fdbfdd03f20080fa515f0d56a29dee3c67ac",
       "priceLedgerDigest": "sha256:e264c23bba0ead128e8c73b10297e2f0970517d0e511c3d4aa695c45ef4ce64c",
       "projectionDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96"
     },
@@ -291020,7 +291679,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:a4123246a0b84581b3b865e820d609581c55e8807c93c7bc5ea2a7406378b11b",
+      "contentDigest": "sha256:6d6fd44bc9d637f1efb01c17f9a4e2f7c4a1b294af3395346ba9497174b48d2c",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -313051,9 +313710,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:838d5fca8bfce46d18b5cf43b675fa7f56e481683534d49295a5c88fd849009f",
+      "revision": "sha256:3ea95e20f3f920ddaa7011c34175670ab2129d3768ca3230df00b1d3dbd9275c",
       "revisionInputs": {
-        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -313886,7 +314545,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:255ab987dea0909a58f62b607720dd7f7b8f7367ed80b3e55fb391b4c6b76a15",
+      "contentDigest": "sha256:aa61519989a38c1f09a1dba724fa2a62a3e25d53d5ba466b281ff89305ce9f07",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -322089,6 +322748,14 @@
               },
               {
                 "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.2-astra"
+              },
+              {
+                "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.2-sol"
+              },
+              {
+                "providerApiId": "openai-responses",
                 "upstreamModelId": "o3-2025-04-16"
               },
               {
@@ -323241,9 +323908,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:8547c7c9f98e7c9097cc1bb268ed58ac42c21983a0d26cdf9851e1a99ad01942",
+      "revision": "sha256:c67ced7327aa7cfdc3b3d4e3b97c341460f9a84251576d48cd81dc3fc4084e2d",
       "revisionInputs": {
-        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -347837,6 +348504,15 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.responses.image-input.v1",
                   "parameterBindings": []
                 },
@@ -347898,6 +348574,15 @@
                 {
                   "behaviorContractId": "behavior.openai.responses.namespace.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
                 },
                 {
                   "behaviorContractId": "behavior.responses.image-input.v1",
@@ -354794,10 +355479,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:fc36ec8cd4ee3e24edea23659ab3d358cef7f8457a6c617dc8a325c87506c2cd",
-      "revision": "sha256:f9ca52f65da7c29296bd88cef6207108917fa114d5f6a0fdea39111883a32669",
+      "contentDigest": "sha256:8dccc7c3ace997f8807d526595c494d2796c4d98833f7b48402445ca315e3c58",
+      "revision": "sha256:e2ecf243f06a8f834b7845cc4ac5eba27e3b8db077104f6759ad650741eb62b4",
       "revisionInputs": {
-        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -354883,7 +355568,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:5c4bcdfac20cfe379d932472012ae27a520b452f0c52b8be9c503e65ce3bb940",
+      "contentDigest": "sha256:96d6dd5559c330b26cd591d56e2ffbce679e72de822d4fade815de96036d0391",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -356460,17 +357145,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:bcbefa01c66d0448d19d231f23f4e549ab511de8a01f25f12e5c64cb55438f01",
+      "revision": "sha256:2f4964d38b34340d71f028f6cc04be0b6de47e912a992299d37804d7c5b916b5",
       "revisionInputs": {
-        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:42d3b3c47d07f9cb2a2d3ebc64693f1a748b703b75f655939fa5d48dad14c3e6",
-      "revision": "sha256:88fecb81becd96b4e079a652aba63acf1fdf2c2f7e33c5f94344c03338e60913",
+      "contentDigest": "sha256:5626ef044d8497e3a7ba39dc852b62600e53a03a43528985a121940f9b05a1b4",
+      "revision": "sha256:9141de04995d8c4b782e86284d9ca21b130c08b96bff8e24b626fccbbb32af5b",
       "revisionInputs": {
-        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
+        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

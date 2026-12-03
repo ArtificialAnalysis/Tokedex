@@ -137,7 +137,7 @@ test('unrecognized or newer catalogue refuses without writes and boots a health-
       assert.match(error.message, /catalogue preview/);
       assert.match(error.message, /catalogue apply/);
       assert.doesNotMatch(error.message, /catalogue rebuild/);
-      recovery = await startCatalogueRecoveryServer(port, async () => {});
+      recovery = await startCatalogueRecoveryServer(port, error.recovery, async () => {});
     });
     assert.equal(result, null, 'boot owner must return before access/provider composition');
     const base = `http://127.0.0.1:${recovery!.port}`;
@@ -146,8 +146,9 @@ test('unrecognized or newer catalogue refuses without writes and boots a health-
     assert.equal(ready.status, 503);
     const reason = await ready.text();
     assert.match(reason, /catalogue_recovery_required/);
-    assert.match(reason, /unrecognized or incompatible/);
-    assert.match(reason, /catalogue rebuild --acknowledge/);
+    assert.match(reason, /cannot adopt the stored catalogue automatically/);
+    assert.match(reason, /catalogue status --json.*catalogue preview.*catalogue apply --acknowledge <reviewDigest>/);
+    assert.doesNotMatch(reason, /recognized predecessor|catalogue rebuild/);
     for (const path of ['/v1/models', '/v1/chat/completions', '/control/catalogue/reports', '/auth/v1/config']) assert.equal((await fetch(`${base}${path}`)).status, 503);
     assert.deepEqual(await f.documents.read(), f.original);
   } finally { await recovery?.close(); }

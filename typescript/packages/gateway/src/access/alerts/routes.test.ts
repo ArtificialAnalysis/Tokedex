@@ -34,10 +34,12 @@ import {
 } from '../control-plane.fixtures.js';
 import { MASTER } from '../access.fixtures.js';
 import { PASSIVE_REQUEST_HEADER, STEP_UP_WINDOW_MS } from '../contract/index.js';
+import { AuditUnavailableError } from '../../control-plane/mutation-coordinator.js';
 import { alertAddressRecipient, parseAlertChannelSecrets } from '../../limits/alert-channels.js';
 import { ALERT_CHANNEL_KIND, ALERT_CHANNEL_SECRET_KIND, LIMITS_NAMESPACE, type SlackAlertChannel } from '../../limits/entities.js';
 import { slackHookUrl, slackMessageOf, startSlackMock, startStubSmtp, type SlackMock, type StubSmtp } from './alerts.fixtures.js';
 import { alertSecretSlot, openAlertField, sealAlertField } from './channel-secrets.js';
+import { TEST_SEND_INTERVAL_MS } from './routes.js';
 
 type Body = Record<string, unknown>;
 
@@ -565,7 +567,7 @@ describe('spend alerts: test sends', () => {
     assert.match(post!.body, new RegExp(`the Tokedex gateway at ${ORIGIN.replaceAll('.', '\\.')}`, 'u'), 'named by its public URL');
     assert.doesNotMatch(post!.body, /\$/u);
 
-    assert.deepEqual(await harness.store.revision(), revision, 'a test writes nothing');
+    assert.deepEqual(await harness.store.revision(), revision, 'the cooldown does not change the access revision');
     assert.deepEqual((await committed(harness)).filter(([action]) => action === 'alert_channel.test').at(-1), ['alert_channel.test', undefined]);
     assertNoSecret(JSON.stringify(await harness.journal()), 'the journal');
     assert.ok(harness.warnings.every((warning) => !warning.includes(HOOK_TOKEN)));
@@ -576,6 +578,39 @@ describe('spend alerts: test sends', () => {
 
 
 
+
+  it('allows another test after the cooldown ends or the connection changes', async () => {
+    const page = await signIn(harness, ADMIN_USER);
+    const { id } = await createSlack(harness, page);
+    const before = slack.received.length;
+    assert.equal((await test(harness, page, id)).status, 200);
+    harness.now += TEST_SEND_INTERVAL_MS - 1;
+    const blocked = await test(harness, page, id);
+    assert.deepEqual([blocked.status, code(blocked), blocked.headers.get('retry-after')], [429, 'test_send_throttled', '1']);
+    harness.now += 1;
+    assert.equal((await test(harness, page, id)).status, 200);
+    const edit = await call(harness, 'PATCH', `/alert-channels/${id}`, page, { name: 'Finance' });
+    assert.equal(edit.status, 200, edit.text);
+    assert.equal((await test(harness, page, id)).status, 200);
+    assert.equal(slack.received.length, before + 3);
+  });
+
+  it('releases a test allowance when journaling fails before the send', async () => {
+    const gateway = await gatewayWith({ seed, alerts: { keyWrapper: () => wrapper, slackDispatcher: slack.dispatcher } });
+    const page = await signIn(gateway, ADMIN_USER);
+    const { id } = await createSlack(gateway, page);
+    const before = slack.received.length;
+    const runMutation = gateway.coordinator.runMutation;
+    try {
+      gateway.coordinator.runMutation = async () => { throw new AuditUnavailableError('journal_degraded'); };
+      assert.equal((await test(gateway, page, id)).status, 503);
+      assert.equal(slack.received.length, before);
+    } finally {
+      gateway.coordinator.runMutation = runMutation;
+    }
+    assert.equal((await test(gateway, page, id)).status, 200);
+    assert.equal(slack.received.length, before + 1);
+  });
 
   it('refuses a test whose URL the key cannot open, sending nothing', async () => {
     let current = new InMemoryKeyWrapper();
