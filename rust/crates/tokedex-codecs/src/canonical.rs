@@ -2992,7 +2992,7 @@ pub fn analyze_native_request_with_policy(
             "provider.google.reasoning_state_in_thought_signatures",
             "$.include",
             "encrypted reasoning request",
-            "Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep.",
+            "Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep. A thought with no state of its own carries the empty no-replay-state marker, so a stateless client can pass it back.",
         ))
     } else if encrypted_reasoning_disclosed {
         Some((

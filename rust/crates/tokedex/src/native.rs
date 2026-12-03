@@ -253,6 +253,16 @@ fn stream<T: Send + 'static>(
         }
     })
 }
+/// The request facts the Responses egress depends on.
+fn responses_egress(input: &wire::ResponsesRequest) -> codecs::ResponsesEgressOptions {
+    codecs::ResponsesEgressOptions {
+        encrypted_reasoning_requested: input.include.as_ref().is_some_and(|include| {
+            include
+                .iter()
+                .any(|entry| entry == "reasoning.encrypted_content")
+        }),
+    }
+}
 impl ResponsesResource<'_> {
     /// Create a native Responses result, with Router-owned continuation IDs.
     pub async fn create(
@@ -276,10 +286,11 @@ impl ResponsesResource<'_> {
         };
         let input = input.typed()?;
         let model = input.model.clone();
+        let egress = responses_egress(&input);
         let mut call = options(self.router, "openai.responses")?;
         let request = crate::secrets::bind(request_body(&input, false)?, &mut call)?;
         let (response, fidelity) = engine.respond_with_fidelity(request, call, false).await?;
-        let mut response = codecs::encode_responses_response(&response, &model)?;
+        let mut response = codecs::encode_responses_response_with(&response, &model, egress)?;
         if fidelity.policy == tokedex_core::ir::FidelityPolicy::BestEffort {
             response.fields.insert(
                 "x-tokedex-fidelity-v1".into(),
@@ -362,6 +373,7 @@ impl ResponsesResource<'_> {
             Err(error) => return failed(error),
         };
         let model = input.model.clone();
+        let egress = responses_egress(&input);
         let mut decision_attached = false;
         let mut call = match options(self.router, "openai.responses") {
             Ok(call) => call,
@@ -370,7 +382,7 @@ impl ResponsesResource<'_> {
         let input = request_body(&input, true)
             .and_then(|request| crate::secrets::bind(request, &mut call).map_err(Error::from));
         stream(engine, input, call, move |event, fidelity| {
-            let mut events = codecs::encode_responses_event(event, &model)?;
+            let mut events = codecs::encode_responses_event_with(event, &model, egress)?;
             if fidelity.policy == tokedex_core::ir::FidelityPolicy::BestEffort
                 && !decision_attached
                 && !events.is_empty()

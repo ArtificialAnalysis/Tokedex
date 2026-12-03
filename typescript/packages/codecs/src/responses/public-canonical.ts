@@ -62,6 +62,12 @@ const ANTHROPIC_REDACTED_THINKING_ENVELOPE = 'tokedex.anthropic-redacted-thinkin
 const XAI_REASONING_ENVELOPE = 'tokedex.xai-reasoning.v1:';
 const BEDROCK_REASONING_ENVELOPE = 'tokedex.bedrock-reasoning.v1:';
 const BEDROCK_REDACTED_REASONING_ENVELOPE = 'tokedex.bedrock-redacted-reasoning.v1:';
+// A router-issued reasoning item with no replay state at all (a Gemini thought,
+// a Chat-lane reasoning_content) has nothing to pass back. A stateless client
+// that asked for encrypted reasoning still needs an encrypted_content to carry
+// the item into its next turn, so it gets this exact marker, which carries
+// nothing and is dropped when it comes back.
+const NO_REPLAY_STATE_MARKER = 'tokedex.no-replay-state.v1:';
 
 // Opaque encrypted content (OpenAI's, or any not in a router envelope) that
 // looks like a router envelope, or like this escape, rides in this escape and
@@ -69,7 +75,7 @@ const BEDROCK_REDACTED_REASONING_ENVELOPE = 'tokedex.bedrock-redacted-reasoning.
 const OPAQUE_ENCRYPTED_CONTENT_ENVELOPE = 'tokedex.opaque-encrypted-content.v1:';
 const RESERVED_ENCRYPTED_CONTENT_NAMESPACES = [
   ANTHROPIC_THINKING_ENVELOPE, MINIMAX_THINKING_ENVELOPE, ANTHROPIC_REDACTED_THINKING_ENVELOPE, XAI_REASONING_ENVELOPE,
-  BEDROCK_REASONING_ENVELOPE, BEDROCK_REDACTED_REASONING_ENVELOPE, OPAQUE_ENCRYPTED_CONTENT_ENVELOPE,
+  BEDROCK_REASONING_ENVELOPE, BEDROCK_REDACTED_REASONING_ENVELOPE, OPAQUE_ENCRYPTED_CONTENT_ENVELOPE, NO_REPLAY_STATE_MARKER,
 ].map((envelope) => envelope.slice(0, -'v1:'.length));
 
 function publicOpaqueEncryptedContent(value: string): string {
@@ -84,6 +90,16 @@ function opaqueEncryptedContent(encryptedContent: string | null | undefined): st
   try { raw = JSON.parse(encryptedContent.slice(OPAQUE_ENCRYPTED_CONTENT_ENVELOPE.length)); } catch { raw = undefined; }
   if (typeof raw !== 'string' || raw === '') throw new WireParseError('$.encrypted_content: invalid opaque encrypted content envelope');
   return raw;
+}
+
+// The marker is dropped on the way in; it is never forwarded upstream. Anything
+// else in its namespace, or the marker on an item the router did not issue, is
+// refused rather than read as some provider's encrypted state.
+function withoutNoReplayStateMarker(encryptedContent: string | null | undefined, id: string | undefined, path: string): string | null | undefined {
+  if (typeof encryptedContent !== 'string' || !encryptedContent.startsWith(NO_REPLAY_STATE_MARKER.slice(0, -'v1:'.length))) return encryptedContent;
+  if (encryptedContent !== NO_REPLAY_STATE_MARKER) throw new WireParseError(`${path}.encrypted_content: malformed no-replay-state marker`);
+  if (id === undefined || !isRouterReasoningId(id)) throw new WireParseError(`${path}.encrypted_content: no-replay-state marker on a reasoning item the router did not issue`);
+  return undefined;
 }
 
 function envelopedReplayState(encryptedContent: string | null | undefined) {
@@ -620,9 +636,10 @@ function inputItemFromWire(
       : { ...common, role }, extensionFor(value, knownKeys)) as InputItem;
   }
   if (type === 'reasoning') {
-    const wireEncryptedContent = value['encrypted_content'] === null || typeof value['encrypted_content'] === 'string'
+    const sentEncryptedContent = value['encrypted_content'] === null || typeof value['encrypted_content'] === 'string'
       ? value['encrypted_content']
       : undefined;
+    const wireEncryptedContent = withoutNoReplayStateMarker(sentEncryptedContent, id, path);
     const envelopedState = envelopedReplayState(wireEncryptedContent);
     const encryptedContent = opaqueEncryptedContent(wireEncryptedContent);
     return attachExtension({
@@ -1010,7 +1027,13 @@ function toolToWire(tool: ToolDefinition, path: string): unknown {
   return mergeExtension(mapKnownKeysToWire(rest, CANONICAL_TO_WIRE_KEYS), tool, path);
 }
 
-function outputItemToWire(item: OutputItem, path: string): unknown {
+/** Request facts the Responses egress needs beyond the canonical result. */
+export interface ResponsesEgressOptions {
+  /** The request's include named reasoning.encrypted_content. */
+  readonly encryptedReasoningRequested?: boolean;
+}
+
+function outputItemToWire(item: OutputItem, path: string, options: ResponsesEgressOptions = {}): unknown {
   if (item.type === 'opaque') {
     if (item.dialect !== 'openai.responses') throw new FidelityError([{ path, feature: item.dialect, fidelity: 'unsupported' }]);
     const wire = item.data as Record<string, unknown>;
@@ -1035,8 +1058,10 @@ function outputItemToWire(item: OutputItem, path: string): unknown {
       throw new FidelityError([{ path: `${path}.providerState`, feature: 'reasoning encrypted content mismatch', fidelity: 'unsupported' }]);
     }
     const opaque = item.encryptedContent ?? (state?.type === 'openai.reasoning' ? state.encryptedContent : undefined);
+    const stateless = options.encryptedReasoningRequested === true && state === undefined && item.encryptedContent == null && isRouterReasoningId(item.id);
     const encryptedContent = typeof opaque === 'string' ? publicOpaqueEncryptedContent(opaque)
-      : opaque ?? (state !== undefined && state.type !== 'openai.reasoning' ? envelopedEncryptedContent(state) : undefined);
+      : opaque ?? (state !== undefined && state.type !== 'openai.reasoning' ? envelopedEncryptedContent(state)
+        : stateless ? NO_REPLAY_STATE_MARKER : undefined);
     const summary = item.summary.length > 0
       ? item.summary
       : state?.type === 'anthropic.thinking' || state?.type === 'minimax.thinking'
@@ -1258,6 +1283,7 @@ function incompleteDetails(response: CanonicalResponse): JsonObject | null | und
 export function encodeCanonicalResponsesResponse(
   result: ModelInvocationResult,
   context: IngressRequestContext,
+  options: ResponsesEgressOptions = {},
 ): ResponsesPublicWireResponse {
   if (context.dialect !== 'openai.responses') throw new FidelityError([{ path: '$.ingress.dialect', feature: context.dialect, fidelity: 'unsupported' }]);
   assertModelInvocationResult(result);
@@ -1287,7 +1313,7 @@ export function encodeCanonicalResponsesResponse(
     ...(response.completedAt !== undefined ? { completed_at: response.completedAt } : {}),
     model: response.model,
     status: response.status,
-    output: response.output.map((item, index) => outputItemToWire(item, `$.responses[0].output[${index}]`)),
+    output: response.output.map((item, index) => outputItemToWire(item, `$.responses[0].output[${index}]`, options)),
     ...(response.usage !== undefined ? { usage: response.usage === null ? null : usageToWire(response.usage) } : {}),
     ...(response.error !== undefined ? { error: response.error === null ? null : mergeExtension({
       code: response.error.code,
@@ -1342,6 +1368,7 @@ export function inputItemToWire(item: InputItem, path: string): unknown {
 export function encodeCanonicalResponsesEvent(
   wrapped: ModelStreamEvent,
   context: IngressRequestContext,
+  options: ResponsesEgressOptions = {},
 ): readonly ResponsesPublicWireEvent[] {
   if (context.dialect !== 'openai.responses') throw new FidelityError([{ path: '$.ingress.dialect', feature: context.dialect, fidelity: 'unsupported' }]);
   assertModelStreamEvent(wrapped);
@@ -1364,9 +1391,9 @@ export function encodeCanonicalResponsesEvent(
   };
   if (event.type === 'response.created' || event.type === 'response.queued' || event.type === 'response.in_progress' || event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') {
     if (event.response.id !== event.responseId) throw new FidelityError([{ path: '$.event.response.id', feature: 'response ID mismatch', fidelity: 'unsupported' }]);
-    return [{ ...base, response: encodeCanonicalResponsesResponse({ responses: [event.response], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }] }, context) }];
+    return [{ ...base, response: encodeCanonicalResponsesResponse({ responses: [event.response], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }] }, context, options) }];
   }
-  if (event.type === 'response.output_item.added' || event.type === 'response.output_item.done') return [{ ...base, output_index: event.outputIndex, item: outputItemToWire(event.item, '$.event.item') }];
+  if (event.type === 'response.output_item.added' || event.type === 'response.output_item.done') return [{ ...base, output_index: event.outputIndex, item: outputItemToWire(event.item, '$.event.item', options) }];
   if (event.type === 'response.content_part.added' || event.type === 'response.content_part.done') return [{ ...base, item_id: event.itemId, output_index: event.outputIndex, content_index: event.contentIndex, part: outputPartToWire(event.part, '$.event.part') }];
   if (event.type === 'response.output_text.delta' || event.type === 'response.output_text.done') return [{
     ...base,

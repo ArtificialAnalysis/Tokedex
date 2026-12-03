@@ -6,7 +6,7 @@ import { CliError, usageError } from './errors.js';
 import { bearerConnection, getJson, invalidResponse, isRefusedInput, requestJson } from './http.js';
 import { assertPublicStrings, preview, record, writeResponseInvalid } from './keys.js';
 import { outputMaskLimit, preflightRequest, requestMaskLimit } from './masked-output.js';
-import { maskOutput } from './output-mask.js';
+import { createMasker, maskOutput } from './output-mask.js';
 import type { ParsedCommand } from './parser.js';
 
 type Data = Record<string, unknown>;
@@ -38,6 +38,7 @@ function route(template: string, ...ids: readonly string[]): string {
   return template.replace(/:[A-Za-z]+/gu, () => encodeURIComponent(ids[index++]!));
 }
 const state = (value: unknown) => value === undefined ? undefined : value === 'true';
+const groupInventoryPath = '/control/v1/catalogue/groups';
 
 async function jsonFile(path: unknown, check: (value: unknown) => boolean = record): Promise<unknown> {
   const invalid = () => usageError('The definition file must contain the documented JSON object.',
@@ -69,21 +70,25 @@ async function send(parsed: ParsedCommand, env: Environment, request: Request, a
   preflightRequest(sent, [connection.token]);
   // Compiled-catalogue writes and previews republish the catalogue, which can take seconds on a large one.
   const publication = method !== 'GET' && path.startsWith('/control/compiled/');
-  const value = method === 'GET' && !path.includes('?') ? await getJson(connection, path)
+  // The inventory combines all Groups, routers and deployments in one reply.
+  const inventoryLimits = path === groupInventoryPath ? { responseLimitMiB: 2 } : undefined;
+  const value = method === 'GET' && !path.includes('?') ? await getJson(connection, path, inventoryLimits)
     : await requestJson(connection, path, { method, mutating: write, ...(publication ? { timeoutMs: 30_000 } : {}),
       ...(body === undefined ? {} : { body }) });
   const data = accept(value);
   if (data === undefined) throw write ? writeResponseInvalid() : invalidResponse();
   const output = write ? { ...data, preview: null } : data;
-  // Mask with the request and the whole raw response, so secrets they name also mask echoes kept in the output.
-  let limited = false;
-  const masked = maskOutput({ request: sent, response: value, output }, [connection.token], { requestRoot: sent, onLimit: () => { limited = true; } });
-  if (limited || !record(masked) || !record(masked.output)) {
+  // Learn aliases from the whole reply, then mask the projection in one pass.
+  // The projection copies validated values out of the reply, so learning from
+  // it again would visit parts of the catalogue twice against the same limit.
+  const masker = createMasker({ request: sent, response: value }, [connection.token], { requestRoot: sent });
+  const masked = masker.mask(output);
+  if (masker.limit !== null || !record(masked)) {
     if (!write) throw outputMaskLimit();
     throw new CliError(1, 'OUTPUT_MASK_LIMIT', 'The gateway applied the change, but its response could not be masked within the fixed output-mask limits; no values are displayed.',
       'Inspect gateway state before repeating the write. Masking cannot be disabled, no values are displayed and no automatic retry was made.');
   }
-  return masked.output;
+  return masked;
 }
 
 // Response records are checked against the gateway's documented fields; extra fields pass through and are masked.
@@ -249,7 +254,7 @@ function providerModelBody(parsed: ParsedCommand): Data {
 
 const read = (path: string, accept: Accept): Operation => (parsed, env) => send(parsed, env, { method: 'GET', path }, accept);
 
-export const groupsList = read('/control/v1/catalogue/groups', (value) => groupsView(value)
+export const groupsList = read(groupInventoryPath, (value) => groupsView(value)
     ? { providers: value.data, routers: value.model_groups, unreviewed: value.unreviewed, bindingsDigest: value.dialect_bindings_digest } : undefined);
 
 const inventoryDeployments = shape({ deployments: optional(list(shape({ deploymentId: text, providerId: text, providerName: optional(text), ready: flag,
@@ -263,7 +268,7 @@ type InventoryDeployment = { deploymentId: string; providerId: string; providerN
  */
 export const groupsShow: Operation = (parsed, env) => {
   const id = idOf(parsed);
-  return send(parsed, env, { method: 'GET', path: '/control/v1/catalogue/groups' }, (value) => {
+  return send(parsed, env, { method: 'GET', path: groupInventoryPath }, (value) => {
     if (!groupsView(value) || !inventoryDeployments(value)) return undefined;
     const group = (value.data as Data[]).find((row) => row.groupId === id);
     const unreviewed = ((value.unreviewed_routes ?? []) as Data[]).find((row) => row.groupId === id);

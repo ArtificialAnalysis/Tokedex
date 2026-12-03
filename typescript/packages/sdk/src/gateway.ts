@@ -7,7 +7,7 @@ import { nativePath, type NativeOperation } from './native.js';
 import { callProviderPin, providerNotServedFrom, servedFromHeaders } from './provider-pin.js';
 import { throwIfPastDeadline } from './call-deadline.js';
 import { callProviderOrder, routerProviderOrder } from './provider-order.js';
-import type { RouterDiscovery, RouterLimitsView, RouterModelDetail, RouterNativeCallOptions } from './router.js';
+import type { RouterDiscovery, RouterLimitsView, RouterModelDetail, RouterModelRetrieveOptions, RouterNativeCallOptions } from './router.js';
 
 /** Connection to a Tokedex gateway. Only the gateway authenticates with providers. */
 export interface RouterGatewayOptions {
@@ -221,8 +221,10 @@ export class GatewayHost {
     return value;
   }
 
-  async retrieve(model: string, signal?: AbortSignal): Promise<RouterModelDetail> {
-    const response = await this.#http.request('GET', `/v1/models/${encodeURIComponent(model)}`, signal);
+  async retrieve(model: string, options?: RouterModelRetrieveOptions): Promise<RouterModelDetail> {
+    const dialect = options?.clientDialectId;
+    const query = dialect === undefined ? '' : `?${new URLSearchParams({ client_dialect_id: dialect })}`;
+    const response = await this.#http.request('GET', `/v1/models/${encodeURIComponent(model)}${query}`, options?.signal);
     const value = await response.json() as RouterModelDetail | null;
     if (value?.object !== 'model' || typeof value.id !== 'string') throw new GatewayHttpError(response.status, 'Invalid gateway model');
     return value;

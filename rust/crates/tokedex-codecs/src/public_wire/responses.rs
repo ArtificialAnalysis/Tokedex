@@ -356,7 +356,46 @@ fn items(
                         .collect::<Result<_, _>>()?,
                 );
                 converted["summary"] = item.get("summary").cloned().unwrap_or(json!([]));
-                if let Some(encrypted) = item["encrypted_content"].as_str() {
+                // The no-replay-state marker is dropped on the way in, never
+                // forwarded upstream; anything else in its namespace, or the
+                // marker on an item the router did not issue, is refused.
+                let marked = item["encrypted_content"]
+                    .as_str()
+                    .is_some_and(|encrypted| encrypted.starts_with(NO_REPLAY_STATE_NAMESPACE));
+                if marked {
+                    if item["encrypted_content"] != NO_REPLAY_STATE_MARKER {
+                        return Err(bad(
+                            "$.encrypted_content",
+                            "malformed no-replay-state marker",
+                        ));
+                    }
+                    if !item["id"]
+                        .as_str()
+                        .is_some_and(tokedex_core::ir::is_router_reasoning_id)
+                    {
+                        return Err(bad(
+                            "$.encrypted_content",
+                            "no-replay-state marker on a reasoning item the router did not issue",
+                        ));
+                    }
+                    converted
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("encryptedContent");
+                }
+                let escaped = match item["encrypted_content"].as_str() {
+                    Some(encrypted) if !marked => opaque_encrypted_content(encrypted)?,
+                    _ => None,
+                };
+                if let Some(raw) = &escaped {
+                    converted["encryptedContent"] = json!(raw);
+                }
+                let sent_encrypted = escaped
+                    .as_deref()
+                    .or_else(|| item["encrypted_content"].as_str().filter(|_| !marked));
+                if escaped.is_none()
+                    && let Some(encrypted) = sent_encrypted
+                {
                     let envelopes = [
                         (
                             "tokedex.anthropic-thinking.v1:",
@@ -411,7 +450,7 @@ fn items(
                 if converted.get("providerState").is_none()
                     && let Some(id) = item["id"].as_str()
                 {
-                    let encrypted = item["encrypted_content"].as_str();
+                    let encrypted = sent_encrypted;
                     if !tokedex_core::ir::is_router_reasoning_id(id) || encrypted.is_some() {
                         let mut state = json!({"type":"openai.reasoning","itemId":id});
                         if let Some(ciphertext) = encrypted {
@@ -672,7 +711,69 @@ fn part_to_wire(part: &Value) -> Result<Value, RouterError> {
     merge_extension(&mut out, part, DIALECT)?;
     Ok(out)
 }
+/// A router-issued reasoning item with no replay state (a Gemini thought, a
+/// Cohere thinking block) has nothing to pass back; a stateless client that
+/// asked for encrypted reasoning gets this exact marker, which carries nothing
+/// and is dropped when it comes back.
+const NO_REPLAY_STATE_MARKER: &str = "tokedex.no-replay-state.v1:";
+const NO_REPLAY_STATE_NAMESPACE: &str = "tokedex.no-replay-state.";
+
+/// Opaque encrypted content (OpenAI's, or any not in a router envelope) that
+/// looks like a router envelope rides in this escape and is decoded one layer,
+/// so no provider's bytes are read as another's state. Mirrors TypeScript's
+/// publicOpaqueEncryptedContent.
+const OPAQUE_ENCRYPTED_CONTENT_ENVELOPE: &str = "tokedex.opaque-encrypted-content.v1:";
+const RESERVED_ENCRYPTED_CONTENT_NAMESPACES: [&str; 8] = [
+    "tokedex.anthropic-thinking.",
+    "tokedex.minimax-thinking.",
+    "tokedex.anthropic-redacted-thinking.",
+    "tokedex.xai-reasoning.",
+    "tokedex.bedrock-reasoning.",
+    "tokedex.bedrock-redacted-reasoning.",
+    "tokedex.opaque-encrypted-content.",
+    NO_REPLAY_STATE_NAMESPACE,
+];
+
+fn public_opaque_encrypted_content(value: &str) -> String {
+    if RESERVED_ENCRYPTED_CONTENT_NAMESPACES
+        .iter()
+        .any(|namespace| value.starts_with(namespace))
+    {
+        format!(
+            "{OPAQUE_ENCRYPTED_CONTENT_ENVELOPE}{}",
+            serde_json::to_string(value).expect("a string is JSON")
+        )
+    } else {
+        value.to_owned()
+    }
+}
+
+/// The provider bytes an opaque escape carries; `None` when it is no escape.
+fn opaque_encrypted_content(value: &str) -> Result<Option<String>, RouterError> {
+    let Some(rest) = value.strip_prefix(OPAQUE_ENCRYPTED_CONTENT_ENVELOPE) else {
+        return Ok(None);
+    };
+    match serde_json::from_str::<Value>(rest) {
+        Ok(Value::String(raw)) if !raw.is_empty() => Ok(Some(raw)),
+        _ => Err(bad(
+            "$.encrypted_content",
+            "invalid opaque encrypted content envelope",
+        )),
+    }
+}
+
+/// Request facts the Responses egress needs beyond the canonical result.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ResponsesEgressOptions {
+    /// The request's include named reasoning.encrypted_content.
+    pub encrypted_reasoning_requested: bool,
+}
+
 pub(crate) fn item_to_wire(item: &Value) -> Result<Value, RouterError> {
+    item_to_wire_with(item, ResponsesEgressOptions::default())
+}
+
+fn item_to_wire_with(item: &Value, options: ResponsesEgressOptions) -> Result<Value, RouterError> {
     if item["type"] == "opaque" {
         return if item["dialect"] == DIALECT {
             Ok(item["data"].clone())
@@ -698,6 +799,18 @@ pub(crate) fn item_to_wire(item: &Value) -> Result<Value, RouterError> {
     }
     if let Some(parts) = item["summary"].as_array() {
         out["summary"] = Value::Array(parts.iter().map(part_to_wire).collect::<Result<_, _>>()?);
+    }
+    if item["type"] == "reasoning" {
+        let opaque = item["encryptedContent"].as_str().or_else(|| {
+            item["providerState"]
+                .as_array()
+                .and_then(|states| states.first())
+                .filter(|state| state["type"] == "openai.reasoning")
+                .and_then(|state| state["encryptedContent"].as_str())
+        });
+        if let Some(opaque) = opaque {
+            out["encrypted_content"] = json!(public_opaque_encrypted_content(opaque));
+        }
     }
     for state in item["providerState"].as_array().into_iter().flatten() {
         match state["type"].as_str() {
@@ -750,6 +863,16 @@ pub(crate) fn item_to_wire(item: &Value) -> Result<Value, RouterError> {
                 ));
             }
         }
+    }
+    if options.encrypted_reasoning_requested
+        && item["type"] == "reasoning"
+        && item["providerState"].as_array().is_none_or(Vec::is_empty)
+        && item["encryptedContent"].is_null()
+        && item["id"]
+            .as_str()
+            .is_some_and(tokedex_core::ir::is_router_reasoning_id)
+    {
+        out["encrypted_content"] = json!(NO_REPLAY_STATE_MARKER);
     }
     merge_extension(&mut out, item, DIALECT)?;
     Ok(out)
@@ -808,8 +931,12 @@ fn usage_to_wire(usage: &Value) -> Result<Value, RouterError> {
     merge_extension(&mut out, usage, DIALECT)?;
     Ok(out)
 }
-fn response_value(response: &Value, model: &str) -> Result<Value, RouterError> {
-    let mut out = json!({"id":response["id"],"object":"response","created_at":response["createdAt"],"model":model,"status":response["status"],"output":Value::Array(response["output"].as_array().into_iter().flatten().map(item_to_wire).collect::<Result<_,_>>()?)});
+fn response_value(
+    response: &Value,
+    model: &str,
+    options: ResponsesEgressOptions,
+) -> Result<Value, RouterError> {
+    let mut out = json!({"id":response["id"],"object":"response","created_at":response["createdAt"],"model":model,"status":response["status"],"output":Value::Array(response["output"].as_array().into_iter().flatten().map(|item| item_to_wire_with(item, options)).collect::<Result<_,_>>()?)});
     fields(
         response,
         &mut out,
@@ -853,18 +980,34 @@ pub fn encode_responses_response(
     response: &CanonicalResponse,
     model: &str,
 ) -> Result<Response, RouterError> {
-    decode(response_value(&serial(response)?, model)?)
+    encode_responses_response_with(response, model, ResponsesEgressOptions::default())
+}
+/// [`encode_responses_response`], with the request facts its egress depends on.
+pub fn encode_responses_response_with(
+    response: &CanonicalResponse,
+    model: &str,
+    options: ResponsesEgressOptions,
+) -> Result<Response, RouterError> {
+    decode(response_value(&serial(response)?, model, options)?)
 }
 /// Project a canonical event into the public Responses event grammar.
 pub fn encode_responses_event(
     event: &CanonicalStreamEvent,
     model: &str,
 ) -> Result<Vec<ResponseEvent>, RouterError> {
+    encode_responses_event_with(event, model, ResponsesEgressOptions::default())
+}
+/// [`encode_responses_event`], with the request facts its egress depends on.
+pub fn encode_responses_event_with(
+    event: &CanonicalStreamEvent,
+    model: &str,
+    options: ResponsesEgressOptions,
+) -> Result<Vec<ResponseEvent>, RouterError> {
     let value = serial(event)?;
     let kind = value["type"].as_str().unwrap_or("");
     let mut out = json!({"type":kind,"sequence_number":value["sequenceNumber"]});
     if let Some(response) = value.get("response") {
-        out["response"] = response_value(response, model)?;
+        out["response"] = response_value(response, model, options)?;
     } else if kind == "response.provider_replay_state.added" {
         return if value["state"]["type"] == "google.thought_signature"
             && value.get("contentIndex").is_some()
@@ -921,7 +1064,7 @@ pub fn encode_responses_event(
         ],
     );
     if let Some(item) = value.get("item") {
-        out["item"] = item_to_wire(item)?;
+        out["item"] = item_to_wire_with(item, options)?;
     }
     if let Some(part) = value.get("part") {
         out["part"] = part_to_wire(part)?;

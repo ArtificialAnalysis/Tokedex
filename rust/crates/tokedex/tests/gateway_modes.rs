@@ -37,6 +37,31 @@ fn json_response(status: u16, value: Value) -> HttpResponse {
 }
 
 #[tokio::test]
+async fn gateway_model_detail_requests_the_selected_client_api() {
+    let transport = mock(|request| {
+        assert_eq!(request.method, HttpMethod::Get);
+        assert_eq!(
+            request.url,
+            "https://gateway.example/proxy/v1/models/invented-maker%2Ffixture-model?client_dialect_id=openai.responses"
+        );
+        json_response(
+            200,
+            json!({"id":"invented-maker/fixture-model","object":"model","client_dialect_id":"openai.responses"}),
+        )
+    });
+    let mut options = GatewayOptions::new("https://gateway.example/proxy", "gateway-fixture-key");
+    options.transport = Some(transport.clone());
+    let router = Router::new(options).unwrap();
+    let row = router
+        .models()
+        .retrieve_for_dialect("invented-maker/fixture-model", "openai.responses")
+        .await
+        .unwrap();
+    assert_eq!(row.model.client_dialect_id, "openai.responses");
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn gateway_helpers_discover_messages_and_generate_without_provider_credentials() {
     let http = mock(|request| {
         assert_eq!(

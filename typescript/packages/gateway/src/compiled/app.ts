@@ -2322,7 +2322,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           if (isSettlementEvent(event)) settlementClock.settle();
           if (event.stage === 'completion') finishProviderAttempt('result' in event
             && event.result.responses.some((response) => response.status === 'failed') ? 'failed' : 'completed');
-          if (event.stage === 'error') finishProviderAttempt('failed');
+          if (event.stage === 'error') finishProviderAttempt(context.req.raw.signal.aborted ? 'cancelled' : 'failed');
           observed?.(event);
         };
         // Raw capture follows audit: without an audit sink nothing native is kept.
@@ -2558,14 +2558,22 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         logTerminal(200);
         return response;
       } catch (error) {
+        const cancelled = context.req.raw.signal.aborted;
         settlementClock.settle();
         error = decoded?.sanitizeError(error) ?? error;
         await session?.close();
         decoded?.dispose();
-        finishProviderAttempt('failed');
-        observation?.fail(error);
+        finishProviderAttempt(cancelled ? 'cancelled' : 'failed');
+        if (cancelled) observation?.cancel();
+        else observation?.fail(error);
         admission?.finish();
         try { failedAttemptAudit?.(); } catch { /* audit failure is recorded without replacing the original failure */ }
+        if (cancelled) {
+          // The client disconnected before an HTTP status was committed.
+          const response = new Response(null, { status: 499, headers: requestIdHeaders(requestId) });
+          logTerminal(response.status, cancelledLogError);
+          return response;
+        }
         const publicError = compiledPublicError(error, { providerReason: inputs.upstreamErrorMessages, requestId });
         qualificationFailure(error, publicError.status, requestId);
         // Provider/attempt records begin at Engine pre-submit. Until then this
@@ -2646,8 +2654,9 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         // The shared list can contain one row per dialect. Prefer the client's
         // dialect, then keep every model ID the shared list advertises retrievable.
         const inDialect = (dialect: string) => matches.find((row) => row.clientDialectId === dialect);
+        const dialect = context.req.query('client_dialect_id');
         const preferred = anthropic ? inDialect(ANTHROPIC_DIALECT) : inDialect('openai.chat-completions') ?? inDialect('openai.responses');
-        const entry = preferred ?? matches[0];
+        const entry = dialect === undefined ? preferred ?? matches[0] : inDialect(dialect);
         if (entry === undefined) throw new CompiledInputError('ModelNotAvailable');
 
         const reviewed = entries.includes(entry);

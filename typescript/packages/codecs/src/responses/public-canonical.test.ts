@@ -657,6 +657,93 @@ describe('canonical Responses public egress', () => {
   });
 
 
+  describe('the no-replay-state marker', () => {
+    const ROUTER_ID = `rs_tokedex_${'a'.repeat(32)}`;
+    const MARKER = 'tokedex.no-replay-state.v1:';
+    const stateless = (id = ROUTER_ID) => response([{
+      type: 'reasoning', id, assistantMessageId: 'msg_thought', status: 'completed',
+      content: [{ type: 'reasoning_text', text: 'a visible thought' }], summary: [],
+    }]);
+    const reasoningOut = (wire: Record<string, unknown>) => (wire['output'] as Array<Record<string, unknown>>)[0];
+
+    it('marks a stateless router reasoning item only when encrypted reasoning was requested', () => {
+      const asked = reasoningOut(encodeCanonicalResponsesResponse(result(stateless()), ingress, { encryptedReasoningRequested: true }));
+      assert.equal(asked?.['encrypted_content'], MARKER);
+      assert.deepEqual(asked?.['content'], [{ type: 'reasoning_text', text: 'a visible thought' }]);
+      const notAsked = reasoningOut(encodeCanonicalResponsesResponse(result(stateless()), ingress));
+      assert.equal(notAsked?.['encrypted_content'], undefined);
+      const providerId = reasoningOut(encodeCanonicalResponsesResponse(result(stateless('rs_provider')), ingress, { encryptedReasoningRequested: true }));
+      assert.equal(providerId?.['encrypted_content'], undefined);
+    });
+
+    it('never replaces real replay state with the marker', () => {
+      const signed = response([{
+        type: 'reasoning', id: ROUTER_ID, assistantMessageId: 'msg_thought', status: 'completed',
+        content: [{ type: 'reasoning_text', text: 'a visible thought' }], summary: [],
+        providerState: [{ type: 'anthropic.thinking', signature: 'sig' }],
+      }]);
+      const item = reasoningOut(encodeCanonicalResponsesResponse(result(signed), ingress, { encryptedReasoningRequested: true }));
+      assert.equal(item?.['encrypted_content'], 'tokedex.anthropic-thinking.v1:sig');
+    });
+
+    it('marks a streamed stateless reasoning item too', () => {
+      const event = {
+        type: 'response.output_item.done', responseId: 'resp_1', sequenceNumber: 1, outputIndex: 0,
+        item: stateless().output[0]!,
+      } as CanonicalStreamEvent;
+      const [frame] = encodeCanonicalResponsesEvent(
+        { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event } as ModelStreamEvent,
+        { ...ingress, transport: 'sse' },
+        { encryptedReasoningRequested: true },
+      );
+      assert.equal(((frame as Record<string, unknown>)['item'] as Record<string, unknown>)['encrypted_content'], MARKER);
+    });
+
+    it('drops the marker on the way back, so nothing is forwarded upstream', () => {
+      const item = reasoningOut(encodeCanonicalResponsesResponse(result(stateless()), ingress, { encryptedReasoningRequested: true }));
+      const replay = decode({ model: 'aa/any', store: false, include: ['reasoning.encrypted_content'], input: [item] });
+      const replayItem = Array.isArray(replay.request.input) ? replay.request.input[0] : undefined;
+      if (replayItem?.type !== 'reasoning') throw new Error('expected reasoning replay item');
+      assert.equal(replayItem.encryptedContent, undefined);
+      assert.equal(replayItem.providerState, undefined);
+      assert.deepEqual(replayItem.content, [{ type: 'reasoning_text', text: 'a visible thought' }]);
+    });
+
+    it('refuses a malformed marker and a marker on an item the router did not issue', () => {
+      assert.throws(
+        () => decode({ model: 'aa/any', input: [{ type: 'reasoning', id: ROUTER_ID, summary: [], encrypted_content: `${MARKER}payload` }] }),
+        /malformed no-replay-state marker/,
+      );
+      assert.throws(
+        () => decode({ model: 'aa/any', input: [{ type: 'reasoning', id: ROUTER_ID, summary: [], encrypted_content: 'tokedex.no-replay-state.v2:' }] }),
+        /malformed no-replay-state marker/,
+      );
+      assert.throws(
+        () => decode({ model: 'aa/any', input: [{ type: 'reasoning', id: 'rs_provider', summary: [], encrypted_content: MARKER }] }),
+        /reasoning item the router did not issue/,
+      );
+    });
+
+    it('round-trips provider bytes that look like a router envelope exactly, by escape', () => {
+      for (const id of ['rs_provider_fixture', ROUTER_ID]) for (const carried of [MARKER, 'tokedex.bedrock-reasoning.v1:provider-bytes']) {
+        const label = `${id} ${carried}`;
+        const owned = response([{
+          type: 'reasoning', id, idSource: 'provider', assistantMessageId: 'msg_thought', status: 'completed',
+          content: [], summary: [], encryptedContent: carried,
+          providerState: [{ type: 'openai.reasoning', itemId: id, encryptedContent: carried }],
+        }]);
+        const item = reasoningOut(encodeCanonicalResponsesResponse(result(owned), ingress, { encryptedReasoningRequested: true }));
+        assert.equal(item?.['encrypted_content'], `tokedex.opaque-encrypted-content.v1:${JSON.stringify(carried)}`, label);
+        const replay = decode({ model: 'aa/openai', store: false, include: ['reasoning.encrypted_content'], input: [item] });
+        const replayItem = Array.isArray(replay.request.input) ? replay.request.input[0] : undefined;
+        if (replayItem?.type !== 'reasoning') throw new Error('expected reasoning replay item');
+        assert.equal(replayItem.id, id, label);
+        assert.equal(replayItem.encryptedContent, carried, label);
+        assert.deepEqual(replayItem.providerState, [{ type: 'openai.reasoning', itemId: id, encryptedContent: carried }], label);
+      }
+    });
+  });
+
   it('round-trips xAI encrypted reasoning through its own envelope, never as a plain blob', () => {
     const canonical = response([{
       type: 'reasoning',

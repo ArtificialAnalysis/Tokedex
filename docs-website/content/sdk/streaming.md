@@ -341,6 +341,6 @@ Stream from `limited` the way you stream from `router`.
 
 :::
 
-The timeout covers the whole call, including retries, failover and every read. When it runs out, the call fails with a `NetworkError` of subkind `Timeout`; see [Errors, retries and timeouts](/sdk/errors-and-retries). So set it from the time your longest reply takes to finish, not from the wait for the first event, or a long reply is cut off partway.
+The timeout covers retries, failover and every read. Size it for your longest complete reply so the stream has time to finish. The errors from a timeout or cancellation depend on how the Router connects. See [Set a timeout](/sdk/errors-and-retries#set-a-timeout) and [Cancel a call](/sdk/errors-and-retries#cancel-a-call).
 
 Next: [Conversations](/sdk/conversations) or [Errors, retries and timeouts](/sdk/errors-and-retries).

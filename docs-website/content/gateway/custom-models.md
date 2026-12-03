@@ -261,7 +261,7 @@ Saving any change to a model on your own server takes it out of service until it
 
 ## Serve a model under your own ID
 
-Point a model ID you choose at any model or router, so clients keep sending the same ID while you change what answers it.
+Point a model ID you choose at a catalogue model or a router, so clients keep sending the same ID while you change what answers it. To serve a custom model under an alias, use a router with that custom model as a member.
 
 :::when interface=dashboard
 

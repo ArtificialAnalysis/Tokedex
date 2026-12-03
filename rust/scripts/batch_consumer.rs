@@ -23,6 +23,16 @@ fn sdk_error(error: BatchClientError) -> Value {
     let (kind, status) = match &error {
         BatchClientError::InvalidJobId => ("InvalidJobId", None),
         BatchClientError::Transport(_) => ("TransportError", None),
+        BatchClientError::ProviderNotServed(refusal) => {
+            let mut response = failure(
+                "ProviderNotServed",
+                &refusal.message,
+                Some(tokedex::ProviderNotServed::STATUS),
+            );
+            response["error"]["code"] = json!(tokedex::ProviderNotServed::CODE);
+            response["error"]["providers"] = json!(refusal.providers);
+            return response;
+        }
         BatchClientError::Response { status, .. } => ("BatchClientError", Some(*status)),
     };
     failure(kind, &error.to_string(), status)

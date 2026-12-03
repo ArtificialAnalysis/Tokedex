@@ -506,10 +506,14 @@ impl Gateway {
     pub(crate) async fn get_model<T: DeserializeOwned>(
         &self,
         model: &str,
+        client_dialect_id: Option<&str>,
         options: &RequestOptions,
     ) -> Result<T, Error> {
         let mut url = self.url("v1/models");
         url.path_segments_mut().expect("http URL").push(model);
+        if let Some(id) = client_dialect_id {
+            url.query_pairs_mut().append_pair("client_dialect_id", id);
+        }
         let response = self
             .send(
                 url,

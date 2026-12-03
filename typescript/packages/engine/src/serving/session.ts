@@ -384,7 +384,7 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
         const record = servingPolicy() === 'canonical' && persists ? await persist(nativeResult.responses[0]) : undefined;
         const publicResult = record === undefined ? withoutOpaqueContentReplayState(projected) : projectStoredCanonicalResponse(nativeResult, record);
         const body = publicJson(finalizeNativeResponseObject === undefined
-          ? binding.codec.encode(publicResult, request.model)
+          ? binding.codec.encode(publicResult, request.model, request)
           : await finalizeNativeResponseObject(publicResult));
         if (record === undefined) await persist(nativeResult.responses[0]);
         return Object.freeze({ get json() { return JSON.stringify(body); }, body, publicResult, nativeResult, finalized: finalizeNativeResponseObject !== undefined });

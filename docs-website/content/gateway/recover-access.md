@@ -221,7 +221,7 @@ docker compose start gateway
 | The gateway | Fix |
 | --- | --- |
 | Starts and logs a `catalogue_rebuilt` event | Nothing: it replaced a damaged model catalogue with its own and kept the damaged copy, named in `backup`. |
-| Refuses to start: the catalogues are out of sync | With the gateway stopped, run the `catalogue rebuild --acknowledge <digest>` command the error prints. If a newer release wrote the stored one, upgrade instead. |
+| Refuses to start: the catalogues are out of sync | Keep the gateway stopped and follow the startup log's [catalogue recovery instructions](/gateway/upgrades#recover-a-failed-upgrade). If a newer release wrote the stored catalogue, upgrade to that release or restore a backup. |
 | Refuses to start: `invalid configuration document` | Restore the gateway's configuration from your backup. |
 
 ## Run a gateway command while the gateway is stopped

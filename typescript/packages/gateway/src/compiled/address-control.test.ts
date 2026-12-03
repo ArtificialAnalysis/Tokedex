@@ -20,6 +20,7 @@ import { defaultTestAuthority } from './installed-authority.fixtures.js';
 const ENV = testEnv({ OPENAI_API_KEY: 'address-control-openai-placeholder', TOKEDEX_OBSERVABILITY: '0' });
 const MASTER = 'address-control-master';
 const CHAT = 'openai.chat-completions';
+const RESPONSES = 'openai.responses';
 const TARGET_CHAT = 'openai-fixture-openai-responses-namespace-chat';
 const CHAT_ONLY = 'openai-fixture-openai-chat-spare-chat';
 const PRIMARY_CHAT = 'openai-fixture-openai-chat-none-tools-chat';
@@ -84,9 +85,12 @@ function harness(options: { installed?: AdminInstalledAuthority; manage?: AdminI
     const response = await controller.fetch(new Request('http://gateway.test/v1/models', { headers: { authorization: `Bearer ${MASTER}` } }));
     return ((await response.json()) as { data: Array<{ id: string; client_dialect_id: string }> }).data;
   };
-  const detail = async (model: string) => {
-    const response = await controller.fetch(new Request(`http://gateway.test/v1/models/${model}`, { headers: { authorization: `Bearer ${MASTER}` } }));
-    return (await response.json()) as { routing?: { strategy: string; set_by: string; order?: string[] } };
+  const modelResponse = (model: string, clientDialectId?: string) => {
+    const query = clientDialectId === undefined ? '' : `?${new URLSearchParams({ client_dialect_id: clientDialectId })}`;
+    return controller.fetch(new Request(`http://gateway.test/v1/models/${encodeURIComponent(model)}${query}`, { headers: { authorization: `Bearer ${MASTER}` } }));
+  };
+  const detail = async (model: string, clientDialectId?: string) => (await (await modelResponse(model, clientDialectId)).json()) as {
+    client_dialect_id: string; provider_ids?: string[]; routing?: { strategy: string; set_by: string; order?: string[] };
   };
   const groups = async () => {
     const response = await controller.fetch(new Request('http://gateway.test/v1/compiled/groups', { headers: { authorization: `Bearer ${MASTER}` } }));
@@ -97,7 +101,7 @@ function harness(options: { installed?: AdminInstalledAuthority; manage?: AdminI
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }] }),
   }))).status;
-  return { call, edit, models, detail, groups, chat, persisted, audited };
+  return { call, edit, models, detail, modelResponse, groups, chat, persisted, audited };
 }
 
 const errorMessage = (body: Record<string, unknown>) => (body['error'] as { message?: string } | undefined)?.message ?? '';
@@ -106,6 +110,28 @@ const change = (address: string, entry: AdminAddressEntry | null, clientDialectI
 const to = (sourceGroupId: string, replaces: string | null): AdminAddressEntry => ({ target: { sourceGroupId }, replaces });
 
 describe('compiled admin address control routes', () => {
+  it('retrieves the exact requested API row without falling back to another API', async () => {
+    const { groups, detail, modelResponse } = harness();
+    const { publicModelId } = (await groups()).find((row) => row.groupId === TARGET_CHAT)!;
+    assert.equal((await detail(publicModelId)).client_dialect_id, CHAT);
+    assert.equal((await detail(publicModelId, RESPONSES)).client_dialect_id, RESPONSES);
+    assert.equal((await modelResponse(publicModelId, 'fixture.unserved')).status, 404);
+  });
+
+  it('omits members without a ready credential from an operator’s provider order', async () => {
+    const installed = compactAdminAuthority(['fixture-multi-host-chat']);
+    const { call, detail, groups } = harness({ installed, baseEnv: { ...ENV, FIREWORKS_API_KEY: 'address-control-fireworks-placeholder' } });
+    const compiled = createAdminConfiguration(installed.authoring).compiled;
+    const group = (await groups()).find((row) => row.clientDialectId === CHAT)!;
+    const providers = [...new Set(compiled.deployments.map((deployment) => deployment.providerId))];
+    assert.equal(providers.length, 2);
+    const ready = (await detail(group.publicModelId, CHAT)).provider_ids;
+    assert.equal(ready?.length, 1);
+    const edit = await call('PATCH', `/compiled/source-edits/${group.groupId}`, { routing: { providerOrder: providers } });
+    assert.equal(edit.status, 200, errorMessage(edit.body));
+    assert.deepEqual((await detail(group.publicModelId, CHAT)).routing, { strategy: 'routing.ordered.v1', set_by: 'operator', order: ready });
+  });
+
   it('sets a Group\'s provider routing, which its inventory and model details report as the operator\'s', async () => {
     const installed = defaultTestAuthority();
     const compiled = createAdminConfiguration(installed.authoring).compiled;

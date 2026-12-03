@@ -41,7 +41,6 @@
             "set_by": "catalogue",
             "order": [
               "deepinfra",
-              "baseten",
               "coreweave",
               "novita"
             ]
@@ -188,7 +187,6 @@
       "routing": {
         "order": [
           "deepinfra",
-          "baseten",
           "coreweave",
           "novita"
         ],

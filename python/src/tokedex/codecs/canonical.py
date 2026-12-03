@@ -376,7 +376,9 @@ def google_reasoning_include_issues(
             fidelity="native",
             reason=(
                 "Gemini returns no encrypted reasoning item; its reasoning state travels as "
-                "thought signatures, which the response and the continuation ledger keep."
+                "thought signatures, which the response and the continuation ledger keep. "
+                "A thought with no state of its own carries the empty no-replay-state marker, "
+                "so a stateless client can pass it back."
             ),
         )
     ]

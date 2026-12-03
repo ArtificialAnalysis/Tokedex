@@ -91,12 +91,14 @@ describe('gateway stream lifecycle', () => {
     let server: ReturnType<typeof serve> | undefined;
     let gatewayRuntime: ReturnType<typeof createCompiledGatewayApp>['runtime'] | undefined;
     const keys: string[] = [];
+    const logs: RequestLogEntry[] = [];
     try {
       const open = async (fetchImpl: typeof fetch, signal?: AbortSignal) => {
         const env = testEnv({ ...lifecycleCredentials(model), FIXTURE_FIRST_KEY: 'synthetic-first', FIXTURE_NEXT_KEY: 'synthetic-next' });
         const gateway = createCompiledGatewayApp(createCompiledGatewayDepsFromStore({
           state: { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master', env) } } },
           baseEnv: env, authority, installed: authority, providerKeyPools, observabilityEnabled: false, health, now: () => now,
+          logger: (entry) => logs.push(entry),
           fetchImpl: async (input, init) => {
             const key = new Headers(input instanceof Request ? input.headers : init?.headers).get('authorization') ?? '';
             keys.push(key);
@@ -123,6 +125,10 @@ describe('gateway stream lifecycle', () => {
       assert.deepEqual(keys, ['Bearer synthetic-first', 'Bearer synthetic-next']);
       assert.ok(claimed);
       await eventually(() => trialSlots.every((slot) => health.snapshot().get(slot)?.trialHeld !== true), 'the moved-to key has no held recovery trial after cleanup');
+      await eventually(() => logs.length > 0, 'gateway records the cancelled request');
+      const status = mode === 'buffered-pending' || mode === 'stream-pending' ? 499 : 200;
+      assert.deepEqual(logs.map((entry) => [entry.status, entry.error?.code]), [[status, 'client_cancelled']]);
+      assert.deepEqual(logs[0]?.providerKeyAttempts?.map((attempt) => attempt.outcome), ['failed', 'cancelled']);
     } finally {
       if (server !== undefined) await new Promise<void>((resolve, reject) => server!.close((error) => error ? reject(error) : resolve()));
       await gatewayRuntime?.close();
@@ -134,12 +140,14 @@ describe('gateway stream lifecycle', () => {
     const model = lifecycleFixtures(authority.input as Parameters<typeof lifecycleFixtures>[0]).fallbackChat;
     assert.ok(model);
     let server: ReturnType<typeof serve> | undefined;
+    const logs: RequestLogEntry[] = [];
     try {
       await releasesPendingHttpCallOnAbort(async (fetchImpl, signal) => {
         const env = testEnv(lifecycleCredentials(model));
         const { app } = createCompiledGatewayApp(createCompiledGatewayDepsFromStore({
           state: { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master', env) } } },
           baseEnv: env, authority, installed: authority, fetchImpl, observabilityEnabled: false,
+          logger: (entry) => logs.push(entry),
         }));
         const port = await new Promise<number>((resolve) => {
           server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 }, (info) => resolve(info.port));
@@ -150,6 +158,8 @@ describe('gateway stream lifecycle', () => {
           body: JSON.stringify({ model: model.model, stream, messages: [{ role: 'user', content: 'hi' }] }),
         });
       });
+      await eventually(() => logs.length > 0, 'gateway records the cancelled request');
+      assert.deepEqual(logs.map((entry) => [entry.status, entry.error?.code]), [[499, 'client_cancelled']]);
     } finally {
       if (server !== undefined) await new Promise<void>((resolve, reject) => server!.close((error) => error ? reject(error) : resolve()));
     }

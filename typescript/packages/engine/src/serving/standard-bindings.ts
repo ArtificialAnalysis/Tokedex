@@ -80,11 +80,11 @@ function responsesCodec(): CompiledPublicCodec {
         local?.dispose();
       }
     },
-    encode(result, publicModel) {
+    encode(result, publicModel, request) {
       const wire = encodeCanonicalResponsesResponse(result, {
         dialect: 'openai.responses', clientProfile: 'generic', endpoint: '/v1/responses',
         transport: 'json', fidelityPolicy: 'strict',
-      });
+      }, { encryptedReasoningRequested: request?.include?.includes('reasoning.encrypted_content') === true });
       // Public identity is the exact admitted Group alias, not the native
       // provider model retained in canonical execution state.
       return { ...wire, model: publicModel };

@@ -102,7 +102,8 @@ export async function runAdminCommand(
     try { state = await store.read(); }
     catch (error) {
       if (!(error instanceof CatalogueOutOfSync)) throw error;
-      return JSON.stringify({ recoveryRequired: true, message: error.message }, null, 2);
+      const inspection = await store.inspectCatalogueStartup?.();
+      return JSON.stringify({ recoveryRequired: true, message: inspection?.refusal?.message ?? error.message }, null, 2);
     }
     if (state === undefined) throw bad('no saved configuration');
     const inspection = await store.inspectCatalogueStartup?.();
@@ -131,6 +132,9 @@ export async function runAdminCommand(
   }
   const prepared = await store.prepareCatalogueReplacement(undefined, acknowledgment);
   if (preview) return JSON.stringify({ ...catalogueReviewOutput(prepared.review), store: store.location, catalogue: store.catalogueLocation }, null, 2);
+  if (acknowledgment === undefined && prepared.review.changed === null) {
+    throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview when the detailed diff is unavailable');
+  }
   if (acknowledgment === undefined && prepared.review.detachedPlan !== undefined && prepared.review.detachedPlan.previousDigest !== prepared.review.detachedPlan.candidateDigest) {
     throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview for a changed detached router plan');
   }

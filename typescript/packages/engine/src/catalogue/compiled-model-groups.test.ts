@@ -543,24 +543,42 @@ describe('compiled ModelGroup execution', () => {
     });
   });
 
-  it('resolves fidelity once at the ModelGroup: strict unless the caller asks, never a candidate default', async () => {
-    // Manual-budget ranked first. Its Messages Group defaults to best effort, but the
-    // ModelGroup does not inherit a candidate's default.
+  it('admits each candidate of a request naming no policy under its own Group\'s default, as a direct request; a named policy applies to every candidate', async () => {
+    // Manual-budget ranked first. Its Messages Group defaults to best effort, so a request
+    // naming no policy reaches it, as one sent to that Group directly would; strict skips it.
     const plan = modelGroupPlan([
       { modelGroupId: 'test-exact', publicModelId: 'test/exact', models: ['fixture/fixture-anthropic-manual-budget', 'fixture/fixture-anthropic-adaptive'] },
       { modelGroupId: 'test-fast', publicModelId: 'test/fast', models: ['fixture/fixture-anthropic-manual-budget', 'fixture/fixture-openai-chat-none-tools', 'fixture/fixture-google-thinking-budget'] },
       { modelGroupId: 'test-clamp', publicModelId: 'test/clamp', models: ['fixture/fixture-anthropic-adaptive', 'fixture/fixture-anthropic-manual-budget'] },
     ]);
     const claudeCode = JSON.parse(readFileSync(new URL('../../../../../conformance/fixtures/claude_code_adaptive_request.json', import.meta.url), 'utf8')) as Record<string, unknown>;
-    const request = (publicModelId: string, fidelity?: 'best_effort'): CanonicalResponseRequest => {
+    const request = (publicModelId: string, fidelity?: 'strict' | 'best_effort'): CanonicalResponseRequest => {
       const { fidelity: _decoded, ...decoded } = decodeCompiledAnthropicRequest({ ...claudeCode, model: publicModelId, stream: false }, MESSAGES_ASSOCIATION);
       return fidelity === undefined ? decoded : { ...decoded, fidelity };
     };
 
-    const strict = harness();
+    const headerless = harness();
     const decisions: FidelityDecision[] = [];
     let outcomes: readonly CompiledModelGroupAdmission[] = [];
-    await engine(plan, strict.fetchImpl).respond(address('anthropic.messages', 'test/exact'), request('test/exact'), context({
+    await engine(plan, headerless.fetchImpl).respond(address('anthropic.messages', 'test/exact'), request('test/exact'), context({
+      onFidelityDecision: (decision: FidelityDecision) => { decisions.push(decision); },
+      onModelGroupAdmission: (value: readonly CompiledModelGroupAdmission[]) => { outcomes = value; },
+    }));
+    assert.deepEqual(outcomes.map((outcome) => [outcome.modelId, outcome.admitted]), [[testModelId('fixture/fixture-anthropic-manual-budget'), true], [testModelId('fixture/fixture-anthropic-adaptive'), true]]);
+    assert.deepEqual(headerless.models(), ['fixture-anthropic-manual-budget'], 'its own best-effort default admits it');
+    assert.deepEqual(decisions.map((decision) => decision.policy), ['best_effort']);
+    const routed = decisions[0]!.degradations.map((degradation) => degradation.code);
+    assert.ok(routed.length > 0, 'the degradations are disclosed');
+    const direct = harness();
+    decisions.length = 0;
+    await engine(plan, direct.fetchImpl).respond(address('anthropic.messages', 'fixture/fixture-anthropic-manual-budget'), request('fixture/fixture-anthropic-manual-budget'), context({
+      onFidelityDecision: (decision: FidelityDecision) => { decisions.push(decision); },
+    }));
+    assert.deepEqual(decisions.map((decision) => [decision.policy, decision.degradations.map((degradation) => degradation.code)]), [['best_effort', routed]], 'the same disclosure as a direct request');
+
+    const strict = harness();
+    decisions.length = 0;
+    await engine(plan, strict.fetchImpl).respond(address('anthropic.messages', 'test/exact'), request('test/exact', 'strict'), context({
       onFidelityDecision: (decision: FidelityDecision) => { decisions.push(decision); },
       onModelGroupAdmission: (value: readonly CompiledModelGroupAdmission[]) => { outcomes = value; },
     }));
@@ -593,7 +611,7 @@ describe('compiled ModelGroup execution', () => {
     // strict returns the first authored candidate's own refusal and calls nobody.
     const none = harness();
     await assert.rejects(
-      () => engine(plan, none.fetchImpl).respond(address('anthropic.messages', 'test/fast'), request('test/fast'), context({
+      () => engine(plan, none.fetchImpl).respond(address('anthropic.messages', 'test/fast'), request('test/fast', 'strict'), context({
         onModelGroupAdmission: (value: readonly CompiledModelGroupAdmission[]) => { outcomes = value; },
       })),
       (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.path === '$.reasoning.mode'),
@@ -978,7 +996,7 @@ describe('compiled ModelGroup execution', () => {
       const refusing = modelGroupPlan([{ modelGroupId: 'test-refused', publicModelId: 'test/refused', ranking: 'quality', models }]);
       const claudeCode = JSON.parse(readFileSync(new URL('../../../../../conformance/fixtures/claude_code_adaptive_request.json', import.meta.url), 'utf8')) as Record<string, unknown>;
       for (const restored of [false, true]) for (const stream of [false, true]) {
-        const { fidelity: _decoded, ...request } = decodeCompiledAnthropicRequest({ ...claudeCode, model: 'test/refused', stream }, MESSAGES_ASSOCIATION);
+        const request = { ...decodeCompiledAnthropicRequest({ ...claudeCode, model: 'test/refused', stream }, MESSAGES_ASSOCIATION), fidelity: 'strict' as const };
         const provider = harness();
         const compiled = engine(refusing, provider.fetchImpl, { restored, modelMetadata: ranksSecondFirst(...models) });
         let outcomes: readonly CompiledModelGroupAdmission[] = [];
@@ -1861,7 +1879,7 @@ describe('compiled ModelGroup execution', () => {
     const plan = modelGroupPlan([{ modelGroupId: 'test-pair', publicModelId: 'test/pair', models: ['fixture/fixture-openai-chat-none-tools', 'fixture/fixture-openai-responses-native'] }]);
     const provider = harness();
     await assert.rejects(
-      () => engine(plan, provider.fetchImpl).countTokens(address('openai.chat-completions', 'test/pair'), chat({ tools: TOOLS }, 'test/pair'), context()),
+      () => engine(plan, provider.fetchImpl).countTokens(address('openai.chat-completions', 'test/pair'), { ...chat({ tools: TOOLS }, 'test/pair'), fidelity: 'strict' }, context()),
       (error: unknown) => error instanceof CompiledFidelityRefusal && error.issues.map(({ path }) => path).join() === '$.reasoning.effort',
     );
     assert.deepEqual(provider.models(), []);
@@ -3542,8 +3560,9 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const B = 'fixture/fixture-anthropic-manual-budget';
     const table: Table = { [A]: { high: 30, max: 70 }, [B]: { high: 30, max: 70 }, [R]: { high: 50, off: 5 } };
     for (const [thinking, member] of [[{ type: 'adaptive' }, A], [{ type: 'enabled', budget_tokens: 2048 }, B]] as const) {
-      // R's codec states no default for a projected request, so R is out of this slot.
-      const run = await messagesRun(table, { thinking }, [], [member, R]);
+      // R's codec states no default for a projected request, so R is out of this slot. Strict:
+      // at R's own best-effort default, R would drop the budget and rank into it.
+      const run = await messagesRun(table, { thinking }, [], [member, R], 'strict');
       assert.deepEqual(run.order, [testModelId(member)], JSON.stringify(thinking));
       assert.equal(run.error, undefined);
       assert.equal(sentEffort(run.provider.calls[0]!), undefined, 'no effort is added');

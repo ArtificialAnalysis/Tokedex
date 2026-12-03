@@ -34,8 +34,9 @@ pub use policy_types::{MessagesCreditMode, MessagesCreditToken, MessagesFallback
 pub use request_types::*;
 pub(crate) use responses::item_to_wire as responses_item_to_wire;
 pub use responses::{
-    decode_responses_request, decode_responses_request_with_references, encode_responses_event,
-    encode_responses_response,
+    ResponsesEgressOptions, decode_responses_request, decode_responses_request_with_references,
+    encode_responses_event, encode_responses_event_with, encode_responses_response,
+    encode_responses_response_with,
 };
 use serde_json::{Map, Value};
 use tokedex_core::{

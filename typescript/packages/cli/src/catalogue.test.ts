@@ -920,6 +920,7 @@ describe('a publication write on the installed production authority', () => {
   let production: StandaloneServer;
   let productionOrigin: string;
   let saved = 0;
+  const groups = async () => (await (await fetch(`${productionOrigin}/control/v1/catalogue/groups`, { headers: { authorization: `Bearer ${MASTER}` } })).json()) as Json;
   beforeAll(async () => {
     const authority = createInstalledCompiledGatewayAuthority();
     production = await boot(authority, testEnv({ ...testProviderEnv(authority), TOKEDEX_OBSERVABILITY: '0' }), () => { saved++; });
@@ -927,8 +928,26 @@ describe('a publication write on the installed production authority', () => {
   });
   afterAll(async () => { await production.close(); });
 
+  it('lists and shows provider configurations from the full production inventory', async () => {
+    const inventory = await groups();
+    const listed = await invoke(['models', 'providers', 'list', '--json'], envFor(MASTER, productionOrigin));
+    secretFree(listed);
+    assert.equal(listed.code, 0, listed.stderr);
+    const providers = JSON.parse(listed.stdout).data.providers as Json[];
+    assert.deepEqual(providers.map((row) => row.groupId), inventory.data.map((row: Json) => row.groupId));
+
+    const target = providers.find((row) => row.enabled && row.deploymentIds.length > 0);
+    assert.ok(target, 'the production catalogue has an enabled Group with a deployment');
+    const shown = await invoke(['models', 'providers', 'show', '--id', target.groupId, '--json'], envFor(MASTER, productionOrigin));
+    secretFree(shown);
+    assert.equal(shown.code, 0, shown.stderr);
+    const provider = JSON.parse(shown.stdout).data.provider as Json;
+    assert.equal(provider.groupId, target.groupId);
+    const providerIds = new Map<string, string>(inventory.deployments.map((row: Json) => [row.deploymentId, row.providerId]));
+    assert.deepEqual(provider.order.map((row: Json) => row.providerId), [...new Set(target.deploymentIds.map((id: string) => providerIds.get(id)))]);
+  });
+
   it('disables and re-enables a Group through the CLI within the publication deadline', async ({ annotate }) => {
-    const groups = async () => (await (await fetch(`${productionOrigin}/control/v1/catalogue/groups`, { headers: { authorization: `Bearer ${MASTER}` } })).json()) as Json;
     const inventory = await groups();
     // A Group no ModelGroup lists as a candidate, so disabling it strands nothing.
     const candidates = new Set(inventory.model_groups.flatMap((entry: Json) => entry.clientDialects.flatMap((dialect: Json) => dialect.candidates.map((candidate: Json) => candidate.groupId))));

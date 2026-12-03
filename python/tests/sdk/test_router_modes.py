@@ -24,6 +24,29 @@ from tokedex.sdk.batch import BatchCallOptions, BatchClientError, BatchFileResul
 Json = dict[str, Any]
 
 
+def test_gateway_model_detail_requests_the_selected_client_api() -> None:
+    model = "invented-maker/fixture-model"
+    dialect = "openai.responses"
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        assert request.method == "GET"
+        assert request.url.raw_path == (
+            b"/prefix/v1/models/invented-maker%2Ffixture-model?client_dialect_id=openai.responses"
+        )
+        return httpx2.Response(
+            200, json={"id": model, "object": "model", "client_dialect_id": dialect}
+        )
+
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(reply)) as http,
+        Router(
+            base_url="http://127.0.0.1/prefix", api_key="fixture-key", http_client=http
+        ) as router,
+    ):
+        row = router.models.retrieve(model, client_dialect_id=dialect)
+    assert (row.id, row.client_dialect_id) == (model, dialect)
+
+
 def _address(provider_id: str, operation: str) -> tuple[str, Json]:
     authority = load_runtime()["compiled"]
     deployments = {d["deploymentId"]: d for d in authority["deployments"]}

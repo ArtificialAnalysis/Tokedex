@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import {
+  createInvocationSecretRegistry,
   FidelityError,
   fidelityDecision,
   fidelityReport,
@@ -20,6 +21,7 @@ import {
   decodeCohereResponse,
   encodeCohereRequest,
 } from './index.js';
+import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '../responses/public-canonical.js';
 
 // Every model id, call id and credential below is invented.
 const MODEL = 'fixture-reasoner-1';
@@ -283,5 +285,36 @@ describe('Cohere v2 Chat stream', () => {
         assert.equal(done.response.termination?.reason, 'error');
       }
     }
+  });
+});
+
+describe('a stateless Cohere thought through a stateless Responses client', () => {
+  it('carries the no-replay-state marker out and replays the thought without it', () => {
+    const responsesIngress = { dialect: 'openai.responses', clientProfile: 'generic', endpoint: '/v1/responses', transport: 'json', fidelityPolicy: 'strict' } as const;
+    const decoded = decodeCohereResponse({
+      id: 'r', finish_reason: 'COMPLETE',
+      message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'Plan: answer briefly.' }, { type: 'text', text: 'Hello.' }] },
+    }, ingress());
+    const wire = encodeCanonicalResponsesResponse(decoded, responsesIngress, { encryptedReasoningRequested: true });
+    const output = wire['output'] as Record<string, unknown>[];
+    const reasoning = output.find((item) => item['type'] === 'reasoning')!;
+    assert.equal(reasoning['encrypted_content'], 'tokedex.no-replay-state.v1:');
+
+    const secrets = createInvocationSecretRegistry(() => 'cohere-marker-test');
+    let input: InputItem[];
+    try {
+      const replay = decodeCanonicalResponsesRequest({
+        model: MODEL, store: false, include: ['reasoning.encrypted_content'],
+        input: [...output, { role: 'user', content: 'Continue.' }],
+      }, { request: responsesIngress, sensitiveValues: secrets }).value.request;
+      input = replay.input as InputItem[];
+    } finally {
+      secrets.dispose();
+    }
+    const replayed = input.find((item) => item.type === 'reasoning');
+    assert.ok(replayed?.type === 'reasoning' && replayed.encryptedContent === undefined && replayed.providerState === undefined);
+    const body = JSON.stringify(encode({ input }));
+    assert.doesNotMatch(body, /no-replay-state/u);
+    assert.match(body, /Plan: answer briefly\./u);
   });
 });
