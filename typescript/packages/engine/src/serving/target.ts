@@ -2,6 +2,7 @@ import type { CanonicalResponseRequest, FidelityPolicy } from '@tokedex/core/ir'
 import type { CompiledGroupRoute, CompiledModelGroupRoute } from '../catalogue/compiled-groups.js';
 import type { DialectRoutePlan } from './dialect-bindings.js';
 import { PublicError } from '../public-errors.js';
+import { operatorRoute } from '../catalogue/operator-route.js';
 
 /** The Group or ModelGroup a request is routed to, with the ModelGroup's candidate Groups. */
 export type CompiledRouteTarget =
@@ -64,7 +65,7 @@ export function routeTarget(
     const group = routeableGroup(plan, address, operation);
     return group === undefined ? undefined : { kind: 'group', group };
   }
-  if (modelGroup.gatewayStatus !== 'routeable' || (operation !== undefined && modelGroup.candidateCoverage !== 'per-dialect')) return undefined;
+  if (modelGroup.gatewayStatus !== 'routeable' || (operation !== undefined && !operatorRoute(modelGroup))) return undefined;
   // A member another engine owns is served through that engine's Group.
   const groups = new Map([...plan.admittedGroups, ...(modelGroup.foreignCandidates ?? [])].map((group) => [group.groupId, group]));
   const candidates = modelGroup.candidateGroupIds.map((groupId) => groups.get(groupId));

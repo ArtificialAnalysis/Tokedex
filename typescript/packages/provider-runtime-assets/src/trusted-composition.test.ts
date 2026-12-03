@@ -168,7 +168,7 @@ test('every shipped per-effort router that filters then sorts ranks only members
     fact === 'intelligence' ? variant.intelligenceIndex?.value : fact === 'cost-per-task' ? (variant.costPerTask === null ? undefined : Number(variant.costPerTask.usd)) : variant.timePerTask?.seconds;
   const strategies = new Map(installedRouterStrategies().map((program) => [`${program.id}@${program.version}`, program.strategy]));
   let checked = 0;
-  for (const router of installedRouterDefinitions().filter((definition) => definition.perEffort === true)) {
+  for (const router of installedRouterDefinitions()) {
     const pipeline = strategies.get(`${router.strategyRef.modelGroupStrategyId}@${router.strategyRef.modelGroupStrategyVersion}`)?.pipeline as readonly Record<string, unknown>[] | undefined;
     const [filter, sort] = [pipeline?.[0]?.filter, pipeline?.[1]?.sort] as [Record<Fact, Record<'<=' | '>=', number>> | undefined, readonly Record<Fact, 'asc' | 'desc'>[] | undefined];
     if (pipeline?.length !== 2 || filter === undefined || sort?.length !== 1) continue;

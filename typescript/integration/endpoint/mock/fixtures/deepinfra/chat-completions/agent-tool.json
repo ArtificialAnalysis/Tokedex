@@ -186,13 +186,13 @@
             "logprobs": null,
             "message": {
               "content": "",
-              "name": null,
-              "reasoning_content": null,
+              "reasoning_content": "The user wants me to run a shell command. This is harmless.",
+              "refusal": null,
               "role": "assistant",
               "tool_calls": [
                 {
                   "function": {
-                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "arguments": "{\"description\":\"Print the requested token\",\"command\":\"printf AA_MATRIX_TOOL_731\"}",
                     "name": "bash"
                   },
                   "id": "call_mock_a894b827d432e085_0_0",
@@ -206,7 +206,7 @@
         "id": "chatcmpl_mock_a894b827d432e085",
         "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "object": "chat.completion",
-        "service_tier": "default",
+        "service_tier": null,
         "usage": {
           "completion_tokens": 0,
           "completion_tokens_details": {
@@ -220,6 +220,9 @@
           },
           "total_tokens": 0
         }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
       },
       "status": 200
     },

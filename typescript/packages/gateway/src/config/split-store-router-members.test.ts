@@ -7,7 +7,7 @@ import { nextStoreState } from './store-state.js';
 import { installedRouterMemberEdit } from './split-store.fixtures.js';
 
 test('an operator source edit that changes installed router membership publishes only its exactly approved plan', async (t) => {
-  const { f, installed, before, edit, member, candidateDigest, catalogueBytes, catalogueBefore, editedPools, readPools } = await installedRouterMemberEdit(t);
+  const { f, installed, before, edit, member, candidateDigest, catalogueBytes, catalogueBefore, readPlanDigest } = await installedRouterMemberEdit(t);
 
   // Unapproved or stale approvals leave both documents untouched.
   const pair = await f.raw.read();
@@ -33,6 +33,6 @@ test('an operator source edit that changes installed router membership publishes
   const restarted = createSplitConfigStore(f.raw, f.env, installed);
   for (const read of [await restarted.readAtStartup(), await restarted.read()]) {
     assert.deepEqual(read!.adminConfiguration!.aliases.sourceEdits, { [member]: { enabled: false } });
-    assert.deepEqual(readPools(read!), editedPools);
+    assert.equal(readPlanDigest(read!), candidateDigest);
   }
 });

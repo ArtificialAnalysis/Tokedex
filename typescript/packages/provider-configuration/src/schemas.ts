@@ -742,7 +742,7 @@ const ModelGroupMemberSchema = z.strictObject({
 // only ranks candidates and owns cross-model fallback and the request budget.
 export const ModelGroupSchema = z.strictObject({
   modelGroupId: RegistryIdSchema,
-  /** An operator route may select a different set of deployments on each client API. */
+  /** An operator route or a built-in router may select a different set of models on each client API. */
   candidateCoverage: z.literal('per-dialect').optional(),
   providers: z.array(ProviderIdSchema).optional(),
   publicModelId: z.string().min(1).max(512),

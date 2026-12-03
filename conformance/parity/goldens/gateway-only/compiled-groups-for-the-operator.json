@@ -37,8 +37,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-chat-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -92,8 +92,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-chat-openai.responses",
               "clientDialectId": "openai.responses",
@@ -147,8 +147,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-chat-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -199,8 +199,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-responses-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -262,8 +262,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-responses-openai.responses",
               "clientDialectId": "openai.responses",
@@ -319,8 +319,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-responses-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -380,8 +380,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-messages-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -441,8 +441,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-messages-openai.responses",
               "clientDialectId": "openai.responses",
@@ -501,8 +501,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-messages-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -568,8 +568,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-fallback-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -630,8 +630,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-fallback-openai.responses",
               "clientDialectId": "openai.responses",
@@ -691,8 +691,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-fallback-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -747,8 +747,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-google-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -803,8 +803,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-google-openai.responses",
               "clientDialectId": "openai.responses",
@@ -859,8 +859,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-google-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -914,8 +914,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
-              "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
+              "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+              "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
               "tenantId": "production",
               "groupId": "fixture-native-gemini",
               "clientDialectId": "google.generate-content",
@@ -1169,8 +1169,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1224,8 +1224,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1279,8 +1279,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1331,8 +1331,8 @@
             "reasoningEfforts": [],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.responses.conversation",
           "continuationPolicyId": "preserve-provider-state",
@@ -1394,8 +1394,8 @@
               "detailed"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.responses.conversation",
           "continuationPolicyId": "preserve-provider-state",
@@ -1451,8 +1451,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.responses.conversation",
           "continuationPolicyId": "preserve-provider-state",
@@ -1512,8 +1512,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1573,8 +1573,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1633,8 +1633,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1700,8 +1700,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1762,8 +1762,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1823,8 +1823,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1879,8 +1879,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1935,8 +1935,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1991,8 +1991,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -2046,8 +2046,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:f8efa35a095905cf32338fa61eab93eac862a5592b06facdd9ccd750bf666fe2",
-          "configurationRevision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+          "configurationContentDigest": "sha256:980c8c47186807d583e4726f7a69cca7e03ae97e356a6722fac8e68d2754c48e",
+          "configurationRevision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",

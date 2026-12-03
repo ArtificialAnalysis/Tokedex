@@ -2,6 +2,7 @@ import type { CanonicalResponseRequest, ModelInvocationResult, SensitiveValueReg
 import type { CompiledDiscoveryContext, CompiledGroupRoute, CompiledGroupInventory, CompiledInputTokenCount, CompiledModelGroupInventory } from '../catalogue/compiled-groups.js';
 import type { CompiledEngine } from '../engine.js';
 import { GatewayError } from '../errors.js';
+import { operatorRoute } from '../catalogue/operator-route.js';
 
 /**
  * Trusted code for one installed public HTTP dialect.  A host passes this
@@ -621,7 +622,7 @@ export class DialectRoutePlan {
    * as `routeTarget` refuses it and any Group it shadows on a URL-model route.
    */
   servedTemplateRoutes(clientDialectId: string, publicModelId: string): readonly DialectTemplateRoute[] {
-    if (this.admittedModelGroups.some((row) => row.clientDialectId === clientDialectId && row.publicModelId === publicModelId && row.candidateCoverage !== 'per-dialect')) return [];
+    if (this.admittedModelGroups.some((row) => row.clientDialectId === clientDialectId && row.publicModelId === publicModelId && !operatorRoute(row))) return [];
     return this.#table.templates().filter(({ binding, route }) => binding.clientDialectId === clientDialectId
       && decodeTemplateModel(route, `${route.prefix}${encodeURIComponent(publicModelId)}${route.suffix}`) === publicModelId
       && typeof this.requestContractFor(binding, publicModelId, route) === 'string');
@@ -633,7 +634,7 @@ export class DialectRoutePlan {
     route: TemplateRoute,
   ): string | { readonly unresolved: 'not_served' | 'ambiguous' } {
     const aggregate = this.admittedModelGroups.find((row) => row.clientDialectId === binding.clientDialectId
-      && row.publicModelId === publicModelId && row.candidateCoverage === 'per-dialect' && row.gatewayStatus === 'routeable');
+      && row.publicModelId === publicModelId && operatorRoute(row) && row.gatewayStatus === 'routeable');
     const matches = this.admittedGroups.filter((group) =>
       group.gatewayStatus === 'routeable'
       && (aggregate === undefined ? group.addressable : aggregate.candidateGroupIds.includes(group.groupId))

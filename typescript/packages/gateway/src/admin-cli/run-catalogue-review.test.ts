@@ -3,8 +3,7 @@ import { rmSync } from 'node:fs';
 import { onTestFinished, test } from 'vitest';
 import { home, storeEnv, seeded, retire, gateway } from './run.fixtures.js';
 
-// Seeding the store and previewing its replacement both resolve the full
-// installed catalogue. Run this case independently and allow for CI contention.
+// The installed catalogue exercises the real output budget, including every router.
 test('catalogue reviews print what is removed in full', async () => {
   const root = home();
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
@@ -15,4 +14,8 @@ test('catalogue reviews print what is removed in full', async () => {
   assert.ok(!preview.stdout.includes('█'), preview.stdout);
   const review = (JSON.parse(preview.stdout) as { data: { review: Record<string, unknown> } }).data.review;
   assert.deepEqual((review['removed'] as Array<{ publicModelId: string; clientDialectId: string }>).map((entry) => [entry.publicModelId, entry.clientDialectId]), [[retired, dialect]]);
+  const { effective } = review['detachedPlan'] as { effective: { routers: { rankings?: { ranking: { order: string[] } }[] }[] } };
+  const rankings = effective.routers.flatMap((router) => router.rankings ?? []);
+  assert.ok(rankings.some(({ ranking }) => ranking.order.length > 0), 'the review still prints the router ranking order');
+  for (const { ranking } of rankings) assert.deepEqual(Object.keys(ranking), ['order']);
 });

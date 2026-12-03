@@ -143,6 +143,7 @@ import {
   type CompiledBatchCapability, type CompiledBatchJob, type CompiledBatchLocator, type CompiledBatchOptions, type CompiledBatchSubmission,
 } from '../serving/native-batch.js';
 import type { NativeBatchLifecycle, NativeBatchOperation } from '../serving/native-batch-wire.js';
+import { operatorRoute } from './operator-route.js';
 
 /**
  * Projection code is composed by a gateway. Compiled catalogue data may select an
@@ -2562,10 +2563,14 @@ export function admitInstalledRouters(base: AdmittedCompiledGroupPlan, catalogue
     if (result.state === 'unavailable') return { id, address, ...result };
     let row = result.row;
     if (effective !== base) {
-      const models = row.models.map((member) => ({ ...member, deploymentGroups: member.deploymentGroups.map((entry) => ({ ...entry, groupId: rebind(entry.groupId) })) }))
-        .filter((member) => member.deploymentGroups.every(({ groupId }) => groups.get(groupId)?.enabled === true));
+      // A member stays on each client dialect whose Group is still enabled.
+      const models = row.models.flatMap((member) => {
+        const deploymentGroups = member.deploymentGroups.map((entry) => ({ ...entry, groupId: rebind(entry.groupId) }))
+          .filter(({ groupId }) => groups.get(groupId)?.enabled === true);
+        return deploymentGroups.length === 0 ? [] : [{ ...member, deploymentGroups }];
+      });
       if (models.length === 0) return { id, address, state: 'unavailable' as const, code: 'no-candidates' as const };
-      const maxRequestNativeAttempts = modelGroupAttemptBudgetMaximum(row.maxRequestNativeAttempts, definition.clientDialectIds.map((dialect) => models.flatMap((member) => member.deploymentGroups.filter((entry) => entry.clientDialectId === dialect).map(({ groupId }) => groups.get(groupId)!.totalNativeAttemptCeiling))));
+      const maxRequestNativeAttempts = modelGroupAttemptBudgetMaximum(row.maxRequestNativeAttempts, definition.clientDialectIds.map((dialect) => models.flatMap((member) => member.deploymentGroups.filter((entry) => entry.clientDialectId === dialect).map(({ groupId }) => groups.get(groupId)!.totalNativeAttemptCeiling))).filter((ceilings) => ceilings.length > 0));
       row = { ...row, models, maxRequestNativeAttempts, clientDialects: projectModelGroupDialects({ ...row, models, maxRequestNativeAttempts, strategyRef }, strategy, groups, ids, deployments, (detail) => new CompiledGroupError(detail)) };
     }
     const approved = approveModelGroupRows([row], effective.input, execution.compilation.byId, registry, metadata,
@@ -2577,9 +2582,11 @@ export function admitInstalledRouters(base: AdmittedCompiledGroupPlan, catalogue
     return { id, address, ...result, row, rankings: approved.map(inspectRanking) };
   });
   const modelGroups = Object.freeze([...execution.compilation.modelGroups, ...handles]);
-  const unavailableRouters = new Map(resolutions.flatMap((result, index) => result.state === 'resolved' ? [] :
-    artifact.definitions[index]!.clientDialectIds.map((clientDialectId) => [addressKey({ tenantId: effective.input.tenantId,
-      clientDialectId, publicModelId: result.address }), result.code] as const)));
+  // A resolved router serves only the client dialects some member qualifies on.
+  const unavailableRouters = new Map(resolutions.flatMap((result, index) => artifact.definitions[index]!.clientDialectIds
+    .filter((clientDialectId) => result.state !== 'resolved' || !result.row.clientDialects.some((dialect) => dialect.clientDialectId === clientDialectId))
+    .map((clientDialectId) => [addressKey({ tenantId: effective.input.tenantId, clientDialectId, publicModelId: result.address }),
+      result.state === 'resolved' ? 'no-candidates' : result.code] as const)));
   const installedRouters = deepFreeze(resolutions.map((result, index) => ({ modelGroupId: result.id,
     publicModelId: result.address, clientDialectIds: [...artifact.definitions[index]!.clientDialectIds],
     ...(result.state === 'resolved' ? {} : { unavailableReason: result.code }),
@@ -5417,7 +5424,7 @@ export class CompiledGroupConfiguration {
       for (const member of [...router.members].sort((left, right) => left.position - right.position)) {
         const target = owner === undefined ? undefined : owner.#byAddress.get(addressKey({ tenantId: owner.#identity.tenantId, clientDialectId: router.clientDialectId, publicModelId: member.publicModelId }));
         const modelGroup = target instanceof CompiledPublicModelGroup ? APPROVED_MODEL_GROUPS.get(target) : undefined;
-        const targets = target instanceof CompiledPublicGroup ? [target] : modelGroup?.modelGroup.candidateCoverage === 'per-dialect' ? modelGroup.candidates : [];
+        const targets = target instanceof CompiledPublicGroup ? [target] : modelGroup !== undefined && operatorRoute(modelGroup.modelGroup) ? modelGroup.candidates : [];
         let reason = member.unavailableReason;
         if (reason === undefined) {
           if (owner === undefined) reason = 'owner-unavailable';
@@ -7161,7 +7168,7 @@ export class CompiledGroupConfiguration {
         if (candidate !== undefined) keys.set(candidate, member.metrics);
       }
     }
-    const perDialect = approved.modelGroup.candidateCoverage === 'per-dialect';
+    const perDialect = operatorRoute(approved.modelGroup);
     const candidates = this.#rankedModelGroupCandidates(approved);
     const ordered = pin !== undefined ? [pin] : perDialect
       ? orderByProviders(candidates, context.providerOrder, (candidate) => this.#approval(candidate).members[0]?.binding.deployment.providerId ?? '')

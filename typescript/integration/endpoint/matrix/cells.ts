@@ -419,12 +419,17 @@ export function isReasoningToolCell(cell: Coordinates) {
   );
 }
 
-/** Every request-selectable member must admit both turns on its native replay wire. */
+/**
+ * Every request-selectable member must admit both turns on its native replay wire.
+ * An aa/* router gets no cell of its own: each member's own slug carries its witness,
+ * and a router's pool changes with derived membership.
+ */
 export function buildReasoningToolCells(
   authority: CompiledAuthorityDocument,
   slugs: readonly string[],
 ): readonly MatrixCell[] {
   return [...new Set(slugs)].flatMap((slug) => {
+    if (slug.startsWith("aa/")) return [];
     const route = compiledRoute(authority, slug, "chat-completions");
     if (route === undefined) return [];
     return FIDELITIES.flatMap((fidelity) => {

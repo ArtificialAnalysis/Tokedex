@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:e4cbb6e1c4eba3492adeb4ac6fcb039e3a74d4657cc153f74b4f12f6c0c31b77",
+      "contentDigest": "sha256:4cd66bd70785d219ecdf8f5610509e190c749d5c9f235ce8113c44f5bac9cbb5",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -10895,6 +10895,22 @@
                     {
                       "parameterDomainId": "domain.deepinfra.observed.tool-call.omitted.v1",
                       "parameterId": "observation.tool-call.omitted.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.tool-call.explicit.v1",
+                      "parameterId": "observation.tool-call.explicit.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+                      "parameterId": "observation.final.omitted.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.final.explicit.v1",
+                      "parameterId": "observation.final.explicit.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.witness-effort.v1",
+                      "parameterId": "observation.witness-effort"
                     }
                   ]
                 },
@@ -37721,17 +37737,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:5048802099a4917e18e918783d2d64a52b37a296a084687c9e9432df227a2ea7",
+      "revision": "sha256:a66fb6ea67c9eb8ec0dd03ef4cd5cfb1aa660fed8bff76665c274ab1212c9621",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-        "sourceSnapshotDigest": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "sourceSnapshotDigest": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:c0f4dfaa16aaf0aae058486dd7cb4658b0e3471576ba6363377eb9d9a7d7b6be",
+      "contentDigest": "sha256:a90562acf85e0b01d9419aed746680221b35a90f2582b7b8c12112fbc2e7d7fc",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -41727,6 +41743,22 @@
                 {
                   "parameterDomainId": "domain.deepinfra.observed.tool-call.omitted.v1",
                   "parameterId": "observation.tool-call.omitted.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.observed.tool-call.explicit.v1",
+                  "parameterId": "observation.tool-call.explicit.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+                  "parameterId": "observation.final.omitted.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.observed.final.explicit.v1",
+                  "parameterId": "observation.final.explicit.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.observed.witness-effort.v1",
+                  "parameterId": "observation.witness-effort"
                 }
               ]
             }
@@ -76841,6 +76873,22 @@
                     {
                       "parameterDomainId": "domain.deepinfra.observed.tool-call.omitted.v1",
                       "parameterId": "observation.tool-call.omitted.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.tool-call.explicit.v1",
+                      "parameterId": "observation.tool-call.explicit.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+                      "parameterId": "observation.final.omitted.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.final.explicit.v1",
+                      "parameterId": "observation.final.explicit.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.witness-effort.v1",
+                      "parameterId": "observation.witness-effort"
                     }
                   ]
                 },
@@ -103877,9 +103925,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:b451e93d5bad00491d0d66ee5223c8e9de013e7c37aaef85fe501e198fa73701",
+      "revision": "sha256:e0afd566217bee0a54c00fca26ec1ebd6bce68d3a2cf4a18c13a85e8f83ad3c1",
       "revisionInputs": {
-        "authorityRevision": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -104094,6 +104142,7 @@
         "domain.deepinfra.kimi-k2-6.chat.reasoning-effort.v1",
         "domain.deepinfra.ling-3-0-flash.chat.reasoning-effort.v1",
         "domain.deepinfra.mimo-v2-6-flash.chat.reasoning-effort.v1",
+        "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
         "domain.deepinfra.mimo-v2-6-pro.chat.reasoning-effort.v1",
         "domain.deepinfra.minimax-m3.chat.reasoning-effort.v1",
         "domain.deepinfra.muse-glimmer-30b.chat.reasoning-effort.v1",
@@ -104316,7 +104365,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:cc02a0749899e7b1132d265b78b897851fe0581945c7a5ccf1e390c557beab86",
+    "contentDigest": "sha256:b799ef40cc7f6cb120d6bac2cf86cc910c36e352e0ba0621d99e37df4d37ae73",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -122412,8 +122461,24 @@
               "behaviorContractId": "behavior.chat.reasoning-output-observation.v1",
               "parameterBindings": [
                 {
+                  "parameterDomainId": "domain.deepinfra.observed.final.explicit.v1",
+                  "parameterId": "observation.final.explicit.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+                  "parameterId": "observation.final.omitted.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.observed.tool-call.explicit.v1",
+                  "parameterId": "observation.tool-call.explicit.output"
+                },
+                {
                   "parameterDomainId": "domain.deepinfra.observed.tool-call.omitted.v1",
                   "parameterId": "observation.tool-call.omitted.output"
+                },
+                {
+                  "parameterDomainId": "domain.deepinfra.observed.witness-effort.v1",
+                  "parameterId": "observation.witness-effort"
                 }
               ]
             },
@@ -196806,8 +196871,24 @@
                 "behaviorContractId": "behavior.chat.reasoning-output-observation.v1",
                 "parameterBindings": [
                   {
+                    "parameterDomainId": "domain.deepinfra.observed.final.explicit.v1",
+                    "parameterId": "observation.final.explicit.output"
+                  },
+                  {
+                    "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+                    "parameterId": "observation.final.omitted.output"
+                  },
+                  {
+                    "parameterDomainId": "domain.deepinfra.observed.tool-call.explicit.v1",
+                    "parameterId": "observation.tool-call.explicit.output"
+                  },
+                  {
                     "parameterDomainId": "domain.deepinfra.observed.tool-call.omitted.v1",
                     "parameterId": "observation.tool-call.omitted.output"
+                  },
+                  {
+                    "parameterDomainId": "domain.deepinfra.observed.witness-effort.v1",
+                    "parameterId": "observation.witness-effort"
                   }
                 ]
               },
@@ -268692,22 +268773,22 @@
         ]
       }
     ],
-    "revision": "sha256:28adafc42703fdc0493566253003e8239c2c158e527f451e5a76afaf860077ba",
+    "revision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:1bc533e131caaa92d44d4216e2e4fb3a394a28b60439d0f24baea934153f2cf1",
+      "adapterRegistryDigest": "sha256:9a4994d050eba6881481c7cea9c8129cbbf83ef8aa444373d2c974c39bfebfa5",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:9374256e83febbefbea1a6b093f6477df32a555987603f64d7e0cb74153376a4",
-        "revision": "sha256:8a5a6695eb8b6af3a32a06732f80018e5dac9e4aba596a781a08d7cc7607db4a"
+        "contentDigest": "sha256:808b42cd0008d2b2f9afc160b33c6a46a51f08c7e634d6864f15316931538a79",
+        "revision": "sha256:af970dde78cfb1f1660923927de8d6fbf5b168a822dfb13353ad14491eb5cfb1"
       },
-      "catalogueDigest": "sha256:e4cbb6e1c4eba3492adeb4ac6fcb039e3a74d4657cc153f74b4f12f6c0c31b77",
+      "catalogueDigest": "sha256:4cd66bd70785d219ecdf8f5610509e190c749d5c9f235ce8113c44f5bac9cbb5",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:1d3f0a7d0b278afff7647021982cb5fcf5639b39882ecc59bcef1eae6713190b",
-      "projectionContractRegistryDigest": "sha256:0dbe5419a9ef3d13d69683acbf46cab26a3c44d5ba87ea5010e0ac859f4c224c",
-      "reviewedSourceDigest": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7",
-      "routingStrategyRegistryDigest": "sha256:a7ef8b4666af03bf1ba417d3e129f330027bc5f979bfa28ce4900afd8a6b17b5",
+      "modelGroupStrategyRegistryDigest": "sha256:8b331f02277c70bd94433a841f76a6b37e5d3f2a66f93b3bcae83f4fc5d3e810",
+      "projectionContractRegistryDigest": "sha256:1f136db2a8e84fc29854b12dc56e798a755a35c27f3f7606af4a92d510ae65c4",
+      "reviewedSourceDigest": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e",
+      "routingStrategyRegistryDigest": "sha256:187b476bc578c5edcf85e3b007efce82b4859484fd95419303485b91119e59a6",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:c0f4dfaa16aaf0aae058486dd7cb4658b0e3471576ba6363377eb9d9a7d7b6be"
+      "tenantConfigurationDigest": "sha256:a90562acf85e0b01d9419aed746680221b35a90f2582b7b8c12112fbc2e7d7fc"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
@@ -288911,7 +288992,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:1bc533e131caaa92d44d4216e2e4fb3a394a28b60439d0f24baea934153f2cf1",
+      "contentDigest": "sha256:9a4994d050eba6881481c7cea9c8129cbbf83ef8aa444373d2c974c39bfebfa5",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -310942,9 +311023,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:aeba1ae4fdea97f17c0e391a5e34f2d9b4af90599cb647047e46d02e2c2b41b3",
+      "revision": "sha256:fe913339e587d04cef24eb8b050d7ad4b03872e546c39573ed79025b29154fcd",
       "revisionInputs": {
-        "authorityRevision": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -311777,7 +311858,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:9374256e83febbefbea1a6b093f6477df32a555987603f64d7e0cb74153376a4",
+      "contentDigest": "sha256:808b42cd0008d2b2f9afc160b33c6a46a51f08c7e634d6864f15316931538a79",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -316238,6 +316319,25 @@
             "upstreams": [
               {
                 "providerApiId": "deepinfra-chat-completions",
+                "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Flash"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "nonempty"
+            ]
+          },
+          "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+          "parameterId": "observation.final.omitted.output"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "deepinfra-chat-completions",
                 "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Pro"
               }
             ]
@@ -316364,6 +316464,10 @@
             "upstreams": [
               {
                 "providerApiId": "deepinfra-chat-completions",
+                "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Flash"
+              },
+              {
+                "providerApiId": "deepinfra-chat-completions",
                 "upstreamModelId": "deepseek-ai/DeepSeek-V4.1-Flash"
               }
             ]
@@ -316400,6 +316504,10 @@
           "bindingScope": {
             "kind": "upstreams",
             "upstreams": [
+              {
+                "providerApiId": "deepinfra-chat-completions",
+                "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Flash"
+              },
               {
                 "providerApiId": "deepinfra-chat-completions",
                 "upstreamModelId": "deepseek-ai/DeepSeek-V4.1-Flash"
@@ -316442,6 +316550,10 @@
           "bindingScope": {
             "kind": "upstreams",
             "upstreams": [
+              {
+                "providerApiId": "deepinfra-chat-completions",
+                "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Flash"
+              },
               {
                 "providerApiId": "deepinfra-chat-completions",
                 "upstreamModelId": "deepseek-ai/DeepSeek-V4.1-Flash"
@@ -320895,9 +321007,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:8a5a6695eb8b6af3a32a06732f80018e5dac9e4aba596a781a08d7cc7607db4a",
+      "revision": "sha256:af970dde78cfb1f1660923927de8d6fbf5b168a822dfb13353ad14491eb5cfb1",
       "revisionInputs": {
-        "authorityRevision": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -330243,6 +330355,22 @@
                     {
                       "parameterDomainId": "domain.deepinfra.observed.tool-call.omitted.v1",
                       "parameterId": "observation.tool-call.omitted.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.tool-call.explicit.v1",
+                      "parameterId": "observation.tool-call.explicit.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.mimo-v2-6-flash.observed.final.omitted.v1",
+                      "parameterId": "observation.final.omitted.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.final.explicit.v1",
+                      "parameterId": "observation.final.explicit.output"
+                    },
+                    {
+                      "parameterDomainId": "domain.deepinfra.observed.witness-effort.v1",
+                      "parameterId": "observation.witness-effort"
                     }
                   ]
                 },
@@ -352155,10 +352283,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:1d3f0a7d0b278afff7647021982cb5fcf5639b39882ecc59bcef1eae6713190b",
-      "revision": "sha256:701a57b87c07903d4f0a28077ec1d4b50ffb1154031110c3096f9d2d4658dae5",
+      "contentDigest": "sha256:8b331f02277c70bd94433a841f76a6b37e5d3f2a66f93b3bcae83f4fc5d3e810",
+      "revision": "sha256:86233302a6fcf44273d71b2cf621a67af3a3033dc1098c0c778a3b8d25426084",
       "revisionInputs": {
-        "authorityRevision": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -352244,7 +352372,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:0dbe5419a9ef3d13d69683acbf46cab26a3c44d5ba87ea5010e0ac859f4c224c",
+      "contentDigest": "sha256:1f136db2a8e84fc29854b12dc56e798a755a35c27f3f7606af4a92d510ae65c4",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -353821,17 +353949,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:0eabec42400766095dfd0d9b08577b3fa5fb1b807b8eb5766920e4e8291a66fa",
+      "revision": "sha256:ff7e562285e8aa8b754b5b5dfc56ea6a71bcfd55eb74fab9df491fecfca1a3c6",
       "revisionInputs": {
-        "authorityRevision": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:a7ef8b4666af03bf1ba417d3e129f330027bc5f979bfa28ce4900afd8a6b17b5",
-      "revision": "sha256:a6e84c05e9cdb88da4dde9bea1d1ccb0a644e4d3ef4896392bd6f37b88e4df2a",
+      "contentDigest": "sha256:187b476bc578c5edcf85e3b007efce82b4859484fd95419303485b91119e59a6",
+      "revision": "sha256:615a2534e81d59c7a331ecbe8da1228dfa17d7978cc43805f2c44fa9c30495fc",
       "revisionInputs": {
-        "authorityRevision": "sha256:875ab0b2a305ccda70e8f1b8550479d581df056f077f6ace4380b976fa44e6f7"
+        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

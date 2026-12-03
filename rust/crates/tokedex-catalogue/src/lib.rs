@@ -1026,21 +1026,29 @@ mod tests {
                 .len(),
             routers - 1
         );
-        // Per-effort routers leave members unpinned; tamper with a pinned one.
-        let pinned = sidecar["routers"]
-            .as_array()
+        // Every router ranks per effort, so a pinned member is refused, and so is a
+        // member bound on a client dialect its row does not project.
+        let mut unprojected = sidecar.clone();
+        unprojected["routers"][0]["row"]["clientDialects"]
+            .as_array_mut()
             .unwrap()
-            .iter()
-            .position(|r| r["row"]["models"][0].get("rankingVariantId").is_some())
-            .expect("a router with a pinned member");
+            .pop();
+        reseal("resolved-router-sidecar.v1", &mut unprojected);
+        local.facts["revisionInputs"][sidecar_key] = unprojected["contentDigest"].clone();
+        assert!(resolved_routers::admit(&local, Some(&unprojected)).is_err());
         for pointer in [
-            "/revisionInputs/configurationRevision".to_owned(),
-            "/revisionInputs/modelMetadataContentDigest".to_owned(),
-            format!("/routers/{pinned}/row/models/0/rankingVariantId"),
-            "/routers/0/row/modelGroupStrategy/strategyDigest".to_owned(),
+            "/revisionInputs/configurationRevision",
+            "/revisionInputs/modelMetadataContentDigest",
+            "/routers/0/row/models/0/rankingVariantId",
+            "/routers/0/row/modelGroupStrategy/strategyDigest",
         ] {
             let mut altered = sidecar.clone();
-            *altered.pointer_mut(&pointer).unwrap() = json!(d);
+            match altered.pointer_mut(pointer) {
+                Some(value) => *value = json!(d),
+                None => {
+                    altered["routers"][0]["row"]["models"][0]["rankingVariantId"] = json!(d);
+                }
+            }
             reseal("resolved-router-sidecar.v1", &mut altered);
             local.facts["revisionInputs"][sidecar_key] = altered["contentDigest"].clone();
             assert!(

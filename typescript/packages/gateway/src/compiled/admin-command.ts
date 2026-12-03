@@ -3,7 +3,7 @@ import { GatewayError } from '@tokedex/engine';
 import { createBackendsFromEnv, type Backends, type BackendsOptions } from '../runtime/backends.js';
 import { nextStoreState, type CatalogueRecovery, type StoreState } from '../config/store-state.js';
 import { acknowledgeCatalogueReport } from './catalogue-report.js';
-import { CatalogueOutOfSync } from '../config/split-store.js';
+import { CatalogueOutOfSync, type CatalogueReplacement } from '../config/split-store.js';
 import { createControlCoordinatorFromEnv } from '../control-plane/mutation-coordinator.js';
 import { commitOfflineMutation } from '../control-plane/offline-audit.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority } from './installed-authority.js';
@@ -130,7 +130,7 @@ export async function runAdminCommand(
     return JSON.stringify({ reports: candidate.catalogueReports }, null, 2);
   }
   const prepared = await store.prepareCatalogueReplacement(undefined, acknowledgment);
-  if (preview) return JSON.stringify({ ...prepared.review, store: store.location, catalogue: store.catalogueLocation }, null, 2);
+  if (preview) return JSON.stringify({ ...catalogueReviewOutput(prepared.review), store: store.location, catalogue: store.catalogueLocation }, null, 2);
   if (acknowledgment === undefined && prepared.review.detachedPlan !== undefined && prepared.review.detachedPlan.previousDigest !== prepared.review.detachedPlan.candidateDigest) {
     throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview for a changed detached router plan');
   }
@@ -146,6 +146,45 @@ export async function runAdminCommand(
       persistence: { kind: 'snapshot-replace', beforeState: prepared.beforeState } });
   } finally { await coordinator.close(); }
   return JSON.stringify({ message: 'Catalogue document replaced. Operator configuration retained. Restart this gateway or wait for shared-store replica refresh.', disabled: prepared.review.disabled }, null, 2);
+}
+
+type RankingOrder = { readonly order: readonly string[] };
+type RouterRanking = {
+  readonly id: string;
+  readonly ranking: RankingOrder;
+  readonly efforts?: {
+    readonly offered: readonly string[];
+    readonly best: RankingOrder;
+    readonly disabled: RankingOrder;
+    readonly other: RankingOrder;
+    readonly byEffort: readonly { readonly effort: string; readonly ranking: RankingOrder }[];
+  };
+};
+
+// The approval digest above this boundary binds the full plan. The CLI shows
+// every router row and ranking order, while the admission diagnostics stay
+// internal. Repeated explanations for every model and effort can exhaust the
+// output masker's node budget even when the plan has not changed.
+function catalogueReviewOutput(review: CatalogueReplacement['review']) {
+  const { detachedPlan } = review;
+  if (detachedPlan === undefined) return review;
+  const effective = detachedPlan.effective as { readonly closureDigest: string; readonly routers: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly row?: object;
+    readonly reason?: string;
+    readonly rankings?: readonly RouterRanking[];
+  }[] };
+  const order = ({ order }: RankingOrder): RankingOrder => ({ order });
+  const routers = effective.routers.map(({ rankings, ...router }) => ({ ...router,
+    ...(rankings === undefined ? {} : { rankings: rankings.map(({ id, ranking, efforts }) => ({ id, ranking: order(ranking),
+      ...(efforts === undefined ? {} : { efforts: {
+        offered: efforts.offered, best: order(efforts.best), disabled: order(efforts.disabled), other: order(efforts.other),
+        byEffort: efforts.byEffort.map((entry) => ({ effort: entry.effort, ranking: order(entry.ranking) })),
+      } }),
+    })) }),
+  }));
+  return { ...review, detachedPlan: { ...detachedPlan, effective: { ...effective, routers } } };
 }
 
 function bad(message: string): GatewayError {

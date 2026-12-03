@@ -164,6 +164,7 @@ def _check_projection(
         or type(row["enabled"]) is not bool
         or type(row["discovery"]["listed"]) is not bool
         or (row["discovery"]["listed"] and not row["enabled"])
+        or row.get("candidateCoverage") != "per-dialect"
     ):
         raise ValueError("reviewed strategy or admission policy differs")
 
@@ -177,18 +178,14 @@ def _check_projection(
     seen_groups: set[str] = set()
     for model in members:
         model_id = model["modelId"]
-        # A member ranked per effort pins no variant; a pinned one must name a known variant.
-        pinned = model.get("rankingVariantId")
-        if model_id in seen_models or (
-            model_id not in variants if pinned is None else pinned not in variants.get(model_id, ())
-        ):
-            raise ValueError("unknown or duplicate model or ranking variant")
+        # Every member ranks per effort, so none pins a variant.
+        if model_id in seen_models or model_id not in variants or "rankingVariantId" in model:
+            raise ValueError("unknown or duplicate model, or a pinned ranking variant")
         seen_models.add(model_id)
+        # A member serves the router on each client dialect where it qualifies, and on no other.
         bindings = model["deploymentGroups"]
-        if (
-            len(bindings) != len(dialect_ids)
-            or {entry["clientDialectId"] for entry in bindings} != expected.keys()
-        ):
+        bound = [entry["clientDialectId"] for entry in bindings]
+        if not bound or len(set(bound)) != len(bound) or not set(bound) <= expected.keys():
             raise ValueError("model does not serve the projected client dialects")
         for entry in bindings:
             group_id = entry["groupId"]
@@ -208,6 +205,8 @@ def _check_projection(
 
     for binding in dialects:
         candidates = expected[binding["clientDialectId"]]
+        if not candidates:
+            raise ValueError("projected client dialect has no member")
         first, *rest = candidates
         ceiling = sum(group["totalNativeAttemptCeiling"] for group in candidates)
         windows = [

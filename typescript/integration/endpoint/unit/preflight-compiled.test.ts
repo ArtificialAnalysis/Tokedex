@@ -542,21 +542,35 @@ test("a sealed ModelGroup must advertise its reviewed window, ceiling included",
   );
 });
 
-// The shipped addresses a CoreWeave-only run can serve.
+// The shipped addresses a CoreWeave-only run can serve. The routers have no
+// CoreWeave member on Chat, so a CoreWeave-only run serves them on Messages and
+// Responses only.
 const COREWEAVE_ADDRESSES = [
-  "aa/cheapest",
-  "aa/fastest",
-  "aa/most-intelligent",
-  "deepseek/deepseek-v4-flash-0731",
-  "moonshotai/kimi-k2.7-code",
-  "openai/gpt-oss-120b",
-  "qwen/qwen3.8-27b",
-  "z-ai/glm-5.3-flash",
-].flatMap((model) =>
-  ["anthropic.messages", "openai.chat-completions", "openai.responses"].map(
-    (dialect) => [model, dialect],
+  ...[
+    "aa/cheapest",
+    "aa/fastest",
+    "aa/fastest-under-1-dollars-per-task",
+    "aa/most-intelligent",
+    "aa/most-intelligent-under-1-dollars-per-task",
+    "aa/most-intelligent-under-5-dollars-per-task",
+  ].flatMap((model) =>
+    ["anthropic.messages", "openai.responses"].map((dialect) => [
+      model,
+      dialect,
+    ]),
   ),
-);
+  ...[
+    "deepseek/deepseek-v4-flash-0731",
+    "moonshotai/kimi-k2.7-code",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "z-ai/glm-5.3-flash",
+  ].flatMap((model) =>
+    ["anthropic.messages", "openai.chat-completions", "openai.responses"].map(
+      (dialect) => [model, dialect],
+    ),
+  ),
+].sort(([a, ad], [b, bd]) => (`${a}\0${ad}` < `${b}\0${bd}` ? -1 : 1));
 
 test("a named-host run owes discovery only for models whose Group has a member on a named host; an unnamed run owes every bound model", async () => {
   const originalFetch = globalThis.fetch;

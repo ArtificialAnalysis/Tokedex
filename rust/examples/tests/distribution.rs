@@ -492,13 +492,6 @@ fn verify_routers(consumer: &Path, authority: &Path, oracle: Option<&Path>) -> V
                     .expect("upstreamModelId")
             })
             .collect();
-        // A per-effort level ranks only the members that meet its threshold at
-        // the request's effort, so it may run out of members before the cap.
-        let per_effort = row["models"]
-            .as_array()
-            .expect("models")
-            .iter()
-            .any(|member| member.get("rankingVariantId").is_none());
         for count in [0, 1, cap] {
             let output = outputs.next().expect("a replay per input");
             let exhausted = count == cap;
@@ -521,7 +514,9 @@ fn verify_routers(consumer: &Path, authority: &Path, oracle: Option<&Path>) -> V
                     })
                 })
                 .collect();
-            if exhausted && per_effort {
+            // Every router ranks per effort, so a level ranks only the members that meet
+            // its threshold at the request's effort and may run out before the cap.
+            if exhausted {
                 assert!(
                     !attempts.is_empty() && attempts.len() as u64 <= cap,
                     "{output}"
