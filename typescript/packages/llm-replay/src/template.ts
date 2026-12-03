@@ -185,9 +185,15 @@ function templateGenerateContentBody(
   if (isRecord(body.usageMetadata)) {
     const input = computedTokens(requestChars);
     const output = computedTokens(generateContentOutputChars(body));
-    body.usageMetadata.promptTokenCount = input;
-    body.usageMetadata.candidatesTokenCount = output;
-    body.usageMetadata.totalTokenCount = input + output;
+    const usage = body.usageMetadata;
+    // Gemini's total also covers the thought and tool-use prompt counts the
+    // recording reported; they are kept, so the total must still add up.
+    const kept = (key: string): number =>
+      typeof usage[key] === "number" ? usage[key] : 0;
+    usage.promptTokenCount = input;
+    usage.candidatesTokenCount = output;
+    usage.totalTokenCount =
+      input + output + kept("thoughtsTokenCount") + kept("toolUsePromptTokenCount");
   }
   return body;
 }

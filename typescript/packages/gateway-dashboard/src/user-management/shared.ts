@@ -1072,6 +1072,10 @@ export async function readSessionContext(request: (spec: RequestSpec) => Promise
   };
 }
 
+function fidelityModes(value: unknown): readonly ('strict' | 'best_effort')[] {
+  return strings(value).filter((mode): mode is 'strict' | 'best_effort' => mode === 'strict' || mode === 'best_effort');
+}
+
 export function parseCatalogueModels(json: unknown): readonly CatalogueModelView[] {
   return list(expectObject(json, '/control/v1/catalogue/models')['data'])
     .map(obj)
@@ -1090,7 +1094,8 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
             reasoningEfforts: strings(profile['reasoningEfforts']),
             reasoningModes: strings(profile['reasoningModes']),
             ...(profile['reasoningSummaries'] === undefined ? {} : { reasoningSummaries: strings(profile['reasoningSummaries']) }),
-            fidelityModes: strings(profile['fidelityModes']).filter((mode): mode is 'strict' | 'best_effort' => mode === 'strict' || mode === 'best_effort'),
+            ...(profile['toolNamespaceModes'] === undefined ? {} : { toolNamespaceModes: fidelityModes(profile['toolNamespaceModes']) }),
+            fidelityModes: fidelityModes(profile['fidelityModes']),
             ...(typeof profile['contextWindowTokens'] === 'number' && profile['contextWindowTokens'] > 0 ? { contextWindowTokens: profile['contextWindowTokens'] } : {}),
             ...(typeof profile['maxOutputTokens'] === 'number' && profile['maxOutputTokens'] > 0 ? { maxOutputTokens: profile['maxOutputTokens'] } : {}),
           }];

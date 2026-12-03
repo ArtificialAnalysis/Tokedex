@@ -21,7 +21,7 @@
 //! * `Option<T>` defaults to a `["T","null"]` type union in `schemars`; we set
 //!   `option_add_null_type = false` so it matches zod `.optional()` (the property
 //!   is simply absent from `required`, which `strict_patch` then flags
-//!   incompatible — no silent optional→required promotion).
+//!   incompatible). Use [`nullable_schema`] for a required field that can be null.
 //! * nested named types default to `$ref` + a `definitions` block in `schemars`;
 //!   we set `inline_subschemas = true` so the output is inlined like the zod
 //!   goldens (recursive types fall back to a `$ref`, which `strict_patch`
@@ -39,6 +39,8 @@ use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use schemars::JsonSchema;
+use schemars::r#gen::SchemaGenerator;
+use schemars::schema::{Schema, SchemaObject, SubschemaValidation};
 use serde::de::DeserializeOwned;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
@@ -280,6 +282,25 @@ pub fn schema_for<T: JsonSchema>() -> GeneratedSchema {
         json_schema,
         strict_compatible,
     }
+}
+
+/// Generate the schema for a required field that can be null.
+///
+/// Use `#[schemars(schema_with = "tokedex::nullable_schema::<String>")]` on an
+/// `Option<String>` field. Schemars treats the custom schema as required, and
+/// the value can be either `T` or null.
+pub fn nullable_schema<T: JsonSchema>(generator: &mut SchemaGenerator) -> Schema {
+    SchemaObject {
+        subschemas: Some(Box::new(SubschemaValidation {
+            any_of: Some(vec![
+                generator.subschema_for::<T>(),
+                <()>::json_schema(generator),
+            ]),
+            ..Default::default()
+        })),
+        ..Default::default()
+    }
+    .into()
 }
 
 /// The schema-generation half of `structured()`: generate + normalize +
@@ -915,6 +936,18 @@ mod tests {
     #[test]
     fn gen_matches_array_of_objects() {
         assert_matches_golden::<ArrayHolder>("array_of_objects");
+    }
+
+    #[test]
+    fn gen_matches_required_nullable_property() {
+        #[derive(JsonSchema)]
+        struct RequiredNullable {
+            #[schemars(schema_with = "nullable_schema::<String>")]
+            #[allow(dead_code)]
+            comment: Option<String>,
+        }
+
+        assert_matches_golden::<RequiredNullable>("required_nullable_prop");
     }
 
     #[test]

@@ -208,6 +208,47 @@ test("the anthropic and google wires serve with their own shapes", () => {
   assert.equal(google.body.usageMetadata.totalTokenCount, 105);
 });
 
+test("a google total still covers the thought and tool-use counts it keeps", () => {
+  const google = serveFixture({
+    fixture: {
+      key: "agent-tool",
+      provider: "google",
+      responses: {
+        "gemini-x": {
+          body: {
+            candidates: [
+              {
+                content: { parts: [{ text: "D".repeat(20) }], role: "model" },
+                finishReason: "STOP",
+              },
+            ],
+            modelVersion: "gemini-x",
+            usageMetadata: {
+              candidatesTokenCount: 25,
+              promptTokenCount: 338,
+              thoughtsTokenCount: 130,
+              toolUsePromptTokenCount: 7,
+              totalTokenCount: 500,
+            },
+          },
+          status: 200,
+        },
+      },
+      schema: "aa-router.endpoint-mock/v2",
+      wire: "generate-content",
+    },
+    requestChars: 400,
+    requestedModel: "gemini-y",
+  });
+  const usage = google.body.usageMetadata;
+  assert.equal(usage.promptTokenCount, 100);
+  assert.equal(usage.candidatesTokenCount, 5);
+  assert.equal(usage.thoughtsTokenCount, 130);
+  assert.equal(usage.toolUsePromptTokenCount, 7);
+  // The Google codec refuses a total below the sum of the counts it reports.
+  assert.equal(usage.totalTokenCount, 100 + 5 + 130 + 7);
+});
+
 test("agent tool calls retarget to the tools the request advertises", () => {
   const fixture = {
     key: "agent-tool",

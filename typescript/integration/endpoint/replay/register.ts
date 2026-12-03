@@ -13,7 +13,7 @@ import {
 import { compareCell, servedDeployments } from "../mock/cell-parity.ts";
 import type { ParityCell } from "../mock/cell-parity.ts";
 import { describeDisposition, scopeCellFailure } from "../mock/run-shared.ts";
-import { pinnedCell, resolveScope } from "../mock/scope.ts";
+import { exclusionRecord, resolveScope } from "../mock/scope.ts";
 import { APPROVED_PARITY_EXCEPTION } from "../report/classify.ts";
 import {
   assertReplayableScope,
@@ -265,17 +265,12 @@ async function registerReplay(
           throw new Error("the replay targets did not start");
         }
         executed.add(cell.id);
+        const tasks = sessions.map(
+          (session) => () => executeTargetCell(session, cell, suite.execute),
+        );
         const evidence = suite.sidesInTurn
-          ? await inTurn(
-              sessions.map(
-                (session) => () => session.executeCell(cell, suite.execute),
-              ),
-            )
-          : await Promise.allSettled(
-              sessions.map((session) =>
-                session.executeCell(cell, suite.execute),
-              ),
-            );
+          ? await inTurn(tasks)
+          : await Promise.allSettled(tasks.map((task) => task()));
         const problems: string[] = [];
         const skips: string[] = [];
         evidence.forEach((outcome, index) => {
@@ -285,6 +280,10 @@ async function registerReplay(
             problems.push(
               `${label}: ${outcome.reason instanceof Error ? (outcome.reason.stack ?? outcome.reason.message) : String(outcome.reason)}`,
             );
+            return;
+          }
+          if ("pin" in outcome.value) {
+            skips.push(`${label}: pinned: ${outcome.value.pin}`);
             return;
           }
           const verdict = caseVerdict(session.scope, cell, outcome.value, {
@@ -297,15 +296,17 @@ async function registerReplay(
           }
         });
         if (compared && evidence.every((o) => o.status === "fulfilled")) {
-          const [left, right] = evidence.map((outcome, index) => ({
-            session: sessions[index]!,
-            evidence: (outcome as PromiseFulfilledResult<CellEvidence>).value,
-          }));
+          const [left, right] = evidence.map((outcome, index) =>
+            paritySide(
+              sessions[index]!,
+              "pin" in outcome.value ? undefined : outcome.value,
+            ),
+          );
           const record = compareCell({
             cellId: cell.id,
             cell,
-            left: paritySide(left!.session, left!.evidence),
-            right: paritySide(right!.session, right!.evidence),
+            left: left!,
+            right: right!,
             crossTarget: true,
             bindingCells,
           });
@@ -313,9 +314,9 @@ async function registerReplay(
           if (!record.allowed) {
             problems.push(
               [
-                `${left!.session.target.kind} and ${right!.session.target.kind} differ: ${record.class}${record.route === undefined ? "" : ` ${record.route.class}`}`,
-                `  ${left!.session.target.kind}: ${describeDisposition(record.left ?? undefined)}`,
-                `  ${right!.session.target.kind}: ${describeDisposition(record.right ?? undefined)}`,
+                `${left!.target} and ${right!.target} differ: ${record.class}${record.route === undefined ? "" : ` ${record.route.class}`}`,
+                `  ${left!.target}: ${describeDisposition(record.left ?? undefined)}`,
+                `  ${right!.target}: ${describeDisposition(record.right ?? undefined)}`,
                 ...(record.route === undefined
                   ? []
                   : [
@@ -333,6 +334,27 @@ async function registerReplay(
       });
     }
   });
+}
+
+function replayPin(scope: Scope, cellId: string) {
+  // A report-only audit intentionally runs cells that are normally pinned.
+  if (scope.reportOnly.has(cellId)) return undefined;
+  return exclusionRecord(
+    cellId,
+    scope.targetKind,
+    "compiled",
+    scope.pinnedCells,
+  );
+}
+
+async function executeTargetCell(
+  session: Pick<ReplaySession, "scope" | "executeCell">,
+  cell: MatrixCell,
+  execute: Parameters<ReplaySession["executeCell"]>[1],
+): Promise<CellEvidence | { pin: string }> {
+  const pin = replayPin(session.scope, cell.id);
+  if (pin !== undefined) return { pin: pin.reason };
+  return session.executeCell(cell, execute);
 }
 
 /** Each task after the one before, settled like Promise.allSettled. */
@@ -355,13 +377,7 @@ function pinnedClients(scope: Scope) {
       (cell) =>
         cell.static_limitation === undefined &&
         !scope.families.get(cell.id)?.has("expected_target_limitation") &&
-        (scope.reportOnly.has(cell.id) ||
-          !pinnedCell(
-            cell.id,
-            scope.targetKind,
-            "compiled",
-            scope.pinnedCells,
-          )),
+        replayPin(scope, cell.id) === undefined,
     )
     .map((cell) => cell.client);
 }
@@ -378,9 +394,7 @@ function caseVerdict(
   { result, disposition, coverageDebt }: CellEvidence,
   { skipsBlocked }: { skipsBlocked: boolean },
 ): { failure?: string; skip?: string } {
-  const judged =
-    !pinnedCell(cell.id, scope.targetKind, "compiled", scope.pinnedCells) &&
-    !scope.reportOnly.has(cell.id);
+  const judged = !scope.reportOnly.has(cell.id);
   const family = judged
     ? scopeCellFailure(scope, cell.id, disposition, {
         coverageDebt,
@@ -405,13 +419,18 @@ function caseVerdict(
     : { failure: `${row.classification}: ${row.reason}` };
 }
 
-function paritySide(session: ReplaySession, evidence: CellEvidence) {
+function paritySide(
+  session: ReplaySession,
+  evidence: CellEvidence | undefined,
+) {
   return {
     scope: session.scope,
     target: session.target.kind,
-    disposition: evidence.disposition,
-    coverageDebt: evidence.coverageDebt,
-    routes: servedDeployments(evidence.result.row),
+    disposition: evidence?.disposition,
+    coverageDebt: evidence?.coverageDebt ?? false,
+    ...(evidence === undefined
+      ? {}
+      : { routes: servedDeployments(evidence.result.row) }),
   };
 }
 
@@ -474,4 +493,4 @@ async function writeParity(
   );
 }
 
-export { caseVerdict, registerReplay, replaySelectionFrom };
+export { caseVerdict, executeTargetCell, registerReplay, replaySelectionFrom };

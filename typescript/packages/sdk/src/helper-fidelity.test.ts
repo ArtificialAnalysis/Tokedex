@@ -76,8 +76,8 @@ function fixtures() {
     // request carries tools or tool history: a loss every helper can reach.
     pinned: chatGroup((group, members) => members.length === 1 && group.operation.fidelityAdmission.defaultMode === 'best_effort'
       && group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'pin-reasoning-effort-none-with-tools')),
-    // Strict by default, with several members another attempt could reach.
-    members: chatGroup((group, members) => members.length > 1 && group.operation.fidelityAdmission.defaultMode === 'strict'),
+    // Several members another attempt could reach.
+    members: chatGroup((_group, members) => members.length > 1),
     modelGroup: chatModelGroup(),
   };
 }

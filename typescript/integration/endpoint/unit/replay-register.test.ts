@@ -8,7 +8,11 @@ import {
   selectContinuationLossShard,
 } from "../matrix/continuation-loss-cells.ts";
 import { compareCell } from "../mock/cell-parity.ts";
-import { caseVerdict, replaySelectionFrom } from "../replay/register.ts";
+import {
+  caseVerdict,
+  executeTargetCell,
+  replaySelectionFrom,
+} from "../replay/register.ts";
 import type { MatrixCell } from "../matrix/cells.ts";
 import type { CellEvidence } from "../replay/session.ts";
 import type { Disposition, Scope } from "../mock/types.ts";
@@ -132,8 +136,8 @@ test("a replay case passes a green in-family cell and fails a red or out-of-fami
     ).failure ?? "",
     /not in its expected disposition/u,
   );
-  // A pinned or report-only cell is not judged by family; the suite's own
-  // case assertion still requires a green row.
+  // A report-only cell is not judged by family; the suite's own case
+  // assertion still requires a green row where it does not skip.
   const reportOnly = syntheticScope(["semantic_pass"], { reportOnly: true });
   assert.match(
     caseVerdict(
@@ -148,6 +152,68 @@ test("a replay case passes a green in-family cell and fails a red or out-of-fami
     ).failure ?? "",
     /^client_execution_failure: boom$/u,
   );
+});
+
+test("a reviewed pin skips dispatch only on its target and leaves an auditable parity row", async () => {
+  const pinnedCells = [
+    {
+      cellId: CELL.id,
+      targets: ["worker-compiled"] as const,
+      reason: "reviewed live-only limitation",
+      evidence: "live evidence",
+      since: "2026-12-03",
+    },
+  ];
+  const scope = { ...syntheticScope(["semantic_pass"]), pinnedCells };
+  const worker = { ...scope, targetKind: "worker" as const };
+  const calls: string[] = [];
+  const green = evidence(GREEN, { green: true });
+  const run = (target: Scope) =>
+    executeTargetCell(
+      {
+        scope: target,
+        executeCell: async () => {
+          calls.push(target.targetKind);
+          return green;
+        },
+      },
+      CELL,
+      async () => assert.fail("the synthetic session returns its own evidence"),
+    );
+
+  const left = await run(worker);
+  const right = await run(scope);
+  assert.deepEqual(left, { pin: pinnedCells[0]!.reason });
+  assert.equal(right, green);
+  assert.deepEqual(calls, ["gateway"]);
+  assert.deepEqual(
+    compareCell({
+      cellId: CELL.id,
+      cell: CELL,
+      left: {
+        scope: worker,
+        target: worker.targetKind,
+        disposition: undefined,
+        coverageDebt: false,
+      },
+      right: {
+        scope,
+        target: scope.targetKind,
+        disposition: green.disposition,
+        coverageDebt: false,
+      },
+      crossTarget: true,
+    }),
+    {
+      cell_id: CELL.id,
+      class: "PINNED",
+      allowed: true,
+      left: null,
+      right: GREEN,
+    },
+  );
+  assert.equal(await run({ ...worker, reportOnly: new Set([CELL.id]) }), green);
+  assert.deepEqual(calls, ["gateway", "worker"]);
 });
 
 test("blocked and report-only cells skip only where the suite skipped them", () => {

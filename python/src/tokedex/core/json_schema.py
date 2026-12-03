@@ -13,9 +13,9 @@ Two transforms, kept separate by design:
   runs **before** ``strict_patch`` so a ``pydantic.model_json_schema()`` output
   matches the zod-generated ``cases[]`` goldens: strip pydantic ``title``; inline
   non-recursive ``$defs`` / ``$ref`` (a genuinely recursive self-reference is
-  correctly LEFT as a ``$ref`` so ``strict_patch`` flags it not-strict); collapse
-  the ``X | None`` optional/nullable lane to the bare ``X`` shape zod's
-  ``.optional()`` emits (dropping the ``default: null`` artifact); and close
+  correctly LEFT as a ``$ref`` so ``strict_patch`` flags it not-strict); retain
+  null branches for required fields and keep omittable ``X | None = None``
+  fields in the shape zod's ``.optional()`` emits; and close
   object schemas (``additionalProperties: false``) to match zod's always-closed
   ``z.object`` — leaving an explicit open ``additionalProperties`` (a
   ``dict``/record) untouched.
@@ -246,9 +246,7 @@ def _inline_refs(node: Any, defs: _Obj, stack: frozenset[str]) -> Any:
 # schema. Every other keyword (`default`, `enum`, `const`, `examples`, `required`,
 # ...) holds data, and a property map's keys are field names: neither is a schema,
 # so neither is cleaned.
-_SCHEMA_MAP_KEYS = frozenset(
-    {"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
-)
+_SCHEMA_MAP_KEYS = frozenset({"patternProperties", "$defs", "definitions", "dependentSchemas"})
 _SCHEMA_LIST_KEYS = frozenset({"anyOf", "oneOf", "allOf", "prefixItems"})
 _SCHEMA_KEYS = frozenset(
     {"items", "additionalProperties", "not", "contains", "propertyNames", "if", "then", "else"}
@@ -258,7 +256,14 @@ _SCHEMA_KEYS = frozenset(
 def _clean_children(work: _Obj) -> _Obj:
     out: _Obj = {}
     for key, value in work.items():
-        if key in _SCHEMA_MAP_KEYS and isinstance(value, dict):
+        if key == "properties" and isinstance(value, dict):
+            required = work.get("required")
+            listed = _arr(required) if isinstance(required, list) else []
+            out[key] = {
+                name: _clean(schema, omittable=name not in listed)
+                for name, schema in _obj(value).items()
+            }
+        elif key in _SCHEMA_MAP_KEYS and isinstance(value, dict):
             out[key] = {name: _clean(schema) for name, schema in _obj(value).items()}
         elif key in _SCHEMA_LIST_KEYS and isinstance(value, list):
             out[key] = [_clean(schema) for schema in _arr(value)]
@@ -269,10 +274,8 @@ def _clean_children(work: _Obj) -> _Obj:
     return out
 
 
-def _clean(node: Any) -> Any:
-    """Strip ``title``, drop the ``default: null`` optional artifact, collapse
-    ``anyOf`` null branches (``X | None`` → ``X``), recurse, and close object
-    schemas with ``additionalProperties: false`` (the zod ``z.object`` default)."""
+def _clean(node: Any, *, omittable: bool = False) -> Any:
+    """Strip generated annotations, preserve required nulls and close objects."""
     if isinstance(node, list):
         return [_clean(item) for item in _arr(node)]
     if not isinstance(node, dict):
@@ -280,6 +283,7 @@ def _clean(node: Any) -> Any:
 
     work: _Obj = dict(_obj(node))
     work.pop("title", None)
+    optional_null_default = omittable and "default" in work and work["default"] is None
     if "default" in work and work["default"] is None:
         work.pop("default")
     # Zod targets OpenAPI 3.0, which has no `const`: a literal is a one-value enum.
@@ -293,7 +297,11 @@ def _clean(node: Any) -> Any:
         work["anyOf"] = work.pop("oneOf")
 
     any_of = work.get("anyOf")
-    if isinstance(any_of, list) and any(_is_null_schema(b) for b in _arr(any_of)):
+    if (
+        optional_null_default
+        and isinstance(any_of, list)
+        and any(_is_null_schema(branch) for branch in _arr(any_of))
+    ):
         non_null = [b for b in _arr(any_of) if not _is_null_schema(b)]
         del work["anyOf"]
         siblings: _Obj = _clean_children(work)

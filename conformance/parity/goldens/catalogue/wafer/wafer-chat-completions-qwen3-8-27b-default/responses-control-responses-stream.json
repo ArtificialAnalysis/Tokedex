@@ -23,7 +23,7 @@
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "wafer-chat-completions--Qwen3.8-27B--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "Qwen3.8-27B",
           "x-tokedex-provider": "wafer",
           "x-tokedex-strategy": "routing.single.v1"
@@ -34,6 +34,12 @@
             "data": {
               "type": "response.created",
               "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "wafer:openai-chat",
+                "fidelity": "native",
+                "degradations": []
+              },
               "response": {
                 "id": "$identity-0",
                 "object": "response",
@@ -225,7 +231,13 @@
           "status": "in_progress"
         },
         "sequence_number": 0,
-        "type": "response.created"
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [],
+          "fidelity": "native",
+          "policy": "best_effort",
+          "providerProfileId": "wafer:openai-chat"
+        }
       },
       {
         "item": {

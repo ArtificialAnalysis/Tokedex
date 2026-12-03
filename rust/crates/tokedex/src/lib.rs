@@ -59,7 +59,7 @@ pub use tokedex_core::messages::{image_base64, image_bytes, image_url, text};
 pub use tokedex_core::provider::{FidelityAdmission, FidelityObserver};
 pub use tokedex_core::run::{OutputRunResult, RunOptions, RunOutputOptions, RunResult};
 pub use tokedex_core::run_stream::{RunEvent, RunEventStream};
-pub use tokedex_core::tools::tool;
+pub use tokedex_core::tools::{nullable_schema, tool};
 pub use tokedex_core::types::{
     AssistantMessage, BinarySource, ChatStreamOptions, ContentPart, InputModality, Message,
     MessageContent, PromptCacheBreakpoint, PromptCacheBreakpointKind, VideoMetadata,

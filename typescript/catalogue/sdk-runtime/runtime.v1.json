@@ -432,7 +432,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:b799ef40cc7f6cb120d6bac2cf86cc910c36e352e0ba0621d99e37df4d37ae73",
+    "contentDigest": "sha256:9633e8e00c8ff3e9f03edb4dfa26a7d284432ef7e7313e82755f376f6e56c2b8",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -14730,7 +14730,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -16662,7 +16662,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -16808,7 +16808,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -17049,7 +17049,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -21087,7 +21087,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -21250,7 +21250,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -21498,7 +21498,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -21715,7 +21715,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -21872,7 +21872,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -22731,7 +22731,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -22871,7 +22871,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -23106,7 +23106,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -23311,7 +23311,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -23456,7 +23456,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -23696,7 +23696,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -23906,7 +23906,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -24046,7 +24046,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -24281,7 +24281,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -28633,7 +28633,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "forward-unhonoured-required-choice",
@@ -35196,7 +35196,9 @@
         "canonicalModelId": "aa-release:ministral-3-8b",
         "capabilities": [
           "conversation.history",
-          "streaming.lifecycle"
+          "output.json-schema",
+          "streaming.lifecycle",
+          "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.chat-completions",
         "deploymentIds": [
@@ -35218,8 +35220,21 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "chat.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
             }
           ],
           "errorContractId": "openai.chat-completions.error.v1",
@@ -35263,7 +35278,9 @@
         "canonicalModelId": "aa-release:ministral-3-8b",
         "capabilities": [
           "conversation.history",
-          "streaming.lifecycle"
+          "output.json-schema",
+          "streaming.lifecycle",
+          "tools.function-roundtrip"
         ],
         "clientDialectId": "anthropic.messages",
         "deploymentIds": [
@@ -35285,8 +35302,21 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "chat.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
             }
           ],
           "errorContractId": "openai.chat-completions.error.v1",
@@ -35434,7 +35464,9 @@
         "canonicalModelId": "aa-release:ministral-3-8b",
         "capabilities": [
           "conversation.history",
-          "streaming.lifecycle"
+          "output.json-schema",
+          "streaming.lifecycle",
+          "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
@@ -35456,8 +35488,21 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "chat.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
             }
           ],
           "errorContractId": "openai.chat-completions.error.v1",
@@ -37741,7 +37786,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -37907,7 +37952,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -38148,7 +38193,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -38927,7 +38972,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -39093,7 +39138,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -39334,7 +39379,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -40143,7 +40188,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -40309,7 +40354,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -40550,7 +40595,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -42011,7 +42056,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -42206,7 +42251,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -43703,7 +43748,7 @@
           ],
           "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -44606,7 +44651,7 @@
           ],
           "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -50459,7 +50504,7 @@
           ],
           "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -52210,7 +52255,7 @@
           ],
           "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -53219,7 +53264,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "forward-unhonoured-parallel-false",
@@ -53349,7 +53394,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -53564,7 +53609,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -56834,7 +56879,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "forward-unhonoured-parallel-false",
@@ -56969,7 +57014,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -57184,7 +57229,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -57969,7 +58014,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -58109,7 +58154,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -58334,7 +58379,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -61527,7 +61572,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -62179,7 +62224,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "forward-unhonoured-named-choice",
@@ -62359,7 +62404,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "default-adaptive-reasoning",
@@ -62609,7 +62654,7 @@
           ],
           "errorContractId": "openai.chat-completions.error.v1",
           "fidelityAdmission": {
-            "defaultMode": "strict",
+            "defaultMode": "best_effort",
             "degradationDecisions": [
               [
                 "custom-tool-as-string-function",
@@ -70356,7 +70401,7 @@
             ],
             "errorContractId": "anthropic.messages.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -71915,7 +71960,7 @@
             ],
             "errorContractId": "anthropic.messages.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -74026,7 +74071,7 @@
             ],
             "errorContractId": "anthropic.messages.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -78551,7 +78596,7 @@
             ],
             "errorContractId": "anthropic.messages.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -81178,7 +81223,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -83321,7 +83366,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -89137,7 +89182,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -89445,7 +89490,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -89772,7 +89817,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -90107,7 +90152,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -90430,7 +90475,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -90746,7 +90791,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -91684,7 +91729,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -92014,7 +92059,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -92664,7 +92709,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -93028,7 +93073,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -93668,7 +93713,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -93986,7 +94031,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -94949,7 +94994,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -95284,7 +95329,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -95631,7 +95676,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -95991,7 +96036,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -96323,7 +96368,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -96936,7 +96981,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -98182,7 +98227,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -98787,7 +98832,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -99112,7 +99157,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -103028,7 +103073,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -104287,7 +104332,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -104623,7 +104668,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -104931,7 +104976,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -106464,7 +106509,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -108264,7 +108309,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -108591,7 +108636,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -108921,7 +108966,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -109251,7 +109296,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -109580,7 +109625,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -110175,7 +110220,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -110501,7 +110546,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -110851,7 +110896,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -111177,7 +111222,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -111502,7 +111547,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -111827,7 +111872,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -112143,7 +112188,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -112471,7 +112516,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -117048,7 +117093,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -117393,7 +117438,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -120647,7 +120692,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -120914,7 +120959,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -122300,8 +122345,21 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "chat.output.json-schema",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.control.honoring.exact.v1",
+                    "parameterId": "control.honoring"
+                  }
+                ]
               }
             ],
             "errorContractId": "openai.chat-completions.error.v1",
@@ -123140,7 +123198,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -124697,7 +124755,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -126213,7 +126271,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -127166,7 +127224,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -127448,7 +127506,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -128373,7 +128431,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -128694,7 +128752,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -129577,7 +129635,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -130539,7 +130597,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -131158,7 +131216,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -131484,7 +131542,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -142101,7 +142159,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -143594,7 +143652,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -143906,7 +143964,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -144767,7 +144825,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -146562,7 +146620,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -146849,7 +146907,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -147659,7 +147717,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -147966,7 +148024,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -148263,7 +148321,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -148565,7 +148623,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -148870,7 +148928,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -149167,7 +149225,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -149468,7 +149526,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -149770,7 +149828,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -150382,7 +150440,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -151020,7 +151078,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -158178,7 +158236,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -158503,7 +158561,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -159981,7 +160039,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -162252,7 +162310,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -162579,7 +162637,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -162916,7 +162974,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -163244,7 +163302,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -163581,7 +163639,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -163927,7 +163985,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -164256,7 +164314,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -164595,7 +164653,7 @@
             ],
             "errorContractId": "openai.chat-completions.error.v1",
             "fidelityAdmission": {
-              "defaultMode": "strict",
+              "defaultMode": "best_effort",
               "degradationDecisions": [
                 [
                   "custom-tool-as-string-function",
@@ -164840,29 +164898,29 @@
         ]
       }
     ],
-    "revision": "sha256:fafd14c25a0d0996de773b6a41bb4a109fdfea14ee7013e58740ea2c132f05d3",
+    "revision": "sha256:423173f1bd3e9d567cec09fcd149336bb4869f47b0ce710c507dd03cc3e35628",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:9a4994d050eba6881481c7cea9c8129cbbf83ef8aa444373d2c974c39bfebfa5",
+      "adapterRegistryDigest": "sha256:ae9a432829375f8a9b766355cda15df2619937855058aaa98b6bafe54e02aff1",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:808b42cd0008d2b2f9afc160b33c6a46a51f08c7e634d6864f15316931538a79",
-        "revision": "sha256:af970dde78cfb1f1660923927de8d6fbf5b168a822dfb13353ad14491eb5cfb1"
+        "contentDigest": "sha256:478dcb879e376f281dbdd567c2c446102c685f2377937e1c24cbb83383473467",
+        "revision": "sha256:34ca1997320475784bacfb29e3329095d5c85d824e910ee7a6f5dc60b080dcf1"
       },
-      "catalogueDigest": "sha256:4cd66bd70785d219ecdf8f5610509e190c749d5c9f235ce8113c44f5bac9cbb5",
+      "catalogueDigest": "sha256:3d1dc07f4276404bd3084be91ea6bb6e151a0af4707b4c1ed20752c03c4ee0d9",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:8b331f02277c70bd94433a841f76a6b37e5d3f2a66f93b3bcae83f4fc5d3e810",
-      "projectionContractRegistryDigest": "sha256:1f136db2a8e84fc29854b12dc56e798a755a35c27f3f7606af4a92d510ae65c4",
-      "reviewedSourceDigest": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e",
-      "routingStrategyRegistryDigest": "sha256:187b476bc578c5edcf85e3b007efce82b4859484fd95419303485b91119e59a6",
+      "modelGroupStrategyRegistryDigest": "sha256:3543936164536adb7a24df52de28d56bb812e3b33472deef76cf77406159bbc2",
+      "projectionContractRegistryDigest": "sha256:e45d56d6dcdae914d1f80435532069004967c5d49467ff6dfef2387d60dc5e77",
+      "reviewedSourceDigest": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd",
+      "routingStrategyRegistryDigest": "sha256:e5d214d28317142d79dcef338207388e0bc8231ae723a9c9b5fcd076fb25c476",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:a90562acf85e0b01d9419aed746680221b35a90f2582b7b8c12112fbc2e7d7fc"
+      "tenantConfigurationDigest": "sha256:cfa10abb77082dc9460be20f6b5318c38beb864050883e31f80c7816759e50de"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:9a4994d050eba6881481c7cea9c8129cbbf83ef8aa444373d2c974c39bfebfa5",
+      "contentDigest": "sha256:ae9a432829375f8a9b766355cda15df2619937855058aaa98b6bafe54e02aff1",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -186893,9 +186951,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:fe913339e587d04cef24eb8b050d7ad4b03872e546c39573ed79025b29154fcd",
+      "revision": "sha256:481d1c9596a2d11612a2ff48b1619c7f75bea6ca87496c809a68427654313de7",
       "revisionInputs": {
-        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
+        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -187728,7 +187786,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:808b42cd0008d2b2f9afc160b33c6a46a51f08c7e634d6864f15316931538a79",
+      "contentDigest": "sha256:478dcb879e376f281dbdd567c2c446102c685f2377937e1c24cbb83383473467",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -190615,6 +190673,10 @@
               {
                 "providerApiId": "meta-chat-completions",
                 "upstreamModelId": "muse-wonder-1.0"
+              },
+              {
+                "providerApiId": "mistral-chat-completions",
+                "upstreamModelId": "ministral-8b-2512"
               },
               {
                 "providerApiId": "multiverse-computing-chat-completions",
@@ -196877,9 +196939,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:af970dde78cfb1f1660923927de8d6fbf5b168a822dfb13353ad14491eb5cfb1",
+      "revision": "sha256:34ca1997320475784bacfb29e3329095d5c85d824e910ee7a6f5dc60b080dcf1",
       "revisionInputs": {
-        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
+        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -215079,6 +215141,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "chat.output.json-schema",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
                 }
               ],
               "degradationIds": [
@@ -228153,10 +228228,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:8b331f02277c70bd94433a841f76a6b37e5d3f2a66f93b3bcae83f4fc5d3e810",
-      "revision": "sha256:86233302a6fcf44273d71b2cf621a67af3a3033dc1098c0c778a3b8d25426084",
+      "contentDigest": "sha256:3543936164536adb7a24df52de28d56bb812e3b33472deef76cf77406159bbc2",
+      "revision": "sha256:502ceff66f425d039681de4c7714cdb1e3d810118401f6661e2f80160a6a1379",
       "revisionInputs": {
-        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
+        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -228242,7 +228317,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:1f136db2a8e84fc29854b12dc56e798a755a35c27f3f7606af4a92d510ae65c4",
+      "contentDigest": "sha256:e45d56d6dcdae914d1f80435532069004967c5d49467ff6dfef2387d60dc5e77",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -229819,17 +229894,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:ff7e562285e8aa8b754b5b5dfc56ea6a71bcfd55eb74fab9df491fecfca1a3c6",
+      "revision": "sha256:08d078853827aaccbbf5032fd50bfa7566bf44ffcd6b8181a5d14e6fb93091ef",
       "revisionInputs": {
-        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
+        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:187b476bc578c5edcf85e3b007efce82b4859484fd95419303485b91119e59a6",
-      "revision": "sha256:615a2534e81d59c7a331ecbe8da1228dfa17d7978cc43805f2c44fa9c30495fc",
+      "contentDigest": "sha256:e5d214d28317142d79dcef338207388e0bc8231ae723a9c9b5fcd076fb25c476",
+      "revision": "sha256:877adcf9cfb17febf440bba883a7e9e706c16390fc53187717bc57c8a6dd33b7",
       "revisionInputs": {
-        "authorityRevision": "sha256:3407599a426d619d35649af6cb6df952e007e000a3f368d216c5d2d488826d6e"
+        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

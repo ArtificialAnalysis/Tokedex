@@ -214,17 +214,21 @@ function withoutToolBindings(capability?: string): unknown {
   });
 }
 
-function admissionHarness(source: unknown = artifact('compiled.v1.json')) {
-  let dispatched = false;
-  let abort: AbortController;
-  const engine = new CompiledGroupEngine(validateCompiledProviderConfiguration(source), {
+function toolFamilyEngine(source: unknown, fetchImpl: typeof fetch) {
+  return new CompiledGroupEngine(validateCompiledProviderConfiguration(source), {
     ...testCatalogueRegistries(testCatalogue()),
     modelMetadata: testCatalogueModelMetadata(testCatalogue()),
     validator: { validate: validateCompiledProviderConfiguration },
   }, { authentication: testStaticAuthentication(),
     continuationStore: createInMemoryContinuationLeaseStore(), now: () => 1_000, randomUuid: () => 'admission-test',
-    fetchImpl: async () => { dispatched = true; abort.abort(); throw new Error('offline dispatch boundary'); },
+    fetchImpl,
   });
+}
+
+function admissionHarness(source: unknown = artifact('compiled.v1.json')) {
+  let dispatched = false;
+  let abort: AbortController;
+  const engine = toolFamilyEngine(source, async () => { dispatched = true; abort.abort(); throw new Error('offline dispatch boundary'); });
   return async (address: CompiledPublicAddress, request: CanonicalResponseRequest, fidelity: 'strict' | 'best_effort'): Promise<Outcome> => {
     dispatched = false; abort = new AbortController();
     const codes = new Set<string>();
@@ -247,6 +251,22 @@ function admissionHarness(source: unknown = artifact('compiled.v1.json')) {
     }
   };
 }
+
+it('advertises native and projected tool namespace modes only on admitting Responses routes', () => {
+  const fetchImpl = () => assert.fail('discovery must not dispatch');
+  const catalogue = toolFamilyEngine(artifact('compiled.v1.json'), fetchImpl);
+  const unbound = toolFamilyEngine(withoutToolBindings('tools.namespace'), fetchImpl);
+  const namespaceModes = (inventory: ReturnType<CompiledGroupEngine['all']>, model: string, dialect = 'openai.responses') => {
+    const route = inventory.find(({ publicModelId, clientDialectId }) => publicModelId === model && clientDialectId === dialect);
+    assert.ok(route);
+    return route.clientProfile?.toolNamespaceModes;
+  };
+  assert.ok(namespaceModes(catalogue.all(), OPENAI_MODEL)?.includes('strict'));
+  assert.deepEqual(namespaceModes(catalogue.all(), ANTHROPIC_MODEL), ['best_effort']);
+  assert.equal(namespaceModes(catalogue.all(), OPENAI_MODEL, 'openai.chat-completions'), undefined);
+  assert.equal(namespaceModes(unbound.all(), OPENAI_MODEL), undefined);
+  assert.equal(namespaceModes(catalogue.all({ excludedProviders: ['openai'] }), OPENAI_MODEL), undefined);
+});
 
 it('preserves literal tool-family admission outcomes', async (t) => {
   const bound = admissionHarness();

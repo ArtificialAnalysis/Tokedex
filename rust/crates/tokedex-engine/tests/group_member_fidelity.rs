@@ -1,11 +1,10 @@
-//! A Group admits the union of its members' fidelity, and each member serves
-//! only what it admits itself.
+//! A Group keeps the promise of its exact control bindings over a member that
+//! honours a control only lossily.
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tokedex_catalogue::{Catalogue, content_digest};
 use tokedex_core::errors::RouterError;
-use tokedex_core::ir::CanonicalResponseRequest;
 use tokedex_core::ir::{FidelityDecision, FidelityPolicy};
 use tokedex_core::observers::{LifecycleEvent, LifecycleStage};
 use tokedex_core::provider::RequestContext;
@@ -13,10 +12,6 @@ use tokedex_core::transport::{HttpRequest, HttpResponse, HttpTransport};
 use tokedex_engine::{CallOptions, CompiledEngine, EngineOptions};
 mod common;
 use common::FixtureEngine;
-
-/// The loss both members review; only one defaults to best effort.
-const LOSS: &str = "drop-reasoning-summary";
-const MODEL: &str = "fixture-member-fidelity";
 
 /// Answers each request, failing the first `failures` with a 503, and records
 /// which member each dispatch reached.
@@ -42,81 +37,6 @@ impl HttpTransport for Replay {
         let value = json!({"id":"native","choices":[{"index":0,"message":{"role":"assistant","content":"ready"},"finish_reason":"stop"}]});
         Ok(HttpResponse::bytes(200, value.to_string()))
     }
-}
-
-fn makes_loss(operation: &Value) -> bool {
-    operation["fidelityAdmission"]["degradationDecisions"]
-        .as_array()
-        .is_some_and(|rules| {
-            rules.iter().any(|rule| {
-                rule["degradationId"] == LOSS
-                    && rule["clientDialectId"] == "openai.responses"
-                    && rule["defaultEligible"] != false
-            })
-        })
-}
-
-fn defaults_best_effort(operation: &Value) -> bool {
-    operation["fidelityAdmission"]["defaultMode"] == "best_effort"
-}
-
-/// An installed Responses Group of two members that both review dropping a
-/// reasoning summary, only one of which defaults to best effort, with its
-/// fidelity derived as the regenerated catalogue derives it. Returns the
-/// authority with the best-effort member first or second, and the member
-/// ids, best-effort first.
-fn fixture(lossy_first: bool) -> (Value, [String; 2]) {
-    let catalogue = Catalogue::bundled().unwrap();
-    let mut authority = common::union_authority(catalogue);
-    let operation = |id: &Value, group: &Value| {
-        catalogue.deployment(id.as_str().unwrap()).unwrap()["operations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|o| o["operationId"] == group["operation"]["operationId"])
-            .unwrap()
-            .clone()
-    };
-    let (index, members) = authority["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .enumerate()
-        .find_map(|(index, group)| {
-            let ids = group["deploymentIds"].as_array()?;
-            if group["enabled"] != true
-                || group["clientDialectId"] != "openai.responses"
-                || ids.len() != 2
-                || !ids.iter().all(|id| makes_loss(&operation(id, group)))
-            {
-                return None;
-            }
-            match [
-                defaults_best_effort(&operation(&ids[0], group)),
-                defaults_best_effort(&operation(&ids[1], group)),
-            ] {
-                [true, false] => Some((index, [ids[0].clone(), ids[1].clone()])),
-                [false, true] => Some((index, [ids[1].clone(), ids[0].clone()])),
-                _ => None,
-            }
-        })
-        .expect(
-            "an installed two-member Responses Group whose members differ only in default mode",
-        );
-    let row = &mut authority["deploymentGroups"][index];
-    assert!(row["routingStrategy"]["maximumNativeAttempts"].as_u64() >= Some(2));
-    row["publicModelId"] = json!(MODEL);
-    row["deploymentIds"] = if lossy_first {
-        json!([members[0], members[1]])
-    } else {
-        json!([members[1], members[0]])
-    };
-    row["routing"]["withinGroupRetryableFailureClasses"] = json!(["provider-unavailable"]);
-    row["routing"]["maxTotalNativeAttempts"] = json!(2);
-    row["routing"]["maxRequestNativeAttempts"] = json!(2);
-    row["totalNativeAttemptCeiling"] = json!(2);
-    common::rederive(catalogue, &mut authority);
-    (authority, members.map(|id| id.as_str().unwrap().to_owned()))
 }
 
 fn fixture_engine(authority: Value, failures: usize) -> (FixtureEngine, Arc<Replay>) {
@@ -149,209 +69,8 @@ fn fixture_engine(authority: Value, failures: usize) -> (FixtureEngine, Arc<Repl
     (engine, transport)
 }
 
-/// A request, with `lossy` asking for a reasoning summary the members' Chat
-/// wire drops.
-fn request(lossy: bool) -> CanonicalResponseRequest {
-    let mut value = json!({"model":MODEL,"maxOutputTokens":128,"store":false,"input":"ready?"});
-    if lossy {
-        value["reasoning"] = json!({"summary":"auto"});
-    }
-    CanonicalResponseRequest::from_value(value).unwrap()
-}
-
-async fn call(
-    engine: &FixtureEngine,
-    lossy: bool,
-    fidelity: Option<FidelityPolicy>,
-) -> Result<(), tokedex_engine::EngineError> {
-    engine
-        .with_options(CallOptions {
-            fidelity,
-            ..Default::default()
-        })
-        .respond(request(lossy))
-        .await
-        .map(|_| ())
-}
-
-/// A call whose fidelity decisions the transport records.
-async fn observed(
-    engine: &FixtureEngine,
-    transport: &Arc<Replay>,
-    lossy: bool,
-) -> Result<(), tokedex_engine::EngineError> {
-    let decisions = transport.clone();
-    engine
-        .with_options(CallOptions {
-            on_fidelity_decision: Some(Arc::new(move |decision| {
-                decisions.decisions.lock().unwrap().push(decision)
-            })),
-            ..Default::default()
-        })
-        .respond(request(lossy))
-        .await
-        .map(|_| ())
-}
-
 fn submitted(transport: &Replay) -> Vec<String> {
     transport.submitted.lock().unwrap().clone()
-}
-
-#[test]
-fn a_group_admits_the_union_of_its_members_fidelity_and_rejects_their_meet() {
-    for lossy_first in [true, false] {
-        let (authority, _) = fixture(lossy_first);
-        let group = authority["deploymentGroups"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|g| g["publicModelId"] == MODEL)
-            .unwrap()
-            .clone();
-        assert!(
-            makes_loss(&group["operation"]),
-            "the union keeps one member's decision"
-        );
-        CompiledEngine::new(EngineOptions {
-            authority: Some(authority.clone()),
-            ..Default::default()
-        })
-        .unwrap();
-        // The meet of the members, as the engine derived it before.
-        let mut forged = authority;
-        let row = forged["deploymentGroups"]
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .find(|g| g["groupId"] == group["groupId"])
-            .unwrap();
-        row["operation"]["fidelityAdmission"]["degradationDecisions"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|rule| rule["degradationId"] != LOSS);
-        forged.as_object_mut().unwrap().remove("contentDigest");
-        forged["contentDigest"] = json!(content_digest(
-            "compiled-provider-configuration.v1/content",
-            &forged
-        ));
-        let error = CompiledEngine::new(EngineOptions {
-            authority: Some(forged),
-            ..Default::default()
-        })
-        .err()
-        .expect("accepted the members' meet");
-        assert!(
-            error
-                .to_string()
-                .contains("operation tuple is not derived from its members"),
-            "{error}"
-        );
-    }
-}
-
-#[tokio::test]
-async fn a_strict_member_beside_a_best_effort_member_serves_only_what_it_admits_itself_and_a_retry_never_moves_a_loss_onto_it()
- {
-    // With no mode named, the Group defaults to best effort, but the loss
-    // reaches only the member that defaults to it, even ordered second.
-    let (authority, [best, strict]) = fixture(false);
-    let (engine, transport) = fixture_engine(authority, 0);
-    call(&engine, true, None).await.unwrap();
-    // A request needing no loss reaches the first member.
-    call(&engine, false, None).await.unwrap();
-    // Named best effort: both members admit the loss, so the first serves.
-    call(&engine, true, Some(FidelityPolicy::BestEffort))
-        .await
-        .unwrap();
-    assert_eq!(
-        submitted(&transport),
-        [best.clone(), strict.clone(), strict.clone()]
-    );
-    // Strict: no member serves it, and the refusal is the loss's own.
-    let refused = call(&engine, true, Some(FidelityPolicy::Strict)).await;
-    assert!(
-        matches!(&refused, Err(tokedex_engine::EngineError::Router(error))
-            if matches!(error.as_ref(), RouterError::FidelityError(fidelity)
-                if fidelity.issues.iter().any(|issue| issue.path == "$.reasoning.summary"))),
-        "{refused:?}"
-    );
-    assert_eq!(submitted(&transport).len(), 3);
-    // The best-effort member fails first; its no-mode retry may not land on
-    // the member that would not admit the loss.
-    let (authority, [best, _]) = fixture(true);
-    let (engine, transport) = fixture_engine(authority, 1);
-    let _ = call(&engine, true, None).await;
-    assert_eq!(submitted(&transport), [best]);
-    // A request needing no loss retries on the other member.
-    let (authority, [best, strict]) = fixture(true);
-    let (engine, transport) = fixture_engine(authority, 1);
-    call(&engine, false, None).await.unwrap();
-    assert_eq!(submitted(&transport), [best, strict]);
-}
-
-#[tokio::test]
-async fn a_strict_default_member_serving_a_no_mode_request_keeps_the_groups_best_effort_policy() {
-    // The strict-default member, ordered first, serves a lossless request
-    // with no mode named; the Group's best-effort default stays the policy.
-    let (authority, [_, strict]) = fixture(false);
-    let group = authority["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|g| g["publicModelId"] == MODEL)
-        .unwrap();
-    assert_eq!(
-        group["operation"]["fidelityAdmission"]["defaultMode"],
-        "best_effort"
-    );
-    let (engine, transport) = fixture_engine(authority, 0);
-    observed(&engine, &transport, false).await.unwrap();
-    assert_eq!(submitted(&transport), [strict]);
-    let decisions = transport.decisions.lock().unwrap();
-    assert_eq!(decisions.len(), 1);
-    assert_eq!(decisions[0].policy, FidelityPolicy::BestEffort);
-    assert!(decisions[0].degradations.is_empty());
-}
-
-#[tokio::test]
-async fn a_retry_candidate_that_would_report_other_degradations_is_never_shown_to_hooks() {
-    // The best-effort member serves the loss first and fails; the other
-    // member would not report it, so it gets no request, no decision and no
-    // credential read.
-    let (authority, [best, strict]) = fixture(true);
-    let strict_reference = authority["deployments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|d| d["deploymentId"] == strict.as_str())
-        .unwrap()["credentialResolverRef"]["reference"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let best_reference = authority["deployments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|d| d["deploymentId"] == best.as_str())
-        .unwrap()["credentialResolverRef"]["reference"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    assert_ne!(
-        strict_reference, best_reference,
-        "the members hold their own credentials"
-    );
-    let (engine, transport) = fixture_engine(authority, 1);
-    assert!(observed(&engine, &transport, true).await.is_err());
-    assert_eq!(submitted(&transport), [best]);
-    assert_eq!(transport.decisions.lock().unwrap().len(), 1);
-    assert!(
-        !transport
-            .credentials
-            .lock()
-            .unwrap()
-            .contains(&strict_reference)
-    );
 }
 
 const PARALLEL: &str = "operational.parallel-tool-calls-false";

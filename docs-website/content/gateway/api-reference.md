@@ -173,7 +173,7 @@ The gateway checks the key before it reads the body. A missing, unknown or revok
 
 | Header | Does |
 | --- | --- |
-| `x-tokedex-fidelity-policy` | `strict` refuses with `422` a request the model cannot take exactly; `best_effort` lets the gateway drop or approximate what the model cannot take. Left out or empty, the model's default applies. Another value returns `400`. See [Check feature support](/gateway/models#check-feature-support) |
+| `x-tokedex-fidelity-policy` | `strict` refuses with `422` a request the model cannot take exactly; `best_effort` lets the gateway drop or approximate what the model cannot take. Left out or empty, `best_effort` applies, and each approximation is reported in `x-tokedex-fidelity-v1`. Another value returns `400`. See [Check feature support](/gateway/models#check-feature-support) |
 | `x-tokedex-provider` | Comma-separated provider IDs allowed to serve the request; `422` `provider_not_served` when none of them can. See [Choose a provider](/gateway/models#choose-a-provider) |
 | `x-tokedex-provider-order` | Comma-separated provider IDs the request tries first, in that order; the model's other providers follow. A blank or malformed value, or an ID that names no provider, returns `400`. See [Prefer providers](/gateway/models#prefer-providers) |
 | `x-tokedex-trajectory-id`, `x-tokedex-tags`, `x-tokedex-project-name`, `x-tokedex-trace-text`, `x-tokedex-trace` | Group, label and record the request; see [Make a request easy to find](/gateway/errors-and-limits#make-a-request-easy-to-find) |

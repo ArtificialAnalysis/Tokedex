@@ -94,6 +94,20 @@ const COMPILED_PINNED_CELLS: readonly CellRecord[] = Object.freeze([
     {
       targets: ["gateway-compiled", "worker-compiled"],
       reason:
+        "Stirrup 0.2.0 repeats the shell command after Chat Completions compaction on Ministral 3 8B, even when the recap records its success and leaves the finish call pending. The same model completes the ordinary tool turn. Revisit when Stirrup finishes after compaction without repeating the command.",
+      evidence:
+        "Strict gateway-compiled runs endpoint-2026-12-03T01-04-35-588Z-dbc891bb and endpoint-2026-12-03T01-19-24-495Z-74d14a65: Ministral returned HTTP 200 on every forwarded request and repeated exec_command on 2 of 2 and 4 of 4 turns after compaction, respectively. In both runs, the local recorder's forward-call guard produced the final HTTP 503. The strict ordinary tool-turn run endpoint-2026-12-03T01-18-45-430Z-8ecc4c19 recorded one shell call followed by finish with the marker.",
+      since: "2026-12-03",
+    },
+    [
+      "agent-native-compaction::stirrup-agent::chat-completions::mistralai/ministral-8b-2512::strict",
+      "agent-native-compaction::stirrup-agent::chat-completions::mistralai/ministral-8b-2512::best_effort",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
         "Copilot's strict Chat tool turn on aa/openai-fast has never been served on legacy, whose pins record a live client error. Compiled refuses it before dispatch at $.reasoning.effort, exactly as it refuses the approved Stirrup sibling: gpt-5.6-luna takes Chat tools only with reasoning_effort none, and gpt-5.6-terra takes no Chat tools.",
       evidence:
         "offline agent-tool runs endpoint-2026-09-28T06-20-41-022Z-647e4650 (gateway-compiled) and endpoint-2026-09-28T06-20-57-724Z-9be4e4f0 (worker-compiled); the legacy pins of the same cell",

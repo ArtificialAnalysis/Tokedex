@@ -27,7 +27,7 @@
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "siliconflow-chat-completions--Qwen/Qwen3.6-35B-A3B--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "Qwen/Qwen3.6-35B-A3B",
           "x-tokedex-provider": "siliconflow",
           "x-tokedex-strategy": "routing.single.v1"

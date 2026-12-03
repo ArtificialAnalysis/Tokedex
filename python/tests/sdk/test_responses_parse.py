@@ -81,6 +81,31 @@ def test_gateway_parse_uses_responses_directly_and_preserves_native_response() -
         }
 
 
+def test_gateway_parse_preserves_a_required_nullable_field() -> None:
+    class NullableAnswer(BaseModel):
+        comment: str | None
+
+    def transport(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/v1/responses"
+        assert json.loads(request.content)["text"]["format"]["schema"] == {
+            "type": "object",
+            "properties": {"comment": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+            "required": ["comment"],
+            "additionalProperties": False,
+        }
+        native = response([{"type": "output_text", "text": '{"comment":null}'}])
+        return httpx2.Response(200, json=native)
+
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(transport)) as http,
+        Router(base_url="https://gateway.invalid", api_key="fixture", http_client=http) as client,
+    ):
+        parsed = client.responses.parse(
+            model="unlisted", input="Return an empty comment.", text_format=NullableAnswer
+        )
+        assert parsed.output_parsed == NullableAnswer(comment=None)
+
+
 @pytest.mark.parametrize(
     ("status", "content"),
     [

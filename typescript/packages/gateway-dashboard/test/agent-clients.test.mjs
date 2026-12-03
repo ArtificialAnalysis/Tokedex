@@ -153,7 +153,7 @@ for (const agent of ['codex', 'claude-code']) {
       const guard = await startEgressGuard(provider.origin);
       onTestFinished(() => guard.stop());
       const dialect = agent === 'codex' ? 'openai.responses' : 'anthropic.messages';
-      const profile = { providerDialectIds: [dialect], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['best_effort'], maxOutputTokens: 4096, contextWindowTokens: 32768 };
+      const profile = { providerDialectIds: [dialect], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['best_effort'], ...(agent === 'codex' ? { toolNamespaceModes: ['best_effort'] } : {}), maxOutputTokens: 4096, contextWindowTokens: 32768 };
       const setup = agentSetup(agent, {
         origin: provider.origin,
         models: { chat: null, responses: MODEL, messages: MODEL },

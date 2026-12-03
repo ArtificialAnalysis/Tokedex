@@ -165,6 +165,30 @@ it('rejects a conflicting native format, streaming and incompatible typed schema
   await assert.rejects(router.responses.parse({ ...input, textFormat: z.record(z.string(), z.string()) }), /strict/u);
 });
 
+it('sends a required nullable field to Responses and parses an explicit null', async () => {
+  const textFormat = z.object({ comment: z.enum(['useful', 'unclear']).nullable() });
+  const router = new Router({ baseUrl: 'https://gateway.invalid', apiKey: 'key', fetch: async (input, init) => {
+    const request = new Request(input, init);
+    assert.equal(new URL(request.url).pathname, '/v1/responses');
+    const body = await request.json();
+    assert.deepEqual(body.text.format.schema, {
+      type: 'object',
+      properties: { comment: { anyOf: [{ type: 'string', enum: ['useful', 'unclear'] }, { type: 'null' }] } },
+      required: ['comment'],
+      additionalProperties: false,
+    });
+    return Response.json({
+      id: 'response-id', object: 'response', model: 'fixture', status: 'completed', created_at: 2,
+      output: [{ id: 'msg', type: 'message', role: 'assistant', status: 'completed', content: [
+        { type: 'output_text', text: '{"comment":null}', annotations: [] },
+      ] }],
+    });
+  } });
+
+  const parsed = await router.responses.parse({ model: 'fixture', input: 'Return an empty comment.', textFormat });
+  assert.deepEqual(parsed.outputParsed, { comment: null });
+});
+
 it('retains refusal and incomplete Responses without decoding them, and rejects invalid completed JSON', async () => {
   const input = {model: 'fixture', textFormat: z.object({answer: z.string()})};
   const parts = (type: 'output_text' | 'refusal', value: string) => [{type: 'message', role: 'assistant', id: 'm', status: 'completed', content: [type === 'refusal' ? {type, refusal: value} : {type, text: value, annotations: []}]}];

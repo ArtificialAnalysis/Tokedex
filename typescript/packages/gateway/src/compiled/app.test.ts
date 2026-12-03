@@ -7460,9 +7460,9 @@ const APPLY_PATCH = '*** Begin Patch\n*** Add File: café.txt\n+"quoted" \\ tab\
 const BASH_TOOL = { type: 'function', name: 'bash', parameters: { type: 'object', properties: { command: { type: 'string' } } } } as const;
 const BASH_CHAT_TOOL = { type: 'function', function: { name: 'bash', parameters: BASH_TOOL.parameters } } as const;
 
-test('public Responses shared strict defaults refuse custom before credentials and best effort roundtrips on every kind of member', async () => {
+test('public Responses custom tools are refused under strict before credentials and roundtrip by default at best effort on every kind of member', async () => {
   const shipped = productionGatewayTestAuthority();
-  // A direct model's Responses Group over a reviewed Chat member (Fireworks, Multiverse Computing) shares that member's strict default.
+  // A direct model's Responses Group over a reviewed Chat or Anthropic member reshapes a custom tool only at best effort, the default.
   const groups = shipped.input.deploymentGroups.filter((group) => [
     'openai-responses-claude-haiku-5-5', 'openai-responses-claude-sonnet-5-5',
     'fireworks-kimi-k3-responses', 'deepinfra-glm-5-3-responses',
@@ -7486,23 +7486,21 @@ test('public Responses shared strict defaults refuse custom before credentials a
         method: 'POST', headers: { ...masterHeaders, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
         body: JSON.stringify({ model: group.publicModelId, input, tools: [{ type: 'custom', name: 'apply_patch', format: { type: 'text' } }], max_output_tokens: 2048, store: false, stream: false }),
       });
-      // A Group whose members now default to best effort serves a request
-      // naming no mode as best effort; strict is refused everywhere.
-      for (const policy of group.operation.fidelityAdmission.defaultMode === 'strict' ? [undefined, 'strict'] : ['strict']) {
-        const refused = await post(policy);
-        assert.equal(refused.status, 422, `${group.groupId}: ${await refused.clone().text()}`);
-        assert.match(await refused.text(), /only at best effort/u);
-        assert.equal(refused.headers.get('x-tokedex-fidelity-v1'), null);
-        assert.equal(refused.headers.get('x-tokedex-fidelity-policy'), null);
-        assert.deepEqual([provider.credentialFactoryAcquisitions(), provider.secretReads(), provider.calls.length], [0, 0, 0]);
-      }
+      const refused = await post('strict');
+      assert.equal(refused.status, 422, `${group.groupId}: ${await refused.clone().text()}`);
+      assert.match(await refused.text(), /only at best effort/u);
+      assert.equal(refused.headers.get('x-tokedex-fidelity-v1'), null);
+      assert.equal(refused.headers.get('x-tokedex-fidelity-policy'), null);
+      assert.deepEqual([provider.credentialFactoryAcquisitions(), provider.secretReads(), provider.calls.length], [0, 0, 0]);
       const code = group.operation.fidelityAdmission.degradationDecisions.find((decision) => decision.degradationId === 'custom-tool-as-string-function')!.resultContract.reportCode;
       const checkDisclosure = (response: Response) => {
         assert.equal(response.headers.get('x-tokedex-fidelity-policy'), 'best_effort');
         const report = JSON.parse(response.headers.get('x-tokedex-fidelity-v1') ?? '{}') as { degradations: { code: string }[] };
         assert.deepEqual(report.degradations.map((entry) => entry.code), [code]);
       };
-      const first = await post('best_effort');
+      // A request naming no policy is served at the Group's best-effort default.
+      assert.equal(group.operation.fidelityAdmission.defaultMode, 'best_effort', group.groupId);
+      const first = await post();
       assert.equal(first.status, 200, await first.clone().text());
       checkDisclosure(first);
       const body = await first.json() as { output: Record<string, unknown>[] };

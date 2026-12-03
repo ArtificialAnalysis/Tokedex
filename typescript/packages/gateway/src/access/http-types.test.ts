@@ -79,7 +79,7 @@ test('public HTTP pilot: catalogue models keep their exact projected fields behi
       const profiles = model.clientProfiles as Record<string, Record<string, unknown>>;
       keys(profiles, model.clientDialects as string[]);
       for (const profile of Object.values(profiles)) {
-        keys(profile, ['providerDialectIds', 'reasoningEfforts', 'reasoningModes', 'fidelityModes', ...['reasoningSummaries', 'contextWindowTokens', 'maxOutputTokens'].filter((key) => profile[key] !== undefined)]);
+        keys(profile, ['providerDialectIds', 'reasoningEfforts', 'reasoningModes', 'fidelityModes', ...['reasoningSummaries', 'toolNamespaceModes', 'contextWindowTokens', 'maxOutputTokens'].filter((key) => profile[key] !== undefined)]);
         assert.ok(Array.isArray(profile.providerDialectIds));
         assert.ok(profile.providerDialectIds.every((protocol: unknown) => typeof protocol === 'string'));
         assert.ok(Array.isArray(profile.reasoningEfforts));
@@ -92,6 +92,10 @@ test('public HTTP pilot: catalogue models keep their exact projected fields behi
         }
         assert.ok(Array.isArray(profile.fidelityModes));
         assert.ok(profile.fidelityModes.every((mode: unknown) => mode === 'strict' || mode === 'best_effort'));
+        if (profile.toolNamespaceModes !== undefined) {
+          assert.ok(Array.isArray(profile.toolNamespaceModes) && profile.toolNamespaceModes.length > 0);
+          assert.ok(profile.toolNamespaceModes.every((mode: unknown) => (profile.fidelityModes as unknown[]).includes(mode)));
+        }
       }
     }
   }

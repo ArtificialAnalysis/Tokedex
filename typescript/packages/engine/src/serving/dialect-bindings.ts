@@ -548,12 +548,16 @@ export class DialectRoutePlan {
 
   inventory(scope?: CompiledDiscoveryContext): readonly GatewayGroupInventory[] {
     const current = new Map(this.#engine.all(scope).map((group) => [group.groupId, group]));
-    return Object.freeze(this.admittedGroups.map((group) => Object.freeze({
-      ...group,
-      available: current.get(group.groupId)?.available ?? false,
-      readyProviderIds: current.get(group.groupId)?.readyProviderIds ?? [],
-      nativeBatch: current.get(group.groupId)?.nativeBatch ?? [],
-    })));
+    return Object.freeze(this.admittedGroups.map((group) => {
+      const fresh = current.get(group.groupId);
+      return Object.freeze({
+        ...group,
+        ...(fresh?.clientProfile === undefined ? {} : { clientProfile: fresh.clientProfile }),
+        available: fresh?.available ?? false,
+        readyProviderIds: fresh?.readyProviderIds ?? [],
+        nativeBatch: fresh?.nativeBatch ?? [],
+      });
+    }));
   }
 
   modelGroupInventory(scope?: CompiledDiscoveryContext): readonly GatewayModelGroupInventory[] {
@@ -562,6 +566,7 @@ export class DialectRoutePlan {
       const fresh = current.get(`${row.modelGroupId}\0${row.clientDialectId}`);
       return Object.freeze({
         ...row,
+        ...(fresh?.clientProfile === undefined ? {} : { clientProfile: fresh.clientProfile }),
         available: fresh?.available ?? false,
         readyProviderIds: fresh?.readyProviderIds ?? [],
         nativeBatch: fresh?.nativeBatch ?? [],

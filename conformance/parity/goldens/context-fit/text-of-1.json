@@ -26,7 +26,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "baseten-chat-completions--openai/gpt-oss-120b--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "openai/gpt-oss-120b",
           "x-tokedex-provider": "baseten",
           "x-tokedex-strategy": "routing.ordered.v1"

@@ -644,7 +644,7 @@ test('Copilot hides models without a supported thinking effort and explains why'
 // this checks what the dashboard renders for a grant, not that the gateway enforces one.
 test('Connect shows only the refusal once the catalogue is read and the key may run no model there, and a placeholder when it is unreadable', async ({ t }) => {
   const page = await openPage(t, browser, base);
-  const profile = (dialect) => ({ [dialect]: { providerDialectIds: [dialect], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] } });
+  const profile = (dialect) => ({ [dialect]: { providerDialectIds: [dialect], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'], ...(dialect === 'openai.responses' ? { toolNamespaceModes: ['strict'] } : {}) } });
   const chatOnly = { id: 'fixture-maker/chat-only', clientDialects: ['openai.chat-completions'], kind: 'group', clientProfiles: profile('openai.chat-completions') };
   const responses = { id: 'fixture-maker/responses', clientDialects: ['openai.responses'], kind: 'group', clientProfiles: profile('openai.responses') };
   let catalogue = { status: 200, json: { data: [chatOnly, responses] } };
