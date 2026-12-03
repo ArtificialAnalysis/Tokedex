@@ -24,8 +24,6 @@ Run the published Docker image on your machine, then call the gateway with an AP
 ```bash
 git clone https://github.com/ArtificialAnalysis/Tokedex.git
 cd Tokedex
-grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
-  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
 docker compose up --no-build
 ```
 

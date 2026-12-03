@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:4397d6efe0e1ff4187fd43fcc45269580595bfd1eaac5165114a27576a7ab844",
-  "metadataDigest": "sha256:207460c67f76c09fb5c12c2c978452f1a8c00d86e0c82370d6efdbab27705017",
+  "authorityDigest": "sha256:cba370d7e7e7432e3faf6b115027ca14b30962360c18ab451f8aeef7c85781ec",
+  "metadataDigest": "sha256:1e635f509e8c8e3e6ed7599959dda5fb90ddd4587f8ffb47a03816edbec1d9b4",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -14003,15 +14003,22 @@
       ]
     },
     {
-      "modelId": "aa-release:gpt-6-sol-daybreak-blue",
+      "modelId": "aa-release:gpt-6-sol",
       "variants": [
         {
           "variantId": "max",
           "effort": "max",
           "reasoning": true,
-          "intelligenceIndex": null,
-          "costPerTask": null,
-          "timePerTask": null
+          "intelligenceIndex": {
+            "value": 44.2,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "2.4658"
+          },
+          "timePerTask": {
+            "seconds": 369
+          }
         }
       ]
     },

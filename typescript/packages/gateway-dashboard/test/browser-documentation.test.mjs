@@ -251,10 +251,14 @@ test('documentation highlighting preserves code across themes and narrow screens
     await page.setViewportSize(viewport);
     for (const theme of ['Light', 'Dark']) {
       await chooseTheme(page, theme);
+      // A short block may hold one token kind; the guide's shell code as a whole must not be monochrome.
+      const colors = new Set();
       for (const block of await shell.all()) {
-        const colors = await block.locator('.syntax-code .token').evaluateAll((tokens) => [...new Set(tokens.map((token) => getComputedStyle(token).color))]);
-        assert.ok(colors.length > 1, `shell code has distinct colors in ${theme}`);
+        const blockColors = await block.locator('.syntax-code .token').evaluateAll((tokens) => tokens.map((token) => getComputedStyle(token).color));
+        assert.ok(blockColors.length > 0, `every shell block is highlighted in ${theme}`);
+        for (const color of blockColors) colors.add(color);
       }
+      assert.ok(colors.size > 1, `shell code has distinct colors in ${theme}`);
       assert.deepEqual(await blocks.locator('code').allTextContents(), original, 'theme and width never change the code');
       await noHorizontalOverflow(page);
     }

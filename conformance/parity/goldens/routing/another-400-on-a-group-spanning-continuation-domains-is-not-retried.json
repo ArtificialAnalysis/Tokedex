@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "openai/gpt-6-luna",
+          "model": "openai/gpt-6-astra",
           "input": [
             {
               "type": "message",
@@ -67,7 +67,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-6-luna",
+        "model": "gpt-6-astra",
         "input": [
           {
             "type": "message",
@@ -98,7 +98,7 @@
           }
         ],
         "store": false,
-        "prompt_cache_key": "b01b87720b1743f1887f1039774aeecb15e3ced465510204b06e9ee1eb50b3a6",
+        "prompt_cache_key": "ee0d6dcc6282d478170b4cc699bf1aa33d9687f53c2f972a87fbaa3612747b31",
         "include": [
           "reasoning.encrypted_content"
         ],
@@ -122,5 +122,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "284389fc5c578cebd578aa0e7ea41bb1ba11985e151199270683e92cf0e62269"
+  "caseDigest": "d977cb7d589f0835cb94c50482a2bdcfbd251c68d8d1acfa524fc6f9f2e477ab"
 }

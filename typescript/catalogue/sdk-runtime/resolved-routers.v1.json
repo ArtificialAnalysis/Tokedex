@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:b6b986a8bf8ec005d980444c2cc406a1935be728a7b9099951e69278b659ae33",
-  "contentDigest": "sha256:e246e079082ea3d3997ee6550376498f376af8d71dcb47344d99289482475073",
+  "revision": "sha256:44d7b33867f7b70e8f52848238757429acfdbf217d6293715538ffa7925fe90c",
+  "contentDigest": "sha256:7c2db21c18e4ba57c52e136e41f06f92523a0ca1fe5a38b84f37178748e086cc",
   "revisionInputs": {
-    "catalogueRevision": "sha256:7ea6d602c3e5d56a7b35ff5bef5d3840b4e5793308243e3e40173876394c48b2",
-    "configurationRevision": "sha256:b5540df119d45d5be8b949b35de97825479d5baacac5bbd6fa5394dc105c3fe5",
-    "configurationContentDigest": "sha256:4397d6efe0e1ff4187fd43fcc45269580595bfd1eaac5165114a27576a7ab844",
-    "modelMetadataContentDigest": "sha256:207460c67f76c09fb5c12c2c978452f1a8c00d86e0c82370d6efdbab27705017",
-    "selectionFactsDigest": "sha256:ed2218c868a627f137e8208aaabcded8a2bdd94af7681f08a8dbda7a8a5911b4",
+    "catalogueRevision": "sha256:473eaa97df74916b402dc12ddbebce2225a40bc11537278c9ab5f97fa5e9e037",
+    "configurationRevision": "sha256:9a5bacd4bb676c1d05e542e43dfc4b611c7d6b1b151fbbd855bba8631211176e",
+    "configurationContentDigest": "sha256:cba370d7e7e7432e3faf6b115027ca14b30962360c18ab451f8aeef7c85781ec",
+    "modelMetadataContentDigest": "sha256:1e635f509e8c8e3e6ed7599959dda5fb90ddd4587f8ffb47a03816edbec1d9b4",
+    "selectionFactsDigest": "sha256:d482cab2b8308e52a190bf7897448bd7728fe79a26897157fbb0d42d73eaa67b",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -15,7 +15,7 @@
     {
       "id": "aa-cheapest-30-intelligence",
       "publicModelId": "aa/cheapest-30-intelligence",
-      "routerDefinitionVersion": "sha256:838559b6a519553da547dd865e3a16add1fbd0fb364d9e45d67b01417c644474",
+      "routerDefinitionVersion": "sha256:add262a8e27e5cd5be0b87eb6414c88267235e6facac5e963e49e5b2c581f0bf",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-30-intelligence",
@@ -570,7 +570,7 @@
     {
       "id": "aa-cheapest-40-intelligence",
       "publicModelId": "aa/cheapest-40-intelligence",
-      "routerDefinitionVersion": "sha256:4427d7294b69a535c7a738d13333d8a906a809c2cdb11bd68532dc60090e2ba0",
+      "routerDefinitionVersion": "sha256:1b5293b6971c884cf0a123adc345bb9a350961c91d05a2202d09db1e2eac9e97",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-40-intelligence",
@@ -886,7 +886,7 @@
     {
       "id": "aa-cheapest-50-intelligence",
       "publicModelId": "aa/cheapest-50-intelligence",
-      "routerDefinitionVersion": "sha256:c6329b2c095956fdb4ba416d094934c8a40c175e251aacfc9b8c7667ef9dc7ab",
+      "routerDefinitionVersion": "sha256:976c5434ae1908dcbf4f90ea3de403b45f9610130d347ba7c9274d6d41757fb6",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-50-intelligence",
@@ -1202,7 +1202,7 @@
     {
       "id": "aa-cost-per-task",
       "publicModelId": "aa/cheapest",
-      "routerDefinitionVersion": "sha256:8b6d3745d3ef9b2b7f17f512f5d13840c44371744148db5cda5d7741e5c6c60c",
+      "routerDefinitionVersion": "sha256:6f2209d38087e1a01271cdb3853bc62ee4aff0137eecd7d98daf4f52d55bc14c",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cost-per-task",
@@ -2293,7 +2293,7 @@
     {
       "id": "aa-fastest-40-intelligence",
       "publicModelId": "aa/fastest-40-intelligence",
-      "routerDefinitionVersion": "sha256:2dcaa9cab8b1de5b9a5b369b1296d3a1b8fff5799744b411590b81e1372c207f",
+      "routerDefinitionVersion": "sha256:bf64fbbc13dce1c301458dfdb361b908e373c06b4cd6c2177b9b953d99e6e4c5",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-40-intelligence",
@@ -2609,7 +2609,7 @@
     {
       "id": "aa-fastest-under-1-dollars-per-task",
       "publicModelId": "aa/fastest-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:7f950795c7e3ba89cbd0711871fca6231ddedbbfa4e9f32850c4db5a7a86acb6",
+      "routerDefinitionVersion": "sha256:3eb3a46a0be11f07308632c5b7a54c8393b38580c19cd9660c5b7c657a2aff1a",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-under-1-dollars-per-task",
@@ -3249,7 +3249,7 @@
     {
       "id": "aa-intelligence",
       "publicModelId": "aa/most-intelligent",
-      "routerDefinitionVersion": "sha256:c6d283cb7b76a7f21cc84d24d0de99f669527f343f65140168348c30c1cb19c6",
+      "routerDefinitionVersion": "sha256:d5327feea69b4bd8d855d94439933d43c4e12a639f18670e100db1d15f660827",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-intelligence",
@@ -4340,7 +4340,7 @@
     {
       "id": "aa-most-intelligent-under-1-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:01f74eb4eaa47774c02175facabfad8caf3c52890a1c8b1293556f3dac55d9db",
+      "routerDefinitionVersion": "sha256:f43b2527e5cabf43009fe495e9e370124b2d6d959dd1bc29a0105b4c5b0953d4",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-1-dollars-per-task",
@@ -4980,7 +4980,7 @@
     {
       "id": "aa-most-intelligent-under-5-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
-      "routerDefinitionVersion": "sha256:ba226c8db54a27c4d02f0bbfa91d45b9e68045e57073ee4a5b56d09b960c34f4",
+      "routerDefinitionVersion": "sha256:4c1a9bfb9c09eea5e03e4b27e10ea39a8cdbd402a2c100d9709c6671c612ec43",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-5-dollars-per-task",
@@ -6002,7 +6002,7 @@
     {
       "id": "aa-time-per-task",
       "publicModelId": "aa/fastest",
-      "routerDefinitionVersion": "sha256:8ea41cf62e4d507701f8c920b196ba1face5819b55768e2212517f4a7861f95c",
+      "routerDefinitionVersion": "sha256:840dc79e2735419529b952b69435be6aa62f40d7a0c4a871d5248aca8a658932",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-time-per-task",

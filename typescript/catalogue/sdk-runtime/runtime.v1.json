@@ -441,7 +441,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:4397d6efe0e1ff4187fd43fcc45269580595bfd1eaac5165114a27576a7ab844",
+    "contentDigest": "sha256:cba370d7e7e7432e3faf6b115027ca14b30962360c18ab451f8aeef7c85781ec",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -48840,6 +48840,7 @@
       {
         "canonicalModelId": "aa-release:gpt-6-astra",
         "capabilities": [
+          "continuation.provider-state",
           "conversation.history",
           "input.file",
           "input.image",
@@ -48870,6 +48871,15 @@
             {
               "behaviorContractId": "behavior.openai.responses.namespace.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.responses.reasoning.v1",
@@ -49288,7 +49298,7 @@
         "totalNativeAttemptCeiling": 2
       },
       {
-        "canonicalModelId": "aa-release:gpt-6-sol-daybreak-blue",
+        "canonicalModelId": "aa-release:gpt-6-sol",
         "capabilities": [
           "conversation.history",
           "input.file",
@@ -49364,7 +49374,7 @@
         "totalNativeAttemptCeiling": 1
       },
       {
-        "canonicalModelId": "aa-release:gpt-6-sol-daybreak-blue",
+        "canonicalModelId": "aa-release:gpt-6-sol",
         "capabilities": [
           "continuation.provider-state",
           "conversation.history",
@@ -80504,6 +80514,15 @@
               {
                 "behaviorContractId": "behavior.openai.responses.namespace.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                    "parameterId": "continuation.provider-state-kind"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.responses.reasoning.v1",
@@ -136384,7 +136403,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
-        "modelId": "aa-release:gpt-6-sol-daybreak-blue",
+        "modelId": "aa-release:gpt-6-sol",
         "nativeBatch": {
           "sourceUrls": [
             "https://developers.openai.com/api/docs/guides/your-data#data-residency",
@@ -136579,7 +136598,7 @@
         "upstreamModelId": "gpt-6-sol",
         "variants": [
           {
-            "displayName": "GPT-6 Sol (Daybreak Blue, max)",
+            "displayName": "GPT-6 Sol (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
@@ -141796,7 +141815,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
-        "modelId": "aa-release:gpt-6-sol-daybreak-blue",
+        "modelId": "aa-release:gpt-6-sol",
         "nativeBatch": {
           "sourceUrls": [
             "https://developers.openai.com/api/docs/guides/your-data#data-residency",
@@ -141979,7 +141998,7 @@
         "upstreamModelId": "gpt-6-sol",
         "variants": [
           {
-            "displayName": "GPT-6 Sol (Daybreak Blue, max)",
+            "displayName": "GPT-6 Sol (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
@@ -166124,29 +166143,29 @@
         ]
       }
     ],
-    "revision": "sha256:b5540df119d45d5be8b949b35de97825479d5baacac5bbd6fa5394dc105c3fe5",
+    "revision": "sha256:9a5bacd4bb676c1d05e542e43dfc4b611c7d6b1b151fbbd855bba8631211176e",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:6d6fd44bc9d637f1efb01c17f9a4e2f7c4a1b294af3395346ba9497174b48d2c",
+      "adapterRegistryDigest": "sha256:43db5a552bfb1f0d1a42f0f8b1be1b920013360489e77789794f9f476f5c2e8f",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:aa61519989a38c1f09a1dba724fa2a62a3e25d53d5ba466b281ff89305ce9f07",
-        "revision": "sha256:c67ced7327aa7cfdc3b3d4e3b97c341460f9a84251576d48cd81dc3fc4084e2d"
+        "contentDigest": "sha256:3320d6c45f8f9bd8c50ace62abdbec0bdda5e731232f7f4522c213c94ece090d",
+        "revision": "sha256:c88fa99afe2cb60ae132f825961e321fb0e81f0684349eaf1fc75e7a835a329d"
       },
-      "catalogueDigest": "sha256:275ffca3a3807ab97015955f6f3470a8db77f4c12b16f3ec98e26c3347f383dc",
+      "catalogueDigest": "sha256:b360027a8908021f2b2c3ac922fb322e9bc276875a2ea5819bc3741c845fd913",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:8dccc7c3ace997f8807d526595c494d2796c4d98833f7b48402445ca315e3c58",
-      "projectionContractRegistryDigest": "sha256:96d6dd5559c330b26cd591d56e2ffbce679e72de822d4fade815de96036d0391",
-      "reviewedSourceDigest": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c",
-      "routingStrategyRegistryDigest": "sha256:5626ef044d8497e3a7ba39dc852b62600e53a03a43528985a121940f9b05a1b4",
+      "modelGroupStrategyRegistryDigest": "sha256:c1241854c9c5f2e60355fc7723e9dc3dc62bd6187f0553a4898e8e5b108bda5c",
+      "projectionContractRegistryDigest": "sha256:7533ebe15df06970514d4461a769a76f54bf12cd47a077d16c226e50b8442953",
+      "reviewedSourceDigest": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef",
+      "routingStrategyRegistryDigest": "sha256:b3976cb37c9fa9b7e8ff03c8de8275f3de3ff10cf4606524b13f52cc29aa3969",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:18cb4896d862500078cba58105439ace8aace2131f605b951467a847335d0630"
+      "tenantConfigurationDigest": "sha256:36ffccc273b49545ef01a9adf545f8befbad61f4ca53c1baa617f14c29fa44e5"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:6d6fd44bc9d637f1efb01c17f9a4e2f7c4a1b294af3395346ba9497174b48d2c",
+      "contentDigest": "sha256:43db5a552bfb1f0d1a42f0f8b1be1b920013360489e77789794f9f476f5c2e8f",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -188177,9 +188196,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:3ea95e20f3f920ddaa7011c34175670ab2129d3768ca3230df00b1d3dbd9275c",
+      "revision": "sha256:124c97a300385b684a508a983040b879e49b7e8281f4e534ce86fae69ebad26f",
       "revisionInputs": {
-        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
+        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -189012,7 +189031,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:aa61519989a38c1f09a1dba724fa2a62a3e25d53d5ba466b281ff89305ce9f07",
+      "contentDigest": "sha256:3320d6c45f8f9bd8c50ace62abdbec0bdda5e731232f7f4522c213c94ece090d",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -197175,6 +197194,10 @@
             "upstreams": [
               {
                 "providerApiId": "azure-responses",
+                "upstreamModelId": "gpt-6-astra"
+              },
+              {
+                "providerApiId": "azure-responses",
                 "upstreamModelId": "gpt-6-luna"
               },
               {
@@ -198375,9 +198398,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:c67ced7327aa7cfdc3b3d4e3b97c341460f9a84251576d48cd81dc3fc4084e2d",
+      "revision": "sha256:c88fa99afe2cb60ae132f825961e321fb0e81f0684349eaf1fc75e7a835a329d",
       "revisionInputs": {
-        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
+        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -203640,6 +203663,15 @@
                 {
                   "behaviorContractId": "behavior.openai.responses.namespace.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
                 },
                 {
                   "behaviorContractId": "behavior.responses.image-input.v1",
@@ -220828,7 +220860,7 @@
             "adapterVersion": "1.0.0"
           },
           "endpointId": "openai-chat-completions--gpt-6-sol",
-          "modelId": "aa-release:gpt-6-sol-daybreak-blue",
+          "modelId": "aa-release:gpt-6-sol",
           "native": null,
           "providerApiId": "openai-chat-completions",
           "routes": [
@@ -222614,7 +222646,7 @@
             "adapterVersion": "1.0.0"
           },
           "endpointId": "openai-responses--gpt-6-sol",
-          "modelId": "aa-release:gpt-6-sol-daybreak-blue",
+          "modelId": "aa-release:gpt-6-sol",
           "native": null,
           "providerApiId": "openai-responses",
           "routes": [
@@ -229946,10 +229978,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:8dccc7c3ace997f8807d526595c494d2796c4d98833f7b48402445ca315e3c58",
-      "revision": "sha256:e2ecf243f06a8f834b7845cc4ac5eba27e3b8db077104f6759ad650741eb62b4",
+      "contentDigest": "sha256:c1241854c9c5f2e60355fc7723e9dc3dc62bd6187f0553a4898e8e5b108bda5c",
+      "revision": "sha256:bcfd19cec6f8ea9ca31d4bf50d768524734e3f9bde5e4618813107c79349edf9",
       "revisionInputs": {
-        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
+        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -230035,7 +230067,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:96d6dd5559c330b26cd591d56e2ffbce679e72de822d4fade815de96036d0391",
+      "contentDigest": "sha256:7533ebe15df06970514d4461a769a76f54bf12cd47a077d16c226e50b8442953",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -231612,17 +231644,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:2f4964d38b34340d71f028f6cc04be0b6de47e912a992299d37804d7c5b916b5",
+      "revision": "sha256:a6657a565fb4f9ab7ed7e6a63a467c27c030baace8858bc8ce2df63dd16e43ea",
       "revisionInputs": {
-        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
+        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:5626ef044d8497e3a7ba39dc852b62600e53a03a43528985a121940f9b05a1b4",
-      "revision": "sha256:9141de04995d8c4b782e86284d9ca21b130c08b96bff8e24b626fccbbb32af5b",
+      "contentDigest": "sha256:b3976cb37c9fa9b7e8ff03c8de8275f3de3ff10cf4606524b13f52cc29aa3969",
+      "revision": "sha256:16b1179bf21f4ddfc37194e827f044908316593564e60d1e74f030be21e64436",
       "revisionInputs": {
-        "authorityRevision": "sha256:a0d105dd17f7e1f5dcac13189fadb33f6661f01d9a7b0825f6cad2d4fc8abf6c"
+        "authorityRevision": "sha256:5979250d7341cb94da6efa756f6b77af049a51a274033d4c3dff28a8ff924aef"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [
@@ -231672,7 +231704,7 @@
     }
   },
   "modelMetadata": {
-    "contentDigest": "sha256:207460c67f76c09fb5c12c2c978452f1a8c00d86e0c82370d6efdbab27705017",
+    "contentDigest": "sha256:1e635f509e8c8e3e6ed7599959dda5fb90ddd4587f8ffb47a03816edbec1d9b4",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -250764,14 +250796,21 @@
         ]
       },
       {
-        "modelId": "aa-release:gpt-6-sol-daybreak-blue",
+        "modelId": "aa-release:gpt-6-sol",
         "variants": [
           {
-            "costPerTask": null,
+            "costPerTask": {
+              "usd": "2.4658"
+            },
             "effort": "max",
-            "intelligenceIndex": null,
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 44.2
+            },
             "reasoning": true,
-            "timePerTask": null,
+            "timePerTask": {
+              "seconds": 369
+            },
             "variantId": "max"
           }
         ]
@@ -252339,10 +252378,10 @@
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
     "rankingAsOf": "2026-12-02T23:59:59.999Z",
-    "revision": "sha256:766abd586b2d9c6ef49285480a3b90c5991945780229f4b773404a0dd597b38f",
+    "revision": "sha256:d069de703ef46be929eafbc97b555a0db159366d74aa0cd7f27310bc98a8105d",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
-      "metadataSnapshotDigest": "sha256:15156a51f57bf124c719423021c2fdbfdd03f20080fa515f0d56a29dee3c67ac",
+      "metadataSnapshotDigest": "sha256:2df4ced4b71218f4a120dd607c715f83fca4a7562bec0a00b35fb11f734feb2d",
       "priceLedgerDigest": "sha256:e264c23bba0ead128e8c73b10297e2f0970517d0e511c3d4aa695c45ef4ce64c",
       "projectionDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96"
     },

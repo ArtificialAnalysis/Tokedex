@@ -149,6 +149,12 @@ appendFileSync(process.env.SETUP_LOG, JSON.stringify(['start', process.cwd(), ..
     assert.doesNotMatch(readFileSync(join(ROOT, 'README.md'), 'utf8'), /TOKEDEX_GATEWAY_IMAGE/u);
   });
 
+  for (const page of ['docs-website/content/index.md', 'docs-website/content/gateway/quickstart.md', 'docs-website/content/for-agents.md']) {
+    it(`${page} leaves image selection to Compose`, () => {
+      assert.doesNotMatch(readFileSync(join(ROOT, page), 'utf8'), /TOKEDEX_GATEWAY_IMAGE/u);
+    });
+  }
+
   it('the gateway quickstart shows Docker first, then npm, and names pnpm', () => {
     // The page shows one view at a time: the first platform it lists is the one a new reader sees.
     const markdown = readFileSync(join(ROOT, 'docs-website/content/gateway/quickstart.md'), 'utf8');

@@ -27,7 +27,7 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "openai/gpt-6-luna",
+        "model": "openai/gpt-6-astra",
         "input": [
           {
             "type": "message",

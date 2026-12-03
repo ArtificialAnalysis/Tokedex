@@ -96,8 +96,6 @@ Start the gateway, create an API key, then send a request. Docker Compose runs t
 # 1. Start the gateway.
 git clone https://github.com/ArtificialAnalysis/Tokedex.git
 cd Tokedex
-grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
-  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
 docker compose up --no-build
 ```
 

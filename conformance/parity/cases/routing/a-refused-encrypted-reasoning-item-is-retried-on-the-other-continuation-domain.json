@@ -27,7 +27,7 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "openai/gpt-6-luna",
+        "model": "openai/gpt-6-astra",
         "input": [
           {
             "type": "message",
@@ -81,7 +81,7 @@
         "object": "response",
         "id": "resp_fixture",
         "created_at": 1,
-        "model": "gpt-6-luna",
+        "model": "gpt-6-astra",
         "status": "completed",
         "output": [
           {

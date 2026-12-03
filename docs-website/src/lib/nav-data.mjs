@@ -15,7 +15,8 @@ import { CLI_REFERENCE_PAGES } from "./cli-reference-nav.mjs";
 export const CANONICAL_URL = "https://tokedex.artificialanalysis.ai";
 
 export const SITE_NAME = "Tokedex";
-export const SITE_VERSION = "v0.1.0";
+/** The latest stable release tag, read from git at build time (next.config.mjs), or null for no badge. */
+export const SITE_VERSION = process.env.TOKEDEX_SITE_VERSION || null;
 
 /** One-line site summary — the llms.txt blockquote and layout meta description. */
 export const SITE_DESCRIPTION =
