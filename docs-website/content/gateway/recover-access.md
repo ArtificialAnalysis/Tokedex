@@ -196,7 +196,7 @@ Both are files in the `gateway-data` volume: `auth/verifier-root.key` and `auth/
 
 :::when platform=kubernetes
 
-With Postgres, a Secret without `TOKEDEX_VERIFIER_ROOT` leaves the Pod in `CreateContainerConfigError`; a different value acts as a new root. Enter a credential with [Run a gateway command while the gateway is stopped](#run-a-gateway-command-while-the-gateway-is-stopped), with this command in place of `catalogue status --json`:
+With Postgres, a Secret without `TOKEDEX_VERIFIER_ROOT` leaves the Pod in `CreateContainerConfigError`; a different value acts as a new root. Enter a credential with [Run a gateway command while the gateway is stopped](#run-a-gateway-command-while-the-gateway-is-stopped), with this command in place of `catalogue status`:
 
 ```bash
 kubectl -n tokedex exec -i deployment/tokedex -- \
@@ -240,7 +240,7 @@ kubectl -n tokedex patch deployment tokedex --type json -p '[
 ]'
 kubectl -n tokedex scale deployment/tokedex --replicas=1
 kubectl -n tokedex rollout status deployment/tokedex --timeout=5m
-kubectl -n tokedex exec -i deployment/tokedex -- node /app/dist/cli.js catalogue status --json
+kubectl -n tokedex exec -i deployment/tokedex -- node /app/dist/cli.js catalogue status
 kubectl -n tokedex patch deployment tokedex --type json \
   -p '[{"op": "remove", "path": "/spec/template/spec/containers/0/command"}]'
 helm upgrade tokedex ./helm/tokedex -n tokedex -f "$values" --wait --timeout 10m
@@ -248,7 +248,7 @@ helm upgrade tokedex ./helm/tokedex -n tokedex -f "$values" --wait --timeout 10m
 
 Undo the swap before `helm upgrade`: the chart never sets `command`, so Helm leaves it in place.
 
-Replace `catalogue status --json` with the command you need.
+Replace `catalogue status` with the command you need.
 
 :::
 
@@ -256,11 +256,11 @@ Replace `catalogue status --json` with the command you need.
 
 ```bash
 docker compose stop gateway
-docker compose run --rm --no-deps gateway catalogue status --json
+docker compose run --rm --no-deps gateway catalogue status
 docker compose start gateway
 ```
 
-Replace `catalogue status --json` with the command you need.
+Replace `catalogue status` with the command you need.
 
 :::
 

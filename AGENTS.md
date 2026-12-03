@@ -41,7 +41,7 @@ Each SDK builds from the merged catalogue: TypeScript through `@tokedex/provider
 - Python, from `python/`: `uv sync --locked --all-extras`, then `uv run pytest <path>[::<test>]`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright` (`python/AGENTS.md`).
 - Rust, from `rust/`: `cargo nextest run -p <crate> --test <file> <name>`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` (`rust/AGENTS.md`).
 - Docs site, from `docs-website/`: `pnpm install --frozen-lockfile && pnpm dev` serves it on port 3939 (`docs-website/AGENTS.md`).
-- `docker compose up --build` starts the single-replica local-file gateway; `docker compose -f compose.self-host.yaml up --build` exercises shared Postgres/Redis state. Compose forwards provider keys by bare variable name, and `typescript/packages/provider-runtime-config/src/compose-credential-parity.test.ts` holds both compose files and the `.env.example` files to every credential the catalogue names.
+- `TOKEDEX_GATEWAY_IMAGE=tokedex-gateway:local docker compose up --build` builds and starts the single-replica gateway. `docker compose -f compose.self-host.yaml up --build` exercises shared Postgres/Redis state. Compose forwards provider keys by bare variable name, and `typescript/packages/provider-runtime-config/src/compose-credential-parity.test.ts` holds both compose files and the `.env.example` files to every credential the catalogue names.
 
 ## Coding Style & Naming Conventions
 
