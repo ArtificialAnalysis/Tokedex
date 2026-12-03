@@ -28,7 +28,7 @@
         "body": {
           "error": {
             "code": "unsupported",
-            "message": "reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = \"none\"",
+            "message": "reasoning.summary is not supported by this model at the requested fidelity; omit it, send x-tokedex-fidelity-policy: best_effort where the model drops it, or in Codex set model_reasoning_summary = \"none\"",
             "type": "invalid_request_error"
           }
         }
@@ -41,7 +41,7 @@
     "status": 422,
     "error": {
       "code": "unsupported",
-      "message": "reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = \"none\"",
+      "message": "reasoning.summary is not supported by this model at the requested fidelity; omit it, send x-tokedex-fidelity-policy: best_effort where the model drops it, or in Codex set model_reasoning_summary = \"none\"",
       "type": "invalid_request_error"
     }
   },

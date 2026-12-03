@@ -19,15 +19,20 @@
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"grok-4.3\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"grok-4.3\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"grok-4.3\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
   "expect": {
-    "accepted": false,
-    "dispatches": 0,
-    "status": 422
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "grok-4.3"
+    }
   },
   "generatedClocks": [
-    "completed_at",
-    "created_at"
+    "completed_at"
   ],
   "modes": [
     "embedded",

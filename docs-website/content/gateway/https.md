@@ -40,7 +40,9 @@ You need: the release and `release-values.yaml` from [Deploy to production](/gat
 
 ## Public URL
 
-The public URL is the origin browsers use: scheme, host and any port, such as `https://gateway.example.com`, with no path. The gateway serves the dashboard and sign-in only at that origin, so serve it at the root of its hostname. A request for the dashboard with any other `Host` gets `421`, and a URL with a path stops the gateway at start-up:
+The public URL is the origin browsers use, including the scheme, host and any port, such as `https://gateway.example.com`. Serve the dashboard and sign-in at the root of that hostname. The gateway accepts the configured `Host`. It also accepts `localhost`, `127.0.0.1` and `[::1]` on any port when you leave the public URL unset or when either the public URL or the gateway's listen address is loopback. Other hosts get `421`.
+
+A public URL with a path stops the gateway at start-up and prints this error.
 
 ```text
 TOKEDEX_PUBLIC_URL must be the http(s) origin browsers use to reach this gateway, such as https://gateway.example.com: it has a path, query or fragment
@@ -90,6 +92,8 @@ server {
 ```
 
 NGINX's default body limit of 1 MiB refuses a larger request with `413`.
+
+If you list gateway replicas directly in an NGINX `upstream` block, set a short upstream connection timeout such as `proxy_connect_timeout 1s`. NGINX can then try a healthy replica sooner if it cannot connect to the first one. Keep the read and send timeouts for established connections as shown above.
 
 Leave the `Origin`, `Cookie` and `Authorization` headers unchanged. If you raise the gateway's body limit with `TOKEDEX_MAX_REQUEST_BYTES`, raise the proxy's to match. Keep the query string of `/alerts/slack/` out of your access logs: Slack returns there with a single-use code.
 

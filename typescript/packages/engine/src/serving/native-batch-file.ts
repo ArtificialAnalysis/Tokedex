@@ -6,6 +6,7 @@ import {
   batchString,
   cleanupRejectedBatchInput,
   isDefiniteBatchRejection,
+  NativeBatchResultsUnavailable,
   readBatchObject,
   type NativeBatchHandle,
   type NativeBatchHttp,
@@ -13,6 +14,8 @@ import {
   type NativeBatchLifecycle,
   type NativeBatchResults,
 } from './native-batch-wire.js';
+
+const PENDING_FILE_BATCH_STATUSES = ['created', 'validating', 'in_progress', 'finalizing', 'cancelling'];
 
 function requestFile(endpoint: string, items: readonly NativeBatchItem[]): string {
   return items.map(({ customId, body }) => stringifyBatchJson({
@@ -69,6 +72,10 @@ export function openFileBatch(http: NativeBatchHttp, base: string, id: string): 
         : `${base}/files/${batchSegment(batchString(value, field))}/content`;
       const outputPath = file === 'errors' ? undefined : filePath(batch.output_file_id, 'batch.output_file_id');
       const errorsPath = file === 'output' ? undefined : filePath(batch.error_file_id, 'batch.error_file_id');
+      if (outputPath === undefined && errorsPath === undefined
+        && typeof batch.status === 'string' && PENDING_FILE_BATCH_STATUSES.includes(batch.status)) {
+        throw new NativeBatchResultsUnavailable('Batch result files are not ready');
+      }
       const output = outputPath === undefined ? undefined : await http('GET', outputPath, undefined, operationSignal);
       try {
         const errors = errorsPath === undefined ? undefined : await http('GET', errorsPath, undefined, operationSignal);

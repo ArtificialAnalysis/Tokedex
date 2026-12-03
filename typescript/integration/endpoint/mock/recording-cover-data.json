@@ -3609,6 +3609,51 @@
     {
       "witness": {
         "dialect": "openai.chat-completions",
+        "model": "DeepSeek-V4-Pro",
+        "provider": "azure"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
         "model": "o3-2025-04-16",
         "provider": "openai"
       },
@@ -3709,16 +3754,22 @@
     },
     {
       "witness": {
-        "dialect": "openai.chat-completions",
-        "model": "DeepSeek-V4-Pro",
-        "provider": "azure"
+        "dialect": "openai.responses",
+        "model": "grok-4.3",
+        "provider": "xai"
       },
       "atoms": [
         [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "behavior.openai.chat-completions.streaming.v1",
-          {}
+          "responses",
+          "openai.responses.create",
+          "behavior.openai.responses.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "responses",
+          "openai.responses.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
         ]
       ]
     },

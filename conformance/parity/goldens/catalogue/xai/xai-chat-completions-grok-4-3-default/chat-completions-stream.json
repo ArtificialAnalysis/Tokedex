@@ -22,29 +22,172 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "xai-chat-completions--grok-4.3--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "grok-4.3",
+          "x-tokedex-provider": "xai",
+          "x-tokedex-strategy": "routing.single.v1"
         },
-        "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "request is not supported",
-            "type": "invalid_request_error"
+        "events": [
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "role": "assistant"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "ready λ"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
+              }
+            }
+          },
+          {
+            "data": "[DONE]"
           }
-        }
+        ]
       }
     }
   ],
-  "upstream": [],
-  "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "request is not supported",
-      "type": "invalid_request_error"
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "body": {
+        "model": "grok-4.3",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
     }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "ready λ"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "sdk-qualification-360ba179bfa3a7d26eaf7a2be9547a5b",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
   },
-  "caseDigest": "eb976ea9fb0b008b20c480ec5e8359dae5baea2fb77a8825494e521cd4f1d3db"
+  "caseDigest": "812f9c2ffa3100e8575f227d7bcdf53eac408a41381fbe60573d5e629b3a163a"
 }

@@ -145,11 +145,20 @@
         "domain.azure.claude-sonnet-5-5.reasoning-mode.v1",
         "domain.azure.claude-sonnet-5.reasoning-effort.v1",
         "domain.azure.claude-sonnet-5.reasoning-mode.v1",
+        "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+        "domain.azure.gpt-5-5.chat.reasoning-effort.v1",
+        "domain.azure.gpt-5-6-sol.chat.reasoning-effort.v1",
+        "domain.azure.gpt-5-6-sol.responses.reasoning-effort.v1",
+        "domain.azure.gpt-6-astra.chat.reasoning-effort.v1",
+        "domain.azure.gpt-6-astra.responses.reasoning-effort.v1",
         "domain.azure.gpt-6-luna.chat.reasoning-effort.v1",
         "domain.azure.gpt-6-luna.responses.reasoning-context.v1",
         "domain.azure.gpt-6-luna.responses.reasoning-effort.v1",
         "domain.azure.gpt-6-luna.responses.reasoning-summary.v1",
         "domain.azure.gpt-oss-120b.chat.reasoning-effort.v1",
+        "domain.azure.grok-4-3.chat.reasoning-effort.v1",
+        "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+        "domain.azure.kimi-k2-6.chat.reasoning-effort.v1",
         "domain.baseten.deepseek-v4-1-flash-1017-fast.chat.reasoning-effort.v1",
         "domain.baseten.deepseek-v4-1-flash-1017.chat.reasoning-effort.v1",
         "domain.baseten.deepseek-v4-flash-0731.chat.reasoning-effort.v1",
@@ -432,7 +441,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:9633e8e00c8ff3e9f03edb4dfa26a7d284432ef7e7313e82755f376f6e56c2b8",
+    "contentDigest": "sha256:8878b6dcf60fe5420447dbd065feee898b84a096a1f548df5c935dde813b3ea1",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -11455,6 +11464,7 @@
         "canonicalModelId": "aa-release:deepseek-v4-pro-0424",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -11479,6 +11489,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -11540,6 +11559,7 @@
         "canonicalModelId": "aa-release:deepseek-v4-pro-0424",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -11564,6 +11584,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -11715,6 +11744,7 @@
         "canonicalModelId": "aa-release:deepseek-v4-pro-0424",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -11739,6 +11769,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -48447,7 +48486,8 @@
           "input.image",
           "reasoning.control",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.namespace"
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
@@ -48465,6 +48505,10 @@
           "effectiveBehaviorBindings": [
             {
               "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespace.v1",
               "parameterBindings": []
             },
             {
@@ -48614,7 +48658,8 @@
           "input.image",
           "reasoning.control",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.namespace"
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
@@ -48632,6 +48677,10 @@
           "effectiveBehaviorBindings": [
             {
               "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespace.v1",
               "parameterBindings": []
             },
             {
@@ -48776,7 +48825,8 @@
           "input.image",
           "reasoning.control",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.namespace"
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
@@ -48795,6 +48845,10 @@
           "effectiveBehaviorBindings": [
             {
               "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespace.v1",
               "parameterBindings": []
             },
             {
@@ -59859,6 +59913,7 @@
         "capabilities": [
           "conversation.history",
           "input.image",
+          "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.chat-completions",
@@ -59885,6 +59940,10 @@
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
               "parameterBindings": []
             }
           ],
@@ -60368,6 +60427,7 @@
           "conversation.history",
           "input.image",
           "reasoning.control",
+          "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.chat-completions",
@@ -60405,6 +60465,10 @@
                   "parameterId": "reasoning.effort"
                 }
               ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "parameterBindings": []
             }
           ],
           "errorContractId": "openai.chat-completions.error.v1",
@@ -60907,6 +60971,7 @@
           "conversation.history",
           "input.image",
           "reasoning.control",
+          "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.chat-completions",
@@ -60943,6 +61008,10 @@
                   "parameterId": "reasoning.effort"
                 }
               ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "parameterBindings": []
             }
           ],
           "errorContractId": "openai.chat-completions.error.v1",
@@ -74796,6 +74865,15 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
+              },
+              {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
                 "parameterBindings": []
               }
@@ -75021,9 +75099,21 @@
         "upstreamModelId": "DeepSeek-V4-Pro",
         "variants": [
           {
-            "displayName": "DeepSeek V4 Pro 0424",
+            "displayName": "DeepSeek V4 Pro 0424 (High)",
+            "effort": "high",
             "reasoning": "enabled",
-            "variantId": "default"
+            "variantId": "high"
+          },
+          {
+            "displayName": "DeepSeek V4 Pro 0424 (Max)",
+            "effort": "max",
+            "reasoning": "enabled",
+            "variantId": "max"
+          },
+          {
+            "displayName": "DeepSeek V4 Pro 0424 (Non-reasoning)",
+            "reasoning": "disabled",
+            "variantId": "non-reasoning"
           }
         ]
       },
@@ -75068,6 +75158,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -75298,6 +75397,11 @@
             "displayName": "Kimi K2.5 (Reasoning)",
             "reasoning": "enabled",
             "variantId": "default"
+          },
+          {
+            "displayName": "Kimi K2.5 (Non-reasoning)",
+            "reasoning": "disabled",
+            "variantId": "non-reasoning"
           }
         ]
       },
@@ -75342,6 +75446,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.kimi-k2-6.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -75572,6 +75685,11 @@
             "displayName": "Kimi K2.6 (Reasoning)",
             "reasoning": "enabled",
             "variantId": "default"
+          },
+          {
+            "displayName": "Kimi K2.6 (Non-reasoning)",
+            "reasoning": "disabled",
+            "variantId": "non-reasoning"
           }
         ]
       },
@@ -76095,6 +76213,834 @@
             "displayName": "Llama 4 Maverick",
             "reasoning": "disabled",
             "variantId": "non-reasoning"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "azure.chat-completions",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "AZURE_API_KEY"
+        },
+        "deploymentId": "azure-chat-completions--gpt-5.5--default",
+        "enabled": true,
+        "endpointId": "azure-chat-completions--gpt-5.5",
+        "limits": {
+          "maxNativeAttempts": 1
+        },
+        "modelId": "aa-release:gpt-5-5",
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/batch"
+          ],
+          "status": "unverified"
+        },
+        "operations": [
+          {
+            "authProfileId": "azure.bearer",
+            "continuationDomainId": "openai.chat-completions.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.gpt-5-5.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "openai.chat-completions.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "default-adaptive-reasoning",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-no-op-beta",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-closed-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-cross-dialect-cache-control",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-document-citations",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-prompt-cache-hint",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-request-metadata",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-budget",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-context-management",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-omitted-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.chat-completions.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "openai.chat-completions",
+            "replayContractId": "openai.chat-completions.replay.v1",
+            "requestContractId": "openai.chat-completions.request.v1",
+            "responseContractId": "openai.chat-completions.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-closed-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-prompt-cache-hint",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-request-metadata",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "openai.chat-completions.stream.v1"
+          }
+        ],
+        "providerApiId": "azure-chat-completions",
+        "providerApiOrigin": "https://{resource}.services.ai.azure.com/openai",
+        "providerId": "azure",
+        "providerTenantId": "azure-default",
+        "slotResolverRefs": {
+          "resource": {
+            "kind": "environment",
+            "reference": "AZURE_RESOURCE_NAME"
+          }
+        },
+        "slots": {
+          "resource": {
+            "kind": "host-label",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          }
+        },
+        "trustedImplementationId": "azure.openai-compatible",
+        "upstreamModelId": "gpt-5.5",
+        "variants": [
+          {
+            "displayName": "GPT-5.5 (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "azure.chat-completions",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "AZURE_API_KEY"
+        },
+        "deploymentId": "azure-chat-completions--gpt-5.6-sol--default",
+        "enabled": true,
+        "endpointId": "azure-chat-completions--gpt-5.6-sol",
+        "limits": {
+          "maxNativeAttempts": 1
+        },
+        "modelId": "aa-release:gpt-5-6-sol",
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/batch"
+          ],
+          "status": "unverified"
+        },
+        "operations": [
+          {
+            "authProfileId": "azure.bearer",
+            "continuationDomainId": "openai.chat-completions.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.gpt-5-6-sol.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "openai.chat-completions.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "default-adaptive-reasoning",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-no-op-beta",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-closed-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-cross-dialect-cache-control",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-document-citations",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-prompt-cache-hint",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-request-metadata",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-budget",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-context-management",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-omitted-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.chat-completions.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "openai.chat-completions",
+            "replayContractId": "openai.chat-completions.replay.v1",
+            "requestContractId": "openai.chat-completions.request.v1",
+            "responseContractId": "openai.chat-completions.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-closed-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-prompt-cache-hint",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-request-metadata",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "openai.chat-completions.stream.v1"
+          }
+        ],
+        "providerApiId": "azure-chat-completions",
+        "providerApiOrigin": "https://{resource}.services.ai.azure.com/openai",
+        "providerId": "azure",
+        "providerTenantId": "azure-default",
+        "slotResolverRefs": {
+          "resource": {
+            "kind": "environment",
+            "reference": "AZURE_RESOURCE_NAME"
+          }
+        },
+        "slots": {
+          "resource": {
+            "kind": "host-label",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          }
+        },
+        "trustedImplementationId": "azure.openai-compatible",
+        "upstreamModelId": "gpt-5.6-sol",
+        "variants": [
+          {
+            "displayName": "GPT-5.6 Sol",
+            "reasoning": "enabled",
+            "variantId": "default"
+          },
+          {
+            "displayName": "GPT-5.6 Sol (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "GPT-5.6 Sol (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "azure.chat-completions",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "AZURE_API_KEY"
+        },
+        "deploymentId": "azure-chat-completions--gpt-6-astra--default",
+        "enabled": true,
+        "endpointId": "azure-chat-completions--gpt-6-astra",
+        "limits": {
+          "maxNativeAttempts": 1
+        },
+        "modelId": "aa-release:gpt-6-astra",
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/batch"
+          ],
+          "status": "unverified"
+        },
+        "operations": [
+          {
+            "authProfileId": "azure.bearer",
+            "continuationDomainId": "openai.chat-completions.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.gpt-6-astra.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "openai.chat-completions.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "default-adaptive-reasoning",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-no-op-beta",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-closed-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-cross-dialect-cache-control",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-document-citations",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-prompt-cache-hint",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-request-metadata",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-budget",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-context-management",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-omitted-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.chat-completions.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "openai.chat-completions",
+            "replayContractId": "openai.chat-completions.replay.v1",
+            "requestContractId": "openai.chat-completions.request.v1",
+            "responseContractId": "openai.chat-completions.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-closed-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-prompt-cache-hint",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-request-metadata",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "openai.chat-completions.stream.v1"
+          }
+        ],
+        "providerApiId": "azure-chat-completions",
+        "providerApiOrigin": "https://{resource}.services.ai.azure.com/openai",
+        "providerId": "azure",
+        "providerTenantId": "azure-default",
+        "slotResolverRefs": {
+          "resource": {
+            "kind": "environment",
+            "reference": "AZURE_RESOURCE_NAME"
+          }
+        },
+        "slots": {
+          "resource": {
+            "kind": "host-label",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          }
+        },
+        "trustedImplementationId": "azure.openai-compatible",
+        "upstreamModelId": "gpt-6-astra",
+        "variants": [
+          {
+            "displayName": "GPT-6 Astra",
+            "reasoning": "enabled",
+            "variantId": "default"
+          },
+          {
+            "displayName": "GPT-6 Astra (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
           }
         ]
       },
@@ -76966,6 +77912,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.grok-4-3.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               }
             ],
             "errorContractId": "openai.chat-completions.error.v1",
@@ -77189,9 +78144,22 @@
         "upstreamModelId": "grok-4.3",
         "variants": [
           {
-            "displayName": "Grok 4.3",
+            "displayName": "Grok 4.3 (High)",
+            "effort": "high",
             "reasoning": "enabled",
-            "variantId": "default"
+            "variantId": "high"
+          },
+          {
+            "displayName": "Grok 4.3 (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Grok 4.3 (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
           }
         ]
       },
@@ -79308,6 +80276,15 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.gpt-5-6-sol.responses.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
+              },
+              {
                 "behaviorContractId": "behavior.openai.responses.streaming.v1",
                 "parameterBindings": []
               },
@@ -79451,10 +80428,22 @@
         "upstreamModelId": "gpt-5.6-sol",
         "variants": [
           {
+            "displayName": "GPT-5.6 Sol (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
             "displayName": "GPT-5.6 Sol (Max)",
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
+          },
+          {
+            "displayName": "GPT-5.6 Sol (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
           }
         ]
       },
@@ -79491,6 +80480,19 @@
               {
                 "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.azure.gpt-6-astra.responses.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.responses.streaming.v1",
@@ -79635,6 +80637,12 @@
         "trustedImplementationId": "azure.responses",
         "upstreamModelId": "gpt-6-astra",
         "variants": [
+          {
+            "displayName": "GPT-6 Astra (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
           {
             "displayName": "GPT-6 Astra (Max)",
             "effort": "max",
@@ -140157,6 +141165,10 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
                 "parameterBindings": [
                   {
@@ -141485,6 +142497,10 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.openai.responses.reasoning.v1",
                 "parameterBindings": [
                   {
@@ -141680,6 +142696,10 @@
             "effectiveBehaviorBindings": [
               {
                 "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.namespace.v1",
                 "parameterBindings": []
               },
               {
@@ -158827,6 +159847,10 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "parameterBindings": []
               }
             ],
             "errorContractId": "openai.chat-completions.error.v1",
@@ -159105,6 +160129,10 @@
                     "parameterId": "reasoning.effort"
                   }
                 ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "parameterBindings": []
               }
             ],
             "errorContractId": "openai.chat-completions.error.v1",
@@ -159391,6 +160419,10 @@
                     "parameterId": "reasoning.effort"
                   }
                 ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "parameterBindings": []
               }
             ],
             "errorContractId": "openai.chat-completions.error.v1",
@@ -164898,29 +165930,29 @@
         ]
       }
     ],
-    "revision": "sha256:423173f1bd3e9d567cec09fcd149336bb4869f47b0ce710c507dd03cc3e35628",
+    "revision": "sha256:7fc8f60d58a760c96e45ebba7e0dd931922ba9e66c641af7edafff6664dbd65a",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:ae9a432829375f8a9b766355cda15df2619937855058aaa98b6bafe54e02aff1",
+      "adapterRegistryDigest": "sha256:a4123246a0b84581b3b865e820d609581c55e8807c93c7bc5ea2a7406378b11b",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:478dcb879e376f281dbdd567c2c446102c685f2377937e1c24cbb83383473467",
-        "revision": "sha256:34ca1997320475784bacfb29e3329095d5c85d824e910ee7a6f5dc60b080dcf1"
+        "contentDigest": "sha256:255ab987dea0909a58f62b607720dd7f7b8f7367ed80b3e55fb391b4c6b76a15",
+        "revision": "sha256:8547c7c9f98e7c9097cc1bb268ed58ac42c21983a0d26cdf9851e1a99ad01942"
       },
-      "catalogueDigest": "sha256:3d1dc07f4276404bd3084be91ea6bb6e151a0af4707b4c1ed20752c03c4ee0d9",
+      "catalogueDigest": "sha256:f2f24f3cab04445474e0506829a6ea73823ab19127a5cbae3f39feb932dcf47f",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:3543936164536adb7a24df52de28d56bb812e3b33472deef76cf77406159bbc2",
-      "projectionContractRegistryDigest": "sha256:e45d56d6dcdae914d1f80435532069004967c5d49467ff6dfef2387d60dc5e77",
-      "reviewedSourceDigest": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd",
-      "routingStrategyRegistryDigest": "sha256:e5d214d28317142d79dcef338207388e0bc8231ae723a9c9b5fcd076fb25c476",
+      "modelGroupStrategyRegistryDigest": "sha256:fc36ec8cd4ee3e24edea23659ab3d358cef7f8457a6c617dc8a325c87506c2cd",
+      "projectionContractRegistryDigest": "sha256:5c4bcdfac20cfe379d932472012ae27a520b452f0c52b8be9c503e65ce3bb940",
+      "reviewedSourceDigest": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371",
+      "routingStrategyRegistryDigest": "sha256:42d3b3c47d07f9cb2a2d3ebc64693f1a748b703b75f655939fa5d48dad14c3e6",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:cfa10abb77082dc9460be20f6b5318c38beb864050883e31f80c7816759e50de"
+      "tenantConfigurationDigest": "sha256:559af4994c8eea209613e1f9e5bb7ef8dc76270890b626e0db1956acdc4c00ff"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:ae9a432829375f8a9b766355cda15df2619937855058aaa98b6bafe54e02aff1",
+      "contentDigest": "sha256:a4123246a0b84581b3b865e820d609581c55e8807c93c7bc5ea2a7406378b11b",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -186951,9 +187983,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:481d1c9596a2d11612a2ff48b1619c7f75bea6ca87496c809a68427654313de7",
+      "revision": "sha256:838d5fca8bfce46d18b5cf43b675fa7f56e481683534d49295a5c88fd849009f",
       "revisionInputs": {
-        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
+        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -187786,7 +188818,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:478dcb879e376f281dbdd567c2c446102c685f2377937e1c24cbb83383473467",
+      "contentDigest": "sha256:255ab987dea0909a58f62b607720dd7f7b8f7367ed80b3e55fb391b4c6b76a15",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -189308,7 +190340,8 @@
               "low",
               "medium",
               "high",
-              "xhigh"
+              "xhigh",
+              "max"
             ]
           },
           "parameterDomainId": "domain.azure.chat-completions.model-reasoning-effort-ceiling.v1",
@@ -189616,6 +190649,142 @@
             "upstreams": [
               {
                 "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "DeepSeek-V4-Pro"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none",
+              "high",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "gpt-5.5"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          },
+          "parameterDomainId": "domain.azure.gpt-5-5.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "gpt-5.6-sol"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          },
+          "parameterDomainId": "domain.azure.gpt-5-6-sol.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-responses",
+                "upstreamModelId": "gpt-5.6-sol"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.azure.gpt-5-6-sol.responses.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "gpt-6-astra"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          },
+          "parameterDomainId": "domain.azure.gpt-6-astra.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-responses",
+                "upstreamModelId": "gpt-6-astra"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.azure.gpt-6-astra.responses.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
                 "upstreamModelId": "gpt-6-luna"
               }
             ]
@@ -189717,6 +190886,67 @@
             ]
           },
           "parameterDomainId": "domain.azure.gpt-oss-120b.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "grok-4.3"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          },
+          "parameterDomainId": "domain.azure.grok-4-3.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "Kimi-K2.5"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none"
+            ]
+          },
+          "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "azure-chat-completions",
+                "upstreamModelId": "Kimi-K2.6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none"
+            ]
+          },
+          "parameterDomainId": "domain.azure.kimi-k2-6.chat.reasoning-effort.v1",
           "parameterId": "reasoning.effort"
         },
         {
@@ -196444,6 +197674,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -196466,6 +197697,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -196488,6 +197720,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -196773,6 +198006,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -196939,9 +198173,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:34ca1997320475784bacfb29e3329095d5c85d824e910ee7a6f5dc60b080dcf1",
+      "revision": "sha256:8547c7c9f98e7c9097cc1bb268ed58ac42c21983a0d26cdf9851e1a99ad01942",
       "revisionInputs": {
-        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
+        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -200646,6 +201880,15 @@
             {
               "behaviorBindings": [
                 {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.deepseek-v4-pro.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
                 },
@@ -200694,6 +201937,15 @@
           "routes": [
             {
               "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
@@ -200747,6 +201999,15 @@
           "routes": [
             {
               "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.kimi-k2-6.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
@@ -200889,6 +202150,188 @@
             }
           ],
           "upstreamModelId": "Llama-4-Maverick-17B-128E-Instruct-FP8"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "azure.chat-completions",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "azure-chat-completions--gpt-5.5",
+          "modelId": "aa-release:gpt-5-5",
+          "native": null,
+          "providerApiId": "azure-chat-completions",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.gpt-5-5.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-request-metadata",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-reasoning-summary",
+                "drop-document-citations",
+                "flatten-tool-namespace",
+                "drop-closed-hosted-web-search",
+                "custom-tool-as-string-function",
+                "drop-prompt-cache-hint",
+                "drop-foreign-reasoning-replay"
+              ],
+              "nativeOperationId": "openai.chat-completions.create",
+              "operationId": "chat.completions"
+            }
+          ],
+          "upstreamModelId": "gpt-5.5"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "azure.chat-completions",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "azure-chat-completions--gpt-5.6-sol",
+          "modelId": "aa-release:gpt-5-6-sol",
+          "native": null,
+          "providerApiId": "azure-chat-completions",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.gpt-5-6-sol.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-request-metadata",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-reasoning-summary",
+                "drop-document-citations",
+                "flatten-tool-namespace",
+                "drop-closed-hosted-web-search",
+                "custom-tool-as-string-function",
+                "drop-prompt-cache-hint",
+                "drop-foreign-reasoning-replay"
+              ],
+              "nativeOperationId": "openai.chat-completions.create",
+              "operationId": "chat.completions"
+            }
+          ],
+          "upstreamModelId": "gpt-5.6-sol"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "azure.chat-completions",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "azure-chat-completions--gpt-6-astra",
+          "modelId": "aa-release:gpt-6-astra",
+          "native": null,
+          "providerApiId": "azure-chat-completions",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.gpt-6-astra.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-request-metadata",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-reasoning-summary",
+                "drop-document-citations",
+                "flatten-tool-namespace",
+                "drop-closed-hosted-web-search",
+                "custom-tool-as-string-function",
+                "drop-prompt-cache-hint",
+                "drop-foreign-reasoning-replay"
+              ],
+              "nativeOperationId": "openai.chat-completions.create",
+              "operationId": "chat.completions"
+            }
+          ],
+          "upstreamModelId": "gpt-6-astra"
         },
         {
           "adapterManifestRef": {
@@ -201068,6 +202511,15 @@
           "routes": [
             {
               "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.grok-4-3.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
@@ -201908,6 +203360,15 @@
             {
               "behaviorBindings": [
                 {
+                  "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.gpt-5-6-sol.responses.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.responses.history.v1",
                   "parameterBindings": []
                 },
@@ -201954,6 +203415,15 @@
             {
               "behaviorBindings": [
                 {
+                  "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.azure.gpt-6-astra.responses.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.responses.history.v1",
                   "parameterBindings": []
                 },
@@ -201963,6 +203433,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
                   "parameterBindings": []
                 },
                 {
@@ -220764,6 +222238,10 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "behavior.responses.image-input.v1",
                   "parameterBindings": []
                 },
@@ -221287,6 +222765,10 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "behavior.responses.image-input.v1",
                   "parameterBindings": []
                 },
@@ -221343,6 +222825,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
                   "parameterBindings": []
                 },
                 {
@@ -226615,6 +228101,10 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                   "parameterBindings": []
                 },
@@ -226661,6 +228151,10 @@
               "behaviorBindings": [
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
                   "parameterBindings": []
                 },
                 {
@@ -226719,6 +228213,10 @@
               "behaviorBindings": [
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
                   "parameterBindings": []
                 },
                 {
@@ -228228,10 +229726,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:3543936164536adb7a24df52de28d56bb812e3b33472deef76cf77406159bbc2",
-      "revision": "sha256:502ceff66f425d039681de4c7714cdb1e3d810118401f6661e2f80160a6a1379",
+      "contentDigest": "sha256:fc36ec8cd4ee3e24edea23659ab3d358cef7f8457a6c617dc8a325c87506c2cd",
+      "revision": "sha256:f9ca52f65da7c29296bd88cef6207108917fa114d5f6a0fdea39111883a32669",
       "revisionInputs": {
-        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
+        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -228317,7 +229815,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:e45d56d6dcdae914d1f80435532069004967c5d49467ff6dfef2387d60dc5e77",
+      "contentDigest": "sha256:5c4bcdfac20cfe379d932472012ae27a520b452f0c52b8be9c503e65ce3bb940",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -229894,17 +231392,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:08d078853827aaccbbf5032fd50bfa7566bf44ffcd6b8181a5d14e6fb93091ef",
+      "revision": "sha256:bcbefa01c66d0448d19d231f23f4e549ab511de8a01f25f12e5c64cb55438f01",
       "revisionInputs": {
-        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
+        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:e5d214d28317142d79dcef338207388e0bc8231ae723a9c9b5fcd076fb25c476",
-      "revision": "sha256:877adcf9cfb17febf440bba883a7e9e706c16390fc53187717bc57c8a6dd33b7",
+      "contentDigest": "sha256:42d3b3c47d07f9cb2a2d3ebc64693f1a748b703b75f655939fa5d48dad14c3e6",
+      "revision": "sha256:88fecb81becd96b4e079a652aba63acf1fdf2c2f7e33c5f94344c03338e60913",
       "revisionInputs": {
-        "authorityRevision": "sha256:5fb03fd1e5dc51dbb4be731d9b0a48e0923296eda80621617280bf2e3ef2e1bd"
+        "authorityRevision": "sha256:3a7c13df54e433622599b197e3680cf8812e1893efcdf732672e28c83cb0a371"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [
@@ -229954,7 +231452,7 @@
     }
   },
   "modelMetadata": {
-    "contentDigest": "sha256:07c753faa1b97534a368e0afc6a8062327ad8c73340cc2c2a6cf06fa0efaddf5",
+    "contentDigest": "sha256:3fd34f028a39c3ac282c836a61692cfb82f144d44e072457142cace82d02f8fa",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -232399,6 +233897,207 @@
         ],
         "sources": {
           "rates": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          }
+        }
+      },
+      {
+        "endpointId": "azure-chat-completions--gpt-5.5",
+        "prices": {
+          "cacheWrite": null,
+          "cacheWriteLong": null,
+          "cachedInput": "0.5",
+          "input": "5",
+          "output": "30",
+          "tiers": [
+            {
+              "aboveInputTokens": 272000,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "1",
+              "input": "10",
+              "output": "45"
+            }
+          ],
+          "toolCalls": {}
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "30",
+              "tiers": [
+                {
+                  "aboveInputTokens": 272000,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "1",
+                  "input": "10",
+                  "output": "45"
+                }
+              ],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              }
+            },
+            "start": {
+              "at": "2026-12-02T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "rates": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          },
+          "tiers": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          }
+        }
+      },
+      {
+        "endpointId": "azure-chat-completions--gpt-5.6-sol",
+        "prices": {
+          "cacheWrite": "5",
+          "cacheWriteLong": null,
+          "cachedInput": "0.4",
+          "input": "4",
+          "output": "20",
+          "tiers": [
+            {
+              "aboveInputTokens": 272000,
+              "cacheWrite": "10",
+              "cacheWriteLong": null,
+              "cachedInput": "0.8",
+              "input": "8",
+              "output": "30"
+            }
+          ],
+          "toolCalls": {}
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": "5",
+              "cacheWriteLong": null,
+              "cachedInput": "0.4",
+              "input": "4",
+              "output": "20",
+              "tiers": [
+                {
+                  "aboveInputTokens": 272000,
+                  "cacheWrite": "10",
+                  "cacheWriteLong": null,
+                  "cachedInput": "0.8",
+                  "input": "8",
+                  "output": "30"
+                }
+              ],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              }
+            },
+            "start": {
+              "at": "2026-12-02T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "rates": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          },
+          "tiers": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          }
+        }
+      },
+      {
+        "endpointId": "azure-chat-completions--gpt-6-astra",
+        "prices": {
+          "cacheWrite": "12.5",
+          "cacheWriteLong": null,
+          "cachedInput": "1",
+          "input": "10",
+          "output": "50",
+          "tiers": [
+            {
+              "aboveInputTokens": 272000,
+              "cacheWrite": "25",
+              "cacheWriteLong": null,
+              "cachedInput": "2",
+              "input": "20",
+              "output": "75"
+            }
+          ],
+          "toolCalls": {}
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": "12.5",
+              "cacheWriteLong": null,
+              "cachedInput": "1",
+              "input": "10",
+              "output": "50",
+              "tiers": [
+                {
+                  "aboveInputTokens": 272000,
+                  "cacheWrite": "25",
+                  "cacheWriteLong": null,
+                  "cachedInput": "2",
+                  "input": "20",
+                  "output": "75"
+                }
+              ],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              }
+            },
+            "start": {
+              "at": "2026-12-02T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "rates": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          },
+          "tiers": {
             "capturedAt": "2026-12-02",
             "kind": "capture"
           }
@@ -247397,11 +249096,27 @@
         "variants": [
           {
             "costPerTask": null,
+            "effort": "high",
+            "intelligenceIndex": null,
+            "reasoning": true,
+            "timePerTask": null,
+            "variantId": "high"
+          },
+          {
+            "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
+          },
+          {
+            "costPerTask": null,
+            "effort": null,
+            "intelligenceIndex": null,
+            "reasoning": false,
+            "timePerTask": null,
+            "variantId": "non-reasoning"
           }
         ]
       },
@@ -248954,6 +250669,14 @@
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
+          },
+          {
+            "costPerTask": null,
+            "effort": null,
+            "intelligenceIndex": null,
+            "reasoning": false,
+            "timePerTask": null,
+            "variantId": "non-reasoning"
           }
         ]
       },
@@ -250141,11 +251864,11 @@
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
     "rankingAsOf": "2026-12-02T23:59:59.999Z",
-    "revision": "sha256:15b7d000d6ffa9995e368e3e4808d10544e369da6d69a85a6b9ed8fa251aeb53",
+    "revision": "sha256:f106a96062d411a17b8f6412a39b4802dc69b0e17e239ee2c799e2573d4e0ff3",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:bd985886d3f676e63bd06752a48e8f0d1ea1fdd1daa2ca56c1bcb79afeceaeeb",
-      "priceLedgerDigest": "sha256:3cde0add20108dd355de955d1d6889aec8da5d2aaa16bfc43aa13064c18c31d1",
+      "priceLedgerDigest": "sha256:e264c23bba0ead128e8c73b10297e2f0970517d0e511c3d4aa695c45ef4ce64c",
       "projectionDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96"
     },
     "schemaVersion": "model-metadata.v3"

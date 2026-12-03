@@ -21,7 +21,7 @@ Give each app, service or person their own API key, so you can see what each one
 
 The key is shown this once, with setup snippets for **curl**, the SDKs and coding agents, and now appears in the list.
 
-Start an application's key from **Production service**, a workspace key limited to 600 requests a minute. **Coding agent** keys expire after 30 days with $500 a month; **Contractor** keys after 30 days with $500 in total.
+Start an application's key from **Production service**, a workspace key with a default limit of 600 requests a minute per replica. **Coding agent** keys expire after 30 days with $500 a month. **Contractor** keys expire after 30 days with $500 in total.
 
 A **Coding agent** key is your own, so it needs your own account. Signed in with the master key, choose **Create account** beside it first. A template you can't start from says why under its name.
 
@@ -60,11 +60,11 @@ The gateway answers `201`. Store `token` now: it is shown this once.
 
 You need: an admin key with the `key-manager` or `admin` preset in `TOKEDEX_ADMIN_KEY`, and `export TOKEDEX_URL='http://127.0.0.1:4000'`.
 
-`allowedModels` is required: a list of model IDs, or `null` for every model the workspace allows. `expiresIn` is `1d`, `7d`, `30d`, `90d`, `1y` or `never`, the default. Without `owner`, the key lands in **Default**. `limits: { "rpm": 60 }` caps its requests a minute.
+`allowedModels` is required: a list of model IDs, or `null` for every model the workspace allows. `expiresIn` is `1d`, `7d`, `30d`, `90d`, `1y` or `never`, the default. Without `owner`, the key lands in **Default**. `limits: { "rpm": 60 }` sets a limit of 60 requests a minute per replica.
 
 :::
 
-A new key is shortened to fit the workspace's limits. To cap what it spends, see [Budgets](/gateway/budgets). Only an organisation Owner or Admin can give a key its own budget.
+A new key is shortened to fit the workspace's limits. Only an organisation Owner or Admin can give a key its own budget. See [Budgets](/gateway/budgets) and [Rate limits](/gateway/errors-and-limits#rate-limits).
 
 ## Personal and workspace keys
 
@@ -234,6 +234,6 @@ An admin key a workspace owns lives 90 days unless you choose, at most a year, a
 
 - **Give each application its own key.** A leaked key is then revoked without stopping the others, and spend is reported per key.
 - **Limit a key to the models it needs.** A leaked key then reaches only those.
-- **Cap what each key can spend,** with its own budget or the workspace's default per API key, so a runaway client is refused at the limit.
+- **Give each key a budget,** either its own or the workspace's default per API key, to limit a runaway client's spend.
 
 Next: [Connect your app](/gateway/connect-your-app), [Budgets](/gateway/budgets) or [Model access and limits](/gateway/model-access-and-limits).

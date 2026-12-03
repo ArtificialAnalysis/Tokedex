@@ -185,6 +185,56 @@ test('Batch HTTP pins lifecycle calls across gateway recreation and refuses a di
   ]);
 });
 
+test('Batch HTTP distinguishes pending results from missing files and serves partial output', async () => {
+  const calls: string[] = [];
+  let status = 'validating';
+  let outputFileId: string | null = null;
+  const app = batchApp(async (input, init) => {
+    const request = new Request(input, init);
+    const call = `${request.method} ${new URL(request.url).pathname}`;
+    calls.push(call);
+    switch (call) {
+      case 'POST /v1/files': return Response.json({ id: 'input' });
+      case 'POST /v1/batches': return Response.json({ id: 'job', status });
+      case 'GET /v1/batches/job': return Response.json({ status, output_file_id: outputFileId, error_file_id: null });
+      case 'GET /v1/files/output/content': return new Response('{"custom_id":"item-one"}\n');
+      default: assert.fail(`Unexpected provider request ${call}`);
+    }
+  });
+  const created = await app.request(`${BASE_PATH}/v1/batches`, {
+    method: 'POST', headers: auth(), body: JSON.stringify(body),
+  });
+  assert.equal(created.status, 201, await created.clone().text());
+  const { id } = await created.json() as { id: string };
+  const results = `${BASE_PATH}/v1/batches/${id}/results`;
+
+  for (const pending of ['validating', 'created', 'in_progress', 'finalizing', 'cancelling']) {
+    status = pending;
+    const before = calls.length;
+    const response = await app.request(results, { headers: auth() });
+    assert.equal(response.status, 409, pending);
+    assert.deepEqual(await response.json(), { error: {
+      code: 'batch_results_unavailable', message: 'Batch results are unavailable.',
+    } });
+    assert.deepEqual(calls.slice(before), ['GET /v1/batches/job']);
+  }
+
+  outputFileId = 'output';
+  const output = await app.request(results, { headers: auth() });
+  assert.equal(output.status, 200);
+  assert.equal(await output.text(), '{"custom_id":"item-one"}\n');
+  assert.equal((await app.request(`${results}?file=errors`, { headers: auth() })).status, 409);
+
+  for (const terminal of ['completed', 'failed', 'expired', 'cancelled']) {
+    status = terminal;
+    const response = await app.request(`${results}?file=errors`, { headers: auth() });
+    assert.equal(response.status, 404, terminal);
+    assert.deepEqual(await response.json(), { error: {
+      code: 'batch_file_unavailable', message: 'The requested Batch result file is unavailable.',
+    } });
+  }
+});
+
 test('Batch HTTP refuses a receipt after the pinned provider account changes', async () => {
   const model = 'aa/fireworks';
   const path = `${BASE_PATH}/v1/batches`;

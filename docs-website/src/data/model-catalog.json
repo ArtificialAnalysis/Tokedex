@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:9633e8e00c8ff3e9f03edb4dfa26a7d284432ef7e7313e82755f376f6e56c2b8",
-  "metadataDigest": "sha256:07c753faa1b97534a368e0afc6a8062327ad8c73340cc2c2a6cf06fa0efaddf5",
+  "authorityDigest": "sha256:8878b6dcf60fe5420447dbd065feee898b84a096a1f548df5c935dde813b3ea1",
+  "metadataDigest": "sha256:3fd34f028a39c3ac282c836a61692cfb82f144d44e072457142cace82d02f8fa",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -5369,6 +5369,99 @@
       },
       "sources": {
         "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        }
+      }
+    },
+    {
+      "endpointId": "azure-chat-completions--gpt-5.5",
+      "prices": {
+        "input": "5",
+        "output": "30",
+        "cachedInput": "0.5",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [
+          {
+            "aboveInputTokens": 272000,
+            "input": "10",
+            "output": "45",
+            "cachedInput": "1",
+            "cacheWrite": null,
+            "cacheWriteLong": null
+          }
+        ],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        },
+        "tiers": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        }
+      }
+    },
+    {
+      "endpointId": "azure-chat-completions--gpt-5.6-sol",
+      "prices": {
+        "input": "4",
+        "output": "20",
+        "cachedInput": "0.4",
+        "cacheWrite": "5",
+        "cacheWriteLong": null,
+        "tiers": [
+          {
+            "aboveInputTokens": 272000,
+            "input": "8",
+            "output": "30",
+            "cachedInput": "0.8",
+            "cacheWrite": "10",
+            "cacheWriteLong": null
+          }
+        ],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        },
+        "tiers": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        }
+      }
+    },
+    {
+      "endpointId": "azure-chat-completions--gpt-6-astra",
+      "prices": {
+        "input": "10",
+        "output": "50",
+        "cachedInput": "1",
+        "cacheWrite": "12.5",
+        "cacheWriteLong": null,
+        "tiers": [
+          {
+            "aboveInputTokens": 272000,
+            "input": "20",
+            "output": "75",
+            "cachedInput": "2",
+            "cacheWrite": "25",
+            "cacheWriteLong": null
+          }
+        ],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        },
+        "tiers": {
           "kind": "capture",
           "capturedAt": "2026-12-02"
         }
@@ -12461,9 +12554,25 @@
       "modelId": "aa-release:deepseek-v4-pro-0424",
       "variants": [
         {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": null,
+          "costPerTask": null,
+          "timePerTask": null
+        },
+        {
           "variantId": "max",
           "effort": "max",
           "reasoning": true,
+          "intelligenceIndex": null,
+          "costPerTask": null,
+          "timePerTask": null
+        },
+        {
+          "variantId": "non-reasoning",
+          "effort": null,
+          "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
           "timePerTask": null
@@ -14016,6 +14125,14 @@
           "variantId": "default",
           "effort": null,
           "reasoning": true,
+          "intelligenceIndex": null,
+          "costPerTask": null,
+          "timePerTask": null
+        },
+        {
+          "variantId": "non-reasoning",
+          "effort": null,
+          "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
           "timePerTask": null

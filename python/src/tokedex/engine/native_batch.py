@@ -31,6 +31,7 @@ from tokedex.providers._async import CancelTokenTriggered, race_with_cancel
 
 Json = dict[str, Any]
 _CLEANUP_TIMEOUT_SECONDS = 5.0
+_PENDING_FILE_BATCH_STATUSES = ("created", "validating", "in_progress", "finalizing", "cancelling")
 OPERATIONS = {
     "chat.completions": "openai.chat-completions",
     "responses": "openai.responses",
@@ -716,11 +717,14 @@ class Driver:
         else:
             job = await self.record("GET", path)
             file_id = job.get("error_file_id" if file == "errors" else "output_file_id")
-            if file_id is None:
+            if file_id is not None:
+                return await self.send(
+                    "GET",
+                    f"{self.base}/files/{_segment(_batch_string(file_id))}/content",
+                    stream=True,
+                )
+            if job.get("status") not in _PENDING_FILE_BATCH_STATUSES:
                 raise BatchError(
                     404, "The requested Batch result file is unavailable.", "batch_file_unavailable"
                 )
-            return await self.send(
-                "GET", f"{self.base}/files/{_segment(_batch_string(file_id))}/content", stream=True
-            )
         raise BatchError(409, "Batch results are unavailable.", "batch_results_unavailable")

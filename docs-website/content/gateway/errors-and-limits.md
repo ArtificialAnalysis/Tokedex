@@ -242,9 +242,11 @@ The Router does not retry an error the gateway sends back; the gateway does its 
 
 ## Rate limits
 
-A key with a requests-a-minute limit gets `429` `rate_limited` once it is spent, as in the first example. `retry-after` gives the wait in seconds, `retry-after-ms` in milliseconds, and `error.limit.scope` is `key`. While any budget applies to the key, it also gets `429` with `retry-after: 1` when the key already has 32 requests running, or the person, workspace or organisation whose budget applies has 256; `error.limit.scope` names which.
+Each replica counts a key's requests separately. A key limited to 60 requests a minute can reach 120 requests a minute when traffic is spread evenly across two replicas. A replica that reaches the key's limit returns `429` `rate_limited` with `error.limit.scope` set to `key`. `retry-after` gives the wait in seconds, and `retry-after-ms` gives it in milliseconds.
 
-Each success reports the key's limit:
+While a budget applies, each replica also caps concurrent requests. The defaults are 32 running requests per key and 256 for each other budget scope that applies, such as the workspace. A request over either cap gets `429` with `retry-after: 1`, and `error.limit.scope` names the scope.
+
+Rate-limit headers on a successful response report the counter on the replica that handled it:
 
 ```text
 x-tokedex-ratelimit-limit: 1
@@ -252,7 +254,7 @@ x-tokedex-ratelimit-remaining: 0
 x-tokedex-ratelimit-reset-ms: 60000
 ```
 
-Slow down as `x-tokedex-ratelimit-remaining` nears `0` rather than wait for a `429`, and while a budget applies, keep each key below 32 requests running at once, so your requests are not refused.
+Slow down as `x-tokedex-ratelimit-remaining` nears `0`. Apply a shared limit in your clients if you need one rate limit across replicas.
 
 A provider can rate-limit the gateway too. That `429` has no `error.limit`, and `retry-after` only when the provider sent one.
 
@@ -275,7 +277,7 @@ A refusal by a workspace, organisation or model budget leaves out `limit_usd` an
 
 Try again after `error.limit.resets_at`, or lower `max_tokens` when the message says the request could cost more than is left. Anthropic Messages sends the same fields with `error.type` `billing_error`. The tightest of the key's and its holder's own budgets is reported on each success in `x-tokedex-budget-remaining-usd` and the other `x-tokedex-budget-*` headers; [Budgets](/gateway/budgets#when-a-budget-is-used-up) explains them.
 
-To see where your key stands before a request is refused, send `GET /v1/limits` with the key. It returns every budget and rate limit that reaches the key, with a budget's amounts where the gateway discloses them. Check it before a long batch job, so the job does not stop halfway on a spent budget.
+To see where your key stands before a request is refused, send `GET /v1/limits` with the key. It returns every budget and rate limit that reaches the key, with a budget's amounts where the gateway discloses them. The rate counters are for the replica that answers. Check it before a long batch job, so the job does not stop halfway on a spent budget.
 
 :::when client=tokedex
 

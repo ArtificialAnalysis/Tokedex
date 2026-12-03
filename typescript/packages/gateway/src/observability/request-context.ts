@@ -1,4 +1,5 @@
 import type { EnvSource } from '@tokedex/engine';
+import { redactSecretsInValue } from '@tokedex/core';
 import type { ProviderKeyAttemptRecord } from '../logging/logger.js';
 import { parseGatewayBearerAuthorization } from '@tokedex/ports/gateway-credentials';
 import { verifyMasterKey } from '../auth/master-key.js';
@@ -122,8 +123,19 @@ function optionalHeader(value: string | undefined): string | undefined {
   return normalized === undefined || normalized === '' ? undefined : normalized;
 }
 
-function bearerToken(authHeader: string | undefined): string | undefined {
-  return parseGatewayBearerAuthorization(authHeader);
+function traceCredentialRedactor(credential: string): NonNullable<ObservabilityRequestContext['redactCredential']> {
+  const secrets = [credential];
+  const escaped = JSON.stringify(credential).slice(1, -1);
+  return (value) => {
+    const redacted = redactSecretsInValue(value, secrets);
+    if (credential.length < 8) {
+      // Core leaves short substrings alone to protect unrelated prose. Withhold
+      // an affected trace value rather than disclosing even a short legacy key.
+      const json = JSON.stringify(redacted);
+      if (json?.includes(credential) || json?.includes(escaped)) return undefined;
+    }
+    return redacted;
+  };
 }
 
 export type ObservabilityBase = Omit<ObservabilityRequestContext, 'agentName'>;
@@ -171,15 +183,19 @@ export async function observabilityContextForRequest(
   let keyHash: string | undefined;
   let keyLabel: string | undefined;
   let attribution: ObservabilityRequestContext['attribution'];
+  const token = parseGatewayBearerAuthorization(authorization);
+  const redactCredential = token === undefined ? undefined : traceCredentialRedactor(token);
   if (caller.kind === 'verifier') {
-    const token = bearerToken(authorization);
     if (token !== undefined) {
       keyHash = await fingerprintSecret(token);
       // The LABEL is derived by the same verifier check auth uses: there is no
-      // stored plaintext to compare against.
-      keyLabel = verifyMasterKey(token, config.server.masterKeyVerifier, env)
+      // stored plaintext to compare against. Redact it separately so a label
+      // that happens to contain the token cannot suppress the rest of a trace.
+      const label = verifyMasterKey(token, config.server.masterKeyVerifier, env)
         ? 'master key'
         : `virtual key ${keyHash.slice(-6)}`;
+      const safeLabel = redactCredential?.(label);
+      if (typeof safeLabel === 'string') keyLabel = safeLabel;
     }
   } else if (caller.key !== undefined) {
     keyLabel = caller.key.keyId;
@@ -199,6 +215,7 @@ export async function observabilityContextForRequest(
     endpoint,
     traceEnabled: trace.traceEnabled,
     captureText: trace.captureText,
+    ...(redactCredential === undefined ? {} : { redactCredential }),
     ...(trajectoryId !== undefined ? { trajectoryId } : {}),
     ...(traceId !== undefined ? { traceId } : {}),
     ...(projectId !== undefined ? { projectId } : {}),

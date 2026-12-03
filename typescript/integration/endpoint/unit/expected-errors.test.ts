@@ -74,7 +74,7 @@ const summaryRefused: DispositionRow = {
   protocol: "responses",
   provider_dispatched: "unknown",
   reason:
-    'unexpected status 422 Unprocessable Entity: reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = "none"',
+    'unexpected status 422 Unprocessable Entity: reasoning.summary is not supported by this model at the requested fidelity; omit it, send x-tokedex-fidelity-policy: best_effort where the model drops it, or in Codex set model_reasoning_summary = "none"',
   scenario: "agent-tool-turn",
   slug: "claude-haiku-5-5",
   target_kind: "gateway-compiled",

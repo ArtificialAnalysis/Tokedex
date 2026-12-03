@@ -25,7 +25,8 @@ export const COMPILED_GROUP_PUBLIC_REASON_MESSAGES: Readonly<Record<CompiledGrou
     : omitted ? `this model serves this request only with a reasoning effort ($.reasoning.effort); send ${quotedList(values)}`
       : `reasoning effort ($.reasoning.effort) on this model accepts only ${quotedList(values)}; send one of those or omit it`,
   'reasoning-effort-requires-best-effort': () => 'reasoning effort ($.reasoning.effort) is served by this model only approximately, and reported; send x-tokedex-fidelity-policy: best_effort, or omit it',
-  'reasoning-summary-unadmitted': () => 'reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = "none"',
+  // Raised in strict mode too, where the model would drop the summary at best effort, so the hint offers that opt-out.
+  'reasoning-summary-unadmitted': () => 'reasoning.summary is not supported by this model at the requested fidelity; omit it, send x-tokedex-fidelity-policy: best_effort where the model drops it, or in Codex set model_reasoning_summary = "none"',
   'reasoning-summary-value-unadmitted': (_tool, values = []) => `reasoning.summary on this model accepts only ${quotedList(values)}; send one of those or omit it`,
   'output-limit-required': () => 'this model needs an output limit on the request: max_tokens for Messages, max_completion_tokens for Chat Completions, or max_output_tokens for Responses',
   'unadmitted-tool': (tool) => `${tool} is not supported by this model`,

@@ -429,7 +429,8 @@ async fn an_effort_domain_without_the_member_claim_does_not_pin_tools() {
                                 && domain["domain"]["values"] == json!(["none"])
                         })
                 });
-            if !claimed && none_only {
+            // The Rust SDK serves no templated host, so a slotted member is not a control.
+            if !claimed && none_only && deployment["slots"].is_null() {
                 control = Some(cell(group, deployment, Value::Null));
                 break;
             }

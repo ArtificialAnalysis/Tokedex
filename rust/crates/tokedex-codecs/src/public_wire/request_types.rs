@@ -194,6 +194,9 @@ pub enum ThinkingDisplay {
     /// Native `omitted`.
     #[serde(rename = "omitted")]
     Omitted,
+    /// Native `updates`.
+    #[serde(rename = "updates")]
+    Updates,
 }
 /// Native `Thinking` variants from the shared wire contract.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

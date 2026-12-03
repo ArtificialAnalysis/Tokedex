@@ -77,7 +77,7 @@ While it is off, an organisation Owner or Admin can also choose **Enable observa
 - **Restrict who reads logs.** Logs are separate from traces. A failed request's log line keeps up to 2 KiB of the provider's error body, which can repeat prompt text whatever you set here.
 - **Plan for the store.** Include it in your [backups](/gateway/backup-restore) and privacy reviews.
 
-API keys are never recorded in full.
+The gateway masks the key that authenticated the request in the traces it records and exports. Keep other credentials out of captured text. If an earlier trace contains a key, revoke it and follow your retention policy for the trace and any copies at export destinations.
 
 ## Check that recording works
 

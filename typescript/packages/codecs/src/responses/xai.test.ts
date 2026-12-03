@@ -291,6 +291,13 @@ describe('xAI Responses wire differences', () => {
     });
   }
 
+  it('maps effort none exactly under strict and sends it as it came', () => {
+    const request = { ...base, reasoning: { effort: 'none' } } as CanonicalResponseRequest;
+    const report = analyzeXaiResponsesRequest(request, XAI_RESPONSES_PROFILE, 'strict');
+    assert.notEqual(report.fidelity, 'unsupported', JSON.stringify(report.issues));
+    assert.equal((encodeXaiResponsesRequest(request, egress('strict')).reasoning as { effort?: unknown } | undefined)?.effort, 'none');
+  });
+
   // xAI accepts each of these and ignores it, so it is sent as it came with a
   // native disclosure; store alone is rewritten to false.
   for (const [label, change, code, wireKey, sent] of [

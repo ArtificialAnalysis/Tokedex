@@ -62,7 +62,7 @@ You need: a gateway served over [HTTPS](/gateway/https) with its public URL set,
 
 ## Register an OIDC application
 
-Register an OIDC application at your identity provider with the redirect URI `https://gateway.example.com/auth/v1/oidc/company/callback`, where `company` is the `id` in your file: up to 32 lowercase letters, digits and hyphens. Copy its issuer URL, client ID and client secret into the file.
+Register an OIDC application at your identity provider with the redirect URI `https://gateway.example.com/auth/v1/oidc/company/callback`. Use the `id` from your provider file in place of `company`, with up to 32 lowercase letters, digits and hyphens. Copy the issuer URL and client ID into the file. Supply the client secret through the Kubernetes Secret above and set `clientSecretEnv` to the name of the environment variable that holds it.
 
 Use the issuer exactly as the provider's tokens carry it. For Microsoft Entra ID, use your tenant's issuer: the gateway refuses the multi-tenant ones.
 
@@ -106,13 +106,15 @@ curl -sS -X POST "$TOKEDEX_URL/control/v1/sso-providers/company/check" \
 
 ## Map groups to workspace roles
 
-Select the workspace and open **Settings**. Under **Identity-provider groups**, enter a group, choose the role it joins as, then choose **Add group** and **Save groups**.
+Select the workspace and open **Settings**. Under **Identity-provider groups**, enter a group, choose its role, then choose **Add group**. Choose **Save groups** to open **Review group changes**. Review the changes and choose **Save groups** in the dialog to apply them.
 
 The gateway applies group changes at a person's next sign-in, and never removes the last Owner. To end someone's access at once, open them in **Members** and choose **Disable**; do this as well as removing them at the identity provider, since an open session outlasts a group change.
 
 ## Link an existing account
 
-A person who already has an account is refused at their first single sign-on with `sso_account_exists`. They sign in with their password instead, open **Account → Profile & sign-in** and choose **Connect Company SSO**. Linking removes their password unless the account has emergency sign-in.
+If you already have an account, sign in with your password before using SSO for the first time. Open **Account → Profile & sign-in** and choose **Connect Company SSO**. Linking removes your password unless your account has emergency sign-in.
+
+With `jit: true`, signing in through SSO before linking can create a separate account if the address on your existing account is unverified, as with a password invitation. If the identity provider verifies an email address that an existing account already holds as verified, the gateway refuses the new sign-in with `sso_account_exists` until you link the identity.
 
 ## Require single sign-on
 

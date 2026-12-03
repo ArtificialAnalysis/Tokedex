@@ -641,6 +641,8 @@ for rate in &limits.rate_limits {
 }
 ```
 
-The call reads `GET /v1/limits`: every budget that reaches your API key and where each rate limit stands now. A budget's amounts are there only when the gateway discloses them, which by default it does for the key's own budgets and its holder's. The call takes an API key; the master key gets a `403`. A Router that calls providers directly has no such limits, and the call fails with a `GatewayError` of kind `NotFound`. See [Budgets](/gateway/budgets) in the gateway docs.
+The call reads `GET /v1/limits` for the budgets that apply to your API key and the rate counters on the replica that answers. A budget's amounts are there only when the gateway discloses them, which by default it does for the key's own budgets and its holder's. The call takes an API key. The master key gets a `403`.
+
+A Router that calls providers directly has no such limits, and the call fails with a `GatewayError` of kind `NotFound`. See [Budgets](/gateway/budgets) and [Rate limits](/gateway/errors-and-limits#rate-limits) in the gateway docs.
 
 Next: [Errors, retries and timeouts](/sdk/errors-and-retries), [Observability](/sdk/observability) or [Connect your app](/gateway/connect-your-app) in the gateway docs.

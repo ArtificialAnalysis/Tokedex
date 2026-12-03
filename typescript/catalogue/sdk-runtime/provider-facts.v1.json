@@ -1,14 +1,14 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:2525c5ded801b60d1ea34e8326cc8e3ee052f3b840a8dbccc8b5bac76f9d914a",
-    "catalogueRevision": "sha256:26fd308b139e70c5bb6aa3cf7d16901277e25a1965c7030579e0496f77479907",
-    "resolvedRoutersDigest": "sha256:33ff052c9e5434cf51e5d7759cc3a4f0dd7ab5faff92306726c2ad5811048c62",
-    "reviewedSupplementDigest": "sha256:4d2ceb749cdedf6d52eb7d3548ea89349fb72dc83c632ebf813985cbea229a92",
+    "runtimeDigest": "sha256:b7f6393b0bce503b102f9fe6dca0d637198dc85e8afb573e800e85b234a865df",
+    "catalogueRevision": "sha256:83c3f935cae52ef004f878f8482215a5a4be91661324da8035c51344560563cd",
+    "resolvedRoutersDigest": "sha256:d4b3f688ce9866e9e31544f2d7fd829eb72fd664c61787df755084719d6d856d",
+    "reviewedSupplementDigest": "sha256:767daacbccd0eb37ebfcf4784a91a1887dd76e317ef1a5aa90550a59fe309be0",
     "compatibleHostsDigest": "sha256:c8caa73316b4a3af547645c0c50bdd16c99fc0fd287a48f77d02ef3e4f870d28",
     "staticAuthProfilesDigest": "sha256:8205c831b307f1778cab402496e833b2a8d1be864f7f68ef494fc179b02d4da0",
     "reservedCredentialsDigest": "sha256:3a0c97b92e30164573687cedb169b4207f89ee6e4bba770488bebd50aeb444f7",
-    "protocolProfilesDigest": "sha256:3a371118188353e0a7f079027d2d4e4cece1ed53d03aa217c0132fccbf70bb1a",
+    "protocolProfilesDigest": "sha256:5b8fac2991ef8a4f8f29abab295d996bd1af643b2c6d2ec2a4cf43537aba270b",
     "anthropicThinkingDigest": "sha256:b77ff13619a0a31a1cf27c2f4c8561500f3cdea6f91bde5745e213115d20ff4f",
     "toolFamiliesSourceDigest": "sha256:8784c55d66ac8d2cf22743d1b5433c12b7ecc03d55785bc5a4b0c65a8ef9a6ba"
   },
@@ -2087,6 +2087,7 @@
       },
       "reasoningEffort": {
         "named": [
+          "none",
           "low",
           "medium",
           "high",
@@ -3242,6 +3243,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:f23a68565c7048939229dbb70d5efa1ffda8e79edd97d5e7a00e54e3e29893d4",
-  "contentDigest": "sha256:bb1304ba3e181c7959182b3451d5b99addfac3bd6e24b0781141846bc02960f2"
+  "revision": "sha256:6820e540561a801b09ea5c479e0616af3bbab8f4ba123dea52012b59d2b45ed0",
+  "contentDigest": "sha256:f32f70d75cc9e3dc07589bcdaa543b1dfd9ab5fea9a280daf1a7717825362bd0"
 }

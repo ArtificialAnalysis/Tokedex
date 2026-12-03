@@ -200,7 +200,7 @@ Anthropic Messages also reads these:
 | `x-tokedex-fidelity-policy` | Success | The fidelity policy the gateway applied |
 | `x-tokedex-fidelity-v1` | Success, when you asked for `best_effort` or the gateway changed the request | A JSON report of what it dropped or approximated |
 | `x-tokedex-trust` | Success from a model on [your own model server](/gateway/custom-models) | `unreviewed` |
-| `x-tokedex-ratelimit-limit`, `x-tokedex-ratelimit-remaining`, `x-tokedex-ratelimit-reset-ms` | Success, when the key has a rate limit | The requests a minute it allows, how many are left, and the milliseconds until it is full again |
+| `x-tokedex-ratelimit-limit`, `x-tokedex-ratelimit-remaining`, `x-tokedex-ratelimit-reset-ms` | Success, when the key has a rate limit | The key's requests-a-minute limit, remaining requests, and milliseconds until the limit is full again on the replica that answered |
 | `x-tokedex-budget-remaining-usd` and the other `x-tokedex-budget-*` headers | Success, when a budget applies | The tightest of the key's and its holder's own budgets; see [Budgets](/gateway/budgets#when-a-budget-is-used-up) |
 | `retry-after`, `retry-after-ms` | `429` | The wait in seconds and in milliseconds. A provider's `429` carries `retry-after` only when the provider sent one |
 | `x-should-retry` | `402`, and `403` `price_unavailable` | `false`, so the OpenAI and Anthropic SDKs do not retry it |
@@ -346,7 +346,7 @@ A path the gateway does not serve gets `404` before your key is checked: the Ope
 
 :::when api=responses
 
-- **Send `store: false` when you will not continue a response.** Kept responses count against your key's storage, and once it is full the gateway refuses requests that would keep one with `503` `continuation_capacity`.
+- **Send `store: false` when your client keeps its own history or makes a one-off request.** To continue a turn with client-managed history, send the earlier inputs and response `output` items in `input`. Kept responses count against your key's storage, and once it is full the gateway refuses requests that would keep one with `503` `continuation_capacity`.
 
 :::
 

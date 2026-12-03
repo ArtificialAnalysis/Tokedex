@@ -235,7 +235,7 @@ describe('compiled gateway public errors', () => {
     assert.equal(JSON.stringify(named).includes(SENTINEL), false);
     assert.deepEqual(compiledPublicError(new CompiledGroupError(SENTINEL, { kind: 'UnsupportedRequest', publicReason: 'reasoning-summary-unadmitted' })), {
       status: 422, code: 'unsupported',
-      message: 'reasoning.summary is not supported by this model; omit it, or in Codex set model_reasoning_summary = "none"',
+      message: 'reasoning.summary is not supported by this model at the requested fidelity; omit it, send x-tokedex-fidelity-policy: best_effort where the model drops it, or in Codex set model_reasoning_summary = "none"',
     });
     assert.deepEqual(compiledPublicError(new CompiledGroupError(SENTINEL, { kind: 'UnsupportedRequest', publicReason: 'reasoning-summary-value-unadmitted', publicValues: ['auto'] })), {
       status: 422, code: 'unsupported',

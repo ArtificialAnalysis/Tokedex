@@ -23,9 +23,23 @@ export function servedOnEveryDialect(compiled: any, deployment: any, dialects: r
  * that binds no Responses reasoning contract cannot be part of that Group.
  */
 export function takesResponsesReasoning(group: any, deployment: any): boolean {
+  return bindsOnGroupOperation(group, deployment, 'behavior.openai.responses.reasoning.v1');
+}
+
+/**
+ * Whether a Group's member takes client-held encrypted reasoning back on the
+ * Group's operation. Only such a member is retried on the other continuation
+ * domain after a refused encrypted item; a member that keeps canonical history
+ * alone answers the replay with the refusal.
+ */
+export function takesProviderStateContinuation(group: any, deployment: any): boolean {
+  return bindsOnGroupOperation(group, deployment, 'behavior.openai.responses.provider-state-continuation.v1');
+}
+
+function bindsOnGroupOperation(group: any, deployment: any, behaviorContractId: string): boolean {
   const operation = deployment.operations.find((candidate: any) => candidate.operationId === group.operation.operationId);
   return operation !== undefined && operation.effectiveBehaviorBindings
-    .some((binding: any) => binding.behaviorContractId === 'behavior.openai.responses.reasoning.v1');
+    .some((binding: any) => binding.behaviorContractId === behaviorContractId);
 }
 
 /** Whether a deployment is enabled and serves one provider dialect. */
@@ -46,9 +60,10 @@ export function pickOpenAiTemplate(compiled: any, providerDialectId: string, dia
 
 /**
  * The installed Responses Group whose two enabled members sit in different
- * continuation domains and both take Responses reasoning. Without the reasoning
- * half, a Group whose member refuses a replayed encrypted item can be picked,
- * and the spanning-domain replay stops exercising the retry it is there for.
+ * continuation domains and both take Responses reasoning and provider-state
+ * continuation. Without either half, a Group whose member refuses a replayed
+ * encrypted item can be picked, and the spanning-domain replay stops exercising
+ * the retry it is there for.
  */
 export function pickSpanningResponsesGroup(compiled: any, responsesDialectId = 'openai.responses'): any {
   const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
@@ -57,7 +72,8 @@ export function pickSpanningResponsesGroup(compiled: any, responsesDialectId = '
     deployment.operations.find((operation: any) => operation.operationId === group.operation.operationId)?.continuationDomainId;
   return compiled.deploymentGroups.find((group: any) => group.enabled
     && group.clientDialectId === responsesDialectId && group.operation.providerDialectId === responsesDialectId
-    && members(group).every((deployment: any) => deployment.enabled && takesResponsesReasoning(group, deployment))
+    && members(group).every((deployment: any) => deployment.enabled && takesResponsesReasoning(group, deployment)
+      && takesProviderStateContinuation(group, deployment))
     && new Set(members(group).map((deployment: any) => domainOf(group, deployment))).size === members(group).length
     && members(group).length === 2);
 }

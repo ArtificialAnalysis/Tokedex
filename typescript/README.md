@@ -6,16 +6,20 @@ router plus an OpenAI/Anthropic-compatible proxy gateway. The shared
 Python and Rust have SDK ports; Go remains a placeholder. This
 repository includes the TypeScript self-hosted gateway and all three SDKs.
 
-The SDK's `Router` object (the `tokedex` package) speaks OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent, each with that API's own request and response fields. `new Router()` calls providers from your process with provider keys from the environment; `await router.models.list()` lists the model IDs and the API each speaks, and `customModels` adds your own OpenAI Chat Completions, OpenAI Responses or Anthropic Messages server. `new Router({ baseUrl, apiKey })` sends the same calls through a running gateway. The gateway, the managed Worker and the SDK share one serving engine. For routes you choose yourself, import `createRouter({ routes })` from `@tokedex/core`.
+The SDK's `Router` object (the `@tokedex/sdk` package on npm) speaks OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent, each with that API's own request and response fields. `new Router()` calls providers from your process with provider keys from the environment; `await router.models.list()` lists the model IDs and the API each speaks, and `customModels` adds your own OpenAI Chat Completions, OpenAI Responses or Anthropic Messages server. `new Router({ baseUrl, apiKey })` sends the same calls through a running gateway. The gateway, the managed Worker and the SDK share one serving engine. For routes you choose yourself, import `createRouter({ routes })` from `@tokedex/core`.
 
 For the full API walkthrough — entry points, providers, hooks, sinks,
 telemetry, and observability — see the [root README](../README.md).
+
+To use the SDK in your app, run `npm install @tokedex/sdk`. While the npm
+packages are restricted, authenticate with an account or token that has read
+access to the `@tokedex` packages.
 
 ## Packages
 
 | Package | What it is |
 | --- | --- |
-| `tokedex` | The SDK: the `Router`, with OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent resources, structured output, tool runs, model listing and Batch, directly or through a gateway |
+| `@tokedex/sdk` | The SDK: the `Router`, with OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent resources, structured output, tool runs, model listing and Batch, directly or through a gateway |
 | `@tokedex/core` | Caller-routed `createRouter`, the four entry points (`chat` / `stream` / `structured` / `run`), including typed run output and `runStream()` events, plus hooks, sinks, errors, canonical types |
 | `@tokedex/openai` · `@tokedex/anthropic` · `@tokedex/local-llm` | Providers (OpenAI, Anthropic, local / OpenAI-compatible) |
 | `@tokedex/stream-utils` | `streamText()` / `collectText()` helpers |

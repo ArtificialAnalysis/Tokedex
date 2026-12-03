@@ -6433,6 +6433,34 @@ test('compiled gateway admits only bounded Anthropic protocol headers before cre
   assert.equal(provider.credentialFactoryAcquisitions(), 1);
 });
 
+test('compiled gateway forwards Claude Code thinking updates only with the exact Anthropic beta', async () => {
+  const provider = providerHarness();
+  const app = createCompiledGatewayApp(deps(provider)).app;
+  const beta = 'thinking-display-updates-2026-08-18';
+  const post = (thinking: { type: string; display: string }, header?: string) => app.request('/v1/messages', {
+    method: 'POST',
+    headers: { ...masterHeaders, ...(header === undefined ? {} : { 'anthropic-beta': header }) },
+    body: JSON.stringify({ model: ANTHROPIC, max_tokens: 32, messages: [{ role: 'user', content: 'Hi' }], thinking, stream: true }),
+  });
+  const thinking = { type: 'adaptive', display: 'updates' };
+  for (const headers of [undefined, 'prompt-caching-2024-07-31']) {
+    const refused = await post(thinking, headers);
+    assert.equal(refused.status, 400);
+    assert.match(await refused.text(), /thinking\.display.*requires anthropic-beta/);
+  }
+  const disabled = await post({ ...thinking, type: 'disabled' }, beta);
+  assert.equal(disabled.status, 400);
+  assert.equal(provider.credentialFactoryAcquisitions(), 0);
+
+  const accepted = await post(thinking, `prompt-caching-2024-07-31, ${beta}`);
+  const streamed = await accepted.text();
+  assert.equal(accepted.status, 200, streamed);
+  assert.match(streamed, /event: message_stop/);
+  assert.equal(provider.calls.length, 1);
+  assert.deepEqual(provider.calls[0]!.body.thinking, thinking);
+  assert.equal(provider.calls[0]!.headers.get('anthropic-beta'), `prompt-caching-2024-07-31,${beta}`);
+});
+
 
 test('compiled Anthropic refusal details remain native-only and absent from logs and observability', async () => {
   const sentinel = 'provider-refusal-prose-must-not-escape';
@@ -7290,6 +7318,29 @@ test("a Gemini Messages group serves Claude Code's full request shape", async ()
   ]) {
     assert.ok(applied.includes(code), `${code} missing from ${JSON.stringify(applied)}`);
   }
+});
+
+test('Claude Code thinking updates follow the configured cross-dialect beta policy', async () => {
+  const provider = providerHarness();
+  const records: RequestLogEntry[] = [];
+  const { app } = createCompiledGatewayApp({ ...deps(provider), logger: (entry) => records.push(entry) });
+  const post = (policy: 'strict' | 'best_effort') => app.request('/v1/messages', {
+    method: 'POST',
+    headers: { ...masterHeaders, 'anthropic-beta': 'thinking-display-updates-2026-08-18', 'x-tokedex-fidelity-policy': policy },
+    body: JSON.stringify({ ...claudeCodeFullBody(GOOGLE), thinking: { type: 'adaptive', display: 'updates' } }),
+  });
+  const strict = await post('strict');
+  assert.equal(strict.status, 422);
+  assert.equal(provider.calls.length, 0);
+
+  const bestEffort = await post('best_effort');
+  const streamed = await bestEffort.text();
+  assert.equal(bestEffort.status, 200, streamed);
+  assert.match(streamed, /event: message_stop/);
+  assert.equal(provider.calls.length, 1);
+  assert.equal(provider.calls[0]!.headers.get('anthropic-beta'), null);
+  assert.doesNotMatch(JSON.stringify(provider.calls[0]!.body), /display|updates/);
+  assert.ok(records.at(-1)?.fidelityDegradations?.includes('provider.degradation.google.public_beta_omitted'));
 });
 
 

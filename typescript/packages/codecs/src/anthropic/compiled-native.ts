@@ -59,6 +59,7 @@ export interface CompiledAnthropicRequestHeaders {
 }
 const headersByCapability = new WeakMap<object, CompiledAnthropicRequestHeaders>();
 const SUPPORTED_ANTHROPIC_VERSION = '2023-06-01';
+const THINKING_DISPLAY_UPDATES_BETA = 'thinking-display-updates-2026-08-18';
 
 export interface NativeRequestAssociation {
   readonly clientDialectId: string;
@@ -330,15 +331,18 @@ export function omitCompiledAnthropicReasoning(request: CanonicalResponseRequest
       return content.length === 0 ? [] : [{ ...message, content }];
     }),
   };
-  // Decode the rewritten body again to obtain fresh slot positions, but retain
-  // canonical IDs and the admitted public model on the caller's request.
-  const decoded = decodeCompiledAnthropicRequest(originalBody, marker.association);
+  // Decode the rewritten body again to obtain fresh slot positions, using
+  // the same protocol headers for header-gated controls.
+  const headers = headersByCapability.get(nativeRequestPreservationCapability(request)!);
+  const wireHeaders = new Headers();
+  if (headers?.version !== undefined) wireHeaders.set('anthropic-version', headers.version);
+  if (headers?.betas !== undefined) wireHeaders.set(ANTHROPIC_BETA_HEADER, headers.betas.join(','));
+  const decoded = decodeCompiledAnthropicRequest(originalBody, marker.association, wireHeaders);
   const decodedState = bodiesByCapability.get(nativeRequestPreservationCapability(decoded)!)!;
   const result = { ...request, input };
   const capability = issueNativeRequestPreservationMarker(result, marker);
   const remaining = state.reasoningSlots.filter((slot) => !removedIds.has(slot.id));
   bodiesByCapability.set(capability, Object.freeze({ originalBody, fingerprint: fingerprint(result), reasoningSlots: decodedState.reasoningSlots.map((slot, index) => ({ ...slot, id: remaining[index]!.id })) }));
-  const headers = headersByCapability.get(nativeRequestPreservationCapability(request)!);
   if (headers !== undefined) headersByCapability.set(capability, headers);
   return result;
 }
@@ -1105,7 +1109,7 @@ interface NativeReasoning {
   readonly providerOptions?: CanonicalResponseRequest['providerOptions'];
 }
 
-function nativeReasoning(thinking: unknown, outputConfig: NativeObject | undefined): NativeReasoning {
+function nativeReasoning(thinking: unknown, outputConfig: NativeObject | undefined, betas?: readonly string[]): NativeReasoning {
   const effort = outputConfig?.effort;
   if (effort !== undefined && (typeof effort !== 'string' || !['low', 'medium', 'high', 'xhigh', 'max'].includes(effort))) {
     bad('$.output_config.effort: expected a supported effort level');
@@ -1115,8 +1119,16 @@ function nativeReasoning(thinking: unknown, outputConfig: NativeObject | undefin
   const raw = object(thinking, '$.thinking');
   const type = raw.type;
   if (type !== 'enabled' && type !== 'adaptive' && type !== 'disabled') bad('$.thinking.type: expected "enabled", "adaptive", or "disabled"');
-  const display = raw.display;
-  if (display !== undefined && display !== null && display !== 'summarized' && display !== 'omitted') bad('$.thinking.display: expected "summarized", "omitted", or null');
+  const nativeDisplay = raw.display;
+  if (nativeDisplay === 'updates') {
+    if (type === 'disabled') bad('$.thinking.display: "updates" requires adaptive or enabled thinking');
+    if (!betas?.includes(THINKING_DISPLAY_UPDATES_BETA)) bad(`$.thinking.display: "updates" requires anthropic-beta: ${THINKING_DISPLAY_UPDATES_BETA}`);
+  } else if (nativeDisplay !== undefined && nativeDisplay !== null && nativeDisplay !== 'summarized' && nativeDisplay !== 'omitted') {
+    bad('$.thinking.display: expected "summarized", "omitted", "updates", or null');
+  }
+  // The canonical request retains the caller's choice to hide reasoning text.
+  // The native envelope alone carries the beta-specific progress updates.
+  const display = nativeDisplay === 'updates' ? 'omitted' : nativeDisplay;
   if (type !== 'enabled' && raw.budget_tokens !== undefined) bad(`$.thinking.budget_tokens: must be omitted when thinking.type is "${type}"`);
   const unknown = Object.keys(raw).filter((key) => !['type', 'budget_tokens', 'display'].includes(key));
   if (unknown.length > 0) bad(`$.thinking.${unknown[0]}: parameter is not installed on this gateway`);
@@ -1205,7 +1217,8 @@ export function decodeCompiledAnthropicRequest(body: unknown, association?: Nati
   if (stop !== undefined && (!Array.isArray(stop) || !stop.every((entry) => typeof entry === 'string'))) bad('$.stop_sequences: expected an array of strings');
   const tool = nativeToolChoice(raw.tool_choice);
   const outputConfig = nativeOutputConfig(raw.output_config);
-  const { reasoning, providerOptions: reasoningOptions } = nativeReasoning(raw.thinking, outputConfig);
+  const admittedHeaders: CompiledAnthropicRequestHeaders = association === undefined ? {} : compiledHeaders(headers);
+  const { reasoning, providerOptions: reasoningOptions } = nativeReasoning(raw.thinking, outputConfig, admittedHeaders.betas);
   const providerOptions = mcpServers === undefined ? reasoningOptions : {
     ...reasoningOptions, anthropic: { ...reasoningOptions?.anthropic, mcpServers },
   };
@@ -1234,7 +1247,6 @@ export function decodeCompiledAnthropicRequest(body: unknown, association?: Nati
     ...(providerOptions === undefined ? {} : { providerOptions }),
   };
   if (association !== undefined) {
-    const admittedHeaders = compiledHeaders(headers);
     validatePreservedFallbackRequest(raw, admittedHeaders);
     const capability = issueNativeRequestPreservationMarker(request, { association, publicModel: model });
     bodiesByCapability.set(capability, Object.freeze({ originalBody: finiteJson(mcpServers === undefined ? raw : { ...raw, mcp_servers: mcpServers.map(({ authorizationToken: _token, ...server }) => toWire(server)) }, '$'), fingerprint: fingerprint(request), reasoningSlots }));
@@ -1316,6 +1328,7 @@ export function canonicalizeCompiledAnthropicRequest(
     degradations.push({
       code: decision.resultContract.reportCode as FidelityDegradation['code'],
       path: ANTHROPIC_BETA_DEGRADATION_PATH,
+      ...((retained.originalBody.thinking as NativeObject | undefined)?.display === 'updates' ? { relatedPaths: ['$.thinking.display'] } : {}),
       feature: 'Anthropic beta header',
       action: decision.action,
       source: 'anthropic.messages.anthropic-beta',
