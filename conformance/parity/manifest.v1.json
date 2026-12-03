@@ -1,8 +1,8 @@
 {
   "schemaVersion": "parity-manifest.v1",
   "catalogue": {
-    "typescript/catalogue/production/expected/compiled.v1.json": "28d7fc9d5f4d7e7004d9263d43a1de18add581136290c989d0cf24fb86e18da4",
-    "typescript/catalogue/sdk-runtime/runtime.v1.json": "f80812e62fcaad6d82414b75db5902a691ad91fda41535b530ce91327d129b05"
+    "typescript/catalogue/production/expected/compiled.v1.json": "55fd7e3d394191fe9b570065dd68f4f151b9438cd8432e38fcc181324f362085",
+    "typescript/catalogue/sdk-runtime/runtime.v1.json": "059a4cea5515d089354840cd32f18aae5a0f78828ddb73a81e05fe29d91c0ca5"
   },
   "contract": {
     "conformance/parity/operations.v1.json": "06fc3be1863bbe707d05b8e943522a8e8d17e6083b4aac181e47315005331f00",
@@ -2532,11 +2532,11 @@
     "routing/a-headerless-modelgroup-request-admits-the-summary-under-its-candidate-s-best-effort-default": "8b727f189054bf81f8bfcc8fa25bdfffa70a68ece21a473b3d5f75bc825aedb3",
     "routing/a-pinned-follow-up-attempts-its-deployment-once-on-create": "7429299bb3b657c9c0e7fceed1ddb77c37dc381e1395da845c318dbbb5a8d504",
     "routing/a-pinned-follow-up-attempts-its-deployment-once-on-stream": "2f5a9a6bfb703a994763ba64b124ad234925e9fecdb18e79c6c1a23f1cc1e753",
-    "routing/a-refused-encrypted-reasoning-item-is-retried-on-the-other-continuation-domain": "7af2b48931b1178dc651229be134745bfeb3245a01d72d1eb4cc43ad8c73b296",
+    "routing/a-refused-encrypted-reasoning-item-is-retried-on-the-other-continuation-domain": "6c380b05291dcb0fd546312104daad1483d7b6e2c81fa6b07299a00cb9c1ee88",
     "routing/a-responses-call-in-the-caller-s-provider-order-serves-its-first-named-provider": "193630b5fe89b91d19c7f476eee66688f8071db42f1731b9840157ea03dbeca4",
     "routing/a-reviewed-modelgroup-without-credentials-rejects-before-dispatch": "dfa9aa9e6cf4dd07475112db6de10c1e3a6bda46e5b1382cf8aeef29eb50a2af",
     "routing/an-oversized-stored-turn-refuses-before-dispatch": "6a059e07e8861149ea32d01f4c31a8d475ea4d7cbfa00e064ef0b19333c8acae",
-    "routing/another-400-on-a-group-spanning-continuation-domains-is-not-retried": "284389fc5c578cebd578aa0e7ea41bb1ba11985e151199270683e92cf0e62269",
+    "routing/another-400-on-a-group-spanning-continuation-domains-is-not-retried": "d977cb7d589f0835cb94c50482a2bdcfbd251c68d8d1acfa524fc6f9f2e477ab",
     "routing/changed-failure-class-stops-sibling-fallback-on-create": "0f44259333734d033bcdd3925b544f661c5721fe7fc082f8c8c83e6eee280776",
     "routing/changed-failure-class-stops-sibling-fallback-on-stream": "7844c06d8060295cbd97fd34555d3a214b84e4fb92d19e553a90c49d98e5fa5a",
     "routing/explicit-best-effort-admits-the-same-summary": "d6947ba81deb2c1682945c742917bd061d82ea75d367bff2ce3f2171eaa7d2f7",
@@ -2633,5 +2633,5 @@
     "wire-values/messages-integer-valued-provider-numbers": "2e7a825d4a80f6cbbfb68d29b8cd40124b2753922bf24657ad8b6ba55fa1ab28",
     "wire-values/responses-integer-valued-provider-numbers": "3901116793d128c569a27b3f56397b38ec8ff1a14ce36f9a889ee660aa926123"
   },
-  "authorities": "993845f145725639e36fdb95ce472ef351c6c28e50671ba4a8a97567a2e94c73"
+  "authorities": "a95636d2e4b40eb00281fea6575099a6552565394bff6999d90c188b0deb9265"
 }

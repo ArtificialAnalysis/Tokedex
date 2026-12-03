@@ -35,7 +35,7 @@ export type Section = NavLink & { id: SectionId; groups: NavSection[] };
 
 export const GITHUB_URL: string = GH_URL;
 export const SITE_NAME: string = NAME;
-export const SITE_VERSION: string = VERSION;
+export const SITE_VERSION: string | null = VERSION;
 export const CANONICAL_URL: string = CANONICAL;
 export const SITE_DESCRIPTION: string = DESCRIPTION;
 

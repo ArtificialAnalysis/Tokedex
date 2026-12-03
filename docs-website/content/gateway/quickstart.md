@@ -13,8 +13,6 @@ Start the gateway on your machine, send it a first request and see the request's
 ```bash
 git clone https://github.com/ArtificialAnalysis/Tokedex.git
 cd Tokedex
-grep -qsE '^[[:space:]]*(export[[:space:]]+)?TOKEDEX_GATEWAY_IMAGE[[:space:]]*[=:]' .env ||
-  printf '\n%s\n' 'TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:0.1.0' >> .env
 docker compose up --no-build
 ```
 
@@ -26,7 +24,7 @@ gateway-1  |
 gateway-1  | Find it as /home/node/.tokedex/master-key. Follow the Quick start on Home after signing in.
 ```
 
-You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. Docker pulls the published image on the first start. Compose reads the image and tag from `.env` on subsequent starts.
+You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. Docker pulls the published image on the first start.
 
 Keep the container logs private because they contain the master key.
 

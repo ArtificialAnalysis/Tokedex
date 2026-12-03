@@ -78,7 +78,7 @@ export function Header({ searchIndex }: { searchIndex: DocMeta[] }) {
             <Menu size={20} aria-hidden />
           </button>
           <Logo />
-          <span className="version-badge">{SITE_VERSION}</span>
+          {SITE_VERSION ? <span className="version-badge">{SITE_VERSION}</span> : null}
         </div>
 
         <nav className="primary-nav" aria-label="Primary">
