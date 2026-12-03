@@ -53,12 +53,12 @@ The master key signs in to the dashboard. The other three must be the same on [e
 
 ## Pin the image
 
-Pin the release you run. The `tokedex/gateway` image runs on AMD64 and ARM64; `0.1.0` is the current release.
+Pin the release you run. The `tokedex/gateway` image runs on AMD64 and ARM64; `0.1.1` is the current release.
 
 ```yaml
 image:
   repository: tokedex/gateway
-  tag: "0.1.0"
+  tag: "0.1.1"
 ```
 
 `image.digest` pins an immutable build and takes precedence over `image.tag`; set it in production, so every Pod, restore and rehearsal runs the build you tested. For a private registry, set `image.repository` to your mirror and list its pull Secrets in `imagePullSecrets`. To move to another release, see [Upgrades and migrations](/gateway/upgrades).

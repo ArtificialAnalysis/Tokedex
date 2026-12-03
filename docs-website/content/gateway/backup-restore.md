@@ -92,7 +92,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: shell
-      image: tokedex/gateway:0.1.0
+      image: tokedex/gateway:0.1.1
       command: ["sleep", "3600"]
       securityContext:
         runAsUser: 0

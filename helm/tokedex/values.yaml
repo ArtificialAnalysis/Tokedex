@@ -1,7 +1,7 @@
 # Public gateway image. A digest takes precedence over a tag.
 image:
   repository: tokedex/gateway
-  tag: "0.1.0"
+  tag: "0.1.1"
   digest: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
