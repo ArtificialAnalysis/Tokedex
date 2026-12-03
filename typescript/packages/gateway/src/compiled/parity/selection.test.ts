@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
-import { GENERATION_DIALECTS, pickOpenAiTemplate, pickSpanningResponsesGroup, servedOnEveryDialect, takesResponsesReasoning } from './selection.js';
+import { GENERATION_DIALECTS, pickOpenAiTemplate, pickSpanningResponsesGroup, servedOnEveryDialect, takesProviderStateContinuation, takesResponsesReasoning } from './selection.js';
 
 const deployment = (deploymentId: string) => ({ deploymentId, enabled: true });
 const group = (clientDialectId: string, deploymentIds: readonly string[]) => ({ clientDialectId, deploymentIds });
@@ -97,6 +97,7 @@ describe('pickOpenAiTemplate', () => {
 describe('pickSpanningResponsesGroup', () => {
   const responses = 'openai.responses';
   const REASONING = 'behavior.openai.responses.reasoning.v1';
+  const CONTINUATION = 'behavior.openai.responses.provider-state-continuation.v1';
   const operationId = 'synthetic.operation.responses';
   const host = (deploymentId: string, continuationDomainId: string, bindings: readonly string[]) => ({
     deploymentId, enabled: true,
@@ -106,8 +107,8 @@ describe('pickSpanningResponsesGroup', () => {
     groupId, enabled: true, clientDialectId: responses, operation: { operationId, providerDialectId: responses }, deploymentIds,
   });
   const quiet = host('synthetic--quiet', 'domain-a', ['behavior.openai.responses.text.v1']);
-  const loudA = host('synthetic--loud-a', 'domain-a', [REASONING]);
-  const loudB = host('synthetic--loud-b', 'domain-b', [REASONING]);
+  const loudA = host('synthetic--loud-a', 'domain-a', [REASONING, CONTINUATION]);
+  const loudB = host('synthetic--loud-b', 'domain-b', [REASONING, CONTINUATION]);
 
   it('skips a two-domain Group whose member takes no Responses reasoning', () => {
     // The unreasoning Group comes first, so a pick without the reasoning half takes it.
@@ -121,14 +122,28 @@ describe('pickSpanningResponsesGroup', () => {
     assert.equal(pickSpanningResponsesGroup(compiled, responses)?.groupId, 'synthetic-g-loud');
   });
 
+  it('skips a two-domain Group whose member keeps canonical history alone', () => {
+    // The member takes reasoning but no encrypted reasoning back, so it answers the replay with the refusal.
+    const historyOnly = host('synthetic--history-only', 'domain-c', [REASONING]);
+    assert.equal(takesProviderStateContinuation(responsesGroup('synthetic-g', [historyOnly.deploymentId]), historyOnly), false);
+    const compiled = {
+      deployments: [historyOnly, loudA, loudB],
+      deploymentGroups: [
+        responsesGroup('synthetic-g-history', [loudA.deploymentId, historyOnly.deploymentId]),
+        responsesGroup('synthetic-g-loud', [loudA.deploymentId, loudB.deploymentId]),
+      ],
+    };
+    assert.equal(pickSpanningResponsesGroup(compiled, responses)?.groupId, 'synthetic-g-loud');
+  });
+
   it('refuses a Group whose two members share one continuation domain', () => {
-    const sameDomain = host('synthetic--loud-c', 'domain-a', [REASONING]);
+    const sameDomain = host('synthetic--loud-c', 'domain-a', [REASONING, CONTINUATION]);
     const compiled = { deployments: [loudA, sameDomain], deploymentGroups: [responsesGroup('synthetic-g-same', [loudA.deploymentId, sameDomain.deploymentId])] };
     assert.equal(pickSpanningResponsesGroup(compiled, responses), undefined);
   });
 
   it('refuses a Group with one member and a Group with three', () => {
-    const third = host('synthetic--loud-d', 'domain-c', [REASONING]);
+    const third = host('synthetic--loud-d', 'domain-c', [REASONING, CONTINUATION]);
     const compiled = {
       deployments: [loudA, loudB, third],
       deploymentGroups: [responsesGroup('synthetic-g-one', [loudA.deploymentId]), responsesGroup('synthetic-g-three', [loudA.deploymentId, loudB.deploymentId, third.deploymentId])],

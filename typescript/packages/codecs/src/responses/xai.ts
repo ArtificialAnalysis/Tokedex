@@ -160,7 +160,9 @@ export const XAI_RESPONSES_PROFILE: ProviderProfile = {
   id: 'xai-responses',
   provider: 'xai',
   capabilities: { ...OPENAI_RESPONSES_PROFILE.capabilities, hosted_tools: 'unsupported', state: 'unsupported' },
-  reasoningEffort: { named: ['low', 'medium', 'high', 'xhigh'] },
+  // xAI's Responses wire takes none (a reviewed live probe on 1 Dec turned grok-4.3's reasoning off
+  // with it); which efforts a model admits is its deployment's catalogue domain.
+  reasoningEffort: { named: ['none', 'low', 'medium', 'high', 'xhigh'] },
   degradations: [...(OPENAI_RESPONSES_PROFILE.degradations ?? []), ...XAI_DEGRADATIONS],
 };
 

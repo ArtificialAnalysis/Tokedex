@@ -129,9 +129,11 @@ curl -sS -X PUT "$TOKEDEX_URL/control/v1/workspaces/<workspace-id>/rules" \
 
 :::
 
-The organisation's policy, its limits for each workspace and the workspace's own policy all apply; the tightest wins. A new key is shortened to fit; existing keys keep their expiry unless you shorten them in the review. A request limit applies to each key on its own, and a key over it gets `429` `rate_limited`; see [Errors, limits and request IDs](/gateway/errors-and-limits).
+The tightest of the organisation's policy, its limits for each workspace and the workspace's own policy wins. A new key is shortened to fit. Existing keys keep their expiry unless you shorten them in the review.
 
-Set the request limit above what your busiest key needs at its peak, so it stops a runaway loop rather than normal traffic; the dashboard's **Production service** key template gives 600 a minute. Set the longest lifetime to how often you can replace keys, since every new key must be replaced within it.
+Each replica counts requests for each key separately and returns `429` `rate_limited` when it reaches the key's limit. See [Rate limits](/gateway/errors-and-limits#rate-limits).
+
+Set the request limit above what your busiest key needs per replica at its peak, so normal traffic stays within the limit. The dashboard's **Production service** key template gives 600 requests a minute per replica. Set the longest lifetime to how often you can replace keys, since every new key must be replaced within it.
 
 ## Review before a change applies
 

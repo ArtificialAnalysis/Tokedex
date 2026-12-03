@@ -72,13 +72,13 @@ Use a named service when yours is listed: you set only its key, and the gateway 
 
 ## Span contents
 
-Each span is named `llm <provider>/<model>`, for the provider and model that answered. It carries OpenTelemetry GenAI attributes, such as `gen_ai.request.model` (the model ID the caller sent) and `gen_ai.usage.input_tokens`, and `tokedex.*` attributes for the request ID, session, key, workspace, tags, tokens, duration, finish reason and cost. Its events record the gateway's routing steps. A span never carries an API key.
+Each span is named `llm <provider>/<model>`, for the provider and model that answered. It carries OpenTelemetry GenAI attributes, such as `gen_ai.request.model` (the model ID the caller sent) and `gen_ai.usage.input_tokens`, and `tokedex.*` attributes for the request ID, session, key identifier, workspace, tags, tokens, duration, finish reason and cost. Its events record the gateway's routing steps.
 
 A request that falls back sends one span for each attempt, with the same `tokedex.request.id`. A failed attempt has status code `2` and its `error.type`, such as `RateLimit`.
 
 ## Prompt and response text
 
-Text is exported only for a request whose text the gateway captures: `TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=true` in the gateway's environment, and `x-tokedex-trace-text: true` on the request. The request and response then appear in the span's `gen_ai.input.messages` and `gen_ai.output.messages` attributes, and a failed request's span carries the provider's error message. See [What the gateway records](/gateway/recording-and-retention#turn-text-capture-on).
+Text is exported only for a request whose text the gateway captures: `TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=true` in the gateway's environment, and `x-tokedex-trace-text: true` on the request. The request and response then appear in the span's `gen_ai.input.messages` and `gen_ai.output.messages` attributes, and a failed request's span carries the provider's error message. The gateway masks the key that authenticated the request before exporting the trace. See [Keep content private](/gateway/recording-and-retention#keep-content-private).
 
 Each of the two attributes is a JSON string in the OpenTelemetry GenAI message format: a list of messages, each with a `role` and typed `parts`, such as `text`, `reasoning`, `tool_call` and `tool_call_response`. A system prompt is the first input message, with the role `system`. The same text is also in the span's events, under `tokedex.event.data_json`.
 

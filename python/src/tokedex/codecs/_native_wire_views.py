@@ -1559,7 +1559,7 @@ NativeMessageRequestThinkingVariant0 = TypedDict(
     {
         "type": Required[Literal["enabled"]],
         "budget_tokens": Required[float],
-        "display": Union[None, Literal["summarized"], Literal["omitted"]],
+        "display": Union[None, Literal["summarized"], Literal["omitted"], Literal["updates"]],
     },
     total=False,
 )
@@ -1568,7 +1568,7 @@ NativeMessageRequestThinkingVariant1 = TypedDict(
     "NativeMessageRequestThinkingVariant1",
     {
         "type": Required[Union[Literal["disabled"], Literal["adaptive"]]],
-        "display": Union[None, Literal["summarized"], Literal["omitted"]],
+        "display": Union[None, Literal["summarized"], Literal["omitted"], Literal["updates"]],
     },
     total=False,
 )
@@ -1899,7 +1899,7 @@ NativeMessageCountTokensRequestThinkingVariant0 = TypedDict(
     {
         "type": Required[Literal["enabled"]],
         "budget_tokens": Required[float],
-        "display": Union[None, Literal["summarized"], Literal["omitted"]],
+        "display": Union[None, Literal["summarized"], Literal["omitted"], Literal["updates"]],
     },
     total=False,
 )
@@ -1908,7 +1908,7 @@ NativeMessageCountTokensRequestThinkingVariant1 = TypedDict(
     "NativeMessageCountTokensRequestThinkingVariant1",
     {
         "type": Required[Union[Literal["disabled"], Literal["adaptive"]]],
-        "display": Union[None, Literal["summarized"], Literal["omitted"]],
+        "display": Union[None, Literal["summarized"], Literal["omitted"], Literal["updates"]],
     },
     total=False,
 )

@@ -4,6 +4,7 @@ import { describe, it } from 'vitest';
 import { createInMemoryContinuationLeaseStore, type CanonicalResponseRequest } from '@tokedex/core/ir';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
 import { productionArtifact, productionCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { placeholderSlotResolver } from '@tokedex/provider-configuration/tenant-slots';
 import { createHealthTracker } from '../router/tracker.js';
 import { CompiledFidelityRefusal, CompiledGroupEngine, CompiledGroupError, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from './compiled-groups.js';
 import { reviewedValidator } from './compiled-validator.fixtures.js';
@@ -45,6 +46,8 @@ async function send(publicModelId: string, ready: string, fidelity: 'strict' | '
   }, {
     health: createHealthTracker(),
     authentication: testStaticAuthentication(undefined, ({ deployment }) => deployment.deploymentId === ready),
+    // A member on a templated host serves at its origin with each slot's placeholder value.
+    slotResolver: { resolve: (identity, reference) => placeholderSlotResolver(identity.deployment.slots, identity.deployment.slotResolverRefs)(reference) },
     continuationStore: createInMemoryContinuationLeaseStore(),
     fetchImpl: async (_url, init) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;

@@ -140,6 +140,49 @@ describe('compiled gateway request id', () => {
     ]);
   });
 
+  it.each([
+    {
+      header: 'x-api-key',
+      path: '/v1/messages',
+      body: { model: 'no-such-model', max_tokens: 32, messages: [{ role: 'user', content: 'Hi' }] },
+      ambiguousBearer: 'Bearer wrong-fixture',
+    },
+    {
+      header: 'x-goog-api-key',
+      path: '/v1/models/no-such-model:generateContent',
+      body: { contents: [{ role: 'user', parts: [{ text: 'Hi' }] }] },
+      ambiguousBearer: masterHeaders.authorization,
+    },
+  ])('installs credential redaction on refusals authenticated with $header', async ({ header, path, body, ambiguousBearer }) => {
+    const outcomes: Array<{ requestId: string; trajectoryId: string; session: string | undefined; hasRedactor: boolean }> = [];
+    const app = gateway({
+      observability: {
+        sinkFor: () => undefined,
+        recordGatewayRequestOutcome(context, outcome) {
+          outcomes.push({
+            requestId: outcome.requestId,
+            trajectoryId: outcome.trajectoryId,
+            session: context.session?.clientTrajectoryId,
+            hasRedactor: context.redactCredential !== undefined,
+          });
+        },
+      },
+    });
+    const trajectory = 'native-refusal-session';
+    const headers = { [header]: 'master', 'content-type': 'application/json', 'x-tokedex-trajectory-id': trajectory };
+    const authenticated = await app.request(path, post(body, headers));
+    assert.equal(authenticated.status, 404, await authenticated.clone().text());
+    assert.deepEqual(outcomes, [{
+      requestId: returnedId(authenticated, 'authenticated'), trajectoryId: trajectory, session: trajectory, hasRedactor: true,
+    }]);
+
+    const ambiguous = await app.request(path, post(body, { ...headers, authorization: ambiguousBearer }));
+    assert.equal(ambiguous.status, 401, await ambiguous.clone().text());
+    assert.equal(outcomes.length, 2);
+    assert.equal(outcomes[1]?.trajectoryId, returnedId(ambiguous, 'ambiguous'));
+    assert.equal(outcomes[1]?.session, undefined);
+  });
+
   it('records a refusal before authentication even when the caller opts out, and honours an authenticated opt-out', async () => {
     const records: OtelExportRecord[] = [];
     const app = gateway({ observability: createObservabilityRecorder({ otelDrains: [{ name: 'capture', export: (_payload, call) => { if (call !== undefined) records.push(call); } }] }) });

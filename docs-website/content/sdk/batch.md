@@ -329,7 +329,9 @@ Add `cargo add serde_json` to write each body as JSON.
 
 :::
 
-Each item has a unique [[customId|custom_id]] and a `body` in the format `operation` names, without `model`. `job.native` is the provider's own reply, so its fields differ between providers. Submitting the same job twice can create two jobs, each billed at the provider's Batch prices, so submit again only when you know the first submission failed. Every item must be an independent, non-streaming request.
+Each item has a unique [[customId|custom_id]] and a `body` in the format `operation` names, without `model`. `job.native` is the provider's own reply, so its fields differ between providers. Every item must be an independent, non-streaming request.
+
+If submission returns `502` with `batch_provider_error`, the provider may have accepted the job before the reply was lost. Check the provider's console or Batch API and resubmit only after you confirm the first job was never created. Submitting twice can create two jobs, each billed at the provider's Batch prices.
 
 The model's provider decides `operation`: a job runs on that provider's own Batch API, untranslated. So [[api responses=`{{models.openai}}` | chat=`{{models.openai}}` | messages=`{{models.anthropic}}` | gemini=`{{models.google}}`]] takes [[api-name]] items here, whichever API the rest of your code uses.
 

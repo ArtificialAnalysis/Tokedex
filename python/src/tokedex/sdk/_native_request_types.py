@@ -1140,7 +1140,7 @@ InputMessageRequestThinkingVariant0 = TypedDict(
     {
         "type": Required[Literal["enabled"]],
         "budget_tokens": Required[float],
-        "display": Union[None, Literal["summarized"], Literal["omitted"]],
+        "display": Union[None, Literal["summarized"], Literal["omitted"], Literal["updates"]],
     },
     total=False,
 )
@@ -1149,7 +1149,7 @@ InputMessageRequestThinkingVariant1 = TypedDict(
     "InputMessageRequestThinkingVariant1",
     {
         "type": Required[Union[Literal["disabled"], Literal["adaptive"]]],
-        "display": Union[None, Literal["summarized"], Literal["omitted"]],
+        "display": Union[None, Literal["summarized"], Literal["omitted"], Literal["updates"]],
     },
     total=False,
 )

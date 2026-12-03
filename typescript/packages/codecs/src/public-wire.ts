@@ -312,8 +312,8 @@ export interface MessageRequest {
   readonly mcp_servers?: readonly { readonly type: 'url'; readonly name: string; readonly url: string; readonly authorization_token?: string; readonly tool_configuration?: JsonObject | null }[];
   /** Native tool-selection controls. */
   readonly tool_choice?: { readonly type: 'auto' | 'any' | 'none'; readonly disable_parallel_tool_use?: boolean } | { readonly type: 'tool'; readonly name: string; readonly disable_parallel_tool_use?: boolean };
-  /** Native reasoning configuration. */
-  readonly thinking?: { readonly type: 'enabled'; readonly budget_tokens: number; readonly display?: 'summarized' | 'omitted' | null } | { readonly type: 'adaptive' | 'disabled'; readonly display?: 'summarized' | 'omitted' | null };
+  /** Native reasoning configuration. `updates` requires the thinking display beta header and active thinking. */
+  readonly thinking?: { readonly type: 'enabled'; readonly budget_tokens: number; readonly display?: 'summarized' | 'omitted' | 'updates' | null } | { readonly type: 'adaptive' | 'disabled'; readonly display?: 'summarized' | 'omitted' | 'updates' | null };
   /** Native effort and structured-output controls, admitted by the route. */
   readonly output_config?: { readonly effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; readonly format?: { readonly type: 'json_schema'; readonly schema: Schema } };
   /** Provider metadata. */

@@ -14,7 +14,7 @@ export function testProviderEnv(installed: InstalledCompiledGatewayAuthority = d
     .map((tenant) => [tenant.credentialResolverRef.reference, 'fixture-provider-key']));
 }
 
-export interface TestGatewayOptions extends Pick<CompiledGatewayDeps, 'logger' | 'observability' | 'observabilityEnabled' | 'traceByDefault' | 'sinks' | 'audit' | 'now'> {
+export interface TestGatewayOptions extends Pick<CompiledGatewayDeps, 'logger' | 'observability' | 'observabilityEnabled' | 'traceByDefault' | 'sinks' | 'audit' | 'now' | 'userManagement'> {
   readonly config: GatewayConfig;
   readonly env: EnvSource;
   readonly fetchImpl?: typeof fetch;

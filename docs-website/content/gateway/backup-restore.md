@@ -10,6 +10,10 @@ Take one backup that brings back the whole gateway: its people, keys, settings, 
 
 :::when platform=docker
 
+Use the local-storage commands for the Docker image quickstart or `compose.yaml`. Use the Postgres and Redis commands for `compose.self-host.yaml`. Block new client traffic, wait for requests to finish, and keep the backup on private, encrypted storage.
+
+### Back up local storage
+
 ```bash
 umask 077
 container=tokedex-gateway
@@ -25,7 +29,38 @@ test -n "$volume" &&
 
 Use this for a gateway with local storage started by the [Docker image quickstart](https://hub.docker.com/r/tokedex/gateway) or [Docker Compose quickstart](/gateway/quickstart). With Compose, run `docker compose ps --all -q gateway` from the project directory and use that container ID for `container`. The command discovers the actual volume name, including any Compose project prefix.
 
-You need: Docker access to the container and its named volume, a maintenance window, and a fresh backup directory on private, encrypted storage. Block client traffic before you stop the container. The gateway restarts when the archive succeeds. If the backup fails after the container stops, run `docker start "$container"` to bring it back, then retry with a fresh backup directory.
+The gateway restarts when the archive succeeds. If the backup fails after the container stops, run `docker start "$container"` to bring it back, then retry with a fresh backup directory.
+
+### Back up Postgres and Redis
+
+Run from the Compose project directory with your usual environment. These commands stop every gateway replica, dump Postgres, and stop Redis before archiving its append-only files and the gateway volumes.
+
+```bash
+(
+  set -eu
+  umask 077
+  shared() { docker compose -f compose.self-host.yaml "$@"; }
+  gateway=$(shared ps -q gateway | head -n 1)
+  test -n "$gateway"
+  project=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$gateway")
+  mkdir tokedex-shared-backup
+  docker inspect -f '{{.Image}}' "$gateway" > tokedex-shared-backup/image-id
+  shared stop gateway
+  shared exec -T postgres sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    > tokedex-shared-backup/postgres.dump
+  shared exec -T redis redis-cli SAVE
+  shared stop redis
+  for name in state-data kek-data auth-data spend-unwritten redis-data; do
+    volume="${project}_${name}"
+    docker volume inspect "$volume" > /dev/null
+    docker run --rm --network none -v "$volume:/source:ro" alpine:3.20 \
+      tar -czf - -C /source . > "tokedex-shared-backup/$name.tgz"
+  done
+  shared start --wait redis gateway
+)
+```
+
+Use the same Compose project options you normally pass to `docker compose`. If a step fails while the services are stopped, restart them with `docker compose -f compose.self-host.yaml start --wait redis gateway`, then retry with a fresh backup directory.
 
 :::
 
@@ -38,6 +73,7 @@ helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
 kubectl -n tokedex wait --for=delete pod --timeout=10m \
   -l app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway
 # Take an on-demand snapshot of your managed Postgres now.
+# Take a Redis snapshot now if you need stored conversations to survive.
 kubectl -n tokedex apply -f volume-pod.yaml
 kubectl -n tokedex wait --for=condition=Ready pod/tokedex-volume --timeout=5m
 kubectl -n tokedex exec tokedex-volume -- tar -czf - -C /state . > tokedex-data.tgz
@@ -77,13 +113,26 @@ You need: `kubectl` and `helm` access to the release, here `tokedex` in the name
 
 :::when platform=docker
 
-The volume holds accounts, API keys, gateway settings, the master key, stored provider credentials and their encryption key, spend, and traces. Store the gateway's launch settings with the archive, including any Compose `.env` file and externally supplied credentials, so you can start the same gateway again. Stored OpenAI Responses conversations in local memory are lost when you stop the gateway.
+With local storage, the volume holds accounts, API keys, gateway settings, the master key, stored provider credentials and their encryption key, spend, and traces. Conversations stored in local memory end when the gateway stops.
+
+With `compose.self-host.yaml`, take the Postgres dump and all five volume archives together.
+
+| State | Where it lives |
+| --- | --- |
+| Accounts, API keys, gateway settings, encrypted provider credentials, spend, traces and audit log | Postgres |
+| Master key and other gateway state files | `state-data` |
+| Key that decrypts stored provider credentials | `kek-data` |
+| Password pepper when supplied by a file | `auth-data` |
+| Spend waiting to be written to the ledger | `spend-unwritten` |
+| Stored OpenAI Responses conversations and provider key cooldowns | `redis-data` |
+
+For either backup, keep the original launch settings, including the Compose `.env` and any deployment overrides. Keep the original values of externally supplied credentials and keys in your secret store.
 
 :::
 
 :::when platform=kubernetes
 
-A complete backup is the database, the volume claim and the Secrets, taken together. Turn on your managed Postgres's automated backups and point-in-time recovery; the claim and the Secrets are what the gateway adds.
+Back up the database, volume claim and Secrets together. Include a Redis snapshot from the same maintenance window if you need to keep stored conversations. Turn on your managed Postgres's automated backups and point-in-time recovery.
 
 | State | Where it lives |
 | --- | --- |
@@ -103,6 +152,8 @@ The claim is `tokedex-data` unless you set `persistence.existingClaim`. With eve
 
 :::when platform=docker
 
+### Restore local storage
+
 ```bash
 docker volume create tokedex-data-restore &&
   docker run --rm -i --network none -v tokedex-data-restore:/state alpine:3.20 \
@@ -114,7 +165,39 @@ docker volume create tokedex-data-restore &&
     "$(cat tokedex-backup/image-id)"
 ```
 
-Use a new volume so the restore can run beside the original gateway. The command starts an isolated test container for both Docker and Compose backups. If the recorded image is absent from this host, use the same image version from your original launch settings. Reapply any externally supplied gateway settings and credentials from the same backup when you start it.
+Use a new volume so the restore can run beside the original gateway. If the recorded image is absent from this host, use the same image version from your original launch settings. Reapply externally supplied gateway settings and credentials from the same backup when you start it.
+
+### Restore Postgres and Redis
+
+Use the same gateway image and Compose file that took the backup. Load your original Compose settings and credentials from the backup and your secret store. Use a new project name and a free loopback port so you can rehearse beside the original gateway.
+
+```bash
+(
+  set -eu
+  project=tokedex-restore
+  backup=tokedex-shared-backup
+  restore() { docker compose -p "$project" -f compose.self-host.yaml "$@"; }
+  test -z "$(restore ps --all -q)"
+  test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
+  docker image tag "$(cat "$backup/image-id")" "$project-gateway"
+  for name in state-data kek-data auth-data spend-unwritten redis-data; do
+    volume="${project}_${name}"
+    docker volume create --label "com.docker.compose.project=$project" \
+      --label "com.docker.compose.volume=$name" "$volume" > /dev/null
+    docker run --rm -i --network none -v "$volume:/state" alpine:3.20 \
+      sh -ec 'test -z "$(ls -A /state)" && tar -xzpf - -C /state' < "$backup/$name.tgz"
+  done
+  restore up --wait postgres redis
+  restore exec -T postgres sh -ec '
+    pg_restore --single-transaction --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+  ' < "$backup/postgres.dump"
+  TOKEDEX_GATEWAY_PORTS=4001 TOKEDEX_PUBLIC_URL=http://127.0.0.1:4001 \
+    TOKEDEX_DATABASE_MIGRATE=check TOKEDEX_SPEND_ALERTS_DELIVERY_INTERVAL_MS=0 \
+    restore up --no-build --wait gateway
+)
+```
+
+The new gateway listens on port `4001`, checks the restored schema, and keeps alert delivery off during the rehearsal. Use a fresh project if you need to start the restore again.
 
 :::
 
@@ -122,8 +205,8 @@ Use a new volume so the restore can run beside the original gateway. The command
 
 Restore every part from the same backup, with the gateway version that took it, and keep clients away until the checks below pass. Restore beside the running release, never over it, so it stays your way back if the restore fails. [Upgrade](/gateway/upgrades) afterwards: an earlier version cannot always read state a later one wrote.
 
-1. Restore the database into a new instance from the snapshot, and create a Redis instance.
-2. Create the namespace `tokedex-restore` and its Secrets from your secret manager. The gateway Secret must hold the original `TOKEDEX_MASTER_KEY`, `TOKEDEX_FINGERPRINT_KEY`, `TOKEDEX_VERIFIER_ROOT` and `TOKEDEX_PASSWORD_PEPPER`; point the Postgres and Redis Secrets at the new instances.
+1. Restore Postgres into a new instance. For stored conversations, restore Redis into a new instance from its matching snapshot. Start with empty Redis if you can discard those conversations and provider key cooldowns.
+2. Create the namespace `tokedex-restore` and its Secrets from your secret manager. Keep the original gateway Secret values, including `TOKEDEX_MASTER_KEY`, `TOKEDEX_FINGERPRINT_KEY`, `TOKEDEX_VERIFIER_ROOT` and `TOKEDEX_PASSWORD_PEPPER` if set. Point the Postgres and Redis Secrets at the new instances.
 3. In a copy of `release-values.yaml` named `restore-values.yaml`, set `publicUrl` and `ingress.host` to a restore address such as `gateway-restore.example.com`, and `ingress.tlsSecretName` to a TLS Secret for that hostname in `tokedex-restore`, as [HTTPS and reverse proxies](/gateway/https) shows. Install with no replicas:
 
    ```bash
@@ -147,9 +230,9 @@ Restore every part from the same backup, with the gateway version that took it, 
      --set postgresql.migrationMode=check --wait --timeout 10m
    ```
 
-With `migrationMode: check`, a gateway whose schema does not match its image refuses to start and names the pending migrations. A release without Postgres skips step 1 and both `migrationMode` settings. To serve clients, set the production address back and run `helm upgrade` again.
+With `migrationMode: check`, a gateway whose schema does not match its image refuses to start and names the pending migrations. A release without Postgres skips the database restore and both `migrationMode` settings. To serve clients, set the production address back and run `helm upgrade` again.
 
-With KMS custody, the restored release needs access to the original KMS key. Stored OpenAI Responses conversations survive only with a restored Redis.
+With KMS custody, the restored release needs access to the original KMS key.
 
 :::
 

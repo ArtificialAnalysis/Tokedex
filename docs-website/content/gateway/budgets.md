@@ -1,12 +1,12 @@
 ---
 title: Budgets
-description: Cap what a key, a person, a workspace, the organisation or a model spends, and know what callers get back when a budget is used up.
+description: Set budgets for keys, people, workspaces, the organisation and models, and see what callers get back when a budget is used up.
 interfaces: [dashboard, http]
 ---
 
 # Budgets
 
-Set a spending limit in US dollars, and the gateway refuses new requests once it is used up.
+Set a budget in US dollars and choose whether the gateway refuses new requests or only alerts when spend reaches the limit.
 
 :::when interface=dashboard
 
@@ -65,7 +65,7 @@ You need: an admin key with the `admin` preset in `TOKEDEX_ADMIN_KEY`, and `expo
 
 ## Budget types
 
-A request must fit every budget that applies to it, and the gateway refuses it as soon as one of them is used up.
+The gateway checks every budget that applies before it contacts a provider. If any of those budgets is spent and set to refuse new requests, the request stops there.
 
 | Budget | Counts | Who sets it |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ A request must fit every budget that applies to it, and the gateway refuses it a
 
 The **Playground** also has a fixed allowance of $1 a day per person.
 
-Start with a monthly budget on each workspace, set above your largest expected month, and lower it once you have a month of spend; the spend report counts the same calendar months. Then set a default per API key, so one runaway key cannot use up the workspace's budget.
+Start with a monthly budget on each workspace, set above your largest expected month, and lower it once you have a month of spend. The spend report counts the same calendar months. Then set a default per API key to limit the impact of a runaway key.
 
 For a period, prefer [[interface dashboard=a day | http=`day`]] for a key that runs unattended, such as a scheduled job or an autonomous agent loop, so a runaway loop is caught within a day, and [[interface dashboard=in total | http=`total`]] for a fixed allowance, such as a contractor's.
 
@@ -162,7 +162,7 @@ The spend a budget counted stays when you change or remove it. To change a budge
 
 ## When a budget is used up
 
-The request is refused with `402` before it reaches a provider:
+Once the gateway sees that a budget set to refuse new requests is spent, it returns `402` before contacting a provider:
 
 ```json
 {
@@ -175,7 +175,9 @@ The request is refused with `402` before it reaches a provider:
 }
 ```
 
-A refusal by a workspace, organisation or model budget leaves out the amounts. A request whose largest answer at its `max_tokens` could not fit what is left of a key's or person's budget is refused the same way. Requests already running finish, so spend can end slightly above the limit.
+A refusal by a workspace, organisation or model budget leaves out the amounts. For a key or person budget whose amounts the caller can see, the gateway also checks the cost of the requested maximum output at the cheapest eligible price. If that cost exceeds the amount left, the gateway refuses the request.
+
+The gateway checks settled spend before each request and charges calls as they finish. Three concurrent requests costing $1 each can all pass a $1 workspace budget check and settle at $3. A replica can also keep admitting requests until it sees spend recorded by other replicas. Use lower request concurrency and output limits with small budgets to reduce the possible overrun.
 
 While a budget applies, a model with no known price is refused with `403` `price_unavailable` until an organisation Owner or Admin sets its price in **Pricing**. Set missing prices before you add a budget, so requests to those models keep working. Calls a model made with no price, under no budget that refuses it, can be [priced later](/gateway/spend-and-usage#price-calls-made-with-no-price): their cost then counts in the budget periods they were made in.
 

@@ -851,6 +851,9 @@ def _text_document_source(text: Any) -> Json:
     }
 
 
+_THINKING_DISPLAY_UPDATES_BETA = "thinking-display-updates-2026-08-18"
+
+
 class _MessagesRequest(CanonicalResponseRequest):
     """A request-local native snapshot, never a serialized canonical field."""
 
@@ -870,6 +873,13 @@ class _MessagesRequest(CanonicalResponseRequest):
             ):
                 raise ValueError("anthropic-beta must contain bounded header tokens")
             self._betas = betas
+        thinking: Json = body.get("thinking") or {}
+        if thinking.get("display") == "updates":
+            if _THINKING_DISPLAY_UPDATES_BETA not in self._betas:
+                raise ValueError(
+                    "$.thinking.display: updates requires anthropic-beta: "
+                    + _THINKING_DISPLAY_UPDATES_BETA
+                )
         self._public_body = copy.deepcopy(body)
         self._public_canonical = request_dict(self)
         validate_fallback_request(body, self._betas)
@@ -1019,7 +1029,11 @@ class _MessagesRequest(CanonicalResponseRequest):
             or (not thinking and "effort" in config and wire.get("outputEffort") == "absent")
         )
         if manual:
-            body["thinking"] = encoded["thinking"]
+            body["thinking"] = (
+                {**encoded["thinking"], "display": "updates"}
+                if thinking.get("display") == "updates"
+                else encoded["thinking"]
+            )
             if wire.get("outputEffort") == "absent":
                 config.pop("effort", None)
                 if not config:
@@ -1409,7 +1423,15 @@ def messages_request(
             reasoning["mode"] = "adaptive"
         else:
             raise ValueError("invalid thinking.type")
-        if "display" in thinking:
+        if thinking.get("display") == "updates":
+            if kind == "disabled":
+                raise ValueError(
+                    "$.thinking.display: updates requires adaptive or enabled thinking"
+                )
+            # The native snapshot alone carries progress updates; the canonical
+            # request keeps the caller's choice to hide reasoning text.
+            reasoning["display"] = "omitted"
+        elif "display" in thinking:
             reasoning["display"] = thinking["display"]
     if reasoning:
         result["reasoning"] = reasoning

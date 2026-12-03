@@ -1,6 +1,6 @@
 {
-  "numTotalTests": 321,
-  "numPassedTests": 321,
+  "numTotalTests": 322,
+  "numPassedTests": 322,
   "numFailedTests": 0,
   "numPendingTests": 0,
   "numTodoTests": 0,
@@ -2150,6 +2150,14 @@
           ],
           "title": "xai-grok-4-20-chat-completions.buffered",
           "fullName": "built Node CLI executes representative buffered and streamed cells through the sealed relay xai-grok-4-20-chat-completions.buffered",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [
+            "built Node CLI executes representative buffered and streamed cells through the sealed relay"
+          ],
+          "title": "xai-grok-4-20-chat-completions.streamed",
+          "fullName": "built Node CLI executes representative buffered and streamed cells through the sealed relay xai-grok-4-20-chat-completions.streamed",
           "status": "passed"
         },
         {

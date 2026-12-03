@@ -1,4 +1,6 @@
 import type { LifecycleEvent, LifecycleObserver, RequestSummary, RouterLifecycleEvent, Sink, Usage } from '@tokedex/core';
+import { isCandidateModelStreamEvent } from '@tokedex/core/ir';
+import { MAX_CREDENTIAL_TOKEN_LENGTH } from '@tokedex/ports/gateway-credentials';
 import type { ProviderKeyAttemptRecord } from '../logging/logger.js';
 import type { CanonicalResponseRequest, ModelInvocationResult, ModelStreamEvent } from '@tokedex/core/ir';
 import {
@@ -95,6 +97,8 @@ export interface ObservabilityRequestContext {
   readonly projectName?: string;
   readonly traceEnabled?: boolean;
   readonly captureText?: boolean;
+  /** Request-local redaction capability. Only sanitized values enter a drain. */
+  readonly redactCredential?: (value: unknown) => unknown;
   readonly tags?: ReadonlyArray<string>;
   readonly keyHash?: string;
   readonly keyLabel?: string;
@@ -198,6 +202,40 @@ interface ActiveCall {
   // export). `exportOtel` guards on it.
   start?: Extract<ObservabilityIngestEvent, { readonly type: 'call_start' }>;
   readonly traceEvents: Array<Extract<ObservabilityIngestEvent, { readonly type: 'trace_event' }>>;
+  redactedContent?: boolean;
+  streamTails?: Map<string, string>;
+}
+
+function sanitizeTraceValue(context: ObservabilityRequestContext, value: unknown): unknown {
+  try {
+    return context.redactCredential === undefined ? value : context.redactCredential(value);
+  } catch {
+    // An uninspectable value must not reach either storage or an exporter.
+    return undefined;
+  }
+}
+
+function sanitizeTraceRecord<Value extends object>(context: ObservabilityRequestContext, value: Value): Value | undefined {
+  const sanitized = sanitizeTraceValue(context, value);
+  return typeof sanitized === 'object' && sanitized !== null ? sanitized as Value : undefined;
+}
+
+function checkStreamFragment(context: ObservabilityRequestContext, call: ActiveCall, event: RouterLifecycleEvent): void {
+  if (context.redactCredential === undefined || call.redactedContent === true || event.stage !== 'chunk' || !('protocol' in event) || event.protocol !== 'responses') return;
+  const packet = event.event;
+  const chunk = packet.event;
+  if (!isCandidateModelStreamEvent(packet) || !('delta' in chunk) || typeof chunk.delta !== 'string') return;
+  const channel = JSON.stringify([packet.responseIndex, chunk.type, 'outputIndex' in chunk ? chunk.outputIndex : null,
+    'contentIndex' in chunk ? chunk.contentIndex : null, 'summaryIndex' in chunk ? chunk.summaryIndex : null]);
+  const tails = call.streamTails ??= new Map<string, string>();
+  const adjacent = { text: (tails.get(channel) ?? '') + chunk.delta };
+  if (sanitizeTraceValue(context, adjacent) !== adjacent) {
+    call.redactedContent = true;
+    tails.clear();
+  } else {
+    // A token and its JSON-escaped spelling both fit within this look-behind.
+    tails.set(channel, adjacent.text.slice(-(MAX_CREDENTIAL_TOKEN_LENGTH * 2 - 1)));
+  }
 }
 
 export function createObservabilityRecorder(options: ObservabilityRecorderOptions): GatewayObservability {
@@ -223,20 +261,32 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
   }
 
   async function exportOtel(
+    context: ObservabilityRequestContext,
     activeCall: ActiveCall | undefined,
     terminal: Extract<ObservabilityIngestEvent, { readonly type: 'call_end' | 'call_error' }>
   ): Promise<void> {
     const drains = options.otelDrains ?? [];
     if (activeCall === undefined || activeCall.start === undefined || drains.length === 0) return;
     const start = activeCall.start;
+    const call = sanitizeTraceRecord(context, {
+      start,
+      terminal: terminal.type === 'call_error' ? {
+        ...terminal,
+        error: sanitizeTraceValue(context, inspectableError(terminal.error)),
+      } : terminal,
+      // A model may echo a captured credential across multiple stream deltas.
+      // Keep the event timeline and the scrubbed final text, but withhold those
+      // interim payloads when captured content needed redaction.
+      traceEvents: activeCall.redactedContent === true ? activeCall.traceEvents.map((event) => {
+        if (event.stage !== 'chunk') return event;
+        const { data: _data, ...metadata } = event;
+        return metadata;
+      }) : activeCall.traceEvents,
+    });
+    if (call === undefined) return;
     await Promise.all(
       drains.map(async (drain) => {
         try {
-          const call = {
-            start,
-            terminal,
-            traceEvents: activeCall.traceEvents,
-          };
           await drain.export(
             otelPayloadForCall(
               call,
@@ -263,10 +313,12 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
   return {
     recordBatchRequestOutcome(context, outcome) {
       if (context.traceEnabled === false) return;
+      const call = sanitizeTraceRecord(context, outcome);
+      if (call === undefined) return;
       for (const drain of options.otelDrains ?? []) {
         try {
           // Embedded inference storage has no Batch job/usage contract. Export metadata via OTLP only.
-          const pending = drain.export(otelPayloadForBatchRequestOutcome(outcome, {
+          const pending = drain.export(otelPayloadForBatchRequestOutcome(call, {
             ...(options.serviceName === undefined ? {} : { serviceName: options.serviceName }),
             resourceAttributes: { ...options.otelResourceAttributes, ...drain.resourceAttributes },
           }));
@@ -279,12 +331,14 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
     recordGatewayRequestOutcome(context, outcome, requestedModel) {
       // Preserve the enablement contract: explicit opt-out records nothing.
       if (context.traceEnabled === false) return;
+      const safe = sanitizeTraceRecord(context, { outcome, requestedModel });
+      if (safe === undefined) return;
+      const call = safe.outcome;
       const drains = options.otelDrains ?? [];
       for (const drain of drains) {
         try {
-          const call = outcome;
-          if (requestedModel !== undefined && drain.recordLocalGatewayOutcome !== undefined) {
-            const pending = drain.recordLocalGatewayOutcome(call, requestedModel);
+          if (safe.requestedModel !== undefined && drain.recordLocalGatewayOutcome !== undefined) {
+            const pending = drain.recordLocalGatewayOutcome(call, safe.requestedModel);
             if (pending !== undefined) void pending.catch((error) => warn('[tokedex] local outcome recording failed', error));
             continue;
           }
@@ -351,7 +405,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
             finishReason: event.finishReason,
             ...usageFields(event.usage, activeCall, context.pricing),
           } satisfies Extract<ObservabilityIngestEvent, { readonly type: 'call_end' }>;
-          await exportOtel(activeCall, terminal);
+          await exportOtel(context, activeCall, terminal);
         },
         async onError(event) {
           const activeCall = active.get(event.requestId);
@@ -364,7 +418,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
             error: event.data,
             ...usageFields(event.usage, activeCall, context.pricing),
           } satisfies Extract<ObservabilityIngestEvent, { readonly type: 'call_error' }>;
-          await exportOtel(activeCall, terminal);
+          await exportOtel(context, activeCall, terminal);
         },
         async onStreamEnd(event) {
           if (event.error === undefined) return;
@@ -377,7 +431,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
             ...(context.providerKeyAttempts === undefined ? {} : { providerKeyAttempts: context.providerKeyAttempts() }),
             error: event.error,
           } satisfies Extract<ObservabilityIngestEvent, { readonly type: 'call_error' }>;
-          await exportOtel(activeCall, terminal);
+          await exportOtel(context, activeCall, terminal);
         },
       };
     },
@@ -391,6 +445,12 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
         // (`gen_ai.input.messages`, derived from the pre-submit trace event) is
         // silently dropped.
         const entry = ensureActive(event.requestId);
+        const projected = traceData(event, captureText).data;
+        const data = sanitizeTraceValue(context, projected);
+        if (captureText) {
+          if (data !== projected) entry.redactedContent = true;
+          checkStreamFragment(context, entry, event);
+        }
         const traceEvent = {
           type: 'trace_event',
           requestId: event.requestId,
@@ -399,7 +459,7 @@ export function createObservabilityRecorder(options: ObservabilityRecorderOption
           stage: event.stage,
           provider: event.providerName,
           model: event.model,
-          ...traceData(event, captureText),
+          ...(data === undefined ? {} : { data }),
         } satisfies Extract<ObservabilityIngestEvent, { readonly type: 'trace_event' }>;
         entry.traceEvents.push(traceEvent);
       };
@@ -690,7 +750,13 @@ function billedCostFields(billed: readonly BilledAttempt[], dispatched: PriceKey
 // An upstream error carries provider prose (its message and up to 2 KiB of its
 // body), so without text capture only its structured fields are exported.
 function exportedError(error: unknown, captureText: boolean): unknown {
-  return captureText ? error : structuredErrorFields(error);
+  return captureText ? inspectableError(error) : structuredErrorFields(error);
+}
+
+function inspectableError(error: unknown): unknown {
+  // Error.message is non-enumerable, but the tracing serializers read it. Make
+  // it part of the inspectable data before applying request credential redaction.
+  return error instanceof Error ? { ...error, name: error.name, message: error.message } : error;
 }
 
 function traceData(event: RouterLifecycleEvent, captureText: boolean): { readonly data?: unknown } {

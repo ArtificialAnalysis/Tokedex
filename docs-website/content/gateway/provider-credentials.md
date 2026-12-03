@@ -42,7 +42,7 @@ You need: Bash, curl, [jq](https://jqlang.org), an exported `OPENAI_API_KEY`, an
 
 :::
 
-The gateway uses a saved key at once, without a restart.
+The replica that saves a key uses it at once. Other replicas pick it up by polling the shared configuration. Saving a key needs no restart.
 
 ## Credential names
 
@@ -118,8 +118,9 @@ The gateway never reads `AWS_BEARER_TOKEN_BEDROCK` or the other `AWS_*` names th
 
 1. Create a new key at the provider.
 2. Save it under the same credential name, as above.
-3. Send a small request to one of the provider's models. It calls the provider and can incur charges.
-4. Revoke the old key at the provider.
+3. If you run several replicas, wait for each to pick up the new key from the shared configuration.
+4. Send a small request through each replica to check the provider connection. If the provider reports usage by key, confirm that it reports those requests under the new key. These requests can incur charges.
+5. Revoke the old key at the provider.
 
 Your API keys keep working throughout, so replace a provider key as soon as it may have leaked. For a key that comes from the environment, change the variable and restart the gateway instead.
 
@@ -173,7 +174,7 @@ workspaces:
 | `tags` | Optional labels. They do not affect which key is used, and no report shows them. |
 | `workspaces` | Every workspace whose requests may use the pool, by ID. `ws_default` is the Default workspace's ID; a workspace's name is not its ID. `providerKeyFallback: global` lets a workspace with entries of its own also use the global ones. |
 
-Start with `fill-first`: the gateway skips a key that is cooling down and tries the next when one fails, so a backup key stays idle until needed. Choose `rotate` to spread requests across equal keys.
+Start with `fill-first` to use the first eligible key and skip keys that are cooling down. After a retryable credential failure, the gateway can try another key in the same request if the model and API have another attempt available. A later request can use the backup while the first key cools. Choose `rotate` to spread requests across equal keys.
 
 Set every named variable, then restart the gateway after each edit. The gateway refuses to start on an unknown field in the pool file, a named variable that is not set, or a variable name that starts with `TOKEDEX_` or `AA_ROUTER_`. Each request's log line and exported trace name the entries it tried.
 

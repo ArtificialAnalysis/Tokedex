@@ -495,10 +495,16 @@ impl crate::router::EmbeddedHost {
                 } else {
                     "output_file_id"
                 };
+                let missing_file = || match batch.get("status").and_then(Value::as_str) {
+                    Some(
+                        "created" | "validating" | "in_progress" | "finalizing" | "cancelling",
+                    ) => results_unavailable(),
+                    _ => missing(),
+                };
                 let file = batch
                     .get(name)
                     .filter(|f| !f.is_null())
-                    .ok_or_else(missing)?;
+                    .ok_or_else(missing_file)?;
                 format!(
                     "{}/files/{}/content",
                     target.base_path,

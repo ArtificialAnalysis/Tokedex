@@ -1987,6 +1987,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
       // management on it names and attributes the outcome; a key refused for
       // its own state is named by its refusal instead.
       let principal: AccessAuthResult | undefined;
+      let authenticatedAuthorization: string | undefined;
       let clientRequestedModel: string | undefined;
       const recordGatewayOutcome = async (endpoint: ObservabilityBase['endpoint'], error: CompiledPublicError, cause?: unknown): Promise<void> => {
         if (outcomeRecorded || inputs.observability === undefined || !inputs.observabilityEnabled) return;
@@ -1999,7 +2000,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
             endpoint,
             inputs.traceByDefault,
             inputs.observabilityEnabled,
-            undefined,
+            authenticatedAuthorization,
             access === undefined ? undefined : { kind: 'access', key: attributedKeyOf(principal) ?? refusedKeyOf(cause) },
           );
           // Only a caller that authenticated names the trace its refusal joins,
@@ -2060,6 +2061,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         const authorization = authorizationFor(binding, context.req.raw);
         const authenticated = authenticate(authorization, auth, inputs.authEnv, access);
         principal = authenticated;
+        authenticatedAuthorization = authorization;
         const credentialScope = credentialScopeOf(authenticated);
         // Budgets and rate limits, before the body is read. A count route
         // (`count_tokens`, `:countTokens`) counts toward the rate limit but

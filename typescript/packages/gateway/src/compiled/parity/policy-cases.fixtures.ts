@@ -45,6 +45,11 @@ export function nativePolicyCases(data: NativeData): any[] {
       nativeHeaders: { 'anthropic-beta': 'fallback-credit-2026-07-01' }, fixtures: [creditFixture],
     });
     add('per-message-effort', { messages: [{ role: 'system', content: [], output_config: { effort: 'xhigh' } }, ...input.messages] }, true);
+    const updates = { thinking: { type: 'adaptive', display: 'updates' } };
+    add('thinking-display-updates-beta', updates, true, {
+      nativeHeaders: { 'anthropic-beta': 'thinking-display-updates-2026-08-18' }, upstreamBody: updates,
+    });
+    add('thinking-display-updates-without-beta', updates, false, { errorStatus: 400 });
     add('native-sampling-and-tool-streaming', { top_k: 8, tools: [{ name: 'echo', input_schema: { type: 'object' }, eager_input_streaming: true }] }, true);
     add('unknown-named-target', { fallbacks: [{ model: 'fixture-unreviewed-target' }] }, false, { nativeHeaders: beta });
     add('duplicate-named-target', { fallbacks: [{ model: data.target }, { model: data.target }] }, false, { nativeHeaders: beta });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { assertCanonicalResponseRequest, createInvocationSecretRegistry, fidelityDecision, fidelityReport, providerEgressContext } from '@tokedex/core/ir';
 import { publicOpenAiReasoningCarrier, publicThinkingSignature, publicThinkingState } from './thinking-origin.js';
-import { decodeCompiledAnthropicRequest, encodeCompiledAnthropicResponse, omitCompiledAnthropicReasoning, rehydrateCompiledAnthropicRequest } from './compiled-native.js';
+import { compiledAnthropicRequestHeaders, decodeCompiledAnthropicRequest, encodeCompiledAnthropicResponse, omitCompiledAnthropicReasoning, rehydrateCompiledAnthropicRequest } from './compiled-native.js';
 import { ANTHROPIC_MESSAGES_PROFILE, analyzeAnthropicRequest, decodeAnthropicResponse, encodeAnthropicRequest } from './canonical.js';
 import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '../responses/public-canonical.js';
 
@@ -77,6 +77,17 @@ test('native Messages omission verifies integrity and never reinjects retained f
   assert.throws(() => omitCompiledAnthropicReasoning(request, [...input].reverse()), /integrity/u);
   assert.throws(() => rehydrateCompiledAnthropicRequest({ ...omitted, maxOutputTokens: 101 }, association, body.model, undefined, wire, 'minimax'), /integrity/u);
   assert.throws(() => rehydrateCompiledAnthropicRequest({ ...request, input }, association, body.model, undefined, wire, 'minimax'), /integrity/u);
+});
+
+test('native Messages history omission retains the admitted thinking updates beta', () => {
+  const beta = 'thinking-display-updates-2026-08-18';
+  const thinking = { type: 'adaptive', display: 'updates' };
+  const request = decodeCompiledAnthropicRequest({ ...body, thinking }, association, new Headers({ 'anthropic-beta': beta }));
+  assert.ok(Array.isArray(request.input));
+  const omitted = omitCompiledAnthropicReasoning(request, request.input.filter((item) => item.type !== 'reasoning'));
+  const native = rehydrateCompiledAnthropicRequest(omitted, association, body.model, undefined, { ...wire, adaptiveThinking: 'accepted' });
+  assert.deepEqual(native.thinking, thinking);
+  assert.deepEqual(compiledAnthropicRequestHeaders(omitted)?.betas, [beta]);
 });
 
 test('empty public signatures mint no state and unsigned thinking is not foreign', () => {

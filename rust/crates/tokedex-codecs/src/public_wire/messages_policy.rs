@@ -330,6 +330,7 @@ impl MessagesRequestSnapshot {
             .flatten()
             .filter_map(Value::as_str)
             .collect::<Vec<_>>();
+        super::messages::require_thinking_display_beta(&self.body, &betas)?;
         if active(&self.body, "fallbacks") {
             if betas.iter().any(|beta| {
                 beta.starts_with("server-side-fallback-")

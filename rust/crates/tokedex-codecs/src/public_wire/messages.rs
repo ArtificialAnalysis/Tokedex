@@ -434,6 +434,21 @@ fn add_messages(
     }
     Ok(())
 }
+pub(super) fn require_thinking_display_beta(
+    body: &Value,
+    betas: &[&str],
+) -> Result<(), RouterError> {
+    if body["thinking"]["display"] == "updates"
+        && !betas.contains(&"thinking-display-updates-2026-08-18")
+    {
+        return Err(bad(
+            "$.thinking.display",
+            "updates requires anthropic-beta: thinking-display-updates-2026-08-18",
+        ));
+    }
+    Ok(())
+}
+
 /// Decode native Messages directly, retaining ordered thinking, text, and tool blocks.
 pub fn decode_messages_request(value: &Value) -> Result<CanonicalResponseRequest, RouterError> {
     if super::messages_policy::protected_controls(value) {
@@ -442,6 +457,7 @@ pub fn decode_messages_request(value: &Value) -> Result<CanonicalResponseRequest
             "native Messages policy requires a preserved request snapshot",
         ));
     }
+    require_thinking_display_beta(value, &[])?;
     decode_native_messages(value)
 }
 pub(super) fn decode_native_messages(
@@ -604,11 +620,23 @@ fn decode_native_messages_with_references(
                 "budget requires enabled thinking",
             ));
         }
-        fields(
-            thinking,
-            &mut request["reasoning"],
-            &[("display", "display")],
-        );
+        if thinking["display"] == "updates" {
+            if thinking["type"] == "disabled" {
+                return Err(bad(
+                    "$.thinking.display",
+                    "updates requires adaptive or enabled thinking",
+                ));
+            }
+            // The native snapshot alone carries progress updates; the canonical
+            // request keeps the caller's choice to hide reasoning text.
+            request["reasoning"]["display"] = json!("omitted");
+        } else {
+            fields(
+                thinking,
+                &mut request["reasoning"],
+                &[("display", "display")],
+            );
+        }
     }
     if let Some(context) = value.get("context_management") {
         request["contextManagement"] = if context.is_null() {
@@ -1148,6 +1176,7 @@ impl std::fmt::Debug for MessagesRequestSnapshot {
 impl MessagesRequestSnapshot {
     /// Validate native syntax and retain its exact representation for same-dialect dispatch.
     pub fn decode(body: &Value) -> Result<Self, RouterError> {
+        require_thinking_display_beta(body, &[])?;
         Ok(Self {
             body: body.clone(),
             request: decode_native_messages(body)?,
@@ -1399,7 +1428,10 @@ impl MessagesRequestSnapshot {
             expected["maxOutputTokens"] = maximum.clone();
         }
         if expected != actual {
-            if self.fallback_intent().is_some() || self.has_message_effort() {
+            if self.fallback_intent().is_some()
+                || self.has_message_effort()
+                || self.body["thinking"]["display"] == "updates"
+            {
                 return Err(bad(
                     "$",
                     "native Messages policy requires unchanged admitted controls",
@@ -1425,6 +1457,9 @@ impl MessagesRequestSnapshot {
                         && wire["outputEffort"] == "absent"));
             if manual {
                 body["thinking"] = encoded["thinking"].clone();
+                if self.body["thinking"]["display"] == "updates" {
+                    body["thinking"]["display"] = json!("updates");
+                }
                 if wire["outputEffort"] == "absent"
                     && let Some(config) =
                         body.get_mut("output_config").and_then(Value::as_object_mut)
