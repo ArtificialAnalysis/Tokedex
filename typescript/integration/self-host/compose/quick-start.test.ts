@@ -1,6 +1,5 @@
-// The README quick start: `compose.yaml` (with CI's `compose.ci.yaml`), the
-// single-replica gateway on its embedded store, built from this checkout. As in
-// the README, no master key is supplied: the gateway generates one.
+// The single-replica Compose stack, built from this checkout with an explicit
+// local image tag. No master key is supplied: the gateway generates one.
 import assert from 'node:assert/strict';
 
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
@@ -11,6 +10,7 @@ import {
 } from './smoke/quick-start.ts';
 
 const stack = new ComposeStack('tokedex-quick-start', ['compose.yaml', 'typescript/integration/self-host/compose/compose.ci.yaml'], {
+  TOKEDEX_GATEWAY_IMAGE: 'tokedex-quick-start-gateway:local',
   OPENAI_API_KEY: '',
   // An availability-only control: the smoke never dispatches an Anthropic
   // provider request, but it verifies the compiled Messages model is publicly
@@ -19,6 +19,13 @@ const stack = new ComposeStack('tokedex-quick-start', ['compose.yaml', 'typescri
 });
 
 let session: QuickStartSession;
+
+it('uses the published gateway image by default and accepts a local image tag', () => {
+  const args = ['config', '--images'];
+  const variables = { ...stack.variables, COMPOSE_PROFILES: '' };
+  assert.match(stack.compose(args, { ...variables, TOKEDEX_GATEWAY_IMAGE: '' }).trim(), /^tokedex\/gateway:[\w.-]+$/u);
+  assert.equal(stack.compose(args, variables).trim(), stack.variables['TOKEDEX_GATEWAY_IMAGE']);
+});
 
 describe('Compose quick-start stack', () => {
   beforeAll(() => bringUp(stack, async () => {

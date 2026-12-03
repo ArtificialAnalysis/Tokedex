@@ -30,7 +30,7 @@ describe('the sign-in card on a first run', () => {
     assert.match(tip[1]!, /<code>master-key<\/code> file in the gateway state directory/);
     assert.match(tip[1]!, /<code>~\/\.tokedex<\/code>/);
     assert.match(tip[1]!, /Node with <code>pnpm start<\/code>/);
-    assert.match(tip[1]!, /Docker with <code>docker compose up --build<\/code>/);
+    assert.match(tip[1]!, /Docker with <code>docker compose up --no-build<\/code>/);
     assert.match(tip[1]!, /<code>docker compose logs gateway<\/code>/);
     assert.match(tip[1]!, /clipboard/);
     assert.match(tip[1]!, /<li>Printed in the terminal you ran it in, once the gateway is up\.<\/li>/, 'the quick start prints it');

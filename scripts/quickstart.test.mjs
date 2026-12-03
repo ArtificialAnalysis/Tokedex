@@ -121,38 +121,39 @@ appendFileSync(process.env.SETUP_LOG, JSON.stringify(['start', process.cwd(), ..
     });
   }
 
-  function assertDockerBeforeSource(markdown, published, pnpmInCode) {
+  function assertDockerBeforeSource(markdown, pnpmInCode) {
     const blocks = [...markdown.matchAll(/```(?:bash|sh)\n([^]*?)\n```/gu)].map((match) => match[1]);
-    const compose = published ? 'docker compose up --no-build' : 'docker compose up --build';
+    const compose = 'docker compose up --no-build';
     const docker = blocks.findIndex((body) => body.split('\n').includes(compose));
     assert.ok(docker >= 0, `expected ${compose}`);
     // The source commands may follow Docker in its own block or in later ones, with pnpm in a trailing `# or:` comment.
     const source = [blocks[docker].slice(blocks[docker].indexOf(compose) + compose.length), ...blocks.slice(docker + 1)].join('\n');
     assert.match(source, /(?:^|\n)npm install(?: && |[^\S\n]*(?:#[^\n]*)?\n)npm start(?:\s|$)/u, 'expected npm install and npm start after Docker');
-    if (published) {
-      assert.match(blocks[docker], /TOKEDEX_GATEWAY_IMAGE=tokedex\/gateway:[\w.-]+[^\n]*\ndocker compose up --no-build/u);
-    }
     if (pnpmInCode) {
       assert.match(source, /(?:^|\n|# or: )pnpm install(?: && |\n|\n[^\n]*# or: )pnpm start(?:\s|$)/u, 'expected pnpm install and pnpm start after Docker');
     }
     assert.equal(markdown.includes('npm exec --yes --package=pnpm@10.27.0 -- pnpm build:gateway-dashboard'), false);
   }
 
-  for (const [page, published] of [
-    ['README.md', true],
-    ['docs-website/content/for-agents.md', true],
-    ['typescript/packages/gateway/README.md', false],
+  for (const page of [
+    'README.md',
+    'docs-website/content/for-agents.md',
+    'typescript/packages/gateway/README.md',
   ]) {
     it(`${page} recommends Docker before the npm and pnpm alternatives`, () => {
-      assertDockerBeforeSource(readFileSync(join(ROOT, page), 'utf8'), published, true);
+      assertDockerBeforeSource(readFileSync(join(ROOT, page), 'utf8'), true);
     });
   }
+
+  it('the root README leaves image selection to Compose', () => {
+    assert.doesNotMatch(readFileSync(join(ROOT, 'README.md'), 'utf8'), /TOKEDEX_GATEWAY_IMAGE/u);
+  });
 
   it('the gateway quickstart shows Docker first, then npm, and names pnpm', () => {
     // The page shows one view at a time: the first platform it lists is the one a new reader sees.
     const markdown = readFileSync(join(ROOT, 'docs-website/content/gateway/quickstart.md'), 'utf8');
     assert.match(markdown, /^platforms: \[docker, npm\]$/mu);
-    assertDockerBeforeSource(markdown, true, false);
+    assertDockerBeforeSource(markdown, false);
     assert.match(markdown, /`pnpm install` and `pnpm start`/u);
   });
 

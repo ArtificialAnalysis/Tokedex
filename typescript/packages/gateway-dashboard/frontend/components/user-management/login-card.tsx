@@ -111,7 +111,7 @@ function MasterKeyTip({ id }: { id: string }) {
       <div id={id} role="tooltip" className="login-key-tip" hidden={!open}>
         <ul>
           <li>
-            <strong>Quick start</strong> (Docker with <code>docker compose up --build</code> or Node with <code>pnpm start</code>):
+            <strong>Quick start</strong> (Docker with <code>docker compose up --no-build</code> or Node with <code>pnpm start</code>):
             <ul>
               <li>Printed in the terminal you ran it in, once the gateway is up.</li>
               <li>For Node, it is also copied to your clipboard when a clipboard tool is available.</li>
