@@ -114,7 +114,9 @@ try {
     await recoveryReady();
     await node(`import fs from 'node:fs';import assert from 'node:assert/strict';assert.equal(fs.readFileSync(${JSON.stringify(cataloguePath)},'utf8'),${JSON.stringify(obsoleteCatalogue)});assert.deepEqual(fs.readFileSync(${JSON.stringify(path)}),fs.readFileSync(${JSON.stringify(path + '.expected')}));`);
     await docker('stop', '-t', '10', name);
-    for (const verb of ['preview', 'apply']) await assert.rejects(catalogue(verb), /catalogue rebuild --acknowledge/);
+    // Apply always takes a review digest; a well-formed one reaches the stored catalogue, which this build cannot read.
+    const anyReviewDigest = `sha256:${'0'.repeat(64)}`;
+    for (const argv of [['preview'], ['apply', '--acknowledge', anyReviewDigest]]) await assert.rejects(catalogue(...argv), /catalogue rebuild --acknowledge/);
     const digest = createHash('sha256').update(obsoleteCatalogue).digest('hex');
     const rebuilt = (await catalogue('rebuild', '--acknowledge', digest)).outcome;
     assert.equal(rebuilt.recovery.hash, digest);
