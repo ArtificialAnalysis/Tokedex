@@ -240,7 +240,7 @@ async function verifyProductionEntrypoint(tag: string, qa: string, stateDirector
     const { compiledAuthoring: _obsoleteAuthoring, ...uninitialized } = oldCompiled;
     const oldGatewayConfig = initialized['config'] as { server: Record<string, unknown> };
     const { masterKeyVerifier: _obsoleteVerifier, ...oldServer } = oldGatewayConfig.server;
-    for (const runtimeMode of ['compiled', 'legacy', undefined]) for (const argv of [[], ['catalogue', 'preview'], ['catalogue', 'apply']]) {
+    for (const runtimeMode of ['compiled', 'legacy', undefined]) for (const argv of [[], ['catalogue', 'preview'], ['catalogue', 'apply', '--acknowledge', `sha256:${'0'.repeat(64)}`]]) {
       await refusedRead(JSON.stringify({
         ...uninitialized,
         ...(runtimeMode === undefined ? {} : { runtimeMode }),
