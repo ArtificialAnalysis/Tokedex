@@ -11,7 +11,11 @@ import { createPricer, priceKeyId } from '../pricing/pricer.js';
 import type { Pricer, ResolvedPrice } from '../pricing/types.js';
 import { dispatchedInput } from './dispatched-input.js';
 import { createRequestMeter, DEFAULT_UNREPORTED_OUTPUT_TOKENS, usageDetailOf } from './meter.js';
-import type { MeterPlan, ProviderFallbackTarget } from './port.js';
+import { createProviderUsageChannel, createStreamClock, type MeterPlan, type ProviderFallbackTarget } from './port.js';
+import { ANTHROPIC_MESSAGES_PROFILE, createAnthropicStreamDecoder } from '@tokedex/codecs/anthropic';
+import { GEMINI_PROFILE, createGeminiStreamDecoder } from '@tokedex/codecs/google';
+import { createResponsesStreamDecoder, OPENAI_RESPONSES_PROFILE } from '@tokedex/codecs/responses';
+import type { ModelStreamEvent } from '@tokedex/core/ir';
 import { defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
 import { largestOutputCeiling } from './limits.fixtures.js';
 
@@ -36,7 +40,9 @@ function harness(inputEstimate = 10, outputBound = 5, prices: Pricer = pricer) {
 }
 
 const base = { providerName: 'openai', model: 'gpt-test', attempt: 0, routeIndex: 0, requestId: 'core-1', at: '2026-09-29T00:00:00.000Z' } as const;
-const route = { provider: { name: 'openai' }, model: 'gpt-test', deploymentId: 'dep-1' } as never;
+const route = { provider: { name: 'openai' }, model: 'gpt-test', deploymentId: 'dep-1' };
+const testCutPolicy = { medianAnswerOutputTokensPerSecond: 200, stopBoundMs: 750, relayLagBoundMs: 0 };
+const unseen = (from: number, cutAt: number) => Math.ceil(600 * (cutAt - from + 750) / 1_000);
 
 function chat(observer: LifecycleObserver<RouterLifecycleEvent>, events: readonly Record<string, unknown>[]): void {
   for (const event of events) observer({ ...base, ...event } as unknown as RouterLifecycleEvent);
@@ -660,5 +666,383 @@ describe('the spend meter: a deployment\'s own price', () => {
       [['req-p:1', 'lark-2', 'dep-near', 'estimated', 83_000_000, 'deployment', 'deployment:near']],
     ]);
     assert.deepEqual(asked, []);
+  });
+});
+
+describe('the spend meter: a stream cut before its usage', () => {
+  // A deployment that declares MiniMax-M4's ceiling, and a request that names no max_tokens.
+  const CEILING = 524_288;
+  function streamHarness(plan: Partial<MeterPlan> = {}, outputBound?: number) {
+    const settled: SpendSettlement[] = [];
+    let now = 0;
+    const meter = createRequestMeter({
+      requestId: 'req_mock_cut_stream', admittedAt: 0, scopes: [{ kind: 'key', id: 'K' }], pricer,
+      settle: (entry) => settled.push(entry), now: () => now,
+      inputEstimate: () => 10, outputBound: () => outputBound, warn: () => undefined,
+    });
+    // The wall clock stands still: a stream's window is timed by its own monotonic clock.
+    const streamClock = createStreamClock(() => now);
+    const observer = meter.observer({ streamed: true, streamClock, streamCutPolicyFor: () => testCutPolicy, signedCredentialOrigin: () => 'environment', reasoningEnabled: () => false, outputCeiling: () => CEILING, ...plan });
+    const at = (ms: number, events: readonly Record<string, unknown>[]) => { now = ms; chat(observer, events); };
+    const cut = (ms: number) => { now = ms; streamClock.cut(); meter.finish(); };
+    /** The stream is cancelled at `ms`; cleanup runs until `after`, and only then is the meter finished. */
+    const cutThenClean = (ms: number, after: number) => { now = ms; streamClock.cut(); now = after; meter.finish(); };
+    // A priced estimate is marked by its pricing, as an attempt without usage is today.
+    const charged = () => settled.map((entry) => [entry.pricing, entry.usage?.outputTokens]);
+    at(0, [{ stage: 'route-select', route }, { stage: 'pre-submit', request: {} }]);
+    return { at, cut, cutThenClean, charged, settled, observer };
+  }
+  const responses = (event: Record<string, unknown>) => ({ stage: 'chunk', protocol: 'responses', event: { event } });
+  it('settles a cancelled Chat stream from the text and tool arguments it relayed, marked estimated', () => {
+    const s = streamHarness();
+    s.at(1_000, [{ stage: 'chunk', delta: { text: 'abcdefgh' } }]);
+    s.at(1_500, [{ stage: 'chunk', delta: { toolCallDelta: { argumentsChunk: '{"a":1}' } } }]);
+    s.cut(4_700);
+    assert.deepEqual(s.charged(), [['estimated', 15 + unseen(1_500, 4_700)]]);
+    assert.ok(15 + unseen(1_500, 4_700) < CEILING);
+  });
+
+  it('uses the timed estimate on cancellation and the full allowance on a break without a cancellation', () => {
+    for (const ending of ['cancel', 'break'] as const) {
+      const s = streamHarness({ reasoningEnabled: () => true });
+      // Reasoning that streams as text is counted, so the window starts at the last relayed output.
+      s.at(1_000, [responses({ type: 'response.reasoning_text.delta', delta: 'thinking' })]);
+      s.at(2_000, [responses({ type: 'response.output_text.delta', delta: 'answer' }), responses({ type: 'response.custom_tool_call_input.delta', delta: 'run' })]);
+      if (ending === 'cancel') s.cut(4_700);
+      else s.at(4_700, [{ stage: 'error', durationMs: 1, error: dropped }]);
+      assert.deepEqual(s.charged(), [['estimated', ending === 'cancel' ? 17 + unseen(2_000, 4_700) : CEILING]], ending);
+    }
+  });
+
+  it('times visible reasoning followed by ciphertext carried only in the item replay state from dispatch', () => {
+    const s = streamHarness({ reasoningEnabled: () => true });
+    const item = { type: 'reasoning', id: 'rs_1', content: [], summary: [] };
+    s.at(1_000, [responses({ type: 'response.output_item.added', item: { ...item, status: 'in_progress' } }),
+      responses({ type: 'response.reasoning_text.delta', delta: 'step' })]);
+    s.at(2_000, [responses({ type: 'response.output_item.done', item: {
+      ...item, status: 'completed',
+      providerState: [{ type: 'openai.reasoning', itemId: 'rs_1', encryptedContent: 'opaque' }],
+    } })]);
+    s.at(3_000, [responses({ type: 'response.output_item.added', item: { type: 'message', id: 'msg_1', status: 'in_progress', role: 'assistant', content: [] } }),
+      responses({ type: 'response.output_text.delta', delta: 'ok' })]);
+    s.cut(4_700);
+    assert.deepEqual(s.charged(), [['estimated', 6 + unseen(0, 4_700)]]);
+  });
+
+  it('counts reasoning it did not see from the dispatch: a summary, an opaque state, or nothing streamed yet', () => {
+    const hidden: readonly (readonly Record<string, unknown>[])[] = [
+      [responses({ type: 'response.reasoning_summary_text.delta', delta: 'summary' })],
+      [responses({ type: 'response.provider_replay_state.added', outputIndex: 0, itemId: 'rs_1', state: { type: 'anthropic.redacted_thinking', data: 'opaque' } })],
+      [responses({ type: 'response.provider_replay_state.added', outputIndex: 0, itemId: 'rs_1', state: { type: 'openai.reasoning', itemId: 'rs_1', encryptedContent: 'opaque' } })],
+      [],
+    ];
+    for (const events of hidden) {
+      const s = streamHarness({ reasoningEnabled: () => true });
+      s.at(3_000, [...events, responses({ type: 'response.output_text.delta', delta: 'ok' })]);
+      s.cut(4_700);
+      const relayed = events.length === 1 && JSON.stringify(events).includes('summary') ? 9 : 2;
+      assert.deepEqual(s.charged(), [['estimated', relayed + unseen(0, 4_700)]], JSON.stringify(events));
+    }
+    // A reasoning model cancelled before anything streamed uses the whole window.
+    const minimax = streamHarness({ reasoningEnabled: () => true });
+    minimax.cut(4_700);
+    assert.deepEqual(minimax.charged(), [['estimated', 3_270]]);
+    // Some reasoning streamed as text, and more came only as a summary or a redacted block: still timed from the dispatch.
+    for (const hiddenPart of [responses({ type: 'response.reasoning_summary_text.delta', delta: 'sum' }),
+      responses({ type: 'response.provider_replay_state.added', outputIndex: 1, itemId: 'rs_2', state: { type: 'anthropic.redacted_thinking', data: 'opaque' } })]) {
+      const mixed = streamHarness({ reasoningEnabled: () => true });
+      mixed.at(1_000, [responses({ type: 'response.reasoning_text.delta', delta: 'step' }), hiddenPart]);
+      mixed.at(3_000, [responses({ type: 'response.output_text.delta', delta: 'ok' })]);
+      mixed.cut(4_700);
+      const relayed = JSON.stringify(hiddenPart).includes('summary') ? 9 : 6;
+      assert.deepEqual(mixed.charged(), [['estimated', relayed + unseen(0, 4_700)]], JSON.stringify(hiddenPart));
+    }
+    // MiniMax streams its visible signed thinking.
+    const signed = streamHarness({ reasoningEnabled: () => true });
+    signed.at(1_000, [responses({ type: 'response.reasoning_text.delta', delta: 'step' }),
+      responses({ type: 'response.provider_replay_state.added', outputIndex: 0, itemId: 'rs_1', state: { type: 'minimax.thinking', signature: 'sig' } })]);
+    signed.cut(4_700);
+    assert.deepEqual(signed.charged(), [['estimated', 4 + unseen(1_000, 4_700)]]);
+  });
+
+  it('times a deployment that does not reason from its last relayed output, or its dispatch before any', () => {
+    const quiet = streamHarness();
+    quiet.cut(4_700);
+    assert.deepEqual(quiet.charged(), [['estimated', unseen(0, 4_700)]]);
+    const visible = streamHarness();
+    visible.at(2_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
+    visible.cut(4_700);
+    assert.deepEqual(visible.charged(), [['estimated', 3 + unseen(2_000, 4_700)]]);
+  });
+
+  it('uses dispatch under unknown buffering and subtracts a reviewed relay lag when available', () => {
+    for (const [policy, anchor] of [[{ medianAnswerOutputTokensPerSecond: 200, stopBoundMs: 750 }, 0],
+      [{ ...testCutPolicy, relayLagBoundMs: 800 }, 1_200]] as const) {
+      const s = streamHarness({ streamCutPolicyFor: () => policy });
+      s.at(2_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
+      s.cut(4_700);
+      assert.deepEqual(s.charged(), [['estimated', 3 + unseen(anchor, 4_700)]]);
+    }
+  });
+
+  it.each([
+    ['code_interpreter_call_code', 'value'],
+    ['mcp_call_arguments', 'value'],
+    ['function_call_arguments', 'value'],
+    ['custom_tool_call_input', 'value'],
+    ['refusal', 'refusal'],
+    ['audio.transcript', 'transcript'],
+  ])('counts %s deltas and only the extra bytes in complete payloads', (family, field) => {
+    const base = { itemId: 'output', outputIndex: 0, contentIndex: 0 };
+    const sendDelta = (s: ReturnType<typeof streamHarness>) => s.at(1_000, [
+      responses({ ...base, type: `response.${family}.delta`, delta: 'é' }),
+      responses({ ...base, type: `response.${family}.delta`, delta: 'x' }),
+    ]);
+    const partial = streamHarness();
+    sendDelta(partial);
+    partial.cut(1_000);
+    assert.deepEqual(partial.charged(), [['estimated', 3 + unseen(1_000, 1_000)]]);
+    for (const prefixSeen of [false, true]) {
+      const whole = streamHarness();
+      if (prefixSeen) sendDelta(whole);
+      whole.at(1_000, [responses({ ...base, type: `response.${family}.done`, [field]: 'éx猫' })]);
+      whole.cut(1_000);
+      assert.deepEqual(whole.charged(), [['estimated', 6 + unseen(1_000, 1_000)]], String(prefixSeen));
+    }
+  });
+
+  it('counts each refusal and audio transcript part once across deltas, part completion and item completion', () => {
+    const s = streamHarness();
+    const base = { itemId: 'output', outputIndex: 0 };
+    const content = [{ type: 'refusal', refusal: 'no' }, { type: 'output_audio', transcript: 'hi' }];
+    s.at(1_000, [responses({ ...base, type: 'response.refusal.delta', contentIndex: 0, delta: 'no' }),
+      responses({ ...base, type: 'response.content_part.done', contentIndex: 1, part: content[1] }),
+      responses({ ...base, type: 'response.output_item.done', item: { id: 'output', type: 'message', role: 'assistant', content } })]);
+    s.cut(1_000);
+    assert.deepEqual(s.charged(), [['estimated', 4 + unseen(1_000, 1_000)]]);
+  });
+
+  it('never charges more than the output the request allowed, or the ceiling without one', () => {
+    const bounded = streamHarness({}, 100);
+    bounded.at(1_000, [{ stage: 'chunk', delta: { text: 'x'.repeat(40) } }]);
+    bounded.cut(4_700);
+    assert.deepEqual(bounded.charged(), [['estimated', 100]]);
+    const long = streamHarness({ reasoningEnabled: () => true });
+    long.cut(1_000_000);
+    assert.deepEqual(long.charged(), [['estimated', CEILING]]);
+  });
+
+  it('never charges less than it relayed, even past the output the request allowed', () => {
+    const over = streamHarness({}, 32);
+    over.at(1_000, [{ stage: 'chunk', delta: { text: 'x'.repeat(80) } }]);
+    over.cut(4_700);
+    assert.deepEqual(over.charged(), [['estimated', 80]]);
+  });
+
+  it('times the window by the stream clock at the cut, held before cleanup, and never below zero', () => {
+    const held = streamHarness();
+    held.at(1_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
+    held.cutThenClean(4_700, 60_000);
+    assert.deepEqual(held.charged(), [['estimated', 3 + unseen(1_000, 4_700)]]);
+    // A cut read before the last output's instant still charges what was relayed and the grace.
+    const behind = streamHarness();
+    behind.at(15_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
+    behind.cut(11_000);
+    assert.deepEqual(behind.charged(), [['estimated', 3 + unseen(0, 0)]]);
+  });
+
+  it('keeps the ceiling for buffered calls, missing deployment facts and provider fallbacks', () => {
+    const fallback: ProviderFallbackTarget = { model: 'gpt-test-mini', maxTokens: 4 };
+    for (const plan of [{ streamed: false }, { streamCutPolicyFor: () => undefined }, { reasoningEnabled: () => undefined }, { providerFallbacks: [fallback] }] as const) {
+      const s = streamHarness(plan);
+      s.at(1_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
+      s.cut(4_700);
+      assert.equal(s.settled[0]?.usage?.outputTokens, CEILING, JSON.stringify(plan));
+      assert.equal(s.settled[0]?.pricing, 'estimated');
+    }
+  });
+
+  it('keeps the full allowance until an environment credential is proved at signing', () => {
+    for (const origin of ['environment', 'global', 'workspace', undefined] as const) {
+      const s = streamHarness({ signedCredentialOrigin: () => origin });
+      s.cut(1_000);
+      assert.deepEqual(s.charged(), [['estimated', origin === 'environment' ? unseen(0, 1_000) : CEILING]], origin);
+    }
+  });
+
+  it('prices a usage the provider reported exactly as before, however the stream ended', () => {
+    const usage = { inputTokens: 7, outputTokens: 3, totalTokens: 10 };
+    const completed = streamHarness();
+    completed.at(1_000, [{ stage: 'chunk', delta: { text: 'abc' } }, { stage: 'completion', durationMs: 1, response: { usage } }]);
+    // A usage frame that arrived before the cut is the call's, not an estimate.
+    const framed = streamHarness();
+    framed.at(1_000, [{ stage: 'chunk', delta: { text: 'abc', usage } }]);
+    framed.cut(4_700);
+    for (const s of [completed, framed]) assert.deepEqual(s.settled.map((entry) => [entry.pricing, entry.usage]), [['priced', { inputTokens: 7, outputTokens: 3 }]]);
+    // An input Anthropic's message_start reported is kept beside the relayed output.
+    const opened = streamHarness();
+    opened.at(500, [responses({ type: 'response.created', response: { id: 'r', status: 'in_progress', output: [], usage: { inputTokens: 42, outputTokens: 0, totalTokens: 42 } } })]);
+    opened.at(1_000, [responses({ type: 'response.output_text.delta', delta: 'hi' })]);
+    opened.cut(4_700);
+    assert.equal(opened.settled[0]?.pricing, 'estimated');
+    assert.equal(opened.settled[0]?.usage?.inputTokens, 42);
+    assert.equal(opened.settled[0]?.usage?.outputTokens, 2 + unseen(1_000, 4_700));
+  });
+});
+
+describe('the spend meter: a cut stream, through the real decoders', () => {
+  const CEILING = 524_288;
+  function decoded(protocol: 'messages' | 'responses' | 'google', plan: Partial<MeterPlan> = {}, outputBound?: number, origin: 'anthropic' | 'minimax' = 'anthropic', hasProfile = true) {
+    const settled: SpendSettlement[] = [];
+    let now = 0;
+    const meter = createRequestMeter({
+      requestId: 'req_mock_decoded', admittedAt: 0, scopes: [{ kind: 'key', id: 'K' }], pricer,
+      settle: (entry) => settled.push(entry), now: () => 0,
+      inputEstimate: () => 10, outputBound: () => outputBound, warn: () => undefined,
+    });
+    const streamClock = createStreamClock(() => now);
+    const providerUsage = createProviderUsageChannel();
+    const observer = meter.observer({ streamed: true, streamClock, providerUsage, streamCutPolicyFor: () => testCutPolicy, signedCredentialOrigin: () => 'environment', reasoningEnabled: () => true, outputCeiling: () => CEILING, ...plan });
+    const selected = protocol === 'google' && hasProfile ? { ...route, provider: { ...route.provider, profile: GEMINI_PROFILE } } : route;
+    chat(observer, [{ stage: 'route-select', route: selected }, { stage: 'pre-submit', request: {}, protocol }]);
+    const anthropic = createAnthropicStreamDecoder({ profile: ANTHROPIC_MESSAGES_PROFILE, publicResponseIdFor: () => 'resp_public' }, origin, { onUsage: providerUsage.report });
+    const responses = createResponsesStreamDecoder({ profile: OPENAI_RESPONSES_PROFILE, publicResponseIdFor: () => 'resp_public' });
+    const gemini = createGeminiStreamDecoder({ profile: GEMINI_PROFILE, publicResponseIdFor: () => 'resp_public' });
+    const relay = (events: readonly ModelStreamEvent[]) => chat(observer, events.map((event) => ({ stage: 'chunk', protocol, event })));
+    return {
+      /** Native Anthropic frames at `ms`, as the provider sent them. */
+      messages: (ms: number, frames: readonly Record<string, unknown>[]) => { now = ms; for (const frame of frames) relay(anthropic.decode(String(frame['type']), frame)); },
+      /** Native Responses frames at `ms`. */
+      responses: (ms: number, frames: readonly Record<string, unknown>[]) => { now = ms; for (const frame of frames) relay(responses.decode(frame)); },
+      google: (ms: number, part: Record<string, unknown>) => { now = ms; relay(gemini.decode({ responseId: 'native', modelVersion: 'fixture-model', candidates: [{ content: { role: 'model', parts: [part] } }] })); },
+      cut: (ms: number) => { now = ms; streamClock.cut(); meter.finish(); },
+      output: () => settled.map((entry) => [entry.pricing, entry.usage?.outputTokens]),
+      settled,
+    };
+  }
+  const messageStart = { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-test', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 7, output_tokens: 1 } } };
+  const block = (index: number, content_block: Record<string, unknown>) => ({ type: 'content_block_start', index, content_block });
+  const delta = (index: number, value: Record<string, unknown>) => ({ type: 'content_block_delta', index, delta: value });
+  const stop = (index: number) => ({ type: 'content_block_stop', index });
+  const responseCreated = { type: 'response.created', sequence_number: 0, response: { id: 'resp_1', object: 'response', status: 'in_progress', model: 'gpt-test', output: [], created_at: 1 } };
+
+  it('times reasoning from the dispatch when Anthropic redacts part of it, though other thinking streamed', () => {
+    const s = decoded('messages');
+    s.messages(1_000, [messageStart, block(0, { type: 'thinking', thinking: '', signature: '' }), delta(0, { type: 'thinking_delta', thinking: 'step' }), delta(0, { type: 'signature_delta', signature: 'sig' }), stop(0)]);
+    s.messages(2_000, [block(1, { type: 'redacted_thinking', data: 'opaque' }), stop(1)]);
+    s.messages(5_000, [block(2, { type: 'text', text: '' }), delta(2, { type: 'text_delta', text: 'answer!!' })]);
+    s.cut(5_000);
+    // The dispatch is the anchor even though the provider also streamed thinking text.
+    assert.deepEqual(s.output(), [['estimated', 12 + unseen(0, 5_000)]]);
+  });
+
+  it('uses dispatch for signed Anthropic summaries and the last output for signed MiniMax thinking', () => {
+    for (const origin of ['anthropic', 'minimax'] as const) {
+      const s = decoded('messages', {}, undefined, origin);
+      s.messages(1_000, [messageStart, block(0, { type: 'thinking', thinking: '', signature: '' }), delta(0, { type: 'thinking_delta', thinking: 'step' }), delta(0, { type: 'signature_delta', signature: 'sig' }), stop(0)]);
+      s.messages(5_000, [block(1, { type: 'text', text: '' }), delta(1, { type: 'text_delta', text: 'answer!!' })]);
+      s.cut(5_000);
+      assert.deepEqual(s.output(), [['estimated', 12 + unseen(origin === 'anthropic' ? 0 : 5_000, 5_000)]], origin);
+    }
+  });
+
+  it('times an open Anthropic thinking block from dispatch before the signature arrives', () => {
+    const s = decoded('messages');
+    s.messages(3_000, [messageStart, block(0, { type: 'thinking', thinking: '', signature: '' }), delta(0, { type: 'thinking_delta', thinking: 'step' })]);
+    s.cut(5_000);
+    assert.deepEqual(s.output(), [['estimated', 4 + unseen(0, 5_000)]]);
+  });
+
+  it('times Gemini thought summaries from dispatch with or without a thought signature', () => {
+    for (const signature of [undefined, 'c2ln']) {
+      const s = decoded('google', {}, undefined, 'anthropic', signature === undefined);
+      s.google(1_000, { text: 'step', thought: true });
+      s.google(5_000, { text: 'answer!!', thoughtSignature: signature });
+      s.cut(5_000);
+      assert.deepEqual(s.output(), [['estimated', 12 + unseen(0, 5_000)]], String(signature));
+    }
+  });
+
+  it('times reasoning from the dispatch when a Responses reasoning item carries encrypted content or a summary, though some streamed as text', () => {
+    for (const reasoning of [{ summary: [], encrypted_content: 'opaque' }, { summary: [{ type: 'summary_text', text: 'brief' }] }]) {
+      const s = decoded('responses');
+      s.responses(1_000, [responseCreated, { type: 'response.output_item.added', sequence_number: 1, output_index: 0, item: { type: 'reasoning', id: 'rs_1', status: 'in_progress', summary: [] } },
+        { type: 'response.reasoning_text.delta', sequence_number: 2, item_id: 'rs_1', output_index: 0, content_index: 0, delta: 'step' },
+        { type: 'response.output_item.done', sequence_number: 3, output_index: 0, item: { type: 'reasoning', id: 'rs_1', status: 'completed', ...reasoning } }]);
+      s.responses(5_000, [{ type: 'response.output_item.added', sequence_number: 4, output_index: 1, item: { type: 'message', id: 'msg_1', status: 'in_progress', role: 'assistant', content: [] } },
+        { type: 'response.output_text.delta', sequence_number: 5, item_id: 'msg_1', output_index: 1, content_index: 0, delta: 'answer!!', logprobs: [] }]);
+      s.cut(5_000);
+      // The 12 visible bytes are charged alongside the window from dispatch.
+      assert.deepEqual(s.output(), [['estimated', 12 + unseen(0, 5_000)]], JSON.stringify(reasoning));
+    }
+  });
+
+  it('counts tool input a Responses item carries whole, and input already streamed as deltas once', () => {
+    for (const streamedFirst of [false, true]) {
+      const s = decoded('responses', { reasoningEnabled: () => false });
+      const call = { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'lookup', arguments: '{"city":"Paris"}' };
+      s.responses(1_000, [responseCreated, { type: 'response.output_item.added', sequence_number: 1, output_index: 0, item: { ...call, status: 'in_progress', arguments: '' } },
+        ...(streamedFirst ? [{ type: 'response.function_call_arguments.delta', sequence_number: 2, item_id: 'fc_1', output_index: 0, delta: '{"city":"Paris"}' }] : []),
+        { type: 'response.output_item.done', sequence_number: 3, output_index: 0, item: { ...call, status: 'completed' } },
+        // A second item still open, so the cut is not in the tail after every item is done.
+        { type: 'response.output_item.added', sequence_number: 4, output_index: 1, item: { type: 'message', id: 'msg_1', status: 'in_progress', role: 'assistant', content: [] } }]);
+      s.cut(1_000);
+      assert.deepEqual(s.output(), [['estimated', 16 + unseen(1_000, 1_000)]], String(streamedFirst));
+    }
+  });
+
+  it('keeps all 80 bytes of Responses tool arguments carried only on item done against a 32-token request bound', () => {
+    const s = decoded('responses', { streamCutPolicyFor: () => undefined, reasoningEnabled: () => false }, 32);
+    const call = { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'lookup' };
+    s.responses(1_000, [responseCreated,
+      { type: 'response.output_item.added', sequence_number: 1, output_index: 0, item: { ...call, status: 'in_progress', arguments: '' } },
+      { type: 'response.output_item.done', sequence_number: 2, output_index: 0, item: { ...call, status: 'completed', arguments: JSON.stringify({ x: 'x'.repeat(72) }) } },
+    ]);
+    s.cut(1_000);
+    assert.deepEqual(s.output(), [['estimated', 80]]);
+  });
+
+  it('keeps the old allowance on the tail where Anthropic has counted usage it has not yet sent', () => {
+    const tail = decoded('messages', { reasoningEnabled: () => false });
+    tail.messages(1_000, [messageStart, block(0, { type: 'text', text: '' }), delta(0, { type: 'text_delta', text: 'done' }), stop(0)]);
+    tail.cut(1_000);
+    assert.deepEqual(tail.output(), [['estimated', CEILING]]);
+    // Cut while its text block is still open, the same stream is timed.
+    const open = decoded('messages', { reasoningEnabled: () => false });
+    open.messages(1_000, [messageStart, block(0, { type: 'text', text: '' }), delta(0, { type: 'text_delta', text: 'done' })]);
+    open.cut(1_000);
+    assert.deepEqual(open.output(), [['estimated', 4 + unseen(1_000, 1_000)]]);
+  });
+
+  it('prices final Anthropic usage on an empty turn cut before message_stop', () => {
+    const s = decoded('messages', { streamCutPolicyFor: () => undefined });
+    s.messages(0, [messageStart]);
+    s.messages(1_000, [{ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 23_000 } }]);
+    s.cut(1_000);
+    assert.deepEqual(s.settled.map((entry) => [entry.pricing, entry.usage]), [['priced', { inputTokens: 7, outputTokens: 23_000 }]]);
+  });
+
+  it('estimates an empty Anthropic pause_turn cut before message_stop', () => {
+    const s = decoded('messages');
+    s.messages(0, [messageStart]);
+    s.messages(1_000, [{ type: 'message_delta', delta: { stop_reason: 'pause_turn', stop_sequence: null }, usage: { output_tokens: 0 } }]);
+    s.cut(1_000);
+    assert.deepEqual(s.settled.map((entry) => [entry.pricing, entry.usage]), [['estimated', { inputTokens: 7, outputTokens: 1_050 }]]);
+  });
+
+  it('estimates an empty Anthropic turn cut after a nonterminal usage update', () => {
+    const s = decoded('messages');
+    s.messages(0, [messageStart]);
+    s.messages(1_000, [{ type: 'message_delta', delta: { stop_reason: null, stop_sequence: null }, usage: { output_tokens: 1 } }]);
+    s.cut(1_000);
+    assert.deepEqual(s.output(), [['estimated', unseen(0, 1_000)]]);
+  });
+
+  it('keeps the allowances for provider fallbacks when an Anthropic usage update lacks the terminal response', () => {
+    const s = decoded('messages', { providerFallbacks: [{ model: 'fallback-test', maxTokens: 32 }] });
+    s.messages(0, [messageStart]);
+    s.messages(1_000, [{ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 23_000 } }]);
+    s.cut(1_000);
+    assert.deepEqual(s.output(), [['estimated', CEILING], ['estimated', 32]]);
   });
 });

@@ -41,6 +41,9 @@ import {
   type CatalogueArtifact,
   type CompiledDeployment,
   type CompiledOperationContract,
+  type Endpoint,
+  type ProviderApi,
+  type ProviderTenant,
   type CompiledDegradationDecision,
   type ProjectionContract,
   type CompiledDeploymentGroup,
@@ -64,6 +67,28 @@ import { mixesContinuationDomains, VERTEX_HOSTS } from './vertex-hosts.js';
 
 function compareId(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Pin the transport and default-tier credential binding a cancellation review observed. */
+export function streamCancellationTransportDigest(
+  api: Pick<ProviderApi, 'providerApiId' | 'adapterManifestRef' | 'nativeTransport' | 'authProfiles'>,
+  endpoint: Pick<Endpoint, 'endpointId' | 'native' | 'modelPathSegments'>,
+  tenant: Pick<ProviderTenant, 'credentialResolverRef'>,
+  operation: Pick<CompiledOperationContract, 'requestContractId' | 'streamContractId' | 'authProfileId'>,
+): string {
+  return contentDigest('stream-cancellation-transport.v1', {
+    providerApiId: api.providerApiId,
+    endpointId: endpoint.endpointId,
+    adapter: api.adapterManifestRef,
+    transport: api.nativeTransport ?? null,
+    native: endpoint.native ?? null,
+    modelPathSegments: endpoint.modelPathSegments ?? null,
+    credentialResolver: tenant.credentialResolverRef,
+    requestContractId: operation.requestContractId,
+    streamContractId: operation.streamContractId,
+    authProfileId: operation.authProfileId,
+    authProfile: api.authProfiles?.[operation.authProfileId] ?? null,
+  } as JsonValue);
 }
 
 function exactJson(left: unknown, right: unknown): boolean {
@@ -1291,6 +1316,8 @@ function compileProviderConfigurationInFull(input: {
     throw new Error('ModelGroups require a ModelGroup strategy registry');
   }
   const modelMetadata = input.modelMetadata === undefined ? undefined : validateModelMetadataArtifact(input.modelMetadata);
+  const measuredVariants = new Map(modelMetadata?.models.map(({ modelId, variants }) => [modelId,
+    new Map(variants.map((variant) => [variant.variantId, variant.medianAnswerOutputTokensPerSecond]))] as const));
   for (const [id, tree] of Object.entries(tenant.modelGroupStrategies ?? {})) {
     compileOperatorModelGroupStrategy(id, tree);
     if (modelGroupStrategyRegistry?.strategies.some((strategy) => strategy.id === id)) throw new Error('Operator strategy id uses the reviewed namespace');
@@ -1419,6 +1446,11 @@ function compileProviderConfigurationInFull(input: {
       }
     }
 
+    const wireModelId = providerTenant.modelOverrides?.[endpoint.modelId];
+    const resolvedWireModelId = wireModelId ?? endpoint.upstreamModelId;
+    const speeds = endpoint.variants?.map(({ variantId }) => measuredVariants.get(endpoint.modelId)?.get(variantId));
+    const measuredSpeed = resolvedWireModelId === endpoint.upstreamModelId && speeds?.length
+      && speeds.every((speed) => speed !== undefined) ? Math.max(...speeds) : undefined;
     const operations = deployment.operationIds.map((operationId) => {
       const route = endpoint.routes.find((candidate) => candidate.operationId === operationId);
       if (route === undefined) throw new Error(`Endpoint ${endpoint.endpointId} has no route for ${operationId}`);
@@ -1453,6 +1485,14 @@ function compileProviderConfigurationInFull(input: {
         behaviorRegistry,
         `Deployment ${deployment.deploymentId}/${operationId}`,
       );
+      // Templated origins can select a different host, region or project at run time.
+      const cancellation = providerApi.slots === undefined ? endpoint.streamCancellation?.filter((evidence) =>
+        evidence.operationId === operationId && evidence.nativeOperationId === route.nativeOperationId
+        && evidence.providerDialectId === manifestOperation.providerDialectId && evidence.wireModelId === resolvedWireModelId
+        && evidence.origin === providerApi.origin && evidence.providerTenantId === providerTenant.providerTenantId
+        && evidence.transportDigest === streamCancellationTransportDigest(providerApi, endpoint, providerTenant, manifestOperation)) : undefined;
+      if (cancellation !== undefined && cancellation.length > 1) throw new Error(`Deployment ${deployment.deploymentId}/${operationId} has ambiguous stream cancellation evidence`);
+      const timing = cancellation?.[0];
       return {
         operationId,
         providerDialectId: manifestOperation.providerDialectId,
@@ -1460,6 +1500,8 @@ function compileProviderConfigurationInFull(input: {
         ...(route.hostDefaultReasoningEffort === undefined ? {} : { hostDefaultReasoningEffort: route.hostDefaultReasoningEffort }),
         ...(route.thinkingBudgetLevels === undefined ? {} : { thinkingBudgetLevels: route.thinkingBudgetLevels }),
         authProfileId: manifestOperation.authProfileId,
+        ...(timing === undefined ? {} : { streamCancellation: { stopBoundMs: timing.stopBoundMs,
+          ...(timing.relayLagBoundMs === undefined ? {} : { relayLagBoundMs: timing.relayLagBoundMs }) } }),
         ...(providerApi.authProfiles === undefined ? {} : { authProfile: (() => {
           const profile = providerApi.authProfiles[manifestOperation.authProfileId];
           if (profile === undefined) throw new Error('ProviderAPI has no selected reviewed auth profile');
@@ -1478,7 +1520,6 @@ function compileProviderConfigurationInFull(input: {
       };
     });
 
-    const wireModelId = providerTenant.modelOverrides?.[endpoint.modelId];
     const nativeBatch = providerApi.nativeBatchSubmission
       ?? ((wireModelId ?? endpoint.upstreamModelId) === endpoint.upstreamModelId ? endpoint.nativeBatch : undefined);
     return {
@@ -1497,6 +1538,7 @@ function compileProviderConfigurationInFull(input: {
       modelId: endpoint.modelId,
       endpointId: endpoint.endpointId,
       upstreamModelId: endpoint.upstreamModelId,
+      ...(measuredSpeed === undefined ? {} : { medianAnswerOutputTokensPerSecond: measuredSpeed }),
       ...(wireModelId === undefined ? {} : { wireModelId }),
       ...(endpoint.modelPathSegments === undefined ? {} : { modelPathSegments: endpoint.modelPathSegments }),
       providerTenantId: providerTenant.providerTenantId,

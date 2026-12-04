@@ -14,15 +14,15 @@ import { MASTER } from '../access/access.fixtures.js';
 import { NANO_USD_PER_USD } from '../access/contract/index.js';
 import { GatewayError } from '@tokedex/engine';
 import { trustedChatPathPrefix } from '@tokedex/provider-runtime-assets/trusted-composition';
-import { defaultTestAuthority, resealedTestAuthority } from '../compiled/installed-authority.fixtures.js';
-import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
+import { defaultTestAuthority, resealedTestAuthority, testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
+import { CatalogueArtifactSchema, TenantConfigurationSchema, sealArtifact, streamCancellationTransportDigest, validateModelMetadataArtifact, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { compilePriceCard, type PriceCardInput } from '@tokedex/provider-configuration/pricing';
 import { flatEndpoint, installedMetadataWith, scheduledMetadata, type FixtureScheduleEntry } from '../pricing/catalogue-prices.fixtures.js';
 import { priceKeyId, type DeploymentPriceInput, type PriceSnapshot } from '../pricing/pricer.js';
 import type { Pricer, ResolvedPrice } from '../pricing/types.js';
 import { createObservabilityRecorder, type GatewayObservability } from '../observability/observability-recorder.js';
 import type { OtelExportRecord, OtelGatewayRequestOutcome } from '../observability/otel.js';
-import { MASTER_KEY, OWNER, mintPlaygroundKey, largestOutputCeiling, limitsHarness, raisedOutputCeilingAuthority, outputCeilingModels, tieredPriceModels, upstreamAnswer, type LimitsHarness } from './limits.fixtures.js';
+import { MASTER_KEY, OWNER, mintPlaygroundKey, largestOutputCeiling, limitsHarness, limitsModel, raisedOutputCeilingAuthority, outputCeilingModels, pricedModelOn, tieredPriceModels, upstreamAnswer, type LimitsHarness } from './limits.fixtures.js';
 import { requestedMaxOutputTokens } from './port.js';
 import { DEFAULT_UNREPORTED_OUTPUT_TOKENS } from './meter.js';
 import { EMPTY_LIMITS } from './snapshot.js';
@@ -62,6 +62,60 @@ async function drained(response: Promise<Response>): Promise<Response> {
 
 const wire = 'google';
 
+function streamCancellationAuthority(scope: 'verified' | 'speed-only' | 'other-operation' | 'other-native' | 'other-wire' | 'other-model' | 'other-origin' | 'other-tenant' | 'other-transport' | 'wire-override' | 'no-speed' | 'mixed-speeds' | 'missing-variant-speed') {
+  const base = defaultTestAuthority();
+  const authoring = base.authoring;
+  const compiled = base.authority.input as CompiledProviderConfiguration;
+  const { model } = limitsModel(base);
+  const group = compiled.deploymentGroups.find((entry) => entry.publicModelId === model && entry.clientDialectId === 'google.generate-content')!;
+  const deployment = compiled.deployments.find((entry) => entry.deploymentId === group.deploymentIds[0])!;
+  const operation = deployment.operations.find((entry) => entry.operationId === group.operation.operationId)!;
+  const catalogue = CatalogueArtifactSchema.parse(authoring.catalogue);
+  const tenant = TenantConfigurationSchema.parse(authoring.tenantConfiguration);
+  const endpoint = catalogue.endpoints.find((entry) => entry.endpointId === deployment.endpointId)!;
+  const providerApi = catalogue.providerApis.find((entry) => entry.providerApiId === deployment.providerApiId)!;
+  const providerTenant = tenant.providerTenants.find((entry) => entry.providerTenantId === deployment.providerTenantId)!;
+  const evidence = {
+    operationId: scope === 'other-operation' ? 'other.operation' : operation.operationId,
+    nativeOperationId: scope === 'other-native' ? 'other.native.operation' : operation.nativeOperationId,
+    providerDialectId: scope === 'other-wire' ? 'other.wire' : operation.providerDialectId,
+    wireModelId: scope === 'other-model' ? 'another-model' : deployment.upstreamModelId,
+    origin: scope === 'other-origin' ? 'https://other.example' : providerApi.origin,
+    providerTenantId: scope === 'other-tenant' ? 'other-tenant' : providerTenant.providerTenantId,
+    transportDigest: scope === 'other-transport' ? `sha256:${'0'.repeat(64)}` : streamCancellationTransportDigest(providerApi, endpoint, providerTenant, operation),
+    serviceTier: 'default', stopBoundMs: 750,
+    evidence: { documentation: 'https://example.test/stream-review', reviewedAt: '2026-12-04', method: 'Synthetic stop observation.' },
+  } as const;
+  const metadata = validateModelMetadataArtifact(authoring.modelMetadata);
+  const mixed = scope === 'mixed-speeds' || scope === 'missing-variant-speed';
+  const secondVariant = { variantId: 'fixture-faster', displayName: 'Faster fixture variant', reasoning: 'disabled' } as const;
+  const { contentDigest: _catalogueDigest, revision: _catalogueRevision, ...catalogueBody } = catalogue;
+  const { contentDigest: _metadataDigest, revision: _metadataRevision, ...metadataBody } = metadata;
+  const { contentDigest: _tenantDigest, revision: _tenantRevision, ...tenantBody } = tenant;
+  const installed = testAuthorityOver({
+    ...authoring,
+    catalogue: scope === 'speed-only' ? catalogue : sealArtifact('catalogue.v1', { ...catalogueBody,
+      endpoints: catalogue.endpoints.map((entry) => entry !== endpoint ? entry : {
+        ...entry, streamCancellation: [evidence], ...(mixed ? { variants: [...entry.variants ?? [], secondVariant] } : {}),
+      }),
+    }),
+    tenantConfiguration: scope !== 'wire-override' ? tenant : sealArtifact('tenant-configuration.v1', { ...tenantBody,
+      providerTenants: tenant.providerTenants.map((entry) => entry !== providerTenant ? entry : {
+        ...entry, modelOverrides: { ...entry.modelOverrides, [endpoint.modelId]: 'overridden-wire-model' },
+      }),
+    }),
+    modelMetadata: scope === 'no-speed' ? metadata : sealArtifact('model-metadata.v3', { ...metadataBody, models: metadata.models.map((entry) => entry.modelId !== deployment.modelId ? entry : {
+      ...entry, variants: [
+        ...entry.variants.map((variant) => ({ ...variant, medianAnswerOutputTokensPerSecond: 200 })),
+        ...(mixed ? [{ ...entry.variants[0]!, variantId: secondVariant.variantId,
+          ...(scope === 'mixed-speeds' ? { medianAnswerOutputTokensPerSecond: 300 } : {}) }] : []),
+      ].sort((left, right) => left.variantId < right.variantId ? -1 : left.variantId > right.variantId ? 1 : 0),
+    }) }),
+  });
+  const effective = (installed.authority.input as CompiledProviderConfiguration).deployments.find((entry) => entry.deploymentId === deployment.deploymentId)!;
+  return { installed, effective, operationId: operation.operationId };
+}
+
 /** A recorder that keeps each call's terminal, and the cost on it in nano-USD. */
 function spanCosts() {
   const calls: OtelExportRecord[] = [];
@@ -83,6 +137,23 @@ function heldCall() {
 }
 
 describe('metering', () => {
+  it('prices a Messages stream that breaks after final upstream usage and before message_stop', async () => {
+    const { model, provider, upstream } = pricedModelOn('anthropic.messages', 'anthropic.messages');
+    const harness = await limitsHarness();
+    await harness.price(DOLLAR, { provider, model: upstream });
+    const { token } = await harness.key();
+    const frames = [
+      { type: 'message_start', message: { id: 'msg_empty', type: 'message', role: 'assistant', model: upstream, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 7, output_tokens: 1 } } },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 17 } },
+    ];
+    harness.upstream.answer = () => new Response(frames.map((frame) => `event: ${frame.type}\ndata: ${JSON.stringify(frame)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+
+    const response = await drained(harness.request('messages', token, { model, stream: true, max_tokens: 32 }));
+    assert.equal(response.status, 200);
+    assert.deepEqual((await harness.settlements()).map((entry) => [entry.pricing, entry.usage]), [['priced', { inputTokens: 7, outputTokens: 17 }]]);
+    assert.equal(harness.gate.inFlight(), 0);
+  });
+
   it('charges a stream cancelled before its usage frame an estimate, never nothing', async () => {
     const harness = await limitsHarness();
     await harness.price(DOLLAR);
@@ -102,6 +173,62 @@ describe('metering', () => {
     assert.equal(settled?.costNanoUsd, usd((settled!.usage!.inputTokens ?? 0) + (settled!.usage!.outputTokens ?? 0)));
     assert.equal(harness.ledger.spent({ kind: 'key', id: keyId }, 'total', harness.now), settled?.costNanoUsd);
     assert.equal(harness.gate.inFlight(), 0, 'the cancelled request released its slot');
+  });
+
+  it.each(['other-operation', 'other-native', 'other-wire', 'other-model', 'other-origin', 'other-tenant', 'other-transport', 'wire-override'] as const)(
+    'leaves cancellation eligibility absent when the evidence names %s', (scope) => {
+      const { effective, operationId } = streamCancellationAuthority(scope);
+      assert.equal(effective.operations.find((operation) => operation.operationId === operationId)?.streamCancellation, undefined);
+    });
+
+  it('uses the highest reachable median only when all reachable variants have measurements', () => {
+    const measured = streamCancellationAuthority('mixed-speeds').effective;
+    assert.equal(measured.medianAnswerOutputTokensPerSecond, 300);
+    const incomplete = streamCancellationAuthority('missing-variant-speed').effective;
+    assert.equal(incomplete.medianAnswerOutputTokensPerSecond, undefined);
+  });
+
+  it.each(['verified', 'sealed-credential', 'no-speed', 'speed-only'] as const)('settles a cancelled stream with %s cancellation inputs', async (scope) => {
+    const { installed, effective, operationId } = streamCancellationAuthority(scope === 'sealed-credential' ? 'verified' : scope);
+    assert.equal(effective.medianAnswerOutputTokensPerSecond, scope === 'no-speed' ? undefined : 200);
+    assert.equal(effective.operations.find((operation) => operation.operationId === operationId)?.streamCancellation?.stopBoundMs,
+      scope === 'speed-only' ? undefined : 750);
+    const credentialName = effective.credentialResolverRef.reference;
+    const harness = await limitsHarness({
+      installed, baseEnv: { ...ENV, [credentialName]: 'synthetic-ambient' },
+      ...(scope === 'sealed-credential' ? { sealedCredential: { name: credentialName, value: 'synthetic-sealed' } } : {}),
+      given: ({ access, limits }) => ({ access, limits: {
+        ...limits,
+        admit(auth, options) {
+          const admission = limits.admit(auth, options);
+          return { ...admission, observer(plan) {
+            const clock = plan?.streamClock;
+            return admission.observer(clock === undefined ? plan : { ...plan, streamClock: {
+              ...clock, now: () => 0, cutAt: () => clock.cutAt() === undefined ? undefined : 1_000,
+            } });
+          } };
+        },
+      } }),
+    });
+    await harness.price(DOLLAR);
+    const { token } = await harness.key();
+    let signedKey: string | null = null;
+    harness.upstream.answer = (_url, _calls, request) => {
+      signedKey = request.headers.get('x-goog-api-key');
+      return heldStream(GOOGLE_CHUNK);
+    };
+    const response = await harness.request(wire, token, { stream: true, generationConfig: { maxOutputTokens: 4_096 } });
+    const reader = response.body!.getReader();
+    assert.equal((await reader.read()).done, false);
+    await reader.cancel();
+    await settle();
+    assert.equal(signedKey, scope === 'sealed-credential' ? 'synthetic-sealed' : 'synthetic-ambient');
+    const [settled] = await harness.settlements();
+    assert.deepEqual([settled?.kind, settled?.pricing], ['attempt', 'estimated']);
+    // Twelve relayed bytes and 1.75 seconds at three times the 200 tok/s median.
+    assert.equal(settled?.usage?.outputTokens, scope === 'verified' ? 1_062 : 4_096);
+    assert.equal(settled?.costNanoUsd, usd((settled!.usage!.inputTokens ?? 0) + (settled!.usage!.outputTokens ?? 0)));
+    assert.equal(harness.gate.inFlight(), 0);
   });
 
   it('settles an abandoned input-heavy request from its bytes without claiming reported usage', async () => {

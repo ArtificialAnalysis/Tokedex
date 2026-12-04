@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "x-ai/grok-4.20",
+          "model": "x-ai/grok-4.5",
           "input": "Hello",
           "prompt_cache_key": "会話 fixture",
           "prompt_cache_retention": "24h"
@@ -43,5 +43,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "d4220006f940dedf8edc99d50a7b14b3ee579cfb33bee8f5095a0557e7b33d8c"
+  "caseDigest": "febb1f17e05e84dec54a9069a27d65b1c3aafaeb3c5e5b0ba5c7a53a048dcb5b"
 }

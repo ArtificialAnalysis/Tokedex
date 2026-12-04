@@ -888,7 +888,8 @@ describe('compiled gateway mutable-store composition', () => {
     (bound.deployment as { operations: unknown[] }).operations = [sigv4];
     assert.equal(ports.authentication.isReady(bound), true);
     const secrets: string[] = [];
-    const headers = await ports.authentication.resolve(bound, sigv4 as never)({ method: 'POST', url: 'https://fixture-service.us-east-1.amazonaws.com/v1/invoke', headers: { 'content-type': 'application/json' }, body: '{}' }, {
+    const signedOrigins: string[] = [];
+    const headers = await ports.authentication.resolve(bound, sigv4 as never, (origin) => signedOrigins.push(origin))({ method: 'POST', url: 'https://fixture-service.us-east-1.amazonaws.com/v1/invoke', headers: { 'content-type': 'application/json' }, body: '{}' }, {
       signal: new AbortController().signal, registerSensitiveValues: (...values) => { secrets.push(...values); },
     });
     assert.match(headers['authorization']!, /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/20260102\/us-east-1\/fixture-service\/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token, Signature=[0-9a-f]{64}$/u);
@@ -904,10 +905,11 @@ describe('compiled gateway mutable-store composition', () => {
     // A sealed companion is read from custody, before the ambient environment.
     const sealed = createCompiledGatewayDepsFromStore({ state: stateWithSealedBinding('FIXTURE_AWS_KEY_ID'), baseEnv, authority, installed: authority,
       resolveSealedKey: (_state, name) => (name === 'FIXTURE_AWS_KEY_ID' ? 'AKIDSEALED' : assert.fail(name)), isSealedKeyReady: () => true }).compiled.ports;
-    const sealedHeaders = await sealed.authentication.resolve(bound, sigv4 as never)({ method: 'POST', url: 'https://fixture-service.us-east-1.amazonaws.com/v1/invoke', headers: {}, body: '{}' }, {
+    const sealedHeaders = await sealed.authentication.resolve(bound, sigv4 as never, (origin) => signedOrigins.push(origin))({ method: 'POST', url: 'https://fixture-service.us-east-1.amazonaws.com/v1/invoke', headers: {}, body: '{}' }, {
       signal: new AbortController().signal, registerSensitiveValues: () => {},
     });
     assert.match(sealedHeaders['authorization']!, /Credential=AKIDSEALED\//u);
+    assert.deepEqual(signedOrigins, ['environment', 'global']);
 
     // The secret's own reference is never an ambient AWS name, the gateway's KMS identity.
     const ambientAuthority = { ...standIn(), input: { deployments: [{ providerId: 'fixture', credentialResolverRef: { kind: 'environment', reference: 'AWS_SECRET_ACCESS_KEY' }, operations: [sigv4] }] } as never };

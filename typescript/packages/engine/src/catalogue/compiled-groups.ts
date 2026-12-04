@@ -104,6 +104,7 @@ import type {
   ToolDefinition,
   SensitiveValueResolver,
   CanonicalResponse,
+  Usage,
 } from '@tokedex/core/ir';
 import {
   compileValidatedCatalogueAdapterBindings,
@@ -383,6 +384,8 @@ export interface CompiledExecutionContext {
   readonly onProviderKeyAttempt?: () => void;
   /** Nonsecret identity after successful signing; observation never changes execution. */
   readonly onProviderKeySigned?: (key: CompiledServingKey) => void;
+  /** Credential provenance after successful direct signing, when the resolver can attest to it. */
+  readonly onCredentialSigned?: Parameters<CompiledAuthenticationResolver['resolve']>[2];
   /** A failed inner key attempt, before its replacement begins; Core observes the outer invocation only. */
   readonly onProviderKeyRetry?: (error: RouterErrorData) => void;
   /**
@@ -411,6 +414,8 @@ export interface CompiledExecutionContext {
    */
   readonly captureRaw?: (raw: unknown) => void;
   readonly captureRawEvent?: (raw: unknown) => void;
+  /** Each attempt's usage as its provider reports it mid-stream, for the spend meter; kept whatever `keepRaw` says. */
+  readonly observeUsage?: (usage: Usage) => void;
   /** Gateway observation veto after checked native projection, before owned-state persistence. */
   readonly beforeNativeContinuationCommit?: (response: CanonicalResponse, receipt: CompiledServingReceipt) => void | Promise<void>;
   /** Called once if the served attempt's native events outgrow the buffered stream bound. */
@@ -7574,6 +7579,7 @@ export class CompiledGroupConfiguration {
       ...(observers.length === 0 ? {} : { observers }),
       ...(context.requestIdOverride === undefined ? {} : { requestIdOverride: context.requestIdOverride }),
       ...(this.#ports.keepRaw === true && context.captureRaw !== undefined ? { captureRaw: context.captureRaw } : {}),
+      ...(context.observeUsage === undefined ? {} : { observeUsage: context.observeUsage }),
       ...(this.#ports.keepRaw === true && context.captureRawEvent !== undefined ? {
         captureRawEvent: context.captureRawEvent,
         rawEventBudgetBytes: MAX_BUFFERED_STREAM_BYTES,
@@ -7783,14 +7789,15 @@ export class CompiledGroupConfiguration {
           operationId: group.group.operation.operationId,
           authentication: fileUris.length === 0 ? authentication : {
             ...authentication,
-            resolve: (identity, operation) => {
-              const authorize = authentication.resolve(identity, operation);
+            resolve: (identity, operation, onCredentialSigned) => {
+              const authorize = authentication.resolve(identity, operation, onCredentialSigned);
               return async (request, signing) => {
                 const account = await (fileAccount ??= context.authorizeProviderFiles!(fileUris));
                 return (account === undefined ? authorize : requireProviderFileAccount(authorize, account))(request, signing);
               };
             },
           },
+          ...(context.onCredentialSigned === undefined ? {} : { onCredentialSigned: context.onCredentialSigned }),
           ...(this.#ports.slotResolver === undefined ? {} : { slotResolver: this.#ports.slotResolver }),
           ...(this.#ports.fetchImpl === undefined ? {} : { fetchImpl: this.#ports.fetchImpl }),
           ...(this.#ports.keepRaw === undefined ? {} : { keepRaw: this.#ports.keepRaw }),

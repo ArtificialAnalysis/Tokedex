@@ -386,6 +386,8 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
     if (sealed !== undefined) return options.isSealedKeyReady?.(state, sealed) ?? false;
     return environmentSpelling(baseEnv, [name]) !== undefined;
   };
+  const hasSealedCompanion = ({ required, optional }: ReturnType<typeof companionReferences>) =>
+    sealedSpelling(state, [...required, ...optional]) !== undefined;
   // Installed is decided before any credential is looked up.
   const installed = (operation: Parameters<typeof resolveAuthProfile>[0]) => {
     try { return authorizers.supports(resolveAuthProfile(operation)); } catch { return false; }
@@ -427,7 +429,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
           },
         }),
         authentication: {
-          resolve: ({ tenantId, deployment }, operation) => {
+          resolve: ({ tenantId, deployment }, operation, onCredentialSigned) => {
             const reference = deployment.credentialResolverRef;
             if (reference.kind !== 'environment') {
               throw new GatewayError('Configuration', 'compiled credential binding must be an environment reference');
@@ -441,10 +443,11 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             if (profile.type === 'aws-sigv4' && names.some((name) => AMBIENT_AWS_CREDENTIAL_NAMES.includes(name))) {
               throw new GatewayError('Configuration', `compiled credential binding "${reference.reference}" is an ambient AWS name, which a signing profile never reads`);
             }
-            const { required, optional } = companionReferences(profile);
+            const companions = companionReferences(profile);
+            const { required, optional } = companions;
+            const sealed = sealedSpelling(state, names);
             // Undefined only when neither stored nor in the environment; a stored key that will not resolve is a custody fault.
             const readIfSet = (): string | undefined => {
-              const sealed = sealedSpelling(state, names);
               if (sealed !== undefined) {
                 if (options.resolveSealedKey === undefined) {
                   throw new GatewayError('Configuration', `compiled credential binding "${sealed}" is sealed but no custody resolver is installed`);
@@ -458,7 +461,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
               const name = environmentSpelling(baseEnv, names);
               return name === undefined ? undefined : baseEnv[name]!;
             };
-            return authorizers.authorizer(profile, scope, { candidateId: reference.reference, readCompanion: (name) => {
+            const authorize = authorizers.authorizer(profile, scope, { candidateId: reference.reference, readCompanion: (name) => {
               if (!required.includes(name) && !optional.includes(name)) {
                 throw new GatewayError('Configuration', `compiled credential binding "${name}" is not a companion of "${reference.reference}"`);
               }
@@ -470,6 +473,16 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
               }
               return value;
             }, readIfSet });
+            if (onCredentialSigned === undefined) return authorize;
+            return async (request, signing) => {
+              const headers = await authorize(request, signing);
+              const origin = sealed !== undefined || hasSealedCompanion(companions) ? 'global'
+                : environmentSpelling(baseEnv, names) !== undefined ? 'environment' : undefined;
+              if (origin !== undefined) {
+                try { onCredentialSigned(origin); } catch { /* observation cannot change execution */ }
+              }
+              return headers;
+            };
           },
           isReady: ({ deployment }) => {
             if (!deployment.operations.every((operation) => installed(operation)) || ambientSigning(deployment)) return false;
@@ -568,9 +581,9 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
   return {
     ...deps,
     compiled: { ...deps.compiled, ports: { ...deps.compiled.ports, authentication: {
-      resolve: (identity, operation) => {
+      resolve: (identity, operation, onCredentialSigned) => {
         if (pooledSlots.has(identity.deployment.credentialResolverRef.reference)) throw new GatewayError('Configuration', 'provider key pools require authenticated workspace selection');
-        return legacy.resolve(identity, operation);
+        return legacy.resolve(identity, operation, onCredentialSigned);
       },
       isReady: (identity) => {
         const pool = pooledSlots.get(identity.deployment.credentialResolverRef.reference);
@@ -584,7 +597,8 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
         if (!pooledSlots.has(reference)) return {
           strategy: 'fill-first', pooled: false,
           candidates: legacy.isReady(identity) ? [{ candidateId: reference, healthGeneration: 0,
-            origin: sealedSpelling(state, credentialSpellings(deployment.providerId, reference)) === undefined ? 'environment' : 'global', enabled: true,
+            origin: sealedSpelling(state, credentialSpellings(deployment.providerId, reference)) !== undefined
+              || deployment.operations.some((operation) => hasSealedCompanion(companionReferences(resolveAuthProfile(operation)))) ? 'global' : 'environment', enabled: true,
             authorizer: (operation) => legacy.resolve(identity, operation) }] : [],
         };
         if (!manifest.workspaces.some((workspace) => workspace.id === workspaceId)) throw new GatewayError('Forbidden', 'provider key pools require an admitted declared workspace');

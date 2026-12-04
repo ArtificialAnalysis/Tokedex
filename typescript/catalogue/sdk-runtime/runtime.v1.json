@@ -444,7 +444,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:93637da2a4cd7397dacf880b596500ec9c201af985cffc8e511559c79714d8a9",
+    "contentDigest": "sha256:738f0d4f329f211802c95184da3e7c80960c72362cc29db7914f46965b4c0559",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -60250,7 +60250,8 @@
         ],
         "clientDialectId": "openai.chat-completions",
         "deploymentIds": [
-          "xai-responses--grok-4.20-0309-reasoning--default"
+          "xai-responses--grok-4.20-0309-reasoning--default",
+          "azure-responses--grok-4-20-reasoning--default"
         ],
         "discovery": {
           "listed": false
@@ -60302,7 +60303,7 @@
         "publicModelId": "x-ai/grok-4.20",
         "routing": {
           "fallbackRules": [],
-          "maxTotalNativeAttempts": 1,
+          "maxTotalNativeAttempts": 2,
           "withinGroupRetryableFailureClasses": [
             "provider-unavailable",
             "rate-limited",
@@ -60311,10 +60312,10 @@
           ]
         },
         "routingStrategyRef": {
-          "routingStrategyId": "routing.single.v1",
-          "routingStrategyVersion": "1.0.0"
+          "routingStrategyId": "routing.ordered.v1",
+          "routingStrategyVersion": "2.0.0"
         },
-        "totalNativeAttemptCeiling": 1
+        "totalNativeAttemptCeiling": 2
       },
       {
         "canonicalModelId": "aa-release:grok-4-20",
@@ -60326,7 +60327,8 @@
         ],
         "clientDialectId": "anthropic.messages",
         "deploymentIds": [
-          "xai-responses--grok-4.20-0309-reasoning--default"
+          "xai-responses--grok-4.20-0309-reasoning--default",
+          "azure-responses--grok-4-20-reasoning--default"
         ],
         "discovery": {
           "listed": true
@@ -60492,7 +60494,7 @@
         "publicModelId": "x-ai/grok-4.20",
         "routing": {
           "fallbackRules": [],
-          "maxTotalNativeAttempts": 1,
+          "maxTotalNativeAttempts": 2,
           "withinGroupRetryableFailureClasses": [
             "provider-unavailable",
             "rate-limited",
@@ -60501,10 +60503,10 @@
           ]
         },
         "routingStrategyRef": {
-          "routingStrategyId": "routing.single.v1",
-          "routingStrategyVersion": "1.0.0"
+          "routingStrategyId": "routing.ordered.v1",
+          "routingStrategyVersion": "2.0.0"
         },
-        "totalNativeAttemptCeiling": 1
+        "totalNativeAttemptCeiling": 2
       },
       {
         "canonicalModelId": "aa-release:grok-4-20",
@@ -60516,7 +60518,8 @@
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
-          "xai-responses--grok-4.20-0309-reasoning--default"
+          "xai-responses--grok-4.20-0309-reasoning--default",
+          "azure-responses--grok-4-20-reasoning--default"
         ],
         "discovery": {
           "listed": true
@@ -60642,7 +60645,7 @@
         "publicModelId": "x-ai/grok-4.20",
         "routing": {
           "fallbackRules": [],
-          "maxTotalNativeAttempts": 1,
+          "maxTotalNativeAttempts": 2,
           "withinGroupRetryableFailureClasses": [
             "provider-unavailable",
             "rate-limited",
@@ -60651,10 +60654,10 @@
           ]
         },
         "routingStrategyRef": {
-          "routingStrategyId": "routing.single.v1",
-          "routingStrategyVersion": "1.0.0"
+          "routingStrategyId": "routing.ordered.v1",
+          "routingStrategyVersion": "2.0.0"
         },
-        "totalNativeAttemptCeiling": 1
+        "totalNativeAttemptCeiling": 2
       },
       {
         "canonicalModelId": "aa-release:grok-4-3",
@@ -60774,7 +60777,8 @@
         ],
         "clientDialectId": "openai.chat-completions",
         "deploymentIds": [
-          "xai-responses--grok-4.3--default"
+          "xai-responses--grok-4.3--default",
+          "azure-responses--grok-4.3--default"
         ],
         "discovery": {
           "listed": false
@@ -60826,7 +60830,7 @@
         "publicModelId": "x-ai/grok-4.3",
         "routing": {
           "fallbackRules": [],
-          "maxTotalNativeAttempts": 1,
+          "maxTotalNativeAttempts": 2,
           "withinGroupRetryableFailureClasses": [
             "provider-unavailable",
             "rate-limited",
@@ -60835,10 +60839,10 @@
           ]
         },
         "routingStrategyRef": {
-          "routingStrategyId": "routing.single.v1",
-          "routingStrategyVersion": "1.0.0"
+          "routingStrategyId": "routing.ordered.v1",
+          "routingStrategyVersion": "2.0.0"
         },
-        "totalNativeAttemptCeiling": 1
+        "totalNativeAttemptCeiling": 2
       },
       {
         "canonicalModelId": "aa-release:grok-4-3",
@@ -60851,7 +60855,8 @@
         ],
         "clientDialectId": "anthropic.messages",
         "deploymentIds": [
-          "xai-responses--grok-4.3--default"
+          "xai-responses--grok-4.3--default",
+          "azure-responses--grok-4.3--default"
         ],
         "discovery": {
           "listed": true
@@ -61026,7 +61031,7 @@
         "publicModelId": "x-ai/grok-4.3",
         "routing": {
           "fallbackRules": [],
-          "maxTotalNativeAttempts": 1,
+          "maxTotalNativeAttempts": 2,
           "withinGroupRetryableFailureClasses": [
             "provider-unavailable",
             "rate-limited",
@@ -61035,10 +61040,10 @@
           ]
         },
         "routingStrategyRef": {
-          "routingStrategyId": "routing.single.v1",
-          "routingStrategyVersion": "1.0.0"
+          "routingStrategyId": "routing.ordered.v1",
+          "routingStrategyVersion": "2.0.0"
         },
-        "totalNativeAttemptCeiling": 1
+        "totalNativeAttemptCeiling": 2
       },
       {
         "canonicalModelId": "aa-release:grok-4-3",
@@ -61051,7 +61056,8 @@
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
-          "xai-responses--grok-4.3--default"
+          "xai-responses--grok-4.3--default",
+          "azure-responses--grok-4.3--default"
         ],
         "discovery": {
           "listed": true
@@ -61186,7 +61192,7 @@
         "publicModelId": "x-ai/grok-4.3",
         "routing": {
           "fallbackRules": [],
-          "maxTotalNativeAttempts": 1,
+          "maxTotalNativeAttempts": 2,
           "withinGroupRetryableFailureClasses": [
             "provider-unavailable",
             "rate-limited",
@@ -61195,10 +61201,10 @@
           ]
         },
         "routingStrategyRef": {
-          "routingStrategyId": "routing.single.v1",
-          "routingStrategyVersion": "1.0.0"
+          "routingStrategyId": "routing.ordered.v1",
+          "routingStrategyVersion": "2.0.0"
         },
-        "totalNativeAttemptCeiling": 1
+        "totalNativeAttemptCeiling": 2
       },
       {
         "canonicalModelId": "aa-release:grok-4-5",
@@ -63397,6 +63403,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 58.9963784848202,
         "modelId": "aa-release:qwen3-6-plus",
         "nativeBatch": {
           "sourceUrls": [
@@ -63656,6 +63663,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 209.387235001221,
         "modelId": "aa-release:qwen3-7-max",
         "nativeBatch": {
           "sourceUrls": [
@@ -63915,6 +63923,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 62.6277710992574,
         "modelId": "aa-release:qwen3-7-plus",
         "nativeBatch": {
           "sourceUrls": [
@@ -64213,6 +64222,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 108.292430677161,
         "modelId": "aa-release:qwen3-8-flash-next",
         "nativeBatch": {
           "sourceUrls": [
@@ -65257,6 +65267,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 40000
         },
+        "medianAnswerOutputTokensPerSecond": 101.454759694813,
         "modelId": "aa-release:magistral-small-2509",
         "nativeBatch": {
           "sourceUrls": [
@@ -65520,6 +65531,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8000
         },
+        "medianAnswerOutputTokensPerSecond": 120.664325857026,
         "modelId": "aa-release:ministral-3-14b",
         "nativeBatch": {
           "sourceUrls": [
@@ -65783,6 +65795,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8000
         },
+        "medianAnswerOutputTokensPerSecond": 260.762224926631,
         "modelId": "aa-release:ministral-3-3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -66046,6 +66059,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8000
         },
+        "medianAnswerOutputTokensPerSecond": 128.704676711823,
         "modelId": "aa-release:ministral-3-8b",
         "nativeBatch": {
           "sourceUrls": [
@@ -66309,6 +66323,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32000
         },
+        "medianAnswerOutputTokensPerSecond": 93.8391522608249,
         "modelId": "aa-release:mistral-large-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -66576,6 +66591,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16000
         },
+        "medianAnswerOutputTokensPerSecond": 72.8401841115036,
         "modelId": "aa-release:kimi-k2-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -66842,6 +66858,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -67127,6 +67144,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16000
         },
+        "medianAnswerOutputTokensPerSecond": 521.157976952468,
         "modelId": "aa-release:gpt-oss-20b",
         "nativeBatch": {
           "sourceUrls": [
@@ -67411,6 +67429,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8000
         },
+        "medianAnswerOutputTokensPerSecond": 67.9596319336587,
         "modelId": "aa-release:qwen3-235b-a22b-instruct-2507",
         "nativeBatch": {
           "sourceUrls": [
@@ -67678,6 +67697,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8000
         },
+        "medianAnswerOutputTokensPerSecond": 83.758450637862,
         "modelId": "aa-release:qwen3-32b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -67945,6 +67965,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16000
         },
+        "medianAnswerOutputTokensPerSecond": 89.3400920142004,
         "modelId": "aa-release:qwen3-coder-next",
         "nativeBatch": {
           "sourceUrls": [
@@ -68211,6 +68232,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 150.91883133909,
         "modelId": "aa-release:nova-2-0-lite",
         "native": {
           "adapterId": "amazon-bedrock.converse",
@@ -68338,6 +68360,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 64000
         },
+        "medianAnswerOutputTokensPerSecond": 108.71303421213,
         "modelId": "aa-release:claude-4-5-haiku",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -68631,6 +68654,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 64000
         },
+        "medianAnswerOutputTokensPerSecond": 60.7127204474382,
         "modelId": "aa-release:claude-opus-4-5",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -68924,6 +68948,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 45.9805088394653,
         "modelId": "aa-release:claude-opus-4-6",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -69186,6 +69211,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 86.0472410470673,
         "modelId": "aa-release:claude-opus-4-7",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -69412,6 +69438,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 94.050536560431,
         "modelId": "aa-release:claude-opus-4-8",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -69633,6 +69660,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 85.5331429057908,
         "modelId": "aa-release:claude-opus-5",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -69882,6 +69910,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 152.856375262811,
         "modelId": "aa-release:claude-opus-5-5",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -70114,6 +70143,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 62.2175952987104,
         "modelId": "aa-release:claude-sonnet-4-6",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -70376,6 +70406,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 131.445745161701,
         "modelId": "aa-release:claude-sonnet-5",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -70602,6 +70633,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 204.419609897505,
         "modelId": "aa-release:claude-sonnet-5-5",
         "native": {
           "adapterId": "amazon-bedrock.messages",
@@ -70844,6 +70876,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 369.76438763352,
         "modelId": "aa-release:amazon-ergo",
         "nativeBatch": {
           "sourceUrls": [
@@ -71079,6 +71112,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 369.76438763352,
         "modelId": "aa-release:amazon-ergo",
         "nativeBatch": {
           "sourceUrls": [
@@ -71275,6 +71309,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 106.592858370418,
         "modelId": "aa-release:claude-fable-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -71476,6 +71511,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 107.606319964947,
         "modelId": "aa-release:claude-fable-5-1",
         "native": {
           "adapterId": "anthropic.messages",
@@ -71719,6 +71755,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 142.022631605878,
         "modelId": "aa-release:claude-fable-5-2",
         "native": {
           "adapterId": "anthropic.messages",
@@ -71897,6 +71934,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 64000
         },
+        "medianAnswerOutputTokensPerSecond": 108.71303421213,
         "modelId": "aa-release:claude-4-5-haiku",
         "native": {
           "adapterId": "anthropic.messages",
@@ -72170,6 +72208,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 366.243420737255,
         "modelId": "aa-release:claude-haiku-5-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -72409,6 +72448,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 64000
         },
+        "medianAnswerOutputTokensPerSecond": 60.7127204474382,
         "modelId": "aa-release:claude-opus-4-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -72682,6 +72722,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 45.9805088394653,
         "modelId": "aa-release:claude-opus-4-6",
         "native": {
           "adapterId": "anthropic.messages",
@@ -72924,6 +72965,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 86.0472410470673,
         "modelId": "aa-release:claude-opus-4-7",
         "native": {
           "adapterId": "anthropic.messages",
@@ -73130,6 +73172,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 94.050536560431,
         "modelId": "aa-release:claude-opus-4-8",
         "native": {
           "adapterId": "anthropic.messages",
@@ -73331,6 +73374,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 85.5331429057908,
         "modelId": "aa-release:claude-opus-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -73560,6 +73604,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 152.856375262811,
         "modelId": "aa-release:claude-opus-5-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -73799,6 +73844,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 62.2175952987104,
         "modelId": "aa-release:claude-sonnet-4-6",
         "native": {
           "adapterId": "anthropic.messages",
@@ -74041,6 +74087,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 131.445745161701,
         "modelId": "aa-release:claude-sonnet-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -74271,6 +74318,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 204.419609897505,
         "modelId": "aa-release:claude-sonnet-5-5",
         "native": {
           "adapterId": "anthropic.messages",
@@ -74519,6 +74567,7 @@
           "contextWindowTokens": 1040008,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -75369,6 +75418,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 262144
         },
+        "medianAnswerOutputTokensPerSecond": 229.646397573559,
         "modelId": "aa-release:kimi-k2-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -75657,6 +75707,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 262144
         },
+        "medianAnswerOutputTokensPerSecond": 41.7133650109124,
         "modelId": "aa-release:kimi-k2-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -75945,6 +75996,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8192
         },
+        "medianAnswerOutputTokensPerSecond": 94.3888248862444,
         "modelId": "aa-release:llama-3-3-instruct-70b",
         "nativeBatch": {
           "sourceUrls": [
@@ -76204,6 +76256,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 215.532658109843,
         "modelId": "aa-release:llama-4-maverick",
         "nativeBatch": {
           "sourceUrls": [
@@ -76466,6 +76519,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 73.7278774102868,
         "modelId": "aa-release:gpt-5-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -77576,6 +77630,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -77853,6 +77908,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8192
         },
+        "medianAnswerOutputTokensPerSecond": 74.6649347874385,
         "modelId": "aa-release:grok-4",
         "nativeBatch": {
           "sourceUrls": [
@@ -78123,6 +78179,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8192
         },
+        "medianAnswerOutputTokensPerSecond": 91.7534042631458,
         "modelId": "aa-release:grok-4-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -78415,6 +78472,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 106.592858370418,
         "modelId": "aa-release:claude-fable-5",
         "native": {
           "adapterId": "azure.messages",
@@ -78618,6 +78676,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 45.9805088394653,
         "modelId": "aa-release:claude-opus-4-6",
         "native": {
           "adapterId": "azure.messages",
@@ -78862,6 +78921,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 86.0472410470673,
         "modelId": "aa-release:claude-opus-4-7",
         "native": {
           "adapterId": "azure.messages",
@@ -79065,6 +79125,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 152.856375262811,
         "modelId": "aa-release:claude-opus-5-5",
         "native": {
           "adapterId": "azure.messages",
@@ -79279,6 +79340,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 62.2175952987104,
         "modelId": "aa-release:claude-sonnet-4-6",
         "native": {
           "adapterId": "azure.messages",
@@ -79523,6 +79585,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 131.445745161701,
         "modelId": "aa-release:claude-sonnet-5",
         "native": {
           "adapterId": "azure.messages",
@@ -79714,6 +79777,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 204.419609897505,
         "modelId": "aa-release:claude-sonnet-5-5",
         "native": {
           "adapterId": "azure.messages",
@@ -79938,6 +80002,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 198.728713140353,
         "modelId": "aa-release:gpt-5-codex",
         "nativeBatch": {
           "sourceUrls": [
@@ -80123,6 +80188,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 129.995072385728,
         "modelId": "aa-release:gpt-5-1-codex",
         "nativeBatch": {
           "sourceUrls": [
@@ -80308,6 +80374,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 73.7278774102868,
         "modelId": "aa-release:gpt-5-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -80493,6 +80560,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 133.476838340089,
         "modelId": "aa-release:gpt-5-6-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -80699,6 +80767,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 62.0949442277287,
         "modelId": "aa-release:gpt-6-astra",
         "nativeBatch": {
           "sourceUrls": [
@@ -80912,6 +80981,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 162.22913426266,
         "modelId": "aa-release:gpt-6-luna",
         "nativeBatch": {
           "sourceUrls": [
@@ -81133,6 +81203,381 @@
       },
       {
         "adapterManifestRef": {
+          "adapterId": "azure.responses",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "AZURE_API_KEY"
+        },
+        "deploymentId": "azure-responses--grok-4-20-reasoning--default",
+        "enabled": true,
+        "endpointId": "azure-responses--grok-4-20-reasoning",
+        "limits": {
+          "contextWindowTokens": 262000,
+          "maxNativeAttempts": 1,
+          "maxOutputTokens": 8192
+        },
+        "medianAnswerOutputTokensPerSecond": 136.264765216362,
+        "modelId": "aa-release:grok-4-20",
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/batch"
+          ],
+          "status": "unverified"
+        },
+        "operations": [
+          {
+            "authProfileId": "azure.bearer",
+            "continuationDomainId": "azure.responses.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.responses.history.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "openai.responses.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "default-adaptive-reasoning",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-no-op-beta",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-cross-dialect-cache-control",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-document-citations",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-budget",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-context-management",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-omitted-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.responses.create",
+            "operationId": "responses",
+            "providerDialectId": "openai.responses",
+            "replayContractId": "openai.responses.replay.v1",
+            "requestContractId": "openai.responses.request.v1",
+            "responseContractId": "openai.responses.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "openai.responses.stream.v1"
+          }
+        ],
+        "providerApiId": "azure-responses",
+        "providerApiOrigin": "https://{resource}.services.ai.azure.com/openai",
+        "providerId": "azure",
+        "providerTenantId": "azure-default",
+        "slotResolverRefs": {
+          "resource": {
+            "kind": "environment",
+            "reference": "AZURE_RESOURCE_NAME"
+          }
+        },
+        "slots": {
+          "resource": {
+            "kind": "host-label",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          }
+        },
+        "trustedImplementationId": "azure.responses",
+        "upstreamModelId": "grok-4-20-reasoning",
+        "variants": [
+          {
+            "displayName": "Grok 4.20 0309 v2 (Reasoning)",
+            "reasoning": "enabled",
+            "variantId": "default"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "azure.responses",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "AZURE_API_KEY"
+        },
+        "deploymentId": "azure-responses--grok-4.3--default",
+        "enabled": true,
+        "endpointId": "azure-responses--grok-4.3",
+        "limits": {
+          "contextWindowTokens": 200000,
+          "maxNativeAttempts": 1,
+          "maxOutputTokens": 8192
+        },
+        "medianAnswerOutputTokensPerSecond": 91.7534042631458,
+        "modelId": "aa-release:grok-4-3",
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/batch"
+          ],
+          "status": "unverified"
+        },
+        "operations": [
+          {
+            "authProfileId": "azure.bearer",
+            "continuationDomainId": "azure.responses.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.responses.history.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "openai.responses.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "default-adaptive-reasoning",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-no-op-beta",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-cross-dialect-cache-control",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-document-citations",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-budget",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-context-management",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-omitted-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.responses.create",
+            "operationId": "responses",
+            "providerDialectId": "openai.responses",
+            "replayContractId": "openai.responses.replay.v1",
+            "requestContractId": "openai.responses.request.v1",
+            "responseContractId": "openai.responses.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "openai.responses.stream.v1"
+          }
+        ],
+        "providerApiId": "azure-responses",
+        "providerApiOrigin": "https://{resource}.services.ai.azure.com/openai",
+        "providerId": "azure",
+        "providerTenantId": "azure-default",
+        "slotResolverRefs": {
+          "resource": {
+            "kind": "environment",
+            "reference": "AZURE_RESOURCE_NAME"
+          }
+        },
+        "slots": {
+          "resource": {
+            "kind": "host-label",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          }
+        },
+        "trustedImplementationId": "azure.responses",
+        "upstreamModelId": "grok-4.3",
+        "variants": [
+          {
+            "displayName": "Grok 4.3 (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "Grok 4.3 (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Grok 4.3 (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
           "adapterId": "baseten.chat-completions",
           "adapterVersion": "1.0.0"
         },
@@ -81147,6 +81592,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 164.395609032204,
         "modelId": "aa-release:deepseek-v4-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -81464,6 +81910,7 @@
           "contextWindowTokens": 1048000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 97.7809721194566,
         "modelId": "aa-release:deepseek-v4-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -81753,6 +82200,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -82070,6 +82518,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -82376,6 +82825,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 223.723714929988,
         "modelId": "aa-release:muse-spark-open",
         "nativeBatch": {
           "sourceUrls": [
@@ -82744,6 +83194,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -82997,6 +83448,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -83301,6 +83753,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 478.053843801817,
         "modelId": "aa-release:reflection-beam",
         "nativeBatch": {
           "sourceUrls": [
@@ -83617,6 +84070,7 @@
           "contextWindowTokens": 1048000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -83916,6 +84370,7 @@
           "contextWindowTokens": 1048000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -84215,6 +84670,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -84540,6 +84996,7 @@
           "contextWindowTokens": 1040008,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -84859,6 +85316,7 @@
           "contextWindowTokens": 131072,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 2128.2649973345,
         "modelId": "aa-release:celeris-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -85126,6 +85584,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 40000
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -85390,6 +85849,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 257.589416335222,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -85657,6 +86117,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 8000
         },
+        "medianAnswerOutputTokensPerSecond": 63.5128891727499,
         "modelId": "aa-release:command-a",
         "nativeBatch": {
           "sourceUrls": [
@@ -85757,6 +86218,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 108.027980318295,
         "modelId": "aa-release:qwen3-6-35b-a3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -86058,6 +86520,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 74.5058241075756,
         "modelId": "aa-release:qwen3-8-27b",
         "nativeBatch": {
           "sourceUrls": [
@@ -86355,6 +86818,7 @@
           "contextWindowTokens": 262144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 164.395609032204,
         "modelId": "aa-release:deepseek-v4-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -86670,6 +87134,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -86980,6 +87445,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.372631303632,
         "modelId": "aa-release:gemma-4-26b-a4b",
         "nativeBatch": {
           "sourceUrls": [
@@ -87289,6 +87755,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 71.473464622371,
         "modelId": "aa-release:gemma-4-31b",
         "nativeBatch": {
           "sourceUrls": [
@@ -87594,6 +88061,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 82.525868703761,
         "modelId": "aa-release:granite-4-2-8b",
         "nativeBatch": {
           "sourceUrls": [
@@ -87890,6 +88358,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 85.0767107030323,
         "modelId": "aa-release:kimi-k2-7-code",
         "nativeBatch": {
           "sourceUrls": [
@@ -88186,6 +88655,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 305.353989318718,
         "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
         "nativeBatch": {
           "sourceUrls": [
@@ -88490,6 +88960,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 415.472429072988,
         "modelId": "aa-release:nemotron-3-5-lightning",
         "nativeBatch": {
           "sourceUrls": [
@@ -88785,6 +89256,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 463.510701727335,
         "modelId": "aa-release:nemotron-3-5-super-vl",
         "nativeBatch": {
           "sourceUrls": [
@@ -89087,6 +89559,7 @@
           "contextWindowTokens": 131000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -89373,6 +89846,7 @@
           "contextWindowTokens": 1048570,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -89693,6 +90167,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -90013,6 +90488,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -90341,6 +90817,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 105.405994959068,
         "modelId": "aa-release:minimax-m3",
         "nativeBatch": {
           "sourceUrls": [
@@ -90662,6 +91139,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 59.3644173692841,
         "modelId": "aa-release:qwen3-14b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -90985,6 +91463,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 67.9596319336587,
         "modelId": "aa-release:qwen3-235b-a22b-instruct-2507",
         "nativeBatch": {
           "sourceUrls": [
@@ -91307,6 +91786,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 83.758450637862,
         "modelId": "aa-release:qwen3-32b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -91647,6 +92127,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 108.985630046408,
         "modelId": "aa-release:qwen3-coder-480b-a35b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -91955,6 +92436,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 149.568638721065,
         "modelId": "aa-release:qwen3-next-80b-a3b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -92271,6 +92753,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 23.9424356570228,
         "modelId": "aa-release:qwen3-5-27b",
         "nativeBatch": {
           "sourceUrls": [
@@ -92591,6 +93074,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 180.519019231128,
         "modelId": "aa-release:qwen3-5-35b-a3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -92893,6 +93377,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 62.6896387888514,
         "modelId": "aa-release:qwen3-5-397b-a17b",
         "nativeBatch": {
           "sourceUrls": [
@@ -93214,6 +93699,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 63.2973874648031,
         "modelId": "aa-release:qwen3-6-27b",
         "nativeBatch": {
           "sourceUrls": [
@@ -93544,6 +94030,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 108.027980318295,
         "modelId": "aa-release:qwen3-6-35b-a3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -94190,6 +94677,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 39.9715121433289,
         "modelId": "aa-release:mimo-v2-6-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -94553,6 +95041,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 46.9681127387683,
         "modelId": "aa-release:mimo-v2-6-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -94868,6 +95357,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.8615753418965,
         "modelId": "aa-release:deepseek-r1",
         "nativeBatch": {
           "sourceUrls": [
@@ -95203,6 +95693,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 27.8436606480009,
         "modelId": "aa-release:deepseek-v3",
         "nativeBatch": {
           "sourceUrls": [
@@ -95521,6 +96012,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 96.3889652157771,
         "modelId": "aa-release:deepseek-v3-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -96483,6 +96975,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 164.395609032204,
         "modelId": "aa-release:deepseek-v4-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -97157,6 +97650,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 275.7884041289,
         "modelId": "aa-release:deepseek-v4-1-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -97518,6 +98012,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -98750,6 +99245,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.372631303632,
         "modelId": "aa-release:gemma-4-26b-a4b",
         "nativeBatch": {
           "sourceUrls": [
@@ -99066,6 +99562,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 71.473464622371,
         "modelId": "aa-release:gemma-4-31b",
         "nativeBatch": {
           "sourceUrls": [
@@ -99382,6 +99879,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 234.501027622441,
         "modelId": "aa-release:ling-3-0-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -99707,6 +100205,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 146.800477756093,
         "modelId": "aa-release:llama-4-scout",
         "nativeBatch": {
           "sourceUrls": [
@@ -100013,6 +100512,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 143.801712835533,
         "modelId": "aa-release:llama-3-1-instruct-8b",
         "nativeBatch": {
           "sourceUrls": [
@@ -100312,6 +100812,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 96.2333749702926,
         "modelId": "aa-release:muse-glimmer",
         "nativeBatch": {
           "sourceUrls": [
@@ -100638,6 +101139,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 42.8252788424173,
         "modelId": "aa-release:phi-4",
         "nativeBatch": {
           "sourceUrls": [
@@ -100909,6 +101411,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 73.3929019105265,
         "modelId": "aa-release:mistral-small-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -101180,6 +101683,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 42.8670302902683,
         "modelId": "aa-release:mistral-small-3-2",
         "nativeBatch": {
           "sourceUrls": [
@@ -101469,6 +101973,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 41.7133650109124,
         "modelId": "aa-release:kimi-k2-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -101780,6 +102285,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -102042,6 +102548,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 248.752310609679,
         "modelId": "aa-release:nvidia-nemotron-3-super-120b-a12b",
         "nativeBatch": {
           "sourceUrls": [
@@ -102357,6 +102864,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 305.353989318718,
         "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
         "nativeBatch": {
           "sourceUrls": [
@@ -102672,6 +103180,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 463.510701727335,
         "modelId": "aa-release:nemotron-3-5-super-vl",
         "nativeBatch": {
           "sourceUrls": [
@@ -102989,6 +103498,7 @@
           "contextWindowTokens": 131072,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -103303,6 +103813,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 224.938200696851,
         "modelId": "aa-release:gpt-oss-20b",
         "nativeBatch": {
           "sourceUrls": [
@@ -103615,6 +104126,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 191.830838709947,
         "modelId": "aa-release:inkling-2-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -103922,6 +104434,7 @@
           "contextWindowTokens": 262144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.137386932366,
         "modelId": "aa-release:inkling-2-small",
         "nativeBatch": {
           "sourceUrls": [
@@ -104237,6 +104750,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 215.840750546442,
         "modelId": "aa-release:inkling-small",
         "nativeBatch": {
           "sourceUrls": [
@@ -104553,6 +105067,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 70.9335196187285,
         "modelId": "aa-release:glm-4-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -104850,6 +105365,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 63.9960402302565,
         "modelId": "aa-release:glm-4-7",
         "nativeBatch": {
           "sourceUrls": [
@@ -105486,6 +106002,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -105814,6 +106331,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -106150,6 +106668,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -106510,6 +107029,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 393216
         },
+        "medianAnswerOutputTokensPerSecond": 97.7809721194566,
         "modelId": "aa-release:deepseek-v4-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -107069,6 +107589,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -107385,6 +107906,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -107689,6 +108211,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -108010,6 +108533,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -108548,6 +109072,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 51.7980292049041,
         "modelId": "aa-release:qwen3-8-2-4t-a95b",
         "nativeBatch": {
           "sourceUrls": [
@@ -108834,6 +109359,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 478.053843801817,
         "modelId": "aa-release:reflection-beam",
         "nativeBatch": {
           "sourceUrls": [
@@ -109460,6 +109986,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -110447,6 +110974,7 @@
           "contextWindowTokens": 1040000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.137386932366,
         "modelId": "aa-release:inkling-2-small",
         "nativeBatch": {
           "sourceUrls": [
@@ -110776,6 +111304,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 53.8304842535331,
         "modelId": "aa-release:kimi-k3",
         "nativeBatch": {
           "sourceUrls": [
@@ -111112,6 +111641,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -111375,6 +111905,7 @@
           "contextWindowTokens": 512000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 105.405994959068,
         "modelId": "aa-release:minimax-m3",
         "nativeBatch": {
           "sourceUrls": [
@@ -111701,6 +112232,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 136.80691784893,
         "modelId": "aa-release:minimax-m3-1-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -112047,6 +112579,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 223.723714929988,
         "modelId": "aa-release:muse-spark-open",
         "nativeBatch": {
           "sourceUrls": [
@@ -112377,6 +112910,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 305.353989318718,
         "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
         "nativeBatch": {
           "sourceUrls": [
@@ -112702,6 +113236,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 415.472429072988,
         "modelId": "aa-release:nemotron-3-5-lightning",
         "nativeBatch": {
           "sourceUrls": [
@@ -113027,6 +113562,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 51.7980292049041,
         "modelId": "aa-release:qwen3-8-2-4t-a95b",
         "nativeBatch": {
           "sourceUrls": [
@@ -113354,6 +113890,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -113681,6 +114218,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -114008,6 +114546,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 158.671655229086,
         "modelId": "aa-release:gemini-3-1-pro-preview",
         "nativeBatch": {
           "sourceUrls": [
@@ -114389,6 +114928,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 433.444245931904,
         "modelId": "aa-release:gemini-3-5-flash-lite",
         "nativeBatch": {
           "sourceUrls": [
@@ -114772,6 +115312,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 127.553403010208,
         "modelId": "aa-release:gemini-3-8-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -115187,6 +115728,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 102.806318871974,
         "modelId": "aa-release:gemini-4-argon",
         "nativeBatch": {
           "sourceUrls": [
@@ -115580,6 +116122,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 74.3686865138086,
         "modelId": "aa-release:gemini-4-carbon",
         "nativeBatch": {
           "sourceUrls": [
@@ -115979,6 +116522,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 223.210385661924,
         "modelId": "aa-release:gemini-4-hydrogen",
         "nativeBatch": {
           "sourceUrls": [
@@ -116384,6 +116928,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 124.24069017795,
         "modelId": "aa-release:gemini-4-neon",
         "nativeBatch": {
           "sourceUrls": [
@@ -116787,6 +117332,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 105.779136831644,
         "modelId": "aa-release:gemma-4-26b-a4b",
         "nativeBatch": {
           "sourceUrls": [
@@ -117139,6 +117685,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 36.5669877227258,
         "modelId": "aa-release:gemma-4-31b",
         "nativeBatch": {
           "sourceUrls": [
@@ -117493,6 +118040,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -117758,6 +118306,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 521.157976952468,
         "modelId": "aa-release:gpt-oss-20b",
         "nativeBatch": {
           "sourceUrls": [
@@ -118023,6 +118572,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -118321,6 +118871,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -118655,6 +119206,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 53.8304842535331,
         "modelId": "aa-release:kimi-k3",
         "nativeBatch": {
           "sourceUrls": [
@@ -118989,6 +119541,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -119576,6 +120129,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 422.867691680817,
         "modelId": "aa-release:lfm3-1-7b",
         "nativeBatch": {
           "sourceUrls": [
@@ -119851,6 +120405,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 444.237252922867,
         "modelId": "aa-release:lfm3-vl-2b",
         "nativeBatch": {
           "sourceUrls": [
@@ -120146,6 +120701,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -120468,6 +121024,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 524288
         },
+        "medianAnswerOutputTokensPerSecond": 497.427907549007,
         "modelId": "aa-release:muse-ember",
         "nativeBatch": {
           "sourceUrls": [
@@ -120777,6 +121334,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 283.932905375799,
         "modelId": "aa-release:muse-spark-1-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -121080,6 +121638,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 256.645854027925,
         "modelId": "aa-release:muse-spark-1-2",
         "nativeBatch": {
           "sourceUrls": [
@@ -121383,6 +121942,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 316.659254227267,
         "modelId": "aa-release:muse-spark-1-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -121665,6 +122225,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 83.7745673731177,
         "modelId": "aa-release:muse-wonder",
         "nativeBatch": {
           "sourceUrls": [
@@ -121961,6 +122522,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 524288
         },
+        "medianAnswerOutputTokensPerSecond": 105.405994959068,
         "modelId": "aa-release:minimax-m3",
         "nativeBatch": {
           "sourceUrls": [
@@ -122754,6 +123316,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 524288
         },
+        "medianAnswerOutputTokensPerSecond": 105.405994959068,
         "modelId": "aa-release:minimax-m3",
         "native": {
           "adapterId": "minimax.messages",
@@ -123087,6 +123650,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 524288
         },
+        "medianAnswerOutputTokensPerSecond": 136.80691784893,
         "modelId": "aa-release:minimax-m3-1-flash",
         "native": {
           "adapterId": "minimax.messages",
@@ -123609,6 +124173,7 @@
           "contextWindowTokens": 256000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 120.664325857026,
         "modelId": "aa-release:ministral-3-14b",
         "nativeBatch": {
           "sourceUrls": [
@@ -123852,6 +124417,7 @@
           "contextWindowTokens": 256000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 260.762224926631,
         "modelId": "aa-release:ministral-3-3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -124095,6 +124661,7 @@
           "contextWindowTokens": 256000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 128.704676711823,
         "modelId": "aa-release:ministral-3-8b",
         "nativeBatch": {
           "sourceUrls": [
@@ -124350,6 +124917,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.012140176572,
         "modelId": "aa-release:mistral-large-4",
         "nativeBatch": {
           "sourceUrls": [
@@ -124619,6 +125187,7 @@
           "contextWindowTokens": 262144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 191.079253306761,
         "modelId": "aa-release:mistral-small-4",
         "nativeBatch": {
           "sourceUrls": [
@@ -124880,6 +125449,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -125207,6 +125777,7 @@
           "contextWindowTokens": 1074176,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 105.405994959068,
         "modelId": "aa-release:minimax-m3",
         "nativeBatch": {
           "sourceUrls": [
@@ -125498,6 +126069,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 74.5058241075756,
         "modelId": "aa-release:qwen3-8-27b",
         "nativeBatch": {
           "sourceUrls": [
@@ -125813,6 +126385,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 97.7809721194566,
         "modelId": "aa-release:deepseek-v4-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -126124,6 +126697,7 @@
           "contextWindowTokens": 1073152,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -126433,6 +127007,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 223.723714929988,
         "modelId": "aa-release:muse-spark-open",
         "nativeBatch": {
           "sourceUrls": [
@@ -126762,6 +127337,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -127059,6 +127635,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 305.353989318718,
         "modelId": "aa-release:nemotron-3-ultra-550b-a55b",
         "nativeBatch": {
           "sourceUrls": [
@@ -127665,6 +128242,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 415.472429072988,
         "modelId": "aa-release:nemotron-3-5-lightning",
         "nativeBatch": {
           "sourceUrls": [
@@ -127961,6 +128539,7 @@
           "contextWindowTokens": 134144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -128275,6 +128854,7 @@
           "contextWindowTokens": 1073152,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 478.053843801817,
         "modelId": "aa-release:reflection-beam",
         "nativeBatch": {
           "sourceUrls": [
@@ -128590,6 +129170,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -128906,6 +129487,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -129232,6 +129814,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 164.395609032204,
         "modelId": "aa-release:deepseek-v4-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -130118,6 +130701,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 253.322953414616,
         "modelId": "aa-release:deepseek-v4-1-flash-1017",
         "nativeBatch": {
           "sourceUrls": [
@@ -130439,6 +131023,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 136.80691784893,
         "modelId": "aa-release:minimax-m3-1-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -130779,6 +131364,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 146.234057137624,
         "modelId": "aa-release:kimi-k2-0905",
         "nativeBatch": {
           "sourceUrls": [
@@ -131084,6 +131670,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 147.842659372646,
         "modelId": "aa-release:kimi-k2",
         "nativeBatch": {
           "sourceUrls": [
@@ -131358,6 +131945,7 @@
           "contextWindowTokens": 262000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 41.7133650109124,
         "modelId": "aa-release:kimi-k2-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -131641,6 +132229,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 51.1799646616167,
         "modelId": "aa-release:qwen3-vl-30b-a3b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -131933,6 +132522,7 @@
           "contextWindowTokens": 262144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.7509422998258,
         "modelId": "aa-release:hy3",
         "nativeBatch": {
           "sourceUrls": [
@@ -132288,6 +132878,7 @@
           "contextWindowTokens": 204800,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 70.9335196187285,
         "modelId": "aa-release:glm-4-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -132619,6 +133210,7 @@
           "contextWindowTokens": 204800,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 63.9960402302565,
         "modelId": "aa-release:glm-4-7",
         "nativeBatch": {
           "sourceUrls": [
@@ -132907,6 +133499,7 @@
           "contextWindowTokens": 202800,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 78.0404786309205,
         "modelId": "aa-release:glm-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -133233,6 +133826,7 @@
           "contextWindowTokens": 204800,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 80.0574679186364,
         "modelId": "aa-release:glm-5-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -134490,6 +135084,7 @@
           "contextWindowTokens": 400000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 194.975027619741,
         "modelId": "aa-release:gpt-5-5-instant-06-26",
         "nativeBatch": {
           "sourceUrls": [
@@ -134761,6 +135356,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 180.048431962615,
         "modelId": "aa-release:gpt-4-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -134979,6 +135575,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 87.4627124450371,
         "modelId": "aa-release:gpt-4-1-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -135206,6 +135803,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16384
         },
+        "medianAnswerOutputTokensPerSecond": 138.673531450891,
         "modelId": "aa-release:gpt-4o-2024-08-06",
         "nativeBatch": {
           "sourceUrls": [
@@ -135424,6 +136022,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16384
         },
+        "medianAnswerOutputTokensPerSecond": 75.5170468283806,
         "modelId": "aa-release:gpt-4o-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -135641,6 +136240,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 125.495207987901,
         "modelId": "aa-release:gpt-5-6-luna",
         "nativeBatch": {
           "sourceUrls": [
@@ -135956,6 +136556,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.476838340089,
         "modelId": "aa-release:gpt-5-6-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -136230,6 +136831,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 101.810333705758,
         "modelId": "aa-release:gpt-5-6-terra",
         "nativeBatch": {
           "sourceUrls": [
@@ -136504,6 +137106,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 62.0949442277287,
         "modelId": "aa-release:gpt-6-astra",
         "nativeBatch": {
           "sourceUrls": [
@@ -136746,6 +137349,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 162.22913426266,
         "modelId": "aa-release:gpt-6-luna",
         "nativeBatch": {
           "sourceUrls": [
@@ -137070,6 +137674,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 146.033065189183,
         "modelId": "aa-release:gpt-6-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -137288,6 +137893,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 67.7580825404963,
         "modelId": "aa-release:gpt-6-1-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -137557,6 +138163,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 81.3361288819084,
         "modelId": "aa-release:gpt-6-1-terra",
         "nativeBatch": {
           "sourceUrls": [
@@ -137828,6 +138435,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 57.3418121700023,
         "modelId": "aa-release:gpt-6-2-astra",
         "nativeBatch": {
           "sourceUrls": [
@@ -138076,6 +138684,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 65.0799327120234,
         "modelId": "aa-release:gpt-6-2-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -138323,6 +138932,7 @@
           "contextWindowTokens": 200000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 168.186490363053,
         "modelId": "aa-release:o3",
         "nativeBatch": {
           "sourceUrls": [
@@ -138615,6 +139225,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 180.048431962615,
         "modelId": "aa-release:gpt-4-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -138803,6 +139414,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 87.4627124450371,
         "modelId": "aa-release:gpt-4-1-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -138991,6 +139603,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16384
         },
+        "medianAnswerOutputTokensPerSecond": 138.673531450891,
         "modelId": "aa-release:gpt-4o-2024-08-06",
         "nativeBatch": {
           "sourceUrls": [
@@ -139179,6 +139792,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 16384
         },
+        "medianAnswerOutputTokensPerSecond": 75.5170468283806,
         "modelId": "aa-release:gpt-4o-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -139367,6 +139981,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 230.205247173949,
         "modelId": "aa-release:gpt-5-nano",
         "nativeBatch": {
           "sourceUrls": [
@@ -139571,6 +140186,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 102.747477691392,
         "modelId": "aa-release:gpt-5-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -139966,6 +140582,7 @@
           "contextWindowTokens": 400000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 98.6990422278479,
         "modelId": "aa-release:gpt-5-3-codex",
         "nativeBatch": {
           "sourceUrls": [
@@ -140222,6 +140839,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 62.5592326824693,
         "modelId": "aa-release:gpt-5-4",
         "nativeBatch": {
           "sourceUrls": [
@@ -140420,6 +141038,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 176.641949055041,
         "modelId": "aa-release:gpt-5-4-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -140618,6 +141237,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 163.08373938866,
         "modelId": "aa-release:gpt-5-4-nano",
         "nativeBatch": {
           "sourceUrls": [
@@ -140816,6 +141436,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 73.7278774102868,
         "modelId": "aa-release:gpt-5-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -141025,6 +141646,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 125.495207987901,
         "modelId": "aa-release:gpt-5-6-luna",
         "nativeBatch": {
           "sourceUrls": [
@@ -141331,6 +141953,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.476838340089,
         "modelId": "aa-release:gpt-5-6-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -141637,6 +142260,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 101.810333705758,
         "modelId": "aa-release:gpt-5-6-terra",
         "nativeBatch": {
           "sourceUrls": [
@@ -141943,6 +142567,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 62.0949442277287,
         "modelId": "aa-release:gpt-6-astra",
         "nativeBatch": {
           "sourceUrls": [
@@ -142177,6 +142802,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 162.22913426266,
         "modelId": "aa-release:gpt-6-luna",
         "nativeBatch": {
           "sourceUrls": [
@@ -142482,6 +143108,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 146.033065189183,
         "modelId": "aa-release:gpt-6-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -142688,6 +143315,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 67.7580825404963,
         "modelId": "aa-release:gpt-6-1-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -142989,6 +143617,7 @@
           "contextWindowTokens": 1050000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 81.3361288819084,
         "modelId": "aa-release:gpt-6-1-terra",
         "nativeBatch": {
           "sourceUrls": [
@@ -143275,6 +143904,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 57.3418121700023,
         "modelId": "aa-release:gpt-6-2-astra",
         "nativeBatch": {
           "sourceUrls": [
@@ -143510,6 +144140,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 65.0799327120234,
         "modelId": "aa-release:gpt-6-2-sol",
         "nativeBatch": {
           "sourceUrls": [
@@ -143744,6 +144375,7 @@
           "contextWindowTokens": 200000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 168.186490363053,
         "modelId": "aa-release:o3",
         "nativeBatch": {
           "sourceUrls": [
@@ -143983,6 +144615,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 105.405994959068,
         "modelId": "aa-release:minimax-m3",
         "nativeBatch": {
           "sourceUrls": [
@@ -144579,6 +145212,7 @@
           "contextWindowTokens": 256000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 89.3400920142004,
         "modelId": "aa-release:qwen3-coder-next",
         "nativeBatch": {
           "sourceUrls": [
@@ -144876,6 +145510,7 @@
           "contextWindowTokens": 256000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 62.6896387888514,
         "modelId": "aa-release:qwen3-5-397b-a17b",
         "nativeBatch": {
           "sourceUrls": [
@@ -145174,6 +145809,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 108.027980318295,
         "modelId": "aa-release:qwen3-6-35b-a3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -145468,6 +146104,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.372631303632,
         "modelId": "aa-release:gemma-4-26b-a4b",
         "nativeBatch": {
           "sourceUrls": [
@@ -145780,6 +146417,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 71.473464622371,
         "modelId": "aa-release:gemma-4-31b",
         "nativeBatch": {
           "sourceUrls": [
@@ -146091,6 +146729,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -146344,6 +146983,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -146649,6 +147289,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 94.3888248862444,
         "modelId": "aa-release:llama-3-3-instruct-70b",
         "nativeBatch": {
           "sourceUrls": [
@@ -146948,6 +147589,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 215.532658109843,
         "modelId": "aa-release:llama-4-maverick",
         "nativeBatch": {
           "sourceUrls": [
@@ -147255,6 +147897,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 149.568638721065,
         "modelId": "aa-release:qwen3-next-80b-a3b-instruct",
         "nativeBatch": {
           "sourceUrls": [
@@ -147544,6 +148187,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -147843,6 +148487,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -148165,6 +148810,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 65536
         },
+        "medianAnswerOutputTokensPerSecond": 146.443490890198,
         "modelId": "aa-release:reka-flash-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -148427,6 +149073,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -149030,6 +149677,7 @@
           "contextWindowTokens": 128000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -149849,6 +150497,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 108.027980318295,
         "modelId": "aa-release:qwen3-6-35b-a3b",
         "nativeBatch": {
           "sourceUrls": [
@@ -151050,6 +151699,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.372631303632,
         "modelId": "aa-release:gemma-4-26b-a4b",
         "nativeBatch": {
           "sourceUrls": [
@@ -151347,6 +151997,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 71.473464622371,
         "modelId": "aa-release:gemma-4-31b",
         "nativeBatch": {
           "sourceUrls": [
@@ -151653,6 +152304,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 63.9960797443177,
         "modelId": "aa-release:longcat-2-0",
         "nativeBatch": {
           "sourceUrls": [
@@ -151960,6 +152612,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 40.5642839104663,
         "modelId": "aa-release:kimi-k3-1-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -152572,6 +153225,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 114.907253803839,
         "modelId": "aa-release:step-5-preview",
         "nativeBatch": {
           "sourceUrls": [
@@ -152894,6 +153548,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 64000
         },
+        "medianAnswerOutputTokensPerSecond": 135.646575654364,
         "modelId": "aa-release:tencent-hy4",
         "nativeBatch": {
           "sourceUrls": [
@@ -153211,6 +153866,7 @@
           "contextWindowTokens": 262144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 191.830838709947,
         "modelId": "aa-release:inkling-2-mini",
         "nativeBatch": {
           "sourceUrls": [
@@ -153764,6 +154420,7 @@
           "contextWindowTokens": 262144,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 100.883310982643,
         "modelId": "aa-release:qwen3-5-9b",
         "nativeBatch": {
           "sourceUrls": [
@@ -154057,6 +154714,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 275.7884041289,
         "modelId": "aa-release:deepseek-v4-1-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -155278,6 +155936,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 223.723714929988,
         "modelId": "aa-release:muse-spark-open",
         "nativeBatch": {
           "sourceUrls": [
@@ -156506,6 +157165,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 478.053843801817,
         "modelId": "aa-release:reflection-beam",
         "nativeBatch": {
           "sourceUrls": [
@@ -156813,6 +157473,7 @@
           "contextWindowTokens": 524288,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 172.343961470151,
         "modelId": "aa-release:inkling",
         "nativeBatch": {
           "sourceUrls": [
@@ -157115,6 +157776,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 133.137386932366,
         "modelId": "aa-release:inkling-2-small",
         "nativeBatch": {
           "sourceUrls": [
@@ -157718,6 +158380,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -158347,6 +159010,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 96.1723860044905,
         "modelId": "aa-release:solar-pro-4",
         "nativeBatch": {
           "sourceUrls": [
@@ -158605,6 +159269,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 264.380405388438,
         "modelId": "aa-release:gpt-oss-120b",
         "nativeBatch": {
           "sourceUrls": [
@@ -158912,6 +159577,7 @@
           "contextWindowTokens": 1048576,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 158.671655229086,
         "modelId": "aa-release:gemini-3-1-pro-preview",
         "nativeBatch": {
           "sourceUrls": [
@@ -159345,6 +160011,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 32768
         },
+        "medianAnswerOutputTokensPerSecond": 102.806318871974,
         "modelId": "aa-release:gemini-4-argon",
         "nativeBatch": {
           "sourceUrls": [
@@ -159730,6 +160397,7 @@
           "contextWindowTokens": 1048573,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -160046,6 +160714,7 @@
           "contextWindowTokens": 1048562,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -160375,6 +161044,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 74.5058241075756,
         "modelId": "aa-release:qwen3-8-27b",
         "nativeBatch": {
           "sourceUrls": [
@@ -160691,6 +161361,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 136.264765216362,
         "modelId": "aa-release:grok-4-20",
         "nativeBatch": {
           "sourceUrls": [
@@ -160964,6 +161635,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 91.7534042631458,
         "modelId": "aa-release:grok-4-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -161254,6 +161926,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 57.8041282153694,
         "modelId": "aa-release:grok-4-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -161527,6 +162200,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 86.9751103205934,
         "modelId": "aa-release:grok-4-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -161822,6 +162496,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 90.8360892552358,
         "modelId": "aa-release:grok-4-7",
         "nativeBatch": {
           "sourceUrls": [
@@ -162193,6 +162868,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 136.264765216362,
         "modelId": "aa-release:grok-4-20",
         "nativeBatch": {
           "sourceUrls": [
@@ -162486,6 +163162,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 91.7534042631458,
         "modelId": "aa-release:grok-4-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -162806,6 +163483,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 57.8041282153694,
         "modelId": "aa-release:grok-4-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -163113,6 +163791,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 86.9751103205934,
         "modelId": "aa-release:grok-4-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -163460,6 +164139,7 @@
           "contextWindowTokens": 500000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 90.8360892552358,
         "modelId": "aa-release:grok-4-7",
         "nativeBatch": {
           "sourceUrls": [
@@ -163803,6 +164483,7 @@
           "contextWindowTokens": 1048570,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 39.9715121433289,
         "modelId": "aa-release:mimo-v2-6-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -164115,6 +164796,7 @@
         "limits": {
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 46.9681127387683,
         "modelId": "aa-release:mimo-v2-6-pro",
         "nativeBatch": {
           "sourceUrls": [
@@ -164472,6 +165154,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 70.9335196187285,
         "modelId": "aa-release:glm-4-6",
         "nativeBatch": {
           "sourceUrls": [
@@ -164809,6 +165492,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 63.9960402302565,
         "modelId": "aa-release:glm-4-7",
         "nativeBatch": {
           "sourceUrls": [
@@ -165146,6 +165830,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 78.0404786309205,
         "modelId": "aa-release:glm-5",
         "nativeBatch": {
           "sourceUrls": [
@@ -165474,6 +166159,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 80.0574679186364,
         "modelId": "aa-release:glm-5-1",
         "nativeBatch": {
           "sourceUrls": [
@@ -165811,6 +166497,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 128000
         },
+        "medianAnswerOutputTokensPerSecond": 77.2230197022186,
         "modelId": "aa-release:glm-5-2",
         "nativeBatch": {
           "sourceUrls": [
@@ -166157,6 +166844,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 110.649133631772,
         "modelId": "aa-release:glm-5-3",
         "nativeBatch": {
           "sourceUrls": [
@@ -166492,6 +167180,7 @@
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1
         },
+        "medianAnswerOutputTokensPerSecond": 76.9192336254464,
         "modelId": "aa-release:glm-5-3-flash",
         "nativeBatch": {
           "sourceUrls": [
@@ -166810,29 +167499,29 @@
         ]
       }
     ],
-    "revision": "sha256:897aa0f69d6a72726cd6e8cc2be94900020edae4fae6914e6f135125f90afd1b",
+    "revision": "sha256:cde9336faa2f12fcaa3ae7bc82211858a6dcdd835ea3de9e40e950f9e445b7ac",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:f1fdde3027032357030b7e3575e52741f304679185a0a449d1730b804e2a3506",
+      "adapterRegistryDigest": "sha256:8008d8c2d5a95e8e778be1d8a417f3d72ac6377e8ceb8e0aaf77c6b85a4a82ae",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:942934e94f96df0c44365708a9f338c1404ba5983c8ae98f85cf50409e5e6ed3",
-        "revision": "sha256:23b708fd7e7ea71f4845d8b7ae003ca68be8cb119d4456f66a6d8be9e2545c6e"
+        "contentDigest": "sha256:257077d3f2b35c607f352ab9905de3e34847741a953323b5d394e95115cea1a4",
+        "revision": "sha256:060b9316bc604d41b984183a25973aa2b727d06966c698e171343aea7aabce30"
       },
-      "catalogueDigest": "sha256:2dd461ff3040fec19189cc3c404405c7eaa841eae2760ce31bcadb96c00c9df9",
+      "catalogueDigest": "sha256:cc45508b253c9531eb1060d62b15d8643f2ea031f1a7294972d125a3b83180a4",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:9e17083cac44fb6bb85f7cb8ab8b88bb92dd39ff92696aae15fa3269c090aecc",
-      "projectionContractRegistryDigest": "sha256:7ede645a3644c4d257f51c40b176c4327a49cf3d39156cc70b71fac4e0294bf7",
-      "reviewedSourceDigest": "sha256:32a3f41f2572d29bd76cc2da0d0fcee686e81472ff0b33fcba0425434f96843f",
-      "routingStrategyRegistryDigest": "sha256:14064161b20a23d0ee79d0aafeac52159227c522890c51fd76af9e6b4b38dafd",
+      "modelGroupStrategyRegistryDigest": "sha256:656560d6024914b68be366faf5a5b1a6b104331c2ceb4bb015c6fa512761c241",
+      "projectionContractRegistryDigest": "sha256:84d42b1d2f1cde821c23c6a432cb7347fe46221fed09b094303512af306f365c",
+      "reviewedSourceDigest": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407",
+      "routingStrategyRegistryDigest": "sha256:0c75cddaa3028d7c0590541f91f5b8c7511a781b10fd8c9da7702dbf81fae6f9",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:c62532a7c92f243218364a244c565cf4a75c7feb36509fd097394bc661aee7d4"
+      "tenantConfigurationDigest": "sha256:6b0fa88dc7a7b00cfe725c74ccd6fd2ac5f02e72fdb0500a02f9206b55e0ee5e"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:f1fdde3027032357030b7e3575e52741f304679185a0a449d1730b804e2a3506",
+      "contentDigest": "sha256:8008d8c2d5a95e8e778be1d8a417f3d72ac6377e8ceb8e0aaf77c6b85a4a82ae",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -188872,9 +189561,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:31a1cf60bbe23d6a5d9ef009cac7a88435d578a3e8b4576ab5cf60afd96966e7",
+      "revision": "sha256:5e3ecaaa5b3006eb6fa4feba3dff68db2894bd91031fc9453a310e0dbdc4b2e3",
       "revisionInputs": {
-        "authorityRevision": "sha256:32a3f41f2572d29bd76cc2da0d0fcee686e81472ff0b33fcba0425434f96843f"
+        "authorityRevision": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -189706,7 +190395,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:942934e94f96df0c44365708a9f338c1404ba5983c8ae98f85cf50409e5e6ed3",
+      "contentDigest": "sha256:257077d3f2b35c607f352ab9905de3e34847741a953323b5d394e95115cea1a4",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -199159,9 +199848,9 @@
           "parameterId": "reasoning.effort"
         }
       ],
-      "revision": "sha256:23b708fd7e7ea71f4845d8b7ae003ca68be8cb119d4456f66a6d8be9e2545c6e",
+      "revision": "sha256:060b9316bc604d41b984183a25973aa2b727d06966c698e171343aea7aabce30",
       "revisionInputs": {
-        "authorityRevision": "sha256:32a3f41f2572d29bd76cc2da0d0fcee686e81472ff0b33fcba0425434f96843f"
+        "authorityRevision": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -204541,6 +205230,90 @@
             }
           ],
           "upstreamModelId": "gpt-6-luna"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "azure.responses",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "azure-responses--grok-4-20-reasoning",
+          "modelId": "aa-release:grok-4-20",
+          "native": null,
+          "providerApiId": "azure-responses",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.responses.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-document-citations"
+              ],
+              "nativeOperationId": "openai.responses.create",
+              "operationId": "responses"
+            }
+          ],
+          "upstreamModelId": "grok-4-20-reasoning"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "azure.responses",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "azure-responses--grok-4.3",
+          "modelId": "aa-release:grok-4-3",
+          "native": null,
+          "providerApiId": "azure-responses",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.responses.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-document-citations"
+              ],
+              "nativeOperationId": "openai.responses.create",
+              "operationId": "responses"
+            }
+          ],
+          "upstreamModelId": "grok-4.3"
         },
         {
           "adapterManifestRef": {
@@ -230871,10 +231644,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:9e17083cac44fb6bb85f7cb8ab8b88bb92dd39ff92696aae15fa3269c090aecc",
-      "revision": "sha256:56f64c7c0e92873eec5e5d6f414ca7459225eaa9ae56ab87d9dcd6cf42b61e0e",
+      "contentDigest": "sha256:656560d6024914b68be366faf5a5b1a6b104331c2ceb4bb015c6fa512761c241",
+      "revision": "sha256:286c62a29d70ac7892f37f5daf74845f279dee6f0dccd88db310c384c57f498c",
       "revisionInputs": {
-        "authorityRevision": "sha256:32a3f41f2572d29bd76cc2da0d0fcee686e81472ff0b33fcba0425434f96843f"
+        "authorityRevision": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -230960,7 +231733,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:7ede645a3644c4d257f51c40b176c4327a49cf3d39156cc70b71fac4e0294bf7",
+      "contentDigest": "sha256:84d42b1d2f1cde821c23c6a432cb7347fe46221fed09b094303512af306f365c",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -232537,17 +233310,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:a4f72a6e88c61939584b316b03e26c22bc3e8b87efa5670e6b755c9072b5aed1",
+      "revision": "sha256:b1492d3b049bf85e368e6c849f0a39b32e293d12c694b5cc53724c9135a17e52",
       "revisionInputs": {
-        "authorityRevision": "sha256:32a3f41f2572d29bd76cc2da0d0fcee686e81472ff0b33fcba0425434f96843f"
+        "authorityRevision": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:14064161b20a23d0ee79d0aafeac52159227c522890c51fd76af9e6b4b38dafd",
-      "revision": "sha256:1efbc84b178263a16d7bc919a2c40d6afdf6bf1a7fa3de1ec05c2f5a76210c8d",
+      "contentDigest": "sha256:0c75cddaa3028d7c0590541f91f5b8c7511a781b10fd8c9da7702dbf81fae6f9",
+      "revision": "sha256:c818feb2a9b4f33fac6666b6e4ca66245896f77c2822554a84b30f0b1081b3f4",
       "revisionInputs": {
-        "authorityRevision": "sha256:32a3f41f2572d29bd76cc2da0d0fcee686e81472ff0b33fcba0425434f96843f"
+        "authorityRevision": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [
@@ -232597,7 +233370,7 @@
     }
   },
   "modelMetadata": {
-    "contentDigest": "sha256:89fd2238f6e88541af3e3fa0d617090e976836a480fd373c35ab85c8490deca3",
+    "contentDigest": "sha256:0f151fd9c6e3e15189892df2792f078161545ee5770aeeb0198f4d6e160b365b",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -236095,6 +236868,114 @@
           },
           "tiers": {
             "capturedAt": "2026-11-29",
+            "kind": "capture"
+          }
+        }
+      },
+      {
+        "endpointId": "azure-responses--grok-4-20-reasoning",
+        "prices": {
+          "cacheWrite": null,
+          "cacheWriteLong": null,
+          "cachedInput": null,
+          "input": "2",
+          "output": "6",
+          "tiers": [],
+          "toolCalls": {}
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": null,
+              "input": "2",
+              "output": "6",
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              }
+            },
+            "start": {
+              "at": "2026-12-02T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "rates": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          }
+        }
+      },
+      {
+        "endpointId": "azure-responses--grok-4.3",
+        "prices": {
+          "cacheWrite": null,
+          "cacheWriteLong": null,
+          "cachedInput": null,
+          "input": "1.25",
+          "output": "2.5",
+          "tiers": [
+            {
+              "aboveInputTokens": 199999,
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": null,
+              "input": "2.5",
+              "output": "5"
+            }
+          ],
+          "toolCalls": {}
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": null,
+              "input": "1.25",
+              "output": "2.5",
+              "tiers": [
+                {
+                  "aboveInputTokens": 199999,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": null,
+                  "input": "2.5",
+                  "output": "5"
+                }
+              ],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-02",
+                "kind": "capture"
+              }
+            },
+            "start": {
+              "at": "2026-12-02T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "rates": {
+            "capturedAt": "2026-12-02",
+            "kind": "capture"
+          },
+          "tiers": {
+            "capturedAt": "2026-12-02",
             "kind": "capture"
           }
         }
@@ -249995,6 +250876,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 369.76438763352,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -250008,6 +250890,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 2128.2649973345,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250026,6 +250909,7 @@
               "estimated": false,
               "value": 7.4
             },
+            "medianAnswerOutputTokensPerSecond": 108.71303421213,
             "reasoning": true,
             "timePerTask": {
               "seconds": 232.3
@@ -250036,6 +250920,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 97.3595177784375,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250049,6 +250934,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 106.592858370418,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250067,6 +250953,7 @@
               "estimated": false,
               "value": 47.2
             },
+            "medianAnswerOutputTokensPerSecond": 91.259893434371,
             "reasoning": true,
             "timePerTask": {
               "seconds": 723.5
@@ -250082,6 +250969,7 @@
               "estimated": false,
               "value": 38.7
             },
+            "medianAnswerOutputTokensPerSecond": 89.5854170770034,
             "reasoning": true,
             "timePerTask": {
               "seconds": 422.4
@@ -250097,6 +250985,7 @@
               "estimated": false,
               "value": 49.2
             },
+            "medianAnswerOutputTokensPerSecond": 107.606319964947,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1096
@@ -250112,6 +251001,7 @@
               "estimated": false,
               "value": 43.2
             },
+            "medianAnswerOutputTokensPerSecond": 90.6041490706914,
             "reasoning": true,
             "timePerTask": {
               "seconds": 535.8
@@ -250127,6 +251017,7 @@
               "estimated": false,
               "value": 50
             },
+            "medianAnswerOutputTokensPerSecond": 99.2498766281097,
             "reasoning": true,
             "timePerTask": {
               "seconds": 977.9
@@ -250147,6 +251038,7 @@
               "estimated": false,
               "value": 64.6
             },
+            "medianAnswerOutputTokensPerSecond": 142.022631605878,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1927.7
@@ -250167,6 +251059,7 @@
               "estimated": false,
               "value": 29.9
             },
+            "medianAnswerOutputTokensPerSecond": 285.292135374156,
             "reasoning": true,
             "timePerTask": {
               "seconds": 308.7
@@ -250182,6 +251075,7 @@
               "estimated": false,
               "value": 18.6
             },
+            "medianAnswerOutputTokensPerSecond": 251.828784095879,
             "reasoning": true,
             "timePerTask": {
               "seconds": 111.8
@@ -250197,6 +251091,7 @@
               "estimated": false,
               "value": 36.5
             },
+            "medianAnswerOutputTokensPerSecond": 366.243420737255,
             "reasoning": true,
             "timePerTask": {
               "seconds": 617
@@ -250212,6 +251107,7 @@
               "estimated": false,
               "value": 24.6
             },
+            "medianAnswerOutputTokensPerSecond": 258.055892001851,
             "reasoning": true,
             "timePerTask": {
               "seconds": 206.7
@@ -250227,6 +251123,7 @@
               "estimated": false,
               "value": 34.6
             },
+            "medianAnswerOutputTokensPerSecond": 291.031590844502,
             "reasoning": true,
             "timePerTask": {
               "seconds": 467.9
@@ -250242,6 +251139,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 60.7127204474382,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -250250,6 +251148,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 52.9802404706134,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250263,6 +251162,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 45.9805088394653,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250271,6 +251171,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 44.655795119367,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250284,6 +251185,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 86.0472410470673,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250292,6 +251194,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 73.4944762348825,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250305,6 +251208,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 94.050536560431,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250318,6 +251222,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 85.2455415481043,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -250326,6 +251231,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 78.8627419146991,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -250339,6 +251245,7 @@
               "estimated": false,
               "value": 44.2
             },
+            "medianAnswerOutputTokensPerSecond": 85.5331429057908,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1380.4
@@ -250349,6 +251256,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 85.2953662397296,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -250357,6 +251265,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 84.9785104194197,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -250375,6 +251284,7 @@
               "estimated": false,
               "value": 51.8
             },
+            "medianAnswerOutputTokensPerSecond": 129.79364857553,
             "reasoning": true,
             "timePerTask": {
               "seconds": 462.8
@@ -250390,6 +251300,7 @@
               "estimated": false,
               "value": 34.8
             },
+            "medianAnswerOutputTokensPerSecond": 131.844259036886,
             "reasoning": true,
             "timePerTask": {
               "seconds": 144.6
@@ -250405,6 +251316,7 @@
               "estimated": false,
               "value": 59.1
             },
+            "medianAnswerOutputTokensPerSecond": 152.856375262811,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1133.8
@@ -250420,6 +251332,7 @@
               "estimated": false,
               "value": 48.2
             },
+            "medianAnswerOutputTokensPerSecond": 130.37935354618,
             "reasoning": true,
             "timePerTask": {
               "seconds": 336.1
@@ -250435,6 +251348,7 @@
               "estimated": false,
               "value": 57.4
             },
+            "medianAnswerOutputTokensPerSecond": 132.134704742745,
             "reasoning": true,
             "timePerTask": {
               "seconds": 782.5
@@ -250450,6 +251364,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 62.2175952987104,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250458,6 +251373,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 48.2794048685299,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250471,6 +251387,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 108.568173604538,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -250479,6 +251396,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 105.14738781399,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -250487,6 +251405,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 131.445745161701,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250495,6 +251414,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 108.89124328291,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -250503,6 +251423,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 114.314554869452,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250511,6 +251432,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 115.574454334496,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -250529,6 +251451,7 @@
               "estimated": false,
               "value": 41.5
             },
+            "medianAnswerOutputTokensPerSecond": 169.724184267889,
             "reasoning": true,
             "timePerTask": {
               "seconds": 344.2
@@ -250544,6 +251467,7 @@
               "estimated": false,
               "value": 25.6
             },
+            "medianAnswerOutputTokensPerSecond": 161.032385052156,
             "reasoning": true,
             "timePerTask": {
               "seconds": 129.5
@@ -250559,6 +251483,7 @@
               "estimated": false,
               "value": 54.5
             },
+            "medianAnswerOutputTokensPerSecond": 204.419609897505,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1396.1
@@ -250574,6 +251499,7 @@
               "estimated": false,
               "value": 30.8
             },
+            "medianAnswerOutputTokensPerSecond": 163.147111126473,
             "reasoning": true,
             "timePerTask": {
               "seconds": 188.5
@@ -250589,6 +251515,7 @@
               "estimated": false,
               "value": 49.9
             },
+            "medianAnswerOutputTokensPerSecond": 173.929680894348,
             "reasoning": true,
             "timePerTask": {
               "seconds": 702.6
@@ -250604,6 +251531,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 63.5128891727499,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250617,6 +251545,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 40.8615753418965,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -250630,6 +251559,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 27.8436606480009,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250643,6 +251573,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 96.3889652157771,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250677,6 +251608,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 275.7884041289,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250695,6 +251627,7 @@
               "estimated": false,
               "value": 28.6
             },
+            "medianAnswerOutputTokensPerSecond": 224.827418679385,
             "reasoning": true,
             "timePerTask": {
               "seconds": 491.2
@@ -250710,6 +251643,7 @@
               "estimated": false,
               "value": 32.6
             },
+            "medianAnswerOutputTokensPerSecond": 253.322953414616,
             "reasoning": true,
             "timePerTask": {
               "seconds": 548.6
@@ -250725,6 +251659,7 @@
               "estimated": false,
               "value": 18.5
             },
+            "medianAnswerOutputTokensPerSecond": 177.142652726087,
             "reasoning": false,
             "timePerTask": {
               "seconds": 369
@@ -250740,6 +251675,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 164.395609032204,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250761,6 +251697,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 116.957666001931,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250779,6 +251716,7 @@
               "estimated": false,
               "value": 23.1
             },
+            "medianAnswerOutputTokensPerSecond": 97.7809721194566,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1009.7
@@ -250794,6 +251732,7 @@
               "estimated": false,
               "value": 12.6
             },
+            "medianAnswerOutputTokensPerSecond": 69.619567098375,
             "reasoning": false,
             "timePerTask": {
               "seconds": 1028.3
@@ -250817,6 +251756,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 75.2999536940804,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -250825,6 +251765,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 172.291778663213,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -250838,6 +251779,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 158.671655229086,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -250856,6 +251798,7 @@
               "estimated": false,
               "value": 11.7
             },
+            "medianAnswerOutputTokensPerSecond": 433.444245931904,
             "reasoning": true,
             "timePerTask": {
               "seconds": 69.9
@@ -250876,6 +251819,7 @@
               "estimated": false,
               "value": 30.8
             },
+            "medianAnswerOutputTokensPerSecond": 127.553403010208,
             "reasoning": true,
             "timePerTask": {
               "seconds": 775.7
@@ -250889,6 +251833,7 @@
               "estimated": false,
               "value": 22.5
             },
+            "medianAnswerOutputTokensPerSecond": 117.860106998854,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -250902,6 +251847,7 @@
               "estimated": false,
               "value": 30.1
             },
+            "medianAnswerOutputTokensPerSecond": 119.927794421907,
             "reasoning": true,
             "timePerTask": {
               "seconds": 684.3
@@ -250922,6 +251868,7 @@
               "estimated": false,
               "value": 50.4
             },
+            "medianAnswerOutputTokensPerSecond": 91.6923193890566,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1269.1
@@ -250937,6 +251884,7 @@
               "estimated": false,
               "value": 47.6
             },
+            "medianAnswerOutputTokensPerSecond": 102.806318871974,
             "reasoning": true,
             "timePerTask": {
               "seconds": 976.7
@@ -250957,6 +251905,7 @@
               "estimated": false,
               "value": 60
             },
+            "medianAnswerOutputTokensPerSecond": 74.3686865138086,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1650.8
@@ -250972,6 +251921,7 @@
               "estimated": false,
               "value": 54.2
             },
+            "medianAnswerOutputTokensPerSecond": 69.7459033542417,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1235.4
@@ -250987,6 +251937,7 @@
               "estimated": false,
               "value": 58.3
             },
+            "medianAnswerOutputTokensPerSecond": 67.850465040636,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1518.2
@@ -251007,6 +251958,7 @@
               "estimated": false,
               "value": 50.8
             },
+            "medianAnswerOutputTokensPerSecond": 210.302484875846,
             "reasoning": true,
             "timePerTask": {
               "seconds": 404.1
@@ -251022,6 +251974,7 @@
               "estimated": false,
               "value": 26.9
             },
+            "medianAnswerOutputTokensPerSecond": 223.210385661924,
             "reasoning": true,
             "timePerTask": {
               "seconds": 63.1
@@ -251037,6 +251990,7 @@
               "estimated": false,
               "value": 41.2
             },
+            "medianAnswerOutputTokensPerSecond": 202.752022449491,
             "reasoning": true,
             "timePerTask": {
               "seconds": 194.1
@@ -251052,6 +252006,7 @@
               "estimated": false,
               "value": 53.9
             },
+            "medianAnswerOutputTokensPerSecond": 204.834726589619,
             "reasoning": true,
             "timePerTask": {
               "seconds": 753.8
@@ -251072,6 +252027,7 @@
               "estimated": false,
               "value": 59.6
             },
+            "medianAnswerOutputTokensPerSecond": 108.450668604822,
             "reasoning": true,
             "timePerTask": {
               "seconds": 831.6
@@ -251087,6 +252043,7 @@
               "estimated": false,
               "value": 44.1
             },
+            "medianAnswerOutputTokensPerSecond": 113.596462768116,
             "reasoning": true,
             "timePerTask": {
               "seconds": 191.3
@@ -251102,6 +252059,7 @@
               "estimated": false,
               "value": 54.9
             },
+            "medianAnswerOutputTokensPerSecond": 114.561705802948,
             "reasoning": true,
             "timePerTask": {
               "seconds": 436.4
@@ -251117,6 +252075,7 @@
               "estimated": false,
               "value": 61.4
             },
+            "medianAnswerOutputTokensPerSecond": 124.24069017795,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1140
@@ -251176,6 +252135,7 @@
               "estimated": false,
               "value": 4
             },
+            "medianAnswerOutputTokensPerSecond": 105.779136831644,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1077
@@ -251186,6 +252146,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 133.372631303632,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251202,6 +252163,7 @@
               "estimated": false,
               "value": 4.4
             },
+            "medianAnswerOutputTokensPerSecond": 36.5669877227258,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -251210,6 +252172,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 71.473464622371,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251223,6 +252186,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 70.9335196187285,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -251231,6 +252195,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 60.8788169707378,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251244,6 +252209,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 63.9960402302565,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -251252,6 +252218,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 54.7327243920896,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251265,6 +252232,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 78.0404786309205,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -251278,6 +252246,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 80.0574679186364,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -251291,6 +252260,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 77.2230197022186,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -251309,6 +252279,7 @@
               "estimated": false,
               "value": 23.1
             },
+            "medianAnswerOutputTokensPerSecond": 89.5919714328062,
             "reasoning": true,
             "timePerTask": {
               "seconds": 580.2
@@ -251324,6 +252295,7 @@
               "estimated": false,
               "value": 31.7
             },
+            "medianAnswerOutputTokensPerSecond": 110.649133631772,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1075.3
@@ -251344,6 +252316,7 @@
               "estimated": false,
               "value": 27.8
             },
+            "medianAnswerOutputTokensPerSecond": 76.9192336254464,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1744.8
@@ -251359,6 +252332,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 180.048431962615,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251372,6 +252346,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 87.4627124450371,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251385,6 +252360,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 138.673531450891,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251398,6 +252374,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 75.5170468283806,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251411,6 +252388,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 102.747477691392,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251424,6 +252402,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 129.995072385728,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251450,6 +252429,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 98.6990422278479,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -251463,6 +252443,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 62.5592326824693,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -251476,6 +252457,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 176.641949055041,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251489,6 +252471,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 163.08373938866,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251502,6 +252485,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 73.7278774102868,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251510,6 +252494,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 70.4691161616573,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -251518,6 +252503,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 71.488407716889,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251531,6 +252517,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 194.975027619741,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -251544,6 +252531,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 124.051724733723,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251552,6 +252540,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 121.14769960898,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -251565,6 +252554,7 @@
               "estimated": false,
               "value": 23.8
             },
+            "medianAnswerOutputTokensPerSecond": 124.742266560593,
             "reasoning": true,
             "timePerTask": {
               "seconds": 473
@@ -251575,6 +252565,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 122.171509300366,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251583,6 +252574,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 125.495207987901,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251591,6 +252583,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 122.003376882446,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -251604,6 +252597,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 132.956695378021,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251612,6 +252606,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 127.418972908095,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -251620,6 +252615,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 133.476838340089,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -251628,6 +252624,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 131.006661626058,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251636,6 +252633,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 129.553386867542,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251644,6 +252642,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 129.694286555003,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -251657,6 +252656,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 95.4888306913294,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251665,6 +252665,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 101.810333705758,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -251678,6 +252679,7 @@
               "estimated": false,
               "value": 32.3
             },
+            "medianAnswerOutputTokensPerSecond": 100.785563634991,
             "reasoning": true,
             "timePerTask": {
               "seconds": 657.3
@@ -251688,6 +252690,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 91.8069160037789,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251696,6 +252699,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 98.82017357631,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -251704,6 +252708,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 100.226596920916,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -251717,6 +252722,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 198.728713140353,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251730,6 +252736,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 230.205247173949,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -251738,6 +252745,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 225.111883473009,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -251756,6 +252764,7 @@
               "estimated": false,
               "value": 50.3
             },
+            "medianAnswerOutputTokensPerSecond": 61.6400224711603,
             "reasoning": true,
             "timePerTask": {
               "seconds": 366.7
@@ -251771,6 +252780,7 @@
               "estimated": false,
               "value": 34.8
             },
+            "medianAnswerOutputTokensPerSecond": 48.8306679422972,
             "reasoning": true,
             "timePerTask": {
               "seconds": 119.6
@@ -251786,6 +252796,7 @@
               "estimated": false,
               "value": 54.6
             },
+            "medianAnswerOutputTokensPerSecond": 64.3196837338845,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1054.5
@@ -251801,6 +252812,7 @@
               "estimated": false,
               "value": 46.3
             },
+            "medianAnswerOutputTokensPerSecond": 47.4901589965498,
             "reasoning": true,
             "timePerTask": {
               "seconds": 284.7
@@ -251816,6 +252828,7 @@
               "estimated": false,
               "value": 52.5
             },
+            "medianAnswerOutputTokensPerSecond": 67.7580825404963,
             "reasoning": true,
             "timePerTask": {
               "seconds": 446.3
@@ -251836,6 +252849,7 @@
               "estimated": false,
               "value": 42.4
             },
+            "medianAnswerOutputTokensPerSecond": 64.6329064629199,
             "reasoning": true,
             "timePerTask": {
               "seconds": 259.1
@@ -251851,6 +252865,7 @@
               "estimated": false,
               "value": 29.4
             },
+            "medianAnswerOutputTokensPerSecond": 65.2798214533642,
             "reasoning": true,
             "timePerTask": {
               "seconds": 67.7
@@ -251866,6 +252881,7 @@
               "estimated": false,
               "value": 51.3
             },
+            "medianAnswerOutputTokensPerSecond": 81.3361288819084,
             "reasoning": true,
             "timePerTask": {
               "seconds": 736.2
@@ -251881,6 +252897,7 @@
               "estimated": false,
               "value": 38.2
             },
+            "medianAnswerOutputTokensPerSecond": 64.8583200982043,
             "reasoning": true,
             "timePerTask": {
               "seconds": 167.7
@@ -251896,6 +252913,7 @@
               "estimated": false,
               "value": 30.5
             },
+            "medianAnswerOutputTokensPerSecond": 63.816196730279,
             "reasoning": false,
             "timePerTask": {
               "seconds": 148.7
@@ -251911,6 +252929,7 @@
               "estimated": false,
               "value": 45.3
             },
+            "medianAnswerOutputTokensPerSecond": 64.2829113328866,
             "reasoning": true,
             "timePerTask": {
               "seconds": 407.6
@@ -251931,6 +252950,7 @@
               "estimated": false,
               "value": 60.1
             },
+            "medianAnswerOutputTokensPerSecond": 32.7043672601125,
             "reasoning": true,
             "timePerTask": {
               "seconds": 545.1
@@ -251946,6 +252966,7 @@
               "estimated": false,
               "value": 45.7
             },
+            "medianAnswerOutputTokensPerSecond": 30.3561911214614,
             "reasoning": true,
             "timePerTask": {
               "seconds": 171.8
@@ -251961,6 +252982,7 @@
               "estimated": false,
               "value": 62.1
             },
+            "medianAnswerOutputTokensPerSecond": 57.3418121700023,
             "reasoning": true,
             "timePerTask": {
               "seconds": 715.5
@@ -251976,6 +252998,7 @@
               "estimated": false,
               "value": 57
             },
+            "medianAnswerOutputTokensPerSecond": 32.4611178685538,
             "reasoning": true,
             "timePerTask": {
               "seconds": 405.5
@@ -251991,6 +253014,7 @@
               "estimated": false,
               "value": 61.6
             },
+            "medianAnswerOutputTokensPerSecond": 32.6935531338865,
             "reasoning": true,
             "timePerTask": {
               "seconds": 680.2
@@ -252011,6 +253035,7 @@
               "estimated": false,
               "value": 54.9
             },
+            "medianAnswerOutputTokensPerSecond": 52.2868253143755,
             "reasoning": true,
             "timePerTask": {
               "seconds": 385.6
@@ -252026,6 +253051,7 @@
               "estimated": false,
               "value": 40.6
             },
+            "medianAnswerOutputTokensPerSecond": 50.190703914828,
             "reasoning": true,
             "timePerTask": {
               "seconds": 119.1
@@ -252041,6 +253067,7 @@
               "estimated": false,
               "value": 57.3
             },
+            "medianAnswerOutputTokensPerSecond": 65.0799327120234,
             "reasoning": true,
             "timePerTask": {
               "seconds": 620.2
@@ -252056,6 +253083,7 @@
               "estimated": false,
               "value": 52.7
             },
+            "medianAnswerOutputTokensPerSecond": 52.2571074754288,
             "reasoning": true,
             "timePerTask": {
               "seconds": 261.2
@@ -252071,6 +253099,7 @@
               "estimated": false,
               "value": 55.7
             },
+            "medianAnswerOutputTokensPerSecond": 54.577986727496,
             "reasoning": true,
             "timePerTask": {
               "seconds": 445.6
@@ -252091,6 +253120,7 @@
               "estimated": false,
               "value": 54.8
             },
+            "medianAnswerOutputTokensPerSecond": 55.3946787414403,
             "reasoning": true,
             "timePerTask": {
               "seconds": 417.6
@@ -252106,6 +253136,7 @@
               "estimated": false,
               "value": 43.3
             },
+            "medianAnswerOutputTokensPerSecond": 52.3190353643627,
             "reasoning": true,
             "timePerTask": {
               "seconds": 174.4
@@ -252121,6 +253152,7 @@
               "estimated": false,
               "value": 56.9
             },
+            "medianAnswerOutputTokensPerSecond": 62.0949442277287,
             "reasoning": true,
             "timePerTask": {
               "seconds": 837
@@ -252136,6 +253168,7 @@
               "estimated": false,
               "value": 51.6
             },
+            "medianAnswerOutputTokensPerSecond": 52.2593136109072,
             "reasoning": true,
             "timePerTask": {
               "seconds": 345.4
@@ -252151,6 +253184,7 @@
               "estimated": false,
               "value": 55.3
             },
+            "medianAnswerOutputTokensPerSecond": 55.3616654410479,
             "reasoning": true,
             "timePerTask": {
               "seconds": 482.7
@@ -252171,6 +253205,7 @@
               "estimated": false,
               "value": 21.4
             },
+            "medianAnswerOutputTokensPerSecond": 160.939931231531,
             "reasoning": true,
             "timePerTask": {
               "seconds": 204
@@ -252186,6 +253221,7 @@
               "estimated": false,
               "value": 9.7
             },
+            "medianAnswerOutputTokensPerSecond": 150.645496986409,
             "reasoning": true,
             "timePerTask": {
               "seconds": 21.9
@@ -252201,6 +253237,7 @@
               "estimated": false,
               "value": 27.9
             },
+            "medianAnswerOutputTokensPerSecond": 162.22913426266,
             "reasoning": true,
             "timePerTask": {
               "seconds": 464.1
@@ -252216,6 +253253,7 @@
               "estimated": false,
               "value": 18.5
             },
+            "medianAnswerOutputTokensPerSecond": 150.533423903687,
             "reasoning": true,
             "timePerTask": {
               "seconds": 131.7
@@ -252231,6 +253269,7 @@
               "estimated": false,
               "value": 9.4
             },
+            "medianAnswerOutputTokensPerSecond": 148.461052471625,
             "reasoning": false,
             "timePerTask": {
               "seconds": 67.8
@@ -252246,6 +253285,7 @@
               "estimated": false,
               "value": 23.5
             },
+            "medianAnswerOutputTokensPerSecond": 153.611888140012,
             "reasoning": true,
             "timePerTask": {
               "seconds": 285.7
@@ -252266,6 +253306,7 @@
               "estimated": false,
               "value": 44.2
             },
+            "medianAnswerOutputTokensPerSecond": 146.033065189183,
             "reasoning": true,
             "timePerTask": {
               "seconds": 369
@@ -252286,6 +253327,7 @@
               "estimated": false,
               "value": 3.8
             },
+            "medianAnswerOutputTokensPerSecond": 257.589416335222,
             "reasoning": true,
             "timePerTask": {
               "seconds": 285.2
@@ -252296,6 +253338,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 264.380405388438,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -252309,6 +253352,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 224.938200696851,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -252317,6 +253361,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 521.157976952468,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -252335,6 +253380,7 @@
               "estimated": false,
               "value": 5.1
             },
+            "medianAnswerOutputTokensPerSecond": 82.525868703761,
             "reasoning": true,
             "timePerTask": {
               "seconds": 624.2
@@ -252350,6 +253396,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 74.6649347874385,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252363,6 +253410,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 136.264765216362,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252376,6 +253424,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 86.1197187512482,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -252384,6 +253433,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 73.7938647672029,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -252392,6 +253442,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 91.7534042631458,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -252400,6 +253451,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 77.260144229019,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252413,6 +253465,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 57.8041282153694,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -252426,6 +253479,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 86.9751103205934,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -252434,6 +253488,7 @@
             "costPerTask": null,
             "effort": "low",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 72.5740677183359,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "low"
@@ -252442,6 +253497,7 @@
             "costPerTask": null,
             "effort": "medium",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 75.9086446315965,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "medium"
@@ -252455,6 +253511,7 @@
               "estimated": false,
               "value": 31
             },
+            "medianAnswerOutputTokensPerSecond": 66.5842542531011,
             "reasoning": true,
             "timePerTask": {
               "seconds": 877.5
@@ -252475,6 +253532,7 @@
               "estimated": false,
               "value": 35.2
             },
+            "medianAnswerOutputTokensPerSecond": 81.101504348976,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1099
@@ -252490,6 +253548,7 @@
               "estimated": false,
               "value": 31.1
             },
+            "medianAnswerOutputTokensPerSecond": 70.7496833999046,
             "reasoning": true,
             "timePerTask": {
               "seconds": 603.1
@@ -252505,6 +253564,7 @@
               "estimated": false,
               "value": 35.5
             },
+            "medianAnswerOutputTokensPerSecond": 90.8360892552358,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1150.8
@@ -252520,6 +253580,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 76.7509422998258,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252538,6 +253599,7 @@
               "estimated": false,
               "value": 12.5
             },
+            "medianAnswerOutputTokensPerSecond": 172.343961470151,
             "reasoning": true,
             "timePerTask": {
               "seconds": 297.4
@@ -252558,6 +253620,7 @@
               "estimated": false,
               "value": 20.1
             },
+            "medianAnswerOutputTokensPerSecond": 191.830838709947,
             "reasoning": true,
             "timePerTask": {
               "seconds": 791.4
@@ -252578,6 +253641,7 @@
               "estimated": false,
               "value": 30.6
             },
+            "medianAnswerOutputTokensPerSecond": 133.137386932366,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1125
@@ -252598,6 +253662,7 @@
               "estimated": false,
               "value": 12.9
             },
+            "medianAnswerOutputTokensPerSecond": 215.840750546442,
             "reasoning": true,
             "timePerTask": {
               "seconds": 170.1
@@ -252613,6 +253678,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 147.842659372646,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252626,6 +253692,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 146.234057137624,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252639,6 +253706,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 72.8401841115036,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252647,6 +253715,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 229.646397573559,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252660,6 +253729,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 41.7133650109124,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252668,6 +253738,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 39.7224088025404,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252681,6 +253752,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 85.0767107030323,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252699,6 +253771,7 @@
               "estimated": false,
               "value": 17.4
             },
+            "medianAnswerOutputTokensPerSecond": 47.1054128881262,
             "reasoning": true,
             "timePerTask": {
               "seconds": 842.1
@@ -252709,6 +253782,7 @@
             "costPerTask": null,
             "effort": "max",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 53.8304842535331,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "max"
@@ -252727,6 +253801,7 @@
               "estimated": false,
               "value": 46.5
             },
+            "medianAnswerOutputTokensPerSecond": 40.5642839104663,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1780.9
@@ -252747,6 +253822,7 @@
               "estimated": false,
               "value": 6
             },
+            "medianAnswerOutputTokensPerSecond": 422.867691680817,
             "reasoning": true,
             "timePerTask": {
               "seconds": 230.9
@@ -252767,6 +253843,7 @@
               "estimated": false,
               "value": 1.7
             },
+            "medianAnswerOutputTokensPerSecond": 444.237252922867,
             "reasoning": true,
             "timePerTask": {
               "seconds": 92
@@ -252782,6 +253859,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 234.501027622441,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252795,6 +253873,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 143.801712835533,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252808,6 +253887,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 94.3888248862444,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252821,6 +253901,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 215.532658109843,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252834,6 +253915,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 146.800477756093,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252847,6 +253929,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 63.9960797443177,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252860,6 +253943,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 101.454759694813,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -252878,6 +253962,7 @@
               "estimated": false,
               "value": 26.7
             },
+            "medianAnswerOutputTokensPerSecond": 39.9715121433289,
             "reasoning": true,
             "timePerTask": {
               "seconds": 3297.5
@@ -252898,6 +253983,7 @@
               "estimated": false,
               "value": 29.9
             },
+            "medianAnswerOutputTokensPerSecond": 46.9681127387683,
             "reasoning": true,
             "timePerTask": {
               "seconds": 2577.8
@@ -252918,6 +254004,7 @@
               "estimated": false,
               "value": 18.9
             },
+            "medianAnswerOutputTokensPerSecond": 105.405994959068,
             "reasoning": true,
             "timePerTask": {
               "seconds": 867.6
@@ -252938,6 +254025,7 @@
               "estimated": false,
               "value": 29.1
             },
+            "medianAnswerOutputTokensPerSecond": 136.80691784893,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1010
@@ -252953,6 +254041,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 120.664325857026,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252966,6 +254055,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 260.762224926631,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252979,6 +254069,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 128.704676711823,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -252992,6 +254083,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 93.8391522608249,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253010,6 +254102,7 @@
               "estimated": false,
               "value": 26.1
             },
+            "medianAnswerOutputTokensPerSecond": 93.9276656890658,
             "reasoning": true,
             "timePerTask": {
               "seconds": 872.5
@@ -253025,6 +254118,7 @@
               "estimated": false,
               "value": 23.1
             },
+            "medianAnswerOutputTokensPerSecond": 110.012140176572,
             "reasoning": true,
             "timePerTask": {
               "seconds": 512
@@ -253040,6 +254134,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 73.3929019105265,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253053,6 +254148,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 42.8670302902683,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253071,6 +254167,7 @@
               "estimated": false,
               "value": 4.3
             },
+            "medianAnswerOutputTokensPerSecond": 191.079253306761,
             "reasoning": true,
             "timePerTask": {
               "seconds": 75.4
@@ -253091,6 +254188,7 @@
               "estimated": false,
               "value": 36
             },
+            "medianAnswerOutputTokensPerSecond": 497.427907549007,
             "reasoning": true,
             "timePerTask": {
               "seconds": 169.8
@@ -253106,6 +254204,7 @@
               "estimated": false,
               "value": 34.1
             },
+            "medianAnswerOutputTokensPerSecond": 440.936948599737,
             "reasoning": true,
             "timePerTask": {
               "seconds": 164.1
@@ -253126,6 +254225,7 @@
               "estimated": false,
               "value": 6.3
             },
+            "medianAnswerOutputTokensPerSecond": 96.2333749702926,
             "reasoning": true,
             "timePerTask": {
               "seconds": 270.9
@@ -253141,6 +254241,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 283.932905375799,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -253154,6 +254255,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 256.645854027925,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -253172,6 +254274,7 @@
               "estimated": false,
               "value": 36.6
             },
+            "medianAnswerOutputTokensPerSecond": 138.984753375012,
             "reasoning": true,
             "timePerTask": {
               "seconds": 655.6
@@ -253182,6 +254285,7 @@
             "costPerTask": null,
             "effort": "xhigh",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 316.659254227267,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "xhigh"
@@ -253200,6 +254304,7 @@
               "estimated": false,
               "value": 24.9
             },
+            "medianAnswerOutputTokensPerSecond": 223.723714929988,
             "reasoning": true,
             "timePerTask": {
               "seconds": 297
@@ -253220,6 +254325,7 @@
               "estimated": false,
               "value": 40.5
             },
+            "medianAnswerOutputTokensPerSecond": 83.7745673731177,
             "reasoning": true,
             "timePerTask": {
               "seconds": 810.8
@@ -253235,6 +254341,7 @@
               "estimated": false,
               "value": 43.6
             },
+            "medianAnswerOutputTokensPerSecond": 83.6053456223438,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1149
@@ -253255,6 +254362,7 @@
               "estimated": false,
               "value": 5.5
             },
+            "medianAnswerOutputTokensPerSecond": 415.472429072988,
             "reasoning": true,
             "timePerTask": {
               "seconds": 156.5
@@ -253275,6 +254383,7 @@
               "estimated": false,
               "value": 13.6
             },
+            "medianAnswerOutputTokensPerSecond": 463.510701727335,
             "reasoning": true,
             "timePerTask": {
               "seconds": 175.7
@@ -253295,6 +254404,7 @@
               "estimated": false,
               "value": 11.8
             },
+            "medianAnswerOutputTokensPerSecond": 305.353989318718,
             "reasoning": true,
             "timePerTask": {
               "seconds": 168.6
@@ -253310,6 +254420,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 150.91883133909,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253323,6 +254434,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 248.752310609679,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253336,6 +254448,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 168.186490363053,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253349,6 +254462,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 42.8252788424173,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253362,6 +254476,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 56.2384496065333,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253370,6 +254485,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 59.3644173692841,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253383,6 +254499,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 67.9596319336587,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253396,6 +254513,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 28.9353260376672,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253404,6 +254522,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 83.758450637862,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253417,6 +254536,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 23.9424356570228,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253425,6 +254545,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 23.7760713848425,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253438,6 +254559,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 164.065703217128,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253446,6 +254568,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 180.519019231128,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253459,6 +254582,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 62.6896387888514,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253467,6 +254591,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 62.5211450876895,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253480,6 +254605,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 100.883310982643,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253493,6 +254619,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 63.2973874648031,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253501,6 +254628,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 56.4857974624966,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253514,6 +254642,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 108.027980318295,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253522,6 +254651,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 105.236446893832,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253535,6 +254665,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 58.9963784848202,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253548,6 +254679,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 209.387235001221,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253561,6 +254693,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 62.6277710992574,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253574,6 +254707,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 51.7980292049041,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253592,6 +254726,7 @@
               "estimated": false,
               "value": 10
             },
+            "medianAnswerOutputTokensPerSecond": 69.2051677303549,
             "reasoning": false,
             "timePerTask": {
               "seconds": 648.3
@@ -253607,6 +254742,7 @@
               "estimated": false,
               "value": 20.1
             },
+            "medianAnswerOutputTokensPerSecond": 74.5058241075756,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1473.7
@@ -253627,6 +254763,7 @@
               "estimated": false,
               "value": 28.6
             },
+            "medianAnswerOutputTokensPerSecond": 108.292430677161,
             "reasoning": true,
             "timePerTask": {
               "seconds": 1364
@@ -253647,6 +254784,7 @@
               "estimated": false,
               "value": 33.7
             },
+            "medianAnswerOutputTokensPerSecond": 51.9078743194777,
             "reasoning": true,
             "timePerTask": {
               "seconds": 3290.3
@@ -253662,6 +254800,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 108.985630046408,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253675,6 +254814,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 89.3400920142004,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253688,6 +254828,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 149.568638721065,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253701,6 +254842,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 51.1799646616167,
             "reasoning": false,
             "timePerTask": null,
             "variantId": "non-reasoning"
@@ -253719,6 +254861,7 @@
               "estimated": false,
               "value": 42.9
             },
+            "medianAnswerOutputTokensPerSecond": 123.330578045412,
             "reasoning": true,
             "timePerTask": {
               "seconds": 850.9
@@ -253739,6 +254882,7 @@
               "estimated": false,
               "value": 17.7
             },
+            "medianAnswerOutputTokensPerSecond": 478.053843801817,
             "reasoning": true,
             "timePerTask": {
               "seconds": 71.6
@@ -253754,6 +254898,7 @@
             "costPerTask": null,
             "effort": null,
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 146.443490890198,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "default"
@@ -253767,6 +254912,7 @@
             "costPerTask": null,
             "effort": "high",
             "intelligenceIndex": null,
+            "medianAnswerOutputTokensPerSecond": 526.889178469295,
             "reasoning": true,
             "timePerTask": null,
             "variantId": "high"
@@ -253785,6 +254931,7 @@
               "estimated": false,
               "value": 14.2
             },
+            "medianAnswerOutputTokensPerSecond": 96.1723860044905,
             "reasoning": true,
             "timePerTask": {
               "seconds": 3238.5
@@ -253805,6 +254952,7 @@
               "estimated": false,
               "value": 28.5
             },
+            "medianAnswerOutputTokensPerSecond": 114.907253803839,
             "reasoning": true,
             "timePerTask": {
               "seconds": 987.5
@@ -253825,6 +254973,7 @@
               "estimated": false,
               "value": 34.6
             },
+            "medianAnswerOutputTokensPerSecond": 135.646575654364,
             "reasoning": true,
             "timePerTask": {
               "seconds": 575.5
@@ -253837,11 +254986,11 @@
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
     "rankingAsOf": "2026-12-04T23:59:59.999Z",
-    "revision": "sha256:c337d16d0904f49b4dd09ce4c9b97c369551b42167b1c1c6fb83f759f8d86c3a",
+    "revision": "sha256:09ccac5d8bed15af4a0318832ed38b3b4af1eb58f3162f3900bdd099c9ee0f0c",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:2df4ced4b71218f4a120dd607c715f83fca4a7562bec0a00b35fb11f734feb2d",
-      "priceLedgerDigest": "sha256:ec41dd0dcfc29ba9783121e708679315b9bb162818c3044a68fffd9eaafbf8ff",
+      "priceLedgerDigest": "sha256:8b153611d126fed82d00dead3e240e8943ab40d3d631ef2bc2f96b50bd93b6c6",
       "projectionDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96"
     },
     "schemaVersion": "model-metadata.v3"

@@ -103,6 +103,8 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['gpt-5.6-sol', ['image']],
     ['gpt-6-astra', ['image']],
     ['gpt-6-luna', ['image']],
+    ['grok-4-20-reasoning', []],
+    ['grok-4.3', []],
   ]) },
   { providerId: 'baseten', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'baseten-chat-completions', models: new Map([
     ['deepseek-ai/DeepSeek-V4-Flash-0731', []],

@@ -323,6 +323,27 @@ export const EndpointVariantSchema = z.strictObject({
 
 export const EndpointVariantsSchema = z.array(EndpointVariantSchema).min(1);
 
+export const MedianAnswerOutputSpeedSchema = z.number().finite().positive();
+
+const StreamCancellationTimingSchema = z.strictObject({
+  stopBoundMs: z.number().int().nonnegative(),
+  // If reviewed, accounts for output buffered before the gateway sees it.
+  relayLagBoundMs: z.number().int().nonnegative().optional(),
+});
+
+/** Evidence for one fixed-origin endpoint operation on the named tenant's default tier. */
+export const EndpointStreamCancellationSchema = StreamCancellationTimingSchema.extend({
+  operationId: RegistryIdSchema,
+  nativeOperationId: RegistryIdSchema,
+  providerDialectId: RegistryIdSchema,
+  wireModelId: z.string().min(1).max(512),
+  origin: TrustedOriginSchema,
+  providerTenantId: OpaqueIdSchema,
+  transportDigest: ContentDigestSchema,
+  serviceTier: z.literal('default'),
+  evidence: z.strictObject({ documentation: z.url(), reviewedAt: z.iso.date(), method: z.string().trim().min(1) }),
+});
+
 export const EndpointSchema = z.strictObject({
   endpointId: OpaqueIdSchema,
   providerApiId: OpaqueIdSchema,
@@ -333,6 +354,7 @@ export const EndpointSchema = z.strictObject({
   nativeBatch: NativeBatchSchema.optional(),
   maxOutputTokens: MaxOutputTokensSchema.optional(),
   contextWindowTokens: ContextWindowTokensSchema.optional(),
+  streamCancellation: z.array(EndpointStreamCancellationSchema).min(1).optional(),
   routes: z.array(EndpointRouteFactSchema).min(1),
   variants: EndpointVariantsSchema.optional(),
 });
@@ -911,6 +933,7 @@ export const CompiledOperationContractSchema = z.strictObject({
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   authProfileId: RegistryIdSchema,
   authProfile: AuthProfileDefinitionSchema.optional(),
+  streamCancellation: StreamCancellationTimingSchema.optional(),
   ...compiledOperationWireFields,
 });
 
@@ -928,6 +951,7 @@ export const CompiledDeploymentSchema = z.strictObject({
   modelId: OpaqueIdSchema,
   endpointId: OpaqueIdSchema,
   upstreamModelId: z.string().min(1).max(512),
+  medianAnswerOutputTokensPerSecond: MedianAnswerOutputSpeedSchema.optional(),
   wireModelId: z.string().min(1).max(512).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)).optional(),
   modelPathSegments: ModelPathSegmentsSchema.optional(),
   providerTenantId: OpaqueIdSchema,

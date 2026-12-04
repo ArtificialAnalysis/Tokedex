@@ -11,9 +11,9 @@
 // gateway from reaching `access/**`, so the contract re-exports this module's
 // constants rather than the reverse.
 
-import type { LifecycleObserver, RouterLifecycleEvent } from '@tokedex/core';
+import type { LifecycleObserver, Route, RouterLifecycleEvent } from '@tokedex/core';
 import type { SpendProviderKey } from '@tokedex/ports';
-import type { CanonicalResponse } from '@tokedex/core/ir';
+import type { CanonicalResponse, Usage } from '@tokedex/core/ir';
 import { GatewayError, PUBLIC_ERRORS } from '@tokedex/engine';
 import type { AccessAuthority, AccessAuthResult, InferenceKeyAuth } from '../auth/access-types.js';
 import type { PriceSnapshot } from '../pricing/pricer.js';
@@ -143,10 +143,49 @@ export interface ProviderFallbackTarget {
   readonly maxTokens: number | undefined;
 }
 
+/**
+ * Elapsed milliseconds on a monotonic clock, separate from the price card's wall clock.
+ * `cut()` holds the first client cancellation before cleanup. `cutAt()` is undefined until then.
+ */
+export interface StreamClock {
+  now(): number;
+  cut(): void;
+  cutAt(): number | undefined;
+}
+
+/**
+ * The usage a provider reports mid-stream, ahead of the event that carries it
+ * (Anthropic's `message_delta`): the gateway reports into it, and the meter
+ * charges it to the attempt then open, as it does a usage frame.
+ */
+export interface ProviderUsageChannel {
+  report(usage: Usage): void;
+  listen(listener: (usage: Usage) => void): void;
+}
+
+export function createProviderUsageChannel(): ProviderUsageChannel {
+  const listeners: ((usage: Usage) => void)[] = [];
+  return { report: (usage) => { for (const listener of listeners) listener(usage); }, listen: (listener) => { listeners.push(listener); } };
+}
+
+/** A StreamClock over `read`, by default the process's monotonic clock. */
+export function createStreamClock(read: () => number = () => performance.now()): StreamClock {
+  let cutAt: number | undefined;
+  return { now: read, cut: () => { cutAt ??= read(); }, cutAt: () => cutAt };
+}
+
+export interface StreamCutPolicy {
+  readonly medianAnswerOutputTokensPerSecond: number;
+  readonly stopBoundMs: number;
+  readonly relayLagBoundMs?: number | undefined;
+}
+
 /** What the meter needs to know about a plan to price its attempts. */
 export interface MeterPlan {
   /** The current signed attempt only; cleared before every subsequent attempt. */
   readonly providerKey?: () => SpendProviderKey | undefined;
+  /** Provenance of the credential that signed the current attempt. */
+  readonly signedCredentialOrigin?: () => SpendProviderKey['origin'] | undefined;
   /** Shared with observation; absent when the meter alone captures its settlement clock. */
   readonly settlementClock?: SettlementClock;
   /** The upstream identity an attempt is priced by; the event's own provider and model when absent or undefined. */
@@ -185,6 +224,20 @@ export interface MeterPlan {
    * one, if above DEFAULT_UNREPORTED_OUTPUT_TOKENS. Undefined when none declares one.
    */
   readonly largestOutputCeiling?: number;
+  /** Whether the request streams its response. */
+  readonly streamed?: boolean;
+  /** The monotonic clock holds the instant the client explicitly cuts the stream. */
+  readonly streamClock?: StreamClock;
+  /** Policy backed by reviewed cancellation evidence for this exact route and wire operation. */
+  readonly streamCutPolicyFor?: (route: Route) => StreamCutPolicy | undefined;
+  /** Usage the provider reported before its terminal event, for the attempt open when it arrives. */
+  readonly providerUsage?: ProviderUsageChannel;
+  /**
+   * Whether a deployment may reason, from its catalogue variants (`reasoning: enabled`
+   * on any of them); undefined when the deployment declares no variant. A stream cut
+   * before its usage is settled from what it relayed only when this is known.
+   */
+  readonly reasoningEnabled?: (deploymentId: string) => boolean | undefined;
 }
 
 /**

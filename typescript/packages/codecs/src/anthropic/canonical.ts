@@ -1241,7 +1241,12 @@ export interface AnthropicStreamDecoder {
   finish(): readonly ModelStreamEvent[];
 }
 
-export function createAnthropicStreamDecoder(context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic'): AnthropicStreamDecoder {
+export interface AnthropicStreamDecoderOptions {
+  /** Final usage once the stream is ready for `message_stop`. */
+  readonly onUsage?: (usage: Usage) => void;
+}
+
+export function createAnthropicStreamDecoder(context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic', options: AnthropicStreamDecoderOptions = {}): AnthropicStreamDecoder {
   const accumulator = new CanonicalStreamAccumulator();
   const blocks = new Map<number, BlockState>();
   const activeBlocks = new Set<number>();
@@ -1263,6 +1268,8 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
   let sawTerminalStopReason = false;
   let terminal = false;
   let nextContentIndex = 0;
+  const canStop = () => sawTerminalStopReason && activeBlocks.size === 0
+    && (nextContentIndex > 0 || allowsEmptyAnthropicContent(currentTermination.nativeReason));
   const emit = (event: CanonicalStreamEvent): ModelStreamEvent => { accumulator.apply(event); return { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event }; };
   const common = () => ({ sequenceNumber: sequenceNumber++, responseId });
   return {
@@ -1422,8 +1429,9 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
           cacheWriteTokens: finite(update['cache_creation_input_tokens']),
           reasoningTokens: outputReasoningTokens(update),
         });
+        if (canStop()) options.onUsage?.(currentUsage);
       } else if (type === 'message_stop') {
-        if (activeBlocks.size > 0 || (nextContentIndex === 0 && !allowsEmptyAnthropicContent(currentTermination.nativeReason)) || !sawTerminalStopReason) {
+        if (!canStop()) {
           throw new TypeError('Anthropic message_stop arrived before terminal message_delta');
         }
         const output = accumulator.current()?.output ?? [];

@@ -1355,13 +1355,25 @@ organisation, false for the rest.
   where that declares none either. Each target of a provider-managed fallback
   (Anthropic's `fallbacks`) is charged the `max_tokens` it is sent: its own,
   else the request's, else the ceiling of the deployment the call went to.
-  When its client leaves, the gateway stops the upstream call rather than read
-  on for the provider's own figure, which would let the provider finish and
-  bill the whole answer. The resulting estimate can be far more than the
-  provider bills and can exhaust a small daily budget. Its amount depends on
-  the route's effective price card, including applicable cache/tool charges.
-  Sending `max_tokens` bounds its output allowance. The spend report counts
-  calls charged from these bounds as estimated (§8).
+  When its client leaves, the gateway requests upstream cancellation. For an
+  operation with reviewed cancellation evidence, a measured median answer
+  speed, and a request signed by the environment credential, the gateway can
+  estimate a cut stream's output from its relayed UTF-8 bytes plus three times
+  AA's median answer tokens per second for the unseen
+  interval and the reviewed post-cut stop time, rounded up. The full allowance
+  caps the estimate and the relayed bytes set its floor, even above the
+  allowance. The interval starts at dispatch when reasoning is hidden or relay
+  lag is unknown. Otherwise it starts at the last observed output minus the
+  reviewed relay lag, at the earliest at dispatch. Three times the median is a
+  pricing policy with accepted tail risk. Faster generation, including hidden
+  reasoning, can result in a higher provider bill than the estimate. Where the
+  evidence, speed or client cancellation is absent, the gateway uses the full
+  allowance. The effective price card includes applicable cache and tool
+  charges, and the spend report marks these charges as estimated (§8).
+  Complete tool payloads count towards the relayed-byte floor even when
+  they arrive only on a Responses item. An Anthropic final usage update is
+  charged as reported once the stream is eligible for `message_stop`, even
+  if the stream ends before that event arrives.
 - **Ended keys**: a revoked key takes no new budget: `POST /control/v1/budgets`
   for it, or a `PATCH` of a budget on it, answers 409 `key_revoked`. A key id
   no record holds, never issued or already purged, takes none either (404

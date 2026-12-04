@@ -1229,17 +1229,20 @@ function admissionRefusals(
   // purpose: curl resends the whole transcript and is served on the same
   // route, and the Responses Groups of kimi-k2.6 and both Llamas bind no
   // continuation capability either and are served, because their answers carry
-  // no state to echo.
+  // no state to echo. The first member answers the first turn, so it decides
+  // whether there is state to echo; the refusal comes in public preparation,
+  // before any member is picked, so later members (Azure behind xAI on Grok
+  // 4.3 and 4.20) change nothing as long as none binds the continuation.
+  const [first] = route?.deployments ?? [];
   if (
     cell.scenario === "non-agent-transcript-replay" &&
     cell.protocol === "responses" &&
     cell.client === "stirrup" &&
-    route !== undefined &&
-    route.deployments.length > 0 &&
-    route.deployments.every(
+    first !== undefined &&
+    first.providerId === "xai" &&
+    first.providerDialectId === "openai.responses" &&
+    route!.deployments.every(
       (deployment) =>
-        deployment.providerId === "xai" &&
-        deployment.providerDialectId === "openai.responses" &&
         !deployment.capabilities.includes("continuation.provider-state"),
     )
   ) {

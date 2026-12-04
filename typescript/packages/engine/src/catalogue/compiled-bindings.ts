@@ -124,7 +124,8 @@ export interface CompiledCredentialCandidates {
 }
 
 export interface CompiledAuthenticationResolver {
-  resolve(identity: CompiledBindingIdentity, operation: CompiledOperationContract): RequestAuthorizer;
+  /** The optional observer receives provenance only after a credential successfully authorizes the request. */
+  resolve(identity: CompiledBindingIdentity, operation: CompiledOperationContract, onCredentialSigned?: (origin: CompiledServingKey['origin']) => void): RequestAuthorizer;
   isReady(identity: CompiledBindingIdentity): boolean;
   /** Whether continued turns stay on their original credential. `require-lease` also refuses tool results without an owned lease. */
   credentialAffinity?(identity: CompiledBindingIdentity): boolean | 'require-lease';
@@ -303,6 +304,7 @@ export interface CompiledRouteOptions {
   /** The reviewed semantic operation selected by the public Group or gateway. */
   readonly operationId: string;
   readonly authentication: CompiledAuthenticationResolver;
+  readonly onCredentialSigned?: Parameters<CompiledAuthenticationResolver['resolve']>[2];
   readonly slotResolver?: CompiledSlotResolver;
   readonly fetchImpl?: typeof fetch;
   readonly keepRaw?: boolean;
@@ -688,7 +690,7 @@ export function createCompiledRoute(binding: CompiledAdapterBinding, options: Co
   // Resolve the entire endpoint before resolving authentication or constructing a provider.
   resolveEndpoint();
   const model = record.deployment.wireModelId ?? record.deployment.upstreamModelId;
-  const authorize = options.authentication.resolve(record, selected.operation);
+  const authorize = options.authentication.resolve(record, selected.operation, options.onCredentialSigned);
   return {
     provider: record.implementation.createProvider({
       deployment: record.deployment,
@@ -706,5 +708,6 @@ export function createCompiledRoute(binding: CompiledAdapterBinding, options: Co
       ...(options.documentFetch === undefined ? {} : { documentFetch: options.documentFetch }),
     }),
     model,
+    operationId: selected.operation.operationId,
   };
 }

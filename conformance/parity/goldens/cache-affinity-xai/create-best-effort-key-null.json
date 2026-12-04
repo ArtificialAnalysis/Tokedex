@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
-          "model": "x-ai/grok-4.20",
+          "model": "x-ai/grok-4.5",
           "input": "Hello",
           "prompt_cache_key": null
         }
@@ -21,10 +21,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "xai-responses--grok-4.20-0309-reasoning--default",
+          "x-tokedex-deployment": "xai-responses--grok-4.5--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.xai.reasoning_state_withheld\",\"path\":\"$.include\",\"feature\":\"encrypted reasoning\",\"fidelity\":\"native\",\"reason\":\"xAI returns encrypted reasoning whether or not it is asked for; the router passes it on only to a request whose include names reasoning.encrypted_content, so without it the model does not see its earlier reasoning on the next turn.\",\"providerProfileId\":\"xai-responses\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"xai-responses\"}",
-          "x-tokedex-model": "grok-4.20-0309-reasoning",
+          "x-tokedex-model": "grok-4.5",
           "x-tokedex-provider": "xai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -32,7 +32,7 @@
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "x-ai/grok-4.20",
+          "model": "x-ai/grok-4.5",
           "status": "completed",
           "output": [
             {
@@ -86,7 +86,7 @@
       "method": "POST",
       "url": "https://api.x.ai/v1/responses",
       "body": {
-        "model": "grok-4.20-0309-reasoning",
+        "model": "grok-4.5",
         "input": "Hello",
         "store": false,
         "include": [
@@ -108,7 +108,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "x-ai/grok-4.20",
+      "model": "x-ai/grok-4.5",
       "object": "response",
       "output": [
         {
@@ -156,5 +156,5 @@
       }
     }
   },
-  "caseDigest": "049580daa86183203065c3d0d8306a24fdd2231551c94be99aba7f0686242a73"
+  "caseDigest": "4a41a576a1f6abba051a634b6b2b26a50a7bb125e38bc47ea2ac59853e65abfc"
 }
