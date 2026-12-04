@@ -23,6 +23,9 @@
 //     status) before any output
 //   never reached the provider        0: the connection was refused or the name
 //                                     did not resolve, so nothing was sent
+//   a client cuts a stream before     the input estimate below, plus the output
+//     usage on a route with reviewed  it relayed and an allowance for unseen
+//     cancellation and measured speed output (`cutEstimate`)
 //   anything else without usage:      an estimate of the input
 //     completed without it, failed    it dispatched (`dispatched-input.ts`: the
 //     (network, timeout, mid-stream), request it sent, history the gateway
@@ -39,10 +42,10 @@
 //                                     DEFAULT_UNREPORTED_OUTPUT_TOKENS; never
 //                                     less than what streamed
 //
-// An attempt without usage is charged an estimate, not what was seen: a
+// An attempt without usage is charged an estimate, not only what was seen: a
 // provider bills hidden reasoning that never streams, and a non-stream call
-// cut off by its client usually runs to its end upstream. An attempt cut off
-// before its usage frame therefore still records estimated spend. The gateway
+// cut off by its client usually runs to its end upstream. Reviewed streams
+// can use a time-based pricing policy when a client cuts them. The gateway
 // asks every stream's upstream for usage (`withUpstreamUsage`), so a finished call is priced
 // from what the provider reported; the estimate is for calls that could not
 // be. Estimates are marked `estimated`, so reports say how much of a total is.
@@ -61,7 +64,7 @@
 // the request named (an hour's rate when it named an hour).
 
 import type { ChatDelta, LifecycleEvent, LifecycleObserver, RouterErrorData, RouterLifecycleEvent, Usage } from '@tokedex/core';
-import type { CanonicalResponse, CanonicalStreamEvent, ModelInvocationResult, ModelStreamEvent } from '@tokedex/core/ir';
+import type { CanonicalResponse, CanonicalStreamEvent, ModelInvocationResult, ModelStreamEvent, OutputContentPart, OutputItem } from '@tokedex/core/ir';
 import { isStorableText, type SpendScope, type SpendSettlement, type SpendUsageDetail } from '@tokedex/ports';
 import { billedKey, costCall, createSettlementClock, isSettlementEvent } from '../pricing/price-usage.js';
 import type { CallCost, PriceKey, Pricer } from '../pricing/types.js';
@@ -69,7 +72,7 @@ import type { HostedTool, PricedUsage } from '@tokedex/provider-configuration/pr
 import { requestedCacheTtlSeconds, withCacheTtl } from '../pricing/cache-ttl.js';
 import { createHostedCallTally, type HostedCallTally } from '../pricing/hosted-calls.js';
 import { dispatchedInput, type DispatchedInput } from './dispatched-input.js';
-import type { MeterPlan } from './port.js';
+import type { MeterPlan, StreamCutPolicy } from './port.js';
 
 /**
  * Policy, not a catalogue fact: the least output an attempt without a usage
@@ -81,6 +84,14 @@ import type { MeterPlan } from './port.js';
  * `max_tokens`, the same number the soft pre-check prices.
  */
 export const DEFAULT_UNREPORTED_OUTPUT_TOKENS = 128_000;
+
+/** Pricing policy: a statistical margin over AA's median answer speed, with accepted tail risk. */
+export const STREAM_CUT_SPEED_MARGIN = 3;
+
+/** Replay states that carry reasoning the provider produced but did not stream as text. */
+const HIDDEN_REASONING_STATES: ReadonlySet<string> = new Set([
+  'openai.reasoning', 'xai.reasoning', 'google.thought_signature', 'anthropic.thinking', 'anthropic.redacted_thinking', 'bedrock.redacted_reasoning',
+]);
 
 export interface MeterOptions {
   /** Gateway-minted, never client-derived. */
@@ -125,6 +136,19 @@ interface Attempt {
   cacheTtl?: { readonly seconds: number | undefined };
   sawOutput: boolean;
   streamedBytes: number;
+  /** When a streamed attempt was dispatched, and when it last relayed output, on its stream clock; read only for a stream. */
+  readonly dispatchedAt?: number;
+  readonly streamCutPolicy?: StreamCutPolicy;
+  readonly summarizesReasoning: boolean;
+  lastOutputAt?: number;
+  /** Whether reasoning streamed as text, and whether any reasoning came only as a summary or an opaque state. */
+  reasoningText: boolean;
+  hiddenReasoning: boolean;
+  /** Textual payload bytes per item or content part, including any complete value seen. */
+  readonly payloadBytes: Map<string, number>;
+  /** Output items announced and not yet done, and whether any was announced: none open after some is the tail where a terminal usage may be pending. */
+  readonly openItems: Map<string, OutputItem['type']>;
+  sawItem: boolean;
   streamedUsage?: PricedUsage;
   /** The input side of a usage a provider reported before its stream ended (Anthropic's `message_start`). */
   reportedInput?: PricedUsage;
@@ -247,12 +271,91 @@ function canonicalBytes(event: ModelStreamEvent): number {
     case 'response.output_text.delta':
     case 'response.reasoning_text.delta':
     case 'response.reasoning_summary_text.delta':
-    case 'response.function_call_arguments.delta':
-    case 'response.custom_tool_call_input.delta':
       return byteLength(canonical.delta);
     default:
       return 0;
   }
+}
+
+/** Whether reasoning streamed as text, or arrived only as a summary or a state that carries it unseen. */
+function noteReasoning(current: Attempt, event: ModelStreamEvent): void {
+  const canonical = event.event as CanonicalStreamEvent | { readonly type: 'invocation.completed' };
+  if (canonical.type === 'response.reasoning_text.delta' && canonical.delta !== '') {
+    current.reasoningText = true;
+    if (current.summarizesReasoning) current.hiddenReasoning = true;
+  }
+  else if (canonical.type === 'response.reasoning_summary_text.delta') current.hiddenReasoning = true;
+  else if (canonical.type === 'response.provider_replay_state.added' && hidesReasoning(canonical.state)) current.hiddenReasoning = true;
+  else if (canonical.type === 'response.output_item.added' || canonical.type === 'response.output_item.done') {
+    const item = canonical.item;
+    // A Gemini tool call can carry its thought signature on the item itself.
+    if (('providerState' in item && item.providerState?.some(hidesReasoning) === true)
+        || (item.type === 'reasoning' && ((item.encryptedContent ?? '') !== '' || item.summary.some((part) => part.text !== '')))) current.hiddenReasoning = true;
+  }
+}
+
+/** A replay state that carries reasoning not streamed as text; OpenAI's only when it holds the encrypted reasoning. */
+function hidesReasoning(state: { readonly type: string; readonly encryptedContent?: string | undefined }): boolean {
+  return HIDDEN_REASONING_STATES.has(state.type) && (state.type !== 'openai.reasoning' || (state.encryptedContent ?? '') !== '');
+}
+
+/**
+ * Count deltas, then credit only the bytes a complete value adds to those already relayed.
+ */
+function notePayload(current: Attempt, key: string, text: string | null | undefined, delta = false): number {
+  const bytes = byteLength(text ?? undefined);
+  if (bytes === 0) return 0;
+  const relayed = current.payloadBytes.get(key) ?? 0;
+  const extra = delta ? bytes : Math.max(0, bytes - relayed);
+  current.payloadBytes.set(key, relayed + extra);
+  return extra;
+}
+
+function notePart(current: Attempt, itemId: string, index: number, part: OutputContentPart): number {
+  if (part.type === 'refusal') return notePayload(current, JSON.stringify([itemId, index, 'refusal']), part.refusal);
+  if (part.type === 'output_audio') return notePayload(current, JSON.stringify([itemId, index, 'transcript']), part.transcript);
+  return 0;
+}
+
+/** Tracks open items and the bytes their tool payloads, refusals and transcripts relay. */
+function noteItem(current: Attempt, event: ModelStreamEvent): number {
+  const canonical = event.event as CanonicalStreamEvent | { readonly type: 'invocation.completed' };
+  switch (canonical.type) {
+    case 'response.function_call_arguments.delta':
+    case 'response.custom_tool_call_input.delta':
+    case 'response.mcp_call_arguments.delta':
+    case 'response.code_interpreter_call_code.delta':
+      return notePayload(current, JSON.stringify([canonical.itemId]), canonical.delta, true);
+    case 'response.function_call_arguments.done':
+    case 'response.custom_tool_call_input.done':
+    case 'response.mcp_call_arguments.done':
+    case 'response.code_interpreter_call_code.done':
+      return notePayload(current, JSON.stringify([canonical.itemId]), canonical.value);
+    case 'response.refusal.delta':
+      return notePayload(current, JSON.stringify([canonical.itemId, canonical.contentIndex, 'refusal']), canonical.delta, true);
+    case 'response.refusal.done':
+      return notePayload(current, JSON.stringify([canonical.itemId, canonical.contentIndex, 'refusal']), canonical.refusal);
+    case 'response.audio.transcript.delta':
+      return notePayload(current, JSON.stringify([canonical.itemId, canonical.contentIndex, 'transcript']), canonical.delta, true);
+    case 'response.audio.transcript.done':
+      return notePayload(current, JSON.stringify([canonical.itemId, canonical.contentIndex, 'transcript']), canonical.transcript);
+    case 'response.content_part.added':
+    case 'response.content_part.done':
+      return notePart(current, canonical.itemId, canonical.contentIndex, canonical.part);
+  }
+  if (canonical.type !== 'response.output_item.added' && canonical.type !== 'response.output_item.done') return 0;
+  const item = canonical.item;
+  if (canonical.type === 'response.output_item.added') {
+    current.sawItem = true;
+    current.openItems.set(item.id, item.type);
+  } else current.openItems.delete(item.id);
+  if (item.type === 'message' && typeof item.content !== 'string') {
+    return item.content.reduce((bytes, part, index) => bytes + notePart(current, item.id, index, part), 0);
+  }
+  // Whole payloads can exceed the old charge when the delta-only counter missed those bytes.
+  const input = item.type === 'function_call' || item.type === 'mcp_call' ? item.arguments
+    : item.type === 'custom_tool_call' ? item.input : item.type === 'code_interpreter_call' ? item.code : undefined;
+  return input == null ? 0 : notePayload(current, JSON.stringify([item.id]), input);
 }
 
 function canonicalTerminalResponse(event: ModelStreamEvent): CanonicalResponse | undefined {
@@ -319,7 +422,7 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
   let seq = 0;
   let settledCount = 0;
   let attempt: Attempt | undefined;
-  let selected: { readonly key?: PriceKey; readonly deploymentId?: string } = {};
+  let selected: { readonly key?: PriceKey; readonly deploymentId?: string; readonly streamCutPolicy?: StreamCutPolicy; readonly summarizesReasoning?: boolean } = {};
   let finished = false;
 
   /** The attempt's hosted tool calls; an unfinished one is charged at least one of each tool the request allowed. */
@@ -368,7 +471,42 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
    * output it was allowed, but never less than `streamed`.
    */
   function estimate(current: Attempt, allowed = allowedOutput(current), streamed = current.streamedBytes): PricedUsage {
-    const outputTokens = Math.max(streamed, allowed);
+    return estimateWith(current, Math.max(streamed, allowed));
+  }
+
+  /**
+   * A client cut on a route with reviewed cancellation and an AA speed measurement.
+   * The unseen window starts at dispatch for hidden reasoning or unknown buffering.
+   * Otherwise the last observed output can advance it by at most the measured
+   * relay lag. The estimate uses a statistical speed margin and the reviewed
+   * stop time, with relayed bytes as a floor and the full allowance as a cap.
+   */
+  function cutEstimate(current: Attempt): PricedUsage | undefined {
+    const plan = current.plan;
+    const dispatchedAt = current.dispatchedAt;
+    const policy = current.streamCutPolicy;
+    const cutAt = plan?.streamClock?.cutAt();
+    if (plan?.streamed !== true || dispatchedAt === undefined || policy === undefined || cutAt === undefined
+        || (plan.providerFallbacks?.length ?? 0) > 0 || current.deploymentId === undefined) return undefined;
+    // Reviewed evidence covers the ambient credential lane, proved at signing.
+    if (plan.signedCredentialOrigin?.() !== 'environment') return undefined;
+    // Every output item done: keep the allowance while a terminal usage report may still be pending.
+    if (current.sawItem && current.openItems.size === 0) return undefined;
+    const reasoning = plan.reasoningEnabled?.(current.deploymentId);
+    if (reasoning === undefined) return undefined;
+    // A thinking item's signature can arrive only when the item closes.
+    const hidden = reasoning && (!current.reasoningText || current.hiddenReasoning || [...current.openItems.values()].includes('reasoning'));
+    const unseenFrom = hidden || policy.relayLagBoundMs === undefined
+      ? dispatchedAt : Math.max(dispatchedAt, (current.lastOutputAt ?? dispatchedAt) - policy.relayLagBoundMs);
+    const elapsed = Math.max(0, cutAt - unseenFrom);
+    const seconds = (elapsed + policy.stopBoundMs) / 1000;
+    const unseen = Math.ceil(policy.medianAnswerOutputTokensPerSecond * seconds * STREAM_CUT_SPEED_MARGIN);
+    // Never above what `estimate` charges, and never below what was relayed.
+    return estimateWith(current, Math.min(Math.max(current.streamedBytes, allowedOutput(current)), current.streamedBytes + unseen));
+  }
+
+  /** The input an attempt without usage dispatched, with `outputTokens` of output. */
+  function estimateWith(current: Attempt, outputTokens: number): PricedUsage {
     if (current.reportedInput !== undefined) return withHostedCalls(current, withRequestedCacheTtl(current, { ...current.reportedInput, outputTokens }), true);
     const body = Math.max(0, Math.trunc(options.inputEstimate()));
     const dispatched = dispatchedOf(current);
@@ -391,10 +529,10 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
    * a conservative estimate otherwise.
    */
   function unfinished(current: Attempt): { readonly usage: PricedUsage; readonly unfinished: true } | { readonly estimate: PricedUsage } {
-    return current.streamedUsage === undefined ? { estimate: estimate(current) } : { usage: current.streamedUsage, unfinished: true };
+    return current.streamedUsage === undefined ? { estimate: cutEstimate(current) ?? estimate(current) } : { usage: current.streamedUsage, unfinished: true };
   }
 
-  /** `unfinished`: the usage came from a stream's terminal frame, not the attempt's result. */
+  /** `unfinished`: usage arrived before the attempt's result. */
   function close(current: Attempt, charge: { readonly usage?: PricedUsage; readonly estimate?: PricedUsage; readonly free?: true; readonly unfinished?: true }): void {
     if (attempt === current) attempt = undefined;
     const settledAt = current.settlementTime();
@@ -506,7 +644,12 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
     switch (event.stage) {
       case 'route-select': {
         const deploymentId = event.route.deploymentId;
-        selected = { ...(plan?.keyFor?.(event) === undefined ? {} : { key: plan.keyFor(event)! }), ...(deploymentId === undefined ? {} : { deploymentId }) };
+        const key = plan?.keyFor?.(event);
+        const streamCutPolicy = plan?.streamCutPolicyFor?.(event.route);
+        selected = { ...(key === undefined ? {} : { key }), ...(deploymentId === undefined ? {} : { deploymentId }),
+          ...(streamCutPolicy === undefined ? {} : { streamCutPolicy }),
+          // Gemini decodes thought summaries as reasoning text, with or without a signature.
+          summarizesReasoning: event.route.provider.profile?.dialect === 'google.gemini' };
         return;
       }
       case 'pre-submit': {
@@ -523,6 +666,14 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
           hostedCalls: createHostedCallTally(),
           sawOutput: false,
           streamedBytes: 0,
+          ...(plan?.streamed === true && plan.streamClock !== undefined && selected.streamCutPolicy !== undefined
+            ? { dispatchedAt: plan.streamClock.now(), streamCutPolicy: selected.streamCutPolicy } : {}),
+          summarizesReasoning: selected.summarizesReasoning === true,
+          reasoningText: false,
+          hiddenReasoning: false,
+          payloadBytes: new Map(),
+          openItems: new Map(),
+          sawItem: false,
         };
         selected = {};
         return;
@@ -532,7 +683,10 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
         if (isSettlementEvent(event)) attempt.settlementTime();
         attempt.sawOutput = true;
         if ('protocol' in event) {
-          attempt.streamedBytes += canonicalBytes(event.event);
+          const bytes = canonicalBytes(event.event) + noteItem(attempt, event.event);
+          attempt.streamedBytes += bytes;
+          if (bytes > 0 && attempt.dispatchedAt !== undefined && attempt.plan?.streamClock !== undefined) attempt.lastOutputAt = attempt.plan.streamClock.now();
+          noteReasoning(attempt, event.event);
           for (const item of canonicalItems(event.event)) attempt.hostedCalls.note(item);
           const terminal = canonicalTerminalResponse(event.event);
           if (terminal !== undefined) {
@@ -545,7 +699,10 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
           if (opening !== undefined) attempt.reportedInput = { inputTokens: opening.inputTokens, outputTokens: 0, ...(opening.cachedInputTokens === undefined ? {} : { cachedInputTokens: opening.cachedInputTokens }), ...(opening.cacheCreationInputTokens === undefined ? {} : { cacheCreationInputTokens: opening.cacheCreationInputTokens }) };
         } else {
           const delta = (event as Extract<LifecycleEvent, { readonly stage: 'chunk' }>).delta;
-          attempt.streamedBytes += chatBytes(delta);
+          const bytes = chatBytes(delta);
+          attempt.streamedBytes += bytes;
+          if (bytes > 0 && attempt.dispatchedAt !== undefined && attempt.plan?.streamClock !== undefined) attempt.lastOutputAt = attempt.plan.streamClock.now();
+          if ((delta.reasoning ?? '') !== '') attempt.reasoningText = true;
           const usage = chatUsage(delta.usage);
           if (usage !== undefined) attempt.streamedUsage = usage;
         }
@@ -586,6 +743,14 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
 
   return {
     observer(plan) {
+      // Provider fallbacks need the terminal response to identify and price each billed attempt.
+      if ((plan?.providerFallbacks?.length ?? 0) === 0) {
+        plan?.providerUsage?.listen((usage) => {
+          if (finished || attempt === undefined || attempt.plan !== plan) return;
+          const reported = canonicalUsage(usage);
+          if (reported !== undefined) attempt.streamedUsage = reported;
+        });
+      }
       return (event) => {
         try {
           onEvent(plan, event);

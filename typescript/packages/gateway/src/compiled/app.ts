@@ -99,7 +99,7 @@ import { sessionFields, type GatewayObservability } from '../observability/obser
 import { attributedKeyOf, attributedOutcome, refusalOutcomeCode, refusedKeyOf } from '../observability/attribution.js';
 import { defaultLogger, type GatewayLogger, type ProviderKeyAttemptRecord, type RequestLogEntry, type RequestLogError } from '../logging/logger.js';
 import { createCompiledRequestObservation } from './observability.js';
-import { hostedToolsEveryCall, limitsReader, requestEstimate, withUpstreamUsage, type Admission, type CandidatePrice, type LimitsGate, type GatewayUserManagement, type ProviderFallbackTarget } from '../limits/port.js';
+import { createProviderUsageChannel, createStreamClock, hostedToolsEveryCall, limitsReader, requestEstimate, withUpstreamUsage, type Admission, type CandidatePrice, type LimitsGate, type GatewayUserManagement, type ProviderFallbackTarget, type StreamCutPolicy } from '../limits/port.js';
 import type { CatalogueDeployment, PriceKey } from '../pricing/types.js';
 import { registerStatusRoutes, releaseIdentity, type ReleaseIdentity, type StatusRouteDeps } from '../status/routes.js';
 import { readJsonBody } from '../bounded-body.js';
@@ -221,10 +221,13 @@ interface CompiledGatewaySnapshot {
 
 interface ServingDisclosure {
   readonly deployments: ReadonlyMap<string, PriceKey & { readonly providerApiId: string; readonly endpointId: string }>;
+  readonly streamCutPolicies: ReadonlyMap<string, { readonly wireModelId: string; readonly operations: ReadonlyMap<string, StreamCutPolicy> }>;
   /** The most output each deployment that declares a ceiling produces (`limits.maxOutputTokens`), by id. */
   readonly outputCeilings: ReadonlyMap<string, number>;
   /** The largest of `outputCeilings` and the installed floor; undefined when neither declares one. */
   readonly largestOutputCeiling: number | undefined;
+  /** Whether each deployment that declares variants may reason (any variant's `reasoning` is `enabled`), by id. */
+  readonly reasoning: ReadonlyMap<string, boolean>;
   /** Each Group's deployments and the Groups it may fall back or route to, for pricing every candidate a request may reach. */
   readonly groups: ReadonlyMap<string, { readonly deploymentIds: readonly string[]; readonly onwardGroupIds: readonly string[] }>;
   /** Who served a response, as its disclosure headers name it. */
@@ -320,7 +323,7 @@ export function largestDeclaredOutputCeiling(input: unknown): number | undefined
 
 function servingDisclosure(input: unknown, outputCeilingFloor?: number, effective?: Parameters<typeof disclosureIndex>[1]): ServingDisclosure {
   const configuration = input as Partial<Pick<CompiledProviderConfiguration, 'deployments' | 'deploymentGroups'>> | null;
-  const deployments = configuration?.deployments;
+  const deployments: CompiledProviderConfiguration['deployments'] | undefined = configuration?.deployments;
   const groups = configuration?.deploymentGroups;
   if (!Array.isArray(deployments) || !Array.isArray(groups)) {
     throw new GatewayError('Configuration', 'compiled gateway configuration has no deployments or groups to disclose');
@@ -333,7 +336,22 @@ function servingDisclosure(input: unknown, outputCeilingFloor?: number, effectiv
     const ceiling: unknown = deployment.limits?.maxOutputTokens;
     return typeof ceiling === 'number' && Number.isSafeInteger(ceiling) && ceiling > 0 ? [[text(deployment.deploymentId), ceiling] as const] : [];
   }));
+  const reasoning = new Map(deployments.flatMap((deployment) => {
+    const variants: unknown = (deployment as { readonly variants?: unknown }).variants;
+    if (!Array.isArray(variants) || variants.length === 0) return [];
+    return [[text(deployment.deploymentId), variants.some((variant) => (variant as { readonly reasoning?: unknown } | null)?.reasoning === 'enabled')] as const];
+  }));
+  const streamCutPolicies: ServingDisclosure['streamCutPolicies'] = new Map(deployments.flatMap((deployment: CompiledProviderConfiguration['deployments'][number]) => {
+    const medianAnswerOutputTokensPerSecond = deployment.medianAnswerOutputTokensPerSecond;
+    if (medianAnswerOutputTokensPerSecond === undefined) return [];
+    const operations = new Map(deployment.operations.flatMap((operation) => operation.streamCancellation === undefined ? [] : [[
+      operation.operationId, { ...operation.streamCancellation, medianAnswerOutputTokensPerSecond },
+    ] as const]));
+    return operations.size === 0 ? [] : [[deployment.deploymentId, { wireModelId: deployment.wireModelId ?? deployment.upstreamModelId, operations }] as const];
+  }));
   return {
+    reasoning,
+    streamCutPolicies,
     deployments: new Map(deployments.map((deployment) => [
       text(deployment.deploymentId), Object.freeze({
         provider: text(deployment.providerId), model: text(deployment.upstreamModelId),
@@ -359,8 +377,10 @@ function combinedDisclosure(reviewed: ServingDisclosure, operator: ServingDisclo
   const largest = [reviewed.largestOutputCeiling, operator.largestOutputCeiling].filter((ceiling) => ceiling !== undefined);
   return Object.freeze({
     deployments: new Map([...reviewed.deployments, ...operator.deployments]),
+    streamCutPolicies: new Map([...reviewed.streamCutPolicies].filter(([id]) => !operator.deployments.has(id))),
     outputCeilings,
     largestOutputCeiling: largest.length === 0 ? undefined : Math.max(...largest),
+    reasoning: new Map([...reviewed.reasoning, ...operator.reasoning]),
     groups: new Map([...reviewed.groups, ...operator.groups]),
     served: Object.freeze({
       deployments: new Map([...reviewed.served.deployments, ...operator.served.deployments]),
@@ -1959,6 +1979,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
       let logged = false;
       let unleasedToolCallsServed = false;
       let providerKey: CompiledServingKey | undefined;
+      let signedCredentialOrigin: CompiledServingKey['origin'] | undefined;
       let providerKeyObserved = false;
       let providerAttemptOpen = false;
       let providerSettlementTime: (() => number) | undefined;
@@ -2052,6 +2073,8 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
       logContext = { ...logContext, route: compiledRouteLabel(binding) };
       let observation: ReturnType<typeof createCompiledRequestObservation> | undefined;
       const settlementClock = createSettlementClock(() => Math.max(inputs.now(), startedAt));
+      // Times a cut stream's unseen output; cut where the settlement instant is held, before cleanup.
+      const streamClock = createStreamClock();
       let admission: Admission | undefined;
       let session: CompiledServingSession | undefined;
       let decoded: DecodedCompiledRequest | undefined;
@@ -2297,8 +2320,15 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         // model on that provider, and one cut off before Anthropic reports
         // them is charged for every target it may have tried.
         const fallbackTargets = binding.clientDialectId === 'anthropic.messages' ? providerFallbackTargets(originalRequest) : [];
+        const providerUsage = admission !== undefined && request.stream === true ? createProviderUsageChannel() : undefined;
+        const rawControls = typeof originalRequest === 'object' && originalRequest !== null ? originalRequest as Record<string, unknown> : {};
+        const defaultTier = request.serviceTier == null && rawControls['service_tier'] == null && rawControls['serviceTier'] == null
+          && rawControls['speed'] == null && rawControls['inference_geo'] == null;
+        const canUseStreamCutPolicy = admission !== undefined && request.stream === true && !routed.unreviewed && defaultTier
+          && (request.candidateCount ?? 1) === 1 && routed.disclosure.streamCutPolicies.size > 0;
         const meter = admission?.observer({
           providerKey: () => providerKey,
+          signedCredentialOrigin: () => signedCredentialOrigin,
           settlementClock,
           keyFor: (event) => {
             const deploymentId = event.stage === 'route-select' ? event.route.deploymentId : undefined;
@@ -2309,6 +2339,15 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           ...(fallbackTargets.length === 0 ? {} : { providerFallbacks: fallbackTargets }),
           outputCeiling: (deploymentId) => routed.disclosure.outputCeilings.get(deploymentId),
           ...(routed.disclosure.largestOutputCeiling === undefined ? {} : { largestOutputCeiling: routed.disclosure.largestOutputCeiling }),
+          streamed: request.stream === true,
+          streamClock,
+          streamCutPolicyFor: (route) => {
+            if (!canUseStreamCutPolicy || route.deploymentId === undefined || route.operationId === undefined) return undefined;
+            const policy = routed.disclosure.streamCutPolicies.get(route.deploymentId);
+            return policy?.wireModelId === route.model ? policy.operations.get(route.operationId) : undefined;
+          },
+          ...(providerUsage === undefined ? {} : { providerUsage }),
+          reasoningEnabled: (deploymentId) => routed.disclosure.reasoning.get(deploymentId),
         });
         const traceObserver = observation?.observer;
         const meteredObserver = meter === undefined
@@ -2327,6 +2366,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           if (event.stage === 'pre-submit') {
             finishProviderAttempt('cancelled');
             providerKey = undefined;
+            signedCredentialOrigin = undefined;
             providerAttemptOpen = true;
             submitEvent = event;
             providerSettlementTime = settlementClock(event);
@@ -2386,7 +2426,9 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
             onProviderKeySigned: (key: CompiledServingKey) => {
               providerKeyObserved = true;
               providerKey = Object.freeze({ id: key.id, slot: key.slot, origin: key.origin });
+              signedCredentialOrigin = key.origin;
             },
+            ...(canUseStreamCutPolicy ? { onCredentialSigned: (origin: CompiledServingKey['origin']) => { signedCredentialOrigin = origin; } } : {}),
             onProviderKeyRetry: (error) => {
               if (submitEvent === undefined || selectedEvent === undefined) return;
               // Core sees one provider invocation. Only the meter gets the inner
@@ -2395,6 +2437,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
               meter?.({ ...submitEvent, stage: 'error', error, durationMs: 0 });
               finishProviderAttempt('failed');
               providerKey = undefined;
+              signedCredentialOrigin = undefined;
               providerAttemptOpen = true;
               meter?.(selectedEvent);
               submitEvent = { ...submitEvent, at: new Date(inputs.now()).toISOString() };
@@ -2402,6 +2445,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
               meter?.(submitEvent);
             },
             onUnleasedToolCallsServed: () => { unleasedToolCallsServed = true; },
+            ...(providerUsage === undefined ? {} : { observeUsage: providerUsage.report }),
             ...(inputs.audit === undefined ? {} : {
               captureRaw: (raw: unknown) => { nativeBody = decoded!.redact(raw); },
               captureRawEvent: (raw: unknown) => { nativeEvents.push(decoded!.redact(raw)); },
@@ -2532,6 +2576,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
               logTerminal(200, compiledLogError(compiledPublicError(error), error));
             },
             (committed) => {
+              streamClock.cut();
               settlementClock.settle();
               finishProviderAttempt('cancelled');
               observation?.cancel();
@@ -2572,6 +2617,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         return response;
       } catch (error) {
         const cancelled = context.req.raw.signal.aborted;
+        if (cancelled) streamClock.cut();
         settlementClock.settle();
         error = decoded?.sanitizeError(error) ?? error;
         await session?.close();

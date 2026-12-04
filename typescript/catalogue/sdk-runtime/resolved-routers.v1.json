@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:d6fb20619b54bbd8a86d52f1eaafdac7e8441aca79d1df413797361f4f3dcb36",
-  "contentDigest": "sha256:5c45c8ab2dfb5e0a214f2243d857ffb24510b4bcace4c91be43727519e6a1bcd",
+  "revision": "sha256:aab8a75be222e8ec485794fba6d70e383ee887c4f4c74a30697d168d2954ba7e",
+  "contentDigest": "sha256:568e8ca3ff404974d5f73abd8e9697c228fdb7f5ee423332e0f8248cd9edb34b",
   "revisionInputs": {
-    "catalogueRevision": "sha256:c001e8f0afb9e1ba2a7e91063be99190628c2fbba598ce45b780a8e1c9cb9128",
-    "configurationRevision": "sha256:897aa0f69d6a72726cd6e8cc2be94900020edae4fae6914e6f135125f90afd1b",
-    "configurationContentDigest": "sha256:93637da2a4cd7397dacf880b596500ec9c201af985cffc8e511559c79714d8a9",
-    "modelMetadataContentDigest": "sha256:89fd2238f6e88541af3e3fa0d617090e976836a480fd373c35ab85c8490deca3",
-    "selectionFactsDigest": "sha256:9df83c972ae216cb5390069383683ba4ea6a971dacfcc58bbcfe2dca4a5e2121",
+    "catalogueRevision": "sha256:f5b4048723903af45c6816dec0c0669ba0f2009e665e6c66ee0d378de79d077c",
+    "configurationRevision": "sha256:cde9336faa2f12fcaa3ae7bc82211858a6dcdd835ea3de9e40e950f9e445b7ac",
+    "configurationContentDigest": "sha256:738f0d4f329f211802c95184da3e7c80960c72362cc29db7914f46965b4c0559",
+    "modelMetadataContentDigest": "sha256:0f151fd9c6e3e15189892df2792f078161545ee5770aeeb0198f4d6e160b365b",
+    "selectionFactsDigest": "sha256:92d9e7c258c62f565746857ee175060fc8f70c9b06f624ed099ce26785405a05",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },

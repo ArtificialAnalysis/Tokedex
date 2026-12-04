@@ -5,6 +5,8 @@
   "authority": "differential-model-groups-batch-transport",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",

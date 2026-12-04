@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:93637da2a4cd7397dacf880b596500ec9c201af985cffc8e511559c79714d8a9",
-  "metadataDigest": "sha256:89fd2238f6e88541af3e3fa0d617090e976836a480fd373c35ab85c8490deca3",
+  "authorityDigest": "sha256:738f0d4f329f211802c95184da3e7c80960c72362cc29db7914f46965b4c0559",
+  "metadataDigest": "sha256:0f151fd9c6e3e15189892df2792f078161545ee5770aeeb0198f4d6e160b365b",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -4082,7 +4082,8 @@
       "enabled": true,
       "listed": false,
       "deploymentIds": [
-        "xai-responses--grok-4.20-0309-reasoning--default"
+        "xai-responses--grok-4.20-0309-reasoning--default",
+        "azure-responses--grok-4-20-reasoning--default"
       ]
     },
     {
@@ -4092,7 +4093,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "xai-responses--grok-4.20-0309-reasoning--default"
+        "xai-responses--grok-4.20-0309-reasoning--default",
+        "azure-responses--grok-4-20-reasoning--default"
       ]
     },
     {
@@ -4102,7 +4104,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "xai-responses--grok-4.20-0309-reasoning--default"
+        "xai-responses--grok-4.20-0309-reasoning--default",
+        "azure-responses--grok-4-20-reasoning--default"
       ]
     },
     {
@@ -4123,7 +4126,8 @@
       "enabled": true,
       "listed": false,
       "deploymentIds": [
-        "xai-responses--grok-4.3--default"
+        "xai-responses--grok-4.3--default",
+        "azure-responses--grok-4.3--default"
       ]
     },
     {
@@ -4133,7 +4137,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "xai-responses--grok-4.3--default"
+        "xai-responses--grok-4.3--default",
+        "azure-responses--grok-4.3--default"
       ]
     },
     {
@@ -4143,7 +4148,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "xai-responses--grok-4.3--default"
+        "xai-responses--grok-4.3--default",
+        "azure-responses--grok-4.3--default"
       ]
     },
     {
@@ -5868,6 +5874,55 @@
         "tiers": {
           "kind": "capture",
           "capturedAt": "2026-11-29"
+        }
+      }
+    },
+    {
+      "endpointId": "azure-responses--grok-4-20-reasoning",
+      "prices": {
+        "input": "2",
+        "output": "6",
+        "cachedInput": null,
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        }
+      }
+    },
+    {
+      "endpointId": "azure-responses--grok-4.3",
+      "prices": {
+        "input": "1.25",
+        "output": "2.5",
+        "cachedInput": null,
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [
+          {
+            "aboveInputTokens": 199999,
+            "input": "2.5",
+            "output": "5",
+            "cachedInput": null,
+            "cacheWrite": null,
+            "cacheWriteLong": null
+          }
+        ],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
+        },
+        "tiers": {
+          "kind": "capture",
+          "capturedAt": "2026-12-02"
         }
       }
     },
@@ -11833,7 +11888,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 369.76438763352
         }
       ]
     },
@@ -11846,7 +11902,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 2128.2649973345
         }
       ]
     },
@@ -11866,7 +11923,8 @@
           },
           "timePerTask": {
             "seconds": 232.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 108.71303421213
         },
         {
           "variantId": "non-reasoning",
@@ -11874,7 +11932,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 97.3595177784375
         }
       ]
     },
@@ -11887,7 +11946,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 106.592858370418
         }
       ]
     },
@@ -11907,7 +11967,8 @@
           },
           "timePerTask": {
             "seconds": 723.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 91.259893434371
         },
         {
           "variantId": "low",
@@ -11922,7 +11983,8 @@
           },
           "timePerTask": {
             "seconds": 422.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 89.5854170770034
         },
         {
           "variantId": "max",
@@ -11937,7 +11999,8 @@
           },
           "timePerTask": {
             "seconds": 1096
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 107.606319964947
         },
         {
           "variantId": "medium",
@@ -11952,7 +12015,8 @@
           },
           "timePerTask": {
             "seconds": 535.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 90.6041490706914
         },
         {
           "variantId": "xhigh",
@@ -11967,7 +12031,8 @@
           },
           "timePerTask": {
             "seconds": 977.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 99.2498766281097
         }
       ]
     },
@@ -11987,7 +12052,8 @@
           },
           "timePerTask": {
             "seconds": 1927.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 142.022631605878
         }
       ]
     },
@@ -12007,7 +12073,8 @@
           },
           "timePerTask": {
             "seconds": 308.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 285.292135374156
         },
         {
           "variantId": "low",
@@ -12022,7 +12089,8 @@
           },
           "timePerTask": {
             "seconds": 111.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 251.828784095879
         },
         {
           "variantId": "max",
@@ -12037,7 +12105,8 @@
           },
           "timePerTask": {
             "seconds": 617
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 366.243420737255
         },
         {
           "variantId": "medium",
@@ -12052,7 +12121,8 @@
           },
           "timePerTask": {
             "seconds": 206.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 258.055892001851
         },
         {
           "variantId": "xhigh",
@@ -12067,7 +12137,8 @@
           },
           "timePerTask": {
             "seconds": 467.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 291.031590844502
         }
       ]
     },
@@ -12080,7 +12151,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 60.7127204474382
         },
         {
           "variantId": "non-reasoning",
@@ -12088,7 +12160,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 52.9802404706134
         }
       ]
     },
@@ -12101,7 +12174,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 45.9805088394653
         },
         {
           "variantId": "non-reasoning",
@@ -12109,7 +12183,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 44.655795119367
         }
       ]
     },
@@ -12122,7 +12197,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 86.0472410470673
         },
         {
           "variantId": "non-reasoning",
@@ -12130,7 +12206,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 73.4944762348825
         }
       ]
     },
@@ -12143,7 +12220,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 94.050536560431
         }
       ]
     },
@@ -12156,7 +12234,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 85.2455415481043
         },
         {
           "variantId": "low",
@@ -12164,7 +12243,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 78.8627419146991
         },
         {
           "variantId": "max",
@@ -12179,7 +12259,8 @@
           },
           "timePerTask": {
             "seconds": 1380.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 85.5331429057908
         },
         {
           "variantId": "medium",
@@ -12187,7 +12268,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 85.2953662397296
         },
         {
           "variantId": "xhigh",
@@ -12195,7 +12277,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 84.9785104194197
         }
       ]
     },
@@ -12215,7 +12298,8 @@
           },
           "timePerTask": {
             "seconds": 462.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 129.79364857553
         },
         {
           "variantId": "low",
@@ -12230,7 +12314,8 @@
           },
           "timePerTask": {
             "seconds": 144.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 131.844259036886
         },
         {
           "variantId": "max",
@@ -12245,7 +12330,8 @@
           },
           "timePerTask": {
             "seconds": 1133.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 152.856375262811
         },
         {
           "variantId": "medium",
@@ -12260,7 +12346,8 @@
           },
           "timePerTask": {
             "seconds": 336.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 130.37935354618
         },
         {
           "variantId": "xhigh",
@@ -12275,7 +12362,8 @@
           },
           "timePerTask": {
             "seconds": 782.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 132.134704742745
         }
       ]
     },
@@ -12288,7 +12376,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 62.2175952987104
         },
         {
           "variantId": "non-reasoning",
@@ -12296,7 +12385,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 48.2794048685299
         }
       ]
     },
@@ -12309,7 +12399,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 108.568173604538
         },
         {
           "variantId": "low",
@@ -12317,7 +12408,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 105.14738781399
         },
         {
           "variantId": "max",
@@ -12325,7 +12417,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 131.445745161701
         },
         {
           "variantId": "medium",
@@ -12333,7 +12426,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 108.89124328291
         },
         {
           "variantId": "non-reasoning",
@@ -12341,7 +12435,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 114.314554869452
         },
         {
           "variantId": "xhigh",
@@ -12349,7 +12444,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 115.574454334496
         }
       ]
     },
@@ -12369,7 +12465,8 @@
           },
           "timePerTask": {
             "seconds": 344.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 169.724184267889
         },
         {
           "variantId": "low",
@@ -12384,7 +12481,8 @@
           },
           "timePerTask": {
             "seconds": 129.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 161.032385052156
         },
         {
           "variantId": "max",
@@ -12399,7 +12497,8 @@
           },
           "timePerTask": {
             "seconds": 1396.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 204.419609897505
         },
         {
           "variantId": "medium",
@@ -12414,7 +12513,8 @@
           },
           "timePerTask": {
             "seconds": 188.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 163.147111126473
         },
         {
           "variantId": "xhigh",
@@ -12429,7 +12529,8 @@
           },
           "timePerTask": {
             "seconds": 702.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 173.929680894348
         }
       ]
     },
@@ -12442,7 +12543,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 63.5128891727499
         }
       ]
     },
@@ -12455,7 +12557,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 40.8615753418965
         }
       ]
     },
@@ -12468,7 +12571,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 27.8436606480009
         }
       ]
     },
@@ -12481,7 +12585,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 96.3889652157771
         }
       ]
     },
@@ -12515,7 +12620,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 275.7884041289
         }
       ]
     },
@@ -12535,7 +12641,8 @@
           },
           "timePerTask": {
             "seconds": 491.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 224.827418679385
         },
         {
           "variantId": "max",
@@ -12550,7 +12657,8 @@
           },
           "timePerTask": {
             "seconds": 548.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 253.322953414616
         },
         {
           "variantId": "non-reasoning",
@@ -12565,7 +12673,8 @@
           },
           "timePerTask": {
             "seconds": 369
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 177.142652726087
         }
       ]
     },
@@ -12578,7 +12687,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 164.395609032204
         }
       ]
     },
@@ -12599,7 +12709,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 116.957666001931
         }
       ]
     },
@@ -12619,7 +12730,8 @@
           },
           "timePerTask": {
             "seconds": 1009.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 97.7809721194566
         },
         {
           "variantId": "non-reasoning",
@@ -12634,7 +12746,8 @@
           },
           "timePerTask": {
             "seconds": 1028.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 69.619567098375
         }
       ]
     },
@@ -12655,7 +12768,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 75.2999536940804
         },
         {
           "variantId": "non-reasoning",
@@ -12663,7 +12777,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 172.291778663213
         }
       ]
     },
@@ -12676,7 +12791,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 158.671655229086
         }
       ]
     },
@@ -12696,7 +12812,8 @@
           },
           "timePerTask": {
             "seconds": 69.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 433.444245931904
         }
       ]
     },
@@ -12716,7 +12833,8 @@
           },
           "timePerTask": {
             "seconds": 775.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 127.553403010208
         },
         {
           "variantId": "low",
@@ -12727,7 +12845,8 @@
             "estimated": false
           },
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 117.860106998854
         },
         {
           "variantId": "medium",
@@ -12742,7 +12861,8 @@
           },
           "timePerTask": {
             "seconds": 684.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 119.927794421907
         }
       ]
     },
@@ -12762,7 +12882,8 @@
           },
           "timePerTask": {
             "seconds": 1269.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 91.6923193890566
         },
         {
           "variantId": "medium",
@@ -12777,7 +12898,8 @@
           },
           "timePerTask": {
             "seconds": 976.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 102.806318871974
         }
       ]
     },
@@ -12797,7 +12919,8 @@
           },
           "timePerTask": {
             "seconds": 1650.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 74.3686865138086
         },
         {
           "variantId": "low",
@@ -12812,7 +12935,8 @@
           },
           "timePerTask": {
             "seconds": 1235.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 69.7459033542417
         },
         {
           "variantId": "medium",
@@ -12827,7 +12951,8 @@
           },
           "timePerTask": {
             "seconds": 1518.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 67.850465040636
         }
       ]
     },
@@ -12847,7 +12972,8 @@
           },
           "timePerTask": {
             "seconds": 404.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 210.302484875846
         },
         {
           "variantId": "low",
@@ -12862,7 +12988,8 @@
           },
           "timePerTask": {
             "seconds": 63.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 223.210385661924
         },
         {
           "variantId": "medium",
@@ -12877,7 +13004,8 @@
           },
           "timePerTask": {
             "seconds": 194.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 202.752022449491
         },
         {
           "variantId": "xhigh",
@@ -12892,7 +13020,8 @@
           },
           "timePerTask": {
             "seconds": 753.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 204.834726589619
         }
       ]
     },
@@ -12912,7 +13041,8 @@
           },
           "timePerTask": {
             "seconds": 831.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 108.450668604822
         },
         {
           "variantId": "low",
@@ -12927,7 +13057,8 @@
           },
           "timePerTask": {
             "seconds": 191.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 113.596462768116
         },
         {
           "variantId": "medium",
@@ -12942,7 +13073,8 @@
           },
           "timePerTask": {
             "seconds": 436.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 114.561705802948
         },
         {
           "variantId": "xhigh",
@@ -12957,7 +13089,8 @@
           },
           "timePerTask": {
             "seconds": 1140
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 124.24069017795
         }
       ]
     },
@@ -13016,7 +13149,8 @@
           },
           "timePerTask": {
             "seconds": 1077
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 105.779136831644
         },
         {
           "variantId": "non-reasoning",
@@ -13024,7 +13158,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 133.372631303632
         }
       ]
     },
@@ -13040,7 +13175,8 @@
             "estimated": false
           },
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 36.5669877227258
         },
         {
           "variantId": "non-reasoning",
@@ -13048,7 +13184,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 71.473464622371
         }
       ]
     },
@@ -13061,7 +13198,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 70.9335196187285
         },
         {
           "variantId": "non-reasoning",
@@ -13069,7 +13207,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 60.8788169707378
         }
       ]
     },
@@ -13082,7 +13221,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 63.9960402302565
         },
         {
           "variantId": "non-reasoning",
@@ -13090,7 +13230,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 54.7327243920896
         }
       ]
     },
@@ -13103,7 +13244,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 78.0404786309205
         }
       ]
     },
@@ -13116,7 +13258,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 80.0574679186364
         }
       ]
     },
@@ -13129,7 +13272,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 77.2230197022186
         }
       ]
     },
@@ -13149,7 +13293,8 @@
           },
           "timePerTask": {
             "seconds": 580.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 89.5919714328062
         },
         {
           "variantId": "max",
@@ -13164,7 +13309,8 @@
           },
           "timePerTask": {
             "seconds": 1075.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 110.649133631772
         }
       ]
     },
@@ -13184,7 +13330,8 @@
           },
           "timePerTask": {
             "seconds": 1744.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 76.9192336254464
         }
       ]
     },
@@ -13197,7 +13344,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 180.048431962615
         }
       ]
     },
@@ -13210,7 +13358,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 87.4627124450371
         }
       ]
     },
@@ -13223,7 +13372,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 138.673531450891
         }
       ]
     },
@@ -13236,7 +13386,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 75.5170468283806
         }
       ]
     },
@@ -13249,7 +13400,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 102.747477691392
         }
       ]
     },
@@ -13262,7 +13414,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 129.995072385728
         }
       ]
     },
@@ -13288,7 +13441,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 98.6990422278479
         }
       ]
     },
@@ -13301,7 +13455,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 62.5592326824693
         }
       ]
     },
@@ -13314,7 +13469,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 176.641949055041
         }
       ]
     },
@@ -13327,7 +13483,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 163.08373938866
         }
       ]
     },
@@ -13340,7 +13497,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 73.7278774102868
         },
         {
           "variantId": "low",
@@ -13348,7 +13506,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 70.4691161616573
         },
         {
           "variantId": "medium",
@@ -13356,7 +13515,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 71.488407716889
         }
       ]
     },
@@ -13369,7 +13529,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 194.975027619741
         }
       ]
     },
@@ -13382,7 +13543,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 124.051724733723
         },
         {
           "variantId": "low",
@@ -13390,7 +13552,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 121.14769960898
         },
         {
           "variantId": "max",
@@ -13405,7 +13568,8 @@
           },
           "timePerTask": {
             "seconds": 473
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 124.742266560593
         },
         {
           "variantId": "medium",
@@ -13413,7 +13577,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 122.171509300366
         },
         {
           "variantId": "non-reasoning",
@@ -13421,7 +13586,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 125.495207987901
         },
         {
           "variantId": "xhigh",
@@ -13429,7 +13595,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 122.003376882446
         }
       ]
     },
@@ -13442,7 +13609,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 132.956695378021
         },
         {
           "variantId": "low",
@@ -13450,7 +13618,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 127.418972908095
         },
         {
           "variantId": "max",
@@ -13458,7 +13627,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 133.476838340089
         },
         {
           "variantId": "medium",
@@ -13466,7 +13636,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 131.006661626058
         },
         {
           "variantId": "non-reasoning",
@@ -13474,7 +13645,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 129.553386867542
         },
         {
           "variantId": "xhigh",
@@ -13482,7 +13654,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 129.694286555003
         }
       ]
     },
@@ -13495,7 +13668,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 95.4888306913294
         },
         {
           "variantId": "low",
@@ -13503,7 +13677,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 101.810333705758
         },
         {
           "variantId": "max",
@@ -13518,7 +13693,8 @@
           },
           "timePerTask": {
             "seconds": 657.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 100.785563634991
         },
         {
           "variantId": "medium",
@@ -13526,7 +13702,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 91.8069160037789
         },
         {
           "variantId": "non-reasoning",
@@ -13534,7 +13711,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 98.82017357631
         },
         {
           "variantId": "xhigh",
@@ -13542,7 +13720,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 100.226596920916
         }
       ]
     },
@@ -13555,7 +13734,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 198.728713140353
         }
       ]
     },
@@ -13568,7 +13748,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 230.205247173949
         },
         {
           "variantId": "medium",
@@ -13576,7 +13757,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 225.111883473009
         }
       ]
     },
@@ -13596,7 +13778,8 @@
           },
           "timePerTask": {
             "seconds": 366.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 61.6400224711603
         },
         {
           "variantId": "low",
@@ -13611,7 +13794,8 @@
           },
           "timePerTask": {
             "seconds": 119.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 48.8306679422972
         },
         {
           "variantId": "max",
@@ -13626,7 +13810,8 @@
           },
           "timePerTask": {
             "seconds": 1054.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 64.3196837338845
         },
         {
           "variantId": "medium",
@@ -13641,7 +13826,8 @@
           },
           "timePerTask": {
             "seconds": 284.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 47.4901589965498
         },
         {
           "variantId": "xhigh",
@@ -13656,7 +13842,8 @@
           },
           "timePerTask": {
             "seconds": 446.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 67.7580825404963
         }
       ]
     },
@@ -13676,7 +13863,8 @@
           },
           "timePerTask": {
             "seconds": 259.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 64.6329064629199
         },
         {
           "variantId": "low",
@@ -13691,7 +13879,8 @@
           },
           "timePerTask": {
             "seconds": 67.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 65.2798214533642
         },
         {
           "variantId": "max",
@@ -13706,7 +13895,8 @@
           },
           "timePerTask": {
             "seconds": 736.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 81.3361288819084
         },
         {
           "variantId": "medium",
@@ -13721,7 +13911,8 @@
           },
           "timePerTask": {
             "seconds": 167.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 64.8583200982043
         },
         {
           "variantId": "non-reasoning",
@@ -13736,7 +13927,8 @@
           },
           "timePerTask": {
             "seconds": 148.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 63.816196730279
         },
         {
           "variantId": "xhigh",
@@ -13751,7 +13943,8 @@
           },
           "timePerTask": {
             "seconds": 407.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 64.2829113328866
         }
       ]
     },
@@ -13771,7 +13964,8 @@
           },
           "timePerTask": {
             "seconds": 545.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 32.7043672601125
         },
         {
           "variantId": "low",
@@ -13786,7 +13980,8 @@
           },
           "timePerTask": {
             "seconds": 171.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 30.3561911214614
         },
         {
           "variantId": "max",
@@ -13801,7 +13996,8 @@
           },
           "timePerTask": {
             "seconds": 715.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 57.3418121700023
         },
         {
           "variantId": "medium",
@@ -13816,7 +14012,8 @@
           },
           "timePerTask": {
             "seconds": 405.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 32.4611178685538
         },
         {
           "variantId": "xhigh",
@@ -13831,7 +14028,8 @@
           },
           "timePerTask": {
             "seconds": 680.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 32.6935531338865
         }
       ]
     },
@@ -13851,7 +14049,8 @@
           },
           "timePerTask": {
             "seconds": 385.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 52.2868253143755
         },
         {
           "variantId": "low",
@@ -13866,7 +14065,8 @@
           },
           "timePerTask": {
             "seconds": 119.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 50.190703914828
         },
         {
           "variantId": "max",
@@ -13881,7 +14081,8 @@
           },
           "timePerTask": {
             "seconds": 620.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 65.0799327120234
         },
         {
           "variantId": "medium",
@@ -13896,7 +14097,8 @@
           },
           "timePerTask": {
             "seconds": 261.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 52.2571074754288
         },
         {
           "variantId": "xhigh",
@@ -13911,7 +14113,8 @@
           },
           "timePerTask": {
             "seconds": 445.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 54.577986727496
         }
       ]
     },
@@ -13931,7 +14134,8 @@
           },
           "timePerTask": {
             "seconds": 417.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 55.3946787414403
         },
         {
           "variantId": "low",
@@ -13946,7 +14150,8 @@
           },
           "timePerTask": {
             "seconds": 174.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 52.3190353643627
         },
         {
           "variantId": "max",
@@ -13961,7 +14166,8 @@
           },
           "timePerTask": {
             "seconds": 837
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 62.0949442277287
         },
         {
           "variantId": "medium",
@@ -13976,7 +14182,8 @@
           },
           "timePerTask": {
             "seconds": 345.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 52.2593136109072
         },
         {
           "variantId": "xhigh",
@@ -13991,7 +14198,8 @@
           },
           "timePerTask": {
             "seconds": 482.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 55.3616654410479
         }
       ]
     },
@@ -14011,7 +14219,8 @@
           },
           "timePerTask": {
             "seconds": 204
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 160.939931231531
         },
         {
           "variantId": "low",
@@ -14026,7 +14235,8 @@
           },
           "timePerTask": {
             "seconds": 21.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 150.645496986409
         },
         {
           "variantId": "max",
@@ -14041,7 +14251,8 @@
           },
           "timePerTask": {
             "seconds": 464.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 162.22913426266
         },
         {
           "variantId": "medium",
@@ -14056,7 +14267,8 @@
           },
           "timePerTask": {
             "seconds": 131.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 150.533423903687
         },
         {
           "variantId": "non-reasoning",
@@ -14071,7 +14283,8 @@
           },
           "timePerTask": {
             "seconds": 67.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 148.461052471625
         },
         {
           "variantId": "xhigh",
@@ -14086,7 +14299,8 @@
           },
           "timePerTask": {
             "seconds": 285.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 153.611888140012
         }
       ]
     },
@@ -14106,7 +14320,8 @@
           },
           "timePerTask": {
             "seconds": 369
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 146.033065189183
         }
       ]
     },
@@ -14126,7 +14341,8 @@
           },
           "timePerTask": {
             "seconds": 285.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 257.589416335222
         },
         {
           "variantId": "low",
@@ -14134,7 +14350,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 264.380405388438
         }
       ]
     },
@@ -14147,7 +14364,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 224.938200696851
         },
         {
           "variantId": "low",
@@ -14155,7 +14373,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 521.157976952468
         }
       ]
     },
@@ -14175,7 +14394,8 @@
           },
           "timePerTask": {
             "seconds": 624.2
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 82.525868703761
         }
       ]
     },
@@ -14188,7 +14408,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 74.6649347874385
         }
       ]
     },
@@ -14201,7 +14422,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 136.264765216362
         }
       ]
     },
@@ -14214,7 +14436,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 86.1197187512482
         },
         {
           "variantId": "low",
@@ -14222,7 +14445,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 73.7938647672029
         },
         {
           "variantId": "medium",
@@ -14230,7 +14454,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 91.7534042631458
         },
         {
           "variantId": "non-reasoning",
@@ -14238,7 +14463,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 77.260144229019
         }
       ]
     },
@@ -14251,7 +14477,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 57.8041282153694
         }
       ]
     },
@@ -14264,7 +14491,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 86.9751103205934
         },
         {
           "variantId": "low",
@@ -14272,7 +14500,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 72.5740677183359
         },
         {
           "variantId": "medium",
@@ -14280,7 +14509,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 75.9086446315965
         },
         {
           "variantId": "xhigh",
@@ -14295,7 +14525,8 @@
           },
           "timePerTask": {
             "seconds": 877.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 66.5842542531011
         }
       ]
     },
@@ -14315,7 +14546,8 @@
           },
           "timePerTask": {
             "seconds": 1099
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 81.101504348976
         },
         {
           "variantId": "low",
@@ -14330,7 +14562,8 @@
           },
           "timePerTask": {
             "seconds": 603.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 70.7496833999046
         },
         {
           "variantId": "xhigh",
@@ -14345,7 +14578,8 @@
           },
           "timePerTask": {
             "seconds": 1150.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 90.8360892552358
         }
       ]
     },
@@ -14358,7 +14592,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 76.7509422998258
         }
       ]
     },
@@ -14378,7 +14613,8 @@
           },
           "timePerTask": {
             "seconds": 297.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 172.343961470151
         }
       ]
     },
@@ -14398,7 +14634,8 @@
           },
           "timePerTask": {
             "seconds": 791.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 191.830838709947
         }
       ]
     },
@@ -14418,7 +14655,8 @@
           },
           "timePerTask": {
             "seconds": 1125
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 133.137386932366
         }
       ]
     },
@@ -14438,7 +14676,8 @@
           },
           "timePerTask": {
             "seconds": 170.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 215.840750546442
         }
       ]
     },
@@ -14451,7 +14690,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 147.842659372646
         }
       ]
     },
@@ -14464,7 +14704,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 146.234057137624
         }
       ]
     },
@@ -14477,7 +14718,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 72.8401841115036
         },
         {
           "variantId": "non-reasoning",
@@ -14485,7 +14727,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 229.646397573559
         }
       ]
     },
@@ -14498,7 +14741,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 41.7133650109124
         },
         {
           "variantId": "non-reasoning",
@@ -14506,7 +14750,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 39.7224088025404
         }
       ]
     },
@@ -14519,7 +14764,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 85.0767107030323
         }
       ]
     },
@@ -14539,7 +14785,8 @@
           },
           "timePerTask": {
             "seconds": 842.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 47.1054128881262
         },
         {
           "variantId": "max",
@@ -14547,7 +14794,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 53.8304842535331
         }
       ]
     },
@@ -14567,7 +14815,8 @@
           },
           "timePerTask": {
             "seconds": 1780.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 40.5642839104663
         }
       ]
     },
@@ -14587,7 +14836,8 @@
           },
           "timePerTask": {
             "seconds": 230.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 422.867691680817
         }
       ]
     },
@@ -14607,7 +14857,8 @@
           },
           "timePerTask": {
             "seconds": 92
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 444.237252922867
         }
       ]
     },
@@ -14620,7 +14871,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 234.501027622441
         }
       ]
     },
@@ -14633,7 +14885,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 143.801712835533
         }
       ]
     },
@@ -14646,7 +14899,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 94.3888248862444
         }
       ]
     },
@@ -14659,7 +14913,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 215.532658109843
         }
       ]
     },
@@ -14672,7 +14927,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 146.800477756093
         }
       ]
     },
@@ -14685,7 +14941,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 63.9960797443177
         }
       ]
     },
@@ -14698,7 +14955,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 101.454759694813
         }
       ]
     },
@@ -14718,7 +14976,8 @@
           },
           "timePerTask": {
             "seconds": 3297.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 39.9715121433289
         }
       ]
     },
@@ -14738,7 +14997,8 @@
           },
           "timePerTask": {
             "seconds": 2577.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 46.9681127387683
         }
       ]
     },
@@ -14758,7 +15018,8 @@
           },
           "timePerTask": {
             "seconds": 867.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 105.405994959068
         }
       ]
     },
@@ -14778,7 +15039,8 @@
           },
           "timePerTask": {
             "seconds": 1010
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 136.80691784893
         }
       ]
     },
@@ -14791,7 +15053,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 120.664325857026
         }
       ]
     },
@@ -14804,7 +15067,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 260.762224926631
         }
       ]
     },
@@ -14817,7 +15081,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 128.704676711823
         }
       ]
     },
@@ -14830,7 +15095,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 93.8391522608249
         }
       ]
     },
@@ -14850,7 +15116,8 @@
           },
           "timePerTask": {
             "seconds": 872.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 93.9276656890658
         },
         {
           "variantId": "medium",
@@ -14865,7 +15132,8 @@
           },
           "timePerTask": {
             "seconds": 512
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 110.012140176572
         }
       ]
     },
@@ -14878,7 +15146,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 73.3929019105265
         }
       ]
     },
@@ -14891,7 +15160,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 42.8670302902683
         }
       ]
     },
@@ -14911,7 +15181,8 @@
           },
           "timePerTask": {
             "seconds": 75.4
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 191.079253306761
         }
       ]
     },
@@ -14931,7 +15202,8 @@
           },
           "timePerTask": {
             "seconds": 169.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 497.427907549007
         },
         {
           "variantId": "xhigh",
@@ -14946,7 +15218,8 @@
           },
           "timePerTask": {
             "seconds": 164.1
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 440.936948599737
         }
       ]
     },
@@ -14966,7 +15239,8 @@
           },
           "timePerTask": {
             "seconds": 270.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 96.2333749702926
         }
       ]
     },
@@ -14979,7 +15253,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 283.932905375799
         }
       ]
     },
@@ -14992,7 +15267,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 256.645854027925
         }
       ]
     },
@@ -15012,7 +15288,8 @@
           },
           "timePerTask": {
             "seconds": 655.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 138.984753375012
         },
         {
           "variantId": "xhigh",
@@ -15020,7 +15297,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 316.659254227267
         }
       ]
     },
@@ -15040,7 +15318,8 @@
           },
           "timePerTask": {
             "seconds": 297
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 223.723714929988
         }
       ]
     },
@@ -15060,7 +15339,8 @@
           },
           "timePerTask": {
             "seconds": 810.8
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 83.7745673731177
         },
         {
           "variantId": "max",
@@ -15075,7 +15355,8 @@
           },
           "timePerTask": {
             "seconds": 1149
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 83.6053456223438
         }
       ]
     },
@@ -15095,7 +15376,8 @@
           },
           "timePerTask": {
             "seconds": 156.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 415.472429072988
         }
       ]
     },
@@ -15115,7 +15397,8 @@
           },
           "timePerTask": {
             "seconds": 175.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 463.510701727335
         }
       ]
     },
@@ -15135,7 +15418,8 @@
           },
           "timePerTask": {
             "seconds": 168.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 305.353989318718
         }
       ]
     },
@@ -15148,7 +15432,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 150.91883133909
         }
       ]
     },
@@ -15161,7 +15446,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 248.752310609679
         }
       ]
     },
@@ -15174,7 +15460,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 168.186490363053
         }
       ]
     },
@@ -15187,7 +15474,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 42.8252788424173
         }
       ]
     },
@@ -15200,7 +15488,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 56.2384496065333
         },
         {
           "variantId": "non-reasoning",
@@ -15208,7 +15497,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 59.3644173692841
         }
       ]
     },
@@ -15221,7 +15511,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 67.9596319336587
         }
       ]
     },
@@ -15234,7 +15525,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 28.9353260376672
         },
         {
           "variantId": "non-reasoning",
@@ -15242,7 +15534,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 83.758450637862
         }
       ]
     },
@@ -15255,7 +15548,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 23.9424356570228
         },
         {
           "variantId": "non-reasoning",
@@ -15263,7 +15557,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 23.7760713848425
         }
       ]
     },
@@ -15276,7 +15571,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 164.065703217128
         },
         {
           "variantId": "non-reasoning",
@@ -15284,7 +15580,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 180.519019231128
         }
       ]
     },
@@ -15297,7 +15594,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 62.6896387888514
         },
         {
           "variantId": "non-reasoning",
@@ -15305,7 +15603,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 62.5211450876895
         }
       ]
     },
@@ -15318,7 +15617,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 100.883310982643
         }
       ]
     },
@@ -15331,7 +15631,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 63.2973874648031
         },
         {
           "variantId": "non-reasoning",
@@ -15339,7 +15640,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 56.4857974624966
         }
       ]
     },
@@ -15352,7 +15654,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 108.027980318295
         },
         {
           "variantId": "non-reasoning",
@@ -15360,7 +15663,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 105.236446893832
         }
       ]
     },
@@ -15373,7 +15677,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 58.9963784848202
         }
       ]
     },
@@ -15386,7 +15691,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 209.387235001221
         }
       ]
     },
@@ -15399,7 +15705,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 62.6277710992574
         }
       ]
     },
@@ -15412,7 +15719,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 51.7980292049041
         }
       ]
     },
@@ -15432,7 +15740,8 @@
           },
           "timePerTask": {
             "seconds": 648.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 69.2051677303549
         },
         {
           "variantId": "xhigh",
@@ -15447,7 +15756,8 @@
           },
           "timePerTask": {
             "seconds": 1473.7
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 74.5058241075756
         }
       ]
     },
@@ -15467,7 +15777,8 @@
           },
           "timePerTask": {
             "seconds": 1364
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 108.292430677161
         }
       ]
     },
@@ -15487,7 +15798,8 @@
           },
           "timePerTask": {
             "seconds": 3290.3
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 51.9078743194777
         }
       ]
     },
@@ -15500,7 +15812,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 108.985630046408
         }
       ]
     },
@@ -15513,7 +15826,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 89.3400920142004
         }
       ]
     },
@@ -15526,7 +15840,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 149.568638721065
         }
       ]
     },
@@ -15539,7 +15854,8 @@
           "reasoning": false,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 51.1799646616167
         }
       ]
     },
@@ -15559,7 +15875,8 @@
           },
           "timePerTask": {
             "seconds": 850.9
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 123.330578045412
         }
       ]
     },
@@ -15579,7 +15896,8 @@
           },
           "timePerTask": {
             "seconds": 71.6
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 478.053843801817
         }
       ]
     },
@@ -15592,7 +15910,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 146.443490890198
         }
       ]
     },
@@ -15605,7 +15924,8 @@
           "reasoning": true,
           "intelligenceIndex": null,
           "costPerTask": null,
-          "timePerTask": null
+          "timePerTask": null,
+          "medianAnswerOutputTokensPerSecond": 526.889178469295
         }
       ]
     },
@@ -15625,7 +15945,8 @@
           },
           "timePerTask": {
             "seconds": 3238.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 96.1723860044905
         }
       ]
     },
@@ -15645,7 +15966,8 @@
           },
           "timePerTask": {
             "seconds": 987.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 114.907253803839
         }
       ]
     },
@@ -15665,7 +15987,8 @@
           },
           "timePerTask": {
             "seconds": 575.5
-          }
+          },
+          "medianAnswerOutputTokensPerSecond": 135.646575654364
         }
       ]
     }

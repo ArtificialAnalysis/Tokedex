@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 import { assertArtifactDigest } from './artifact-digests.js';
 import { canonicalJson, type JsonValue } from './canonical-json.js';
-import { ContentDigestSchema, OpaqueIdSchema, ReasoningEffortSchema, RegistryIdSchema } from './schemas.js';
+import { ContentDigestSchema, MedianAnswerOutputSpeedSchema, OpaqueIdSchema, ReasoningEffortSchema, RegistryIdSchema } from './schemas.js';
 import { assertSecretFreeArtifact } from './secret-safety.js';
 
 export const MODEL_METADATA_DOMAIN = 'model-metadata.v3';
@@ -330,6 +330,8 @@ export const ModelMetadataArtifactSchema = z.strictObject({
       costPerTask: CostPerTaskValueSchema.nullable(),
       /** Null unless every component is complete for this model and effort. */
       timePerTask: TimePerTaskValueSchema.nullable(),
+      /** AA's median canonical answer output tokens per second on long, single-query runs. */
+      medianAnswerOutputTokensPerSecond: MedianAnswerOutputSpeedSchema.optional(),
     })).min(1),
   })),
 }).superRefine((artifact, context) => {

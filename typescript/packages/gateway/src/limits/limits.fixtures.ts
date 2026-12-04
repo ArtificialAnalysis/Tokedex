@@ -360,6 +360,7 @@ export function servingApp(options: ServingOptions): Hono {
 
 interface ServingOptions {
   readonly baseEnv?: Readonly<Record<string, string>>;
+  readonly sealedCredential?: { readonly name: string; readonly value: string };
   /** None serves without limits, on the master key alone. */
   readonly userManagement?: GatewayUserManagement;
   readonly fetchImpl: typeof fetch;
@@ -385,10 +386,19 @@ function servingDeps(options: ServingOptions): CompiledGatewayDeps {
   const installedAuthority = options.installed ?? defaultTestAuthority();
   const installed = installedAuthority.authority;
   const served = options.served?.authority ?? installed;
-  const state = { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER_KEY, ENV) } }, keys: {} };
+  const sealed = options.sealedCredential;
+  const state = { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER_KEY, ENV) } }, keys: {},
+    ...(sealed === undefined ? {} : { sealedKeys: { [sealed.name]: {} as never } }) };
   const deps = createCompiledGatewayDepsFromStore({
     state: options.customModels === undefined ? state : qualifiedOperatorFixtureState(initializeAdminState(state, installedAuthority, undefined, [...options.customModels]), installedAuthority, options.baseEnv ?? ENV),
     baseEnv: options.baseEnv ?? { ...ENV, ...testProviderEnv(options.installed) },
+    ...(sealed === undefined ? {} : {
+      resolveSealedKey: (_state, name) => {
+        if (name !== sealed.name) throw new Error(`unexpected sealed credential ${name}`);
+        return sealed.value;
+      },
+      isSealedKeyReady: (_state, name) => name === sealed.name,
+    }),
     authority: options.modelMetadata === undefined ? served : { ...served, modelMetadata: options.modelMetadata },
     installed,
     fetchImpl: options.fetchImpl, now: options.now, logger: options.logger ?? (() => undefined),
@@ -449,6 +459,7 @@ export async function userManagementOver(holder: AccessAuthority, now: () => num
 
 export async function limitsHarness(options: {
   readonly baseEnv?: Readonly<Record<string, string>>;
+  readonly sealedCredential?: ServingOptions['sealedCredential'];
   readonly maxInFlightPerKey?: number;
   readonly maxInFlightPerScope?: number;
   readonly observability?: GatewayObservability;
@@ -500,6 +511,7 @@ export async function limitsHarness(options: {
   };
   const serving: ServingOptions = {
     ...(options.baseEnv === undefined ? {} : { baseEnv: options.baseEnv }),
+    ...(options.sealedCredential === undefined ? {} : { sealedCredential: options.sealedCredential }),
     ...(options.limits === false ? {} : { userManagement: options.given?.({ access: services.holder, limits: gate }) ?? { access: services.holder, limits: gate } }), fetchImpl, now: clock,
     ...(options.observability === undefined ? {} : { observability: options.observability }),
     ...(options.observabilityEnabled === undefined ? {} : { observabilityEnabled: options.observabilityEnabled }),

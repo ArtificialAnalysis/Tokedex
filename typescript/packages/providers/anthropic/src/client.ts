@@ -606,6 +606,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
     const decoder = createAnthropicStreamDecoder(
       providerIngressContext(profile, request.model, anthropicCustomToolNames(request)),
       thinkingOrigin,
+      ctx.observeUsage === undefined ? {} : { onUsage: ctx.observeUsage },
     );
     const exhaustNativeTransport = preservation !== undefined && compiledAnthropicFallbackIntent(merged, COMPILED_ANTHROPIC_ASSOCIATION) !== undefined;
     let stopped = false;

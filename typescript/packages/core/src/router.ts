@@ -14,6 +14,8 @@ export interface Route {
   readonly model: string;
   /** Stable deployment identity used for fail-closed continuation affinity. */
   readonly deploymentId?: string;
+  /** Operation selected by compiled execution for this route. */
+  readonly operationId?: string;
   /** Free-form labels for the route. */
   readonly tags?: ReadonlyArray<string>;
 }

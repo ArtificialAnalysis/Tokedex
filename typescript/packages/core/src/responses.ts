@@ -49,7 +49,7 @@ import {
   assertModelStreamEvent,
 } from "./ir/validate.js";
 import type { TokedexRouter, Route } from "./router.js";
-import type { PromptCachePlacement, ProviderClient } from "./provider.js";
+import type { CanonicalRequestContext, PromptCachePlacement, ProviderClient } from "./provider.js";
 import type { LifecycleObserver, RouterLifecycleEvent } from "./observers.js";
 import type {
   AttemptData,
@@ -155,6 +155,8 @@ export interface CandidateExecutionHooks {
    * that fails over before committing delivers none.
    */
   readonly captureRawEvent?: (raw: unknown) => void;
+  /** Each attempt's usage as its provider reports it mid-stream, unheld (`CanonicalRequestContext.observeUsage`). */
+  readonly observeUsage?: CanonicalRequestContext['observeUsage'];
   /**
    * The most serialized bytes of raw events one attempt may hold or deliver.
    * Past it that attempt's capture stops, and once it is the served attempt
@@ -1873,6 +1875,7 @@ export async function* streamResponse(
               ? { promptCacheScope: options.promptCacheScope }
               : {}),
             ...(captureRawEvent !== undefined ? { captureRawEvent: onRawEvent } : {}),
+            ...(options.observeUsage !== undefined ? { observeUsage: options.observeUsage } : {}),
           },
         )[Symbol.asyncIterator]();
         let exhausted = false;

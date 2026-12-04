@@ -8,6 +8,7 @@ import type {
   FidelityPolicy,
   FidelityDecision,
   SensitiveValueResolver,
+  Usage,
 } from './ir/types.js';
 import { validateProviderProfile } from './ir/fidelity.js';
 import type { CapabilityRequirements, ProviderCapability } from './provider-utils/capabilities.js';
@@ -71,6 +72,13 @@ export interface CanonicalRequestContext extends RequestContext {
    * capture. Present only when the caller asked to keep raw responses.
    */
   readonly captureRawEvent?: (raw: unknown) => void;
+  /**
+   * Receives the attempt's usage as soon as its provider reports it in the
+   * stream, ahead of the terminal event that carries it (Anthropic's
+   * `message_delta`), so a stream cut in between is billed what was reported.
+   * Never delivered to an audit; nothing else reads it.
+   */
+  readonly observeUsage?: (usage: Usage) => void;
   /**
    * `caller` limits prompt-cache breakpoints to the ones the request already
    * carries. Absent, a provider that caches only at explicit breakpoints may

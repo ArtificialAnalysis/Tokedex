@@ -3823,27 +3823,6 @@
     },
     {
       "witness": {
-        "dialect": "openai.responses",
-        "model": "grok-4.3",
-        "provider": "xai"
-      },
-      "atoms": [
-        [
-          "responses",
-          "openai.responses.create",
-          "behavior.openai.responses.reasoning.v1",
-          { "reasoning.effort": { "state": "explicit", "value": "none" } }
-        ],
-        [
-          "responses",
-          "openai.responses.create",
-          "basic-response",
-          { "reasoning.effort": { "state": "explicit", "value": "none" } }
-        ]
-      ]
-    },
-    {
-      "witness": {
         "dialect": "google.generate-content",
         "model": "gemini-3.8-flash",
         "provider": "google"
@@ -3922,14 +3901,6 @@
         "dialect": "openai.responses",
         "model": "gpt-4.1-2025-04-14",
         "provider": "openai"
-      },
-      "atoms": [["responses", "openai.responses.create", "basic-response", {}]]
-    },
-    {
-      "witness": {
-        "dialect": "openai.responses",
-        "model": "grok-4.20-0309-reasoning",
-        "provider": "xai"
       },
       "atoms": [["responses", "openai.responses.create", "basic-response", {}]]
     },
