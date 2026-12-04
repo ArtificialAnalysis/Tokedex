@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -331,6 +331,27 @@ test("record scope preview binds exact public Groups, prices deterministic first
   }
 });
 
+test("a capture-only recorder refuses relative and shared output roots", async () => {
+  const root = await mkdtemp(join(tmpdir(), "record-capture-root-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  await chmod(root, 0o755);
+  const cli = new URL("../mock/run-mockgen.ts", import.meta.url).pathname;
+  for (const option of ["--capture-root", "--artifact-root"]) {
+    for (const [path, message] of [
+      ["capture", /requires an absolute directory/],
+      [root, /must be a private, canonical directory/],
+    ] as const) {
+      const result = spawnSync(
+        process.execPath,
+        [cli, "--dry-run", "--capture-only", option, path],
+        { env: {}, encoding: "utf8" },
+      );
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, message);
+    }
+  }
+});
+
 test("maintained CLI rejects unknown, duplicate and out-of-list cells without credentials or provider work", async () => {
   const root = await mkdtemp(join(tmpdir(), "record-selection-"));
   const file = join(root, "cells.txt");
@@ -413,7 +434,11 @@ test("maintained CLI rejects unknown, duplicate and out-of-list cells without cr
     const plan = JSON.parse(preview.stdout);
     assert.equal(plan.cells.length, 1);
     assert.equal(plan.cells[0].cellId, ids[0]);
-    assert.equal(plan.cells[0].exact, true);
+    assert.equal(
+      plan.cells[0].exact,
+      true,
+      plan.cells[0].unresolved ?? undefined,
+    );
     assert.equal(plan.cells[0].plannedProviderForwards, 1);
     assert.equal(plan.cells[0].knownNativeRequests.length, 1);
     assert.ok(plan.cells[0].knownNativeRequests[0].reservation.bodyBytes > 0);

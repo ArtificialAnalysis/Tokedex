@@ -65,9 +65,11 @@ test('the master key opens the Playground with a key of its own, calls a model, 
   const mints = countMints(page);
   await signInWithKey(page, base, key);
   await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
+  // A refused budget read leaves the key alone: it is not a model call's refusal.
+  await page.route('**/v1/limits', (route) => route.fulfill({ status: 401, json: { error: { message: 'refused' } } }), { times: 1 });
   await page.goto(`${base}/playground/`);
   await sendPrompt(page, 'Say hello from the master key.');
-  assert.equal(mints.length, 1, 'one key, minted with no clicks');
+  assert.equal(mints.length, 1, 'one key, minted with no clicks, and kept when its budget read is refused');
   assert.equal(mints[0].workspaceId, 'ws_default', 'in the workspace chosen at the top of the sidebar');
   // The cURL tab is the call as a script sends it: the key from the shell, never this page's.
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
@@ -97,8 +99,31 @@ test('the first account\'s Playground does the same, attributed to the person, r
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByRole('heading', { name: 'Welcome to Tokedex' }).waitFor();
   const mints = countMints(page);
+  const sent = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/v1/chat/completions') sent.push(request.postDataJSON());
+  });
+  // Send waits while the key's budget is read, so it never sends a cap the budget has not allowed.
+  let releaseLimits;
+  const limitsHeld = new Promise((resolve) => { releaseLimits = resolve; });
+  // A read the page has already abandoned is gone by the time it is released.
+  await page.route('**/v1/limits', async (route) => { await limitsHeld; await route.continue().catch(() => {}); });
   await page.goto(`${base}/playground/`);
+  await page.locator('.key-picker-summary').filter({ hasText: "This session's playground key" }).waitFor();
+  await page.getByText('Choices reflect public discovery for this API.').waitFor();
+  await page.locator('#test-endpoint').selectOption('chat');
+  await page.locator('#test-model').fill(model);
+  await page.locator('#test-prompt').fill('Sent before the budget is read?');
+  assert.equal(await page.locator('#sendBtn').isDisabled(), true, 'Send waits for the budget');
+  await page.locator('#test-model').press('Enter');
+  await page.waitForTimeout(500);
+  assert.equal(sent.length, 0, 'Enter does not send while the budget is read');
+  releaseLimits();
+  // At $0.10 a token, the $1 allowance buys 10 output tokens: the page caps the reply there, and says so.
+  await page.getByText("Today's playground budget is nearly spent: replies are limited to 10 tokens.").waitFor();
+  assert.equal(await page.locator('#pg-max-tokens').inputValue(), '10');
   await sendPrompt(page, 'Say hello from the first account.');
+  assert.equal(sent.at(-1)?.max_completion_tokens, 10, 'the first send is capped at what the allowance buys');
   const call = await servedCall(page, (row) => row.principalKind === 'personal');
   assert.ok(call !== null, 'the call is the person\'s');
   assert.deepEqual([call.inputTokens, call.outputTokens, call.costUsd], [3, 2, 0.5]);
@@ -119,10 +144,14 @@ test('the first account\'s Playground does the same, attributed to the person, r
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent?.includes('Fixture reply from the fake provider.'));
   assert.equal(mints.length, 2);
-  // Two $0.50 calls spent the person's $1 playground allowance for today: the next is refused, and says why.
+  // Two $0.50 calls spent the person's $1 playground allowance for today: Send is off, and the page says why.
   await page.locator('#test-prompt').fill('One more than the allowance.');
-  await page.locator('#sendBtn').click();
-  await page.locator('#page-playground').getByText('budget exceeded', { exact: false }).first().waitFor();
+  await page.getByText("Today's playground budget is spent: Send is off until it resets.").waitFor();
+  assert.equal(await page.locator('#sendBtn').isDisabled(), true);
+  const before = sent.length;
+  await page.locator('#test-model').press('Enter');
+  await page.waitForTimeout(500);
+  assert.equal(sent.length, before, 'Enter does not send once the budget is spent');
   assert.equal(mints.length, 2, 'a spent allowance is not a refused key');
 });
 

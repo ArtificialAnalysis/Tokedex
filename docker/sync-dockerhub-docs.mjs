@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { isInvokedAsMain } from '../typescript/scripts/invoked-as-main.mjs';
 
 const repositoryUrl = 'https://hub.docker.com/v2/namespaces/tokedex/repositories/gateway';
-const description = 'Self-hosted LLM gateway with provider routing, API keys, budgets and an admin dashboard.';
+const description = 'Self-hosted language model gateway with routing, API keys, budgets and an admin dashboard.';
 
 /** Update Docker Hub from the reviewed overview and verify the stored text. */
 export async function syncDockerHubDocs({ username, token, overview, fetchImpl = fetch }) {

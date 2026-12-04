@@ -1,4 +1,4 @@
-"""Local-LLM presets (port of ``@tokedex/local-llm``).
+"""Presets for local models (port of ``@tokedex/local-llm``).
 
 The local-model presets — :func:`lm_studio` and :func:`ollama` — built on top of
 the canonical :func:`openai_compatible` factory. Each preset is a thin wrapper

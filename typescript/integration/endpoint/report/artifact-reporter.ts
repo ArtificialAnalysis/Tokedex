@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { ARTIFACT_ROOT } from "../config/paths.ts";
+import { endpointRunRoots } from "../config/paths.ts";
 
 export default class EndpointArtifactReporter {
   async onTestRunEnd() {
@@ -13,7 +13,7 @@ export async function reportEndpointArtifacts() {
   const runId = process.env.AA_ROUTER_INTEGRATION_RUN_ID;
   if (!runId) return false;
   let finalized = true;
-  const runDirectory = join(ARTIFACT_ROOT, runId);
+  const runDirectory = join(endpointRunRoots().artifactRoot, runId);
   const summaryPath = join(runDirectory, "summary.json");
   try {
     await readFile(summaryPath, "utf8");

@@ -43,7 +43,7 @@ A `200` proves only the key, so finish with the `printf gateway-ok` check. To se
 
 ## See the agent's requests
 
-In **Observability**, the newest request names your key and model. Every agent but Cursor, Mirror and the Cline CLI tags its requests `agent:<id>`; under **Sessions**, a Claude Code or Codex session shows `agent:claude-code` or `agent:codex` under **Tags**.
+In **Observability**, the newest request names your key and model. Every agent but Cursor, Mirror and the Cline CLI tags its requests `agent:<id>`; under **Sessions**, a Claude Code, Codex or OpenCode session shows `agent:claude-code`, `agent:codex` or `agent:opencode` under **Tags**.
 
 Give each computer you run an agent on its own key. Observability and the spend report then show each one's requests and spend apart, and revoking one key stops one computer only.
 

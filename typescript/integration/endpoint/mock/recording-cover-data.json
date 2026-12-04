@@ -1815,6 +1815,75 @@
     {
       "witness": {
         "dialect": "openai.chat-completions",
+        "model": "MiniMax-M4",
+        "provider": "minimax"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.function-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
         "model": "mistral-large-4-0",
         "provider": "mistral"
       },

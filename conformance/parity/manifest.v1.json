@@ -1,8 +1,8 @@
 {
   "schemaVersion": "parity-manifest.v1",
   "catalogue": {
-    "typescript/catalogue/production/expected/compiled.v1.json": "0c4598c19a55f728f7bf17f1bf412fb9b67eb1e13ba803b2c24fc7ba38fbf6b9",
-    "typescript/catalogue/sdk-runtime/runtime.v1.json": "c956cdbf75f2f400b0e55cb4328745fb73861d1dc7439f9239676226a0c09bea"
+    "typescript/catalogue/production/expected/compiled.v1.json": "fe47375e4f74cb4849ab14b8255128aeba1769af0859f770e183d8bef96ec4e7",
+    "typescript/catalogue/sdk-runtime/runtime.v1.json": "09c95c5dcf0e0993fbc835f8587e1f6f8b7c2ce3b38f38dbab93c7fde7d5143e"
   },
   "contract": {
     "conformance/parity/operations.v1.json": "06fc3be1863bbe707d05b8e943522a8e8d17e6083b4aac181e47315005331f00",
@@ -1363,10 +1363,18 @@
     "catalogue/minimax/minimax-chat-completions-minimax-m3-default/chat-completions-stream": "acfcdf630a957449d084dbb91e31d8f9229a4c39dfc53b01e7c1df06716ba5c6",
     "catalogue/minimax/minimax-chat-completions-minimax-m3-default/responses-control-responses-create": "1db388cdf4c5f41499f06dc3d5441db85a1972a0a3adf46a56786920124f1ede",
     "catalogue/minimax/minimax-chat-completions-minimax-m3-default/responses-control-responses-stream": "e01ecc2c1aae660679c4dea6fcdb2ebfd25d150f287c84aeaab89b75ffac5a7d",
+    "catalogue/minimax/minimax-chat-completions-minimax-m4-default/chat-completions-create": "a4c97fbb0aab87ee004e1622e3c6d11b4764699370f5b7d1668bf9b0c24aa202",
+    "catalogue/minimax/minimax-chat-completions-minimax-m4-default/chat-completions-stream": "d8aae5689126973b0e3c940ee49e59fc637f61f4348d46f140f934aec6a281ba",
+    "catalogue/minimax/minimax-chat-completions-minimax-m4-default/responses-control-responses-create": "b2fb55c92e38411944d9ce4dd7af37e29bc8b7986658cdc8f5d07c502d3a98b1",
+    "catalogue/minimax/minimax-chat-completions-minimax-m4-default/responses-control-responses-stream": "c74b8a9ef1ce69704fe89a719a5382337f7cb951ec1c633b1a261a68907f24aa",
     "catalogue/minimax/minimax-messages-minimax-m3-1-flash-default/messages-create": "5cc38a3229fa1b8dd0984898c7bb639bfc99e6e76a7009035bf7439666a262df",
     "catalogue/minimax/minimax-messages-minimax-m3-1-flash-default/messages-stream": "8765429f26d7d17eb9b6fa5b0f7f5415f5516adc2b0cc46ada1357d98ce9b974",
     "catalogue/minimax/minimax-messages-minimax-m3-default/messages-create": "fe87fca7e1cfbf1b534c933c07a611734759421983481ba0ee9b00f763f02c8c",
     "catalogue/minimax/minimax-messages-minimax-m3-default/messages-stream": "a8ae8e435142db9c3a49f22693cdc9bb15eab86ba099e95cecac8f4e674aae0f",
+    "catalogue/minimax/minimax-messages-minimax-m4-default/messages-create": "86e6c5516e160f4667c61ac4b0315640a6b3de5e2d0b04024cd18be28e9b6b27",
+    "catalogue/minimax/minimax-messages-minimax-m4-default/messages-stream": "b0aa9a066a5af32f87d053f66dc4a4a8ecf92d3efc2a15d4e72f05a90d969e65",
+    "catalogue/minimax/minimax-messages-minimax-m4-default/responses-control-responses-create": "0fd5c3461bea06e6059d5e95ff5f390efb1b27bffe1942aaab48655e4f38876d",
+    "catalogue/minimax/minimax-messages-minimax-m4-default/responses-control-responses-stream": "5ece84eb5f80b38012612a1d8ea2336b0d6eb1abd02725fe8e2a2ff5cceadcb4",
     "catalogue/mistral/mistral-chat-completions-ministral-14b-2512-default/chat-completions-create": "d7e7092245bfcba68c6c1397b70b1d433f2d6e6015158ad50eaf4faf9d41e048",
     "catalogue/mistral/mistral-chat-completions-ministral-14b-2512-default/chat-completions-stream": "366169fe0b03bdfe61fc580f5cc4798f004fe1c00c3728f56391a3da38723196",
     "catalogue/mistral/mistral-chat-completions-ministral-14b-2512-default/responses-control-responses-create": "0c21a5409e23a300feda882978d0974fb9ff7080b4ccf894feed67d867b738fb",
@@ -2633,5 +2641,5 @@
     "wire-values/messages-integer-valued-provider-numbers": "2e7a825d4a80f6cbbfb68d29b8cd40124b2753922bf24657ad8b6ba55fa1ab28",
     "wire-values/responses-integer-valued-provider-numbers": "3901116793d128c569a27b3f56397b38ec8ff1a14ce36f9a889ee660aa926123"
   },
-  "authorities": "2ce04573b6c529796f7a0390331ee85281630377057ac96c8581b85a1f16cd0b"
+  "authorities": "b55365f5b69485acb2e9fee2062c5aa127ef9727cce877551d5756ead99b6313"
 }

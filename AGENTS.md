@@ -51,6 +51,8 @@ A script that checks whether it is the main module calls `isInvokedAsMain` from 
 
 Do not write issue-tracker IDs or task numbers (such as `#N`) into source, comments, test names, fixtures, specs, docs or file names: on GitHub a bare `#N` reads as an unrelated pull request. Say why the code is the way it is instead. Issue references belong in commit messages and pull request descriptions.
 
+For documentation and reader-facing copy, follow the [Tokedex terminology guide](docs-website/STYLE.md#use-one-name-for-each-thing).
+
 ## Generated Files
 
 Generated, recorded and frozen files get a `linguist-generated=true` rule in the root `.gitattributes`, so GitHub collapses them in pull request diffs; give them no `diff` or `merge` attribute. `typescript/catalogue/production/expected/compiled.v1.json` is deliberately left visible, because reviewers read it to see what a catalogue change does. Authored inputs and specifications stay visible.

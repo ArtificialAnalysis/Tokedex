@@ -133,7 +133,7 @@ export function prepareAdminAliasEdit(
 ): StoreState {
   verifyAdminState(state, installed);
   if (authoringDigest(installed.authoring) !== state.adminConfiguration!.publication.baselineDigest) {
-    throw new GatewayError('BadRequest', 'stored catalogue differs from this build; run tokedex-gateway catalogue apply before editing operator intent');
+    throw new GatewayError('BadRequest', 'stored catalogue differs from this build; run tokedex-gateway catalogue preview, then catalogue apply --acknowledge <reviewDigest> from its output, before editing operator intent');
   }
   resolveVerifiedAdminState(state, installed);
   let intent: AdminConfiguration['aliases'];

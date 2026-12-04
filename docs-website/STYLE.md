@@ -52,6 +52,8 @@ The contributor guide in `content/guides/`, which is not published, may name int
 
 ## Use one name for each thing
 
+Use “language model”, “model” or “language” in prose. Reserve `LLM` for literal names and identifiers, such as package names, commands, URLs and telemetry fields.
+
 | Write | For | Not |
 |---|---|---|
 | API key | A `tokedex_ik_…` key that calls models | inference key, gateway key, client key |

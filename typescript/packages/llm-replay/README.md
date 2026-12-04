@@ -1,6 +1,6 @@
 # @tokedex/llm-replay
 
-A record/replay loopback double for LLM provider wire traffic. Point a
+A record/replay loopback double for language model API traffic. Point a
 gateway's provider fetch at the proxy this package starts; in record mode it
 swaps a local placeholder credential for the real provider key, forwards the
 exchange byte-faithfully (teeing streamed responses into a terminal JSON

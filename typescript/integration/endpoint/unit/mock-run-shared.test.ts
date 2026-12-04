@@ -4,6 +4,11 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
+import {
+  ARTIFACT_ROOT,
+  ARTIFACT_ROOT_ENV,
+  endpointRunRoots,
+} from "../config/paths.ts";
 import { reasoningInventory } from "./reasoning-inventory.fixtures.ts";
 import {
   assertScopeCells,
@@ -226,6 +231,31 @@ test("the suite binds slugs as the scope did and reads fallbacks only on replay"
     } else {
       process.env.AA_ROUTER_INTEGRATION_SLUG_SOURCE = previous;
     }
+  }
+});
+
+test("only the recorder’s selected artifact root reaches the suite", () => {
+  const target = {
+    baseUrl: "http://127.0.0.1:4999",
+    bearer: "test-key",
+    kind: "gateway-compiled",
+  };
+  const previous = process.env[ARTIFACT_ROOT_ENV];
+  process.env[ARTIFACT_ROOT_ENV] = join(tmpdir(), "ambient-artifacts");
+  try {
+    const artifactRoot = join(tmpdir(), "record-artifacts");
+    const child = harnessEnvironment(target, "record-run", { artifactRoot });
+    assert.deepEqual(endpointRunRoots(child), {
+      artifactRoot,
+      runtimeRoot: join(artifactRoot, "runtime"),
+    });
+    assert.equal(
+      endpointRunRoots(harnessEnvironment(target, "ordinary-run")).artifactRoot,
+      ARTIFACT_ROOT,
+    );
+  } finally {
+    if (previous === undefined) delete process.env[ARTIFACT_ROOT_ENV];
+    else process.env[ARTIFACT_ROOT_ENV] = previous;
   }
 });
 

@@ -52,7 +52,8 @@ const REQUEST_HEADERS = new Set([
   'anthropic-beta', 'anthropic-version', FIDELITY_POLICY_HEADER, PROVIDER_PIN_HEADER, PROVIDER_ORDER_HEADER, 'x-tokedex-trace',
   'x-tokedex-trace-enabled', 'x-tokedex-trace-text', 'x-tokedex-trace-id',
   'x-tokedex-trajectory-id', 'x-tokedex-project', 'x-tokedex-project-id', 'x-tokedex-project-name',
-  'x-tokedex-tags', 'x-claude-code-session-id', 'session-id', 'thread-id',
+  'x-tokedex-tags', 'x-claude-code-session-id', 'session-id', 'thread-id', 'x-opencode-session',
+  'agent-session-id', 'x-litellm-session-id', 'helicone-session-id', 'x-session-id',
 ]);
 
 const RESPONSE_HEADERS = new Set([

@@ -67,3 +67,23 @@ describe('a forced tool choice the model refuses', () => {
     }
   });
 });
+
+it('forced choices outside the reviewed contract are refused locally under either policy', () => {
+  const wire: AnthropicMessagesWire = { ...HONOURED, toolChoice: 'unsupported' };
+  for (const toolChoice of ['required', { type: 'function', name: 'lookup' }] as const) {
+    for (const policy of ['strict', 'best_effort'] as const) {
+      const report = analyze({ tools: [TOOL], toolChoice }, wire, policy);
+      assert.equal(report.fidelity, 'unsupported');
+      assert.deepEqual(report.degradations, []);
+      assert.deepEqual(report.issues.find((issue) => issue.path === '$.toolChoice'), {
+        path: '$.toolChoice', feature: 'a forced tool choice', fidelity: 'unsupported',
+        reason: 'The reviewed Messages contract does not support a required or named tool choice.',
+      });
+    }
+  }
+  const toolChoice = 'auto';
+  const report = analyze({ tools: [TOOL], toolChoice }, wire, 'strict');
+  const context = providerEgressContext(ANTHROPIC_MESSAGES_PROFILE, 'https://example.invalid', undefined, fidelityDecision(ANTHROPIC_MESSAGES_PROFILE, report), 64_000);
+  const body = encodeAnthropicRequest(request({ tools: [TOOL], toolChoice }), context, wire) as Record<string, unknown>;
+  assert.deepEqual(body['tool_choice'], { type: toolChoice });
+});

@@ -57,6 +57,7 @@ services:
       - TOKEDEX_KEK_DIR=/var/lib/tokedex/kek
       - TOKEDEX_DATABASE_URL=postgres://${TOKEDEX_POSTGRES_USER:-tokedex}:${TOKEDEX_POSTGRES_PASSWORD:-tokedex-local-postgres}@postgres:5432/${TOKEDEX_POSTGRES_DB:-tokedex}
       - TOKEDEX_DATABASE_MIGRATE=${TOKEDEX_DATABASE_MIGRATE:-auto}
+      - TOKEDEX_CATALOGUE_UPGRADE=${TOKEDEX_CATALOGUE_UPGRADE:-auto}
       - TOKEDEX_REDIS_URL=redis://redis:6379
       - TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=0
       # User management: the URL browsers open the dashboard at (unset answers

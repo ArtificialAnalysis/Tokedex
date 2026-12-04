@@ -21,6 +21,63 @@ import { credentialSpellings, environmentSpelling, sealedSpelling } from '../con
 import { narrowTenantConfiguration } from '../compiled/group-authoring.js';
 import type { StoreState } from '../config/store-state.js';
 import { providerConfigurations, readProviderSetting } from './provider-configuration.js';
+import { companionReferences } from '@tokedex/core/provider-utils';
+
+/**
+ * A value the installed compiled catalogue binds for a provider: its key, a
+ * companion the key's signing profile requires (an AWS access key id), a
+ * Bedrock API key a signing profile accepts instead of its key pair, or a
+ * tenant slot (an AWS region, an Azure resource name). Each is sealed like a
+ * key and read sealed-before-environment, so a host is configurable here.
+ */
+export interface CompiledCredential {
+  readonly name: string;
+  readonly providers: ReadonlyArray<string>;
+  readonly kind: 'key' | 'companion' | 'bearer-token' | 'slot';
+}
+
+interface AuthoringProviderApis {
+  readonly providerApis?: ReadonlyArray<{ readonly providerId: string; readonly authProfiles?: Readonly<Record<string, { readonly type: string }>> }>;
+}
+
+/**
+ * The environment values a compiled tenant binds, in name order: each tenant's
+ * key, the companions its provider's signing profiles require, a Bedrock API
+ * key a signing profile accepts instead, and its slots. With `optionalCompanions`, also each companion a signing
+ * profile reads when it is set (an AWS session token), as a companion: the binding list shows those, while the init
+ * wizard asks only for what a provider needs.
+ */
+export function compiledCredentials(authoring: { readonly tenantConfiguration: unknown; readonly catalogue: unknown },
+  options: { readonly optionalCompanions?: boolean } = {}): ReadonlyArray<CompiledCredential> {
+  const credentials = new Map<string, { kind: CompiledCredential['kind']; providers: Set<string> }>();
+  const add = (name: string, kind: CompiledCredential['kind'], providerId: string) => {
+    const entry = credentials.get(name) ?? { kind, providers: new Set<string>() };
+    entry.providers.add(providerId);
+    credentials.set(name, entry);
+  };
+  const providerApis = (authoring.catalogue as AuthoringProviderApis | undefined)?.providerApis ?? [];
+  for (const tenant of narrowTenantConfiguration(authoring.tenantConfiguration).providerTenants) {
+    if (tenant.credentialResolverRef.kind !== 'environment') continue;
+    add(tenant.credentialResolverRef.reference, 'key', tenant.providerId);
+    for (const api of providerApis.filter((entry) => entry.providerId === tenant.providerId)) {
+      for (const profile of Object.values(api.authProfiles ?? {})) {
+        const { required, optional } = companionReferences(profile);
+        for (const name of required) add(name, 'companion', tenant.providerId);
+        const bearerToken = profile.type === 'aws-sigv4' ? (profile as { readonly bearerTokenReference?: string }).bearerTokenReference : undefined;
+        if (bearerToken !== undefined) add(bearerToken, 'bearer-token', tenant.providerId);
+        // The bearer token is optional too, but it is an alternative to the key pair, already listed as its own kind.
+        if (options.optionalCompanions === true) for (const name of optional.filter((name) => name !== bearerToken)) add(name, 'companion', tenant.providerId);
+      }
+    }
+    for (const slot of Object.values((tenant as { readonly slotResolverRefs?: Readonly<Record<string, { readonly kind: string; readonly reference: string }>> }).slotResolverRefs ?? {})) {
+      if (slot.kind === 'environment') add(slot.reference, 'slot', tenant.providerId);
+    }
+  }
+  return [...credentials.entries()]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([name, { kind, providers }]) => ({ name, kind, providers: [...providers].sort() }));
+}
+
 
 /** Where the value behind a credential name comes from at request time. */
 export type CredentialSource =
@@ -60,6 +117,12 @@ export interface CredentialBinding {
    */
   readonly providerInfo: ReadonlyArray<CredentialProvider>;
   readonly configuration?: readonly CredentialConfigurationMethod[];
+  /**
+   * What the compiled catalogue binds this name as, the same kinds the init wizard asks for: a provider's key, a
+   * companion its signing profile requires, a Bedrock API key it accepts instead, or a tenant setting. Absent for a
+   * stored credential no binding claims.
+   */
+  readonly kind?: CompiledCredential['kind'];
   readonly fieldOnly?: true;
   readonly setting?: { readonly label: string; readonly value: string | null };
 }
@@ -163,13 +226,28 @@ export function listCredentialBindings(state: StoreState, env: EnvSource, unseal
     if (!bindings.has(name)) record(name, 'store', []);
   }
 
+  // Every other value the compiled catalogue binds, in the init wizard's kinds: a companion (required, or optional like an
+  // AWS session token), a Bedrock API key or a setting nothing has set yet is still a name an operator can set, so it is
+  // listed, beside the key it serves.
+  const kinds = new Map<string, CompiledCredential['kind']>();
+  for (const { spellings } of credentialReferences(state)) for (const spelling of spellings) kinds.set(spelling, 'key');
+  for (const { name, kind, providers } of state.compiledAuthoring === undefined ? [] : compiledCredentials(state.compiledAuthoring, { optionalCompanions: true })) {
+    if (kind === 'key') continue;
+    kinds.set(name, kind);
+    if (bindings.has(name)) continue;
+    fields.add(name);
+    record(name, sealedSpelling(state, [name]) !== undefined ? 'store' : environmentSpelling(env, [name]) !== undefined ? 'environment' : 'unset', providers);
+  }
+
   const displayNames = catalogueDisplayNames(state);
   return [...bindings.entries()]
     .map(([name, { source, providers }]): CredentialBinding => {
       const sorted = [...providers].sort();
       const configuration = configurations.get(name);
       const setting = settings.get(name);
+      const kind = kinds.get(name);
       return { name, source, providers: sorted, providerInfo: sorted.map((id) => credentialProvider(id, displayNames)),
+        ...(kind === undefined ? {} : { kind }),
         ...(configuration === undefined ? {} : { configuration }),
         ...(fields.has(name) && !primaryNames.has(name) ? { fieldOnly: true } : {}),
         ...(setting === undefined ? {} : { setting }),

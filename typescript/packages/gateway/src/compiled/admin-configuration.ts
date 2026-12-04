@@ -8,13 +8,14 @@ import {
   contentDigest,
   sealArtifact,
   parseStrategyTreeValue,
+  type CompiledModelGroup,
   type CompiledProviderConfiguration,
   type DeploymentGroup,
   type JsonValue,
   type ModelGroup,
   type StrategyTree,
 } from '@tokedex/provider-configuration';
-import { GatewayError } from '@tokedex/engine';
+import { GatewayError, modelGroupProviderLayers, providerAllowed } from '@tokedex/engine';
 import { installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { isObject } from '../config/parse.js';
 import type { VirtualKey } from '../config/types.js';
@@ -517,7 +518,11 @@ export function previewAdminTransition(input: {
   readonly storeRevision: string;
   readonly includeAdditiveChanges?: boolean;
   readonly roots?: InstalledMemberRoots;
-}): AdminTransitionPreview {
+  /** Keys held outside `virtualKeys`, such as in an access store, compared as active keys with these scopes. */
+  readonly scopedKeys?: readonly { readonly keyId: string; readonly allowedModels: readonly string[] | null; readonly providers: readonly string[] | null }[];
+  /** The built-in routers each side serves beside its inline rows, resolved as the runtime resolves them. */
+  readonly detachedRouters?: { readonly before: readonly CompiledModelGroup[]; readonly after: readonly CompiledModelGroup[] };
+}): AdminTransitionPreview & { readonly scopedAccess: readonly AdminKeyAccessDelta[] } {
   const beforeCompiled = compileStoredAuthoring(input.baseline, input.roots);
   const afterCompiled = compileStoredAuthoring(input.candidate, input.roots);
   const before = exposureMap(beforeCompiled);
@@ -531,6 +536,12 @@ export function previewAdminTransition(input: {
       : [];
   });
   const access = input.virtualKeys.map((key) => accessDelta(key, before, after));
+  const reach = (compiled: CompiledProviderConfiguration, exposures: ReadonlyMap<string, AdminExposure>, routers: readonly CompiledModelGroup[] = []) => ({
+    exposures: new Map<string, Pick<AdminExposure, 'enabled' | 'publicModelId'>>([...exposures,
+      ...routers.flatMap((group) => group.clientDialects.map(({ clientDialectId }) => [`${group.publicModelId}\0${clientDialectId}`, { enabled: group.enabled, publicModelId: group.publicModelId }] as const))]),
+    providers: exposureProviders(compiled, routers) });
+  const scopedAccess = (input.scopedKeys ?? []).map((key) => scopedAccessDelta(key,
+    reach(beforeCompiled, before, input.detachedRouters?.before), reach(afterCompiled, after, input.detachedRouters?.after)));
   const unknownSemanticChange = !isAdditiveDependencyChange(input.baseline, input.candidate);
   const compatible = removed.length === 0 && changed.length === 0 && !unknownSemanticChange;
   const reviewDigest = contentDigest('admin-configuration.v1/review', {
@@ -551,6 +562,7 @@ export function previewAdminTransition(input: {
     return keyIds.length === 0 ? [] : [{ publicModelId: exposure.publicModelId, clientDialectId: exposure.clientDialectId, keyIds }];
   });
   return {
+    scopedAccess,
     compatible,
     added,
     removed,
@@ -625,9 +637,9 @@ function accessDelta(
   key: VirtualKey,
   before: ReadonlyMap<string, AdminExposure>,
   after: ReadonlyMap<string, AdminExposure>,
+  active = key.verifier !== undefined,
 ): AdminKeyAccessDelta {
   const unrestricted = key.allowedModels === undefined;
-  const active = key.verifier !== undefined;
   const visible = (exposures: ReadonlyMap<string, AdminExposure>) =>
     [...exposures.values()]
       .filter(
@@ -645,6 +657,40 @@ function accessDelta(
     added: afterVisible.filter((address) => !beforeVisible.includes(address)),
     removed: beforeVisible.filter((address) => !afterVisible.includes(address)),
   };
+}
+
+/**
+ * The providers serving each address: a request confined to providers reaches it through any one of them. A
+ * router's candidate counts only the providers its router limits allow, as serving applies them.
+ */
+function exposureProviders(compiled: CompiledProviderConfiguration, detached: readonly CompiledModelGroup[] = []): ReadonlyMap<string, readonly string[]> {
+  const providerOf = new Map(compiled.deployments.map((deployment) => [deployment.deploymentId, deployment.providerId]));
+  const groupProviders = new Map(compiled.deploymentGroups.map((group) => [group.groupId, group.deploymentIds.map((id) => providerOf.get(id)!)]));
+  return new Map([
+    ...compiled.deploymentGroups.filter((group) => group.addressable !== false)
+      .map((group) => [`${group.publicModelId}\0${group.clientDialectId}`, groupProviders.get(group.groupId)!] as const),
+    ...[...compiled.modelGroups ?? [], ...detached].flatMap((group) => group.clientDialects.map(({ clientDialectId, candidates }) =>
+      [`${group.publicModelId}\0${clientDialectId}`, candidates.flatMap((candidate) => {
+        const layers = modelGroupProviderLayers(group, group.models.find((member) => member.modelId === candidate.modelId));
+        return (groupProviders.get(candidate.groupId) ?? []).filter((provider) => providerAllowed(layers, provider));
+      })] as const)),
+  ]);
+}
+
+/** An access-store key's reach as the runtime limits it: its model scope, then its provider confinement. */
+function scopedAccessDelta(
+  key: { readonly keyId: string; readonly allowedModels: readonly string[] | null; readonly providers: readonly string[] | null },
+  before: { readonly exposures: ReadonlyMap<string, Pick<AdminExposure, 'enabled' | 'publicModelId'>>; readonly providers: ReadonlyMap<string, readonly string[]> },
+  after: typeof before,
+): AdminKeyAccessDelta {
+  const layers = key.providers === null ? undefined : [{ source: 'key', providers: key.providers }];
+  const reachable = ({ exposures, providers }: typeof before) => [...exposures.entries()].filter(([address, exposure]) => exposure.enabled
+    && (key.allowedModels === null || key.allowedModels.includes(exposure.publicModelId))
+    && (layers === undefined || (providers.get(address) ?? []).some((provider) => providerAllowed(layers, provider)))).map(([address]) => address).sort();
+  const beforeReach = reachable(before);
+  const afterReach = reachable(after);
+  return { keyId: key.keyId, active: true, unrestricted: key.allowedModels === null,
+    added: afterReach.filter((address) => !beforeReach.includes(address)), removed: beforeReach.filter((address) => !afterReach.includes(address)) };
 }
 
 /** Enabling or listing an existing address only adds discovery/callability. */
@@ -715,6 +761,52 @@ function authoringDependencyDocument(authoring: CompiledGatewayAuthoring): unkno
 }
 function isAdditiveDependencyChange(before: CompiledGatewayAuthoring, after: CompiledGatewayAuthoring): boolean {
   return semanticSubset(authoringDependencyDocument(before), authoringDependencyDocument(after));
+}
+/** One sealed dependency outside the exposure rows that is not a pure addition, with the records it changes or removes. */
+export interface AdminDependencyChange {
+  readonly path: string;
+  readonly count: number;
+  /** At most the first 50 record identities. */
+  readonly ids: readonly string[];
+}
+/**
+ * The dependency changes `previewAdminTransition` summarises as `unknownSemanticChange`,
+ * listed by artifact path. Revision inputs change with every regeneration and are left out.
+ */
+export function adminDependencyChanges(before: CompiledGatewayAuthoring, after: CompiledGatewayAuthoring): readonly AdminDependencyChange[] {
+  const left = authoringDependencyDocument(before) as Record<string, unknown>;
+  const right = authoringDependencyDocument(after) as Record<string, unknown>;
+  const changes: AdminDependencyChange[] = [];
+  for (const artifact of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) {
+    const from = left[artifact];
+    const to = right[artifact];
+    if (!isObject(from) || !isObject(to)) {
+      if (!semanticSubset(from, to, [artifact])) changes.push({ path: artifact, count: 1, ids: [] });
+      continue;
+    }
+    for (const key of [...new Set([...Object.keys(from), ...Object.keys(to)])].sort()) {
+      if (key === 'revision' || key === 'contentDigest' || key === 'revisionInputs') continue;
+      const path = [artifact, key];
+      if (semanticSubset(from[key], to[key], path)) continue;
+      const records = from[key];
+      const candidates = to[key];
+      if (ADDITIVE_COLLECTIONS.has(path.join('.')) && Array.isArray(records) && Array.isArray(candidates)) {
+        const changed = records.filter((record) => !candidates.some((candidate) => semanticSubset(record, candidate, [...path, 'record'])));
+        changes.push({ path: path.join('.'), count: changed.length, ids: changed.slice(0, 50).map(recordIdentity) });
+      } else if (isObject(records) && isObject(candidates)) {
+        const keys = [...new Set([...Object.keys(records), ...Object.keys(candidates)])].sort()
+          .filter((child) => !semanticSubset(records[child], candidates[child], [...path, child]));
+        changes.push({ path: path.join('.'), count: keys.length, ids: keys.slice(0, 50) });
+      } else changes.push({ path: path.join('.'), count: 1, ids: [] });
+    }
+  }
+  return changes;
+}
+function recordIdentity(record: unknown): string {
+  if (!isObject(record)) return JSON.stringify(record);
+  if (typeof record['id'] === 'string') return record['id'];
+  const ids = Object.keys(record).filter((key) => key.endsWith('Id') && typeof record[key] === 'string').sort().map((key) => record[key] as string);
+  return ids.length === 0 ? contentDigest('admin-configuration.v1/dependency-record', record as JsonValue) : ids.join(':');
 }
 const ADDITIVE_COLLECTIONS = new Set([
   'catalogue.providers',

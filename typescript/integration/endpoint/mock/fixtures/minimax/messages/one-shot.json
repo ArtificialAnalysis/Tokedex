@@ -42,6 +42,41 @@
         }
       },
       "status": 200
+    },
+    "MiniMax-M4": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "content": [
+          {
+            "signature": "MOCKENC:3e3f576834176de30",
+            "thinking": "We need answer identify identifier in message. It is AA_MATRIX_ONE_SHOT_419. Need one short sentence. Could say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Ensure exact.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_3e3f576834176de3",
+        "model": "MiniMax-M4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 46
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

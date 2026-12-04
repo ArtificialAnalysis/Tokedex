@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CONFIG_ROOT = dirname(fileURLToPath(import.meta.url));
@@ -29,6 +29,20 @@ export const TEST_CATALOGUE_PATH = join(
 const LOCAL_ROOT = join(INTEGRATION_ROOT, ".local");
 export const ARTIFACT_ROOT = join(LOCAL_ROOT, "runs");
 export const RUNTIME_ROOT = join(LOCAL_ROOT, "runtime");
+export const ARTIFACT_ROOT_ENV = "AA_ROUTER_INTEGRATION_ARTIFACT_ROOT";
+
+/** A recorder may send the suite and reporter to its own private directory. */
+export function endpointRunRoots(environment = process.env) {
+  const artifactRoot = environment[ARTIFACT_ROOT_ENV];
+  if (artifactRoot === undefined) {
+    return { artifactRoot: ARTIFACT_ROOT, runtimeRoot: RUNTIME_ROOT };
+  }
+  if (!isAbsolute(artifactRoot)) {
+    throw new Error("The endpoint artifact root must be an absolute path");
+  }
+  return { artifactRoot, runtimeRoot: join(artifactRoot, "runtime") };
+}
+
 /** The name each cell's working directory starts with, under the system temporary directory. */
 export const CELL_WORKSPACE_PREFIX = "aa-router-endpoint-cell-";
 export const MOCKGEN_ROOT = join(LOCAL_ROOT, "mockgen");

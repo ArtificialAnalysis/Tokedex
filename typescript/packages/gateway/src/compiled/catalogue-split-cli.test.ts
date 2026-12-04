@@ -162,7 +162,7 @@ test('local catalogue commands require backed-up rebuild for opaque authority an
   assert.equal(preview.requiresAcknowledgment, undefined);
   assert.match(preview.previousCatalogueRevision, /^[a-f0-9]{64}$/);
   assert.equal(await readFile(path, 'utf8'), operator);
-  await command('apply');
+  await command('apply', { acknowledge: preview.reviewDigest });
   assert.equal(await readFile(path, 'utf8'), operator);
   await rm(cataloguePath);
   const preload = join(dir, 'no-egress.mjs');

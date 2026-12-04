@@ -110,7 +110,7 @@ test('the npm bin with --quickstart prints package recovery commands for its .en
 });
 
 test.each(['schema-unreadable', 'readable predecessor'] as const)(
-  'the printed rebuild command repairs a %s from the repository root', async (mode) => {
+  'the printed recovery for a %s works from the repository root', async (mode) => {
     // Readable recovery may compile both the installed and stored catalogues.
     const timeout = 90_000;
     const root = home();
@@ -146,12 +146,22 @@ test.each(['schema-unreadable', 'readable predecessor'] as const)(
     const env = storeEnv(emptyHome, mode === 'schema-unreadable' ? { TOKEDEX_STATE_DIR: dirname(store) } : {});
     const before = { operator: readFileSync(store), catalogue: readFileSync(catalogue) };
     const log = await startupGuidance(entry, cwd, env, timeout);
-    assert.match(log, mode === 'readable predecessor' ? /recognized predecessor.*requires approval/u : /unrecognized or incompatible/u);
+    assert.match(log, mode === 'readable predecessor' ? /recognized predecessor\. This upgrade needs review/u : /unrecognized or incompatible/u);
     const statusCommand = log.match(/^ {3}(node .* catalogue status --json)$/mu)?.[1];
     const rebuildCommand = log.match(/^ {3}(node .* catalogue rebuild --acknowledge [a-f0-9]{64})$/mu)?.[1];
     const prefix = `node --env-file-if-exists=.env ${entry} catalogue`;
     const digest = createHash('sha256').update(before.catalogue).digest('hex');
     assert.equal(statusCommand, `${prefix} status --json`, log);
+    if (mode === 'readable predecessor') {
+      // A readable catalogue is replaced only through preview and apply: no rebuild is offered, and one is refused.
+      assert.equal(rebuildCommand, undefined, log);
+      assert.ok(log.includes(`${prefix} apply --acknowledge '<reviewDigest>'`), log);
+      const refused = spawnSync('sh', ['-ec', `${prefix} rebuild --acknowledge ${digest} --json`], { cwd, env, encoding: 'utf8', timeout });
+      assert.equal(refused.status, 7, refused.stderr);
+      assert.match(refused.stderr, /the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest>/u);
+      assert.deepEqual({ operator: readFileSync(store), catalogue: readFileSync(catalogue) }, before);
+      return;
+    }
     assert.equal(rebuildCommand, `${prefix} rebuild --acknowledge ${digest}`, log);
     assert.ok(log.includes(`File digest for rebuild: ${digest}`));
     assert.match(log, /Stored catalogue revision: (?:sha256:|unknown)/u);
@@ -164,7 +174,7 @@ test.each(['schema-unreadable', 'readable predecessor'] as const)(
     assert.ok(status.message.includes(rebuildCommand));
     assert.deepEqual(readFileSync(catalogue), before.catalogue);
     if (mode === 'schema-unreadable') {
-      const failed = spawnSync('sh', ['-ec', `${prefix} apply --json`], {
+      const failed = spawnSync('sh', ['-ec', `${prefix} apply --acknowledge sha256:${'0'.repeat(64)} --json`], {
         cwd, env, encoding: 'utf8', timeout,
       });
       assert.equal(failed.status, 7, failed.stderr);
@@ -175,7 +185,7 @@ test.each(['schema-unreadable', 'readable predecessor'] as const)(
       assert.deepEqual(readFileSync(catalogue), before.catalogue);
     }
     const { outcome } = run(rebuildCommand);
-    assert.equal(outcome.recovery.reason, mode === 'readable predecessor' ? 'installed upgrade' : 'schema');
+    assert.equal(outcome.recovery.reason, 'schema');
     assert.equal(outcome.recovery.hash, digest);
     assert.equal(outcome.recovery.backup, `${catalogue}.unreadable-${digest.slice(0, 16)}`);
     assert.deepEqual(readFileSync(outcome.recovery.backup), before.catalogue);
@@ -206,7 +216,7 @@ test('public catalogue apply requires the exact preview approval before the gate
   assert.match(exact, /^sha256:[a-f0-9]{64}$/u);
   assert.notEqual(exact, stale);
   for (const [args, message] of [
-    [[], /requires --acknowledge <reviewDigest>/u],
+    [[], /--acknowledge is required/u],
     [['--acknowledge', stale], /approval does not match the current store revision and candidate plan/u],
   ] as const) {
     const result = await gateway(['catalogue', 'apply', ...args, '--json'], env);
@@ -282,4 +292,33 @@ test('a provider credential is read from a protected file or stdin, sealed, and 
   const requested = events.filter((event) => event.eventType === 'control.change.requested');
   assert.deepEqual(requested.map((event) => [event.source, event.data.action, event.resource?.id]),
     [['control_cli', 'credential.set', 'OPENAI_API_KEY'], ['control_cli', 'credential.set', 'ANTHROPIC_API_KEY']]);
+});
+
+// An invented service-account-shaped JSON credential. Its private key holds spaces even when the JSON is compacted; no key material.
+const SERVICE_ACCOUNT = JSON.stringify({ type: 'service_account', project_id: 'synthetic-project', private_key_id: 'synthetic-key-id',
+  private_key: 'synthetic private key material with spaces', client_email: 'synthetic-account@synthetic.invalid' });
+
+test('a JSON credential binding takes one JSON object with whitespace inside it, and nothing else', async () => {
+  const root = home();
+  onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
+  const store = await seeded(root);
+  const env = storeEnv(root);
+  const set = (input: string) => gateway(['keys', 'set', '--name', 'VERTEX_SERVICE_ACCOUNT_JSON', '--value-stdin', '--json'], env, { input });
+  const accepted = await set(`${SERVICE_ACCOUNT}\n`);
+  assert.equal(accepted.code, 0, accepted.stderr);
+  assert.deepEqual(JSON.parse(accepted.stdout).data, { binding: { name: 'VERTEX_SERVICE_ACCOUNT_JSON', set: true }, preview: null });
+  // Whitespace outside one JSON object is refused as input; a value without whitespace that is not JSON is refused by the binding.
+  const spaced = await set('synthetic plain words');
+  assert.equal(spaced.code, 2);
+  assert.equal(errorCode(spaced), 'USAGE');
+  const notJson = await set('synthetic-not-json');
+  assert.equal(notJson.code, 2, notJson.stderr);
+  assert.equal(errorCode(notJson), 'LOCAL_REQUEST_INVALID');
+  // An ordinary bearer refuses the same JSON object, as it refused any whitespace before, and nothing is sealed for it.
+  const ordinary = await gateway(['keys', 'set', '--name', 'OPENAI_API_KEY', '--value-stdin', '--json'], env, { input: SERVICE_ACCOUNT });
+  assert.equal(ordinary.code, 2, ordinary.stderr);
+  assert.equal(errorCode(ordinary), 'LOCAL_REQUEST_INVALID');
+  for (const result of [accepted, spaced, notJson, ordinary]) assert.doesNotMatch(`${result.stdout}${result.stderr}`, /synthetic private key|synthetic plain words|synthetic-not-json/u);
+  const saved = JSON.parse(readFileSync(store, 'utf8')) as { sealedKeys: Record<string, unknown> };
+  assert.deepEqual(Object.keys(saved.sealedKeys), ['VERTEX_SERVICE_ACCOUNT_JSON']);
 });

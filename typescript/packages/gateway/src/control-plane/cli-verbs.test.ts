@@ -103,6 +103,23 @@ describe('CLI verbs: keys', () => {
     assert.deepEqual(state, before);
   });
 
+  it('keys set refuses a whitespace-bearing JSON object for an ordinary binding before sealing', async () => {
+    const custody = testCredentialCustody();
+    let sealCalls = 0;
+    const spy = { ...custody, seal: (...args: Parameters<typeof custody.seal>) => { sealCalls += 1; return custody.seal(...args); } };
+    const state = base();
+    // Syntactically what a service-account key looks like, but OPENAI_API_KEY is an ordinary bearer binding.
+    const json = JSON.stringify({ type: 'service_account', private_key: 'synthetic private key material with spaces' });
+    await assert.rejects(setProviderCredential(state, 'OPENAI_API_KEY', json, spy), (error: unknown) => {
+      assert.ok(isGatewayError(error));
+      assert.match(error.message, /not a JSON credential binding/u);
+      assert.equal(error.message.includes('synthetic private key'), false);
+      return true;
+    });
+    assert.equal(sealCalls, 0);
+    assert.equal(state.sealedKeys, undefined);
+  });
+
   it('keys set is not an argument-vector verb, so a credential never travels in one', async () => {
     await assert.rejects(dispatchVerb(base(), ['keys', 'set', '--name', 'ANTHROPIC_API_KEY', '--value', 'synthetic-provider-secret']),
       (error: unknown) => isGatewayError(error) && error.message === 'unknown command "keys set"');

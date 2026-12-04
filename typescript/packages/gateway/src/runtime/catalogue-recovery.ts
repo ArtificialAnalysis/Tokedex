@@ -4,6 +4,7 @@ import { CATALOGUE_PREDECESSOR_APPROVAL, CATALOGUE_REBUILD_EFFECT, CATALOGUE_REB
 import type { StateStore } from '../config/store.js';
 import type { StoreState } from '../config/store-state.js';
 import type { MutationCoordinator } from '../control-plane/mutation-coordinator.js';
+import type { CatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
 
 /** Public recovery exposes no stored identities, paths, credentials or administrative mutations. */
 export function createCatalogueRecoveryApp(recovery: CatalogueOutOfSync['recovery']) {
@@ -19,10 +20,10 @@ export function createCatalogueRecoveryApp(recovery: CatalogueOutOfSync['recover
     ]),
     ...(recovery === 'review' ? [
       'If preview fails, use the gateway version that wrote this catalogue or restore a backup.',
+    ] : recovery === 'approval-required' ? [
+      'To decline the change, run the earlier release instead; this gateway changes nothing until you apply.',
     ] : [
-      recovery === 'approval-required'
-        ? 'If preview fails or you decline the reviewed change, rebuild.'
-        : 'If you upgraded this gateway, rebuild.',
+      'If you upgraded this gateway, rebuild.',
       'Stop the gateway and use the logged launcher command for `catalogue rebuild --acknowledge <stored-catalogue-digest>` (writes catalogue state). The exact digest is printed in the startup log and comes from the stored catalogue bytes.',
       CATALOGUE_REBUILD_EFFECT,
       CATALOGUE_REBUILD_FAILURE,
@@ -38,7 +39,7 @@ export function createCatalogueRecoveryApp(recovery: CatalogueOutOfSync['recover
 }
 
 /** Apply only a prepared known upgrade, through the existing audit policy before any durable write. */
-export async function readCatalogueForStartup(store: StateStore, openCoordinator?: () => MutationCoordinator): Promise<StoreState | undefined> {
+export async function readCatalogueForStartup(store: StateStore, openCoordinator?: () => MutationCoordinator, keyScopes?: () => Promise<CatalogueKeyScopes>): Promise<StoreState | undefined> {
   if (store.readAtStartup === undefined) return store.read();
   return store.readAtStartup(async (upgrade) => {
     if (openCoordinator === undefined) throw new Error('catalogue adoption requires an audited startup coordinator');
@@ -54,12 +55,12 @@ export async function readCatalogueForStartup(store: StateStore, openCoordinator
       }, { prepare: () => upgrade, persist: async (prepared) => { state = await prepared.persist(); }, activate: () => {} });
       return state!;
     } finally { await coordinator.close(); }
-  });
+  }, keyScopes);
 }
 
 /** The real boot owner calls this before access stores, provider pools and credential custody. */
-export async function readCatalogueAtBoot(store: StateStore, recover: (port: number, error: CatalogueOutOfSync) => Promise<void>, openCoordinator?: () => MutationCoordinator): Promise<StoreState | undefined | null> {
-  try { return await readCatalogueForStartup(store, openCoordinator); }
+export async function readCatalogueAtBoot(store: StateStore, recover: (port: number, error: CatalogueOutOfSync) => Promise<void>, openCoordinator?: () => MutationCoordinator, keyScopes?: () => Promise<CatalogueKeyScopes>): Promise<StoreState | undefined | null> {
+  try { return await readCatalogueForStartup(store, openCoordinator, keyScopes); }
   catch (error) {
     if (!(error instanceof CatalogueOutOfSync) || store.readStartupPort === undefined) throw error;
     const port = await store.readStartupPort();

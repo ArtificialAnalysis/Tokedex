@@ -11,11 +11,11 @@ export const MessagesWireSchema = z.strictObject({
   // A model that does not think unless asked: what to send when the request
   // names no thinking mode. Absent leaves the provider default.
   omittedReasoning: z.literal('adaptive').optional(),
-  // A control the model takes on the wire but does not honour. Absent means
-  // honoured; ignored sends it unchanged and reports the loss. A tool choice
-  // the model refuses outright (its API answers 400 to a forced choice, `tool`
-  // or `any`) is refused before dispatch instead, so no policy approves it.
-  toolChoice: z.enum(['ignored', 'refused']).optional(),
+  // Absent means honoured. Ignored sends the choice and reports the loss.
+  // Refused records an upstream rejection of `tool` or `any`. Unsupported
+  // means the reviewed contract does not admit those choices. Both block
+  // forced choices before dispatch under either policy.
+  toolChoice: z.enum(['ignored', 'refused', 'unsupported']).optional(),
   parallelToolUse: z.literal('ignored').optional(),
   stopSequences: z.literal('ignored').optional(),
 });

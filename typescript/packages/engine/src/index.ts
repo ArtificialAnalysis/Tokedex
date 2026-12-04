@@ -69,7 +69,7 @@ export {
 export {
   NativeFallbackCustodyCeilingError, NativeWitnessCapacityError,
   compiledDiscoveryRows, compiledModelDetail, compiledModelRouting, type CompiledModelProvider, type CompiledModelRouting, compiledGoogleModels, type CompiledGoogleModel, autoCompactTokenLimit, CompiledTargetPermissionError, CompiledProviderExcludedError, CompiledProviderConfinementError, CompiledProviderNotServedError, type CompiledProviderNotServedReason, type CompiledDeploymentProfile, CompiledPublicGroup, CompiledPublicModelGroup,
-  compiledModelGroupCandidates, COMPILED_GROUP_PUBLIC_REASONS, CompiledFidelityRefusal, CompiledGroupError,
+  compiledModelGroupCandidates, modelGroupProviderLayers, COMPILED_GROUP_PUBLIC_REASONS, CompiledFidelityRefusal, CompiledGroupError,
   admitCompiledGroups, CompiledInputModalityRefusal, compiledRequestBehaviorBindings,
   compiledRequestDecisionRelevant, admittedFidelityPolicy, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
   CompiledGroupConfiguration, CompiledGroupEngine, isCompiledGroupError,

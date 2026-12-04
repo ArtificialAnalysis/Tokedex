@@ -363,6 +363,7 @@ def test_gateway_http_error_preserves_status_and_redacts_credential() -> None:
         assert "cookie" not in request.headers
         assert request.headers["x-tokedex-trace"] == "false"
         assert request.headers["x-tokedex-project-id"] == "project"
+        assert request.headers["x-opencode-session"] == "ses_fixture"
         return httpx2.Response(
             403,
             json={"error": {"message": "refused a%2Fb"}},
@@ -395,6 +396,7 @@ def test_gateway_http_error_preserves_status_and_redacts_credential() -> None:
             fidelity="strict",
             extra_headers={
                 "X-TOKEDEX-TRACE": "false",
+                "X-OpenCode-Session": "ses_fixture",
                 "Authorization": "ignored",
                 "cookie": "ignored",
                 "x-tokedex-fidelity-policy": "best_effort",

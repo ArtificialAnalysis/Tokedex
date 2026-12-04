@@ -44,7 +44,7 @@ test('reads open the backends without migrating, whatever the environment sets f
     assert.equal(result.code, 0, `${args.join(' ')}\n${result.stderr}`);
   }
   const before = readFileSync(store, 'utf8');
-  for (const args of [['model-groups', 'remove', '--id', 'synthetic-absent-group'], ['catalogue', 'apply']]) {
+  for (const args of [['model-groups', 'remove', '--id', 'synthetic-absent-group'], ['catalogue', 'apply', '--acknowledge', `sha256:${'0'.repeat(64)}`]]) {
     const write = await gateway([...args, '--json'], env);
     assert.equal(write.code, 7, `${args.join(' ')}\n${write.stderr}`);
     assert.equal(errorCode(write), 'LOCAL_CONFIGURATION');

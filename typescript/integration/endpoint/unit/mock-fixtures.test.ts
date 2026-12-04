@@ -13,8 +13,11 @@ import { test } from "vitest";
 
 import { format } from "prettier";
 
+import { COPILOT_SHELL_TOOL } from "../config/client-tools.ts";
+import { CHAT_SUMMARY_TOOL_CHOICE_LIMITATION } from "../mock/chat-summary-limitation.ts";
 import {
   FIXTURES_ROOT,
+  FIXTURE_SCHEMA,
   assertNoSecrets,
   canonicalStringify,
   fixturePath,
@@ -32,6 +35,7 @@ import {
   rowServesKey,
   truncatedResponse,
 } from "../mock/generate-fixtures.ts";
+import { serveFixture } from "../mock/template.ts";
 import type { FixtureBody } from "../mock/types.ts";
 
 const ONE_SHOT = { key: "one-shot", provider: "openai", wire: "responses" };
@@ -554,6 +558,81 @@ test("only the reviewed model-limitation coordinate keeps a summarize answer cal
     rowServesKey("agent-summarize", "chat-completions", finish),
     false,
   );
+});
+
+test("the reviewed Chat summary limitation requires forwarded none, the declared Bash call and no text", () => {
+  const coordinate = CHAT_SUMMARY_TOOL_CHOICE_LIMITATION;
+  const tool = {
+    type: "function",
+    function: { name: COPILOT_SHELL_TOOL },
+  };
+  const request = { tools: [tool], tool_choice: "none" };
+  const reply = (
+    content: string,
+    name: string = COPILOT_SHELL_TOOL,
+    refusal?: string,
+  ) => ({
+    choices: [
+      {
+        finish_reason: "tool_calls",
+        message: {
+          content,
+          refusal,
+          tool_calls: [{ ...tool, function: { name, arguments: "{}" } }],
+        },
+      },
+    ],
+  });
+  const response = reply("");
+  const recorded = { response_status: 200, sent_request_body: request };
+  const replay = (requestBody: Record<string, unknown>, body = response) =>
+    serveFixture({
+      fixture: {
+        schema: FIXTURE_SCHEMA,
+        provider: coordinate.provider,
+        wire: coordinate.wire,
+        key: coordinate.key,
+        responses: { [coordinate.model]: { status: 200, body } },
+      },
+      requestedModel: coordinate.model,
+      requestChars: 1,
+      requestBody,
+    });
+  assert.equal(
+    limitationTrigger(coordinate, response, request, recorded),
+    true,
+  );
+  assert.equal(rowServesKey(coordinate.key, coordinate.wire, response), false);
+  assert.equal(replay(request)?.status, 200);
+
+  for (const sent of [
+    { tools: [tool] },
+    { ...request, tool_choice: "auto" },
+    { ...request, tools: [] },
+    { ...request, tools: [{ ...tool, function: { name: "different" } }] },
+    { ...request, tools: [tool, tool] },
+  ]) {
+    assert.equal(
+      limitationTrigger(coordinate, response, request, {
+        ...recorded,
+        sent_request_body: sent,
+      }),
+      false,
+    );
+    assert.equal(replay(sent), undefined);
+  }
+  assert.equal(limitationTrigger(coordinate, response, request), false);
+  for (const invalid of [
+    reply("", "different"),
+    reply("Visible text."),
+    reply("", COPILOT_SHELL_TOOL, "Visible refusal."),
+  ]) {
+    assert.equal(replay(request, invalid), undefined);
+    assert.equal(
+      limitationTrigger(coordinate, invalid, request, recorded),
+      false,
+    );
+  }
 });
 
 test("every committed fixture is one the generator would keep", async () => {

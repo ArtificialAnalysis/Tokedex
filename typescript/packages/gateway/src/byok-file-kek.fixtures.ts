@@ -488,19 +488,36 @@ export const ACCEPTANCE_CHILD_ENV: Readonly<Record<string, string>> = Object.fre
 
 export function acceptanceCredentialListing(stored = false) {
   const providers = new Map<string, Set<string>>();
+  const bind = (name: string, providerId: string): void => {
+    const bound = providers.get(name) ?? new Set<string>();
+    bound.add(providerId);
+    providers.set(name, bound);
+  };
+  // Read from the raw documents, not through the gateway's enumerator: each tenant's key, every companion its provider's
+  // auth profiles name (a key id, a session token, a Bedrock API key, a user) and each environment slot it binds. The
+  // listing shows each of them before it is set.
+  const apis = (COMPILED_GATEWAY_AUTHORING.catalogue as { providerApis?: { providerId: string; authProfiles?: Record<string, Record<string, unknown>> }[] }).providerApis ?? [];
   for (const tenant of COMPILED_GATEWAY_AUTHORING.tenantConfiguration.providerTenants) {
     if (tenant.credentialResolverRef.kind !== 'environment') continue;
-    const name = tenant.credentialResolverRef.reference;
-    const bound = providers.get(name) ?? new Set<string>();
-    bound.add(tenant.providerId);
-    providers.set(name, bound);
+    bind(tenant.credentialResolverRef.reference, tenant.providerId);
+    for (const api of apis.filter((entry) => entry.providerId === tenant.providerId)) {
+      for (const profile of Object.values(api.authProfiles ?? {})) {
+        const names = profile['type'] === 'aws-sigv4' ? ['accessKeyIdReference', 'sessionTokenReference', 'bearerTokenReference']
+          : profile['type'] === 'snowflake-keypair-jwt' ? ['userReference'] : [];
+        for (const field of names) if (typeof profile[field] === 'string') bind(profile[field], tenant.providerId);
+      }
+    }
+    for (const slot of Object.values((tenant as { slotResolverRefs?: Record<string, { kind: string; reference: string }> }).slotResolverRefs ?? {})) {
+      if (slot.kind === 'environment') bind(slot.reference, tenant.providerId);
+    }
   }
   // What the listing names each provider: the catalogue's display name, and
   // the engine descriptor's key page where it has one.
   const displayNames = new Map((COMPILED_GATEWAY_AUTHORING.catalogue as { providers: { providerId: string; displayName: string }[] }).providers
     .map((provider) => [provider.providerId, provider.displayName]));
   const descriptors = PROVIDER_DESCRIPTORS as Readonly<Record<string, ProviderDescriptor | undefined>>;
-  return [...providers].sort(([a], [b]) => a.localeCompare(b)).map(([name, bound]) => {
+  // Code-point order, as the gateway sorts: an underscore sorts after a letter.
+  return [...providers].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, bound]) => {
     const ids = [...bound].sort();
     return {
       name,

@@ -46,7 +46,10 @@ const SUITES = {
 export default defineConfig({
   testDir: 'test',
   outputDir: 'test-results',
-  timeout: 0,
+  // A wait that never ends fails its test rather than holding the CI job, and a
+  // run stops at four minutes (a CI shard normally takes about two).
+  timeout: 120_000,
+  globalTimeout: 240_000,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',

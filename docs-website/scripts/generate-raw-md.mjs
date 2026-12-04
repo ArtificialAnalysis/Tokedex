@@ -1,5 +1,5 @@
 /**
- * Emits the LLM-addressable artifacts for the docs site into public/:
+ * Writes the docs site's machine-readable files to public/:
  *
  *   - /<path>.md            raw Markdown twin of every page (frontmatter and
  *                           tab= markers stripped, language/API views

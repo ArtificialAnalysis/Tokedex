@@ -74,3 +74,23 @@ export function playgroundProviderHint(provider: string, options: readonly Playg
   if (option.status === 'off') return { text: `${option.name} is turned off${place === null ? '' : ` in ${place}`}, so this request will be refused.`, warn: true };
   return { text: `Sends x-tokedex-provider: ${option.id}. Only ${option.name} can answer.`, warn: false };
 }
+
+/** One deployment's price, as a workspace's availability lists it for a model. */
+interface PlaygroundPrice {
+  readonly provider: string;
+  readonly free: boolean;
+  readonly price: { readonly output: string } | null;
+}
+
+/**
+ * The cheapest output price, USD per million tokens, a Playground request could
+ * be served at: among the pinned provider, or else the providers discovery lists
+ * for the model on the chosen API. 0 when one of them is free; undefined when
+ * none is priced.
+ */
+export function playgroundOutputUsdPerMillion(prices: readonly PlaygroundPrice[], pinned: string, apiProviders: readonly string[] | undefined): number | undefined {
+  const reachable = prices.filter((entry) => (pinned !== '' ? entry.provider === pinned : apiProviders === undefined || apiProviders.includes(entry.provider)));
+  if (reachable.some((entry) => entry.free)) return 0;
+  const priced = reachable.flatMap((entry) => (entry.price === null ? [] : [Number(entry.price.output)])).filter(Number.isFinite);
+  return priced.length === 0 ? undefined : Math.min(...priced);
+}

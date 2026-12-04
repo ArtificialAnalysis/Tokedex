@@ -1,8 +1,9 @@
 import { contentDigest, type CompiledDeployment, type CompiledOperationContract } from '@tokedex/provider-configuration';
 import { resolveCompiledEndpoint, type CompiledAuthenticationResolver, type CompiledBindingIdentity, type CompiledCredentialCandidates, type CompiledSlotResolver } from '@tokedex/engine';
-import { installedProviderHostedTemplate, OPERATOR_TENANT_ID, providerHostedProtocols, providerHostedTemplate, providerHostedTemplateIdentity, providerHostedUnavailableReason, type OperatorAuthority, type ProviderHostedProtocol } from '@tokedex/custom-models';
+import { installedProviderHostedTemplate, OPERATOR_TENANT_ID, ProviderHostedError, providerHostedProtocols, providerHostedTemplate, providerHostedTemplateIdentity, providerHostedUnavailableReason, type OperatorAuthority, type ProviderHostedProtocol } from '@tokedex/custom-models';
 import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { OperatorCredentialError } from './credentials.js';
+import { narrowOperatorDeclaration, operatorDeclarationProvider } from './declarations.js';
 import type { AdmittedOperatorModel, OperatorModelDeclaration } from './declarations.js';
 import { qualificationPoolKeyIdentity, type EndpointKeyPools, type QualificationPoolCredential } from './endpoint-key-pools.js';
 
@@ -37,8 +38,13 @@ function compatible(operation: CompiledOperationContract): boolean {
 
 type ProviderDeclaration = Pick<OperatorModelDeclaration, 'provider' | 'credential' | 'baseUrl' | 'protocol'>;
 
-/** An installed template may use its reviewed credential. Server URLs may borrow only a matching static key. */
-export function resolveOperatorProviderCredential(input: unknown, declaration: ProviderDeclaration) {
+/**
+ * An installed template may use its reviewed credential. Server URLs may borrow only a matching static key.
+ * `installed` is this build's template; a catalogue review passes the stored catalogue's own to judge it as
+ * the build that installed it would.
+ */
+export function resolveOperatorProviderCredential(input: unknown, declaration: ProviderDeclaration,
+  installed: typeof installedProviderHostedTemplate = installedProviderHostedTemplate) {
   const reference = declaration.credential;
   const refuse = (): never => { throw new OperatorCredentialError('provider credential requires an exact admitted API origin, compatible native auth and one unambiguous credential slot without account bindings'); };
   if (reference === undefined || !('provider' in reference)) return refuse();
@@ -46,10 +52,9 @@ export function resolveOperatorProviderCredential(input: unknown, declaration: P
   if (declaration.provider !== undefined) {
     try {
       const template = providerHostedTemplate(deployments, declaration.provider, declaration.protocol);
-      const installed = installedProviderHostedTemplate(declaration.provider, declaration.protocol);
       const binding = providerHostedTemplateIdentity(template);
       if (reference.provider === declaration.provider && declaration.baseUrl === template.deployment.providerApiOrigin
-        && binding === providerHostedTemplateIdentity(installed)) {
+        && binding === providerHostedTemplateIdentity(installed(declaration.provider, declaration.protocol))) {
         return { ...template, binding: `provider:${contentDigest('operator-provider-credential.v1', binding)}` };
       }
     } catch { /* The active and installed authorities must agree. */ }
@@ -77,6 +82,45 @@ export function resolveOperatorProviderCredential(input: unknown, declaration: P
     providerTenantId: deployment.providerTenantId, credential: deployment.credentialResolverRef,
   });
   return { deployment, operation, binding: `provider:${binding}` };
+}
+
+/** One catalogue as the build that installed it would judge custom models against it. */
+export interface ProviderCredentialSide {
+  readonly input: unknown;
+  readonly installed: typeof installedProviderHostedTemplate;
+}
+
+/**
+ * The custom models on a catalogue provider's API and key that `stored` admits and `candidate` refuses, with the
+ * candidate's reason, by the runtime's own check.
+ */
+export function customModelsLosingProviderAccess(customModels: readonly unknown[], stored: ProviderCredentialSide, candidate: ProviderCredentialSide) {
+  return customModels.flatMap((entry) => {
+    const provider = operatorDeclarationProvider(entry);
+    let serverUrl: ProviderDeclaration | undefined;
+    if (provider === undefined) {
+      const declaration = narrowOperatorDeclaration(entry);
+      if (typeof declaration === 'string' || declaration.credential === undefined || !('provider' in declaration.credential)) return [];
+      serverUrl = declaration;
+    }
+    // A provider-hosted model takes its API origin and protocol from its provider's hosted template, as narrowing
+    // does on the build that installed each catalogue; a side without the template refuses it.
+    const refusal = (side: ProviderCredentialSide): string | undefined => {
+      let declaration = serverUrl;
+      if (declaration === undefined) {
+        try {
+          const template = side.installed(provider!, (entry as { readonly protocol?: ProviderHostedProtocol }).protocol);
+          declaration = { provider: provider!, protocol: template.protocol, baseUrl: template.deployment.providerApiOrigin, credential: { provider: provider! } };
+        } catch (error) { if (error instanceof ProviderHostedError) return error.message; throw error; }
+      }
+      try { resolveOperatorProviderCredential(side.input, declaration, side.installed); return undefined; }
+      catch (error) { if (error instanceof OperatorCredentialError) return error.message; throw error; }
+    };
+    if (refusal(stored) !== undefined) return [];
+    const reason = refusal(candidate);
+    const publicModelId = (entry as { readonly publicModelId: string }).publicModelId;
+    return reason === undefined ? [] : [{ publicModelId, reason }];
+  }).sort((left, right) => left.publicModelId.localeCompare(right.publicModelId));
 }
 
 const NO_ENABLED_KEY = 'No enabled provider key is available in the selected workspace; disabled or foreign-workspace keys cannot authorize qualification.';

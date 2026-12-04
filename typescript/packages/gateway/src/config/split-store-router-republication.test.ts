@@ -23,10 +23,10 @@ test('republishing the catalogue retires an operator router approval until the n
   // the operator approval it outlives no longer counts.
   const reviewer = createSplitConfigStore(f.raw, f.env, installed);
   await reviewer.read();
-  const preview = await reviewer.prepareCatalogueReplacement();
+  const preview = await reviewer.prepareCatalogueReplacement([]);
   assert.equal(preview.review.detachedPlan?.previousDigest, catalogueBefore.detachedPlanDigest);
   assert.equal(preview.review.detachedPlan?.candidateDigest, candidateDigest);
-  const reapply = await reviewer.prepareCatalogueReplacement(undefined, preview.review.reviewDigest);
+  const reapply = await reviewer.prepareCatalogueReplacement([], undefined, preview.review.reviewDigest);
   await reviewer.write(reapply.candidate);
   const reapplied = JSON.parse(await readFile(f.cataloguePath, 'utf8')) as { storePublicationId: string; detachedPlanDigest: string };
   assert.notEqual(reapplied.storePublicationId, catalogueBefore.storePublicationId);

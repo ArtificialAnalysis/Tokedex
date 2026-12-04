@@ -5909,15 +5909,19 @@ fn encode_anthropic(
         catalogue
             .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
     });
-    // A model whose wire record refuses a forced choice answers `tool` and `any` with a 400.
-    if wire.is_some_and(|wire| wire["toolChoice"] == "refused")
+    let tool_choice_support = wire.and_then(|wire| wire["toolChoice"].as_str());
+    if let Some(support @ ("refused" | "unsupported")) = tool_choice_support
         && request
             .get("toolChoice")
             .is_some_and(|choice| choice == "required" || choice.is_object())
     {
         return Err(unsupported(
             "$.toolChoice",
-            "a forced tool choice, which this model refuses",
+            if support == "refused" {
+                "a forced tool choice, which this model refuses"
+            } else {
+                "a forced tool choice outside the reviewed Messages contract"
+            },
         ));
     }
     if let Some(effort) = request

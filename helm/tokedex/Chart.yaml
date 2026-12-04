@@ -1,6 +1,6 @@
 apiVersion: v2
 name: tokedex
-description: Self-hosted TypeScript LLM gateway from Artificial Analysis
+description: Artificial Analysis self-hosted TypeScript gateway for language models
 type: application
 version: 0.1.0
 kubeVersion: ">=1.32.0-0"

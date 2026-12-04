@@ -119,6 +119,36 @@ export function providerConfigurations(state: StoreState): readonly ProviderConf
   return result;
 }
 
+/** Whether the catalogue reads this binding as one JSON credential, such as a service-account key. */
+export function isJsonCredentialBinding(state: StoreState, name: string): boolean {
+  return providerConfigurations(state).some(({ provider, binding, methods }) => methods.some((method) => method.fields.some((field) =>
+    field.kind === 'secret-json' && (field.name === name || (field.name === binding && credentialSpellings(provider, binding).includes(name))))));
+}
+
+/** One JSON object with no whitespace around it; its interior may hold JSON whitespace, as a service-account key's private key does. */
+function jsonObjectCredential(value: string): boolean {
+  if (value !== value.trim()) return false;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch { return false; }
+}
+
+function refuseJsonCredential(name: string): never {
+  throw new GatewayError('BadRequest', `Enter ${name} as one JSON object with no whitespace around it`);
+}
+
+/** A JSON credential binding takes only one JSON object; every other binding's value is checked as before. */
+export function assertCredentialValue(state: StoreState, name: string, value: string): void {
+  if (isJsonCredentialBinding(state, name) && !jsonObjectCredential(value)) refuseJsonCredential(name);
+}
+
+/** A write that declares its value a JSON credential: the binding must read one, and the value must be one JSON object. */
+export function assertJsonCredentialWrite(state: StoreState, name: string, value: string): void {
+  if (!isJsonCredentialBinding(state, name)) throw new GatewayError('BadRequest', `${name} is not a JSON credential binding, so it takes no jsonCredential`);
+  if (!jsonObjectCredential(value)) refuseJsonCredential(name);
+}
+
 export function settingValue(field: SettingField, value: string | undefined): string | null {
   try { return normalizeTenantSlotValue(field.slot, value); }
   catch { return null; }
@@ -157,6 +187,7 @@ export function configurationWrites(state: StoreState, env: EnvSource, name: str
       settings.delete(fieldName);
     } else {
       const supplied = credentials.get(fieldName);
+      if (supplied !== undefined && field.kind === 'secret-json' && !jsonObjectCredential(supplied)) refuseJsonCredential(fieldName);
       if (supplied !== undefined) writes.set(fieldName, supplied);
       else if (field.required) {
         const names = field.name === method.key ? credentialSpellings(provider, field.name) : [fieldName];

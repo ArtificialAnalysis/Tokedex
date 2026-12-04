@@ -30,7 +30,7 @@ test('catalogue report acknowledgement never promotes an operator plan approval 
   const store = createSplitConfigStore(f.raw, f.env, { ...installed, cataloguePredecessors: {
     target: authoringDigest(installed.authoring), predecessors: [{ digest: authoringDigest(old.authoring) }],
   } }, () => {});
-  const upgraded = (await store.readAtStartup(({ persist }) => persist()))!;
+  const upgraded = (await store.readAtStartup(({ persist }) => persist(), async () => []))!;
   const [report] = upgraded.catalogueReports!;
   assert.ok(report);
 
@@ -50,9 +50,9 @@ test('catalogue report acknowledgement never promotes an operator plan approval 
   assert.deepEqual(await f.raw.read(), pair);
 
   // After a reviewed reapply records that plan, the acknowledgement publishes.
-  const preview = await store.prepareCatalogueReplacement();
+  const preview = await store.prepareCatalogueReplacement([]);
   assert.equal(preview.review.detachedPlan?.candidateDigest, approvedDetachedPlan);
-  await store.write((await store.prepareCatalogueReplacement(undefined, preview.review.reviewDigest)).candidate);
+  await store.write((await store.prepareCatalogueReplacement([], undefined, preview.review.reviewDigest)).candidate);
   const reapplied = (await store.read())!;
   await store.write(nextStoreState(reapplied, acknowledgeCatalogueReport(reapplied, report.id)));
   const acknowledged = (await createSplitConfigStore(f.raw, f.env, installed).readAtStartup())!;

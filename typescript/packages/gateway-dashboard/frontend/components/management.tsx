@@ -548,7 +548,8 @@ function MutationDrawer({
           if (field.kind === 'setting') {
             if (submitted.trim() !== settingValue(field.name)) settings[field.name] = submitted.trim();
           } else if (submitted.trim() !== '') {
-            credentials[field.name] = submitted;
+            // A pasted service-account file usually ends in a newline; the gateway takes one JSON object with none around it.
+            credentials[field.name] = field.kind === 'secret-json' ? submitted.trim() : submitted;
           }
         }
         spec = client.setProviderConfigurationRequest(method, settings, credentials);

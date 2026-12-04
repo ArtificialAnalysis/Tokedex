@@ -53,7 +53,9 @@ test('catalogue replacement audits its actual changed fields and rejects concurr
     await assert.rejects(runAdminCommand(['preview', flag, 'unused'], replacementBackends, env, installed), /unknown or duplicate catalogue option/);
   }
   await assert.rejects(runAdminCommand(['reset-preview'], replacementBackends, env, installed), /unknown catalogue command/);
-  await runAdminCommand(['apply'], replacementBackends, env, installed);
+  await assert.rejects(runAdminCommand(['apply'], replacementBackends, env, installed), /catalogue apply requires --acknowledge <reviewDigest>/);
+  assert.equal(await readFile(path, 'utf8'), raw, 'an apply without the review digest writes nothing');
+  await runAdminCommand(['apply', '--acknowledge', preview.reviewDigest], replacementBackends, env, installed);
   const applyRequest = (await requestedEvents(journal)).at(-1)!;
   assert.equal(applyRequest.resource.id, 'catalogue.update');
   assert.deepEqual(applyRequest.data.changedFields, ['compiledAuthoring']);
@@ -66,7 +68,8 @@ test('catalogue replacement audits its actual changed fields and rejects concurr
     await other.write(concurrent, { guard: unchangedStoreStateGuard(baseline) });
     await store.write(candidate, options);
   } } };
-  await assert.rejects(runAdminCommand(['apply'], raced, env, installed), /configuration documents changed|durable state changed/);
+  const again = JSON.parse(await runAdminCommand(['preview'], raced, env, installed)) as { reviewDigest: string };
+  await assert.rejects(runAdminCommand(['apply', '--acknowledge', again.reviewDigest], raced, env, installed), /configuration documents changed|durable state changed/);
   assert.deepEqual(await store.read(), concurrent, 'the concurrent durable winner is preserved');
   assert.ok((await journal.readAll()).some((entry) => {
     const event = entry.record as Record<string, any>;

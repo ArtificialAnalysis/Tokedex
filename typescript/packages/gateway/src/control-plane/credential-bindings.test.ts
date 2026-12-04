@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { PROVIDER_DESCRIPTORS, type ProviderDescriptor } from '@tokedex/engine';
 import { sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
 
-import { listCredentialBindings, type CredentialBinding } from './credential-bindings.js';
+import { compiledCredentials, listCredentialBindings, type CredentialBinding } from './credential-bindings.js';
+import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { testEnv } from '../test-env.fixtures.js';
 import type { StoreState } from '../config/store-state.js';
 import { testCatalogueInstalledAuthority as defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
@@ -133,5 +134,32 @@ describe('credential bindings — redaction', () => {
       testEnv({ OPENAI_API_KEY: 'sk-also-secret' }),
     );
     assert.ok(!JSON.stringify(bindings).includes('sk-'), 'a binding listing must be secret-free');
+  });
+});
+
+describe('credential bindings — every compiled credential kind, as the init wizard asks for them', () => {
+  it('lists each value the installed catalogue binds once, with the kind the wizard gives it', () => {
+    const installed = createInstalledCompiledGatewayAuthority();
+    const state: StoreState = { ...compiled(), compiledAuthoring: installed.authoring };
+    const listed = new Map(listCredentialBindings(state, testEnv({})).map((row) => [row.name, row.kind]));
+    const wizard = compiledCredentials(installed.authoring);
+    for (const { name, kind } of wizard) assert.equal(listed.get(name), kind, name);
+    // The Bedrock key pair's companion and its bearer-token alternative are listed before either is set.
+    assert.deepEqual(['AWS_BEDROCK_SECRET_ACCESS_KEY', 'AWS_BEDROCK_ACCESS_KEY_ID', 'AWS_BEDROCK_API_KEY'].map((name) => listed.get(name)),
+      ['key', 'companion', 'bearer-token']);
+  });
+
+  it('lists the shipped optional AWS session token as a companion, set or not, and the bearer token once, as its own kind', () => {
+    const installed = createInstalledCompiledGatewayAuthority();
+    const state: StoreState = { ...compiled(), compiledAuthoring: installed.authoring };
+    // Not one the wizard asks for: it is optional, read only when it is set.
+    assert.equal(compiledCredentials(installed.authoring).some(({ name }) => name === 'AWS_BEDROCK_SESSION_TOKEN'), false);
+    for (const [env, source] of [[{}, 'unset'], [{ AWS_BEDROCK_SESSION_TOKEN: 'synthetic-session-token' }, 'environment']] as const) {
+      const bindings = listCredentialBindings(state, testEnv(env));
+      const token = bindings.filter(({ name }) => name === 'AWS_BEDROCK_SESSION_TOKEN');
+      assert.deepEqual(token.map(({ source: found, kind, fieldOnly }) => [found, kind, fieldOnly]), [[source, 'companion', true]]);
+      assert.deepEqual(bindings.filter(({ name }) => name === 'AWS_BEDROCK_API_KEY').map(({ kind }) => kind), ['bearer-token']);
+      assert.ok(!JSON.stringify(bindings).includes('synthetic-session-token'));
+    }
   });
 });

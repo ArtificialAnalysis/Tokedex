@@ -17,7 +17,7 @@ test('an operator source edit that changes installed router membership publishes
     assert.deepEqual(await f.raw.read(), pair);
   }
   // A catalogue replacement still cannot carry an operator change, approved or not.
-  const replacement = await f.store.prepareCatalogueReplacement();
+  const replacement = await f.store.prepareCatalogueReplacement([]);
   const mixed = { ...replacement.candidate, adminConfiguration: edit.adminConfiguration!, compiledAuthoring: edit.compiledAuthoring! };
   await assert.rejects(f.store.write(mixed, { approvedDetachedPlan: candidateDigest }), /without approval|cannot change operator configuration/);
   assert.deepEqual(await f.raw.read(), pair);

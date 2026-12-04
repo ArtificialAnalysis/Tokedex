@@ -58,8 +58,10 @@ export function providerTableRows(
 ): readonly ProviderTableRow[] {
   const named = new Set(keys.flatMap((key) => key.providers));
   const reported = new Map(unbound.filter((provider) => !named.has(provider.id)).map((provider) => [provider.id, provider]));
+  // An unset companion, Bedrock API key or setting is set through its provider's key form, not a row of its own.
+  const listed = keys.filter((binding) => binding.fieldOnly !== true || binding.source !== 'unset');
   const unsorted = [
-    ...keys.map((binding) => ({
+    ...listed.map((binding) => ({
       key: binding.name,
       binding,
       name: client.credentialProviderNames(binding) ?? 'Unmapped',

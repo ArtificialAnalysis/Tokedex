@@ -3,7 +3,7 @@
 // version, each with its own `helm` on PATH.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -238,6 +238,13 @@ describe('gateway Helm chart', () => {
     }
   });
 
+  it('sets the catalogue upgrade policy, auto by default, refuses other values and keeps it from an overlay', () => {
+    assert.equal(gatewayEnv(resource(render(), 'Deployment')).get('TOKEDEX_CATALOGUE_UPGRADE')?.value, 'auto');
+    assert.equal(gatewayEnv(resource(render(['catalogue.upgrade=review']), 'Deployment')).get('TOKEDEX_CATALOGUE_UPGRADE')?.value, 'review');
+    for (const value of ['always', '']) rejects(/catalogue/, BASE, '--set-string', `catalogue.upgrade=${value}`);
+    rejects(/extraEnv cannot repeat or override TOKEDEX_CATALOGUE_UPGRADE/, BASE, '--set-json', 'extraEnv=[{"name":"TOKEDEX_CATALOGUE_UPGRADE","value":"auto"}]');
+  });
+
   it('refuses release identities outside the gateway grammar', () => {
     // The gateway silently drops values outside its grammar, so the schema must refuse them.
     for (const value of [`releaseIdentity.commitSha=${COMMIT.slice(0, 7)}`, `releaseIdentity.commitSha=${COMMIT}0`, `releaseIdentity.commitSha=${COMMIT.toUpperCase()}`,
@@ -247,6 +254,23 @@ describe('gateway Helm chart', () => {
     }
     const longest = gatewayEnv(resource(render([`releaseIdentity.environment=${'a'.repeat(32)}`]), 'Deployment'));
     assert.equal(longest.get('TOKEDEX_ENVIRONMENT')?.value, 'a'.repeat(32), 'longest valid release environment was refused');
+  });
+
+  it('selects only the gateway Pods with the label selector the operations guides wait on', () => {
+    const rendered = documents(helm('template', 'tokedex', CHART, '--namespace', 'tokedex', '--kube-version', KUBE_VERSION,
+      ...setValues([...BASE, ...backendValues('postgresql', 'bundled'), ...backendValues('redis', 'bundled')])));
+    const workloads = rendered.filter((document) => document['kind'] === 'Deployment' || document['kind'] === 'StatefulSet');
+    const gateway = resource(rendered, 'Deployment');
+    assert.ok(workloads.length >= 3, 'bundled Postgres and Redis render beside the gateway');
+    const guides = ['upgrades.md', 'recover-access.md'].map((name) => readFileSync(join(REPOSITORY, 'docs-website/content/gateway', name), 'utf8'));
+    const selectors = guides.flatMap((guide) => [...guide.matchAll(/kubectl -n tokedex wait pod -l (\S+)/gu)].map(([, selector]) => selector!));
+    assert.ok(selectors.length >= 3, 'the guides wait for the gateway Pods to go');
+    for (const selector of selectors) {
+      const labels = Object.fromEntries(selector.split(',').map((pair) => pair.split('=') as [string, string]));
+      assert.deepEqual(labels, gateway['spec'].selector.matchLabels, selector);
+      const matched = workloads.filter((workload) => Object.entries(labels).every(([key, value]) => workload['spec'].template.metadata.labels[key] === value));
+      assert.deepEqual(matched.map((workload) => workload['metadata'].name), [gateway['metadata'].name], selector);
+    }
   });
 
   it('packages without local files and prefers an image digest to the tag', () => {

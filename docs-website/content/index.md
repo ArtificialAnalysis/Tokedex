@@ -5,7 +5,7 @@ description: What Tokedex does and where to start.
 
 # Tokedex
 
-Tokedex is an open-source token router by [Artificial Analysis](https://artificialanalysis.ai). Route, observe and budget the LLM requests your apps, coding agents and team send, across every provider.
+Tokedex is an open-source token router by [Artificial Analysis](https://artificialanalysis.ai). Route, observe and budget requests to language models from your apps, coding agents and team across every provider.
 
 - **Provider knowledge.** Each model's price, limits and capabilities, and routing by Artificial Analysis benchmarks.
 - **Observability, spend and budgets.** For one person, a team or an enterprise.

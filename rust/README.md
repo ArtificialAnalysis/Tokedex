@@ -1,8 +1,8 @@
 # Tokedex (Rust)
 
-The Tokedex Rust SDK provides multi-provider LLM routing. It is laid out as a
-Cargo workspace under
-[`crates/`](./crates). The `tokedex` crate is the SDK: its `Router` object calls
+The Tokedex Rust SDK routes requests to language models across providers.
+Its Cargo workspace lives under [`crates/`](./crates). The `tokedex` crate is the
+SDK: its `Router` object calls
 models from OpenAI, Anthropic, Google, xAI and other providers, speaks OpenAI
 Responses, OpenAI Chat Completions, Anthropic Messages and Gemini
 GenerateContent, and runs Batch jobs. Its `run_tools` and `stream_tools`

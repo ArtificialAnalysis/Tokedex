@@ -62,7 +62,7 @@ import {
   type StoredEntity,
 } from '@tokedex/ports';
 import { describeError } from '../contract/http.js';
-import { runNamespacedSqliteMigrations, type SqliteMigration } from '../../sqlite/namespaced-migrations.js';
+import { assertNamespacedSqliteSchemaCurrent, runNamespacedSqliteMigrations, type SqliteMigration } from '../../sqlite/namespaced-migrations.js';
 import { openOwnerOnlyDatabase } from '../../sqlite/owner-only-database.js';
 import { sqliteTransaction } from '../../sqlite/transaction.js';
 import { sqliteReachable } from '../../sqlite/unavailable.js';
@@ -179,6 +179,8 @@ export interface SqliteAccessStoreOptions {
   /** The store clock: change-log age, and ephemeral liveness for the calls that take no `now`. */
   readonly now?: () => number;
   readonly changeLogRetention?: AccessChangeLogRetention;
+  /** Open an existing store to read only: no file, migration or metadata is written, and a schema that is not current is refused. */
+  readonly readOnly?: true;
 }
 
 type Row = Record<string, unknown>;
@@ -236,7 +238,12 @@ export async function openSqliteAccessStore(options: SqliteAccessStoreOptions): 
     db = await openOwnerOnlyDatabase({
       path: options.path,
       synchronous: 'FULL',
+      ...(options.readOnly === true ? { readOnly: true } : {}),
       initialize: (handle) => {
+        if (options.readOnly === true) {
+          assertNamespacedSqliteSchemaCurrent(handle, 'access', ACCESS_SQLITE_MIGRATIONS);
+          return;
+        }
         runNamespacedSqliteMigrations(handle, 'access', ACCESS_SQLITE_MIGRATIONS, now);
         createMeta(handle);
       },

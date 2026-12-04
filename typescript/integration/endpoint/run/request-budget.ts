@@ -9,6 +9,12 @@ import {
 } from "@tokedex/engine";
 
 import { closeServer, listenLoopback } from "../targets/http.ts";
+import {
+  CHAT_SUMMARY_TOOL_CHOICE_LIMITATION,
+  matchesProhibitedSummaryReply,
+  requestsNoToolForSummary,
+} from "../mock/chat-summary-limitation.ts";
+import { classifyExchange } from "../mock/classify.ts";
 import { admissionDigest, type SentRequest } from "./model-group-admissions.ts";
 import type { Route } from "../report/types.ts";
 import type { IncomingHttpHeaders } from "node:http";
@@ -36,6 +42,8 @@ export type TargetAnswer = {
    * carried text, and the names of the tools it called in order, bounded.
    */
   output?: ChatOutput;
+  /** This exact summary exchange matched the reviewed provider limitation. */
+  reviewedChatSummary?: boolean;
 };
 
 export type ChatOutput = { text: boolean; tool_calls: string[] };
@@ -406,6 +414,7 @@ async function openRequestBudget(
   limit: number,
   recordCellId?: string,
   providers?: readonly string[],
+  observeChatSummary = false,
 ): Promise<RequestBudget> {
   const pin =
     providers === undefined
@@ -487,13 +496,24 @@ async function openRequestBudget(
       (answer) => {
         const status = answer.statusCode ?? 502;
         let customTools = false;
+        let summaryRequest: boolean | undefined;
         try {
-          const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
-            tools?: { type?: string }[];
-          };
+          const body: unknown = JSON.parse(
+            Buffer.concat(chunks).toString("utf8"),
+          );
           customTools =
+            isObject(body) &&
             Array.isArray(body.tools) &&
-            body.tools.some((tool) => tool.type === "custom");
+            body.tools.some(
+              (tool: unknown) => isObject(tool) && tool.type === "custom",
+            );
+          const summary = CHAT_SUMMARY_TOOL_CHOICE_LIMITATION;
+          if (
+            observeChatSummary &&
+            record.request.path.split("?")[0] === "/v1/chat/completions" &&
+            classifyExchange(summary.wire, body) === summary.key
+          )
+            summaryRequest = requestsNoToolForSummary(body);
         } catch {
           /* Non-JSON traffic carries no custom declaration. */
         }
@@ -503,6 +523,9 @@ async function openRequestBudget(
           customTools,
           ...observedAnswer(answer.headers),
           completed: false,
+          ...(summaryRequest === undefined
+            ? {}
+            : { reviewedChatSummary: false }),
         };
         answers.push(observed);
         // Complete only once the upstream ended whole and the client took all of it.
@@ -555,6 +578,12 @@ async function openRequestBudget(
                   ? chatOutput(text)
                   : undefined;
               if (output !== undefined) observed.output = output;
+              if (summaryRequest === true) {
+                observed.reviewedChatSummary =
+                  observed.terminal === "success" &&
+                  text !== undefined &&
+                  matchesProhibitedSummaryReply(status, text);
+              }
             }
             return;
           }

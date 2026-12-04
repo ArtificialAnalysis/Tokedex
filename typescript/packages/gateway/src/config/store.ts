@@ -1,9 +1,10 @@
+import type { CatalogueKeyScopes } from './catalogue-key-scopes.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { ConfigStore as PortConfigStore, ConfigStoreWriteGuard, ConfigStoreWriteOptions } from '@tokedex/ports';
 import { GatewayError } from '@tokedex/engine';
 import type { StoreState } from './store-state.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
-import type { PreparedCatalogueRebuild, CatalogueReplacement, PreparedCatalogueUpgrade, CatalogueStartupInspection } from './split-store.js';
+import type { PreparedCatalogueRebuild, PreparedCatalogueRestore, CatalogueReplacement, PreparedCatalogueUpgrade, CatalogueStartupInspection } from './split-store.js';
 
 export { CredentialVersionRegressionError, StoreGenerationConflictError, createStoreDocumentCodec } from './store-document.js';
 
@@ -46,9 +47,10 @@ export function unchangedStoreStateGuard(expected: StoreState): StoreWriteGuard 
 /** State persistence used by runtime and control-plane mutations. */
 export interface StateStore extends PortConfigStore<StoreState> {
   write(state: StoreState, options?: StoreWriteOptions): Promise<void>;
-  readAtStartup?(adopt?: (upgrade: PreparedCatalogueUpgrade) => Promise<StoreState>): Promise<StoreState | undefined>;
+  readAtStartup?(adopt?: (upgrade: PreparedCatalogueUpgrade) => Promise<StoreState>, keyScopes?: () => Promise<CatalogueKeyScopes>): Promise<StoreState | undefined>;
   /** Read-only installed-lineage classification, shared by boot and catalogue status. */
-  inspectCatalogueStartup?(): Promise<CatalogueStartupInspection | undefined>;
+  /** With key scopes, a known predecessor is reviewed as startup reviews it and refused when its verdict is not automatic. */
+  inspectCatalogueStartup?(keyScopes?: CatalogueKeyScopes): Promise<CatalogueStartupInspection | undefined>;
   /** Independently validated operator bind setting, without loading catalogue or credentials. */
   readStartupPort?(): Promise<number>;
 }
@@ -56,9 +58,13 @@ export interface StateStore extends PortConfigStore<StoreState> {
 /** Catalogue commands require a store that prepares document replacement. */
 export interface ConfigStore extends StateStore {
   readonly catalogueLocation: string;
-  prepareCatalogueReplacement(authoring?: CompiledGatewayAuthoring, approval?: string): Promise<CatalogueReplacement>;
+  prepareCatalogueReplacement(keyScopes: CatalogueKeyScopes, authoring?: CompiledGatewayAuthoring, approval?: string, readAccessScopes?: () => Promise<CatalogueKeyScopes>): Promise<CatalogueReplacement>;
   /** Plans replacement of an unreadable catalogue; only persist backs up and writes the acknowledged bytes. */
   prepareCatalogueRebuild(acknowledgment: string): Promise<PreparedCatalogueRebuild>;
+  /** The SHA-256 of the stored catalogue bytes, which catalogue restore takes as its acknowledgment. */
+  storedCatalogueHash?(): Promise<string | undefined>;
+  /** Put a saved catalogue backup back, keeping the current catalogue as a backup; `acknowledgment` is the current catalogue's digest. */
+  prepareCatalogueRestore(backup: string, acknowledgment: string): Promise<PreparedCatalogueRestore>;
 }
 
 export { defaultStorePath } from './store-path.js';

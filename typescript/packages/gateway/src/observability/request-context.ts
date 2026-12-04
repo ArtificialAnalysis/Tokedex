@@ -77,15 +77,28 @@ function tagsFromHeader(value: string | undefined): ReadonlyArray<string> | unde
   return tags.length > 0 ? tags : undefined;
 }
 
-// The client headers a session is grouped by, in order: the gateway's own, then
-// those the recorded coding clients send on every request
-// (conformance/fixtures/cli_protocol_turns.json). Nothing else a client sends
-// names a session; the body's `metadata.user_id` never does.
+// The client headers a session is grouped by, in order; the first present wins:
+// - the gateway's own;
+// - those the recorded coding clients send on every request
+//   (conformance/fixtures/cli_protocol_turns.json);
+// - those other clients send by default: OpenCode 2 to every provider (a
+//   subagent's request carries its parent session's id, so it joins that session),
+//   goose, and LiteLLM's and Helicone's session headers, which OpenHands and
+//   other agent SDKs send;
+// - last, the generic `x-session-id`, which OpenCode also sends: OpenCode 1
+//   sends only that to providers other than its own.
+// Nothing else a client sends names a session; the body's `metadata.user_id`
+// never does.
 const SESSION_HEADERS: ReadonlyArray<readonly [string, RequestSession['source']]> = [
   ['x-tokedex-trajectory-id', 'header'],
   ['x-claude-code-session-id', 'claude-code'],
   ['session-id', 'codex'],
   ['thread-id', 'codex'],
+  ['x-opencode-session', 'opencode'],
+  ['agent-session-id', 'goose'],
+  ['x-litellm-session-id', 'litellm'],
+  ['helicone-session-id', 'helicone'],
+  ['x-session-id', 'session-header'],
 ];
 // The client's id is kept for search up to this length; the session id hashes all of it.
 const MAX_CLIENT_SESSION_ID_LENGTH = 256;

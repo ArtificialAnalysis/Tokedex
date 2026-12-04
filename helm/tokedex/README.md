@@ -259,6 +259,13 @@ Keep the migration mode in the ongoing values. Helm rollback changes Kubernetes
 resources. Use the [upgrade and recovery procedure](../../docs-website/content/gateway/upgrades.md)
 for database changes.
 
+A new image whose catalogue differs from the stored one adopts it at startup when
+the review finds nothing to stop on, and keeps the replaced catalogue as
+`<catalogue>.replaced-<hash>`. Set `catalogue.upgrade: review` to approve every
+catalogue upgrade with `catalogue preview` and `catalogue apply`. Going back to
+the earlier image after an adoption needs that catalogue put back first; see
+[Go back after an adopted upgrade](../../docs-website/content/gateway/upgrades.md#go-back-after-an-adopted-upgrade).
+
 ## Retain and recover data
 
 Helm uninstall leaves the chart-created gateway claim and StatefulSet volume

@@ -5,7 +5,7 @@ description: Build a TypeScript provider package, prove it with the shared contr
 
 # Adding a provider
 
-In this guide, you add a TypeScript provider package that lets the router call one vendor's LLM API, and prove it against the shared contract suite. The snippets are adapted from `@tokedex/openai-compatible` and `@tokedex/local-llm`.
+In this guide, you add a TypeScript provider package that lets the router call one provider's language model API, and prove it against the shared contract suite. The snippets are adapted from `@tokedex/openai-compatible` and `@tokedex/local-llm`.
 
 ## Prerequisites
 

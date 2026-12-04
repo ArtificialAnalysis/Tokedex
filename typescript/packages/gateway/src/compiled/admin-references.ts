@@ -122,7 +122,10 @@ export function resolveAdminReferences(baseline: CompiledGatewayAuthoring, inten
         if ('sourceGroupId' in entry.target) {
           reference = entry.target.sourceGroupId;
           const source = context.sources.get(reference);
+          // A source the catalogue turns off, which no operator edit turns back on, leaves the alias serving nothing.
+          const operatorEnabled = sourceEdits[reference]?.enabled;
           if (source === undefined || source.clientDialectId !== dialect) reason = new AdminSourceReferenceError(reference, dialect, address).message;
+          else if (source.enabled === false && operatorEnabled !== true && operatorEnabled !== false) reason = `source Group ${reference} is disabled in the catalogue`;
         } else {
           reference = entry.target.modelGroupId;
           const group = Object.hasOwn(modelGroups, reference) ? modelGroups[reference] : undefined;

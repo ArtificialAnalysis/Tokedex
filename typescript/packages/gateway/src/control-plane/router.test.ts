@@ -4,6 +4,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 import { createControlPlaneApp } from './router.js';
+import { CredentialVersionConflictError } from './operations.js';
 import { testCredentialCustody } from './credential-custody.fixtures.js';
 import type { CredentialCustody } from './credential-custody.js';
 import { createTestCompiledController as createGatewayController, type ControllerHostOptions } from './controller-hosts.fixtures.js';
@@ -159,6 +160,50 @@ describe('control-plane API: master-key gating', () => {
 });
 
 describe('control-plane API: keys and virtual-keys', () => {
+  // One signing tenant binds all four kinds the init wizard asks for. Each is listed before it is set, with that kind,
+  // and each credential kind can be set by name and then reads as stored.
+  for (const [kind, name, settable] of [['key', 'FIXTURE_SECRET_ACCESS_KEY', true], ['companion', 'FIXTURE_ACCESS_KEY_ID', true],
+    ['bearer-token', 'FIXTURE_BEARER_TOKEN', true], ['slot', 'FIXTURE_SIGNING_REGION', false]] as const) {
+    it(`lists and sets the ${kind} a signing provider binds, as the init wizard asks for it`, async () => {
+      const installed = defaultTestAuthority().authoring;
+      const { revision: _revision, contentDigest: _digest, ...tenant } = TenantConfigurationSchema.parse(installed.tenantConfiguration);
+      let state: StoreState = { ...base(), compiledAuthoring: {
+        ...installed,
+        catalogue: {
+          providers: [{ providerId: 'fixture-provider', displayName: 'Fixture Provider' }],
+          endpoints: [{ endpointId: 'fixture-endpoint', providerApiId: 'fixture-api' }],
+          providerApis: [{ providerId: 'fixture-provider', providerApiId: 'fixture-api', slots: {
+            region: { kind: 'host-label', pattern: '^[a-z]{2}-[a-z]+-[0-9]$' },
+          }, authProfiles: { fixture: { type: 'aws-sigv4', accessKeyIdReference: 'FIXTURE_ACCESS_KEY_ID', bearerTokenReference: 'FIXTURE_BEARER_TOKEN' } } }],
+        },
+        tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, providerTenants: [{
+          providerId: 'fixture-provider', providerTenantId: 'fixture-tenant', enabledEndpointIds: ['fixture-endpoint'],
+          credentialResolverRef: { kind: 'environment' as const, reference: 'FIXTURE_SECRET_ACCESS_KEY' },
+          slotResolverRefs: { region: { kind: 'environment' as const, reference: 'FIXTURE_SIGNING_REGION' } },
+        }] }),
+      } };
+      const handler = () => new Response();
+      const controller: GatewayController = {
+        state: () => state, fetch: handler, prepare: (next) => ({ state: next, handler }),
+        activate: (prepared) => { state = prepared.state; }, apply: (next) => { state = next; },
+      };
+      const custody = testCredentialCustody();
+      const verifier = computeMasterKeyVerifier(MASTER, BASE_ENV);
+      const app = masterGated(createControlPlaneApp({ controller, env: BASE_ENV, custody, masterKeyVerifier: verifier, persist: () => {} }), verifier, BASE_ENV);
+      const row = async () => ((await (await app.request('/keys', authed('GET'))).json()) as { name: string; source: string; kind?: string; fieldOnly?: true }[])
+        .find((entry) => entry.name === name);
+
+      const before = await row();
+      assert.deepEqual([before?.source, before?.kind, before?.fieldOnly], ['unset', kind, kind === 'key' ? undefined : true]);
+      if (!settable) return;
+      const secret = `fixture-${kind}-value`;
+      assert.equal((await app.request(`/keys/${name}`, authed('PUT', { value: secret }))).status, 200);
+      assert.equal(custody.resolveBinding(state, name), secret);
+      const after = await row();
+      assert.deepEqual([after?.source, after?.kind], ['store', kind]);
+    });
+  }
+
   it('validates catalogue settings and saves them atomically with sealed credentials', async () => {
     const installed = defaultTestAuthority().authoring;
     const { revision: _revision, contentDigest: _digest, ...tenant } = TenantConfigurationSchema.parse(installed.tenantConfiguration);
@@ -226,8 +271,120 @@ describe('control-plane API: keys and virtual-keys', () => {
     assert.deepEqual(JSON.parse(reply).find((row: { name: string }) => row.name === region), {
       name: region, source: 'store', providers: ['fixture-provider'],
       providerInfo: [{ displayName: 'Fixture Provider', id: 'fixture-provider', apiKeyUrl: null }],
-      fieldOnly: true, setting: { label: 'Region', value: 'us-west-2' },
+      kind: 'slot', fieldOnly: true, setting: { label: 'Region', value: 'us-west-2' },
     });
+  });
+
+  it('takes one JSON object with whitespace inside it for a JSON credential binding, and leaves other bindings as they were', async () => {
+    const installed = defaultTestAuthority().authoring;
+    const { revision: _revision, contentDigest: _digest, ...tenant } = TenantConfigurationSchema.parse(installed.tenantConfiguration);
+    const binding = 'FIXTURE_SERVICE_ACCOUNT_JSON';
+    let state: StoreState = { ...base(), compiledAuthoring: {
+      ...installed,
+      catalogue: {
+        providers: [{ providerId: 'fixture-provider', displayName: 'Fixture Provider' }],
+        endpoints: [{ endpointId: 'fixture-endpoint', providerApiId: 'fixture-api' }],
+        providerApis: [{ providerId: 'fixture-provider', providerApiId: 'fixture-api', authProfiles: { fixture: {
+          type: 'oauth2-jwt-bearer', header: 'authorization', credentialFormat: 'service-account-json.v1', tokenEndpoint: 'https://token.invalid/token',
+          scope: 'synthetic-scope', assertionLifetimeSeconds: 3600, refreshSkewSeconds: 60, exchangeTimeoutSeconds: 10,
+        } } }],
+      },
+      tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, providerTenants: [{
+        providerId: 'fixture-provider', providerTenantId: 'fixture-tenant', enabledEndpointIds: ['fixture-endpoint'],
+        credentialResolverRef: { kind: 'environment' as const, reference: binding },
+      }] }),
+    } };
+    const handler = () => new Response();
+    const controller: GatewayController = {
+      state: () => state, fetch: handler, prepare: (next) => ({ state: next, handler }),
+      activate: (prepared) => { state = prepared.state; }, apply: (next) => { state = next; },
+    };
+    const custody = testCredentialCustody();
+    const verifier = computeMasterKeyVerifier(MASTER, BASE_ENV);
+    const app = masterGated(createControlPlaneApp({ controller, env: BASE_ENV, custody, masterKeyVerifier: verifier, persist: () => {} }), verifier, BASE_ENV);
+    // An invented service-account-shaped JSON credential. Its private key holds spaces even when the JSON is compacted; no key material.
+    const serviceAccount = JSON.stringify({ type: 'service_account', project_id: 'synthetic-project', private_key_id: 'synthetic-key-id',
+      private_key: 'synthetic private key material with spaces', client_email: 'synthetic-account@synthetic.invalid' });
+    const put = (name: string, body: unknown) => app.request(`/keys/${name}`, authed('PUT', body));
+
+    assert.equal((await put(binding, { value: serviceAccount })).status, 200);
+    assert.equal(custody.resolveBinding(state, binding), serviceAccount);
+    for (const value of ['synthetic-not-json', ` ${serviceAccount}`, `${serviceAccount}\n`, serviceAccount.slice(0, -1), '["synthetic"]']) {
+      const refused = await put(binding, { value });
+      assert.equal(refused.status, 400);
+      assert.doesNotMatch(await refused.text(), /synthetic private key|synthetic-not-json/u);
+      assert.equal(custody.resolveBinding(state, binding), serviceAccount);
+    }
+    // The configuration form checks its service-account field the same way.
+    assert.equal((await put(binding, { configuration: { settings: {}, credentials: { [binding]: 'synthetic-not-json' } } })).status, 400);
+    assert.equal((await put(binding, { configuration: { settings: {}, credentials: { [binding]: serviceAccount } } })).status, 200);
+    // A binding the catalogue does not read as JSON takes its value exactly as before.
+    assert.equal((await put('FIXTURE_OTHER_KEY', { value: 'synthetic words with spaces' })).status, 200);
+  });
+
+  it('takes a jsonCredential write only for a binding that reads JSON in the snapshot it seals from', async () => {
+    const installed = defaultTestAuthority().authoring;
+    const { revision: _revision, contentDigest: _digest, ...tenant } = TenantConfigurationSchema.parse(installed.tenantConfiguration);
+    const binding = 'FIXTURE_SERVICE_ACCOUNT_JSON';
+    // The same tenant binding, read as a service-account JSON or (rebound) as an ordinary API key.
+    const authoring = (json: boolean): NonNullable<StoreState['compiledAuthoring']> => ({
+      ...installed,
+      catalogue: {
+        providers: [{ providerId: 'fixture-provider', displayName: 'Fixture Provider' }],
+        endpoints: [{ endpointId: 'fixture-endpoint', providerApiId: 'fixture-api' }],
+        providerApis: [{ providerId: 'fixture-provider', providerApiId: 'fixture-api', authProfiles: json ? { fixture: {
+          type: 'oauth2-jwt-bearer', header: 'authorization', credentialFormat: 'service-account-json.v1', tokenEndpoint: 'https://token.invalid/token',
+          scope: 'synthetic-scope', assertionLifetimeSeconds: 3600, refreshSkewSeconds: 60, exchangeTimeoutSeconds: 10,
+        } } : {} }],
+      },
+      tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, providerTenants: [{
+        providerId: 'fixture-provider', providerTenantId: 'fixture-tenant', enabledEndpointIds: ['fixture-endpoint'],
+        credentialResolverRef: { kind: 'environment' as const, reference: binding },
+      }] }),
+    });
+    let state: StoreState = { ...base(), compiledAuthoring: authoring(true) };
+    const handler = () => new Response();
+    const controller: GatewayController = {
+      state: () => state, fetch: handler, prepare: (next) => ({ state: next, handler }),
+      activate: (prepared) => { state = prepared.state; }, apply: (next) => { state = next; },
+    };
+    const custody = testCredentialCustody();
+    // Set per case: runs inside seal, after this attempt's binding check and before its write.
+    let duringSeal: (() => void) | undefined;
+    const spy: CredentialCustody = { ...custody, seal: async (...args) => { const hook = duringSeal; duringSeal = undefined; hook?.(); return custody.seal(...args); } };
+    const verifier = computeMasterKeyVerifier(MASTER, BASE_ENV);
+    const app = masterGated(createControlPlaneApp({ controller, env: BASE_ENV, custody: spy, masterKeyVerifier: verifier, persist: () => {} }), verifier, BASE_ENV);
+    // An invented service-account-shaped JSON credential; no key material.
+    const serviceAccount = JSON.stringify({ type: 'service_account', project_id: 'synthetic-project',
+      private_key: 'synthetic private key material with spaces', client_email: 'synthetic-account@synthetic.invalid' });
+    const put = (name: string, body: unknown) => app.request(`/keys/${name}`, authed('PUT', body));
+
+    assert.equal((await put(binding, { jsonCredential: serviceAccount })).status, 200);
+    assert.equal(custody.resolveBinding(state, binding), serviceAccount);
+    // Refused: an ordinary binding, a value that is not one JSON object, and any other field beside it.
+    for (const [name, body] of [['FIXTURE_OTHER_KEY', { jsonCredential: serviceAccount }], [binding, { jsonCredential: 'synthetic-not-json' }],
+      [binding, { jsonCredential: ` ${serviceAccount}` }], [binding, { jsonCredential: serviceAccount, value: 'synthetic-value' }]] as const) {
+      const refused = await put(name, body);
+      assert.equal(refused.status, 400, name);
+      assert.doesNotMatch(await refused.text(), /synthetic private key|synthetic-not-json|synthetic-value/u);
+    }
+    assert.equal(state.sealedKeys?.['FIXTURE_OTHER_KEY'], undefined);
+
+    // Rebound mid-call: the catalogue stops reading the binding as JSON while the first attempt seals, and that attempt
+    // loses its write race. The retry re-reads the state and refuses, so nothing is written.
+    const before = state.sealedKeys?.[binding];
+    duringSeal = () => {
+      state = { ...state, compiledAuthoring: authoring(false) };
+      throw new CredentialVersionConflictError(binding, 2);
+    };
+    const rebound = await put(binding, { jsonCredential: serviceAccount.replace('synthetic-project', 'synthetic-other-project') });
+    assert.equal(rebound.status, 400);
+    assert.match(await rebound.text(), /not a JSON credential binding/u);
+    assert.equal(duringSeal, undefined, 'the first attempt reached the seal');
+    assert.equal(state.sealedKeys?.[binding], before);
+    assert.equal(custody.resolveBinding(state, binding), serviceAccount);
+    // The plain value form keeps its contract: the rebound, ordinary binding takes any nonempty value as before.
+    assert.equal((await put(binding, { value: 'synthetic words with spaces' })).status, 200);
   });
 
   it('sets a key (PUT) as a SEALED ENVELOPE — never a raw value — persisting + applying', async () => {

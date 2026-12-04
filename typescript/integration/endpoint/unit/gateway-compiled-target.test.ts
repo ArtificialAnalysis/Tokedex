@@ -12,11 +12,7 @@ import {
   type CompiledAuthenticationResolver,
 } from "@tokedex/engine";
 
-import {
-  catalogueSlugs,
-  GEMINI_4_SLUGS,
-  hostDirectMatrixSlugs,
-} from "../matrix/cells.ts";
+import { catalogueSlugs, GEMINI_4_SLUGS } from "../matrix/cells.ts";
 import { ROUTER_SLUGS } from "../matrix/router-coverage.ts";
 import { readAdmissionLog } from "../run/model-group-admissions.ts";
 import { runPreflight } from "../run/preflight.ts";
@@ -40,6 +36,7 @@ import {
   targetSlugBindings,
 } from "../targets/slug-bindings.ts";
 import { fixtureValue } from "./fixture-values.ts";
+import { listedHostDirectAddresses } from "./preflight-compiled-fixtures.ts";
 import { LOCAL_PLACEHOLDER, parsePathTags } from "@tokedex/llm-replay";
 import { inspectAdmittedRouterRankings } from "../../../packages/engine/dist/catalogue/compiled-groups.js";
 import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
@@ -128,27 +125,27 @@ test("the compiled gateway target passes the compiled preflight", async () => {
       commit_sha: COMMIT,
       environment: "local",
     });
-    // Every selected canonical or ranked route and every host's direct id
-    // is served on every matrix protocol.
+    // Canonical and ranked routes serve every matrix protocol. Direct routes
+    // advertise the dialects listed by their compiled Groups.
+    const allDialects = [
+      ...ROUTER_SLUGS,
+      "anthropic/claude-haiku-5.5",
+      "google/gemini-3.8-flash",
+      ...GEMINI_4_SLUGS,
+      "openai/gpt-6-luna",
+      "x-ai/grok-4.7",
+    ].flatMap((slug) =>
+      Object.keys(CLIENT_DIALECT_IDS_BY_PROTOCOL).map((protocol) =>
+        compiledAddress(slug, protocol),
+      ),
+    );
+    const expected = new Set([
+      ...allDialects,
+      ...listedHostDirectAddresses(authority),
+    ]);
     assert.deepEqual(
       [...(preflight.availableAddresses ?? [])].sort(),
-      [
-        ...new Set([
-          ...ROUTER_SLUGS,
-          "anthropic/claude-haiku-5.5",
-          "google/gemini-3.8-flash",
-          ...GEMINI_4_SLUGS,
-          "openai/gpt-6-luna",
-          "x-ai/grok-4.7",
-          ...Object.values(hostDirectMatrixSlugs()).flat(),
-        ]),
-      ]
-        .flatMap((slug) =>
-          Object.keys(CLIENT_DIALECT_IDS_BY_PROTOCOL).map((protocol) =>
-            compiledAddress(slug, protocol),
-          ),
-        )
-        .sort(),
+      [...expected].sort(),
     );
     const forged = await fetch(`${target.baseUrl}/v1/responses`, {
       body: JSON.stringify({ input: "hi", model: "fixture-model" }),

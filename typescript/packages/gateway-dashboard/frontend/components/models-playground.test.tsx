@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { playgroundModelHref, playgroundModelSelection, selectPlaygroundModel } from './models-playground.js';
+import { playgroundModelHref, playgroundModelSelection, playgroundOutputUsdPerMillion, selectPlaygroundModel } from './models-playground.js';
 
 test('model links encode exact public IDs and only support Playground API formats', () => {
   for (const [dialect, endpoint] of [
@@ -34,4 +34,17 @@ test('a model link can draft a request pinned to one provider, and ignores a val
   assert.equal(selectPlaygroundModel({ 'test-model': 'other' }, selection)['pg-provider'], 'alpha-two');
   assert.equal(playgroundModelSelection('?model=m&endpoint=chat&provider=Not%20An%20Id')?.provider, '');
   assert.equal(playgroundModelSelection('?model=m&endpoint=chat&provider=a&provider=b'), null);
+});
+
+test('the playground prices a request at the cheapest provider that serves the model on the chosen API', () => {
+  const prices = [
+    { provider: 'chat-host', free: false, price: { output: '12' } },
+    { provider: 'other-api-host', free: true, price: null },
+    { provider: 'cheap-chat-host', free: false, price: { output: '4.5' } },
+    { provider: 'unpriced-host', free: false, price: null },
+  ];
+  assert.equal(playgroundOutputUsdPerMillion(prices, '', ['chat-host', 'cheap-chat-host', 'unpriced-host']), 4.5, 'a free provider on another API does not count');
+  assert.equal(playgroundOutputUsdPerMillion(prices, 'chat-host', ['chat-host', 'cheap-chat-host']), 12, 'a pinned provider is the one priced');
+  assert.equal(playgroundOutputUsdPerMillion(prices, '', ['chat-host', 'other-api-host']), 0, 'a free provider on this API is free');
+  assert.equal(playgroundOutputUsdPerMillion(prices, '', ['unpriced-host']), undefined);
 });

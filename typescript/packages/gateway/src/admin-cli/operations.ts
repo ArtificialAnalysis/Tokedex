@@ -85,7 +85,7 @@ function storeOptions(input: AdminInput, env: EnvSource, warn: AdminContext['war
   const { storePath } = store === undefined ? {} : adminCommandTarget(['--store', store], env);
   const selectedPath = storePath ?? (env[GATEWAY_STATE_DIR_ENV]?.trim() && !env.TOKEDEX_DATABASE_URL?.trim()
     ? join(resolveGatewayStateDirectory(env), 'config.json') : undefined);
-  return { ...(selectedPath === undefined ? {} : { storePath: selectedPath }), ...(warn === undefined ? {} : { warn }), ...(read ? { migrate: READ_MIGRATE } : {}) };
+  return { ...(selectedPath === undefined ? {} : { storePath: selectedPath }), ...(warn === undefined ? {} : { warn }), ...(read ? { migrate: READ_MIGRATE, readOnly: true } : {}) };
 }
 
 /** Internal argument vector for `dispatchVerb`; `--flag=value` so a value starting with `-` stays a value. */
@@ -264,11 +264,13 @@ const NO_PROMPT: PromptIo = {
 
 const catalogueOperation = (command: string, field: 'review' | 'status' | 'outcome'): AdminOperation => operation(async (input, context) => {
   const acknowledge = text(input, 'acknowledge');
+  const backup = text(input, 'backup');
   const read = field !== 'outcome';
   const { storePath } = storeOptions(input, context.env, context.warn, read);
   const argv = [
     command,
     ...(acknowledge === undefined ? [] : ['--acknowledge', acknowledge]),
+    ...(backup === undefined ? [] : ['--backup', backup]),
     ...(storePath === undefined ? [] : ['--store', storePath]),
   ];
   try {
@@ -299,6 +301,7 @@ export const adminOperations: Readonly<Record<string, AdminOperation>> = Object.
   'catalogue.acknowledge': catalogueOperation('acknowledge', 'outcome'),
   'catalogue.apply': catalogueOperation('apply', 'outcome'),
   'catalogue.rebuild': catalogueOperation('rebuild', 'outcome'),
+  'catalogue.restore': catalogueOperation('restore', 'outcome'),
   'keys.list': verbRead(['keys', 'list']),
   'keys.set': providerKeysSet,
   'admin.capabilities': verbRead(['admin', 'capabilities']),

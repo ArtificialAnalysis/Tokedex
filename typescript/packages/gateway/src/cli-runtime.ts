@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { accessStoresOf, coordinatorBackendOf as coordinatorBackend, createBackendsFromEnv } from './runtime/backends.js';
+import { readCatalogueKeyScopes } from './config/catalogue-key-scopes.js';
 import { startStandaloneServer } from './runtime/standalone.js';
 import { readCatalogueAtBoot, startCatalogueRecoveryServer } from './runtime/catalogue-recovery.js';
 import { commitOfflineMutation } from './control-plane/offline-audit.js';
@@ -65,7 +66,7 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
     await startCatalogueRecoveryServer(port, error.recovery, () => backends.close());
     const notice = '[tokedex] catalogue recovery listener is live; readiness and inference remain unavailable. Repair the catalogue using the command above, then restart.';
     console.warn(style === undefined ? notice : formatWarning(style, notice));
-  }, () => createControlCoordinatorFromEnv(process.env, store.location, coordinatorBackend(backends)));
+  }, () => createControlCoordinatorFromEnv(process.env, store.location, coordinatorBackend(backends)), () => readCatalogueKeyScopes(() => backends.openAccessForReview()));
   if (state === null) return;
   const compiled = createInstalledCompiledGatewayAuthority();
   const preparedKey = quickstart ? prepareGatewayMasterKey({

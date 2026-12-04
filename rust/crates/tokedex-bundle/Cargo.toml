@@ -5,7 +5,7 @@ rust-version.workspace = true
 version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Multi-provider LLM router: feature-flagged re-exports of the Tokedex crates."
+description = "Router for language models across providers, with feature-flagged re-exports of the Tokedex crates."
 
 [features]
 default = []

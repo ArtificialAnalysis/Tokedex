@@ -1133,9 +1133,12 @@ test("representative routes retain client, fidelity and continuation boundaries"
     // always has. Said as the route it is rather than as a list of model ids:
     // batch 4 gives kimi-k2.6, grok-4.20, grok-4.3, grok-4.5 and both Llamas
     // one each, and the next batch will give more.
+    const chatRoute = route(slug, "openai.chat-completions");
+    const responsesRoute = route(slug, "openai.responses");
     if (
       directSlugs.has(slug) &&
-      route(slug, "openai.responses") === route(slug, "openai.chat-completions")
+      chatRoute !== "none" &&
+      (responsesRoute === "none" || responsesRoute === chatRoute)
     ) {
       const directCells = cells.filter((cell) => cell.slug === slug);
       const directIds = [];

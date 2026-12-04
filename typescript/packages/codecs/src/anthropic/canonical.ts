@@ -1028,9 +1028,12 @@ export function analyzeAnthropicRequest(
       providerProfileId: profile.id,
     });
   }
-  if (messagesWire?.toolChoice === 'refused' && forcedToolChoice(request)) issues.push({
+  const toolChoiceSupport = messagesWire?.toolChoice;
+  if ((toolChoiceSupport === 'refused' || toolChoiceSupport === 'unsupported') && forcedToolChoice(request)) issues.push({
     path: '$.toolChoice', feature: 'a forced tool choice', fidelity: 'unsupported',
-    reason: `"${request.model}" refuses a tool choice of type tool or any; only auto and none can be sent.`,
+    reason: toolChoiceSupport === 'refused'
+      ? `"${request.model}" refuses a tool choice of type tool or any; only auto and none can be sent.`
+      : 'The reviewed Messages contract does not support a required or named tool choice.',
   });
   const ignoredControls = ignoredWireControls(request, messagesWire);
   for (const control of ignoredControls) issues.push({

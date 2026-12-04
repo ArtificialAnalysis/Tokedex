@@ -1,7 +1,7 @@
 {
   "name": "@tokedex/llm-replay",
   "version": "0.0.1",
-  "description": "Record/replay loopback double for LLM provider wire traffic: provider-native auth swap, SSE synthesis and reassembly, volatile-field normalization, and serve-time templating.",
+  "description": "Record/replay loopback double for language model API traffic: provider-native auth swap, SSE synthesis and reassembly, volatile-field normalization, and serve-time templating.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

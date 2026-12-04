@@ -2,8 +2,8 @@ import { FidelityError } from '@tokedex/core/ir';
 import { REVIEWED_ANTHROPIC_MESSAGES_WIRE, REVIEWED_ANTHROPIC_MODEL_ALIASES } from './reviewed-anthropic-facts.generated.js';
 
 /**
- * What the upstream Anthropic Messages wire accepts for one deployment's
- * model, from the model's reviewed catalogue record. The codec encodes from
+ * What the reviewed Anthropic Messages contract admits for one deployment's
+ * model, from the model's catalogue record. The codec encodes from
  * this record and never from the model spelling. See the catalogue README for
  * what each value means and how a new model gets its record.
  */
@@ -19,8 +19,10 @@ export interface AnthropicMessagesWire {
    * Ignored: taken but not honoured, sent unchanged and the loss reported.
    * Refused: the upstream refuses a forced choice (`tool` or `any`), so a
    * required or named choice is refused before dispatch; auto and none are sent.
+   * Unsupported: the reviewed contract does not admit forced choices, which
+   * are refused before dispatch. Auto and none keep their existing handling.
    */
-  readonly toolChoice?: 'ignored' | 'refused' | undefined;
+  readonly toolChoice?: 'ignored' | 'refused' | 'unsupported' | undefined;
   readonly parallelToolUse?: 'ignored' | undefined;
   readonly stopSequences?: 'ignored' | undefined;
 }

@@ -2339,7 +2339,7 @@ fn chat_reasoning_aliases_refuse_a_conflict_only_on_the_compiled_compatible_lane
 #[test]
 fn a_messages_wire_refusing_forced_tool_choice_refuses_required_and_named_before_dispatch() {
     // The TypeScript reference: codecs/src/anthropic/ignored-wire-controls.test.ts.
-    let policy = NativePolicy {
+    let mut policy = NativePolicy {
         provider: "anthropic".into(),
         dialect: "anthropic.messages".into(),
         model: "fixture-refusing-model".into(),
@@ -2347,7 +2347,7 @@ fn a_messages_wire_refusing_forced_tool_choice_refuses_required_and_named_before
         max_output_tokens: Some(4096),
         messages_wire: Some(json!({
             "midConversationSystem":"accepted","thinkingBlock":"absent","adaptiveThinking":"accepted",
-            "outputEffort":"accepted","disabledThinking":"refused","toolChoice":"refused"
+            "outputEffort":"accepted","disabledThinking":"refused"
         })),
         caller_cache_placement: false,
         messages_thinking_origin: Default::default(),
@@ -2365,18 +2365,22 @@ fn a_messages_wire_refusing_forced_tool_choice_refuses_required_and_named_before
             "toolChoice":choice
         })
     };
-    for choice in [
-        json!("required"),
-        json!({"type":"function","name":"lookup"}),
-    ] {
-        let error = encode_request(&request(choice.clone()), &policy).unwrap_err();
-        assert!(
-            format!("{error:?}").contains("$.toolChoice"),
-            "{choice}: {error:?}"
-        );
-    }
-    for choice in ["auto", "none"] {
-        let wire = encode_request(&request(json!(choice)), &policy).unwrap();
-        assert_eq!(wire["tool_choice"], json!({"type":choice}));
+    for support in ["refused", "unsupported"] {
+        policy.messages_wire.as_mut().unwrap()["toolChoice"] = json!(support);
+        for choice in [
+            json!("required"),
+            json!({"type":"function","name":"lookup"}),
+        ] {
+            let error = encode_request(&request(choice.clone()), &policy).unwrap_err();
+            let error = format!("{error:?}");
+            assert!(error.contains("$.toolChoice"), "{choice}: {error}");
+            if support == "unsupported" {
+                assert!(error.contains("outside the reviewed Messages contract"));
+            }
+        }
+        for choice in ["auto", "none"] {
+            let wire = encode_request(&request(json!(choice)), &policy).unwrap();
+            assert_eq!(wire["tool_choice"], json!({"type":choice}));
+        }
     }
 }

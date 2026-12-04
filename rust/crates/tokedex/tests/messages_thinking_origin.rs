@@ -70,7 +70,7 @@ impl HttpTransport for Recorded {
     }
 }
 
-fn cases() -> Vec<(Value, String)> {
+fn cases(require_signed_replay: bool) -> Vec<(Value, String)> {
     let catalogue = Catalogue::bundled().unwrap();
     catalogue.compiled()["deployments"]
         .as_array()
@@ -86,6 +86,14 @@ fn cases() -> Vec<(Value, String)> {
                     group["enabled"] == true
                         && group["addressable"] != false
                         && group["clientDialectId"] == "anthropic.messages"
+                        && (!require_signed_replay
+                            || group["capabilities"]
+                                .as_array()
+                                .is_some_and(|capabilities| {
+                                    capabilities
+                                        .iter()
+                                        .any(|capability| capability == "reasoning.signed-state")
+                                }))
                         && group["deploymentIds"].as_array().is_some_and(|ids| {
                             ids.len() == 1 && ids[0] == deployment["deploymentId"]
                         })
@@ -129,7 +137,7 @@ fn router(authority: Value, credential: String, recorded: Arc<Recorded>) -> Rout
 
 #[tokio::test]
 async fn compiled_messages_signed_origin_survives_buffered_streamed_and_stored_replay() {
-    let cases = cases();
+    let cases = cases(true);
     assert!(
         !cases.is_empty(),
         "installed provider-owned Messages implementations must be exercised"
@@ -187,7 +195,7 @@ async fn compiled_messages_signed_origin_survives_buffered_streamed_and_stored_r
 
 #[tokio::test]
 async fn compiled_messages_refuses_foreign_signed_origin_before_dispatch() {
-    let cases = cases();
+    let cases = cases(false);
     assert!(!cases.is_empty());
     for (authority, credential) in cases {
         for stream in [false, true] {
@@ -215,7 +223,7 @@ async fn compiled_messages_refuses_foreign_signed_origin_before_dispatch() {
 
 #[tokio::test]
 async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_replay_origin() {
-    let cases = cases();
+    let cases = cases(true);
     assert!(!cases.is_empty());
     for (authority, credential) in cases {
         for stream in [false, true] {
@@ -348,7 +356,7 @@ async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_r
 
 #[tokio::test]
 async fn compiled_messages_chat_and_run_stream_attach_opening_usage_to_first_visible_delta() {
-    let cases = cases();
+    let cases = cases(false);
     assert!(!cases.is_empty());
     let mut observations = Vec::new();
     for (authority, credential) in cases {

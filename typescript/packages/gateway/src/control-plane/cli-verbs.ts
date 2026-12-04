@@ -16,6 +16,7 @@ import {
   setSealedKey,
 } from './operations.js';
 import type { CredentialCustody, StagedCredential } from './credential-custody.js';
+import { assertCredentialValue, isJsonCredentialBinding } from './provider-configuration.js';
 import { dispatchCompiledVerb } from '../compiled/admin-verbs.js';
 import type { AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import { createAdminCustomModelManager } from '../compiled/admin-custom-models.js';
@@ -124,6 +125,13 @@ export async function setProviderCredential(
   // BEFORE the seal, same as the HTTP route: a reserved name is refused
   // without doing KEK work or staging a credential for a write that must not happen.
   assertStorableCredentialName(name);
+  // A JSON credential binding takes one JSON object, as the HTTP route requires; every other binding
+  // takes no whitespace through this command line path, as before JSON credentials were accepted.
+  assertCredentialValue(current, name, value);
+  // \s is JavaScript whitespace, \x00-\x1f ASCII control characters, \x7f DEL.
+  if (!isJsonCredentialBinding(current, name) && /[\s\x00-\x1f\x7f]/u.test(value)) {
+    throw new GatewayError('BadRequest', `${name} is not a JSON credential binding, so its credential must not contain whitespace`);
+  }
   // Sealed BEFORE the next state exists, so no `StoreState` this verb returns
   // has ever held the raw value — the caller cannot persist one by accident.
   const staged = await custody.seal(current, name, value);

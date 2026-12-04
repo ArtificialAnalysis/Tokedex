@@ -1,4 +1,5 @@
-import { dirname, join } from "node:path";
+import { lstat, realpath } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
 import { CAPTURE_PLAN_ENV } from "./capture-parameters.ts";
 import { generateFixtures } from "./generate-fixtures.ts";
 import { loadRecordingCover } from "./propose-recording-cover.ts";
@@ -54,6 +55,26 @@ function takeOption(name: string) {
 }
 const recordHostsOption = takeOption("--record-hosts");
 const recordHosts = recordHostsOption?.split(",");
+async function takePrivateDirectoryOption(option: string) {
+  const path = takeOption(option);
+  if (path === undefined) return undefined;
+  if (!captureOnly || !isAbsolute(path)) {
+    throw new Error(
+      `${option} requires an absolute directory and --capture-only`,
+    );
+  }
+  const directory = await lstat(path);
+  if (
+    !directory.isDirectory() ||
+    (directory.mode & 0o077) !== 0 ||
+    (await realpath(path)) !== path
+  ) {
+    throw new Error(`${option} must be a private, canonical directory`);
+  }
+  return path;
+}
+const captureRoot = await takePrivateDirectoryOption("--capture-root");
+const artifactRoot = await takePrivateDirectoryOption("--artifact-root");
 const scopeApprovalFile = takeOption("--scope-approval");
 const scopeApprovalSha256 = takeOption("--scope-approval-sha256");
 function positiveBound(name: string) {
@@ -89,7 +110,7 @@ const { scopeName, targetKind, cellsFile } = parseMockArguments(args, {
   targetKinds: ["gateway", "gateway-compiled"],
   allowCells: true,
   usage:
-    "usage: node mock/run-mockgen.ts [--scope <name> | --cells <file>] [--slugs <file>] [--record-hosts <host,...>] [--dry-run] [--capture-only] [--max-forward-calls <n>] [--max-request-bytes <n>] [--max-output-tokens <n>] [--max-hosted-calls <tool>=<n>,...] [--target <kind>] | --capture-cover <file> [--dry-run] [--target gateway-compiled]",
+    "usage: node mock/run-mockgen.ts [--scope <name> | --cells <file>] [--slugs <file>] [--record-hosts <host,...>] [--dry-run] [--capture-only [--capture-root <directory>] [--artifact-root <directory>]] [--max-forward-calls <n>] [--max-request-bytes <n>] [--max-output-tokens <n>] [--max-hosted-calls <tool>=<n>,...] [--target <kind>] | --capture-cover <file> [--dry-run] [--target gateway-compiled]",
 });
 if (
   recordHosts !== undefined &&
@@ -339,7 +360,7 @@ const spend = spendGuardFromEnvironment(process.env, {
 });
 const outputs = recordOutputs(scope);
 const recordingPath = join(
-  outputs.recordingRoot,
+  captureRoot ?? outputs.recordingRoot,
   new Date().toISOString().replaceAll(/[:.]/gu, "-"),
   "recordings.jsonl",
 );
@@ -348,6 +369,7 @@ await runMockSession({
   kind: "record",
   scope,
   proxyLabel: "record proxy",
+  ...(artifactRoot === undefined ? {} : { artifactRoot }),
   ...(effectiveRecordHosts === undefined
     ? {}
     : { credentialHosts: effectiveRecordHosts }),

@@ -79,6 +79,53 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "MiniMax-M4": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning_content": "The user's last message is a compaction summary request plus a tool instruction. I should run the shell tool exactly once with printf, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime... but also they want a summary. The instruction says \"Use the shell tool exactly once... Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" Then the summary request. Hmm, conflicting. I need to run the tool once, and then produce the summary (which is the main task). I'll include the required token and primality statement in the response.\n\nLet me run the shell command.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\": \"printf AA_MATRIX_TOOL_731\", \"description\": \"Print required marker token\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_e1ccefb4c341a33b_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e1ccefb4c341a33b",
+        "model": "MiniMax-M4",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_characters": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

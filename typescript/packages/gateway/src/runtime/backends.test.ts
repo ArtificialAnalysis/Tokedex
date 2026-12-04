@@ -207,7 +207,7 @@ describe('embedded backends', () => {
       const preview = JSON.parse(await command('preview'));
       assert.equal(preview.previousCatalogueRevision, createHash('sha256').update(readableBytes).digest('hex'));
       assert.equal(preview.candidateDigest, authoringDigest(installed.authoring));
-      await command('apply');
+      await command('apply', '--acknowledge', preview.reviewDigest);
       assert.deepEqual((await backends.configStore.read())!.catalogueAuthoring, installed.authoring);
       assert.equal(await readFile(path, 'utf8'), operator);
       const obsolete = JSON.stringify({ schemaVersion: 'obsolete', authoring: { unknownField: 'retired' } });
@@ -386,7 +386,7 @@ describe('shared backends', () => {
       assert.deepEqual(await operatorRow(), originalOperator, 'catalogue publication leaves all operator row columns untouched');
       const preview = JSON.parse(await runAdminCommand(['preview'], backends, env, installed));
       assert.equal(preview.requiresAcknowledgment, undefined);
-      await runAdminCommand(['apply'], backends, env, installed);
+      await runAdminCommand(['apply', '--acknowledge', preview.reviewDigest], backends, env, installed);
       assert.deepEqual(await operatorRow(), originalOperator, 'readable catalogue apply leaves all operator row columns untouched');
       const obsolete = JSON.stringify({ schemaVersion: 'obsolete', authoring: { unknownField: 'retired' } });
       await query`UPDATE aa_config_documents SET document = ${obsolete} WHERE name = 'gateway.catalogue'`.execute(pairDatabase.db);
@@ -427,7 +427,7 @@ describe('shared backends', () => {
       let commits = 0;
       let release!: () => void;
       const both = new Promise<void>((resolve) => { release = resolve; });
-      const raceStore = { ...split, async readAtStartup(adopt?: Parameters<typeof split.readAtStartup>[0]) {
+      const raceStore = { ...split, async readAtStartup(adopt?: Parameters<typeof split.readAtStartup>[0], keyScopes?: Parameters<typeof split.readAtStartup>[1]) {
         assert.ok(adopt, 'startup adoption must use the real audit coordinator');
         return split.readAtStartup((upgrade) => adopt({ ...upgrade, async persist() {
           arrivals++;
@@ -436,7 +436,7 @@ describe('shared backends', () => {
           const state = await upgrade.persist();
           commits++;
           return state;
-        } }));
+        } }), keyScopes);
       } };
       const userManagement = await accessStoresOf(backends);
       const launch = () => startStandaloneServer({ store: raceStore, baseEnv: { ...env, TOKEDEX_OBSERVABILITY: '0' },
@@ -455,7 +455,7 @@ describe('shared backends', () => {
         assert.equal(report.target, targetDigest);
         assert.equal(report.id, upgraded.storePublicationId);
         assert.equal(report.acknowledgedAt, null);
-        assert.equal(report.backup, `gateway.catalogue.unreadable-${createHash('sha256').update(beforeRaceCatalogue.document).digest('hex').slice(0, 16)}`);
+        assert.equal(report.backup, `gateway.catalogue.replaced-${createHash('sha256').update(beforeRaceCatalogue.document).digest('hex').slice(0, 16)}`);
         const backup = await pairDatabase.db.selectFrom('aa_config_documents').select('document').where('name', '=', report.backup).executeTakeFirstOrThrow();
         assert.equal(backup.document, beforeRaceCatalogue.document, 'the winning upgrade backs up the exact predecessor text');
         for (const replica of replicas) {

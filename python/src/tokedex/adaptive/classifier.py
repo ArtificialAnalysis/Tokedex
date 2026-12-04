@@ -2,9 +2,9 @@
 
 v1 is a cheap, deterministic heuristic over the tool the agent invoked, the shell
 command it just ran, and keywords in the instruction text - good enough to
-demonstrate routing and fast enough to run inline on every turn. The
-`TaskClassifier` protocol lets a learned or LLM-based classifier drop in later
-without touching the router.
+demonstrate routing and fast enough to run inline on every turn. With the
+`TaskClassifier` protocol, you can use a trained classifier or one that calls
+a language model without changing the router.
 """
 
 from __future__ import annotations

@@ -12,7 +12,7 @@
 
 import { JSON_HEADERS, get, num, numOrNull, queryString, str, strOrNull, strings } from './client-kit.js';
 import { CLIENT_DIALECTS, type ModelCandidate } from './model-choice.js';
-export type { CatalogueUpgradeReport } from './catalogue-report.js';
+export type { CatalogueRouterChange, CatalogueRouterRow, CatalogueUpgradeReport } from './catalogue-report.js';
 export { parseCatalogueReports } from './catalogue-report.js';
 
 // Type-only import of the frozen DASH0 observability read contracts (erased by
@@ -613,6 +613,74 @@ function toolChoiceToMessages(choice: unknown, parallel: unknown): unknown {
 // only Content-Type — every knob is opt-in. The body bag is authored in the
 // chat dialect; on the Responses endpoint the builder's `chatParamsToResponses`
 // translator rewrites the shared capability keys (see above).
+
+/**
+ * The Playground's max output until the person sets one. A cancelled stream
+ * reports no usage, so the gateway charges it as if it had used its whole
+ * output allowance: an unset maximum would charge the model's full ceiling.
+ */
+export const PLAYGROUND_DEFAULT_MAX_OUTPUT_TOKENS = 16_384;
+/** Below this, the page says the budget left today limits replies. */
+export const PLAYGROUND_MIN_AFFORDABLE_OUTPUT_TOKENS = 256;
+
+/** What bounds the Playground's default max output for the chosen model. */
+export interface PlaygroundOutputLimits {
+  /** The model's own maximum on this API, from the catalogue. */
+  readonly modelMaxOutputTokens?: number | undefined;
+  /** The cheapest output price, USD per million tokens, of the deployments the request may reach; 0 when one is free. */
+  readonly outputUsdPerMillion?: number | undefined;
+  /** What the key's tightest budget has left, in USD, as `GET /v1/limits` reports it. */
+  readonly remainingUsd?: number | undefined;
+}
+
+/**
+ * The max output the Playground sends, and whether today's budget is nearly
+ * spent. Once the person has set a value, it is theirs (nothing, when they
+ * cleared it). Otherwise it is the smallest of 16,384, the model's maximum and
+ * the output the key's remaining budget buys at the model's output price
+ * (input ignored), rounded down. It is never unset for want of budget: when
+ * that buys fewer than 256 tokens `nearlySpent` says so, and when it buys none
+ * `spent` says so and nothing may be sent.
+ */
+export function playgroundMaxOutputTokens(
+  field: { readonly value: string; readonly chosen: boolean },
+  limits: PlaygroundOutputLimits = {},
+): { readonly maxOutputTokens: number | undefined; readonly nearlySpent: boolean; readonly spent: boolean } {
+  if (field.chosen) return { maxOutputTokens: field.value.trim() === '' ? undefined : Number(field.value), nearlySpent: false, spent: false };
+  const model = limits.modelMaxOutputTokens !== undefined && limits.modelMaxOutputTokens > 0 ? limits.modelMaxOutputTokens : Infinity;
+  const { outputUsdPerMillion: price, remainingUsd } = limits;
+  const affordable = price !== undefined && price > 0 && remainingUsd !== undefined
+    ? Math.floor((Math.max(0, remainingUsd) * 1_000_000) / price)
+    : Infinity;
+  if (affordable < 1) return { maxOutputTokens: undefined, nearlySpent: true, spent: true };
+  const maxOutputTokens = Math.floor(Math.min(PLAYGROUND_DEFAULT_MAX_OUTPUT_TOKENS, model, affordable));
+  // Said only when the budget, not the model, is what holds replies under the floor.
+  const nearlySpent = affordable < PLAYGROUND_MIN_AFFORDABLE_OUTPUT_TOKENS && maxOutputTokens === affordable;
+  return { maxOutputTokens, nearlySpent, spent: false };
+}
+
+/** The calling key's budgets and rate limits. */
+export function keyLimitsRequest(): RequestSpec {
+  return get('/v1/limits');
+}
+
+/**
+ * What the tightest budget `GET /v1/limits` discloses has left, in USD, for a
+ * request naming `model`: the key's own budgets and any set on that model.
+ * 0 when one of them is exhausted, even one that discloses no amount;
+ * undefined when none discloses an amount.
+ */
+export function remainingBudgetUsd(json: unknown, model: string): number | undefined {
+  if (!isObject(json) || !Array.isArray(json['budgets'])) return undefined;
+  let least: number | undefined;
+  for (const budget of json['budgets']) {
+    if (!isObject(budget) || (budget['model'] !== undefined && budget['model'] !== model)) continue;
+    if (budget['exhausted'] === true) return 0;
+    const remaining = typeof budget['remaining_usd'] === 'string' ? Number(budget['remaining_usd']) : NaN;
+    if (Number.isFinite(remaining) && (least === undefined || remaining < least)) least = remaining;
+  }
+  return least;
+}
 
 // The Parameters-panel knobs. All optional; each maps to at most one body field.
 export interface PlaygroundParams {
@@ -2548,6 +2616,12 @@ function maybePrettyJson(text: string): string {
 // these calls — this is what the panel (and the conversation thread) shows for a
 // tool-calling assistant turn. Exported so the thread UI renders a stored
 // tool_calls turn identically to the Response pane.
+/** Arguments in a fence, so the Markdown view shows them as code. A longer fence holds one the arguments contain. */
+function fencedJson(text: string): string {
+  const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/gu)].map(([run]) => run.length + 1)));
+  return `${fence}json\n${text}\n${fence}`;
+}
+
 export function formatToolCalls(toolCalls: ReadonlyArray<unknown>): string {
   const blocks: string[] = [];
   for (const tc of toolCalls) {
@@ -2555,7 +2629,7 @@ export function formatToolCalls(toolCalls: ReadonlyArray<unknown>): string {
     const fn = isObject(tc.function) ? tc.function : undefined;
     const name = fn !== undefined && typeof fn.name === 'string' ? fn.name : '(unknown)';
     const rawArgs = fn !== undefined && typeof fn.arguments === 'string' ? fn.arguments : '';
-    blocks.push('tool_call: ' + name + '\n' + maybePrettyJson(rawArgs));
+    blocks.push('tool_call: ' + name + '\n' + fencedJson(maybePrettyJson(rawArgs)));
   }
   return blocks.join('\n\n');
 }
@@ -2674,7 +2748,7 @@ function renderResponsesFunctionCalls(items: ReadonlyArray<unknown>): string {
     if (!isObject(item)) continue;
     const name = typeof item.name === 'string' ? item.name : '(unknown)';
     const rawArgs = typeof item.arguments === 'string' ? item.arguments : '';
-    blocks.push('tool_call: ' + name + '\n' + maybePrettyJson(rawArgs));
+    blocks.push('tool_call: ' + name + '\n' + fencedJson(maybePrettyJson(rawArgs)));
   }
   return blocks.join('\n\n');
 }

@@ -14,6 +14,11 @@ import {
 import { isPostToolAnswer } from "../scenarios/agent-events.ts";
 import { CODEX_SEED_ANSWER } from "../scenarios/prompts.ts";
 import {
+  CHAT_SUMMARY_TOOL_CHOICE_LIMITATION,
+  requestsNoToolForSummary,
+  returnsProhibitedSummaryTool,
+} from "./chat-summary-limitation.ts";
+import {
   COMPACTION_KEYS,
   NON_AGENT_KEYS,
   classifyExchange,
@@ -423,7 +428,27 @@ function limitationTrigger(
   coordinate: { provider: string; wire: string; key: string; model: string },
   body: FixtureBody,
   request?: unknown,
+  recorded?: Pick<ProxyRecord, "response_status" | "sent_request_body">,
 ) {
+  const summary = CHAT_SUMMARY_TOOL_CHOICE_LIMITATION;
+  if (
+    coordinate.provider === summary.provider &&
+    coordinate.wire === summary.wire &&
+    coordinate.key === summary.key &&
+    coordinate.model === summary.model
+  ) {
+    // Committed fixtures retain the answer. Ingestion must qualify both the
+    // client request and the captured provider-bound request.
+    if (request === undefined && recorded === undefined)
+      return returnsProhibitedSummaryTool(200, body);
+    return (
+      recorded !== undefined &&
+      requestsNoToolForSummary(request) &&
+      requestsNoToolForSummary(recorded.sent_request_body) &&
+      returnsProhibitedSummaryTool(recorded.response_status, body)
+    );
+  }
+
   const listed = MODEL_LIMITATION_FIXTURES.some(
     (entry) =>
       entry.provider === coordinate.provider &&
@@ -591,6 +616,7 @@ async function generateFixtures(
           },
           row.response_body,
           row.request_body,
+          row,
         ) ||
         (validToolArguments(row.wire, row.request_body, row.response_body) &&
           rowServesKey(row.scenario, row.wire, row.response_body)),
