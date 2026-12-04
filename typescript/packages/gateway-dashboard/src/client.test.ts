@@ -72,6 +72,10 @@ import {
   testCallResponsesRequest,
   testCallMessagesRequest,
   buildPlaygroundRequest,
+  playgroundMaxOutputTokens,
+  remainingBudgetUsd,
+  type PlaygroundEndpoint,
+  type PlaygroundOutputLimits,
   effectivePlaygroundParams,
   playgroundChatBody,
   playgroundTraceHeaders,
@@ -811,6 +815,44 @@ describe('buildPlaygroundRequest (effective request fidelity)', () => {
 
 
 
+  it('defaults max output to the least of 16,384, the model\'s maximum and what the budget left buys, unless the person sets it', () => {
+    const sent = (endpoint: PlaygroundEndpoint, field: { value: string; chosen: boolean }, limits?: PlaygroundOutputLimits) => {
+      const params = { maxOutputTokens: playgroundMaxOutputTokens(field, limits).maxOutputTokens };
+      const body = JSON.parse(buildPlaygroundRequest({ endpoint, model: 'fixture-model', prompt: 'question', params }).spec.body!) as Record<string, unknown>;
+      return body[{ chat: 'max_completion_tokens', responses: 'max_output_tokens', messages: 'max_tokens' }[endpoint]];
+    };
+    const untouched = { value: '', chosen: false };
+    // $10 per million output tokens: $1 left buys 100,000, 5 cents buys 5,000.
+    for (const endpoint of ['chat', 'responses', 'messages'] as const) {
+      assert.equal(sent(endpoint, untouched), 16_384, `${endpoint}: the default`);
+      assert.equal(sent(endpoint, untouched, { modelMaxOutputTokens: 128_000, outputUsdPerMillion: 10, remainingUsd: 1 }), 16_384, `${endpoint}: the default is the least`);
+      assert.equal(sent(endpoint, untouched, { modelMaxOutputTokens: 8_192, outputUsdPerMillion: 10, remainingUsd: 1 }), 8_192, `${endpoint}: the model's maximum is the least`);
+      assert.equal(sent(endpoint, untouched, { modelMaxOutputTokens: 128_000, outputUsdPerMillion: 10, remainingUsd: 0.05 }), 5_000, `${endpoint}: the budget left is the least`);
+      assert.equal(sent(endpoint, { value: '64000', chosen: true }, { modelMaxOutputTokens: 8_192, outputUsdPerMillion: 10, remainingUsd: 0.05 }), 64_000, `${endpoint}: a typed value wins`);
+    }
+    // A free model, or one with no price, is not bounded by the budget.
+    assert.equal(playgroundMaxOutputTokens(untouched, { outputUsdPerMillion: 0, remainingUsd: 0 }).maxOutputTokens, 16_384);
+    assert.equal(playgroundMaxOutputTokens(untouched, { remainingUsd: 0 }).maxOutputTokens, 16_384);
+    // Little left still sends a cap, and the page says replies are limited; nothing left sends nothing.
+    assert.deepEqual(playgroundMaxOutputTokens(untouched, { outputUsdPerMillion: 10, remainingUsd: 0.002 }), { maxOutputTokens: 200, nearlySpent: true, spent: false });
+    assert.deepEqual(playgroundMaxOutputTokens(untouched, { modelMaxOutputTokens: 100, outputUsdPerMillion: 10, remainingUsd: 1 }), { maxOutputTokens: 100, nearlySpent: false, spent: false }, 'a small model maximum is not a spent budget');
+    assert.deepEqual(playgroundMaxOutputTokens(untouched, { outputUsdPerMillion: 10, remainingUsd: 0.000_009 }), { maxOutputTokens: undefined, nearlySpent: true, spent: true });
+    const cleared = JSON.parse(buildPlaygroundRequest({ endpoint: 'chat', model: 'fixture-model', prompt: 'question',
+      params: { maxOutputTokens: playgroundMaxOutputTokens({ value: ' ', chosen: true }, { modelMaxOutputTokens: 8_192 }).maxOutputTokens } }).spec.body!) as Record<string, unknown>;
+    assert.equal('max_completion_tokens' in cleared, false, 'a cleared field sends no maximum');
+    // The budget left is the tightest the key's limits disclose for this model.
+    assert.equal(remainingBudgetUsd({ budgets: [
+      { scope: 'key', remaining_usd: '0.75' },
+      { scope: 'workspace', remaining_usd: '0.40' },
+      { scope: 'key', model: 'other-model', remaining_usd: '0.01' },
+      { scope: 'org', exhausted: false },
+    ] }, 'fixture-model'), 0.4);
+    assert.equal(remainingBudgetUsd({ budgets: [{ scope: 'org', exhausted: false }] }, 'fixture-model'), undefined);
+    // An exhausted budget leaves nothing, even one that discloses no amount.
+    assert.equal(remainingBudgetUsd({ budgets: [{ scope: 'key', remaining_usd: '0.75' }, { scope: 'org', exhausted: true }] }, 'fixture-model'), 0);
+    assert.equal(remainingBudgetUsd({ budgets: [{ scope: 'key', remaining_usd: '0.75' }, { scope: 'key', model: 'other-model', exhausted: true }] }, 'fixture-model'), 0.75);
+  });
+
   it('adds only the gateway origin to curl without changing request bytes or exposing a token', () => {
     const { spec } = buildPlaygroundRequest({ endpoint: 'chat', model: 'fixture-model', prompt: 'question' });
     const original = spec.body;
@@ -1137,7 +1179,7 @@ describe('parseMessagesText (Anthropic Messages response)', () => {
       { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '"Oslo"}' } },
       { type: 'message_stop' },
     ]) content = appendMessagesEvent(content, event);
-    const expected = 'Checking now\n\ntool_call: first\n{\n  "place": "Oslo"\n}\n\ntool_call: second\n{\n  "count": 2\n}';
+    const expected = 'Checking now\n\ntool_call: first\n```json\n{\n  "place": "Oslo"\n}\n```\n\ntool_call: second\n```json\n{\n  "count": 2\n}\n```';
     assert.equal(parseMessagesText({ content: Object.values(content) }), expected);
     assert.equal(parseMessagesText({ content: [
       { type: 'text', text: 'Checking now' },
@@ -1524,7 +1566,7 @@ describe('Responses incremental output', () => {
     const replay = buildPlaygroundRequest({ endpoint: 'responses', model: 'fixture-model', prompt: 'question', responsesInput: state.output }).spec;
     assert.deepEqual(JSON.parse(replay.body!).input, expected, 'replay contains neither holes nor lost message text');
     state = appendResponsesEvent(state, { type: 'response.output_item.done', output_index: 2, item: { ...message, content: [{ type: 'output_text', text: 'Final text' }] } });
-    assert.equal(parseResponsesText({ output: state.output }), 'Final text\n\ntool_call: lookup\n{\n  "place": "Oslo"\n}');
+    assert.equal(parseResponsesText({ output: state.output }), 'Final text\n\ntool_call: lookup\n```json\n{\n  "place": "Oslo"\n}\n```');
   });
 
   it('retains terminal error frames in bounded Raw history and extracts their native messages', () => {

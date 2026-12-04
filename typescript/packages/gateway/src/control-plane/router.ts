@@ -44,7 +44,7 @@ import { AuditDisabledError, AuditUnavailableError, type CoordinatorActor, type 
 import { createControlEventsApp } from './events-api/router.js';
 import { internalErrorResponse } from '../http-errors.js';
 import { listCredentialBindings } from './credential-bindings.js';
-import { configurationWrites, readProviderSetting, type ConfigurationInput } from './provider-configuration.js';
+import { assertCredentialValue, assertJsonCredentialWrite, configurationWrites, readProviderSetting, type ConfigurationInput } from './provider-configuration.js';
 import {
   CredentialVersionConflictError,
   credentialVersionWriteGuard,
@@ -828,7 +828,11 @@ export function createControlPlaneApp(deps: ControlPlaneDeps) {
         // version bound into the AAD is the successor of the version this exact
         // state records.
         const current = deps.controller.state();
-        const writes = 'value' in body ? new Map([[name, body.value]]) : configurationWrites(current, deps.env, name, body.configuration,
+        // Checked against THIS snapshot, the one the seal and the write use: a catalogue that rebinds the
+        // name between attempts is seen by the attempt that would write.
+        if ('value' in body) assertCredentialValue(current, name, body.value);
+        if ('jsonCredential' in body) assertJsonCredentialWrite(current, name, body.jsonCredential);
+        const writes = 'value' in body ? new Map([[name, body.value]]) : 'jsonCredential' in body ? new Map([[name, body.jsonCredential]]) : configurationWrites(current, deps.env, name, body.configuration,
           readProviderSetting(current, deps.env, deps.custody.resolveBinding), deps.custody.isBindingReady);
         const staged = new Map<string, StagedCredential>();
         // CACHE-AFTER-COMMIT. The plaintext goes live only once the
@@ -980,11 +984,21 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-function parseKeyValueBody(body: unknown): { value: string } | { configuration: ConfigurationInput } {
+/**
+ * `{ value }` takes the credential as given; `{ configuration }` takes a whole provider method. `{ jsonCredential }` takes
+ * one JSON object as text, for a binding the catalogue reads as a JSON credential only, and holds no other field; a gateway
+ * that predates it refuses it, having neither `value` nor `configuration`.
+ */
+function parseKeyValueBody(body: unknown): { value: string } | { jsonCredential: string } | { configuration: ConfigurationInput } {
   if (isObject(body)) {
-    if (typeof body['value'] === 'string' && body['value'] !== '' && body['configuration'] === undefined) return { value: body['value'] };
-    const configuration = body['configuration'];
-    if (body['value'] === undefined && isObject(configuration)) {
+    const json = body.jsonCredential;
+    if (json !== undefined) {
+      if (typeof json === 'string' && json !== '' && Buffer.byteLength(json) <= 8192 && Object.keys(body).length === 1) return { jsonCredential: json };
+      throw new GatewayError('BadRequest', 'A jsonCredential write holds one JSON object as text of at most 8192 bytes, and no other field');
+    }
+    if (typeof body.value === 'string' && body.value !== '' && body.configuration === undefined) return { value: body.value };
+    const configuration = body.configuration;
+    if (body.value === undefined && isObject(configuration)) {
       const { method, settings, credentials } = configuration;
       if ((method === undefined || typeof method === 'string') && providerFieldValues(settings) && providerFieldValues(credentials)) {
         return { configuration: { ...(method === undefined ? {} : { method }), settings, credentials } };

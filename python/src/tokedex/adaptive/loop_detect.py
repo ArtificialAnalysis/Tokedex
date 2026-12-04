@@ -4,7 +4,7 @@ A cheap model looping on the same failing action usually repeats the same
 request/result for several turns before any hard error or verifier failure - and
 the existing escalation only fires on a failed *command*, so loops that never run a
 failing command (re-reading the same file, re-emitting the same answer) slip
-through. Catching repetition by fingerprint is far cheaper than an LLM judge and
+through. Catching repetition by fingerprint is far cheaper than a language model judge and
 needs no extra model call. This module is pure and stirrup-free so it lives in the
 dependency-light core and is unit-tested without the harbor extra.
 

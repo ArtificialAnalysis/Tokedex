@@ -1,8 +1,8 @@
 # Tokedex (TypeScript)
 
-The **reference implementation** of Tokedex — a small, multi-provider LLM
-router plus an OpenAI/Anthropic-compatible proxy gateway. The shared
-[conformance vectors](../conformance) capture behavior across languages.
+The **reference implementation** of Tokedex includes a router for language
+models across providers and an OpenAI/Anthropic-compatible gateway.
+The shared [conformance vectors](../conformance) capture behavior across languages.
 Python and Rust have SDK ports; Go remains a placeholder. This
 repository includes the TypeScript self-hosted gateway and all three SDKs.
 

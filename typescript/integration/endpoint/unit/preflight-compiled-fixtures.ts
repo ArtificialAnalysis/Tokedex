@@ -1,6 +1,8 @@
-import { catalogueSlugs } from "../matrix/cells.ts";
+import { catalogueSlugs, hostDirectMatrixSlugs } from "../matrix/cells.ts";
+import { compiledAddress } from "../run/target.ts";
 import { TARGET_CAPABILITIES } from "../targets/capabilities.ts";
 import {
+  CLIENT_DIALECT_IDS_BY_PROTOCOL,
   readCompiledAuthority,
   slugBindings,
   type CompiledAuthorityDocument,
@@ -36,6 +38,21 @@ export function nodeDiscoveryRows(
         })),
       ),
   ];
+}
+
+export function listedHostDirectAddresses(
+  authority: CompiledAuthorityDocument,
+) {
+  const direct = new Set(Object.values(hostDirectMatrixSlugs()).flat());
+  const listed = nodeDiscoveryRows(authority).filter((row) =>
+    direct.has(row.id),
+  );
+  return Object.entries(CLIENT_DIALECT_IDS_BY_PROTOCOL).flatMap(
+    ([protocol, dialect]) =>
+      listed
+        .filter((row) => row.client_dialect_id === dialect)
+        .map((row) => compiledAddress(row.id, protocol)),
+  );
 }
 
 export function sealedGroupWindow(

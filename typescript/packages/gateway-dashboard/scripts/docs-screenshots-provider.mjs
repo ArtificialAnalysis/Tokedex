@@ -9,8 +9,8 @@ export const ANSWERED_WIRES = ['openai.chat-completions', 'anthropic.messages', 
 
 /** The prompt the Playground screenshot sends, and its reply. */
 export const PLAYGROUND_TURN = [
-  'Explain what an LLM gateway does in one sentence.',
-  'An LLM gateway sits between your applications and the model providers, giving them one API while it handles keys, routing, limits and cost tracking.',
+  'Explain what a language model gateway does in one sentence.',
+  'A language model gateway gives your applications one API for model providers and manages keys, routing, limits and costs.',
 ];
 
 /**

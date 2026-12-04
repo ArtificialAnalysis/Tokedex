@@ -40,7 +40,7 @@ test('operator key rotation preserves catalogue bytes and compiled revision', as
 
 test('catalogue replacement cannot revert a concurrent operator edit', async (t) => {
   const f = await fixture(t);
-  const first = await f.store.prepareCatalogueReplacement();
+  const first = await f.store.prepareCatalogueReplacement([]);
   const other = createSplitConfigStore(f.raw, f.env, f.installed);
   const before = (await other.read())!;
   await other.write(nextStoreState(before, { ...before, config: { ...before.config, upstreamErrorMessages: false } }));
@@ -162,7 +162,7 @@ test('catalogue-only publications and operator publications advance one opaque p
   const baseline = structuredClone(f.installed.authoring);
   const { revision: _revision, contentDigest: _digest, ...tenant } = baseline.tenantConfiguration as Record<string, unknown>;
   const source = { ...baseline, tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, revisionInputs: { authorityRevision: 'synthetic-new-catalogue' } } as never) };
-  const replacement = await f.store.prepareCatalogueReplacement(source);
+  const replacement = await f.store.prepareCatalogueReplacement([], source);
   await f.store.write(replacement.candidate);
   const latest = (await f.store.read())!;
   assert.equal(latest.storeGeneration, initial.storeGeneration! + 1);
@@ -191,7 +191,7 @@ test('a withdrawal activates at startup without writing the operator document', 
   const store = createSplitConfigStore(f.raw, f.env, installed);
   const operator = await readFile(f.path, 'utf8');
   const catalogue = await readFile(f.cataloguePath, 'utf8');
-  assert.equal((await store.prepareCatalogueReplacement()).review.disabled.length, 0);
+  assert.equal((await store.prepareCatalogueReplacement([])).review.disabled.length, 0);
   const warnings: string[] = [];
   const server = await startStandaloneServer({ store, compiled: installed, baseEnv: { ...f.env, TOKEDEX_OBSERVABILITY: '0' },
     custody: testCredentialCustody(), userManagement: workspacesComposition(), dataPlane: { warn: (message) => warnings.push(message) }, manualPolls: true,
@@ -305,7 +305,7 @@ test('catalogue preview reports added, removed and changed public models without
   const upgraded = testAuthorityOver(next);
   const store = createSplitConfigStore(raw, f.env, upgraded);
   const bytes = await raw.read();
-  const prepared = await store.prepareCatalogueReplacement();
+  const prepared = await store.prepareCatalogueReplacement([]);
   assert.deepEqual(prepared.review.added?.map((entry) => entry.publicModelId), ['preview-added']);
   assert.deepEqual(prepared.review.removed?.map((entry) => entry.publicModelId), [removed.publicModelId]);
   assert.deepEqual(prepared.review.changed?.map((entry) => entry.after.publicModelId), [changed.publicModelId]);
@@ -344,16 +344,18 @@ test('a supported predecessor with retired strategy fields requires exact approv
   const store = createSplitConfigStore(f.raw, f.env, installed);
   const backends = { configStore: store, journalDir: join(f.path, '..', 'events') } as unknown as Backends;
   const command = (...args: string[]) => runAdminCommand(args, backends, f.env, f.installed);
-  await assert.rejects(f.store.prepareCatalogueReplacement(), /catalogue rebuild --acknowledge/);
+  await assert.rejects(f.store.prepareCatalogueReplacement([]), /catalogue rebuild --acknowledge/);
   assert.equal(await readCatalogueAtBoot(store, async (_port, error) => {
-    assert.match(error.message, /recognized predecessor.*requires approval/u);
+    assert.match(error.message, /recognized predecessor.*needs review/u);
+    assert.match(error.message, /cannot compare the stored catalogue/u);
     assert.doesNotMatch(error.message, /unsupported|not a supported automatic predecessor/u);
     const ready = await createCatalogueRecoveryApp(error.recovery).request('/readyz');
     assert.equal(ready.status, 503);
     const { unavailable, message } = await ready.json() as { unavailable: string[]; message: string };
     assert.deepEqual(unavailable, ['catalogue_recovery_required']);
-    assert.match(message, /recognized predecessor.*requires approval.*catalogue status --json.*catalogue preview.*catalogue apply --acknowledge <reviewDigest>/u);
-    assert.match(message, /If preview fails or you decline the reviewed change, rebuild\..*catalogue rebuild --acknowledge <stored-catalogue-digest>.*If rebuild fails, stop/u);
+    assert.match(message, /recognized predecessor.*needs review.*catalogue status --json.*catalogue preview.*catalogue apply --acknowledge <reviewDigest>/u);
+    assert.match(message, /To decline the change, run the earlier release instead/u);
+    assert.doesNotMatch(message, /catalogue rebuild/u);
     assert.doesNotMatch(message, /unrecognized|sha256:/u);
     assert.ok(!message.includes(f.cataloguePath));
   }), null);
@@ -366,7 +368,7 @@ test('a supported predecessor with retired strategy fields requires exact approv
   assert.equal(preview.previousCatalogueRevision, createHash('sha256').update(original.catalogue!).digest('hex'));
   assert.equal(preview.candidateDigest, installed.cataloguePredecessors.target);
   await assert.rejects(command('apply'), /catalogue apply requires --acknowledge <reviewDigest>/);
-  const unapproved = await store.prepareCatalogueReplacement();
+  const unapproved = await store.prepareCatalogueReplacement([]);
   await assert.rejects(store.write(unapproved.candidate), /requires approval/);
   assert.deepEqual(await f.raw.read(), original);
 
@@ -380,15 +382,13 @@ test('a supported predecessor with retired strategy fields requires exact approv
   assert.deepEqual(restarted?.sealedKeys, f.state.sealedKeys);
   assert.equal((await f.raw.read()).operator, original.operator);
 
-  // Rebuild the same predecessor as a separate recovery choice. Its strategy
-  // fields still fail full admission, even though startup recognizes it.
+  // Rebuild is not a way around the review: the same predecessor fails full admission, but preview compares it.
   await writeFile(f.cataloguePath, original.catalogue!);
+  const restored = await f.raw.read();
   const digest = createHash('sha256').update(original.catalogue!).digest('hex');
-  const { recovery } = JSON.parse(await command('rebuild', '--acknowledge', digest));
-  assert.equal(recovery.reason, 'schema');
-  assert.equal(recovery.backup, `${f.cataloguePath}.unreadable-${digest.slice(0, 16)}`);
-  assert.equal(await readFile(recovery.backup, 'utf8'), original.catalogue);
-  assert.equal((await f.raw.read()).operator, original.operator);
+  await assert.rejects(command('rebuild', '--acknowledge', digest), /the stored catalogue is readable; use catalogue preview and catalogue apply/u);
+  assert.deepEqual(await f.raw.read(), restored);
+  await assert.rejects(stat(`${f.cataloguePath}.unreadable-${digest.slice(0, 16)}`), { code: 'ENOENT' });
 });
 
 
@@ -555,7 +555,7 @@ test('key-only writes retain custom models and forged custom-model intent fails 
 
 test('stored and apply activation refuse new Endpoint facts without rewriting either row', async (t) => {
   const f = await fixture(t, defaultTestAuthority());
-  const installed = await f.store.prepareCatalogueReplacement();
+  const installed = await f.store.prepareCatalogueReplacement([]);
   await f.store.write(installed.candidate);
   const current = (await createSplitConfigStore(f.raw, f.env, f.installed).read())!;
   assert.ok(f.installed.resolve(current));
@@ -565,7 +565,7 @@ test('stored and apply activation refuse new Endpoint facts without rewriting ei
     const operatorBytes = await readFile(f.path, 'utf8');
     await writeFile(f.cataloguePath, readableBytes);
     const refused = /upstream \(anthropic-messages, .*does not own.*(?:native|contract|domain|modelId|endpointId).*install a package that declares it/;
-    await assert.rejects(createSplitConfigStore(f.raw, f.env, f.installed).prepareCatalogueReplacement(candidate), refused, kind);
+    await assert.rejects(createSplitConfigStore(f.raw, f.env, f.installed).prepareCatalogueReplacement([], candidate), refused, kind);
     assert.equal(await readFile(f.path, 'utf8'), operatorBytes);
     assert.equal(await readFile(f.cataloguePath, 'utf8'), readableBytes);
     const catalogue = JSON.parse(readableBytes);
@@ -575,7 +575,7 @@ test('stored and apply activation refuse new Endpoint facts without rewriting ei
     const fresh = createSplitConfigStore(f.raw, f.env, f.installed);
     await assert.rejects(fresh.read(), refused, kind);
     await assert.rejects(fresh.readAtStartup(), refused, kind);
-    await assert.rejects(fresh.prepareCatalogueReplacement(candidate), refused, kind);
+    await assert.rejects(fresh.prepareCatalogueReplacement([], candidate), refused, kind);
     assert.equal(await readFile(f.path, 'utf8'), operatorBytes);
     assert.equal(await readFile(f.cataloguePath, 'utf8'), bytes);
   }

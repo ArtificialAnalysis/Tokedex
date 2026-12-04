@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:5a5ed590f1ffe3c8a4415d58254de53104e9cd9ee2012685accb35d4fae8f868",
-  "metadataDigest": "sha256:1e635f509e8c8e3e6ed7599959dda5fb90ddd4587f8ffb47a03816edbec1d9b4",
+  "authorityDigest": "sha256:93637da2a4cd7397dacf880b596500ec9c201af985cffc8e511559c79714d8a9",
+  "metadataDigest": "sha256:89fd2238f6e88541af3e3fa0d617090e976836a480fd373c35ab85c8490deca3",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -2298,6 +2298,26 @@
       "listed": true,
       "deploymentIds": [
         "minimax-messages--MiniMax-M3--default"
+      ]
+    },
+    {
+      "groupId": "minimax-minimax-m4-chat-completions",
+      "publicModelId": "minimax/minimax-m4",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "minimax-chat-completions--MiniMax-M4--default"
+      ]
+    },
+    {
+      "groupId": "minimax-minimax-m4-messages",
+      "publicModelId": "minimax/minimax-m4",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "minimax-messages--MiniMax-M4--default"
       ]
     },
     {
@@ -7326,7 +7346,7 @@
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-04"
+          "capturedAt": "2026-11-27"
         }
       }
     },
@@ -7344,7 +7364,7 @@
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-11-27"
         }
       }
     },
@@ -8260,15 +8280,30 @@
         "input": "0.3",
         "output": "1.2",
         "cachedInput": "0.06",
-        "cacheWrite": "0.375",
+        "cacheWrite": null,
         "cacheWriteLong": null,
-        "tiers": [],
+        "tiers": [
+          {
+            "aboveInputTokens": 512000,
+            "input": "0.6",
+            "output": "2.4",
+            "cachedInput": "0.12",
+            "cacheWrite": null,
+            "cacheWriteLong": null
+          }
+        ],
         "toolCalls": {}
       },
       "sources": {
         "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-27"
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/api-reference/text-prompt-caching#pricing",
+          "retrievedAt": "2026-12-04"
+        },
+        "tiers": {
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
+          "retrievedAt": "2026-12-04"
         }
       }
     },
@@ -8291,20 +8326,54 @@
       }
     },
     {
-      "endpointId": "minimax-messages--MiniMax-M3",
+      "endpointId": "minimax-chat-completions--MiniMax-M4",
       "prices": {
-        "input": "0.3",
-        "output": "1.2",
-        "cachedInput": "0.06",
-        "cacheWrite": "0.375",
+        "input": "0.8",
+        "output": "3.1",
+        "cachedInput": "0.05",
+        "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
         "toolCalls": {}
       },
       "sources": {
         "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
+          "retrievedAt": "2026-12-04"
+        }
+      }
+    },
+    {
+      "endpointId": "minimax-messages--MiniMax-M3",
+      "prices": {
+        "input": "0.3",
+        "output": "1.2",
+        "cachedInput": "0.06",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [
+          {
+            "aboveInputTokens": 512000,
+            "input": "0.6",
+            "output": "2.4",
+            "cachedInput": "0.12",
+            "cacheWrite": null,
+            "cacheWriteLong": null
+          }
+        ],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/api-reference/text-prompt-caching#pricing",
+          "retrievedAt": "2026-12-04"
+        },
+        "tiers": {
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
+          "retrievedAt": "2026-12-04"
         }
       }
     },
@@ -8323,6 +8392,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-03"
+        }
+      }
+    },
+    {
+      "endpointId": "minimax-messages--MiniMax-M4",
+      "prices": {
+        "input": "0.8",
+        "output": "3.1",
+        "cachedInput": "0.05",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
+          "retrievedAt": "2026-12-04"
         }
       }
     },

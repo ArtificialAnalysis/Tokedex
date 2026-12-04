@@ -1,6 +1,6 @@
 # Tokedex Gateway
 
-Tokedex is a self-hosted gateway for LLM APIs from Artificial Analysis. Connect OpenAI-compatible and Anthropic clients, manage provider credentials and API keys, and inspect usage, cost and traces in the included dashboard.
+Tokedex is a self-hosted gateway for language model APIs, built by Artificial Analysis. Connect OpenAI-compatible and Anthropic clients, manage provider credentials and API keys, and inspect usage, cost and traces in the included dashboard.
 
 This image supports `linux/amd64` and `linux/arm64`. Docker selects the architecture for your machine.
 

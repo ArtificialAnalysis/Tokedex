@@ -5366,7 +5366,8 @@ interface ModelGroupPlan {
   }[];
 }
 
-function modelGroupProviderLayers(modelGroup: CompiledModelGroup, member: CompiledModelGroup['models'][number] | undefined): readonly ProviderConfinementLayer[] {
+/** The provider limits a router adds for one member: its own, its strategy's selections and the member's. */
+export function modelGroupProviderLayers(modelGroup: CompiledModelGroup, member: CompiledModelGroup['models'][number] | undefined): readonly ProviderConfinementLayer[] {
   const source = `router ${modelGroup.publicModelId} provider limit`;
   const layers: ProviderConfinementLayer[] = [];
   if (modelGroup.providers !== undefined) layers.push({ source, providers: modelGroup.providers });

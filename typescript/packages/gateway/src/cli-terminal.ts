@@ -185,7 +185,7 @@ export function formatCatalogueResult(style: TerminalStyle, command: string, dat
     case 'catalogue.status':
       return [
         '', banner(style, '◆', 'Catalogue status', 'cyan'), heading(style, 'Read-only'),
-        ...section('State', fieldRows(status, [['Store', 'store'], ['Catalogue', 'catalogue'], ['Reports', 'reports']])),
+        ...section('State', fieldRows(status, [['Store', 'store'], ['Catalogue', 'catalogue'], ['Catalogue SHA-256', 'catalogueHash'], ['Reports', 'reports']])),
         ...section('Last recovery', fieldRows(object(status['recovery']), [['Reason', 'reason'], ['Backup', 'backup']])),
         ...disabled(status['disabled']),
       ].join('\n');
@@ -203,6 +203,14 @@ export function formatCatalogueResult(style: TerminalStyle, command: string, dat
         ...(typeof digest !== 'string' ? [] : ['', heading(style, 'Review digest'), `    ${printable(digest)}`]),
         ...section('State', fieldRows(review, [['Store', 'store'], ['Catalogue', 'catalogue']])),
         '', ...prose('Run catalogue preview --json to inspect the full review before approving.'),
+      ].join('\n');
+    }
+    case 'catalogue.restore': {
+      const outcome = object(data['outcome']);
+      return [
+        '', banner(style, '●', 'Catalogue restored', 'green'), heading(style, 'Catalogue state written'),
+        ...(typeof outcome['message'] === 'string' ? ['', ...prose(outcome['message'])] : []),
+        ...section('Backups', fieldRows(outcome, [['Restored', 'restored'], ['Kept', 'kept']])),
       ].join('\n');
     }
     case 'catalogue.apply': {

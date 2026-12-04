@@ -117,7 +117,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].native.messagesWire.outputEffort` | Named output effort support. |
 | `endpoints[].native.messagesWire.disabledThinking` | Disabled thinking support. |
 | `endpoints[].native.messagesWire.omittedReasoning` | Thinking mode sent when the request names none; absent leaves the provider default. |
-| `endpoints[].native.messagesWire.toolChoice` | `ignored` when the model takes tool_choice but does not honour it; absent means honoured. |
+| `endpoints[].native.messagesWire.toolChoice` | Omitted means honoured. `ignored` forwards the forced choice and reports the loss. `refused` records an upstream rejection. `unsupported` means the reviewed contract does not admit required or named choices. Both reject forced choices before dispatch. |
 | `endpoints[].native.messagesWire.parallelToolUse` | `ignored` when the model takes disable_parallel_tool_use but does not honour it; absent means honoured. |
 | `endpoints[].native.messagesWire.stopSequences` | `ignored` when the model takes stop_sequences but does not honour it; absent means honoured. |
 | `endpoints[].native.converseWire` | The reviewed Bedrock Converse wire facts that are model-gated on the one Converse request shape. |

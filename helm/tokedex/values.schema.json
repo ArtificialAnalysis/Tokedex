@@ -5,7 +5,7 @@
   "required": [
     "image", "replicaCount", "secrets", "persistence", "custody", "postgresql", "redis",
     "ingress", "resources", "serviceAccount", "autoscaling", "podDisruptionBudget",
-    "networkPolicy", "migrationJob"
+    "networkPolicy", "catalogue", "migrationJob"
   ],
   "properties": {
     "image": { "$ref": "#/definitions/image" },
@@ -142,6 +142,14 @@
       "required": ["bundledBackends"],
       "properties": {
         "bundledBackends": { "type": "boolean" }
+      }
+    },
+    "catalogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["upgrade"],
+      "properties": {
+        "upgrade": { "enum": ["auto", "review"] }
       }
     },
     "migrationJob": {

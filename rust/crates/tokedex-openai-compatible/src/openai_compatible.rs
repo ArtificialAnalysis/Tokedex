@@ -37,7 +37,7 @@ pub struct OpenAiCompatibleOptions {
     /// Path prefix appended before `/chat/completions`. Defaults to `"/v1"`.
     pub path_prefix: Option<String>,
     /// Extra **declarative** capabilities to advertise (`streaming` is always
-    /// declared). Local-LLM capabilities beyond streaming are model-dependent —
+    /// declared). Capabilities beyond streaming depend on the local model —
     /// declare what the model you're routing to actually supports. Declaring a
     /// method-bearing capability without its method is rejected by
     /// `create_router`'s backstop.

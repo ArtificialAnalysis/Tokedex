@@ -83,9 +83,14 @@ test("the NOT REPRESENTABLE inventory is pinned apart and may only shrink", () =
   // Separately pinned: its cells keep every fixture they need, so it can't
   // borrow the NOT QUALIFIED inventory's missing coordinates.
   const allowedCells = new Set(
-    ["strict", "best_effort"].map(
-      (fidelity) =>
-        `agent-native-compaction::stirrup-agent::chat-completions::sarvamai/sarvam-105b::${fidelity} sarvam-105b`,
+    [
+      ["minimax/minimax-m4", "MiniMax-M4"],
+      ["sarvamai/sarvam-105b", "sarvam-105b"],
+    ].flatMap(([slug, model]) =>
+      ["strict", "best_effort"].map(
+        (fidelity) =>
+          `agent-native-compaction::stirrup-agent::chat-completions::${slug}::${fidelity} ${model}`,
+      ),
     ),
   );
   const check = (
@@ -113,11 +118,11 @@ test("the NOT REPRESENTABLE inventory is pinned apart and may only shrink", () =
   ])
     assert.throws(() => check([added]), /unauthorized or duplicate/u);
   assert.throws(() => check([row, row]), /unauthorized or duplicate/u);
-  // A representable cell leaves replay as debt, naming no missing coordinate.
-  for (const { cell, reason } of NOT_REPRESENTABLE)
+  // An unrepresentable cell leaves replay as debt, naming no missing coordinate.
+  for (const { cell, model, reason } of NOT_REPRESENTABLE)
     assert.deepEqual(notReQualified(cell), {
       cell,
-      model: "sarvam-105b",
+      model,
       reason,
       fixtures: [],
     });

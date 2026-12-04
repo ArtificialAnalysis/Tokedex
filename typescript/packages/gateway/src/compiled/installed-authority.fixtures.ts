@@ -9,10 +9,12 @@ import {
 } from './installed-authority.js';
 
 /** An installed authority over the given sealed sources, admitted on first use; its registries need not be the pinned ones. */
-export function composeInstalledCompiledGatewayAuthority(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations = false): InstalledCompiledGatewayAuthority {
-  return composeFixtureInstalledAuthority(sources, immutableRegistrations);
+export function composeInstalledCompiledGatewayAuthority(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations = false,
+  cataloguePredecessors?: InstalledCompiledGatewayAuthority['cataloguePredecessors']): InstalledCompiledGatewayAuthority {
+  return composeFixtureInstalledAuthority(sources, immutableRegistrations, cataloguePredecessors);
 }
 import { compileStoredAuthoring, type CompiledGatewayAuthoring } from './authoring.js';
+import { authoringDigest } from './admin-configuration.js';
 import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
 import { compactAuthoringGroups, compactAuthoringRegistries } from './authoring-subset.fixtures.js';
 
@@ -55,7 +57,8 @@ export function resealedTestAuthority(edit: (tenant: UnsealedTenant) => Unsealed
  * A fixture source closure composed with its own reviewed registries, admitted as the installed one is;
  * with `modelMetadata`, the engine reads that metadata instead of the source's.
  */
-export function testAuthorityOver(authoring: CompiledGatewayAuthoring, modelMetadata?: ModelMetadataIndex): InstalledCompiledGatewayAuthority {
+/** `predecessors`: the authorings of the catalogues this one upgrades from, as a release names them. */
+export function testAuthorityOver(authoring: CompiledGatewayAuthoring, modelMetadata?: ModelMetadataIndex, predecessors?: readonly CompiledGatewayAuthoring[]): InstalledCompiledGatewayAuthority {
   const registries = {
     adapter: authoring.adapterRegistry as AdapterRegistrySnapshot,
     behaviorContract: authoring.behaviorContractRegistry as BehaviorContractRegistrySnapshot,
@@ -73,7 +76,8 @@ export function testAuthorityOver(authoring: CompiledGatewayAuthoring, modelMeta
       modelMetadata: modelMetadata ?? testCatalogueModelMetadata({ modelMetadata: (authoring.modelMetadata ?? testCatalogue().modelMetadata) as ModelMetadataArtifact }),
       validator: { validate: validateCompiledAuthority },
     }),
-  }, modelMetadata === undefined);
+  }, modelMetadata === undefined, predecessors === undefined ? undefined
+    : { target: authoringDigest(authoring), predecessors: predecessors.map((predecessor) => ({ digest: authoringDigest(predecessor) })) });
 }
 
 let installed: InstalledCompiledGatewayAuthority | undefined;

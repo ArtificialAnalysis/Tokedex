@@ -241,12 +241,14 @@ kubectl -n tokedex patch deployment tokedex --type json -p '[
 kubectl -n tokedex scale deployment/tokedex --replicas=1
 kubectl -n tokedex rollout status deployment/tokedex --timeout=5m
 kubectl -n tokedex exec -i deployment/tokedex -- node /app/dist/cli.js catalogue status
+kubectl -n tokedex scale deployment/tokedex --replicas=0
+kubectl -n tokedex wait pod -l app.kubernetes.io/name=tokedex,app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway --for=delete --timeout=5m
 kubectl -n tokedex patch deployment tokedex --type json \
   -p '[{"op": "remove", "path": "/spec/template/spec/containers/0/command"}]'
 helm upgrade tokedex ./helm/tokedex -n tokedex -f "$values" --wait --timeout 10m
 ```
 
-Undo the swap before `helm upgrade`: the chart never sets `command`, so Helm leaves it in place.
+Scale to zero before you undo the swap, so the gateway starts only when `helm upgrade` starts it, with the image in `$values`. Undo the swap before `helm upgrade`: the chart never sets `command`, so Helm leaves it in place. If your values turn on `autoscaling`, first run `helm upgrade` with `--set autoscaling.enabled=false`, or the autoscaler starts the gateway again.
 
 Replace `catalogue status` with the command you need.
 

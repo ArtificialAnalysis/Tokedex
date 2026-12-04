@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:2cbc495c1d1b1e368ca30b1b0bdbb781c66f8c8c29e9cb49a0f0e6acca65a5c6",
+      "contentDigest": "sha256:0b57abf8f17c541dea418b3bcf6ac6069d7688f7f2b9012c8007e2085d3c1abc",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -3058,17 +3058,17 @@
           "providerId": "xai"
         }
       ],
-      "revision": "sha256:e6d0e8b46a9b1b7997477b4ce750a48c4a6c57e6ecd56648a335c70be680a87b",
+      "revision": "sha256:f335eeeec733a47a747ca4a9e4417fa2f44636fedca2784107b2ecaac604768d",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-        "sourceSnapshotDigest": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "sourceSnapshotDigest": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:4bb11adf9d4ecb414adbc13f686d38b4ddb25d0581d9e4bcf4f1c32fabf9b373",
+      "contentDigest": "sha256:88063bc5b80b3c420a1d28561bdb5ecfeccfcefde3314cbbe1ee685d64e8e9c5",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -12943,9 +12943,9 @@
           "providerTenantId": "xai-default"
         }
       ],
-      "revision": "sha256:162aab8c38bff8f82c79c1e5afe9579c2de0f26201d6d196c1ae25fd907da276",
+      "revision": "sha256:a67486aa941b96ccfb032365b5168411ad3b276ecaeef4c8581b10f51c6b96eb",
       "revisionInputs": {
-        "authorityRevision": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "authorityRevision": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -13128,7 +13128,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:a141175d39cab6d9eede97eaeaac706f8a52b2b4e3b5b9e9403a390633b6eb29",
+    "contentDigest": "sha256:e00a59aec3dfc046a23c360f7e9d1611ada883a66a13d742462c6bc7eb57ef30",
     "deploymentGroups": [
       {
         "canonicalModelId": "aa-release:fixture-release-7",
@@ -30113,22 +30113,22 @@
         "strategySource": "reviewed"
       }
     ],
-    "revision": "sha256:6d56b94afa17b353441796c52a726ff77b2fe9e46f5083982913bb1ee72419a7",
+    "revision": "sha256:b6e8a69cccd0c681b13768d87f63d4f66d2bb1473f4a8feee45cbbcee05cb5b0",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:8b02799a79a041b3be53edad5f533fb7ba8c3a38f8ab98e4e3b841c6266bf9b2",
+      "adapterRegistryDigest": "sha256:a3d8c324804671360d87f36fe11fdd61e6b2fbdb47096300f407e3a8152ad03e",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:de55e2377a3a79b243a11425d0eb9e6cd1eb4653ca06dbc4f836470e16efe9b6",
-        "revision": "sha256:d9a31e86542c7a77b5a699853e952b129a5214c95ebb1295c283776d0bf7b66c"
+        "contentDigest": "sha256:9bc45d7e4e917d601d287290386dee4097ce081cf6d8d5db4a3758dd3807b6dd",
+        "revision": "sha256:af6ac7b09949de2b67f473d3003e7b7435de8c3989c362bfb273ed4a20e6f1a1"
       },
-      "catalogueDigest": "sha256:2cbc495c1d1b1e368ca30b1b0bdbb781c66f8c8c29e9cb49a0f0e6acca65a5c6",
+      "catalogueDigest": "sha256:0b57abf8f17c541dea418b3bcf6ac6069d7688f7f2b9012c8007e2085d3c1abc",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:33d665840f6be84c9c5a0794ffa42a82b57d2a7f86f68cb307676a9284a865dd",
-      "projectionContractRegistryDigest": "sha256:a2a793a970ee4c18ea17796c2e50ac768f1ffa6509c43b9aa032d7a981421ebb",
-      "reviewedSourceDigest": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093",
-      "routingStrategyRegistryDigest": "sha256:f576e5a1df11f6843a28257606672349e443bc836cb16801b6c8a8b8073d7fe5",
+      "modelGroupStrategyRegistryDigest": "sha256:4f31bb4b43475f23f36e7f5f8641c74bd7e424f5f17b32c4b4227af32ac6f444",
+      "projectionContractRegistryDigest": "sha256:167bb972e97715864621b307c5ac35c1d44d859ea32806e8d5a13df058807cd7",
+      "reviewedSourceDigest": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e",
+      "routingStrategyRegistryDigest": "sha256:6bd700d4b6c136f628c7d361691fa65eed7f48786c725b6f2737488ee244f575",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-      "tenantConfigurationDigest": "sha256:4bb11adf9d4ecb414adbc13f686d38b4ddb25d0581d9e4bcf4f1c32fabf9b373"
+      "tenantConfigurationDigest": "sha256:88063bc5b80b3c420a1d28561bdb5ecfeccfcefde3314cbbe1ee685d64e8e9c5"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
@@ -31977,7 +31977,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:8b02799a79a041b3be53edad5f533fb7ba8c3a38f8ab98e4e3b841c6266bf9b2",
+      "contentDigest": "sha256:a3d8c324804671360d87f36fe11fdd61e6b2fbdb47096300f407e3a8152ad03e",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -53017,9 +53017,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:5bf568aaeced3d2fe5076dde4ac86ed55ad4944ff43eab6ac4055ffed1ee159a",
+      "revision": "sha256:4e1b4cec09f3b66efd85d7e34924c755f2aa0227617292f4d797a81b8fda991b",
       "revisionInputs": {
-        "authorityRevision": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "authorityRevision": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -53634,8 +53634,7 @@
           "phase": "replay",
           "requiredBehaviorContractIds": [
             "behavior.responses.history.v1",
-            "behavior.openai.responses.function-roundtrip.v1",
-            "behavior.openai.responses.reasoning.v1"
+            "behavior.openai.responses.function-roundtrip.v1"
           ],
           "semanticOperationId": "responses"
         },
@@ -53822,7 +53821,7 @@
           "semanticOperationId": "chat.completions"
         }
       ],
-      "contentDigest": "sha256:de55e2377a3a79b243a11425d0eb9e6cd1eb4653ca06dbc4f836470e16efe9b6",
+      "contentDigest": "sha256:9bc45d7e4e917d601d287290386dee4097ce081cf6d8d5db4a3758dd3807b6dd",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -55235,9 +55234,9 @@
           "parameterId": "reasoning.summary"
         }
       ],
-      "revision": "sha256:d9a31e86542c7a77b5a699853e952b129a5214c95ebb1295c283776d0bf7b66c",
+      "revision": "sha256:af6ac7b09949de2b67f473d3003e7b7435de8c3989c362bfb273ed4a20e6f1a1",
       "revisionInputs": {
-        "authorityRevision": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "authorityRevision": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -57618,10 +57617,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:33d665840f6be84c9c5a0794ffa42a82b57d2a7f86f68cb307676a9284a865dd",
-      "revision": "sha256:7ff8fe5049f3ceca8cd456b0cf7d0b80910260692b6255b905da1034cfaf7c4a",
+      "contentDigest": "sha256:4f31bb4b43475f23f36e7f5f8641c74bd7e424f5f17b32c4b4227af32ac6f444",
+      "revision": "sha256:a1876ea1fe2376d502701d86d3cd06dac361af89879fa706bf96b4bb8cbd0b4b",
       "revisionInputs": {
-        "authorityRevision": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "authorityRevision": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -57707,7 +57706,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:a2a793a970ee4c18ea17796c2e50ac768f1ffa6509c43b9aa032d7a981421ebb",
+      "contentDigest": "sha256:167bb972e97715864621b307c5ac35c1d44d859ea32806e8d5a13df058807cd7",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -58711,17 +58710,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:6c12e273eacfe4fb993058d85175a73ec8e0af7f01898ed67baf724f9284856c",
+      "revision": "sha256:5f096e38fbbc1ceadfc39e218312f3f00cc7dc9acceb5b71f3c29d7054bf6bba",
       "revisionInputs": {
-        "authorityRevision": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "authorityRevision": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:f576e5a1df11f6843a28257606672349e443bc836cb16801b6c8a8b8073d7fe5",
-      "revision": "sha256:a6a1bbbd560c736c03f2a201b50e5732dbe9e57e4c71bf8db20ad2920e9e5766",
+      "contentDigest": "sha256:6bd700d4b6c136f628c7d361691fa65eed7f48786c725b6f2737488ee244f575",
+      "revision": "sha256:7049e85941330a8109fb834792b5176ce04de898ef219e6b7222ce07901d733e",
       "revisionInputs": {
-        "authorityRevision": "sha256:697484448ecda7796d4b7c5189335fd56bc2f4bdea60377c2e4dfa6564dc2093"
+        "authorityRevision": "sha256:fbf20cbcf291cbcaa5695d146d0e732b537c18c573a7cca452037f433a23689e"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

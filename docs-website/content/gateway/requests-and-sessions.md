@@ -100,7 +100,7 @@ For what each error code means to a caller, see [Errors, limits and request IDs]
 
 ## Follow a whole session
 
-A session groups the requests of one run, such as a coding agent's task. Claude Code and Codex send a session ID themselves, and any client can send the `x-tokedex-trajectory-id` header. Have your own agents and batch jobs send it, so a failed request is found with the run it belongs to. A session belongs to the key that sent it.
+A session groups the requests of one run, such as a coding agent's task. Claude Code, Codex, OpenCode and goose send a session ID themselves. So does any client that sends LiteLLM's `x-litellm-session-id`, Helicone's `helicone-session-id` or a plain `x-session-id` header, and any client can send the `x-tokedex-trajectory-id` header. Have your own agents and batch jobs send it, so a failed request is found with the run it belongs to. A session belongs to the key that sent it.
 
 :::when interface=dashboard
 

@@ -238,8 +238,8 @@ const apiKeys = namespace('api-keys', 'Manage API keys (tokedex_ik_)', [
 
 const providerKeys = (prefix: string) => namespace(prefix, 'Manage provider credential bindings', [
   command(`${prefix} list`, 'List provider credential binding names', [], {
-    description: `Read binding names, sources and public provider settings. Credential values stay hidden. ${maskedRead}`,
-    output: { version: 1, fields: [field('bindings', 'public-binding[]', 'Binding names, source kinds and optional public setting with label and value')] },
+    description: `Read binding names, sources and public provider settings. Lists every value the compiled catalogue binds, as the init wizard asks for them: each provider's key, a companion its signing profile requires (an AWS access key id), a Bedrock API key it accepts instead, and each setting, set or not; each can be set by name with ${prefix} set. Credential values stay hidden. ${maskedRead}`,
+    output: { version: 1, fields: [field('bindings', 'public-binding[]', 'Binding names, source kinds, what the catalogue binds each as (key, companion, bearer-token or slot) and optional public setting with label and value')] },
     operation: { id: `${prefix.replaceAll(' ', '.')}.list`, target: 'http', effect: 'read', availability: 'implemented', http: fixedHttp('GET /control/keys') },
   }),
   command(`${prefix} set`, 'Set a provider credential from a file or stdin', [
@@ -248,7 +248,7 @@ const providerKeys = (prefix: string) => namespace(prefix, 'Manage provider cred
     { ...option('setting', 'Set a public provider setting as BINDING=VALUE. Repeat for multiple settings.'), repeatable: true },
     { ...option('field-env', 'Read a companion credential as BINDING=VARIABLE from the named environment variable. Repeat for multiple companions.'), repeatable: true },
   ], { constraints: [{ kind: 'exactlyOne', options: ['value-file', 'value-stdin', 'value-env'] }],
-    description: `Read the credential from a protected owner-only file, bounded redirected stdin, or an explicitly named environment variable. Each credential is limited to 8192 UTF-8 bytes. When using --setting or --field-env, the gateway validates the catalogue configuration and saves all supplied fields together. Only public settings can be supplied literally. Dry-run reads no credential inputs or profiles, sends no request and creates nothing; its requested preview is not authoritative. ${publicRequestSafety} ${maskedWrite}`,
+    description: `Read the credential from a protected owner-only file, bounded redirected stdin, or an explicitly named environment variable. Each credential is limited to 8192 UTF-8 bytes. A credential holds no whitespace unless it is one JSON object, such as a service-account key, which may hold whitespace inside but none around it. When using --setting or --field-env, the gateway validates the catalogue configuration and saves all supplied fields together. Only public settings can be supplied literally. Dry-run reads no credential inputs or profiles, sends no request and creates nothing; its requested preview is not authoritative. ${publicRequestSafety} ${maskedWrite}`,
     examples: [{ command: `${commandName} providers keys set --name AWS_BEDROCK_API_KEY --value-env BEDROCK_KEY --setting AWS_BEDROCK_REGION=us-west-2`, description: 'Save a Bedrock API key and its region together' }],
     output: { version: 1, fields: [field('binding', 'binding-outcome', 'Public binding name and set status only'), field('preview', 'write-preview|null', 'Requested change, unchecked by the gateway; null after execution')] },
     operation: { id: `${prefix.replaceAll(' ', '.')}.set`, ...write, availability: 'implemented', http: fixedHttp('PUT /control/keys/:name') } }),

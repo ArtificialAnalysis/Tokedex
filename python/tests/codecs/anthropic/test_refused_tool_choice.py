@@ -1,4 +1,4 @@
-"""A model whose Messages wire record refuses a forced tool choice is refused before dispatch.
+"""Messages wire restrictions on forced tool choice are enforced before dispatch.
 
 The TypeScript reference is ``codecs/src/anthropic/ignored-wire-controls.test.ts``.
 """
@@ -19,7 +19,6 @@ _WIRE: dict[str, str] = {
     "adaptiveThinking": "accepted",
     "outputEffort": "accepted",
     "disabledThinking": "refused",
-    "toolChoice": "refused",
 }
 _TOOL: dict[str, Any] = {
     "type": "function",
@@ -28,7 +27,7 @@ _TOOL: dict[str, Any] = {
 }
 
 
-def _encode(tool_choice: Any) -> dict[str, Any]:
+def _encode(tool_choice: Any, support: str) -> dict[str, Any]:
     request: dict[str, Any] = {
         "model": "fixture-refusing-model",
         "input": "Look it up.",
@@ -41,18 +40,23 @@ def _encode(tool_choice: Any) -> dict[str, Any]:
         "upstreamModelId": "fixture-refusing-model",
         "operation": {"providerDialectId": MESSAGES},
         "limits": {"maxOutputTokens": 4096},
-        "native": {"messagesWire": _WIRE},
+        "native": {"messagesWire": {**_WIRE, "toolChoice": support}},
     }
     return encode_request(request, deployment, load_provider_facts())
 
 
 @pytest.mark.parametrize("tool_choice", ["required", {"type": "function", "name": "lookup"}])
-def test_a_forced_choice_is_refused(tool_choice: Any) -> None:
+@pytest.mark.parametrize("support", ["refused", "unsupported"])
+def test_a_forced_choice_is_refused(tool_choice: Any, support: str) -> None:
     with pytest.raises(FidelityError) as raised:
-        _encode(tool_choice)
-    assert raised.value.issues[0].path == "$.toolChoice"
+        _encode(tool_choice, support)
+    issue = raised.value.issues[0]
+    assert issue.path == "$.toolChoice"
+    if support == "unsupported":
+        assert issue.feature == "a forced tool choice outside the reviewed Messages contract"
 
 
 @pytest.mark.parametrize("tool_choice", ["auto", "none"])
-def test_auto_and_none_reach_the_wire(tool_choice: str) -> None:
-    assert _encode(tool_choice)["tool_choice"] == {"type": tool_choice}
+@pytest.mark.parametrize("support", ["refused", "unsupported"])
+def test_auto_and_none_reach_the_wire(tool_choice: str, support: str) -> None:
+    assert _encode(tool_choice, support)["tool_choice"] == {"type": tool_choice}

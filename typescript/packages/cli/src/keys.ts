@@ -326,6 +326,8 @@ export async function apiKeysRotate(parsed: ParsedCommand, env: Environment): Pr
   }
 }
 
+const CREDENTIAL_KINDS: readonly NonNullable<Binding['kind']>[] = ['key', 'companion', 'bearer-token', 'slot'];
+
 export async function providerKeysList(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
   const connection = bearerConnection(parsed, env);
   const route = 'GET /control/keys' satisfies HttpRoute;
@@ -335,10 +337,15 @@ export async function providerKeysList(parsed: ParsedCommand, env: Environment):
   const records = value.map((entry: unknown) => {
     if (!record(entry) || !text(entry.name, [connection.token]) ||
       (entry.source !== 'store' && entry.source !== 'environment' && entry.source !== 'unset')) throw invalidResponse();
+    // What the catalogue binds the name as (key, companion, bearer-token or slot), as the init wizard asks for it; an older
+    // gateway does not say, and a stored credential no binding claims has none.
+    const kind = entry.kind;
+    if (kind !== undefined && !CREDENTIAL_KINDS.includes(kind as NonNullable<Binding['kind']>)) throw invalidResponse();
+    const listed = { name: entry.name, source: entry.source, ...(kind === undefined ? {} : { kind: kind as NonNullable<Binding['kind']> }) } satisfies Pick<Binding, 'name' | 'source' | 'kind'>;
     const setting = entry.setting;
-    if (setting === undefined) return { name: entry.name, source: entry.source } satisfies Pick<Binding, 'name' | 'source'>;
+    if (setting === undefined) return listed;
     if (!record(setting) || !text(setting.label, [connection.token]) || (setting.value !== null && !text(setting.value, [connection.token]))) throw invalidResponse();
-    return { name: entry.name, source: entry.source, setting: { label: setting.label, value: setting.value } } satisfies Pick<Binding, 'name' | 'source' | 'setting'>;
+    return { ...listed, setting: { label: setting.label, value: setting.value } } satisfies Pick<Binding, 'name' | 'source' | 'kind' | 'setting'>;
   });
   return { bindings: maskedOutput({ request: { method: 'GET', path }, response: value, output: { records } }, [connection.token]).records };
 }
@@ -362,8 +369,22 @@ function providerFieldOptions(parsed: ParsedCommand, option: 'setting' | 'field-
 }
 
 function validProviderCredential(value: unknown, configuration: boolean): value is string {
-  return typeof value === 'string' && value.trim() !== '' && Buffer.byteLength(value) <= 8192
-    && !(configuration ? /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u : /[\s\x00-\x1f\x7f]/u).test(value);
+  if (typeof value !== 'string' || value.trim() === '' || Buffer.byteLength(value) > 8192) return false;
+  if (configuration) return !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+  return !/[\s\x00-\x1f\x7f]/u.test(value) || jsonObjectCredential(value);
+}
+
+/**
+ * One JSON object, such as a service-account key, whose interior may hold JSON whitespace (its private key does even when
+ * compacted), with none around it and no other whitespace or control character. providerKeysSet sends one as a jsonCredential
+ * write, which the gateway takes only for a binding that reads JSON.
+ */
+function jsonObjectCredential(value: string): boolean {
+  if (value !== value.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|[^\S \t\n\r]/u.test(value)) return false;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch { return false; }
 }
 
 export async function providerKeysSet(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
@@ -383,7 +404,7 @@ export async function providerKeysSet(parsed: ParsedCommand, env: Environment): 
   const raw = typeof source === 'string' ? env[source] : typeof file === 'string' ? readTokenFile(file) : await readSecretStdin();
   const value = typeof source === 'string' ? raw : raw?.replace(/\r?\n$/u, '');
   if (!validProviderCredential(value, configuration)) throw usageError(
-    'Invalid provider credential input.', 'Supply a nonempty UTF-8 credential of at most 8192 bytes via protected file, redirected stdin or explicit environment selector.');
+    'Invalid provider credential input.', 'Supply a nonempty UTF-8 credential of at most 8192 bytes, without whitespace unless it is one JSON object such as a service-account key, via protected file, redirected stdin or explicit environment selector.');
   const credentials = new Map([[name, value]]);
   for (const [binding, selector] of selectors) {
     const companion = env[selector];
@@ -393,7 +414,10 @@ export async function providerKeysSet(parsed: ParsedCommand, env: Environment): 
   const secrets = [...credentials.values()];
   if (secrets.some((secret) => name.includes(secret))) throw usageError('A credential binding name must not contain the credential.');
   const route = 'PUT /control/keys/:name' satisfies HttpRoute;
-  const body = (configuration ? { configuration: { settings: Object.fromEntries(settings), credentials: Object.fromEntries(credentials) } } : { value }) satisfies HttpRequestBody<typeof route>;
+  // A value holding whitespace can only be one JSON object (checked above), so it goes as a jsonCredential write: the
+  // gateway takes it only for a binding that reads JSON, checked as it seals, and a gateway that predates it refuses it.
+  const body = (configuration ? { configuration: { settings: Object.fromEntries(settings), credentials: Object.fromEntries(credentials) } }
+    : /\s/u.test(value) ? { jsonCredential: value } : { value }) satisfies HttpRequestBody<typeof route>;
   const path = route.slice(4).replace(':name', encodeURIComponent(name));
   preflightRequest({ method: 'PUT', path, body }, [connection.token, ...secrets]);
   const reply = await requestJson(connection, path, { method: 'PUT', body });

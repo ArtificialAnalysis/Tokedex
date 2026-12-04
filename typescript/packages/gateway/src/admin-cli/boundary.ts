@@ -61,6 +61,9 @@ const PUBLIC_FIELD_NAMES: Readonly<Record<string, string>> = {
   // The virtual keys that still name each removed or changed address.
   keyIds: 'affectedIds',
   keyId: 'id',
+  // The access-store scopes a catalogue review read, and whether it could read them.
+  keyScopes: 'accessScopes',
+  keyScopesUnavailable: 'accessScopesUnavailable',
   sortKeys: 'sortCriteria',
   credentialSources: 'bindingSources',
 };

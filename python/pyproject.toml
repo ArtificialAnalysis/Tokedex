@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "tokedex"
 dynamic = ["version"]
-description = "Tokedex Python SDK for multi-provider LLM routing."
+description = "Tokedex Python SDK for routing requests to language models across providers."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

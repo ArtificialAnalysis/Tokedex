@@ -102,6 +102,8 @@ app.kubernetes.io/component: gateway
 - name: TOKEDEX_COMMIT_SHA
   value: {{ . | quote }}
 {{- end }}
+- name: TOKEDEX_CATALOGUE_UPGRADE
+  value: {{ .Values.catalogue.upgrade | quote }}
 {{- if ne $postgres.mode "disabled" }}
 {{- range list "TOKEDEX_FINGERPRINT_KEY" "TOKEDEX_VERIFIER_ROOT" }}
 {{ include "tokedex.secretEnv" (dict "env" . "name" $root "key" .) }}

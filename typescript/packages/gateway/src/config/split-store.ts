@@ -1,22 +1,28 @@
 import { upstreamCapabilityFailure } from '@tokedex/provider-configuration';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import type { ConfigDocumentPair, ConfigDocumentPairStore } from '@tokedex/ports';
+import type { ConfigDocumentPair, ConfigDocumentPairStore, LockedAccessKeyScope } from '@tokedex/ports';
 import { GatewayError, type EnvSource } from '@tokedex/engine';
 import { contentDigest, TenantConfigurationSchema, type JsonValue } from '@tokedex/provider-configuration';
 import { assertArtifactDigest } from '@tokedex/provider-configuration/artifact-digests';
-import { createAdminConfiguration, narrowAdminAliases, verifyAdminPublication, authoringDigest, previewAdminTransition, type AdminTransitionPreview, type AdminConfiguration } from '../compiled/admin-configuration.js';
+import { adminClaimedAddresses, isCustomMember, servedPublicModelIds, createAdminConfiguration, narrowAdminAliases, verifyAdminPublication, authoringDigest, previewAdminTransition, adminDependencyChanges, type AdminDependencyChange, type AdminTransitionPreview, type AdminConfiguration } from '../compiled/admin-configuration.js';
+import { comparableRetiredAuthoring, type RetiredBehaviour } from './retired-catalogue-shapes.js';
+import { classifyCatalogueUpgrade, type ScopedAccessLoss } from './catalogue-upgrade-verdict.js';
+import { catalogueKeyScopesOf, type CatalogueKeyScope, type CatalogueKeyScopes } from './catalogue-key-scopes.js';
 import { type CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import { installedAdminConfiguration, preparedAdminConfiguration, type AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import { createStoreDocumentCodec, assertNoCredentialVersionRegression, assertQualificationClaimsPreserved, assertStoreGenerationSuccessor, StoreGenerationConflictError } from './store-document.js';
 import { initialStoreState, isStorePublicationId, nextStoreState, storeRevisionIdentity, type CatalogueRecovery, type StoreState } from './store-state.js';
 import { disabledAdminEntries } from '../compiled/admin-lifecycle.js';
-import type { DisabledAdminEntry } from '../compiled/admin-references.js';
+import { resolveAdminReferences, type DisabledAdminEntry } from '../compiled/admin-references.js';
 import type { ConfigStore, StoreWriteOptions } from './store.js';
-import { catalogueUpgradeReport } from '../compiled/catalogue-report.js';
-import { parseCatalogueReports } from '@tokedex/gateway-dashboard/client';
-import { publicModelIdKey, storedOperatorModelId } from '../compiled/operator/declarations.js';
-import { gatewayAdminLauncher } from '../admin-cli/launcher.js';
+import { catalogueRouterChanges, catalogueUpgradeReport } from '../compiled/catalogue-report.js';
+import { parseCatalogueReports, type CatalogueUpgradeReport } from '@tokedex/gateway-dashboard/client';
+import { publicModelIdKey, RESERVED_ADDRESS_PREFIX, storedOperatorModelId } from '../compiled/operator/declarations.js';
+import { customModelsLosingProviderAccess } from '../compiled/operator/provider-credentials.js';
+import { installedProviderHostedTemplate, providerHostedTemplate } from '@tokedex/custom-models';
+import type { CompiledDeployment, CompiledModelGroup } from '@tokedex/provider-configuration';
+import { gatewayAdminLauncher, quoteLauncherArgument } from '../admin-cli/launcher.js';
 
 const OPERATOR_SCHEMA = 'gateway-operator-config.v1';
 const CATALOGUE_SCHEMA = 'gateway-catalogue.v1';
@@ -47,14 +53,37 @@ export interface CatalogueReplacement {
     readonly changed: AdminTransitionPreview['changed'] | null;
     readonly addressKeys: AdminTransitionPreview['addressKeys'] | null;
     readonly unknownSemanticChange: boolean | null;
+    /** Sealed dependencies outside the exposure rows that changed; null when no comparison was computed. */
+    readonly dependencyChanges: readonly AdminDependencyChange[] | null;
+    /** Behaviours of the stored catalogue that this build retired, read through the retired-shape table. */
+    readonly retiredBehaviour?: readonly RetiredBehaviour[];
+    /** Active keys whose explicit scope names a model they would lose; null when no comparison was computed. */
+    readonly scopedAccessLost: readonly ScopedAccessLoss[] | null;
+    /** Every key scope compared, sorted; null when the access store could not be read. Binds the approval to these scopes. */
+    readonly keyScopes: readonly CatalogueKeyScope[] | null;
+    /** Removed addresses no key's explicit scope names: listed, not a reason to stop. */
+    readonly removedUnscoped: readonly string[] | null;
+    /** Custom models the new catalogue would disable by serving their id; null when no comparison was computed. */
+    readonly customModelsShadowed: readonly string[] | null;
+    readonly scopedProviderAccessLost: readonly ScopedAccessLoss[] | null;
+    /** Keys naming a built-in router whose stored resolution this build cannot compute: each stops the upgrade. */
+    readonly scopedRoutersUncompared?: readonly string[];
+    readonly customModelsUnavailable: readonly { readonly publicModelId: string; readonly reason: string }[] | null;
+    readonly customRouterMembersLost: readonly { readonly modelGroupId: string; readonly customModel: string }[];
+    /** Whether startup may adopt this upgrade without a person, and why not. */
+    readonly verdict: 'automatic' | 'review';
+    readonly reasons: readonly string[];
     readonly reviewDigest: string;
   };
 }
 export interface SplitConfigStore extends ConfigStore {
   readonly catalogueLocation: string;
-  readAtStartup(adopt?: (upgrade: PreparedCatalogueUpgrade) => Promise<StoreState>): Promise<StoreState | undefined>;
+  /** `keyScopes` reads the access store's key scopes for an upgrade review; without it every upgrade stops for review. */
+  readAtStartup(adopt?: (upgrade: PreparedCatalogueUpgrade) => Promise<StoreState>, keyScopes?: () => Promise<CatalogueKeyScopes>): Promise<StoreState | undefined>;
   encodePair(state: StoreState): ConfigDocumentPair;
-  prepareCatalogueReplacement(authoring?: CompiledGatewayAuthoring, approval?: string): Promise<CatalogueReplacement>;
+  /** `keyScopes` are the access store's scoped API keys, which the operator document never holds. */
+  /** `readAccessScopes` re-reads the scopes when the candidate is published, which refuses if they changed. */
+  prepareCatalogueReplacement(keyScopes: CatalogueKeyScopes, authoring?: CompiledGatewayAuthoring, approval?: string, readAccessScopes?: () => Promise<CatalogueKeyScopes>): Promise<CatalogueReplacement>;
 }
 /** What `catalogue rebuild` wrote: the recovery record that names the backup. */
 export interface CatalogueRebuild { readonly recovery: CatalogueRecovery }
@@ -78,6 +107,16 @@ export interface PreparedCatalogueRebuild {
   /** The installed reviewed router plan this rebuild adopts, and its router IDs. */
   readonly detachedPlan?: { readonly digest: string; readonly routers: readonly string[] };
   persist(): Promise<CatalogueRebuild>;
+}
+
+export interface PreparedCatalogueRestore {
+  /** Where the current catalogue is kept, so the restore can be undone. */
+  readonly kept: string;
+  /** The restored catalogue's authoring digest, when it names one. */
+  readonly restoredDigest: string | null;
+  /** Whether this build would serve the restored catalogue; usually not, since it was written by an earlier release. */
+  readonly servedByThisBuild: boolean;
+  persist(): Promise<void>;
 }
 
 export function createSplitConfigStore(
@@ -194,8 +233,8 @@ export function createSplitConfigStore(
     return { catalogue, generated };
   }
   function catalogueOutOfSync(text: string | undefined, storedRevision = 'unknown', error?: unknown,
-    recovery: 'rebuild' | 'review' | 'approval-required' = 'rebuild'): CatalogueOutOfSync {
-    return new CatalogueOutOfSync({ location: documents.catalogueLocation, storedRevision,
+    recovery: 'rebuild' | 'review' | 'approval-required' = 'rebuild', reasons: readonly string[] = []): CatalogueOutOfSync {
+    return new CatalogueOutOfSync({ location: documents.catalogueLocation, storedRevision, reasons,
       installedRevision: authoringDigest(installed.authoring), ownership: recovery !== 'rebuild' && error instanceof Error ? error : upstreamCapabilityFailure(error),
       ...(recovery === 'review' ? { recovery } : { recovery, digest: hash(text ?? '') }) });
   }
@@ -206,7 +245,8 @@ export function createSplitConfigStore(
     let raw: Record<string, unknown>;
     try {
       raw = record(value, 'catalogue');
-      expectKeys(raw, ['schemaVersion', 'authoring', 'digest', 'storeGeneration', 'storePublicationId', 'recovery', 'reports', 'detachedPlanDigest']);
+      // A later build records an exposure summary at publication; this build ignores it.
+      expectKeys(raw, ['schemaVersion', 'authoring', 'digest', 'storeGeneration', 'storePublicationId', 'recovery', 'reports', 'detachedPlanDigest', 'exposureSummary']);
       if (raw['detachedPlanDigest'] !== undefined && (typeof raw['detachedPlanDigest'] !== 'string' || !/^sha256:[0-9a-f]{64}$/u.test(raw['detachedPlanDigest']))) throw configuration('invalid detached plan digest');
       if (raw['schemaVersion'] !== CATALOGUE_SCHEMA) throw configuration('obsolete catalogue envelope');
       publicationOf(raw as unknown as CatalogueDocument);
@@ -242,16 +282,13 @@ export function createSplitConfigStore(
   function inspectCatalogue(text: string, catalogue = parseCatalogue(text, false)): CatalogueStartupInspection {
     const target = authoringDigest(installed.authoring);
     if (catalogue.digest === target) return { kind: 'equal' };
-    if (isKnownPredecessor(catalogue.digest, target)) {
-      if (installed.detachedRouters !== undefined) {
-        const tenant = TenantConfigurationSchema.safeParse(catalogue.authoring.tenantConfiguration);
-        if (catalogue.detachedPlanDigest !== undefined || !tenant.success ||
-          !installed.detachedRouters.every(({ modelGroupId }) => tenant.data.modelGroups?.some((row) => row.modelGroupId === modelGroupId))) {
-          return { kind: 'refused', refusal: catalogueOutOfSync(text, catalogue.digest,
-            configuration('detached router plan changes require catalogue preview and apply'), 'approval-required') };
-        }
-      }
-      return { kind: 'known-predecessor' };
+    // Whether a known predecessor is adopted is the upgrade review's verdict, which startup computes.
+    if (isKnownPredecessor(catalogue.digest, target)) return { kind: 'known-predecessor' };
+    // A newer release adopted its catalogue over this build's own: say so before trying to load it.
+    const adoption = catalogue.reports?.findLast((report) => report.source === target && report.target === catalogue.digest);
+    if (adoption !== undefined) {
+      return { kind: 'refused', refusal: new CatalogueOutOfSync({ location: documents.catalogueLocation, storedRevision: catalogue.digest, installedRevision: target,
+        ownership: undefined, recovery: 'review', upgradedBy: { backup: adoption.backup, storedCatalogueHash: hash(text) } }) };
     }
     try { parseCatalogue(text); }
     catch (error) {
@@ -290,15 +327,17 @@ export function createSplitConfigStore(
       throw new StoreGenerationConflictError(undefined, state.storeGeneration ?? 0);
     }
   }
-  function prepareRebuild(pair: ConfigDocumentPair, operator: ReturnType<typeof operatorState>, reason: CatalogueRecovery['reason'], publication = nextPublication(operator.state), previous?: CatalogueDocument) {
-    const digest = hash(pair.catalogue ?? '');
-    const id = `unreadable-${digest.slice(0, 16)}`;
+  // Every catalogue replacement saves the document it replaces under this name, so an image rollback has it to restore.
+  function catalogueBackup(text: string | undefined, kind: 'unreadable' | 'replaced') {
+    const digest = hash(text ?? '');
+    const id = `${kind}-${digest.slice(0, 16)}`;
+    return { digest, id, location: text === undefined ? null : documents.catalogueBackupLocation(id) };
+  }
+  function prepareRebuild(pair: ConfigDocumentPair, operator: ReturnType<typeof operatorState>, reason: CatalogueRecovery['reason'], publication = nextPublication(operator.state)) {
+    const { digest, id } = catalogueBackup(pair.catalogue, 'unreadable');
     const recovery: CatalogueRecovery = { hash: digest, backup: pair.catalogue === undefined ? null : documents.catalogueBackupLocation(id), timestamp: new Date().toISOString(), reason };
     const generated = createAdminConfiguration(installed.authoring, operator.aliases, operator.customModels, installed.memberRoots);
-    const report = previous === undefined ? undefined : catalogueUpgradeReport(previous.authoring, installed.authoring,
-      { ...operator.state, ...generated }, { id: publication.storePublicationId, backup: recovery.backup!, timestamp: recovery.timestamp }, installed);
     const { catalogue } = makeCatalogue({ ...operator.state, ...publication, catalogueRecovery: recovery,
-      ...(previous === undefined ? {} : { catalogueReports: [...(previous.reports ?? []), report!] }),
       adminConfiguration: generated.adminConfiguration, compiledAuthoring: generated.compiledAuthoring, catalogueAuthoring: installed.authoring });
     const review = lastReview;
     const plan = review === undefined ? undefined : { digest: review.digest,
@@ -317,6 +356,186 @@ export function createSplitConfigStore(
       return state;
     } };
   }
+  /**
+   * The one review `catalogue preview`, `catalogue apply` and startup use. `approval` is the review digest an
+   * operator accepted, or STARTUP_ADOPTION, which only startup passes for an automatic verdict; either binds the
+   * write to this review.
+   */
+  function reviewReplacement(pair: ConfigDocumentPair, accessScopes: CatalogueKeyScopes, authoring: CompiledGatewayAuthoring, approval?: string | typeof STARTUP_ADOPTION) {
+    if (pair.operator === undefined) throw configuration('no saved operator configuration');
+    const operator = operatorState(pair.operator);
+    if (pair.catalogue === undefined) throw catalogueOutOfSync(pair.catalogue);
+    let previous: CatalogueDocument;
+    let knownPredecessor: boolean;
+    try {
+      previous = parseCatalogue(pair.catalogue, false);
+      // Reviewed predecessors can be compiled for comparison even when this
+      // build's runtime no longer admits their registries for serving.
+      knownPredecessor = isKnownPredecessor(previous.digest, authoringDigest(installed.authoring));
+      if (!knownPredecessor) previous = parseCatalogue(pair.catalogue);
+    }
+    catch (error) {
+      if (error instanceof CatalogueOutOfSync || !(error instanceof UnreadableCatalogue)) throw error;
+      throw catalogueOutOfSync(pair.catalogue, 'unknown', error);
+    }
+    const roots = installed.memberRoots;
+    const generated = createAdminConfiguration(authoring, operator.aliases, operator.customModels, roots);
+    const admitted = installed.admit(generated.compiled, authoring);
+    const plan = routerReview(admitted);
+    const publication = latestPublication(operator.state, previous);
+    const beforeState = { ...operator.state, ...publication,
+      ...(previous.reports === undefined ? {} : { catalogueReports: previous.reports }),
+      ...(previous.recovery === undefined ? {} : { catalogueRecovery: previous.recovery }),
+      adminConfiguration: generated.adminConfiguration, compiledAuthoring: generated.compiledAuthoring, catalogueAuthoring: authoring };
+    const expectedStoreRevision = storeRevisionIdentity(beforeState);
+    // Repeated previews of the same exact proposal must name the same target.
+    // Derive its opaque ID from the preceding random publication ID and proposal.
+    const seed = hash(JSON.stringify([publication.storePublicationId, expectedStoreRevision, authoringDigest(authoring), plan?.digest]));
+    const proposed = nextStoreState(beforeState, beforeState, `${seed.slice(0, 8)}-${seed.slice(8, 12)}-4${seed.slice(13, 16)}-8${seed.slice(17, 20)}-${seed.slice(20, 32)}`);
+
+    // Reviewed predecessors can contain shapes this build retired. Their seals
+    // still identify the exact stored source. A retired shape the table names
+    // exactly is rewritten in memory for the comparison only; any other
+    // leaves the comparison uncomputed.
+    let baseline: ReturnType<typeof createAdminConfiguration> | undefined;
+    let retiredBehaviour: readonly RetiredBehaviour[] | undefined;
+    let comparable = previous.authoring;
+    try { baseline = createAdminConfiguration(previous.authoring, operator.aliases, operator.customModels, roots); }
+    catch (error) {
+      if (!knownPredecessor || !(error instanceof Error)) throw error;
+      const retired = comparableRetiredAuthoring(previous.authoring, installed.authoring);
+      if (retired !== undefined) {
+        try { baseline = createAdminConfiguration(retired.authoring, operator.aliases, operator.customModels, roots); retiredBehaviour = retired.retiredBehaviour; comparable = retired.authoring; }
+        catch (retry) { if (!(retry instanceof Error)) throw retry; }
+      }
+    }
+    const dependencyChanges = baseline === undefined ? null : adminDependencyChanges(baseline.compiledAuthoring, generated.compiledAuthoring);
+    // The split store's operator document never holds API keys (its codec drops `virtualKeys`): they live in the
+    // access store, and the caller reads their scopes from there.
+    const keyScopes = accessScopes === 'unavailable' ? null : accessScopes;
+    // Built-in routers are attached at admission, not held inline: each side's rows as the admitted plan serves
+    // them, with the member-only Group ids the compiled groups use. The stored side counts only when this build
+    // derives the plan the store serves (its digest, or the operator's approval bound to it); otherwise, or if it
+    // cannot be computed, its routers are uncompared.
+    const routerIds = new Set((installed.detachedRouters ?? []).map(({ modelGroupId }) => modelGroupId));
+    const servedRouters = (admittedAuthority: typeof admitted) => (admittedAuthority.composition.admittedPlan?.modelGroups ?? [])
+      .filter(({ modelGroupId }) => routerIds.has(modelGroupId));
+    // The plan the store served: the operator's approval bound to this publication when there is one, else the
+    // catalogue document's digest. None means the store served no built-in routers.
+    const boundApproval = operator.approval?.cataloguePublicationId === previous.storePublicationId ? operator.approval.planDigest : undefined;
+    const servedPlanDigest = boundApproval ?? previous.detachedPlanDigest;
+    let routersBefore: readonly CompiledModelGroup[] | undefined = [];
+    if (baseline !== undefined && servedPlanDigest !== undefined) {
+      try {
+        const admittedBefore = installed.detachedRouters === undefined ? undefined : installed.admit(baseline.compiled, comparable);
+        routersBefore = admittedBefore !== undefined && routerReview(admittedBefore)?.digest === servedPlanDigest ? servedRouters(admittedBefore) : undefined;
+      } catch (error) { if (!(error instanceof Error)) throw error; routersBefore = undefined; }
+    }
+    // Unverified, the stored routers may include ones this build retired, so every reserved address counts.
+    const builtInRouterIds = new Set((installed.detachedRouters ?? []).map(({ publicModelId }) => publicModelId));
+    const scopedRoutersUncompared = routersBefore !== undefined ? [] : (keyScopes ?? [])
+      .filter((key) => key.allowedModels?.some((model) => builtInRouterIds.has(model) || publicModelIdKey(model).startsWith(RESERVED_ADDRESS_PREFIX)) === true).map((key) => key.keyId);
+    const { added, removed, changed, addressKeys, unknownSemanticChange, access, scopedAccess } = baseline === undefined
+      ? { added: null, removed: null, changed: null, addressKeys: null, unknownSemanticChange: true, access: null, scopedAccess: null }
+      : previewAdminTransition({
+        baseline: baseline.compiledAuthoring, candidate: generated.compiledAuthoring,
+        virtualKeys: operator.state.config.virtualKeys ?? [], storeRevision: storeRevisionIdentity(beforeState),
+        includeAdditiveChanges: true, scopedKeys: keyScopes ?? [],
+        detachedRouters: { before: routersBefore ?? [], after: servedRouters(admitted) },
+        ...(roots === undefined ? {} : { roots }),
+      });
+    const address = ({ publicModelId, clientDialectId }: { readonly publicModelId: string; readonly clientDialectId: string }) => `${publicModelId} on ${clientDialectId}`;
+    const losses = (modelScoped: boolean) => access === null || scopedAccess === null || keyScopes === null ? null : scopedAccess
+      .filter((delta) => delta.removed.length > 0 && delta.unrestricted !== modelScoped)
+      .map((delta) => ({ keyId: delta.keyId ?? null, addresses: delta.removed.map((entry) => entry.replace('\0', ' on ')).sort() }));
+    // A key scoped to models stops the upgrade when it loses one; a key confined only to providers is listed.
+    const scopedAccessLost = losses(true);
+    const scopedProviderAccessLost = losses(false);
+    const removedUnscoped = removed === null ? null : removed
+      .filter((exposure) => !(keyScopes ?? []).some((key) => key.allowedModels?.includes(exposure.publicModelId) === true)).map(address).sort();
+    // Reviewed serving wins over a custom model with the same id. Built-in router ids were never available to custom models.
+    const claimed = (plan: Parameters<typeof servedPublicModelIds>[0]) => adminClaimedAddresses(servedPublicModelIds(plan), operator.aliases).map(publicModelIdKey);
+    const customModelsShadowed = baseline === undefined ? null : (() => {
+      const before = new Set([...claimed(baseline.compiled), ...(installed.detachedRouters ?? []).map(({ publicModelId }) => publicModelIdKey(publicModelId))]);
+      const after = new Set(claimed(admitted.input as Parameters<typeof servedPublicModelIds>[0]));
+      return operator.customModels.flatMap((model) => { const id = storedOperatorModelId(model); return id === undefined ? [] : [id]; })
+        .filter((id) => after.has(publicModelIdKey(id)) && !before.has(publicModelIdKey(id))).sort();
+    })();
+    // A custom model on a catalogue provider's API and key, through the runtime's own check: listed when the
+    // stored catalogue admits it, as the build that installed that catalogue would, and the new one does not.
+    const storedDeployments = (baseline?.compiled as { readonly deployments?: readonly CompiledDeployment[] } | undefined)?.deployments ?? [];
+    const customModelsUnavailable = baseline === undefined ? null : customModelsLosingProviderAccess(operator.customModels,
+      { input: baseline.compiled, installed: (provider, protocol) => providerHostedTemplate(storedDeployments, provider, protocol) },
+      { input: admitted.input, installed: installedProviderHostedTemplate });
+    // A custom router keeps serving without a custom member it names, so losing one is listed with the router.
+    const lostCustomModels = new Set([...customModelsShadowed ?? [], ...(customModelsUnavailable ?? []).map((model) => model.publicModelId)].map(publicModelIdKey));
+    const customRouterMembersLost = Object.entries(operator.aliases.modelGroups ?? {}).flatMap(([modelGroupId, group]) => group.members.flatMap((member) =>
+      isCustomMember(member) && lostCustomModels.has(publicModelIdKey(member.customModel)) ? [{ modelGroupId, customModel: member.customModel }] : []));
+    // Only what the upgrade newly disables: an entry the stored catalogue already left disabled is no change.
+    const disabledBefore = baseline === undefined ? new Set<string>()
+      : new Set(resolveAdminReferences(comparable, operator.aliases).disabled.map((entry) => `${entry.kind}\0${entry.id}`));
+    const disabled = disabledAdminEntries(proposed, { authoring, admit: installed.admit, ...(roots === undefined ? {} : { memberRoots: roots }) }, admitted)
+      .filter((entry) => !disabledBefore.has(`${entry.kind}\0${entry.id}`));
+    const reviewed = { added, removed, changed, customModelsShadowed, customModelsUnavailable, customRouterMembersLost, addressKeys, unknownSemanticChange, dependencyChanges,
+      ...(retiredBehaviour === undefined ? {} : { retiredBehaviour }), kind: 'catalogue-replacement.v1' as const,
+      expectedStoreRevision, targetStoreRevision: storeRevisionIdentity(proposed),
+      previousCatalogueRevision: hash(pair.catalogue),
+      ...(plan === undefined ? {} : { detachedPlan: { previousDigest: previous.detachedPlanDigest ?? null, candidateDigest: plan.digest, effective: plan.effective } }),
+      candidateDigest: authoringDigest(authoring), scopedAccessLost, scopedProviderAccessLost, keyScopes,
+      ...(scopedRoutersUncompared.length === 0 ? {} : { scopedRoutersUncompared }), ...(accessScopes === 'unavailable' ? { keyScopesUnavailable: true as const } : {}), removedUnscoped, disabled };
+    const review = { ...reviewed, ...classifyCatalogueUpgrade(reviewed, installed.detachedRouters) };
+    const reviewDigest = contentDigest('gateway-catalogue/review.v1', review as unknown as JsonValue);
+    if (typeof approval === 'string' && approval !== reviewDigest) {
+      throw configuration('catalogue approval does not match the current store revision and candidate plan; run catalogue preview again');
+    }
+
+    // The report names the backup the replacing write saves. Reports are not part of the store revision or the review.
+    // It reads the stored catalogue through the same retired-shape rewrite; one this build still cannot read gets a minimal report.
+    const facts = { id: proposed.storePublicationId!, backup: catalogueBackup(pair.catalogue, 'replaced').location!, timestamp: new Date().toISOString() };
+    let routerChanges: CatalogueUpgradeReport['routerChanges'];
+    if (baseline !== undefined) {
+      try { routerChanges = catalogueRouterChanges(routerReview(installed.admit(baseline.compiled, comparable))?.effective, plan?.effective); }
+      catch (error) { if (!(error instanceof Error)) throw error; }
+    }
+    const listed = { verdict: review.verdict, reasons: review.reasons, ...(routerChanges === undefined ? {} : { routerChanges }),
+      ...(retiredBehaviour === undefined ? {} : { retiredBehaviour }), ...(dependencyChanges === null ? {} : { dependencyChanges }),
+      ...(removedUnscoped === null ? {} : { removedUnscoped }) };
+    let report: CatalogueUpgradeReport;
+    try { report = { ...catalogueUpgradeReport(comparable, authoring, proposed, facts, installed), source: previous.digest, ...listed }; }
+    catch (error) {
+      if (!(error instanceof Error)) throw error;
+      report = { ...facts, source: previous.digest, target: authoringDigest(authoring), acknowledgedAt: null, modelsAdded: [], modelsRemoved: [], priceChanges: [],
+        disabled: disabledAdminEntries(proposed, { authoring, admit: installed.admit, ...(roots === undefined ? {} : { memberRoots: roots }),
+          ...(installed.detachedRouters === undefined ? {} : { detachedRouters: installed.detachedRouters }) }, admitted).map(({ kind, id, message }) => ({ kind, id, reason: message })),
+        comparisonUnavailable: true, ...listed };
+    }
+    const candidate: StoreState = { ...proposed, catalogueReports: [...(previous.reports ?? []), report] };
+    // Startup approves its own review only when the verdict is automatic; any other verdict records no approval.
+    const approved = approval === STARTUP_ADOPTION ? (review.verdict === 'automatic' ? reviewDigest : undefined) : approval;
+    remember(pair, beforeState, { comparisonUnavailable: baseline === undefined, ...(approved === undefined ? {} : { approval: {
+      candidateRevision: review.targetStoreRevision, planDigest: plan?.digest, authoringDigest: review.candidateDigest,
+    } }) });
+    return { beforeState, candidate, previous, review: { ...review, reviewDigest } };
+  }
+  /** The refusal for a known predecessor whose upgrade review is not automatic, or the review startup adopts. */
+  // The key scopes the last review compared, and how to read them again. A catalogue publication of exactly that
+  // review's candidate re-reads them while key writes are held off, and refuses if they changed.
+  let accessCheck: { readonly candidateRevision: string; readonly expected: readonly CatalogueKeyScope[] | null; readonly read: () => Promise<CatalogueKeyScopes> } | undefined;
+  function reviewKnownPredecessor(pair: ConfigDocumentPair, digest: string, keyScopes: CatalogueKeyScopes, approval?: typeof STARTUP_ADOPTION) {
+    const mode = catalogueUpgradeMode(env);
+    let reviewed: ReturnType<typeof reviewReplacement>;
+    try { reviewed = reviewReplacement(pair, keyScopes, installed.authoring, approval); }
+    catch (error) {
+      return { refusal: catalogueOutOfSync(pair.catalogue, digest, error, 'approval-required',
+        ['This gateway cannot compare the stored catalogue with its own, so it cannot describe the change.']) };
+    }
+    if (reviewed.review.verdict !== 'automatic') return { refusal: catalogueOutOfSync(pair.catalogue, digest, undefined, 'approval-required', reviewed.review.reasons) };
+    if (mode === 'review') {
+      return { refusal: catalogueOutOfSync(pair.catalogue, digest, undefined, 'approval-required',
+        [`${CATALOGUE_UPGRADE_ENV} is review, so this gateway adopts a catalogue upgrade only through catalogue apply, even one its review allows.`]) };
+    }
+    return { reviewed };
+  }
   const store: SplitConfigStore = {
     location: documents.location,
     catalogueLocation: documents.catalogueLocation,
@@ -333,16 +552,22 @@ export function createSplitConfigStore(
       if (pair.catalogue === undefined) throw new UnreadableCatalogue('unparseable');
       return remember(pair, derive(pair.operator, parseCatalogue(pair.catalogue), operator, pair.catalogue));
     },
-    async inspectCatalogueStartup() {
+    async inspectCatalogueStartup(keyScopes) {
       const pair = await documents.read();
       if (pair.catalogue === undefined) return undefined;
-      try { return inspectCatalogue(pair.catalogue); }
+      try {
+        const inspection = inspectCatalogue(pair.catalogue);
+        if (inspection.kind !== 'known-predecessor' || keyScopes === undefined || pair.operator === undefined) return inspection;
+        const { refusal } = reviewKnownPredecessor(pair, parseCatalogue(pair.catalogue, false).digest, keyScopes);
+        return refusal === undefined ? inspection : { kind: 'refused', refusal };
+      }
       catch (error) {
         if (!(error instanceof CatalogueOutOfSync)) throw error;
         return { kind: 'refused', refusal: error };
       }
     },
-    async readAtStartup(adopt) {
+    async readAtStartup(adopt, keyScopes = async () => 'unavailable') {
+      const mode = catalogueUpgradeMode(env);
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const pair = await documents.read();
         if (pair.operator === undefined) return undefined;
@@ -360,21 +585,29 @@ export function createSplitConfigStore(
           const inspection = inspectCatalogue(pair.catalogue!, catalogue);
           if (inspection.kind === 'equal') return remember(pair, derive(pair.operator, parseCatalogue(pair.catalogue!), operator, pair.catalogue));
           if (inspection.kind === 'refused') throw inspection.refusal!;
-          let prepared: ReturnType<typeof prepareRebuild>;
-          try { prepared = prepareRebuild(pair, operator, 'installed upgrade', nextPublication({ ...operator.state, ...latestPublication(operator.state, catalogue) }), catalogue); }
-          catch (error) { throw catalogueOutOfSync(pair.catalogue, catalogue.digest, error); }
+          // A known predecessor gets the review `catalogue preview` prints. An automatic verdict adopts exactly the
+          // candidate `catalogue apply` would write, through the same write, which saves the replaced document.
+          const { refusal, reviewed } = reviewKnownPredecessor(pair, catalogue.digest, await keyScopes(), STARTUP_ADOPTION);
+          if (refusal !== undefined) throw refusal;
+          const { review, candidate } = reviewed!;
+          accessCheck = { candidateRevision: review.targetStoreRevision, expected: review.keyScopes, read: keyScopes };
           if (adopt === undefined) throw configuration('known catalogue predecessor requires the audited gateway startup owner; nothing was changed');
           try {
-            return await adopt({ beforeRevision: storeRevisionIdentity({ ...operator.state, ...latestPublication(operator.state, catalogue) }),
-              candidateRevision: storeRevisionIdentity(prepared.state),
-              ...(prepared.plan === undefined ? {} : { planDigest: prepared.plan.digest }), async persist() {
-              const upgraded = await prepared.persist();
-              if (upgraded === undefined) throw new StoreGenerationConflictError(undefined, prepared.state.storeGeneration ?? 0);
-              return upgraded;
+            return await adopt({ beforeRevision: review.expectedStoreRevision, candidateRevision: review.targetStoreRevision,
+              ...(review.detachedPlan === undefined ? {} : { planDigest: review.detachedPlan.candidateDigest }), async persist() {
+              await store.write(candidate);
+              const adopted = await store.read();
+              if (adopted === undefined) throw new StoreGenerationConflictError(undefined, candidate.storeGeneration ?? 0);
+              const report = candidate.catalogueReports!.at(-1)!;
+              warn(JSON.stringify({ event: 'catalogue_adopted', verdict: review.verdict, report: report.id, source: report.source, target: report.target, backup: report.backup }));
+              return adopted;
             } });
           } catch (error) { if (!(error instanceof StoreGenerationConflictError)) throw error; }
           continue;
         }
+        // In review mode a person decides: a rebuild drops the stored catalogue's overrides, so an unreadable one waits
+        // for catalogue rebuild. A missing one has nothing to lose and is created.
+        if (mode === 'review' && pair.catalogue !== undefined) throw catalogueOutOfSync(pair.catalogue, 'unknown', new UnreadableCatalogue(reason));
         // An unreadable catalogue approved no plan; rebuilding adopts only this build's shipped reviewed plan.
         const rebuild = prepareRebuild(pair, operator, reason);
         if (adopt === undefined) {
@@ -399,17 +632,21 @@ export function createSplitConfigStore(
       if (acknowledgment !== hash(pair.catalogue ?? '')) throw configuration('catalogue rebuild requires --acknowledge with the stored catalogue digest from the startup error; nothing was changed');
       const operator = operatorState(pair.operator);
       let reason: CatalogueRecovery['reason'] = 'unparseable';
+      // Rebuild repairs only a catalogue this build cannot load. A readable one, recognized or not, is
+      // replaced only through the review: catalogue preview, then apply with its exact digest.
       if (pair.catalogue !== undefined) {
+        let readable = true;
+        // Readable as the review reads it: a known predecessor needs only to decode and verify, since preview
+        // compares one this build no longer admits for serving; anything else must also be admitted.
         try {
-          const inspection = inspectCatalogue(pair.catalogue, parseCatalogue(pair.catalogue));
-          if (inspection.refusal?.recovery !== 'approval-required') {
-            throw configuration('the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest> with the exact digest from preview; nothing was changed');
-          }
-          reason = 'installed upgrade';
+          const stored = parseCatalogue(pair.catalogue, false);
+          if (!isKnownPredecessor(stored.digest, authoringDigest(installed.authoring))) parseCatalogue(pair.catalogue);
         } catch (error) {
           if (!(error instanceof UnreadableCatalogue)) throw error;
           reason = error.reason;
+          readable = false;
         }
+        if (readable) throw configuration('the stored catalogue is readable; use catalogue preview and catalogue apply --acknowledge <reviewDigest> with the exact digest from preview; nothing was changed');
       }
       const raw = pair.catalogue === undefined ? undefined : optionalObjectJson(pair.catalogue);
       const publication = latestPublication(operator.state, raw === undefined ? undefined : opaquePublication(raw));
@@ -419,6 +656,48 @@ export function createSplitConfigStore(
         const state = await prepared.persist();
         if (state === undefined) throw new StoreGenerationConflictError(undefined, publication.storeGeneration);
         return { recovery: state.catalogueRecovery! };
+      } };
+    },
+    async storedCatalogueHash() {
+      const { catalogue } = await documents.read();
+      return catalogue === undefined ? undefined : hash(catalogue);
+    },
+    async prepareCatalogueRestore(backup, acknowledgment) {
+      const pair = await documents.read();
+      if (pair.operator === undefined || pair.catalogue === undefined) throw configuration('no saved catalogue; nothing to restore');
+      if (acknowledgment !== hash(pair.catalogue)) throw configuration('catalogue restore requires --acknowledge with the current stored catalogue digest; nothing was changed');
+      // Only a backup of this store, named exactly as catalogue status prints it: never an arbitrary path or document.
+      const id = /(?:unreadable|replaced)-[0-9a-f]{16,64}$/u.exec(backup)?.[0];
+      let location: string | undefined;
+      try { location = id === undefined ? undefined : documents.catalogueBackupLocation(id); } catch { location = undefined; }
+      if (location !== backup) throw configuration(`${JSON.stringify(backup)} is not a catalogue backup of this store; copy the exact backup value from catalogue status; nothing was changed`);
+      const text = await documents.readCatalogueBackup(id!);
+      if (text === undefined) throw configuration(`there is no catalogue backup at ${backup}; nothing was changed`);
+      // A backup is named by its content digest: that checks its bytes against its name, not who wrote them.
+      if (!hash(text).startsWith(id!.slice(id!.indexOf('-') + 1))) throw configuration(`the catalogue backup at ${backup} does not match its name; nothing was changed`);
+      if (text === pair.catalogue) throw configuration('that backup is already the stored catalogue; nothing was changed');
+      // An unreadable- backup is one a build could not read and rebuilt over. Only a build that decodes it and verifies
+      // its seal (the newer release rolling forward) may put it back.
+      if (id!.startsWith('unreadable-')) {
+        try { parseCatalogue(text, false); }
+        catch (error) {
+          if (!(error instanceof Error)) throw error;
+          throw configuration(`this release cannot read the catalogue backup at ${backup} (${error.message}); restore it with the release that wrote it; nothing was changed`);
+        }
+      }
+      const raw = optionalObjectJson(text);
+      const restoredDigest = typeof raw?.['digest'] === 'string' ? raw['digest'] : null;
+      // What this release's startup would do with it: it serves only its own catalogue as stored, and adopts over a predecessor.
+      let servedByThisBuild: boolean;
+      try { servedByThisBuild = inspectCatalogue(text).kind === 'equal'; }
+      catch (error) { if (!(error instanceof Error)) throw error; servedByThisBuild = false; }
+      const kept = catalogueBackup(pair.catalogue, 'replaced');
+      return { kept: kept.location!, restoredDigest, servedByThisBuild, async persist() {
+        const published = await documents.transaction((current) => current.operator !== pair.operator || current.catalogue !== pair.catalogue
+          ? { result: false }
+          : { catalogue: text, catalogueBackup: { id: kept.id, document: pair.catalogue! }, result: true });
+        if (!published) throw new StoreGenerationConflictError(undefined, operatorState(pair.operator!).state.storeGeneration ?? 0);
+        warn(JSON.stringify({ event: 'catalogue_restored', backup, kept: kept.location, restoredDigest }));
       } };
     },
     async write(state, options?: StoreWriteOptions) {
@@ -524,6 +803,13 @@ export function createSplitConfigStore(
       const effectiveCatalogueText = catalogueChanged ? catalogueText : pair.catalogue!;
       derivedAuthority = { catalogueText: effectiveCatalogueText, intent: cachedIntent, ...planDigest, generated: cachedGenerated };
       const effective = derive(operatorText, catalogue, undefined, effectiveCatalogueText);
+      const check = snapshot.catalogueReplacement && !publishOperator && accessCheck?.candidateRevision === storeRevisionIdentity(state) ? accessCheck : undefined;
+      const underAccessLock = check === undefined ? undefined : async (lockedKeys: (() => Promise<readonly LockedAccessKeyScope[]>) | undefined) => {
+        // Read through the publication's own transaction where the store offers it: a second connection could
+        // wait forever on a pool the publication already holds.
+        const now = lockedKeys === undefined ? await check.read() : catalogueKeyScopesOf(await lockedKeys());
+        if (!isDeepStrictEqual(now === 'unavailable' ? null : now, check.expected)) throw new CatalogueKeyScopesChanged(state.storeGeneration ?? 0);
+      };
       await documents.transaction((current) => {
         assertBaseline(current, pair, state);
         const comparisonUnavailable = snapshot.catalogueReplacement?.comparisonUnavailable ?? false;
@@ -541,8 +827,10 @@ export function createSplitConfigStore(
         assertNoCredentialVersionRegression(before, state);
         assertQualificationClaimsPreserved(before, state);
         if (operatorChanged && catalogueChanged) throw configuration('catalogue replacement cannot change operator configuration; repair operator intent separately');
-        return publishOperator ? { operator: operatorText, result: undefined } : { catalogue: catalogueText, result: undefined };
-      });
+        if (publishOperator) return { operator: operatorText, result: undefined };
+        const backup = catalogueBackup(pair.catalogue, 'replaced');
+        return { catalogue: catalogueText, ...(snapshot.catalogueReplacement && pair.catalogue !== undefined ? { catalogueBackup: { id: backup.id, document: pair.catalogue } } : {}), result: undefined };
+      }, underAccessLock === undefined ? undefined : { underAccessLock });
       remember(publishOperator ? { ...pair, operator: operatorText } : { ...pair, catalogue: catalogueText }, effective);
     },
     async createIfAbsent(state) {
@@ -557,66 +845,36 @@ export function createSplitConfigStore(
       const pair = await documents.read();
       return pair.operator === undefined ? undefined : pairRevision(pair);
     },
-    async prepareCatalogueReplacement(authoring = installed.authoring, approval) {
-      const pair = await documents.read();
-      if (pair.operator === undefined) throw configuration('no saved operator configuration');
-      const operator = operatorState(pair.operator);
-      if (pair.catalogue === undefined) throw catalogueOutOfSync(pair.catalogue);
-      let previous: CatalogueDocument;
-      let knownPredecessor: boolean;
-      try {
-        previous = parseCatalogue(pair.catalogue, false);
-        // Reviewed predecessors can be compiled for comparison even when this
-        // build's runtime no longer admits their registries for serving.
-        knownPredecessor = isKnownPredecessor(previous.digest, authoringDigest(installed.authoring));
-        if (!knownPredecessor) previous = parseCatalogue(pair.catalogue);
+    async prepareCatalogueReplacement(accessScopes, authoring = installed.authoring, approval, readAccessScopes) {
+      // An operator approval is only ever the review digest preview printed.
+      if (approval !== undefined && !/^sha256:[0-9a-f]{64}$/u.test(approval)) {
+        throw configuration('catalogue approval must be the reviewDigest from catalogue preview (sha256:<64 hex digits>); nothing was changed');
       }
-      catch (error) {
-        if (error instanceof CatalogueOutOfSync || !(error instanceof UnreadableCatalogue)) throw error;
-        throw catalogueOutOfSync(pair.catalogue, 'unknown', error);
-      }
-      const roots = installed.memberRoots;
-      const generated = createAdminConfiguration(authoring, operator.aliases, operator.customModels, roots);
-      const admitted = installed.admit(generated.compiled, authoring);
-      const plan = routerReview(admitted);
-      const publication = latestPublication(operator.state, previous);
-      const beforeState = { ...operator.state, ...publication,
-        ...(previous.reports === undefined ? {} : { catalogueReports: previous.reports }),
-        ...(previous.recovery === undefined ? {} : { catalogueRecovery: previous.recovery }),
-        adminConfiguration: generated.adminConfiguration, compiledAuthoring: generated.compiledAuthoring, catalogueAuthoring: authoring };
-      const expectedStoreRevision = storeRevisionIdentity(beforeState);
-      // Repeated previews of the same exact proposal must name the same target.
-      // Derive its opaque ID from the preceding random publication ID and proposal.
-      const seed = hash(JSON.stringify([publication.storePublicationId, expectedStoreRevision, authoringDigest(authoring), plan?.digest]));
-      const candidate = nextStoreState(beforeState, beforeState, `${seed.slice(0, 8)}-${seed.slice(8, 12)}-4${seed.slice(13, 16)}-8${seed.slice(17, 20)}-${seed.slice(20, 32)}`);
-      // Reviewed predecessors can contain retired schema fields. Their seals
-      // still identify the exact stored source, but the new compiler cannot
-      // reliably compare its old behaviour with the proposed publication.
-      let baseline: ReturnType<typeof createAdminConfiguration> | undefined;
-      try { baseline = createAdminConfiguration(previous.authoring, operator.aliases, operator.customModels, roots); }
-      catch (error) { if (!knownPredecessor || !(error instanceof Error)) throw error; }
-      const { added, removed, changed, addressKeys, unknownSemanticChange } = baseline === undefined
-        ? { added: null, removed: null, changed: null, addressKeys: null, unknownSemanticChange: true }
-        : previewAdminTransition({
-          baseline: baseline.compiledAuthoring, candidate: generated.compiledAuthoring,
-          virtualKeys: operator.state.config.virtualKeys ?? [], storeRevision: storeRevisionIdentity(beforeState),
-          includeAdditiveChanges: true,
-          ...(roots === undefined ? {} : { roots }),
-        });
-      const review = { added, removed, changed, addressKeys, unknownSemanticChange, kind: 'catalogue-replacement.v1' as const,
-        expectedStoreRevision, targetStoreRevision: storeRevisionIdentity(candidate),
-        previousCatalogueRevision: hash(pair.catalogue),
-        ...(plan === undefined ? {} : { detachedPlan: { previousDigest: previous.detachedPlanDigest ?? null, candidateDigest: plan.digest, effective: plan.effective } }),
-        candidateDigest: authoringDigest(authoring), disabled: disabledAdminEntries(candidate, { authoring, admit: installed.admit, ...(roots === undefined ? {} : { memberRoots: roots }) }, admitted) };
-      const reviewDigest = contentDigest('gateway-catalogue/review.v1', review as unknown as JsonValue);
-      if (approval !== undefined && approval !== reviewDigest) throw configuration('catalogue approval does not match the current store revision and candidate plan; run catalogue preview again');
-      remember(pair, beforeState, { comparisonUnavailable: baseline === undefined, ...(approval === undefined ? {} : { approval: {
-        candidateRevision: review.targetStoreRevision, planDigest: plan?.digest, authoringDigest: review.candidateDigest,
-      } }) });
-      return { beforeState, candidate, review: { ...review, reviewDigest } };
+      const { beforeState, candidate, review } = reviewReplacement(await documents.read(), accessScopes, authoring, approval);
+      accessCheck = readAccessScopes === undefined ? undefined : { candidateRevision: review.targetStoreRevision, expected: review.keyScopes, read: readAccessScopes };
+      return { beforeState, candidate, review };
     },
   };
   return store;
+}
+
+/** API key scopes changed between the review and its publication: startup reviews again; apply needs a new preview. */
+export class CatalogueKeyScopesChanged extends StoreGenerationConflictError {
+  constructor(generation: number) {
+    super(undefined, generation);
+    this.message = 'refusing the catalogue publication: API key scopes changed after the review. Nothing was changed; run tokedex-gateway catalogue preview again and apply its new review digest.';
+  }
+}
+
+export const CATALOGUE_UPGRADE_ENV = 'TOKEDEX_CATALOGUE_UPGRADE';
+
+/** `auto` adopts an upgrade whose review is automatic at startup; `review` leaves every upgrade to catalogue apply. */
+function catalogueUpgradeMode(env: EnvSource): 'auto' | 'review' {
+  const raw = env[CATALOGUE_UPGRADE_ENV]?.trim();
+  if (raw === undefined || raw === '' || raw === 'auto') return 'auto';
+  if (raw === 'review') return raw;
+  const shown = raw.length > 40 ? `${raw.slice(0, 40)}...` : raw;
+  throw configuration(`${CATALOGUE_UPGRADE_ENV} must be auto or review (got "${shown}")`);
 }
 
 /** The digest a catalogue document records to approve an admitted effective detached router plan. */
@@ -636,22 +894,46 @@ type CatalogueRefusal =
   | { readonly recovery: 'review' }
   | { readonly recovery: 'approval-required' | 'rebuild'; readonly digest: string };
 
-export const CATALOGUE_PREDECESSOR_APPROVAL = 'The stored catalogue is a recognized predecessor. The detached router transition requires approval.';
+/** Startup's own approval of an automatic review. Module-private, so no operator input can name it. */
+const STARTUP_ADOPTION = Symbol('startup adoption of an automatic catalogue review');
+
+export const CATALOGUE_PREDECESSOR_APPROVAL = 'The stored catalogue is a recognized predecessor. This upgrade needs review before the gateway adopts it.';
 export const CATALOGUE_REBUILD_EFFECT = 'Rebuild keeps operator settings, keys and users. It saves the old catalogue and its reports in a backup. The installed catalogue replaces the old routing, including its detached plan and any catalogue overrides. Saved operator overrides stay in the operator store.';
 export const CATALOGUE_REBUILD_FAILURE = 'If rebuild fails, stop. Keep the status JSON and the masked error for support. Remove credentials before sharing diagnostics.';
 
 /** A stored catalogue this gateway cannot adopt automatically. */
 export class CatalogueOutOfSync extends UnreadableCatalogue {
   readonly recovery: CatalogueRefusal['recovery'];
+  /** Why the upgrade review stopped, as `catalogue preview` lists them. */
+  readonly reasons: readonly string[];
 
-  constructor(facts: { location: string; storedRevision: string; installedRevision: string; ownership: Error | undefined } & CatalogueRefusal) {
+  constructor(facts: { location: string; storedRevision: string; installedRevision: string; ownership: Error | undefined; reasons?: readonly string[];
+    /** A newer release adopted its catalogue over this build's, keeping this build's as `backup`. */
+    readonly upgradedBy?: { readonly backup: string; readonly storedCatalogueHash: string } } & CatalogueRefusal) {
     const { label, command: launcher, stop, access, envNote } = gatewayAdminLauncher(process.env);
     const command = `${launcher} catalogue`;
     const detail = facts.ownership === undefined ? '' : ` (${facts.ownership.message})`;
-    super('schema', facts.ownership, [
+    super('schema', facts.ownership, facts.upgradedBy !== undefined ? [
+      'A newer release of the gateway upgraded this store: it replaced this gateway\'s catalogue with its own, so this older release does not start on it.',
+      `This gateway's catalogue was kept as ${facts.upgradedBy.backup}.`,
+      'Inference and administration are unavailable on this gateway.',
+      '',
+      'Either:',
+      '1. Roll forward: run the newer release, which serves this store as it is.',
+      '2. Or go back to this release: stop every gateway on this store (every replica on a shared Postgres store), put the kept catalogue back, then start this release.',
+      `   ${command} restore --backup ${quoteLauncherArgument(facts.upgradedBy.backup)} --acknowledge ${facts.upgradedBy.storedCatalogueHash}`,
+      '   If the newer release also applied a database migration, restore the pre-upgrade backup instead.',
+      '',
+      'Details',
+      `  Stored catalogue: ${facts.location}`,
+      `  Stored catalogue revision: ${facts.storedRevision}`,
+      `  Installed catalogue revision: ${facts.installedRevision}`,
+      '  Keys, users and settings are safe; nothing was changed.',
+    ].join('\n') : [
       facts.recovery === 'approval-required'
         ? CATALOGUE_PREDECESSOR_APPROVAL
         : `The stored catalogue and this gateway's catalogue are out of sync: the stored authority is unrecognized or incompatible, so this gateway cannot safely adopt it${detail}.`,
+      ...((facts.reasons ?? []).length === 0 ? [] : ['', 'Why it needs review:', ...facts.reasons!.map((reason) => `  - ${reason}`), '']),
       'Inference and administration are unavailable while catalogue recovery is required.',
       '',
       `1. Check catalogue status (read-only, ${label}).`,
@@ -666,17 +948,19 @@ export class CatalogueOutOfSync extends UnreadableCatalogue {
           '   If preview fails, use the gateway version that wrote this catalogue or restore a backup.',
         ] : []),
         '',
-        `${facts.recovery === 'approval-required' ? '3a' : '3'}. Apply if preview succeeds and you accept the change (writes catalogue state).`,
+        '3. Apply if preview succeeds and you accept the change (writes catalogue state).',
         '   Review the proposed catalogue, router plan, and disabled entries.',
         `   ${stop}`,
         `   ${command} apply --acknowledge '<reviewDigest>'`,
         '   Replace <reviewDigest> with the exact value from the preview. Restart after applying.',
         '',
       ]),
-      ...(facts.recovery === 'review' ? [] : [
-        facts.recovery === 'approval-required'
-          ? '3b. Rebuild if preview fails or you decline the reviewed change (writes catalogue state).'
-          : '2. If you upgraded this gateway, rebuild from the installed catalogue (writes catalogue state).',
+      ...(facts.recovery === 'approval-required' ? [
+        'To decline the change, run the earlier release instead; this gateway changes nothing until you apply.',
+        '',
+      ] : []),
+      ...(facts.recovery !== 'rebuild' ? [] : [
+        '2. If you upgraded this gateway, rebuild from the installed catalogue (writes catalogue state).',
         `   ${CATALOGUE_REBUILD_EFFECT}`,
         `   ${stop}`,
         `   ${command} rebuild --acknowledge ${facts.digest}`,
@@ -689,11 +973,12 @@ export class CatalogueOutOfSync extends UnreadableCatalogue {
       `  Stored catalogue: ${facts.location}`,
       `  Stored catalogue revision: ${facts.storedRevision}`,
       `  Installed catalogue revision: ${facts.installedRevision}`,
-      ...(facts.recovery === 'review' ? [] : [`  File digest for rebuild: ${facts.digest}`]),
+      ...(facts.recovery !== 'rebuild' ? [] : [`  File digest for rebuild: ${facts.digest}`]),
       '  Keys, users and settings are safe; nothing was changed.',
       '  If a newer gateway stored this catalogue, upgrade this gateway or restore a backup instead.',
     ].join('\n'));
     this.recovery = facts.recovery;
+    this.reasons = facts.reasons ?? [];
   }
 }
 

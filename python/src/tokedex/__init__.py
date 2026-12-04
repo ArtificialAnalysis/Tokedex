@@ -1,4 +1,4 @@
-"""Tokedex Python SDK for multi-provider LLM routing.
+"""Tokedex Python SDK for routing requests to language models across providers.
 
 The package root and :mod:`tokedex.sdk` expose the same primary API. Advanced
 functions and models remain in their dedicated namespaces.

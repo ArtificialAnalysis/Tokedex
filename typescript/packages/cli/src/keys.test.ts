@@ -126,6 +126,41 @@ test('providers keys list includes public settings and projects away credential 
   } finally { await f.close(); }
 });
 
+// Every kind a signing provider binds, as the init wizard asks for it. Each is listed with its kind before it is set,
+// and each credential kind is set by its own name as a plain value.
+for (const [kind, name, settable] of [['key', 'AWS_BEDROCK_SECRET_ACCESS_KEY', true], ['companion', 'AWS_BEDROCK_ACCESS_KEY_ID', true],
+  ['bearer-token', 'AWS_BEDROCK_API_KEY', true], ['slot', 'AWS_BEDROCK_REGION', false]] as const) {
+  test(`providers keys list shows the Bedrock ${kind} with its kind${settable ? ', and set takes it by name' : ''}`, async () => {
+    const f = await fixture();
+    try {
+      f.beforeReply(() => {
+        const last = f.requests.at(-1);
+        f.reply(last?.method === 'GET'
+          ? [{ name, source: 'unset', kind, ...(kind === 'key' ? {} : { fieldOnly: true }), providers: ['amazon-bedrock'] }, { name: 'FIXTURE_UNMAPPED', source: 'store' }]
+          : { name, set: true });
+      });
+      assert.deepEqual(success(await bin(['providers', 'keys', 'list', '--json'], f.env)), { bindings: [
+        { name, source: 'unset', kind },
+        // A stored credential no binding claims has no kind.
+        { name: 'FIXTURE_UNMAPPED', source: 'store' },
+      ] });
+      if (!settable) return;
+      const data = success(await bin(['providers', 'keys', 'set', '--name', name, '--value-env', 'SYNTHETIC_INPUT', '--json'], { ...f.env, SYNTHETIC_INPUT: provider }));
+      assert.deepEqual(data.binding, { name, set: true });
+      assert.deepEqual(f.requests.at(-1), { method: 'PUT', path: `/control/keys/${name}`, body: { value: provider }, authorization: `Bearer ${bearer}` });
+    } finally { await f.close(); }
+  });
+}
+
+test('providers keys list refuses a credential kind it does not know', async () => {
+  const f = await fixture();
+  try {
+    f.reply([{ name: 'FIXTURE_KEY', source: 'unset', kind: 'synthetic-kind' }]);
+    const result = await bin(['providers', 'keys', 'list', '--json'], f.env);
+    assert.notEqual(result.code, 0); assert.equal(result.stdout, '');
+  } finally { await f.close(); }
+});
+
 test('pickup explicitly refuses the bearer-only session gap without any effects', async () => {
   const f = await fixture();
   try {
@@ -292,6 +327,42 @@ test('provider set accepts protected file, redirected stdin and explicitly named
     }
     assert.equal(f.requests.length, 3);
     for (const request of f.requests) assert.deepEqual(request, { method: 'PUT', path: '/control/keys/SYNTHETIC_KEY', body: { value: provider }, authorization: `Bearer ${bearer}` });
+  } finally { await f.close(); }
+});
+
+// An invented service-account-shaped JSON credential. Its private key holds spaces even when the JSON is compacted; no key material.
+const serviceAccount = JSON.stringify({ type: 'service_account', project_id: 'synthetic-project', private_key_id: 'synthetic-key-id',
+  private_key: 'synthetic private key material with spaces', client_email: 'synthetic-account@synthetic.invalid' });
+
+test('provider set sends one JSON credential with whitespace inside it as a jsonCredential write, which the gateway binds', async () => {
+  const f = await fixture(); const path = join(f.directory, 'service-account.json');
+  try {
+    await writeFile(path, `${serviceAccount}\n`, { mode: 0o600 });
+    // The gateway decides the binding: it takes the JSON for SYNTHETIC_KEY and refuses it for the ordinary SYNTHETIC_BEARER.
+    f.beforeReply(() => {
+      const last = f.requests.at(-1);
+      if (last?.path?.endsWith('/SYNTHETIC_BEARER')) f.reply({ error: { type: 'invalid_request_error', message: 'SYNTHETIC_BEARER is not a JSON credential binding, so it takes no jsonCredential' } }, 400);
+      else f.reply({ name: 'SYNTHETIC_KEY', set: true });
+    });
+    for (const flags of [['--value-file', path], ['--value-stdin'], ['--value-env', 'SYNTHETIC_INPUT']]) {
+      const data = success(await bin([...set, ...flags, '--json'], { ...f.env, SYNTHETIC_INPUT: serviceAccount }, `${serviceAccount}\n`));
+      assert.deepEqual(data.binding, { name: 'SYNTHETIC_KEY', set: true });
+    }
+    // One write per run and no binding read: the credentials.manage write alone carries the JSON, never as a plain value.
+    assert.deepEqual(f.requests.map((request) => [request.method, request.body]), Array.from({ length: 3 }, () => ['PUT', { jsonCredential: serviceAccount }]));
+    const ordinary = await bin(['providers', 'keys', 'set', '--name', 'SYNTHETIC_BEARER', '--value-stdin', '--json'], f.env, serviceAccount);
+    assert.notEqual(ordinary.code, 0); assert.equal(ordinary.stdout, '');
+    assert.doesNotMatch(ordinary.stderr, /synthetic private key/u);
+    assert.deepEqual(f.requests.at(-1)?.body, { jsonCredential: serviceAccount });
+    // Whitespace outside one JSON object is refused before any request: plain text, stray edges, broken JSON, an array.
+    const before = f.requests.length;
+    for (const input of ['synthetic provider credential', ` ${serviceAccount}`, `${serviceAccount} `, serviceAccount.slice(0, -1), '["synthetic", "array"]']) {
+      const result = await bin([...set, '--value-stdin', '--json'], f.env, input);
+      assert.notEqual(result.code, 0); assert.equal(result.stdout, '');
+      assert.match(result.stderr, /Invalid provider credential input/u);
+      assert.doesNotMatch(result.stderr, /synthetic private key|synthetic provider credential/u);
+    }
+    assert.equal(f.requests.length, before);
   } finally { await f.close(); }
 });
 

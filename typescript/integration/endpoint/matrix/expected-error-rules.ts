@@ -201,10 +201,8 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // claude-haiku-5-5's only member is Haiku 5.5, whose native Messages Group has
   // nothing that drops a manual budget, so Copilot is refused there at either
   // fidelity: endpoint-2026-10-15T22-53-51-388Z-c2bb2172 and endpoint-2026-10-15T23-07-31-396Z-e9ada98e.
-  // MiniMax's native Messages Group binds adaptive thinking only and has no
-  // drop for the budget either: both Copilot cells, at both fidelities, got
-  // an admission 422 in endpoint-2026-11-03T12-56-30-373Z-556eede1
-  // (gateway-compiled), and a mocked replay of that request gives this reason.
+  // Native M3 and M4 Messages admit adaptive thinking only. Their tool and
+  // compaction requests receive the same budget refusal at either fidelity.
   Object.freeze({
     clients: Object.freeze(["copilot-cli"]),
     fidelities: Object.freeze(["strict", "best_effort"]),
@@ -217,14 +215,17 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
     runtimes: Object.freeze(["compiled"]),
     scenarios: AGENT_SCENARIOS,
-    slugs: Object.freeze(["anthropic/claude-haiku-5.5", "minimax/minimax-m3"]),
+    slugs: Object.freeze([
+      "anthropic/claude-haiku-5.5",
+      "minimax/minimax-m3",
+      "minimax/minimax-m4",
+    ]),
     status: 422,
   }),
   // Claude Code sends its environment block as a mid-conversation system
   // turn. MiniMax's Messages wire takes none, so best effort hoists it into
   // the leading system prompt and reports it, and strict refuses before
-  // dispatch at exactly $.input: endpoint-2026-11-03T12-56-30-373Z-556eede1
-  // (gateway-compiled) refused both strict cells there.
+  // dispatch at exactly $.input for both M3 and M4 agent scenarios.
   Object.freeze({
     clients: Object.freeze(["claude-cli"]),
     exactPaths: true,
@@ -237,7 +238,7 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
     runtimes: Object.freeze(["compiled"]),
     scenarios: AGENT_SCENARIOS,
-    slugs: Object.freeze(["minimax/minimax-m3"]),
+    slugs: Object.freeze(["minimax/minimax-m3", "minimax/minimax-m4"]),
     status: 422,
   }),
   // Copilot's Responses compaction sends a prompt cache hint. gemini-3.8-flash's

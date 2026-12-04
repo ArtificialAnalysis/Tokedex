@@ -11,6 +11,7 @@ import { describeError, errorCauses } from '../typescript/packages/gateway/src/a
 import { computeMasterKeyVerifier, verifyMasterKey } from '../typescript/packages/gateway/src/auth/master-key.js';
 import { startStandaloneServer } from '../typescript/packages/gateway/src/runtime/standalone.js';
 import { readCatalogueAtBoot, startCatalogueRecoveryServer } from '../typescript/packages/gateway/src/runtime/catalogue-recovery.js';
+import { readCatalogueKeyScopes } from '../typescript/packages/gateway/src/config/catalogue-key-scopes.js';
 import { createInstalledCompiledGatewayAuthority } from '../typescript/packages/gateway/src/compiled/installed-authority.js';
 import { initializeAdminState, assertAdminStateInitialized } from '../typescript/packages/gateway/src/compiled/admin-lifecycle.js';
 import { announceQuickstart } from '../typescript/packages/gateway/src/cli-quickstart.js';
@@ -64,7 +65,7 @@ async function main(): Promise<void> {
     await startCatalogueRecoveryServer(port, error.recovery, () => backends.close(), BIND_HOST);
     const notice = 'catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.';
     console.warn(style === undefined ? `gateway: ${notice}` : formatWarning(style, notice));
-  }, () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)));
+  }, () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)), () => readCatalogueKeyScopes(() => backends.openAccessForReview()));
   if (existing === null) return;
   const prepared = prepareGatewayMasterKey({
     env: CONTAINER_ENV,

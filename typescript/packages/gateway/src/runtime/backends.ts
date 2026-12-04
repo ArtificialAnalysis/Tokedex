@@ -42,6 +42,7 @@
 // the ledger could not write yet is kept in a local directory either way, so a
 // restart does not lose it; replicas may share that directory.
 
+import { existsSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { Socket } from 'node:net';
@@ -116,6 +117,11 @@ export interface BackendsOptions {
   readonly now?: () => number;
   /** The authority the config store admits against; the installed one unless a test gives another. */
   readonly installed?: AdminInstalledAuthority;
+  /**
+   * An open for reads only, such as catalogue preview and status: no audit journal is opened, so the
+   * database gets no journal row and no retention prune.
+   */
+  readonly readOnly?: true;
 }
 
 export interface BackendsContract {
@@ -185,6 +191,15 @@ export interface Backends {
    * run with the others on every command, as `TOKEDEX_DATABASE_MIGRATE` says.
    */
   openAccess(): Promise<AccessBackends>;
+  /**
+   * The access store, opened only to read, for a catalogue review that must
+   * leave every store as it found it. Embedded SQLite opens the existing file
+   * read-only and refuses a missing one or a schema that is not current; the
+   * caller closes it. Postgres hands over the store the backends already
+   * opened: under `TOKEDEX_DATABASE_MIGRATE=off`, as `catalogue preview`
+   * opens them, nothing was migrated and a pending migration was refused.
+   */
+  openAccessForReview(): Promise<{ readonly store: Pick<AccessStore, 'load'>; close(): Promise<void> }>;
   /** Banner lines describing what stands behind each port. */
   describe(): ReadonlyArray<string>;
   /** Apply or verify migrations (database modes); resolves the applied and pending names. */
@@ -472,6 +487,7 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
   let providerFileStore: ProviderFileStore | undefined;
   let healthReplication: HealthReplicationOptions | undefined;
   let openAccess: () => Promise<AccessBackends>;
+  let openAccessForReview: Backends['openAccessForReview'];
   let migrate: Backends['migrate'] = async () => ({ applied: [], pending: [] });
 
   // A step that throws after a closer is registered would otherwise leave
@@ -506,32 +522,35 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
         return { applied, pending };
       };
       lines.push(`config store: postgres ${database.location} (migrations: ${status.applied.length} applied, ${status.pending.length} pending)`);
-      configStore = createSplitConfigStore(postgres.createPostgresConfigDocumentPairStore(database.db, { location: database.location }), env, installed, warn);
-      const postgresJournal = await postgres.openPostgresAuditJournal(database.db, {
-        replicaId: contract.replicaId,
-        fingerprintKey: installFingerprintKey(env),
-        now: () => new Date(now()),
-        retention: {
-          ...(contract.journalMaxAgeMs === undefined ? {} : { maxAgeMs: contract.journalMaxAgeMs }),
-          ...(contract.journalMaxEvents === undefined ? {} : { maxEvents: contract.journalMaxEvents }),
-        },
-      });
-      auditJournal = postgresJournal;
-      await postgresJournal.prune();
-      let retentionPass: Promise<void> | undefined;
-      const retentionIntervalMs = Math.max(1_000, Math.min(JOURNAL_PRUNE_INTERVAL_MS, contract.journalMaxAgeMs ?? JOURNAL_PRUNE_INTERVAL_MS));
-      const retentionTimer = setInterval(() => {
-        retentionPass ??= postgresJournal.prune().catch((error: unknown) => {
-          warn(`[tokedex] audit journal retention prune failed: ${describeError(error)}`);
-        }).finally(() => { retentionPass = undefined; });
-      }, retentionIntervalMs);
-      retentionTimer.unref();
-      closers.push(async () => {
-        clearInterval(retentionTimer);
-        await retentionPass;
-        await postgresJournal.close();
-      });
-      lines.push('audit journal: postgres (shared, sequence under a row lock)');
+      configStore = createSplitConfigStore(postgres.createPostgresConfigDocumentPairStore(database.db, { location: database.location, lockedAccess: true }), env, installed, warn);
+      if (options.readOnly === true) lines.push('audit journal: not opened (read-only)');
+      else {
+        const postgresJournal = await postgres.openPostgresAuditJournal(database.db, {
+          replicaId: contract.replicaId,
+          fingerprintKey: installFingerprintKey(env),
+          now: () => new Date(now()),
+          retention: {
+            ...(contract.journalMaxAgeMs === undefined ? {} : { maxAgeMs: contract.journalMaxAgeMs }),
+            ...(contract.journalMaxEvents === undefined ? {} : { maxEvents: contract.journalMaxEvents }),
+          },
+        });
+        auditJournal = postgresJournal;
+        await postgresJournal.prune();
+        let retentionPass: Promise<void> | undefined;
+        const retentionIntervalMs = Math.max(1_000, Math.min(JOURNAL_PRUNE_INTERVAL_MS, contract.journalMaxAgeMs ?? JOURNAL_PRUNE_INTERVAL_MS));
+        const retentionTimer = setInterval(() => {
+          retentionPass ??= postgresJournal.prune().catch((error: unknown) => {
+            warn(`[tokedex] audit journal retention prune failed: ${describeError(error)}`);
+          }).finally(() => { retentionPass = undefined; });
+        }, retentionIntervalMs);
+        retentionTimer.unref();
+        closers.push(async () => {
+          clearInterval(retentionTimer);
+          await retentionPass;
+          await postgresJournal.close();
+        });
+        lines.push('audit journal: postgres (shared, sequence under a row lock)');
+      }
       observability = { write: postgres.createPostgresObservabilityWriteStore(database.db), readModel: postgres.createPostgresObservabilityReadModel(database.db) };
       lines.push('observability: postgres');
       if (contract.redisUrl === undefined) {
@@ -548,6 +567,7 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
       closers.push(() => store.close(), () => spend.close(), () => alerts.close());
       const access: AccessBackends = { store, spend, alerts, backend: 'postgres', spillDir: contract.spendSpillDir };
       openAccess = async () => access;
+      openAccessForReview = async () => ({ store, close: async () => {} });
       lines.push(`access store: postgres (migrations: ${accessStatus!.applied.length} applied, ${accessStatus!.pending.length} pending)`);
       lines.push(`spend ledger: postgres (migrations: ${limitsStatus!.applied.length} applied, ${limitsStatus!.pending.length} pending)`);
       lines.push(`spend alerts: postgres (migrations: ${alertsStatus!.applied.length} applied, ${alertsStatus!.pending.length} pending)`);
@@ -595,6 +615,28 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
         lines.push(`spend alerts: sqlite ${accessPath}`);
         lines.push(`unwritten spend: ${contract.spendSpillDir}`);
         return stores;
+      };
+      // With no -wal file the store is read as immutable, so a gateway that starts writing during the read could
+      // tear it. The file is stamped around the read; a changed stamp reads once more, then refuses.
+      openAccessForReview = async () => {
+        const { openSqliteAccessStore } = await import('../access/store/sqlite-access-store.js');
+        const stamp = () => {
+          if (existsSync(`${accessPath}-wal`)) return 'shared';
+          try { const { size, mtimeMs } = statSync(accessPath); return `${size}:${mtimeMs}`; } catch { return 'missing'; }
+        };
+        const readOnce = async (query: Parameters<AccessStore['load']>[0]) => {
+          const before = stamp();
+          const store = await openSqliteAccessStore({ path: accessPath, now, readOnly: true });
+          try {
+            const loaded = await store.load(query);
+            return before === 'shared' || stamp() === before ? loaded : undefined;
+          } finally { await store.close(); }
+        };
+        return { store: { async load(query) {
+          const loaded = await readOnce(query) ?? await readOnce(query);
+          if (loaded === undefined) throw new GatewayError('Configuration', 'the access store changed while the catalogue review read it');
+          return loaded;
+        } }, close: async () => {} };
       };
       openAccess = () => {
         opened ??= openAll().catch((error: unknown) => {
@@ -651,6 +693,7 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
     blobStore,
     queues,
     openAccess: () => openAccess(),
+    openAccessForReview: () => openAccessForReview(),
     describe: () => lines,
     migrate,
     close: async () => {

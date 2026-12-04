@@ -12,7 +12,7 @@ npm install @tokedex/core @tokedex/openai-compatible
 
 ## Usage
 
-Set `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` for your upstream server.
+Set `MODEL_BASE_URL`, `MODEL_API_KEY`, and `MODEL_ID` for your upstream server.
 For a server at `https://example.com/v1/chat/completions`, use
 `https://example.com` as the base URL.
 
@@ -21,11 +21,11 @@ import { chat, createRouter } from '@tokedex/core';
 import { openAiCompatible } from '@tokedex/openai-compatible';
 
 const provider = openAiCompatible({
-  baseUrl: process.env.LLM_BASE_URL!,
-  apiKey: process.env.LLM_API_KEY!,
+  baseUrl: process.env.MODEL_BASE_URL!,
+  apiKey: process.env.MODEL_API_KEY!,
 });
 const router = createRouter({
-  routes: [{ provider, model: process.env.LLM_MODEL! }],
+  routes: [{ provider, model: process.env.MODEL_ID! }],
 });
 
 const response = await chat(router, 'Explain quantum entanglement in one sentence.');

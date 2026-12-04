@@ -28,7 +28,11 @@ import { basename, join } from "node:path";
 
 import { CELL_ORDER_ENV } from "../config/cell-order.ts";
 import { REPORT_ONLY_ENV } from "../config/report-only.ts";
-import { ARTIFACT_ROOT, INTEGRATION_ROOT } from "../config/paths.ts";
+import {
+  ARTIFACT_ROOT,
+  ARTIFACT_ROOT_ENV,
+  INTEGRATION_ROOT,
+} from "../config/paths.ts";
 import {
   APPROVED_PARITY_EXCEPTION,
   dispositionAccepted,
@@ -142,9 +146,11 @@ function harnessEnvironment(
     providerPins = false,
     recordSelection,
     credentialHosts = undefined,
+    artifactRoot,
     reasoningEffort,
   }: {
     credentialHosts?: readonly string[];
+    artifactRoot?: string;
     /** The effort the run's scope admitted members for; clients send it. */
     reasoningEffort?: string | undefined;
     mockedReplay?: boolean;
@@ -203,6 +209,7 @@ function harnessEnvironment(
   }
   environment.AA_ROUTER_INTEGRATION_TARGET_KIND = target.kind;
   environment.AA_ROUTER_INTEGRATION_RUN_ID = runId;
+  if (artifactRoot !== undefined) environment[ARTIFACT_ROOT_ENV] = artifactRoot;
   environment.AA_ROUTER_LOCAL_TEST_KEY = target.bearer;
   environment.AA_ROUTER_INTEGRATION_API_KEY_ENV_VAR =
     "AA_ROUTER_LOCAL_TEST_KEY";
@@ -907,6 +914,7 @@ async function runSuiteOnce({
       indexGroupsRecord: scope.name === INDEX_GROUPS_RECORD_SCOPE,
       directRecord: scope.name === DIRECT_RECORD_SCOPE,
       providerPins: scope.name === PROVIDER_PIN_SCOPE,
+      ...(artifactRoot === ARTIFACT_ROOT ? {} : { artifactRoot }),
       ...(credentialHosts === undefined ? {} : { credentialHosts }),
     });
   }
@@ -1227,6 +1235,7 @@ async function runMockSession({
   automaticRestart = true,
   exitProcess = true,
   credentialHosts,
+  artifactRoot,
 }: {
   kind: string;
   scope: Scope;
@@ -1253,6 +1262,7 @@ async function runMockSession({
   automaticRestart?: boolean;
   exitProcess?: boolean;
   credentialHosts?: readonly string[];
+  artifactRoot?: string;
 }) {
   const clients = scope.cells
     .filter(
@@ -1328,6 +1338,7 @@ async function runMockSession({
         cellOrder,
         suite,
         recordSelection,
+        ...(artifactRoot === undefined ? {} : { artifactRoot }),
         ...(credentialHosts === undefined ? {} : { credentialHosts }),
       });
     const attempt = automaticRestart

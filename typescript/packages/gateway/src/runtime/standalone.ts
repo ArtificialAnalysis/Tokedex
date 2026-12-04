@@ -7,6 +7,7 @@
 // override opts into wider binding. (The declarative `--config` data-plane
 // path in `node.ts` is unchanged — it carries no control plane.)
 
+import { readCatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
 import { isDeepStrictEqual } from 'node:util';
 import { serve } from '@hono/node-server';
 import type { GatewayController } from '../control-plane/controller.js';
@@ -164,7 +165,7 @@ export async function startStandaloneServer(opts: StandaloneOptions): Promise<St
   const initial = await readCatalogueForStartup(opts.store, () => createControlCoordinatorFromEnv(opts.baseEnv, opts.store.location, {
     ...(opts.backends === undefined ? {} : { journalDir: opts.backends.journalDir }),
     ...(opts.backends?.auditJournal === undefined ? {} : { journal: opts.backends.auditJournal }),
-  }));
+  }), () => readCatalogueKeyScopes(async () => ({ store: opts.userManagement.store })));
   const providerKeyPools = await loadProviderKeyPools(opts.baseEnv);
   return startStandaloneAttempt(opts, initial, 2, providerKeyPools);
 }

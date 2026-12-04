@@ -4,6 +4,7 @@ import { createBackendsFromEnv, type Backends, type BackendsOptions } from '../r
 import { nextStoreState, type CatalogueRecovery, type StoreState } from '../config/store-state.js';
 import { acknowledgeCatalogueReport } from './catalogue-report.js';
 import { CatalogueOutOfSync, type CatalogueReplacement } from '../config/split-store.js';
+import { readCatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
 import { createControlCoordinatorFromEnv } from '../control-plane/mutation-coordinator.js';
 import { commitOfflineMutation } from '../control-plane/offline-audit.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority } from './installed-authority.js';
@@ -47,7 +48,10 @@ export async function runCatalogueCommand(
     ...(target.storePath === undefined ? {} : { storePath: target.storePath }),
     ...(warn === undefined ? {} : { warn }),
     ...(installedOverride === undefined ? {} : { installed: installedOverride }),
-    ...(migrate === undefined ? {} : { migrate }),
+    // restore writes only the catalogue: it never migrates, so a refused restore has changed nothing.
+    ...(target.argv[0] === 'restore' ? { migrate: 'off' as const } : migrate === undefined ? {} : { migrate }),
+    // preview and status only read: no audit journal is opened for them.
+    ...(target.argv[0] === 'preview' || target.argv[0] === 'status' ? { readOnly: true } : {}),
   });
   try { return await runAdminCommand(target.argv, backends, env, installedOverride); }
   finally { await backends.close(); }
@@ -62,19 +66,49 @@ export async function runAdminCommand(
 ): Promise<string> {
   const installed = installedOverride === undefined ? createInstalledCompiledGatewayAuthority() : assertInstalledAuthority(installedOverride);
   const command = argv[0];
-  if (!['preview', 'status', 'acknowledge', 'apply', 'rebuild'].includes(command!)) throw bad('unknown catalogue command');
+  if (!['preview', 'status', 'acknowledge', 'apply', 'rebuild', 'restore'].includes(command!)) throw bad('unknown catalogue command');
   let acknowledgment: string | undefined;
+  let backup: string | undefined;
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
     const value = argv[++i];
     if (!value || value.startsWith('--')) throw bad('catalogue options require an explicit value');
     if (flag === '--acknowledge' && acknowledgment === undefined) acknowledgment = value;
+    else if (flag === '--backup' && command === 'restore' && backup === undefined) backup = value;
     else throw bad('unknown or duplicate catalogue option');
   }
   const preview = command === 'preview';
   if (preview && acknowledgment !== undefined) throw bad('preview does not accept acknowledgment');
-  if (command !== 'rebuild' && command !== 'acknowledge' && command !== 'apply' && acknowledgment !== undefined) throw bad('--acknowledge is only valid for catalogue rebuild, apply and acknowledge');
+  if (command !== 'rebuild' && command !== 'restore' && command !== 'acknowledge' && command !== 'apply' && acknowledgment !== undefined) throw bad('--acknowledge is only valid for catalogue rebuild, restore, apply and acknowledge');
   const store = backends.configStore;
+  if (command === 'restore') {
+    if (backup === undefined || acknowledgment === undefined) throw bad('catalogue restore requires --backup <backup from catalogue status> and --acknowledge <current stored catalogue digest>');
+    const prepared = await store.prepareCatalogueRestore(backup, acknowledgment);
+    const coordinator = createControlCoordinatorFromEnv(env, store.location, {
+      journalDir: backends.journalDir,
+      ...(backends.auditJournal === undefined ? {} : { journal: backends.auditJournal }),
+    });
+    try {
+      // Settle an earlier interrupted change first, as apply does, but only against state this build can read. The
+      // stored catalogue is often one it cannot (a newer release adopted it, or it is damaged); then open changes stay
+      // open, since settling without durable state would close a newer release's interrupted write as unknown for good.
+      let before: StoreState | undefined;
+      try { before = await store.read(); } catch { before = undefined; }
+      if (before !== undefined) await coordinator.reconcile(before);
+      // Every catalogue write records this action and names itself by resource id; the dashboard's action list
+      // is closed. The restored catalogue is usually one only an earlier release serves, so no candidate revision.
+      await coordinator.runMutation({
+        action: 'catalogue.release.apply', source: 'control_cli', actor: { kind: 'operator', authMethod: 'none' },
+        resource: { type: 'config', id: 'catalogue.restore' }, changedFields: ['compiledAuthoring'],
+      }, { prepare: () => prepared, persist: (plan) => plan.persist(), activate: () => {} });
+      return JSON.stringify({
+        message: prepared.servedByThisBuild
+          ? 'Catalogue restored. Keys, users and settings retained. Start the release that wrote it.'
+          : 'Catalogue restored. Keys, users and settings retained. This release does not serve it: start the release that wrote it. Starting this release again reviews its upgrade again.',
+        restored: backup, restoredDigest: prepared.restoredDigest, kept: prepared.kept, servedByThisBuild: prepared.servedByThisBuild,
+      }, null, 2);
+    } finally { await coordinator.close(); }
+  }
   if (command === 'rebuild') {
     if (acknowledgment === undefined) throw bad('catalogue rebuild requires --acknowledge <stored-catalogue-digest> from the startup error');
     const prepared = await store.prepareCatalogueRebuild(acknowledgment);
@@ -101,13 +135,15 @@ export async function runAdminCommand(
     try { state = await store.read(); }
     catch (error) {
       if (!(error instanceof CatalogueOutOfSync)) throw error;
-      const inspection = await store.inspectCatalogueStartup?.();
-      return JSON.stringify({ recoveryRequired: true, message: inspection?.refusal?.message ?? error.message }, null, 2);
+      const inspection = await store.inspectCatalogueStartup?.(await readCatalogueKeyScopes(() => backends.openAccessForReview()));
+      return JSON.stringify({ recoveryRequired: true, message: inspection?.refusal?.message ?? error.message, catalogueHash: await store.storedCatalogueHash?.() ?? null,
+        ...((inspection?.refusal?.reasons ?? []).length === 0 ? {} : { reasons: inspection!.refusal!.reasons }) }, null, 2);
     }
     if (state === undefined) throw bad('no saved configuration');
-    const inspection = await store.inspectCatalogueStartup?.();
-    return JSON.stringify({ store: store.location, catalogue: store.catalogueLocation, recovery: state.catalogueRecovery,
-      ...(inspection?.kind === 'refused' ? { recoveryRequired: true, message: inspection.refusal!.message } : {}),
+    const inspection = await store.inspectCatalogueStartup?.(await readCatalogueKeyScopes(() => backends.openAccessForReview()));
+    return JSON.stringify({ store: store.location, catalogue: store.catalogueLocation, catalogueHash: await store.storedCatalogueHash?.() ?? null, recovery: state.catalogueRecovery,
+      ...(inspection?.kind === 'refused' ? { recoveryRequired: true, message: inspection.refusal!.message,
+        ...(inspection.refusal!.reasons.length === 0 ? {} : { reasons: inspection.refusal!.reasons }) } : {}),
       reports: state.catalogueReports ?? [],
       disabled: disabledAdminEntries(state, { authoring: state.catalogueAuthoring ?? installed.authoring, admit: installed.admit,
         ...(installed.detachedRouters === undefined ? {} : { detachedRouters: installed.detachedRouters }),
@@ -129,14 +165,13 @@ export async function runAdminCommand(
     } finally { await coordinator.close(); }
     return JSON.stringify({ reports: candidate.catalogueReports }, null, 2);
   }
-  const prepared = await store.prepareCatalogueReplacement(undefined, acknowledgment);
+  // Every backend has an access store holding the API keys (embedded SQLite or Postgres); preview and apply
+  // compare its key scopes as startup does, through a read-only open.
+  const readScopes = () => readCatalogueKeyScopes(() => backends.openAccessForReview());
+  const prepared = await store.prepareCatalogueReplacement(await readScopes(), undefined, acknowledgment, readScopes);
   if (preview) return JSON.stringify({ ...catalogueReviewOutput(prepared.review), store: store.location, catalogue: store.catalogueLocation }, null, 2);
-  if (acknowledgment === undefined && prepared.review.changed === null) {
-    throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview when the detailed diff is unavailable');
-  }
-  if (acknowledgment === undefined && prepared.review.detachedPlan !== undefined && prepared.review.detachedPlan.previousDigest !== prepared.review.detachedPlan.candidateDigest) {
-    throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview for a changed detached router plan');
-  }
+  // An apply publishes exactly the reviewed change: the digest binds the stored catalogue, the candidate and the key scopes.
+  if (acknowledgment === undefined) throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview; nothing was changed');
   const coordinator = createControlCoordinatorFromEnv(env, store.location, {
     journalDir: backends.journalDir,
     ...(backends.auditJournal === undefined ? {} : { journal: backends.auditJournal }),

@@ -125,7 +125,7 @@ export function createAdminCustomModelManager(
     const authority = resolveAdminState(state, installed);
     const admin = state.adminConfiguration!;
     if (authoringDigest(installed.authoring) !== admin.publication.baselineDigest) {
-      throw new GatewayError('BadRequest', 'stored catalogue differs from this build; run tokedex-gateway catalogue apply before editing operator intent');
+      throw new GatewayError('BadRequest', 'stored catalogue differs from this build; run tokedex-gateway catalogue preview, then catalogue apply --acknowledge <reviewDigest> from its output, before editing operator intent');
     }
     const admitted = added === undefined ? undefined : admitAddedModel(added.declaration, kept, { ...context,
       providerCredential: (declaration) => { assertProviderCredential(state, declaration); },

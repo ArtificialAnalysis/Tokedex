@@ -425,10 +425,12 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         // never carried.
         "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.5::best_effort",
         "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::best_effort",
-        // Claude Code's mid-conversation system turn on minimax/minimax-m3's
-        // native Messages Group, at $.input.
+        // Claude Code's mid-conversation system turn on MiniMax native
+        // Messages, at $.input.
         "agent-native-compaction::claude-cli::messages::minimax/minimax-m3::strict",
         "agent-tool-turn::claude-cli::messages::minimax/minimax-m3::strict",
+        "agent-native-compaction::claude-cli::messages::minimax/minimax-m4::strict",
+        "agent-tool-turn::claude-cli::messages::minimax/minimax-m4::strict",
       ].sort(),
       targetKind,
     );
@@ -451,6 +453,14 @@ test("compiled targets use only their own pins and exact refusal rules", async (
       targetKind,
     );
     for (const fidelity of ["strict", "best_effort"]) {
+      for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
+        const cellId = `${scenario}::copilot-cli::messages::minimax/minimax-m4::${fidelity}`;
+        assert.deepEqual(
+          [...fixtureValue(scope.families.get(cellId))],
+          ["expected_public_contract_rejection"],
+          `${cellId} ${targetKind}`,
+        );
+      }
       assert.deepEqual(
         [
           ...fixtureValue(

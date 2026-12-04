@@ -35,6 +35,18 @@ describe('a workspace reader\'s providers', () => {
 });
 
 describe('an administrator\'s Providers table', () => {
+  it('shows a companion, Bedrock API key or setting once it is set, and leaves an unset one to its provider\'s key form', () => {
+    const bedrock = [['amazon-bedrock', 'Amazon Bedrock']] as const;
+    const keys: KeyView[] = [
+      binding('AWS_BEDROCK_SECRET_ACCESS_KEY', 'unset', bedrock),
+      { ...binding('AWS_BEDROCK_ACCESS_KEY_ID', 'unset', bedrock), fieldOnly: true },
+      { ...binding('AWS_BEDROCK_API_KEY', 'store', bedrock), fieldOnly: true },
+      { ...binding('AWS_BEDROCK_REGION', 'environment', bedrock), fieldOnly: true },
+    ];
+    assert.deepEqual(providerTableRows(keys, []).map((row) => row.key).sort(),
+      ['AWS_BEDROCK_API_KEY', 'AWS_BEDROCK_REGION', 'AWS_BEDROCK_SECRET_ACCESS_KEY']);
+  });
+
   it('puts the configured first, a key no provider claims after those one does, then by the providers they feed', () => {
     const keys = [
       binding('FIXTURE_UNSET_B', 'unset', [['fixture-host-b', 'Bravo Fixture']]),

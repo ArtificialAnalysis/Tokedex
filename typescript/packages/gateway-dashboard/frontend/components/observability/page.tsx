@@ -792,7 +792,7 @@ export function Observability({ kind }: { kind: 'traces' | 'usage' }) {
                         }
                       >
                         {listView === 'sessions'
-                          ? 'A coding agent’s requests form a session when it sends its own session header (Claude Code and Codex do), or when a client sends x-tokedex-trajectory-id.'
+                          ? 'A coding agent’s requests form a session when it sends its own session header (Claude Code, Codex, OpenCode and goose do), or when a client sends x-tokedex-trajectory-id.'
                           : 'Send a request through the gateway to record traffic here.'}
                       </Empty>
                     )}

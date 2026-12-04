@@ -84,6 +84,8 @@ async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1 } =
     }
     if (masterKeyShell && userManagement && url.pathname === '/auth/v1/config')
       return route.fulfill({ status: 404, json: { error: { message: 'not found' } } });
+    // The Playground reads the held key's budget; these keys disclose none.
+    if (userManagement && url.pathname === '/v1/limits') return route.fulfill({ json: { budgets: [] } });
     if (userManagement && url.pathname.startsWith('/v1/')) unanswered.push(url.pathname);
     return route.continue();
   });
@@ -3596,6 +3598,33 @@ test('provider configuration shows required fields and edits saved settings with
   assert.equal(await edit.getByLabel('API key', { exact: true }).evaluate((input) => input.required), false);
 });
 
+test('provider configuration sends a pasted service-account JSON without its final newline', async ({ t }) => {
+  const page = await session(t);
+  await managementRoutes(page);
+  const binding = 'FIXTURE_SERVICE_ACCOUNT_JSON';
+  // An invented service-account-shaped JSON credential with spaces in its private key; no key material.
+  const serviceAccount = JSON.stringify({ type: 'service_account', project_id: 'fixture-project',
+    private_key: 'fixture private key material with spaces', client_email: 'fixture-account@fixture.invalid' });
+  const writes = [];
+  await page.route('**/control/keys', (route) => route.fulfill({ json: [{ name: binding, source: 'unset', providers: ['fixture-provider'],
+    providerInfo: [{ id: 'fixture-provider', displayName: 'Fixture Provider', apiKeyUrl: null }],
+    configuration: [{ id: 'account', label: 'Service-account key', binding,
+      fields: [{ name: binding, label: 'Service-account JSON', kind: 'secret-json', required: true, configured: false }] }],
+  }] }));
+  await page.route(`**/control/keys/${binding}`, (route) => {
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { name: binding, set: true } });
+  });
+  await page.goto(new URL('/providers/', base).href);
+  await page.getByRole('button', { name: 'Add key for Fixture Provider', exact: true }).click();
+  const add = page.getByRole('dialog', { name: 'Add provider key', exact: true });
+  // As a service-account file pastes: the JSON and the file's final newline.
+  await add.getByRole('textbox', { name: 'Service-account JSON' }).fill(`${serviceAccount}\n`);
+  await add.getByRole('button', { name: 'Save key', exact: true }).click();
+  await add.waitFor({ state: 'hidden' });
+  assert.deepEqual(writes, [{ configuration: { method: 'account', settings: {}, credentials: { [binding]: serviceAccount } } }]);
+});
+
 for (const binding of [
   { name: 'MY_OPENAI_KEY', source: 'unset', providers: ['openai'] },
   { name: 'GOOGLE_AI_API_KEY', source: 'environment', providers: ['google'] },
@@ -5088,7 +5117,7 @@ for (const stream of [false, true]) test(`Messages tool-only output renders nati
   await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.querySelector('.pg-response-route .msg')?.textContent !== '');
   assert.equal(await page.locator('.pg-response-route .msg').innerText(), 'Respond with tool results below');
-  assert.equal(await page.locator('#test-output').innerText(), 'tool_call: get_weather\n{\n  "location": "Oslo"\n}');
+  assert.equal(await page.locator('#test-output').innerText(), 'tool_call: get_weather\n\n{\n  "location": "Oslo"\n}');
   assert.equal(await page.locator('.tool-send-results').count(), 1, 'native Messages calls now support manual continuation');
   assert.equal(JSON.parse(await page.getByLabel('Result for get_weather').inputValue()).location, 'Oslo');
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
@@ -6751,7 +6780,7 @@ test('Chat automatic tools retain the complete settled conversation after the fi
   await page.locator('.pg-response-route .msg').filter({ hasText: '200 OK' }).waitFor();
   assert.equal(await page.getByLabel('conversation', { exact: true }).isChecked(), true);
   assert.deepEqual(await page.locator('.conversation-thread .turn-role').allTextContents(), ['user', 'assistant', 'tool', 'assistant']);
-  assert.equal(await page.locator('.conversation-thread .turn-assistant').last().innerText(), 'Assistant\nAutomatic tools finished');
+  assert.equal(await page.locator('.conversation-thread .turn-assistant').last().innerText(), 'Assistant\n\nAutomatic tools finished');
   await page.locator('#test-prompt').fill('Continue the completed tool conversation');
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => document.querySelector('.pg-response-route .msg')?.textContent === '200 OK');

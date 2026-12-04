@@ -33,7 +33,7 @@ List provider credential binding names.
 
 **Reads**
 
-Read binding names, sources and public provider settings. Credential values stay hidden. See [Masked read output](/cli/reference#masked-read-output).
+Read binding names, sources and public provider settings. Lists every value the compiled catalogue binds, as the init wizard asks for them: each provider's key, a companion its signing profile requires (an AWS access key id), a Bedrock API key it accepts instead, and each setting, set or not; each can be set by name with providers keys set. Credential values stay hidden. See [Masked read output](/cli/reference#masked-read-output).
 
 ```bash
 # GET /control/keys
@@ -44,7 +44,7 @@ tdx providers keys list [flags]
 
 | Field | Type | Description |
 |---|---|---|
-| `bindings` | public-binding[] | Binding names, source kinds and optional public setting with label and value. |
+| `bindings` | public-binding[] | Binding names, source kinds, what the catalogue binds each as (key, companion, bearer-token or slot) and optional public setting with label and value. |
 
 ## tdx providers keys set
 
@@ -52,7 +52,7 @@ Set a provider credential from a file or stdin.
 
 **Writes**
 
-Read the credential from a protected owner-only file, bounded redirected stdin, or an explicitly named environment variable. Each credential is limited to 8192 UTF-8 bytes. When using --setting or --field-env, the gateway validates the catalogue configuration and saves all supplied fields together. Only public settings can be supplied literally. Dry-run reads no credential inputs or profiles, sends no request and creates nothing; its requested preview is not authoritative. See [Checked request values](/cli/reference#checked-request-values) and [Masked write output](/cli/reference#masked-write-output).
+Read the credential from a protected owner-only file, bounded redirected stdin, or an explicitly named environment variable. Each credential is limited to 8192 UTF-8 bytes. A credential holds no whitespace unless it is one JSON object, such as a service-account key, which may hold whitespace inside but none around it. When using --setting or --field-env, the gateway validates the catalogue configuration and saves all supplied fields together. Only public settings can be supplied literally. Dry-run reads no credential inputs or profiles, sends no request and creates nothing; its requested preview is not authoritative. See [Checked request values](/cli/reference#checked-request-values) and [Masked write output](/cli/reference#masked-write-output).
 
 ```bash
 # PUT /control/keys/:name

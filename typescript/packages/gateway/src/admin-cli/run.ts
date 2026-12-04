@@ -365,6 +365,7 @@ const SHAPES: Readonly<Record<string, { readonly [field: string]: Shape }>> = {
   'catalogue.acknowledge': { outcome: 'json' },
   'catalogue.apply': { outcome: 'json' },
   'catalogue.rebuild': { outcome: 'json' },
+  'catalogue.restore': { outcome: 'json' },
   'keys.list': { bindings: [{ name: 'string' }] },
   'keys.set': { binding: { name: 'string', set: 'boolean' } },
   'admin.capabilities': { capabilities: 'json' },

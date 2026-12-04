@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { acquireExclusiveFileLock, durablePublishSync } from '@tokedex/credential-envelope-file';
 import type { ConfigDocumentPair, ConfigDocumentPairStore } from '@tokedex/ports';
@@ -12,6 +12,14 @@ export function createFileDocumentPairStore(path: string): ConfigDocumentPairSto
     location: path,
     catalogueLocation: cataloguePath,
     catalogueBackupLocation: (id) => `${cataloguePath}.${backupId(id)}`,
+    async readCatalogueBackup(id) {
+      const backup = `${cataloguePath}.${backupId(id)}`;
+      // A backup is a file the gateway wrote here: never follow a link to, or read, anything else.
+      let entry;
+      try { entry = lstatSync(backup); } catch (error) { if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined; throw error; }
+      if (!entry.isFile()) throw new Error(`the catalogue backup at ${backup} is not a regular file; nothing was changed`);
+      return readMaybe(backup);
+    },
     async read() {
       const readPair = (): ConfigDocumentPair => {
         const operator = readMaybe(path);
@@ -26,15 +34,19 @@ export function createFileDocumentPairStore(path: string): ConfigDocumentPairSto
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
     },
-    async transaction(operation) {
+    async transaction(operation, options) {
       if (!existsSync(dirname(path))) {
         const mutation = operation({});
         if (mutation.operator === undefined && mutation.catalogue === undefined && mutation.catalogueBackup === undefined) return mutation.result;
         await mkdir(dirname(path), { recursive: true });
-        return store.transaction(operation);
+        return store.transaction(operation, options);
       }
       const lock = await acquireExclusiveFileLock(`${path}.lock`);
       try {
+        // No lock spans these files and the embedded access store, a separate SQLite file, so a key write can still
+        // land between this re-read and the rename. File mode is one host, where the operator who runs catalogue apply
+        // is the one who edits keys; the re-read narrows the window to this transaction.
+        await options?.underAccessLock?.(undefined);
         const operator = readMaybe(path);
         const catalogue = readMaybe(cataloguePath);
         const mutation = operation({ ...(operator === undefined ? {} : { operator }), ...(catalogue === undefined ? {} : { catalogue }) });
@@ -61,7 +73,7 @@ export function createFileDocumentPairStore(path: string): ConfigDocumentPairSto
 }
 
 function backupId(id: string): string {
-  if (!/^unreadable-[0-9a-f]{16,64}$/u.test(id)) throw new Error('invalid catalogue backup identity');
+  if (!/^(?:unreadable|replaced)-[0-9a-f]{16,64}$/u.test(id)) throw new Error('invalid catalogue backup identity');
   return id;
 }
 

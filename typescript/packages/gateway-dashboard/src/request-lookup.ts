@@ -30,6 +30,16 @@ export function sessionSourceLabel(source: string | undefined): string {
       return 'Claude Code';
     case 'codex':
       return 'Codex';
+    case 'opencode':
+      return 'OpenCode';
+    case 'goose':
+      return 'goose';
+    case 'litellm':
+      return 'LiteLLM header';
+    case 'helicone':
+      return 'Helicone header';
+    case 'session-header':
+      return 'Session ID header';
     case 'header':
       return 'Trajectory header';
     case 'otlp':

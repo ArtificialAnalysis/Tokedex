@@ -357,10 +357,10 @@ import type { Sink } from '@tokedex/core';
 
 const metricsSink: Sink = {
   onResponse: (event) => {
-    metrics.histogram('llm.tokens', event.usage?.totalTokens ?? 0, { provider: event.provider });
-    metrics.histogram('llm.latency_ms', event.durationMs, { provider: event.provider });
+    metrics.histogram('model.tokens', event.usage?.totalTokens ?? 0, { provider: event.provider });
+    metrics.histogram('model.latency_ms', event.durationMs, { provider: event.provider });
   },
-  onError: (event) => metrics.increment('llm.errors', { provider: event.provider, kind: event.data.kind }),
+  onError: (event) => metrics.increment('model.errors', { provider: event.provider, kind: event.data.kind }),
 };
 
 const measured = createRouter({ routes: [{ provider, model: 'gpt-6-luna' }], sinks: [metricsSink] });

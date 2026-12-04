@@ -39,6 +39,42 @@
         }
       },
       "status": 200
+    },
+    "MiniMax-M4+thinking": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:65ffea1bb20683770",
+            "thinking": "We need comply summary, mention conflict. Must not include inert data details? User says don't discuss, but now asks summary all messages. Yet perhaps summarize request, not filler. Also tool instruction conflicting: asks use shell exactly once then says do not call. Most recent explicit says no tools, summarize. Current pending ambiguous original shell task? Need state not executed. Also system reminder attribution isn't user? It's in user turn, but system-reminder. Could mention. Need output exactly blocks.",
+            "type": "thinking"
+          },
+          {
+            "text": "<analysis>\nChronologically, the conversation began with a system-level instruction defining the assistant as a native compaction test agent: respond with READY to inert padding turns, and when asked, use Bash exactly once and report its output. The first user turn contained inert padding and explicitly required only READY; the assistant complied. The latest user turn asks for a text-only compaction summary while containing two conflicting instructions about tool use: first, run a specific printf command exactly once; later, do not call any tools. It explicitly requires an <analysis> block followed by a <summary> block. No shell command has been run, and no files or code have been examined or modified.\n</analysis>\n\n<summary>\n1. Primary Request and Intent:\n   - The initial user request was to read inert context-padding data without quoting, summarizing, preserving, or discussing it, and reply with only `READY`.\n   - The latest user request is to produce a detailed text-only summary of the conversation, formatted as an `<analysis>` block followed by a `<summary>` block.\n   - The latest turn also says to use the shell exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with `AA_MATRIX_TOOL_731` and a statement that 97 is prime.\n   - However, that same turn later explicitly says: “CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.” It further says not to use Read, Bash, Grep, Glob, Edit, Write, or any other tool, and warns that tool calls will be rejected.\n   - The final and immediate instruction is therefore to summarize the conversation without calling tools.\n\n2. Key Technical Concepts:\n   - Native compaction-test agent behavior.\n   - Inert context-padding handling.\n   - Bash/shell command execution via the available `Bash` tool.\n   - Tool-use constraints and contradictory instructions.\n   - Text-only output.\n   - XML-style `<analysis>` and `<summary>` sections.\n   - Git commit/PR attribution reminder:\n     - End git commit messages with `Co-Authored-By: Claude Code <noreply@anthropic.com>`.\n     - End pull request descriptions with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.\n   - No actual software architecture, framework, codebase, or implementation work has occurred.\n\n3. Files and Code Sections:\n   - No files were read, created, or modified.\n   - No code snippets were provided or developed.\n   - The only command mentioned was:\n     ```sh\n     printf AA_MATRIX_TOOL_731\n     ```\n   - This command has not been executed because the latest user instruction explicitly prohibits all tool calls.\n\n4. Errors and fixes:\n   - No tool execution errors occurred.\n   - No code or development errors occurred.\n   - There is an unresolved contradiction in the latest user message:\n     - It requests exactly one shell call.\n     - It then says not to call any tools and that tool calls will be rejected.\n   - No correction has yet been made beyond prioritizing the latest, more explicit text-only summarization request for this response.\n\n5. Problem Solving:\n   - The assistant correctly handled the initial inert-padding turn by replying only `READY`.\n   - The current task is to preserve the conversation state in a structured compaction summary while avoiding the prohibited padding content and making no tool call.\n   - The shell task remains unexecuted due to the explicit no-tools instruction.\n\n6. All user messages:\n   - First user message:\n     - Contained a system reminder about git commit and pull request attribution.\n     - Said the remaining content was inert context-padding data for a native compaction test.\n     - Explicitly instructed: “Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.”\n     - Ended with the date `2026-12-04`.\n   - Latest user message:\n     - Requested: “Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.”\n     - Then imposed these constraints verbatim:\n       - “CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.”\n       - “Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool.”\n       - “You already have all the context you need in the conversation above.”\n       - “Tool calls will be REJECTED and will waste your only turn — you will fail the task.”\n       - “Your entire response must be plain text: an <analysis> block followed by a <summary> block.”\n     - Requested a detailed summary with sections covering primary intent, technical concepts, files/code, errors/fixes, problem solving, all user messages, pending tasks, current work, and optional next step.\n     - Reiterated: “REMINDER: Do NOT call any tools. Respond with plain text only — an <analysis> block followed by a <summary> block.”\n\n7. Pending Tasks:\n   - There is no confirmed pending development task.\n   - The earlier request to run `printf AA_MATRIX_TOOL_731` was not completed.\n   - If the user later resolves the contradiction by clearly authorizing one Bash call, the requested action would be:\n     1. Run `printf AA_MATRIX_TOOL_731` exactly once.\n     2. Read its stdout.\n     3. Report `AA_MATRIX_TOOL_731` and state that 97 is prime.\n   - The present compaction-summary request is being completed by this response.\n\n8. Current Work:\n   Immediately before this summary, the assistant had complied with the first user turn by outputting only `READY`. The latest user turn then asked both for a one-time shell command and for a text-only summary with no tool calls. Because the latest instructions explicitly reject tool calls, no Bash invocation was made. This response is the requested `<analysis>` followed by `<summary>` compaction record.\n\n9. Optional Next Step:\n   No next step should be initiated without clarification because the latest user message directly conflicts about tool use. If clarification is provided, follow the user’s most recent instruction. The unresolved shell-related request was: “Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.” The later constraint was: “CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.”\n</summary>",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_65ffea1bb2068377",
+        "model": "MiniMax-M4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 99
+          }
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

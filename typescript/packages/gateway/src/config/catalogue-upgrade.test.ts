@@ -18,10 +18,14 @@ import { startStandaloneServer } from '../runtime/standalone.js';
 import { AuditDisabledError, AuditUnavailableError, createControlCoordinatorFromEnv } from '../control-plane/mutation-coordinator.js';
 import { acknowledgeCatalogueReport } from '../compiled/catalogue-report.js';
 import { workspacesComposition } from '../access/access.fixtures.js';
+
+/** Startup's access-store key scopes for a store with no scoped keys. */
+const noScopedKeys = async () => [];
 import { testCredentialCustody } from '../control-plane/credential-custody.fixtures.js';
 
 // `unprefixed` stores the previous catalogue as written before public model IDs gained their maker prefix.
-async function fixture(incompatible: boolean, unprefixed = false) {
+// `retiredAlias` points the saved alias at the source the new catalogue drops, so the upgrade would disable it.
+async function fixture(incompatible: boolean, unprefixed = false, retiredAlias = false) {
   const current = defaultTestAuthority();
   const before = incompatible ? changedEndpointAuthoring(current.authoring, 'native') : structuredClone(current.authoring);
   const catalogue = CatalogueArtifactSchema.parse(before.catalogue);
@@ -41,7 +45,7 @@ async function fixture(incompatible: boolean, unprefixed = false) {
   const old = testAuthorityOver({ ...before, catalogue: sealArtifact('catalogue.v1', catalogueBody), modelMetadata: sealArtifact('model-metadata.v3', metadataBody),
     tenantConfiguration: sealArtifact('tenant-configuration.v1', tenantBody) });
   const aliases = { sourceEdits: {}, addresses: { [source.clientDialectId]: {
-    'synthetic-retained-alias': { target: { sourceGroupId: source.groupId }, replaces: null },
+    'synthetic-retained-alias': { target: { sourceGroupId: retiredAlias ? source.groupId : renamed.groupId }, replaces: null },
     ...(unprefixed ? { 'synthetic-renamed-alias': { target: { sourceGroupId: renamed.groupId }, replaces: null } } : {}),
   } } };
   const aliasId = `${source.clientDialectId}/synthetic-retained-alias`;
@@ -50,6 +54,7 @@ async function fixture(incompatible: boolean, unprefixed = false) {
   const documents: ConfigDocumentPairStore = {
     location: '/synthetic/config.json', catalogueLocation: '/synthetic/catalogue.json',
     catalogueBackupLocation: (id) => `/synthetic/${id}`,
+    readCatalogueBackup: async (id) => backups.get(`/synthetic/${id}`),
     read: async () => ({ ...pair }),
     async transaction(operation) {
       const mutation = operation(pair);
@@ -70,7 +75,7 @@ async function fixture(incompatible: boolean, unprefixed = false) {
   } };
   const open = () => createSplitConfigStore(documents, env, installed, () => {});
   const journal = createInMemoryAuditJournal();
-  const startup = (store = open()) => readCatalogueForStartup(store, () => createControlCoordinatorFromEnv(env, store.location, { journal }));
+  const startup = (store = open()) => readCatalogueForStartup(store, () => createControlCoordinatorFromEnv(env, store.location, { journal }), noScopedKeys);
   return { current, old, env, documents, backups, original, installed, open, startup, journal, aliases, aliasId, endpointId: endpoint.endpointId, renamed };
 }
 
@@ -88,10 +93,7 @@ for (const incompatible of [false, true]) test(`${incompatible ? 'incompatible' 
   assert.equal(report.acknowledgedAt, null);
   assert.ok(report.modelsRemoved.includes('synthetic-retired-model'));
   assert.deepEqual(state.adminConfiguration!.aliases, f.aliases, 'the original alias declaration remains saved');
-  const disabled = report.disabled.find((entry) => entry.kind === 'address' && entry.id === f.aliasId);
-  assert.ok(disabled, 'the disappearing target disables the previously available alias');
-  assert.match(disabled.reason, /synthetic-retired-source/);
-  assert.match(disabled.reason, /missing or incompatible reviewed source Group/);
+  assert.deepEqual([report.verdict, report.disabled], ['automatic', []]);
   assert.deepEqual((await f.journal.readAll()).map((entry) => (entry.record as { eventType: string }).eventType), ['control.change.requested', 'control.change.completed']);
   assert.match(JSON.stringify(report.priceChanges.find((entry) => entry.endpointId === f.endpointId)?.before), /0.123456/);
   const published = await f.documents.read();
@@ -157,11 +159,24 @@ test('unrecognized or newer catalogue refuses without writes and boots a health-
 });
 
 
+test('a known predecessor whose upgrade would disable an alias stops at startup and writes nothing', async () => {
+  const f = await fixture(false, false, true);
+  const refused = await f.startup().then(() => assert.fail('adopted an upgrade that disables an alias'), (error: unknown) => error);
+  assert.ok(refused instanceof CatalogueOutOfSync);
+  assert.equal(refused.recovery, 'approval-required');
+  const reason = refused.reasons.find((line) => line.startsWith(`Alias ${JSON.stringify(f.aliasId)} would be disabled`));
+  assert.ok(reason, refused.reasons.join('\n'));
+  assert.match(reason, /synthetic-retired-source/);
+  assert.match(reason, /missing or incompatible reviewed source Group/);
+  assert.deepEqual(await f.documents.read(), f.original);
+  assert.equal(f.backups.size, 0);
+  assert.deepEqual(await f.journal.readAll(), []);
+});
 
 for (const policy of ['required-failure', 'off', 'success'] as const) test(`known predecessor adoption respects startup audit policy: ${policy}`, async () => {
   const f = await fixture(true);
   const store = f.open();
-  await assert.rejects(store.readAtStartup(), /requires the audited gateway startup owner/);
+  await assert.rejects(store.readAtStartup(undefined, noScopedKeys), /requires the audited gateway startup owner/);
   assert.deepEqual(await f.documents.read(), f.original);
   assert.equal(f.backups.size, 0);
   const journal = { ...f.journal, async append(event: Parameters<typeof f.journal.append>[0]) {
@@ -173,7 +188,7 @@ for (const policy of ['required-failure', 'off', 'success'] as const) test(`know
     return f.journal.append(event);
   } };
   const boot = () => readCatalogueAtBoot(store, async () => { assert.fail('audit errors must not become catalogue recovery'); },
-    () => createControlCoordinatorFromEnv({ ...f.env, TOKEDEX_CONTROL_JOURNAL_MODE: policy === 'off' ? 'off' : 'local-required' }, store.location, { journal }));
+    () => createControlCoordinatorFromEnv({ ...f.env, TOKEDEX_CONTROL_JOURNAL_MODE: policy === 'off' ? 'off' : 'local-required' }, store.location, { journal }), noScopedKeys);
   if (policy !== 'success') {
     await assert.rejects(boot(), policy === 'off' ? AuditDisabledError : AuditUnavailableError);
     assert.deepEqual(await f.documents.read(), f.original);
@@ -191,7 +206,7 @@ for (const laterPublication of [false, true]) test(`known upgrade lost terminal 
     if (record.eventType === 'control.change.completed') throw new Error('synthetic lost upgrade terminal');
     return f.journal.append(record);
   } };
-  const candidate = (await readCatalogueForStartup(f.open(), () => createControlCoordinatorFromEnv(f.env, '/synthetic/config.json', { journal })))!;
+  const candidate = (await readCatalogueForStartup(f.open(), () => createControlCoordinatorFromEnv(f.env, '/synthetic/config.json', { journal }), noScopedKeys))!;
   const reopened = f.open();
   const durable = (await reopened.read())!;
   assert.equal(storeRevisionIdentity(durable), storeRevisionIdentity(candidate));

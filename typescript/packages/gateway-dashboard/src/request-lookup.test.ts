@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { requestIdIn } from './request-lookup.js';
+import { requestIdIn, sessionSourceLabel } from './request-lookup.js';
 
 describe('finding a request id in what was pasted', () => {
   const id = '3f2a91c0-7b1e-4c2d-9a4f-0e8d6c5b4a39';
@@ -26,6 +26,18 @@ describe('finding a request id in what was pasted', () => {
   it('finds none in text without one', () => {
     assert.equal(requestIdIn('ses_0123456789abcdef'), null);
     assert.equal(requestIdIn('3f2a91c0-7b1e-4c2d-9a4f'), null);
+  });
+
+});
+
+describe('where a session\'s grouping came from', () => {
+
+  it('names the client or header each session source stands for', () => {
+    const sources = ['claude-code', 'codex', 'opencode', 'goose', 'litellm', 'helicone', 'session-header', 'header', 'otlp'];
+    assert.deepEqual(sources.map(sessionSourceLabel), [
+      'Claude Code', 'Codex', 'OpenCode', 'goose', 'LiteLLM header', 'Helicone header', 'Session ID header', 'Trajectory header', 'Sent over OTLP',
+    ]);
+    assert.equal(sessionSourceLabel(undefined), 'Several requests');
   });
 
 });

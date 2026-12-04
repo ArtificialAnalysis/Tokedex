@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import {
-  catalogueSlugs,
-  GEMINI_4_SLUGS,
-  hostDirectMatrixSlugs,
-} from "../matrix/cells.ts";
+import { catalogueSlugs, GEMINI_4_SLUGS } from "../matrix/cells.ts";
 import { ROUTER_SLUGS } from "../matrix/router-coverage.ts";
 import {
   compiledProviderScopes,
@@ -28,6 +24,7 @@ import {
   BINDINGS,
   KEY,
   COMPILED_TARGET,
+  listedHostDirectAddresses,
   nodeDiscoveryRows,
   codexDiscoveryRows,
   sealedGroupWindow,
@@ -292,29 +289,24 @@ test("the compiled profile follows compiled discovery, never the legacy catalogu
       [],
     );
     const available = [...(result.availableAddresses ?? [])].sort();
-    assert.deepEqual(
-      available,
-      [
-        ...new Set([
-          "anthropic/claude-haiku-5.5",
-          ...GEMINI_4_SLUGS,
-          "openai/gpt-6-luna",
-          "x-ai/grok-4.7",
-          ...ROUTER_SLUGS,
-          ...Object.values(hostDirectMatrixSlugs()).flat(),
-        ]),
-      ]
-        .flatMap((slug) =>
-          Object.keys(CLIENT_DIALECT_IDS_BY_PROTOCOL).map((protocol) =>
-            compiledAddress(slug, protocol),
-          ),
-        )
-        .concat(
-          compiledAddress("google/gemini-3.8-flash", "chat-completions"),
-          compiledAddress("google/gemini-3.8-flash", "responses"),
-        )
-        .sort(),
+    const allDialects = [
+      "anthropic/claude-haiku-5.5",
+      ...GEMINI_4_SLUGS,
+      "openai/gpt-6-luna",
+      "x-ai/grok-4.7",
+      ...ROUTER_SLUGS,
+    ].flatMap((slug) =>
+      Object.keys(CLIENT_DIALECT_IDS_BY_PROTOCOL).map((protocol) =>
+        compiledAddress(slug, protocol),
+      ),
     );
+    const expected = new Set([
+      ...allDialects,
+      ...listedHostDirectAddresses(AUTHORITY),
+      compiledAddress("google/gemini-3.8-flash", "chat-completions"),
+      compiledAddress("google/gemini-3.8-flash", "responses"),
+    ]);
+    assert.deepEqual(available, [...expected].sort());
     // Each sealed id reports the window its Codex row advertises on the last
     // public protocol it is listed on, as sealedGroupWindow states it from the
     // authority; and its scope is the providers its declared Groups reach.

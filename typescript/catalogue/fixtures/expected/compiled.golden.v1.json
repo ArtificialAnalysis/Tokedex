@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:eaec3f8489c809c37273a2067fe6a353bfc69f5b7fb755794ddeb38dd1e25fc7",
+      "contentDigest": "sha256:85e118e272f7b2d9929b9c999f343b1e5dcd6e9723d04830000ea409aa82aea6",
       "endpoints": [
         {
           "endpointId": "anthropic-messages--claude-sonnet-5",
@@ -320,18 +320,18 @@
           "providerId": "openai"
         }
       ],
-      "revision": "sha256:97a8bc76bcbb1f3e4903a9050fc1856ab80b88352ea6a39a0cb89adbf559c659",
+      "revision": "sha256:4738e06dd3a8975378a26d50db5dd0a7dd441ed9bdc6e76b09a13fbb0e45bcff",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "catalogue-selection",
         "selectorDigest": "sha256:85c779fed1017164d20db246757d321d532b2e06360b98871958c5addc8daa91",
-        "sourceCatalogueDigest": "sha256:b6a22d579b1eb179c16da8037973574ebc6c9957aa6574d5b5919642813b99cb",
-        "sourceSnapshotDigest": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d"
+        "sourceCatalogueDigest": "sha256:ddfe18ee2714fd097cce12d48cf506ebc2d122deae7cbf88767f5f14cad2b17c",
+        "sourceSnapshotDigest": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:0247feb48b6663914ea5861ac673e2f14f936868a0226bd144a821cb40c39c30",
+      "contentDigest": "sha256:7c03f4928a1a7927dde310e7eb6770de5721aa072d0f063f21864d3317350cd2",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -894,9 +894,9 @@
           "providerTenantId": "openai-default"
         }
       ],
-      "revision": "sha256:0c94e7175c78825558717974a12b70df9b7d8973afee95b7a3452fe0c4022114",
+      "revision": "sha256:4beb5cc4fefccae77c48365e0c2ce95dda9d299f868be0bd19c08a0db8308259",
       "revisionInputs": {
-        "authorityRevision": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d"
+        "authorityRevision": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "provider-baseline-openai-anthropic-google-fixture"
@@ -960,7 +960,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:9dd4182f8452d43b8ceb90365af275de06ba7061105ed1b14a6e01c9015372ff",
+    "contentDigest": "sha256:399eb658e5ccf83c4c4d9100a612873d0ad1fd95b809f97b24918da0cc35a3cd",
     "deploymentGroups": [
       {
         "canonicalModelId": "claude-sonnet-5",
@@ -2007,28 +2007,28 @@
         "upstreamModelId": "gpt-5.6-luna"
       }
     ],
-    "revision": "sha256:d86b7d3e6319c32083bcd43135458745da06700c609ea5aa2bb72fecadc9d9fd",
+    "revision": "sha256:98fbfceb4192dca6d4e4573687cf41a9068be56720e33c740c4faba2dadd744a",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:e6047b00545393a8197cc320d41e8bce8da6ebe1698823e2e7de8ec35392364c",
+      "adapterRegistryDigest": "sha256:da6d3ae844f0639107b82a64c4041c7dcecb2afa41cc0b1d5691fd84438b3672",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:4dfa5e86bc28d056dc88d38da058114144d42ee92ac413964bd65b54694a0f01",
-        "revision": "sha256:c46eac5c58c8e461d88a0b10208980e04de2542e0fdaad9c02f76370c4b7570d"
+        "contentDigest": "sha256:0ebb9f8cbc94a616e1c973202d68facb1f0ffc186c8a26072ec94cd88616c66d",
+        "revision": "sha256:318812de7e60ce97d0c8026282113ba75245609db4ef2ca934a85bb9c0af1660"
       },
-      "catalogueDigest": "sha256:eaec3f8489c809c37273a2067fe6a353bfc69f5b7fb755794ddeb38dd1e25fc7",
+      "catalogueDigest": "sha256:85e118e272f7b2d9929b9c999f343b1e5dcd6e9723d04830000ea409aa82aea6",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "projectionContractRegistryDigest": "sha256:c85c93d5f272750335ff27bd9d31a419d95ab0328e24419e45d3425116341d25",
-      "reviewedSourceDigest": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d",
-      "routingStrategyRegistryDigest": "sha256:e67d7c813b6f96aae95576f0c1a24cd38e080366fa3af8eb49bbcfbf37b4d9f1",
+      "projectionContractRegistryDigest": "sha256:6504486a0b98c1912316644b84452301c4efcc95fb496928a1932df20bc1151c",
+      "reviewedSourceDigest": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea",
+      "routingStrategyRegistryDigest": "sha256:54aeb52c1ff37a174cf51874e5d522b462aee03766e9c444b55419fc15e4e853",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:85c779fed1017164d20db246757d321d532b2e06360b98871958c5addc8daa91",
-      "tenantConfigurationDigest": "sha256:0247feb48b6663914ea5861ac673e2f14f936868a0226bd144a821cb40c39c30"
+      "tenantConfigurationDigest": "sha256:7c03f4928a1a7927dde310e7eb6770de5721aa072d0f063f21864d3317350cd2"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "provider-baseline-openai-anthropic-google-fixture"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:e6047b00545393a8197cc320d41e8bce8da6ebe1698823e2e7de8ec35392364c",
+      "contentDigest": "sha256:da6d3ae844f0639107b82a64c4041c7dcecb2afa41cc0b1d5691fd84438b3672",
       "manifests": [
         {
           "adapterId": "anthropic.messages",
@@ -2885,9 +2885,9 @@
           "trustedImplementationId": "openai.direct"
         }
       ],
-      "revision": "sha256:e45d3f908a131463f94c5e5cb1df7f2fccb98663989aebe80e58af69db2d1a65",
+      "revision": "sha256:124e925e7488f1880fdcb11395b07c94785d99b84ddf7385ed1c4c38821dfa71",
       "revisionInputs": {
-        "authorityRevision": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d"
+        "authorityRevision": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -3129,13 +3129,12 @@
           "phase": "replay",
           "requiredBehaviorContractIds": [
             "behavior.responses.history.v1",
-            "behavior.openai.responses.function-roundtrip.v1",
-            "behavior.openai.responses.reasoning.v1"
+            "behavior.openai.responses.function-roundtrip.v1"
           ],
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:4dfa5e86bc28d056dc88d38da058114144d42ee92ac413964bd65b54694a0f01",
+      "contentDigest": "sha256:0ebb9f8cbc94a616e1c973202d68facb1f0ffc186c8a26072ec94cd88616c66d",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -3312,9 +3311,9 @@
           "parameterId": "continuation.provider-state-kind"
         }
       ],
-      "revision": "sha256:c46eac5c58c8e461d88a0b10208980e04de2542e0fdaad9c02f76370c4b7570d",
+      "revision": "sha256:318812de7e60ce97d0c8026282113ba75245609db4ef2ca934a85bb9c0af1660",
       "revisionInputs": {
-        "authorityRevision": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d"
+        "authorityRevision": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -3585,7 +3584,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:c85c93d5f272750335ff27bd9d31a419d95ab0328e24419e45d3425116341d25",
+      "contentDigest": "sha256:6504486a0b98c1912316644b84452301c4efcc95fb496928a1932df20bc1151c",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -3724,17 +3723,17 @@
           "trustedImplementationVersion": "1.0.0"
         }
       ],
-      "revision": "sha256:a9174fdad6dfed391aa07e4856a66adb164d0aa49bc4e5d7751addc4d2573cfb",
+      "revision": "sha256:cc82bb7bef7211d991d68faa64a29f1f29df0eff6fa55042724a8b123f41d274",
       "revisionInputs": {
-        "authorityRevision": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d"
+        "authorityRevision": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:e67d7c813b6f96aae95576f0c1a24cd38e080366fa3af8eb49bbcfbf37b4d9f1",
-      "revision": "sha256:1e94d256b5418b35d0912af0aaebe222709ff22f83e74d2af28a966873a0f867",
+      "contentDigest": "sha256:54aeb52c1ff37a174cf51874e5d522b462aee03766e9c444b55419fc15e4e853",
+      "revision": "sha256:562bba9ea05bc985168dc4a9b30855f03767ba8fbd3cd339b2ecda8942ee70db",
       "revisionInputs": {
-        "authorityRevision": "sha256:30b3465c872bf952cfcc92bbdce0c7f8e91f8e81ded1afa602c72f10135cfe1d"
+        "authorityRevision": "sha256:69900a1b6d899bb70e839bf128655cb8aac4c0e00f0e7d741ddda455d6b09aea"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

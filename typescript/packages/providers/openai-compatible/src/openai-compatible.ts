@@ -105,8 +105,8 @@ export interface OpenAiCompatibleOptions {
   readonly name?: string;
 
   /**
-   * Optional API key. Most local-LLM hosts (LM Studio, Ollama) ignore
-   * authentication entirely. Pass a string or async resolver for hosts
+   * Optional API key. Most local model servers (LM Studio, Ollama) ignore
+   * authentication. Pass a string or async resolver for hosts
    * that do require one. When omitted, no `Authorization` header is sent.
    */
   readonly apiKey?: string | ApiKeyResolver;
@@ -124,10 +124,9 @@ export interface OpenAiCompatibleOptions {
 
   /**
    * Additional declarative capabilities to advertise. `streaming` is
-   * always declared. Local-LLM capabilities beyond streaming are
-   * **model-dependent** — most small models do not reliably support
-   * tool-calling or structured output. Set this based on what the model
-   * you're routing to actually supports.
+   * always declared. Capabilities beyond streaming depend on the local model.
+   * Most small models do not reliably support tool calling or structured output.
+   * Advertise the capabilities the model you're routing to supports.
    */
   readonly capabilities?: ReadonlyArray<LocalLlmDeclarativeCapability>;
 

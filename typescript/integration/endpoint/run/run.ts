@@ -61,6 +61,7 @@ import {
   admissionRules,
   toolRoundtripReplayUnservable,
 } from "../mock/scope.ts";
+import { CHAT_SUMMARY_TOOL_CHOICE_LIMITATION } from "../mock/chat-summary-limitation.ts";
 import { claudeCompactionDiagnostics } from "../clients/claude-session-diagnostics.ts";
 import { clientBinaries, enforceClientPins } from "../clients/pins.ts";
 import { clientVersions, gitSha } from "../clients/versions.ts";
@@ -87,11 +88,7 @@ import {
   type CodexSeed,
   compactionLimits,
 } from "../config/compaction.ts";
-import {
-  ARTIFACT_ROOT,
-  EPHEMERAL_REMOVE_OPTIONS,
-  RUNTIME_ROOT,
-} from "../config/paths.ts";
+import { EPHEMERAL_REMOVE_OPTIONS, endpointRunRoots } from "../config/paths.ts";
 import {
   APPROVED_PARITY_EXCEPTION,
   boundedFailureReason,
@@ -934,6 +931,11 @@ class EndpointIntegrationRun {
         ? { replay_fallback: this.replayExposure.get(cell.id) }
         : {}),
     };
+    const verifyChatSummary =
+      cell.id === CHAT_SUMMARY_TOOL_CHOICE_LIMITATION.cellId &&
+      contextEvidence.target_runtime === "compiled" &&
+      this.environment.AA_ROUTER_INTEGRATION_ORCHESTRATED_REPLAY ===
+        "mocked-replay-v1";
     let executionStarted: number | undefined;
     let budget: RequestBudget | undefined;
     let row;
@@ -961,6 +963,7 @@ class EndpointIntegrationRun {
               ? cell.id
               : undefined,
             cell.providers,
+            verifyChatSummary,
           );
           budget = opened;
           return spendRequestBudget(opened, () =>
@@ -996,6 +999,27 @@ class EndpointIntegrationRun {
     const completedEvidence = (
       result: Awaited<ReturnType<typeof executeCell>>,
     ) => {
+      if (verifyChatSummary) {
+        // Copilot may try a different summary request that admission refuses.
+        // Require exactly one successful summary response, with the reviewed
+        // request and answer, in the completed tool round trip.
+        const summaries = (budget?.answers() ?? []).filter(
+          (answer) =>
+            answer.reviewedChatSummary !== undefined &&
+            answer.status >= 200 &&
+            answer.status < 300,
+        );
+        if (
+          summaries.length !== 1 ||
+          summaries[0]?.reviewedChatSummary !== true ||
+          !summaries[0].completed ||
+          summaries[0].route.provider !==
+            CHAT_SUMMARY_TOOL_CHOICE_LIMITATION.provider
+        )
+          throw new Error(
+            "The reviewed Chat summary exchange did not match its fixture limitation",
+          );
+      }
       const disclosureAssertions = requiresCustomToolDisclosure(
         cell,
         contextEvidence.target_runtime ?? "",
@@ -1006,7 +1030,14 @@ class EndpointIntegrationRun {
       return {
         ...integrationEvidenceCoordinates(cell),
         ...contextEvidence,
-        assertions: Object.assign({}, result.assertions, disclosureAssertions),
+        assertions: Object.assign(
+          {},
+          result.assertions,
+          disclosureAssertions,
+          verifyChatSummary
+            ? { reviewed_summary_tool_choice_violation: true }
+            : {},
+        ),
         boundary: "completed",
         classification: "pass",
         ...clientRequests(budget),
@@ -1667,10 +1698,11 @@ async function prepareEndpointIntegrationRun({
     suppliedTarget ?? (await resolveIntegrationTarget(environment));
   const apiKey = await resolveApiKey(environment, target);
   const runId = integrationRunId(environment);
-  const runDirectory = join(ARTIFACT_ROOT, runId);
+  const { artifactRoot, runtimeRoot } = endpointRunRoots(environment);
+  const runDirectory = join(artifactRoot, runId);
   await mkdir(runDirectory, { mode: 0o700, recursive: true });
-  await mkdir(RUNTIME_ROOT, { mode: 0o700, recursive: true });
-  const temporaryRoot = await mkdtemp(join(RUNTIME_ROOT, "run-"));
+  await mkdir(runtimeRoot, { mode: 0o700, recursive: true });
+  const temporaryRoot = await mkdtemp(join(runtimeRoot, "run-"));
   try {
     const {
       authority,

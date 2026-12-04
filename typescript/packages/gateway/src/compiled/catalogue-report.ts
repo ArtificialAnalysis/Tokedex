@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { GatewayError } from '@tokedex/engine';
-import type { CatalogueUpgradeReport } from '@tokedex/gateway-dashboard/client';
+import type { CatalogueRouterChange, CatalogueRouterRow, CatalogueUpgradeReport } from '@tokedex/gateway-dashboard/client';
 import type { CompiledGatewayAuthoring } from './authoring.js';
 import { authoringDigest } from './admin-configuration.js';
 import { disabledAdminEntries, type AdminInstalledAuthority } from './admin-lifecycle.js';
@@ -34,6 +34,34 @@ export function catalogueUpgradeReport(before: CompiledGatewayAuthoring, after: 
       ...(installed.detachedRouters === undefined ? {} : { detachedRouters: installed.detachedRouters }),
       ...(installed.memberRoots === undefined ? {} : { memberRoots: installed.memberRoots }) }).map(({ kind, id, message }) => ({ kind, id, reason: message })),
   };
+}
+
+type ReviewedRouter = {
+  readonly id: string;
+  readonly row?: { readonly clientDialects?: readonly { readonly clientDialectId: string; readonly candidates: readonly { readonly modelId: string }[] }[] };
+  readonly rankings?: readonly { readonly id: string; readonly ranking: { readonly order: readonly string[] } }[];
+};
+
+/** Each router protocol whose members or ranking differ between two effective router plans. */
+export function catalogueRouterChanges(before: object | undefined, after: object | undefined): readonly CatalogueRouterChange[] {
+  const rows = (plan: object | undefined) => {
+    const out = new Map<string, CatalogueRouterRow & { readonly routerId: string; readonly clientDialectId: string }>();
+    for (const router of (plan as { readonly routers?: readonly ReviewedRouter[] } | undefined)?.routers ?? []) {
+      for (const dialect of router.row?.clientDialects ?? []) {
+        out.set(`${router.id}\0${dialect.clientDialectId}`, { routerId: router.id, clientDialectId: dialect.clientDialectId,
+          members: dialect.candidates.map(({ modelId }) => modelId).sort(),
+          ranking: [...(router.rankings?.find(({ id }) => id === dialect.clientDialectId)?.ranking.order ?? [])] });
+      }
+    }
+    return out;
+  };
+  const previous = rows(before);
+  const next = rows(after);
+  const row = (entry: CatalogueRouterRow | undefined): CatalogueRouterRow | null => entry === undefined ? null : { members: entry.members, ranking: entry.ranking };
+  return [...new Set([...previous.keys(), ...next.keys()])].sort()
+    .filter((key) => !isDeepStrictEqual(row(previous.get(key)), row(next.get(key))))
+    .map((key) => { const { routerId, clientDialectId } = (previous.get(key) ?? next.get(key))!;
+      return { routerId, clientDialectId, before: row(previous.get(key)), after: row(next.get(key)) }; });
 }
 
 /** Acknowledgement names exactly one report; it never accepts a later unseen upgrade. */

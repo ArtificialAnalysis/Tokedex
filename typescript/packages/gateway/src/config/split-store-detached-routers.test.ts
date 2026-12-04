@@ -51,12 +51,12 @@ describe('saved ordinary address release remains readable in catalogue status an
     const f = await fixture(t, old, aliases);
     const before = await f.raw.read();
     const unlisted = createSplitConfigStore(f.raw, f.env, installed, () => {});
-    await assert.rejects(unlisted.readAtStartup(({ persist }) => persist()), CatalogueOutOfSync);
+    await assert.rejects(unlisted.readAtStartup(({ persist }) => persist(), async () => []), CatalogueOutOfSync);
     assert.deepEqual(await f.raw.read(), before);
     const store = createSplitConfigStore(f.raw, f.env, { ...installed, cataloguePredecessors: {
       target: authoringDigest(installed.authoring), predecessors: [{ digest: authoringDigest(old.authoring) }],
     } }, () => {});
-    const state = await store.readAtStartup(({ persist }) => persist());
+    const state = await store.readAtStartup(({ persist }) => persist(), async () => []);
     assert.ok(state);
     assert.deepEqual(state.catalogueReports?.map(({ source, target, disabled }) => ({ source, target, disabled })), [{
       source: authoringDigest(old.authoring), target: authoringDigest(installed.authoring), disabled: [],

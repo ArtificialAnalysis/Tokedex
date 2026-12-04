@@ -12,6 +12,7 @@ import { DAN, FRANK, servedModel, TARIQ, api, as, mint, ok, priceEveryCall, setU
 import { INFERENCE_KEY_ON_CONTROL, INVALID_CONTROL_CREDENTIAL } from './control-gate.js';
 import { STORE_OUTAGE_WARN_INTERVAL_MS } from './http-errors.js';
 import { ROUTE_TABLE } from './route-table.js';
+import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import {
   ADMIN_USER,
   DEFAULT_WORKSPACE_ID,
@@ -154,6 +155,28 @@ describe('control gate: authorization', () => {
     assert.equal(await errorCode(refused), 'permission_denied');
     assert.equal((await harness.request('/observability/v1/nothing', { headers: MASTER_AUTH })).status, 403);
     assert.equal((await harness.request('/control/v1/me', { method: 'DELETE', headers: MASTER_AUTH })).status, 403);
+  });
+
+  it('lets a credentials.manage-only key set a service-account JSON without reading the binding list', async () => {
+    // The installed catalogue, which binds Vertex's service-account JSON.
+    const harness = await accessHarness({ installed: createInstalledCompiledGatewayAuthority() });
+    onTestFinished(() => harness.close());
+    const manager = await mintManagementKey(harness, [{ permissions: ['credentials.manage'], scope: {} }]);
+    const headers = { ...bearer(manager.token), 'content-type': 'application/json' };
+    // It cannot read the bindings, so a write that needed that read first would be out of its reach.
+    const listed = await harness.request('/control/keys', { headers: bearer(manager.token) });
+    assert.equal(listed.status, 403);
+    assert.equal(((await json(listed))['error'] as { permission?: string }).permission, 'credentials.read');
+    // An invented service-account-shaped JSON credential with spaces in its private key; no key material.
+    const serviceAccount = JSON.stringify({ type: 'service_account', project_id: 'synthetic-project',
+      private_key: 'synthetic private key material with spaces', client_email: 'synthetic-account@synthetic.invalid' });
+    const set = await harness.request('/control/keys/VERTEX_SERVICE_ACCOUNT_JSON', { method: 'PUT', headers, body: JSON.stringify({ jsonCredential: serviceAccount }) });
+    assert.equal(set.status, 200, await set.clone().text());
+    assert.deepEqual(await json(set), { name: 'VERTEX_SERVICE_ACCOUNT_JSON', set: true });
+    // The same write for an ordinary bearer is refused by the binding, not the gate.
+    const ordinary = await harness.request('/control/keys/OPENAI_API_KEY', { method: 'PUT', headers, body: JSON.stringify({ jsonCredential: serviceAccount }) });
+    assert.equal(ordinary.status, 400);
+    assert.doesNotMatch(await ordinary.text(), /synthetic private key/u);
   });
 
   it('checks the row\'s permission, and a list only unscoped when its handler cannot filter', async () => {

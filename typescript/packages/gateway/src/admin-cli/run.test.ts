@@ -165,7 +165,7 @@ test('catalogue commands use the startup look on terminals and preserve their JS
     ['preview', 'Catalogue preview', 'review'],
     ['apply', 'Catalogue applied', 'outcome'],
   ] as const) {
-    const args = ['catalogue', verb];
+    const args = verb === 'apply' ? ['catalogue', verb, '--acknowledge', `sha256:${'a'.repeat(64)}`] : ['catalogue', verb];
     const plain = await probe(args, 'terminal', {}, '');
     assert.equal(plain.code, 0);
     assert.ok(field in JSON.parse(plain.stdout).data);

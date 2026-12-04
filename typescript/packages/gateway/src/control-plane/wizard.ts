@@ -14,21 +14,10 @@ import { PROVIDER_DESCRIPTORS, type ProviderDescriptor } from '@tokedex/engine';
 import type { GatewayConfig } from '../config/types.js';
 import type { StoreState } from '../config/store-state.js';
 import { narrowTenantConfiguration } from '../compiled/group-authoring.js';
-import { listCredentialBindings } from './credential-bindings.js';
-import { companionReferences } from '@tokedex/core/provider-utils';
+import { listCredentialBindings, type CompiledCredential } from './credential-bindings.js';
 
-/**
- * A value the installed compiled catalogue binds for a provider: its key, a
- * companion the key's signing profile requires (an AWS access key id), a
- * Bedrock API key a signing profile accepts instead of its key pair, or a
- * tenant slot (an AWS region, an Azure resource name). Each is sealed like a
- * key and read sealed-before-environment, so a host is configurable here.
- */
-export interface CompiledCredential {
-  readonly name: string;
-  readonly providers: ReadonlyArray<string>;
-  readonly kind: 'key' | 'companion' | 'bearer-token' | 'slot';
-}
+// The enumerator lives beside the binding list, which reports the same kinds.
+export { compiledCredentials, type CompiledCredential } from './credential-bindings.js';
 
 const KIND_LABEL: Readonly<Record<CompiledCredential['kind'], string>> = {
   key: 'API key',
@@ -45,42 +34,6 @@ export interface CompiledWizardAnswers {
   readonly masterKey: string;
 }
 
-interface AuthoringProviderApis {
-  readonly providerApis?: ReadonlyArray<{ readonly providerId: string; readonly authProfiles?: Readonly<Record<string, { readonly type: string }>> }>;
-}
-
-/**
- * The environment values a compiled tenant binds, in name order: each tenant's
- * key, the companions its provider's signing profiles require, a Bedrock API
- * key a signing profile accepts instead, and its slots.
- */
-export function compiledCredentials(authoring: { readonly tenantConfiguration: unknown; readonly catalogue: unknown }): ReadonlyArray<CompiledCredential> {
-  const credentials = new Map<string, { kind: CompiledCredential['kind']; providers: Set<string> }>();
-  const add = (name: string, kind: CompiledCredential['kind'], providerId: string) => {
-    const entry = credentials.get(name) ?? { kind, providers: new Set<string>() };
-    entry.providers.add(providerId);
-    credentials.set(name, entry);
-  };
-  const providerApis = (authoring.catalogue as AuthoringProviderApis | undefined)?.providerApis ?? [];
-  for (const tenant of narrowTenantConfiguration(authoring.tenantConfiguration).providerTenants) {
-    if (tenant.credentialResolverRef.kind !== 'environment') continue;
-    add(tenant.credentialResolverRef.reference, 'key', tenant.providerId);
-    for (const api of providerApis.filter((entry) => entry.providerId === tenant.providerId)) {
-      for (const profile of Object.values(api.authProfiles ?? {})) {
-        for (const name of companionReferences(profile).required) add(name, 'companion', tenant.providerId);
-        const bearerToken = profile.type === 'aws-sigv4' ? (profile as { readonly bearerTokenReference?: string }).bearerTokenReference : undefined;
-        if (bearerToken !== undefined) add(bearerToken, 'bearer-token', tenant.providerId);
-      }
-    }
-    for (const slot of Object.values((tenant as { readonly slotResolverRefs?: Readonly<Record<string, { readonly kind: string; readonly reference: string }>> }).slotResolverRefs ?? {})) {
-      if (slot.kind === 'environment') add(slot.reference, 'slot', tenant.providerId);
-    }
-  }
-  return [...credentials.entries()]
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([name, { kind, providers }]) => ({ name, kind, providers: [...providers].sort() }));
-}
-
 /** Gateway settings only: the caller seals `answers.credentials` before the first write. */
 export function buildCompiledStateFromAnswers(answers: Pick<CompiledWizardAnswers, 'port' | 'masterKey'>, env: EnvSource): StoreState {
   const config: GatewayConfig = {
@@ -95,7 +48,8 @@ export function buildCompiledStateFromAnswers(answers: Pick<CompiledWizardAnswer
  * every bound key comes from rather than naming models.
  */
 export function formatCompiledServing(state: StoreState, env: EnvSource): string {
-  const keys = listCredentialBindings(state, env).map(({ name, source }) =>
+  // A companion, Bedrock API key or setting nothing has set is listed for the operator to set, but is no key this serves through.
+  const keys = listCredentialBindings(state, env).filter((binding) => binding.fieldOnly !== true || binding.source !== 'unset').map(({ name, source }) =>
     `${name} ${source === 'store' ? 'stored' : source === 'environment' ? 'from the environment' : 'not set'}`,
   );
   return [

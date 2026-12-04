@@ -98,6 +98,34 @@ describe('pricing: catalogue route prices', () => {
     assert.deepEqual(unpriced, []);
   });
 
+  it('bills the shipped DeepSeek routes at half price outside the weekday peak windows and on public holidays', () => {
+    const { compiled, metadata, prices } = routesOf(createInstalledCompiledGatewayAuthority());
+    const deployments = compiled.deployments.filter(({ providerApiOrigin }) => new URL(providerApiOrigin).origin === 'https://api.deepseek.com');
+    assert.ok(deployments.length > 0, 'the catalogue has no DeepSeek deployment');
+    const pricer = createPricer({ catalogue: prices });
+    const usage = { inputTokens: 2_000, cachedInputTokens: 1_000, outputTokens: 1_000 };
+    const monday = '2026-12-07';
+    for (const { deploymentId, endpointId, providerId, providerApiId, upstreamModelId } of deployments) {
+      const key = { provider: providerId, providerApiId, model: upstreamModelId };
+      const peak = metadata.schedule(endpointId)?.filter(({ start }) => start.kind === 'unknown'
+        || Date.parse(start.at) <= Date.parse(monday)).at(-1)?.prices;
+      assert.ok(peak && peak.cachedInput !== null, deploymentId);
+      const full = tokenNano([1_000, peak.input], [1_000, peak.cachedInput], [1_000, peak.output]);
+      assert.ok(full > 0, deploymentId);
+      for (const [at, expected] of [
+        [`${monday}T00:59:59.999Z`, full / 2],
+        [`${monday}T01:00:00.000Z`, full],
+        [`${monday}T04:00:00.000Z`, full / 2],
+        [`${monday}T06:00:00.000Z`, full],
+        [`${monday}T10:00:00.000Z`, full / 2],
+        ['2026-12-12T02:00:00.000Z', full / 2],
+        ['2027-01-01T02:00:00.000Z', full / 2],
+      ] as const) {
+        assert.equal(costCall({ key, at: Date.parse(at), usage }, pricer).costNanoUsd, expected, `${deploymentId} at ${at}`);
+      }
+    }
+  });
+
   it('routes a priced deployment to its Endpoint, versioned by the ledger digest and the schedule entry that priced it', () => {
     const installed = defaultTestAuthority();
     const { metadata, prices } = routesOf(installed);

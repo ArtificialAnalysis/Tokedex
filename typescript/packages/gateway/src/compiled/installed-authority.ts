@@ -93,8 +93,9 @@ export function createInstalledCompiledGatewayAuthority(): InstalledCompiledGate
  * installed-authority.fixtures.ts calls it, for the test catalogue, and no
  * package entry re-exports it.
  */
-export function composeFixtureInstalledAuthority(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations = false): InstalledCompiledGatewayAuthority {
-  return branded(composeInstalled(sources, immutableRegistrations));
+export function composeFixtureInstalledAuthority(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations = false,
+  cataloguePredecessors?: InstalledCompiledGatewayAuthority['cataloguePredecessors']): InstalledCompiledGatewayAuthority {
+  return branded(composeInstalled(sources, immutableRegistrations, cataloguePredecessors));
 }
 
 /** An installed authority over the given sealed sources, admitted on first use. */

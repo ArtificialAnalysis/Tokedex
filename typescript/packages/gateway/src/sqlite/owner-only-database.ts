@@ -2,8 +2,10 @@
 // owner-only: the directory 0700 before the file exists, and the file with its
 // WAL and SHM sidecars clamped to 0600 on every open.
 
-import { chmodSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import { loadDatabaseSync } from './load-database-sync.js';
 
@@ -39,6 +41,12 @@ export interface OwnerOnlyDatabaseOptions {
   readonly synchronous: 'FULL' | 'NORMAL';
   /** Schema set-up, run before the perms clamp so the sidecars it creates are covered. */
   readonly initialize: (db: DatabaseSync) => void;
+  /**
+   * Open an existing file without writing to it or its directory: a missing
+   * file is refused, nothing is created or clamped, and `initialize` may only
+   * read. For a review that must leave the store as it found it.
+   */
+  readonly readOnly?: true;
 }
 
 /**
@@ -50,6 +58,32 @@ export async function openOwnerOnlyDatabase(options: OwnerOnlyDatabaseOptions): 
   const DatabaseSyncCtor = await loadDatabaseSync();
   const inMemory = options.path === ':memory:';
   const dir = dirname(options.path);
+  if (options.readOnly === true) {
+    if (inMemory || !existsSync(options.path)) throw new Error(`no database at ${options.path}`);
+    // Without a -wal file the main file holds every commit, so it is read as immutable: no locks, no sidecars.
+    // With one, opening the store could create its -shm (or both sidecars, if the writer closes first), so the
+    // database and its log are copied to a private directory and the copy is read; the store is never opened.
+    const snapshot = existsSync(`${options.path}-wal`) ? walSnapshot(options.path) : undefined;
+    let db: DatabaseSync;
+    try {
+      db = snapshot === undefined ? new DatabaseSyncCtor(immutableUrl(options.path), { readOnly: true }) : new DatabaseSyncCtor(snapshot.path);
+    } catch (error) {
+      snapshot?.remove();
+      throw error;
+    }
+    if (snapshot !== undefined) {
+      const close = db.close.bind(db);
+      db.close = () => { try { close(); } finally { snapshot.remove(); } };
+    }
+    try {
+      db.exec('PRAGMA busy_timeout = 2000');
+      options.initialize(db);
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+    return db;
+  }
   if (!inMemory) mkdirSync(dir, { recursive: true, mode: SQLITE_DIR_MODE });
   const db = new DatabaseSyncCtor(options.path);
   try {
@@ -66,4 +100,36 @@ export async function openOwnerOnlyDatabase(options: OwnerOnlyDatabaseOptions): 
   }
   if (!inMemory) enforceOwnerOnlyPerms(options.path, dir);
   return db;
+}
+
+/**
+ * A private copy of a database and its write-ahead log. A copy taken while either file changed is taken once
+ * more, then refused: the two would not be from one moment.
+ */
+function walSnapshot(path: string): { readonly path: string; readonly remove: () => void } {
+  const files = [path, `${path}-wal`];
+  const versions = () => files.map((file) => { const { size, mtimeNs } = statSync(file, { bigint: true }); return `${size}:${mtimeNs}`; }).join(' ');
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const dir = mkdtempSync(join(tmpdir(), 'tokedex-sqlite-read-'));
+    chmodSync(dir, SQLITE_DIR_MODE);
+    const copy = join(dir, basename(path));
+    const remove = () => rmSync(dir, { recursive: true, force: true });
+    try {
+      const before = versions();
+      copyFileSync(path, copy);
+      copyFileSync(`${path}-wal`, `${copy}-wal`);
+      if (versions() === before) return { path: copy, remove };
+    } catch (error) {
+      remove();
+      throw error;
+    }
+    remove();
+  }
+  throw new Error(`${path} changed while it was copied for reading`);
+}
+
+function immutableUrl(path: string): URL {
+  const url = pathToFileURL(resolve(path));
+  url.searchParams.set('immutable', '1');
+  return url;
 }

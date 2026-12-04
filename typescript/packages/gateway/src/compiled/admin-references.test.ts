@@ -126,7 +126,7 @@ test('CLI activation and status report disabled entries without writing operator
   const preview = JSON.parse(await runAdminCommand(['preview'], backends, env, next));
   assert.ok(!preview.disabled.some((entry: { kind: string }) => entry.kind === 'key-scope'), 'a store holds no virtual key to scope');
   assert.equal(preview.requiresAcknowledgment, undefined);
-  const result = JSON.parse(await runAdminCommand(['apply'], backends, env, next));
+  const result = JSON.parse(await runAdminCommand(['apply', '--acknowledge', preview.reviewDigest], backends, env, next));
   assert.deepEqual(result.disabled, preview.disabled);
   assert.equal(await readFile(pair.location, 'utf8'), bytes);
   const after = (await upgraded.read())!;
@@ -181,7 +181,7 @@ test('catalogue default disable retains an operator ModelGroup with a saved enab
   const current = disabledMemberAuthority();
   const update = prepareAdminUpdate((await store.read())!, current);
   assert.deepEqual(update.review.disabled, []);
-  const replacement = await store.prepareCatalogueReplacement(current.authoring);
+  const replacement = await store.prepareCatalogueReplacement([], current.authoring);
   await store.write(replacement.candidate);
   const reopened = (await createSplitConfigStore(pair, env, current).read())!;
   assert.deepEqual(reopened.adminConfiguration!.aliases, aliases);

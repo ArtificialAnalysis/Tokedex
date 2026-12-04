@@ -55,7 +55,7 @@ export async function Hero() {
         <p className="eyebrow hero-eyebrow">Tokedex</p>
         <h1 className="hero-title">An open-source token router by Artificial Analysis</h1>
         <p className="hero-sub">
-          Route, observe and budget the LLM requests your apps, coding agents and team send, across every
+          Route, observe and budget requests to language models from your apps, coding agents and team across every
           provider.
         </p>
         <ul className="hero-points">

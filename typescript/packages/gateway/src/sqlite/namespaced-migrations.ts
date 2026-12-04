@@ -37,6 +37,15 @@ function appliedNames(db: DatabaseSync, namespace: string): string[] {
  * applied now. Refuses a file whose history this code does not know — a
  * newer gateway's migration, or a known one skipped — rather than guessing.
  */
+/** Refuse a file whose namespace history is not exactly `migrations`, without writing: for a read-only open. */
+export function assertNamespacedSqliteSchemaCurrent(db: DatabaseSync, namespace: string, migrations: readonly SqliteMigration[]): void {
+  const applied = appliedNames(db, namespace);
+  const known = migrations.map((migration) => migration.name);
+  if (applied.length !== known.length || applied.some((name, index) => known[index] !== name)) {
+    throw new SqliteMigrationError(`the ${namespace} schema is not the one this gateway expects (applied: ${applied.join(', ') || 'none'})`);
+  }
+}
+
 export function runNamespacedSqliteMigrations(db: DatabaseSync, namespace: string, migrations: readonly SqliteMigration[], now: () => number = Date.now): readonly string[] {
   if (!NAMESPACE.test(namespace)) throw new SqliteMigrationError(`invalid migration namespace "${namespace}"`);
   migrations.forEach((migration, index) => {

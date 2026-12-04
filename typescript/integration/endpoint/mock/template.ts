@@ -14,6 +14,11 @@ import { COPILOT_SHELL_TOOL } from "../config/client-tools.ts";
 import { codexSeed } from "../config/compaction.ts";
 import { TOOL_MARKER } from "../config/markers.ts";
 import { CODEX_PADDING_FILE } from "../scenarios/prompts.ts";
+import {
+  CHAT_SUMMARY_TOOL_CHOICE_LIMITATION,
+  requestsNoToolForSummary,
+  returnsProhibitedSummaryTool,
+} from "./chat-summary-limitation.ts";
 import { advertisedToolNames } from "./classify.ts";
 import { toolCalls } from "./tool-calls.ts";
 
@@ -194,6 +199,14 @@ function undeclaredCallMismatch(
  * call the request never declared reported as a mismatch.
  */
 function serveFixture(options: Parameters<typeof serveFixtureCore>[0]) {
+  const summary = CHAT_SUMMARY_TOOL_CHOICE_LIMITATION;
+  const reviewedSummary =
+    options.fixture.provider === summary.provider &&
+    options.fixture.wire === summary.wire &&
+    options.fixture.key === summary.key &&
+    options.requestedModel === summary.model;
+  if (reviewedSummary && !requestsNoToolForSummary(options.requestBody))
+    return undefined;
   const served = serveFixtureCore({
     ...options,
     retarget: (fixture, body, requestBody) => {
@@ -202,6 +215,13 @@ function serveFixture(options: Parameters<typeof serveFixtureCore>[0]) {
       retargetToolCall(fixture.wire, body, requestBody, shell);
     },
   });
+  if (
+    reviewedSummary &&
+    (served === undefined ||
+      served.fallbackFrom !== undefined ||
+      !returnsProhibitedSummaryTool(served.status, served.body))
+  )
+    return undefined;
   if (served === undefined || options.requestBody === undefined) return served;
   const undeclared = undeclaredCallMismatch(
     options.fixture.wire,

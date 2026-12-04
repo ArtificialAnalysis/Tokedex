@@ -2834,9 +2834,16 @@ def _messages_request(
             choice["type"] not in {"function", "custom"} or not isinstance(choice.get("name"), str)
         ):
             refuse("$.toolChoice", choice["type"])
-        # A model whose wire record refuses a forced choice answers `tool` and `any` with a 400.
-        if wire.get("toolChoice") == "refused" and (is_object(choice) or choice == "required"):
-            refuse("$.toolChoice", "a forced tool choice, which this model refuses")
+        tool_choice_support = wire.get("toolChoice")
+        if tool_choice_support in ("refused", "unsupported") and (
+            is_object(choice) or choice == "required"
+        ):
+            refuse(
+                "$.toolChoice",
+                "a forced tool choice, which this model refuses"
+                if tool_choice_support == "refused"
+                else "a forced tool choice outside the reviewed Messages contract",
+            )
         body["tool_choice"] = (
             {"type": "tool", "name": choice["name"]}
             if is_object(choice)

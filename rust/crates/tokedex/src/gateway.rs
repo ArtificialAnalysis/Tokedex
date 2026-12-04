@@ -111,6 +111,11 @@ fn public_request_header(name: &str) -> bool {
             | "x-claude-code-session-id"
             | "session-id"
             | "thread-id"
+            | "x-opencode-session"
+            | "agent-session-id"
+            | "x-litellm-session-id"
+            | "helicone-session-id"
+            | "x-session-id"
     )
 }
 

@@ -14,9 +14,10 @@ import {
 import * as client from '../../src/client.js';
 import { HttpError, useGateway } from './gateway.js';
 import { HighlightedCode } from './highlighted-code.js';
+import { Markdown } from './markdown.js';
 import { ModelCombo } from './model-combo.js';
 import { CopyButton } from './user-management/copy-button.js';
-import { useUserManagement } from './user-management/features.js';
+import { useCatalogueModels, useUserManagement } from './user-management/features.js';
 import { PlaygroundKeyPicker, playgroundKeyUsable, usePlaygroundKeys } from './user-management/playground-keys.js';
 import { ScopeBanner } from './user-management/scope-guard.js';
 import { useLoaded } from './user-management/use-loaded.js';
@@ -24,7 +25,10 @@ import { useWorkspaceScope } from './user-management/workspace-scope.js';
 import { availabilitySummary, parseWorkspaceAvailability, workspacesRequests } from '../../src/user-management/workspaces.js';
 import { CLIENT_DIALECTS, preferredModel } from '../../src/model-choice.js';
 import { PageHead, Tabs, readPreference, writePreference } from './common.js';
-import { playgroundModelSelection, playgroundProviderHint, playgroundProviderOptions, selectPlaygroundModel } from './models-playground.js';
+import { playgroundModelSelection, playgroundOutputUsdPerMillion, playgroundProviderHint, playgroundProviderOptions, selectPlaygroundModel } from './models-playground.js';
+
+/** How long Send waits for the key's budget before it falls back to the default without it. */
+const PLAYGROUND_BUDGET_READ_MS = 5_000;
 
 type Fields = Record<string, string | boolean>;
 const defaults: Fields = {
@@ -39,6 +43,8 @@ const defaults: Fields = {
   'pg-temperature': '',
   'pg-top-p': '',
   'pg-max-tokens': '',
+  // Set once the person edits Max output; until then the field shows and sends the default.
+  'pg-max-tokens-chosen': false,
   'pg-seed': '',
   'pg-top-logprobs': '3',
   'pg-reasoning-effort': '',
@@ -267,6 +273,8 @@ export function PlaygroundSession({ children }: { children: ReactNode }) {
     const fields = { ...defaults };
     for (const [key, value] of Object.entries(saved))
       if (typeof value === typeof fields[key]) fields[key] = value;
+    // Saved before the default existed: a typed value stays the person's choice.
+    if (!('pg-max-tokens-chosen' in saved) && String(fields['pg-max-tokens']).trim() !== '') fields['pg-max-tokens-chosen'] = true;
     if (!examples.some((ex) => ex.id === fields['example-select']))
       fields['example-select'] = '';
     const selection = /^\/playground\/?$/.test(window.location.pathname)
@@ -451,7 +459,7 @@ export function Playground() {
     }
     if (id === 'test-model' && fields[id] === value) return;
     // A pin names providers of one model: another model starts unpinned.
-    const nextFields: Fields = { ...fields, [id]: value, ...(id === 'test-model' ? { 'pg-provider': '' } : {}) };
+    const nextFields: Fields = { ...fields, [id]: value, ...(id === 'test-model' ? { 'pg-provider': '' } : {}), ...(id === 'pg-max-tokens' ? { 'pg-max-tokens-chosen': true } : {}) };
     // These controls replace the draft even when a pending Responses request
     // freezes its wire options. Other edits matter only if the builder changes
     // the effective body or headers; auto-run itself changes neither.
@@ -471,7 +479,7 @@ export function Playground() {
     if (replaces) invalidate(id === 'test-endpoint');
     autoRun.current = nextFields['pg-auto-run'] === true;
     setState((s) => {
-      const next: Fields = { ...s.fields, [id]: value, ...(id === 'test-model' ? { 'pg-provider': '' } : {}) };
+      const next: Fields = { ...s.fields, [id]: value, ...(id === 'test-model' ? { 'pg-provider': '' } : {}), ...(id === 'pg-max-tokens' ? { 'pg-max-tokens-chosen': true } : {}) };
       next['example-modified'] = true;
       writePreference('tokedex-playground', next);
       return { ...s, fields: next };
@@ -565,6 +573,51 @@ export function Playground() {
     });
     setModelNotice(current ? `${current} isn't available to this key on this API, so the Playground chose ${preferred}.` : '');
   }, [discovery.status, suggestions.join('\0')]);
+  const catalogueModels = useCatalogueModels();
+  const modelMaxOutputTokens = catalogueModels
+    ?.find((row) => row.id === str('test-model').trim())
+    ?.clientProfiles?.[(CLIENT_DIALECTS as Readonly<Record<string, string>>)[endpoint] ?? '']?.maxOutputTokens;
+  const maxTokensField = (draft: Fields) => ({ value: String(draft['pg-max-tokens'] ?? ''), chosen: draft['pg-max-tokens-chosen'] === true });
+  // The gateway refuses a request whose max output, at the cheapest price it
+  // could be served at, costs more than the key's budget has left today, so
+  // the default stays inside that: read again for each model and after each run.
+  // The key's budget, read for each key and model and again after each run.
+  const [budgetRevision, setBudgetRevision] = useState(0);
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (wasRunning.current && !running) setBudgetRevision((revision) => revision + 1);
+    wasRunning.current = running;
+  }, [running]);
+  const budgetFor = inferenceKey ?? '';
+  const budgetRead = `${budgetFor}\0${model}\0${budgetRevision}`;
+  const [budget, setBudget] = useState<{ read: string; for: string; remainingUsd: number | undefined } | null>(null);
+  useEffect(() => {
+    if (!inferenceKey || !keyReady || running) return;
+    const abort = new AbortController();
+    const settle = (remainingUsd: number | undefined) => {
+      if (!abort.signal.aborted) setBudget({ read: budgetRead, for: budgetFor, remainingUsd });
+    };
+    // A read that fails, is refused or takes too long bounds nothing here: the
+    // default falls back to the model's maximum and 16,384, and the gateway's own
+    // pre-check still applies. It never marks the key rejected, which only a
+    // model call does, and Send never waits on it for long.
+    const deadline = setTimeout(() => { settle(undefined); abort.abort(); }, PLAYGROUND_BUDGET_READ_MS);
+    void sendModel(client.keyLimitsRequest(), abort.signal)
+      .then(async (response) => (response.ok ? client.remainingBudgetUsd(await response.json(), model) : undefined))
+      .then(settle, () => settle(undefined))
+      .finally(() => clearTimeout(deadline));
+    return () => { clearTimeout(deadline); abort.abort(); };
+  }, [budgetRead, keyReady, running]);
+  const remainingUsd = budget?.for === budgetFor ? budget.remainingUsd : undefined;
+  // Send waits only for the key's first read. A later one, for another model or
+  // after a run, refreshes it, and until then the key's last read prices the cap.
+  const budgetPending = !!inferenceKey && keyReady && !checked('pg-max-tokens-chosen') && budget?.for !== budgetFor;
+  const outputUsdPerMillion = playgroundOutputUsdPerMillion(
+    workspaceView?.models.find((row) => row.id === model)?.prices ?? [], str('pg-provider'), modelRow?.providerIds);
+  const outputLimits: client.PlaygroundOutputLimits = { modelMaxOutputTokens, outputUsdPerMillion, remainingUsd };
+  const defaultMaxOutput = client.playgroundMaxOutputTokens(maxTokensField(fields), outputLimits);
+  // Nothing is sent without a cap the budget allows: not while it is read, and not once it is spent.
+  const budgetHolds = budgetPending || defaultMaxOutput.spent;
   function paramsFor(draft: Fields): client.PlaygroundParams {
     const str = (id: string) => String(draft[id] ?? '');
     const checked = (id: string) => draft[id] === true;
@@ -577,7 +630,7 @@ export function Playground() {
       stream: checked('test-stream'),
       temperature: number('pg-temperature'),
       topP: number('pg-top-p'),
-      maxOutputTokens: number('pg-max-tokens'),
+      maxOutputTokens: client.playgroundMaxOutputTokens(maxTokensField(draft), outputLimits).maxOutputTokens,
       seed: number('pg-seed'),
       reasoningEffort: str('pg-reasoning-effort'),
       taskType: str('pg-task-type'),
@@ -715,7 +768,7 @@ export function Playground() {
     : `Request preview unavailable: ${previewError}`;
 
   async function run(toolResults = false) {
-    if (controller.current || authSignal.aborted) return;
+    if (controller.current || authSignal.aborted || budgetHolds) return;
     if (invalidNumber) {
       document.getElementById(invalidNumber)?.focus();
       return;
@@ -1036,7 +1089,7 @@ export function Playground() {
         id={id}
         className="input"
         type={type}
-        value={str(id)}
+        value={id === 'pg-max-tokens' && !checked('pg-max-tokens-chosen') ? String(defaultMaxOutput.maxOutputTokens ?? '') : str(id)}
         disabled={!!unavailable(id)}
         aria-invalid={numberErrors[id] ? true : undefined}
         aria-describedby={[unavailable(id) ? `${id}-reason` : '', numberErrors[id] ? `${id}-error` : '', frozenResponses ? 'pg-frozen-settings' : ''].filter(Boolean).join(' ') || undefined}
@@ -1305,7 +1358,7 @@ export function Playground() {
                     id="sendBtn"
                     type="submit"
                     className="btn btn-primary push-end"
-                    disabled={running || !!pending.length || !modelReady || !!invalidNumber}
+                    disabled={running || !!pending.length || !modelReady || !!invalidNumber || budgetHolds}
                     aria-describedby={invalidNumber ? 'pg-validation-summary' : undefined}
                   >
                     Send
@@ -1317,12 +1370,7 @@ export function Playground() {
                   {(conversation && endpoint === 'chat' ? thread : []).map((turn, i) => (
                     <div key={i} className={`turn turn-${turn.role}`}>
                       <div className="turn-role">{turn.role}</div>
-                      <div className="turn-content">
-                        {turn.content}
-                        {turn.tool_calls?.length
-                          ? client.formatToolCalls(turn.tool_calls)
-                          : ''}
-                      </div>
+                      <TurnContent role={turn.role} text={[turn.content ?? '', turn.tool_calls?.length ? client.formatToolCalls(turn.tool_calls) : ''].filter(Boolean).join('\n\n')} />
                     </div>
                   ))}
                   {conversation && endpoint === 'responses' && state.responses && [...state.responses.input, ...state.responses.output].filter((item) => (item as { type?: string }).type !== 'reasoning').map((item, i) => {
@@ -1330,16 +1378,16 @@ export function Playground() {
                     const role = turn.type === 'function_call_output' ? 'tool' : turn.role ?? 'assistant';
                     return <div key={i} className={`turn turn-${role}`}>
                       <div className="turn-role">{role}</div>
-                      <div className="turn-content">{turn.output ?? (typeof turn.content === 'string' ? turn.content : client.parseResponsesText({ output: [item] }))}</div>
+                      <TurnContent role={role} text={turn.output ?? (typeof turn.content === 'string' ? turn.content : client.parseResponsesText({ output: [item] }))} />
                     </div>;
                   })}
                   {conversation && endpoint === 'messages' && state.messages && [...state.messages.input, { role: 'assistant', content: state.messages.output }].map((turn, i) => (
                     <div key={i} className={`turn turn-${turn.role}`}>
                       <div className="turn-role">{turn.role}</div>
-                      <div className="turn-content">{typeof turn.content === 'string' ? turn.content : [turn.content.map((block) => {
+                      <TurnContent role={turn.role} text={typeof turn.content === 'string' ? turn.content : [turn.content.map((block) => {
                         const part = block as { type: string; text?: string; content?: string };
                         return part.type === 'text' ? part.text : part.type === 'tool_result' ? part.content : '';
-                      }).join(''), client.formatToolCalls(client.extractMessagesToolCalls(turn.content))].filter(Boolean).join('\n\n')}</div>
+                      }).join(''), client.formatToolCalls(client.extractMessagesToolCalls(turn.content))].filter(Boolean).join('\n\n')} />
                     </div>
                   ))}
                   {!!pending.length && (
@@ -1369,7 +1417,7 @@ export function Playground() {
                       <button
                         type="button"
                         className="btn btn-primary tool-send-results"
-                        disabled={!modelReady || running || !!invalidNumber}
+                        disabled={!modelReady || running || !!invalidNumber || budgetHolds}
                         aria-describedby={numericFeedback ? 'pg-validation-summary' : undefined}
                         onClick={() => void run(true)}
                       >
@@ -1442,6 +1490,10 @@ export function Playground() {
                   tabIndex={0}
                 >
                   {tab === view && <>
+                  {tab === 'Response' && state.text !== '' && (
+                    <CopyButton key={state.text} text={state.text} className="copy-btn" label="Copy as Markdown" />
+                  )}
+                  {tab === 'Response' && <Markdown id="test-output" className="pg-markdown" text={state.text} />}
                   {tab === 'cURL' && (
                     <CopyButton
                       key={curl}
@@ -1450,13 +1502,11 @@ export function Playground() {
                       failureAction={<button type="button" className="link-button" onClick={selectCommand}>Select command</button>}
                     />
                   )}
-                  <pre id="test-output" tabIndex={tab === 'cURL' ? -1 : undefined} aria-label={tab === 'cURL' ? 'cURL command' : undefined}>
+                  {tab !== 'Response' && <pre id="test-output" tabIndex={tab === 'cURL' ? -1 : undefined} aria-label={tab === 'cURL' ? 'cURL command' : undefined}>
                     {tab === 'cURL'
                       ? <HighlightedCode text={curl} language="shell" />
-                      : tab === 'Raw'
-                        ? JSON.stringify(state.raw, null, 2)
-                        : state.text}
-                  </pre>
+                      : JSON.stringify(state.raw, null, 2)}
+                  </pre>}
                   </>}
                 </div>)}
               </div>
@@ -1481,8 +1531,15 @@ export function Playground() {
                     {input('pg-max-tokens', 'Max output', 'number', {
                       min: 1,
                       step: 1,
-                      placeholder: 'e.g. 512',
+                      placeholder: defaultMaxOutput.spent ? 'Budget spent' : 'e.g. 512',
                     })}
+                    {defaultMaxOutput.nearlySpent && (
+                      <p id="pg-budget-note" className="pg-hint pg-hint-warn" role="status">
+                        {defaultMaxOutput.spent
+                          ? "Today's playground budget is spent: Send is off until it resets."
+                          : `Today's playground budget is nearly spent: replies are limited to ${defaultMaxOutput.maxOutputTokens} tokens.`}
+                      </p>
+                    )}
                     {input('pg-seed', 'Seed', 'number', {
                       step: 1,
                       placeholder: 'optional',
@@ -1590,4 +1647,11 @@ export function Playground() {
       </div>
     </div>
   );
+}
+
+/** A conversation turn: what the person and the model wrote, as Markdown; tool and system text as it is. */
+function TurnContent({ role, text }: { role: string; text: string }) {
+  return role === 'user' || role === 'assistant'
+    ? <Markdown className="turn-content" text={text} />
+    : <div className="turn-content">{text}</div>;
 }

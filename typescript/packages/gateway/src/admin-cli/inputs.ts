@@ -115,10 +115,24 @@ function readStdin(stdin: NodeJS.ReadStream): Promise<string> {
 export async function readCredential(file: string | undefined, stdin: NodeJS.ReadStream, name: string): Promise<string> {
   const raw = file === undefined ? await readStdin(stdin) : readProtectedFile(file);
   const value = raw.replace(/\r?\n$/u, '');
-  if (value.length === 0 || Buffer.byteLength(value) > CREDENTIAL_LIMIT || /[\s\x00-\x1f\x7f]/u.test(value)) throw usageError(
-    'Invalid provider credential input.', 'Supply one nonempty UTF-8 credential without whitespace, at most 8192 bytes, from a protected file or redirected stdin.');
+  if (value.length === 0 || Buffer.byteLength(value) > CREDENTIAL_LIMIT || (/[\s\x00-\x1f\x7f]/u.test(value) && !jsonObjectCredential(value))) throw usageError(
+    'Invalid provider credential input.',
+    'Supply one nonempty UTF-8 credential of at most 8192 bytes, without whitespace unless it is one JSON object such as a service-account key, from a protected file or redirected stdin.');
   if (name.includes(value)) throw usageError('A credential binding name must not contain the credential.');
   return value;
+}
+
+/**
+ * One JSON object, such as a service-account key, whose interior may hold JSON whitespace (its private key does even when
+ * compacted), with none around it and no other whitespace or control character. The keys.set operation then refuses it
+ * unless the catalogue reads the binding as JSON.
+ */
+function jsonObjectCredential(value: string): boolean {
+  if (value !== value.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|[^\S \t\n\r]/u.test(value)) return false;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch { return false; }
 }
 
 /** A JSON body file: regular, UTF-8 and at most 1 MiB. Its content is checked by the operation. */

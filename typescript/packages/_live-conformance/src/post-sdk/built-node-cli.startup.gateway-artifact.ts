@@ -36,11 +36,12 @@ test('built Node CLI refuses obsolete startup and admin commands without rewriti
   // Keep every old startup shape and each command entrypoint. Resource verbs
   // share the same store read before dispatch; catalogue preview/apply share
   // the same replacement preflight, which refuses before either can proceed.
+  // apply requires a review digest, so it gets a well-formed one to reach the store.
   for (const { runtimeMode, argv } of [
     { runtimeMode: 'compiled', argv: [] },
     { runtimeMode: 'legacy', argv: [] },
     { runtimeMode: undefined, argv: [] },
-    { runtimeMode: 'compiled', argv: ['catalogue', 'apply'] },
+    { runtimeMode: 'compiled', argv: ['catalogue', 'apply', '--acknowledge', `sha256:${'0'.repeat(64)}`] },
     { runtimeMode: 'compiled', argv: ['keys', 'list'] },
     { runtimeMode: 'compiled', argv: ['master-key', 'rotate'] },
   ] as const) {

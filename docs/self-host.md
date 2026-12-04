@@ -27,6 +27,7 @@ Shared provider key cooldowns mean a key that one replica cools, after a provide
 | `TOKEDEX_DATABASE_SCHEMA` | Schema the gateway creates and searches first | `public` |
 | `TOKEDEX_DATABASE_POOL_MAX` | Connections per replica | The driver's default |
 | `TOKEDEX_DATABASE_MIGRATE` | `auto` applies pending migrations at startup. `check` and `off` apply none and refuse to start while any are pending. | `auto` |
+| `TOKEDEX_CATALOGUE_UPGRADE` | `auto` adopts a newer image's catalogue at startup when its review finds nothing to stop on, and saves the replaced one. `review` stops on every catalogue upgrade until `catalogue apply`. See [What happens to the model catalogue](../docs-website/content/gateway/upgrades.md#what-happens-to-the-model-catalogue). | `auto` |
 | `TOKEDEX_REDIS_URL` | Redis connection string, `redis://` or `rediss://` for TLS | Unset: memory on each replica |
 | `TOKEDEX_REDIS_KEY_PREFIX` | Prefix for every key the gateway writes. Give each gateway that shares a Redis its own. | `tokedex:` |
 
@@ -149,6 +150,7 @@ The Helm chart's bundled Redis uses authentication, append-only persistence and 
 | Postgres | `postgresql.mode: external` and a Secret named in `postgresql.external.secretName`, with the URL in its `url` key |
 | Redis | `redis.mode: external` and a Secret named in `redis.external.secretName`, with the URL in its `url` key |
 | `TOKEDEX_DATABASE_MIGRATE` | `postgresql.migrationMode` |
+| `TOKEDEX_CATALOGUE_UPGRADE` | `catalogue.upgrade` |
 | Verifier root, fingerprint key and password pepper | Keys of the Secret named in `secrets.existingSecret` |
 | KEK | `custody.mode: file` keeps it on the volume claim; `custody.mode: kms` with `custody.kmsKeyId` uses AWS KMS |
 | Several replicas | `replicaCount` or `autoscaling`, with Postgres and `persistence.accessMode: ReadWriteMany` |

@@ -77,7 +77,7 @@ export interface ObservabilityPricing {
 
 export interface RequestSession {
   readonly id: string;
-  readonly source: 'header' | 'claude-code' | 'codex';
+  readonly source: 'header' | 'claude-code' | 'codex' | 'opencode' | 'goose' | 'litellm' | 'helicone' | 'session-header';
   readonly clientTrajectoryId: string;
 }
 

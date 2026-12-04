@@ -6,6 +6,7 @@
 // migrations, the monotonic credential-version floor) and a backend owns
 // only bytes, revisions and the compare-and-swap around a write. That is what
 // lets a file on disk and a Postgres row serve byte-identical documents.
+import type { StoredAccessKey } from './access-store.js';
 
 /** How a document is read from and written to its serialized form. */
 export interface ParsedDocument<TState> {
@@ -87,9 +88,23 @@ export interface ConfigDocumentPairStore {
   readonly location: string;
   readonly catalogueLocation: string;
   catalogueBackupLocation(id: string): string;
+  /** A saved catalogue backup's bytes, or undefined when there is none. Backups are written once and never change. */
+  readCatalogueBackup(id: string): Promise<string | undefined>;
   /** Fetch bytes without taking the publication lock. */
   read(): Promise<ConfigDocumentPair>;
-  transaction<T>(operation: (documents: ConfigDocumentPair) => ConfigDocumentPairMutation<T>): Promise<T>;
+  transaction<T>(operation: (documents: ConfigDocumentPair) => ConfigDocumentPairMutation<T>, options?: ConfigDocumentPairTransactionOptions): Promise<T>;
+}
+
+/** An API key's scope as the publication reads it under its lock; never key material. */
+export type LockedAccessKeyScope = Pick<StoredAccessKey, 'keyId' | 'type' | 'status' | 'allowedModels' | 'allowedProviders'>;
+
+export interface ConfigDocumentPairTransactionOptions {
+  /**
+   * Runs inside the publication, before `operation`; a throw publishes nothing. Where the store holds API key
+   * writes off until it commits, `lockedKeys` reads the keys through the publication's own transaction, so the
+   * read needs no other connection; elsewhere it is undefined.
+   */
+  readonly underAccessLock?: (lockedKeys: (() => Promise<readonly LockedAccessKeyScope[]>) | undefined) => Promise<void>;
 }
 
 /** Deterministic content digest for revisions: FNV-1a over UTF-16 code units, hex. */
