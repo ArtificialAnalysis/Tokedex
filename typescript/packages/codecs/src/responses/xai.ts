@@ -54,7 +54,7 @@ import { originalImageDetailIssues } from '../shared/original-image-detail.js';
 // best effort drops and reports it.
 type Drop = {
   readonly feature: ProviderRequestFeature;
-  readonly code: `provider.degradation.xai.${string}`;
+  readonly code: `provider.degradation.${'xai' | 'openai'}.${string}`;
   readonly path: string;
   readonly label: string;
   readonly reason: string;
@@ -64,8 +64,10 @@ type Drop = {
 };
 
 const DROPS = {
+  // xAI shares the Responses wire, so its drop reports as OpenAI's does, and
+  // a Group with Azure and xAI members reports one code.
   foreignState: {
-    feature: 'xai.foreign_reasoning_state', code: 'provider.degradation.xai.foreign_reasoning_state_dropped', path: '$.input',
+    feature: 'xai.foreign_reasoning_state', code: 'provider.degradation.openai.foreign_reasoning_state_dropped', path: '$.input',
     label: 'another provider\'s encrypted reasoning or compaction state', semantic: 'operational', action: 'omit', target: 'provider_history_without_reasoning',
     reason: 'xAI can read only its own encrypted reasoning, so best-effort routing omits another provider\'s state.',
   },

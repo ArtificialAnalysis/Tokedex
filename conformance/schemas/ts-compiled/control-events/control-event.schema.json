@@ -113,6 +113,174 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "const": "control.approval.requested"
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "required": [
+          "resource"
+        ],
+        "properties": {
+          "resource": {
+            "properties": {
+              "type": {
+                "const": "staged_change"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "stagedId": {
+                "type": "string",
+                "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+              },
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "idp_bindings"
+                ]
+              },
+              "workspaceIds": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$"
+                }
+              },
+              "editCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "keyId": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            },
+            "required": [
+              "stagedId",
+              "operation",
+              "workspaceIds",
+              "editCount",
+              "keyId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "const": "control.approval.resolved"
+          }
+        },
+        "required": [
+          "eventType"
+        ]
+      },
+      "then": {
+        "required": [
+          "resource"
+        ],
+        "properties": {
+          "resource": {
+            "properties": {
+              "type": {
+                "const": "staged_change"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "stagedId": {
+                "type": "string",
+                "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+              },
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "idp_bindings"
+                ]
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "applied",
+                  "denied",
+                  "cancelled",
+                  "stale",
+                  "refused",
+                  "expired"
+                ]
+              },
+              "keyId": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              }
+            },
+            "required": [
+              "stagedId",
+              "operation",
+              "outcome",
+              "keyId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data": {
+            "required": [
+              "staged"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "then": {
+        "required": [
+          "resource"
+        ],
+        "properties": {
+          "resource": {
+            "properties": {
+              "type": {
+                "const": "staged_change"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "properties": {
@@ -280,7 +448,8 @@
             "operator",
             "system",
             "management_key",
-            "user"
+            "user",
+            "identity_provider"
           ]
         },
         "id": {
@@ -504,6 +673,8 @@
             "inference_key",
             "management_key",
             "user",
+            "scim_user",
+            "scim_group",
             "invite",
             "session",
             "identity_settings",
@@ -514,7 +685,8 @@
             "alert_slack_app",
             "workspace",
             "workspace_rules",
-            "policy"
+            "policy",
+            "staged_change"
           ]
         },
         "id": {
@@ -604,6 +776,12 @@
                 "user.identity_link",
                 "user.identity_unlink",
                 "user.sign_out_all",
+                "scim_user.create",
+                "scim_user.update",
+                "scim_user.delete",
+                "scim_group.create",
+                "scim_group.update",
+                "scim_group.delete",
                 "invite.create",
                 "invite.revoke",
                 "invite.accept",
@@ -687,7 +865,8 @@
                   "guardrail",
                   "workspaceRules",
                   "idpBindings",
-                  "orgPolicy"
+                  "orgPolicy",
+                  "provisioning"
                 ]
               }
             },
@@ -697,6 +876,171 @@
             "previousPlanDigest": {
               "type": "string",
               "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "staged": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+                },
+                "by": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "keyId": {
+                      "type": "string",
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+                    }
+                  },
+                  "required": [
+                    "keyId"
+                  ]
+                },
+                "workspaceIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$"
+                  }
+                },
+                "edits": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "pattern": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$"
+                      },
+                      "change": {
+                        "type": "string",
+                        "enum": [
+                          "added",
+                          "changed",
+                          "removed"
+                        ]
+                      },
+                      "providerId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{1,32}$"
+                      },
+                      "group": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "admin",
+                          "developer",
+                          "viewer"
+                        ]
+                      },
+                      "budget": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "window": {
+                            "type": "string",
+                            "enum": [
+                              "day",
+                              "week",
+                              "month"
+                            ]
+                          },
+                          "limitNanoUsd": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "window",
+                          "limitNanoUsd"
+                        ]
+                      },
+                      "before": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "admin",
+                              "developer",
+                              "viewer"
+                            ]
+                          },
+                          "budget": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "window": {
+                                "type": "string",
+                                "enum": [
+                                  "day",
+                                  "week",
+                                  "month"
+                                ]
+                              },
+                              "limitNanoUsd": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            "required": [
+                              "window",
+                              "limitNanoUsd"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "role"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "workspaceId",
+                      "change",
+                      "providerId",
+                      "group",
+                      "role"
+                    ],
+                    "if": {
+                      "properties": {
+                        "change": {
+                          "const": "changed"
+                        }
+                      },
+                      "required": [
+                        "change"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "before"
+                      ]
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "before"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "by",
+                "workspaceIds",
+                "edits"
+              ]
             }
           },
           "required": [
@@ -759,6 +1103,12 @@
                 "user.identity_link",
                 "user.identity_unlink",
                 "user.sign_out_all",
+                "scim_user.create",
+                "scim_user.update",
+                "scim_user.delete",
+                "scim_group.create",
+                "scim_group.update",
+                "scim_group.delete",
                 "invite.create",
                 "invite.revoke",
                 "invite.accept",
@@ -852,12 +1202,178 @@
                   "guardrail",
                   "workspaceRules",
                   "idpBindings",
-                  "orgPolicy"
+                  "orgPolicy",
+                  "provisioning"
                 ]
               }
             },
             "reasonCode": {
               "type": "string"
+            },
+            "staged": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+                },
+                "by": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "keyId": {
+                      "type": "string",
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+                    }
+                  },
+                  "required": [
+                    "keyId"
+                  ]
+                },
+                "workspaceIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$"
+                  }
+                },
+                "edits": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "workspaceId": {
+                        "type": "string",
+                        "pattern": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$"
+                      },
+                      "change": {
+                        "type": "string",
+                        "enum": [
+                          "added",
+                          "changed",
+                          "removed"
+                        ]
+                      },
+                      "providerId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{1,32}$"
+                      },
+                      "group": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "admin",
+                          "developer",
+                          "viewer"
+                        ]
+                      },
+                      "budget": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "window": {
+                            "type": "string",
+                            "enum": [
+                              "day",
+                              "week",
+                              "month"
+                            ]
+                          },
+                          "limitNanoUsd": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "window",
+                          "limitNanoUsd"
+                        ]
+                      },
+                      "before": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "admin",
+                              "developer",
+                              "viewer"
+                            ]
+                          },
+                          "budget": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "window": {
+                                "type": "string",
+                                "enum": [
+                                  "day",
+                                  "week",
+                                  "month"
+                                ]
+                              },
+                              "limitNanoUsd": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            "required": [
+                              "window",
+                              "limitNanoUsd"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "role"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "workspaceId",
+                      "change",
+                      "providerId",
+                      "group",
+                      "role"
+                    ],
+                    "if": {
+                      "properties": {
+                        "change": {
+                          "const": "changed"
+                        }
+                      },
+                      "required": [
+                        "change"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "before"
+                      ]
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "before"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "by",
+                "workspaceIds",
+                "edits"
+              ]
             }
           },
           "required": [
@@ -921,6 +1437,12 @@
                 "user.identity_link",
                 "user.identity_unlink",
                 "user.sign_out_all",
+                "scim_user.create",
+                "scim_user.update",
+                "scim_user.delete",
+                "scim_group.create",
+                "scim_group.update",
+                "scim_group.delete",
                 "invite.create",
                 "invite.revoke",
                 "invite.accept",
@@ -1019,6 +1541,8 @@
                 "inference_key",
                 "management_key",
                 "user",
+                "scim_user",
+                "scim_group",
                 "invite",
                 "session",
                 "identity_settings",
@@ -1029,7 +1553,8 @@
                 "alert_slack_app",
                 "workspace",
                 "workspace_rules",
-                "policy"
+                "policy",
+                "staged_change"
               ]
             },
             "outcome": {
@@ -1049,39 +1574,76 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "policyId": {
-              "type": "string"
+            "stagedId": {
+              "type": "string",
+              "pattern": "^stg_[A-Za-z0-9_-]{22}$"
             },
-            "policyVersion": {
-              "type": "string"
+            "operation": {
+              "type": "string",
+              "enum": [
+                "idp_bindings"
+              ]
             },
-            "approverRole": {
-              "type": "string"
+            "workspaceIds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$"
+              }
+            },
+            "editCount": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "keyId": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
             }
           },
-          "required": []
+          "required": [
+            "stagedId",
+            "operation",
+            "workspaceIds",
+            "editCount",
+            "keyId"
+          ]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "decision": {
+            "stagedId": {
+              "type": "string",
+              "pattern": "^stg_[A-Za-z0-9_-]{22}$"
+            },
+            "operation": {
               "type": "string",
               "enum": [
-                "approved",
-                "rejected",
+                "idp_bindings"
+              ]
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "applied",
+                "denied",
+                "cancelled",
+                "stale",
+                "refused",
                 "expired"
               ]
             },
-            "actorId": {
-              "type": "string"
-            },
-            "policyVersion": {
-              "type": "string"
+            "keyId": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
             }
           },
           "required": [
-            "decision"
+            "stagedId",
+            "operation",
+            "outcome",
+            "keyId"
           ]
         },
         {

@@ -233,7 +233,9 @@ pub(crate) fn group_fidelity(
     exact: &BTreeSet<&str>,
 ) -> Option<(Value, Value)> {
     let ceiling = &projection["fidelityCeiling"];
-    let rows = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    fn rows(value: &Value) -> &[Value] {
+        value.as_array().map_or(&[], Vec::as_slice)
+    }
     let allowed = |decision: &Value| {
         rows(&ceiling["allowedDegradationIds"]).contains(&decision["degradationId"])
             && rows(&ceiling["reportCarriers"]).iter().any(|carrier| {
@@ -254,16 +256,18 @@ pub(crate) fn group_fidelity(
     for member in members {
         let admission = &member["fidelityAdmission"];
         let mut modes: Vec<_> = rows(&admission["requestModes"])
-            .into_iter()
+            .iter()
             .filter(|mode| rows(&ceiling["allowedRequestModes"]).contains(mode))
+            .cloned()
             .collect();
         if !modes.contains(&strict) {
             return None;
         }
         let own: Vec<_> = if modes.contains(&best_effort) {
             rows(&admission["degradationDecisions"])
-                .into_iter()
+                .iter()
                 .filter(|decision| allowed(decision) && !promised_exact(decision))
+                .cloned()
                 .collect()
         } else {
             Vec::new()
@@ -299,7 +303,8 @@ pub(crate) fn group_fidelity(
                 decision["clientDialectId"] == projection["clientDialectId"]
                     && allowed(decision)
                     && !promised_exact(decision)
-            }),
+            })
+            .cloned(),
     )?;
     let approvals = if approvals.is_empty() {
         Value::Null
@@ -334,31 +339,41 @@ pub(crate) fn exact_chat_controls(
     bindings: &Value,
 ) -> Vec<(&'static str, &'static str)> {
     let registry = &catalogue.registries()["behaviorContract"];
+    let rows = |key: &str| registry[key].as_array().into_iter().flatten();
+    // Each binding's contract is looked up once, not once per classified control.
+    let exact_capabilities: Vec<&Value> = bindings
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|binding| {
+            rows("behaviorContracts")
+                .filter(|definition| {
+                    definition["behaviorContractId"] == binding["behaviorContractId"]
+                })
+                .map(move |definition| (&definition["capabilityId"], binding))
+        })
+        .filter(|(capability, binding)| {
+            CHAT_CONTROL_SEMANTIC_FEATURES
+                .iter()
+                .any(|(control, _)| *capability == control)
+                && binding["parameterBindings"]
+                    .as_array()
+                    .is_some_and(|parameters| parameters.len() == 1)
+                && rows("parameterDomains").any(|domain| {
+                    domain["parameterDomainId"]
+                        == binding["parameterBindings"][0]["parameterDomainId"]
+                        && domain["domain"]["kind"] == "enum"
+                        && domain["domain"]["values"] == json!(["EXACT"])
+                })
+        })
+        .map(|(capability, _)| capability)
+        .collect();
     CHAT_CONTROL_SEMANTIC_FEATURES
         .into_iter()
-        .filter(|(capability, _)| {
-            bindings.as_array().into_iter().flatten().any(|binding| {
-                let parameters = binding["parameterBindings"].as_array();
-                registry["behaviorContracts"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .any(|definition| {
-                        definition["behaviorContractId"] == binding["behaviorContractId"]
-                            && definition["capabilityId"] == *capability
-                    })
-                    && parameters.is_some_and(|parameters| parameters.len() == 1)
-                    && registry["parameterDomains"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .any(|domain| {
-                            domain["parameterDomainId"]
-                                == binding["parameterBindings"][0]["parameterDomainId"]
-                                && domain["domain"]["kind"] == "enum"
-                                && domain["domain"]["values"] == json!(["EXACT"])
-                        })
-            })
+        .filter(|(control, _)| {
+            exact_capabilities
+                .iter()
+                .any(|capability| *capability == control)
         })
         .collect()
 }
@@ -383,10 +398,10 @@ fn merge_member_decisions(
     merged: &mut Vec<Value>,
     decisions: impl IntoIterator<Item = Value>,
 ) -> Option<()> {
-    let identity = |decision: &Value| {
+    fn identity(decision: &Value) -> [&str; 3] {
         ["degradationId", "clientDialectId", "reportCarrierId"]
-            .map(|key| decision[key].as_str().unwrap_or("").to_owned())
-    };
+            .map(|key| decision[key].as_str().unwrap_or(""))
+    }
     let rule = |decision: &Value| {
         let mut rule = decision.clone();
         rule.as_object_mut()?.remove("defaultEligible");
@@ -408,7 +423,7 @@ fn merge_member_decisions(
             }
         }
     }
-    merged.sort_by_key(identity);
+    merged.sort_by(|a, b| identity(a).cmp(&identity(b)));
     Some(())
 }
 
@@ -500,9 +515,9 @@ fn validate_request_budgets(compiled: &Value, model_groups: &[Value]) -> Result<
     Ok(())
 }
 
-pub(super) fn validate_catalogue(authority: Option<Value>) -> Result<Catalogue, EngineError> {
+pub(super) fn validate_catalogue(authority: Value) -> Result<Catalogue, EngineError> {
     let bundled = Catalogue::bundled().map_err(|e| config(&e.to_string()))?;
-    validate_catalogue_with_bundled(authority, bundled)
+    validate_catalogue_with_bundled(Some(authority), bundled)
 }
 
 pub(super) fn validate_catalogue_with_bundled(
@@ -515,20 +530,21 @@ pub(super) fn validate_catalogue_with_bundled(
     {
         return Err(config("bundled provider facts lack reserved credentials"));
     }
-    let catalogue = if let Some(authority) = authority {
-        bundled
-            .with_compiled(authority)
-            .map_err(|e| config(&e.to_string()))?
-    } else {
-        bundled.clone()
-    };
+    let supplied = authority
+        .map(|authority| {
+            bundled
+                .with_compiled(authority)
+                .map_err(|e| config(&e.to_string()))
+        })
+        .transpose()?;
+    let catalogue = supplied.as_ref().unwrap_or(bundled);
     // Before any credential is read: the reviewed Vertex rows and their reserved key.
-    crate::vertex_hosts::assert_vertex_bindings(&catalogue).map_err(config)?;
+    crate::vertex_hosts::assert_vertex_bindings(catalogue).map_err(config)?;
     // And Snowflake's reviewed row and its reserved key and user.
-    crate::snowflake_hosts::assert_snowflake_bindings(&catalogue).map_err(config)?;
-    crate::bedrock_converse::assert_converse_bindings(&catalogue).map_err(config)?;
+    crate::snowflake_hosts::assert_snowflake_bindings(catalogue).map_err(config)?;
+    crate::bedrock_converse::assert_converse_bindings(catalogue).map_err(config)?;
     // And Cohere's reviewed binding and its reserved key.
-    crate::cohere_direct::assert_cohere_bindings(&catalogue).map_err(config)?;
+    crate::cohere_direct::assert_cohere_bindings(catalogue).map_err(config)?;
     // A compiled document may retain only its dependency closure. Every retained
     // definition still belongs to the installed registry, and every reference
     // must resolve within that exact selection.
@@ -548,7 +564,7 @@ pub(super) fn validate_catalogue_with_bundled(
         .into_iter()
         .flatten()
     {
-        validate_operation_tuple(group, &catalogue)?;
+        validate_operation_tuple(group, catalogue)?;
         for (field, registry, rows, id, version) in [
             (
                 "projectionContract",
@@ -794,7 +810,7 @@ pub(super) fn validate_catalogue_with_bundled(
             || (installed_template
                 && (!tenant_slots::valid_environment_reference(
                     &deployment["credentialResolverRef"],
-                ) || trusted_native_bindings(&catalogue).any(|binding| {
+                ) || trusted_native_bindings(catalogue).any(|binding| {
                     binding["providerId"] != deployment["providerId"]
                         && binding["credential"] == deployment["credentialResolverRef"]["reference"]
                 })))
@@ -830,7 +846,8 @@ pub(super) fn validate_catalogue_with_bundled(
             }
         }
     }
-    Ok(catalogue)
+    // The installed catalogue is copied only once it has passed.
+    Ok(supplied.unwrap_or_else(|| bundled.clone()))
 }
 
 #[cfg(test)]

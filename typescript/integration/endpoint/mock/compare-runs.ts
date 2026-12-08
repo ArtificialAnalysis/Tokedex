@@ -30,6 +30,7 @@ import {
 import { SCOPE_NAMES, resolveScope, stampedScopeOptions } from "./scope.ts";
 import type { Scope } from "./types.ts";
 import type { RunScope, RunStamp } from "../report/types.ts";
+import { isInvokedAsMain } from "../../../scripts/invoked-as-main.mjs";
 
 const PARITY_SCHEMA = "aa-router.endpoint-mock-parity/v3";
 
@@ -47,6 +48,9 @@ async function scopeRoutes(runDirectory: string, cellIds: readonly string[]) {
 
 /** Exit 2: the runs cannot be compared at all (usage or scope mismatch). */
 class CompareUsageError extends Error {}
+
+/** Where a comparison prints its lines. */
+type ComparatorOutput = Pick<Console, "log" | "error">;
 
 const USAGE =
   "usage: compare-runs.ts [--intersect] [--all] [--gate] [--target <kind>] [--scope <name>] " +
@@ -150,10 +154,10 @@ function parseArguments(argv: string[]) {
  * pair two replays (or a live run) and report a parity that proves nothing.
  * Explicitly named runs still require current target and scope stamps.
  */
-async function resolveRunPair({
-  flags,
-  positional,
-}: ReturnType<typeof parseArguments>) {
+async function resolveRunPair(
+  { flags, positional }: ReturnType<typeof parseArguments>,
+  output: ComparatorOutput,
+) {
   if (positional.length === 2) {
     return {
       explicit: true,
@@ -183,7 +187,7 @@ async function resolveRunPair({
           "run pnpm integration:endpoint:mocked --target <kind> for each target first",
       );
     }
-    console.log(
+    output.log(
       `comparing ${leftKind}=${left.mocked} ${rightKind}=${right.mocked} (newest stamped replay of each target)`,
     );
     return {
@@ -207,7 +211,7 @@ async function resolveRunPair({
         "or pass two run ids explicitly",
     );
   }
-  console.log(
+  output.log(
     `comparing record=${newest.record} replay=${newest.mocked} (newest stamped run of each kind for the ${flags.target} target)`,
   );
   return {
@@ -261,30 +265,33 @@ function cellIndex(scope: Scope) {
  * Unstamped and pre-scope runs are refused. A record/replay pair must have
  * driven the same target.
  */
-async function comparisonCells({
-  intersect,
-  leftDirectory,
-  mode,
-  rightDirectory,
-}: {
-  intersect: boolean;
-  leftDirectory: string;
-  mode: string;
-  rightDirectory: string;
-}) {
+async function comparisonCells(
+  {
+    intersect,
+    leftDirectory,
+    mode,
+    rightDirectory,
+  }: {
+    intersect: boolean;
+    leftDirectory: string;
+    mode: string;
+    rightDirectory: string;
+  },
+  output: ComparatorOutput,
+) {
   const leftStamp = await runStamp(leftDirectory);
   const rightStamp = await runStamp(rightDirectory);
   for (const stamp of [leftStamp, rightStamp]) {
     const restarts = targetRestartLine(stamp);
-    if (restarts !== undefined) console.log(restarts);
+    if (restarts !== undefined) output.log(restarts);
     const retries = stamp?.diagnostics?.proxy_post_retries;
     if (typeof retries === "number" && retries > 0)
-      console.log(proxyPostRetryLine(stamp?.target, retries));
+      output.log(proxyPostRetryLine(stamp?.target, retries));
     const hangs = stamp?.diagnostics?.client_exit_hangs;
     if (typeof hangs === "number" && hangs > 0)
-      console.log(clientExitHangLine(stamp?.target, hangs));
+      output.log(clientExitHangLine(stamp?.target, hangs));
     const verdict = verdictLine(stamp);
-    if (verdict !== undefined) console.log(verdict);
+    if (verdict !== undefined) output.log(verdict);
   }
   const stamps = [leftStamp, rightStamp];
   if (
@@ -352,7 +359,7 @@ async function comparisonCells({
   const rightCells = new Set(rightScope.cellIds);
   const cellIds = leftScope.cellIds.filter((cellId) => rightCells.has(cellId));
   const name = `${leftScope.name}∩${rightScope.name}`;
-  console.log(
+  output.log(
     `comparing the INTERSECTION of scopes ${leftScope.name} and ${rightScope.name}: ${cellIds.length} cells`,
   );
   return {
@@ -420,9 +427,9 @@ function gateRefusals({
   return refusals;
 }
 
-async function main(argv: string[]) {
+async function main(argv: string[], output: ComparatorOutput) {
   const parsed = parseArguments(argv);
-  const pair = await resolveRunPair(parsed);
+  const pair = await resolveRunPair(parsed, output);
   const {
     cellIds,
     cells: matrixCells,
@@ -431,12 +438,15 @@ async function main(argv: string[]) {
     rightScope,
     stamps,
     targets,
-  } = await comparisonCells({
-    intersect: parsed.flags.intersect,
-    leftDirectory: pair.leftDirectory,
-    mode: pair.mode,
-    rightDirectory: pair.rightDirectory,
-  });
+  } = await comparisonCells(
+    {
+      intersect: parsed.flags.intersect,
+      leftDirectory: pair.leftDirectory,
+      mode: pair.mode,
+      rightDirectory: pair.rightDirectory,
+    },
+    output,
+  );
   const [leftTarget, rightTarget] = pair.targets ?? targets;
   // Two targets replaying the same fixtures have no live variance to
   // excuse (compareCell tolerates a record flake only within one target);
@@ -517,7 +527,7 @@ async function main(argv: string[]) {
   const flakeBudget = recordFlakeBudget(leftScope.name);
   if (flakes.length > flakeBudget) {
     for (const cell of flakes) cell.allowed = false;
-    console.error(
+    output.error(
       `${flakes.length} RECORD_FLAKE cells exceed the ${leftScope.name} record flake budget (${flakeBudget}); treating them as differences`,
     );
   }
@@ -530,11 +540,11 @@ async function main(argv: string[]) {
       .sort()
       .map(([parityClass, count]) => `${parityClass}=${count}`)
       .join(" ");
-  console.log(
+  output.log(
     `parity over ${cellIds.length} ${name} cells, ${label}: ${tally(counts)}`,
   );
   if (crossTarget) {
-    console.log(`route parity: ${tally(routeCounts)}`);
+    output.log(`route parity: ${tally(routeCounts)}`);
     const summary = process.env.GITHUB_STEP_SUMMARY;
     if (summary) {
       await appendFile(
@@ -549,27 +559,27 @@ async function main(argv: string[]) {
     parsed.flags.all || !cell.allowed;
   for (const cell of cells) {
     if (!listed(cell)) continue;
-    console.log(
+    output.log(
       `  ${cell.class}${cell.route === undefined ? "" : ` ${cell.route.class}`} ${cell.cell_id}`,
     );
-    console.log(`    left:  ${describeDisposition(cell.left ?? undefined)}`);
-    console.log(`    right: ${describeDisposition(cell.right ?? undefined)}`);
+    output.log(`    left:  ${describeDisposition(cell.left ?? undefined)}`);
+    output.log(`    right: ${describeDisposition(cell.right ?? undefined)}`);
     for (const side of ["left", "right"] as const) {
       const binding = cell.bindings?.[side];
       if (binding !== undefined) {
-        console.log(
+        output.log(
           `    ${side} binding: ${binding.kind}${"request_model" in binding ? ` ${binding.request_model}` : ""}`,
         );
       }
     }
     if (cell.route !== undefined) {
-      console.log(
+      output.log(
         `    routes: ${cell.route.left.join(",") || "<none>"} | ${cell.route.right.join(",") || "<none>"}`,
       );
     }
   }
   if (bindingCells.standIn > 0) {
-    console.log(
+    output.log(
       `stand-in cells: ${bindingCells.standIn} (they exercise a compiled stand-in model, never aa/* addressing, and are not gate evidence)`,
     );
   }
@@ -612,20 +622,20 @@ async function main(argv: string[]) {
     )}\n`,
     "utf8",
   );
-  console.log(`parity written to ${parityPath}`);
+  output.log(`parity written to ${parityPath}`);
 
-  for (const refusal of refusals) console.error(`gate: ${refusal}`);
+  for (const refusal of refusals) output.error(`gate: ${refusal}`);
   if (forbidden.length > 0) {
-    console.error(
+    output.error(
       `${forbidden.length} cell(s) fall outside the allowed parity classes`,
     );
     return 1;
   }
   if (refusals.length > 0) {
-    console.error("the comparison is not gate evidence");
+    output.error("the comparison is not gate evidence");
     return 1;
   }
-  console.log(
+  output.log(
     crossTarget
       ? `${leftTarget} and ${rightTarget} dispositions match`
       : "record and replay dispositions match",
@@ -633,12 +643,25 @@ async function main(argv: string[]) {
   return 0;
 }
 
-try {
-  process.exit(await main(process.argv.slice(2)));
-} catch (error) {
-  if (error instanceof CompareUsageError) {
-    console.error(String(error.message));
-    process.exit(2);
+/**
+ * Compare two runs; the result is the command's exit code. The comparison
+ * prints to `output`, the console unless a caller collects it.
+ */
+export async function compareRuns(
+  argv: string[],
+  output: ComparatorOutput = console,
+): Promise<number> {
+  try {
+    return await main(argv, output);
+  } catch (error) {
+    if (error instanceof CompareUsageError) {
+      output.error(String(error.message));
+      return 2;
+    }
+    throw error;
   }
-  throw error;
+}
+
+if (isInvokedAsMain(import.meta.url)) {
+  process.exit(await compareRuns(process.argv.slice(2)));
 }

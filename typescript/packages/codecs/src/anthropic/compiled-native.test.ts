@@ -344,6 +344,36 @@ describe('compiled Anthropic native codec', () => {
     assert.throws(() => decodeCompiledAnthropicRequest(malformed, association), /\$\.tools\[0\]\.eager_input_streaming: expected a boolean/);
   });
 
+  it('forwards defer_loading unchanged to Anthropic, and drops it on a cross-dialect Group at best effort with its report', () => {
+    const association = { clientDialectId: 'anthropic.messages', requestContractId: 'anthropic.messages.request.v2' } as const;
+    const body = {
+      model: 'claude-public', max_tokens: 32,
+      tools: [
+        { name: 'Read', input_schema: { type: 'object' }, defer_loading: false },
+        { name: 'Placeholder', input_schema: { type: 'object' }, defer_loading: true },
+      ],
+      messages: [{ role: 'user', content: 'hello' }],
+    };
+    const request = decodeCompiledAnthropicRequest(body, association);
+    assert.deepEqual(rehydrateCompiledAnthropicRequest({ ...request, model: 'claude-upstream' }, association, 'claude-upstream'), { ...body, model: 'claude-upstream' });
+
+    const deferral = { when: { canonicalPath: '$.publicDialect.anthropicToolDeferral' }, action: 'omit' as const, resultContract: { reportCode: 'provider.degradation.openai.tool_deferral_omitted' } };
+    const dropped = canonicalizeCompiledAnthropicRequest(decodeCompiledAnthropicRequest(body, association), { policy: 'best_effort', degradationDecisions: [deferral] });
+    assert.deepEqual(dropped.request.tools?.map((tool) => tool.type === 'function' ? tool.name : tool.type), ['Read', 'Placeholder'], 'every tool loads with the request');
+    assert.deepEqual(dropped.degradations.map((degradation) => [degradation.code, degradation.path, degradation.relatedPaths]), [
+      ['provider.degradation.openai.tool_deferral_omitted', '$.publicDialect.anthropicToolDeferral', ['$.tools[1].defer_loading']],
+    ]);
+    for (const admission of [undefined, { policy: 'strict' as const, degradationDecisions: [deferral] }, { policy: 'best_effort' as const, degradationDecisions: [] }]) {
+      assert.throws(
+        () => canonicalizeCompiledAnthropicRequest(decodeCompiledAnthropicRequest(body, association), admission),
+        (error: unknown) => error instanceof FidelityError && error.issues.map((issue) => issue.path).join() === '$.tools[1].defer_loading',
+      );
+    }
+    assert.throws(() => decodeCompiledAnthropicRequest(body), /\$\.tools\[0\]\.defer_loading: parameter is not installed/);
+    const malformed = { ...body, tools: [{ name: 'Read', input_schema: { type: 'object' }, defer_loading: 'yes' }] };
+    assert.throws(() => decodeCompiledAnthropicRequest(malformed, association), /\$\.tools\[0\]\.defer_loading: expected a boolean/);
+  });
+
   it('keeps a native signed/redacted/tool assistant turn ordered and grouped for exact replay', () => {
     const request = decodeCompiledAnthropicRequest(NATIVE_HISTORY);
     if (!Array.isArray(request.input)) throw new Error('expected native item history');

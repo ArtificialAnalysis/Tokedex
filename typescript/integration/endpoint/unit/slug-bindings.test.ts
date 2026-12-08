@@ -124,7 +124,9 @@ test("shared Group member facts do not lend sibling tools or reasoning efforts",
   );
 });
 test("hidden deployment groups are not public capture routes", async () => {
-  const authority = await readCompiledAuthority(TEST_CATALOGUE_PATH);
+  const authority = structuredClone(
+    await readCompiledAuthority(TEST_CATALOGUE_PATH),
+  );
   const group = fixtureValue(
     authority.deploymentGroups.find(
       (entry) =>

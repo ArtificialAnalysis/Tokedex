@@ -63,6 +63,7 @@ import {
   parseVirtualKeys,
   parseMintedVirtualKey,
   parseKeys,
+  credentialNotice,
   credentialProviderNames,
   parseCompiledGroups,
   type VirtualKeyForm,
@@ -692,6 +693,7 @@ describe('control-plane request builders', () => {
       ['new', 'unknown', 'https://models.example.com', true, null, null],
       ['odd', 'unknown', 'invalid URL', true, null, null],
     ]);
+    assert.deepEqual(rows.map((row) => row.shadowed ?? false), [false, true, false, false, false], 'only the id the catalogue serves is marked shadowed');
     assert.equal(Object.hasOwn(rows[0]!.credential!, 'value'), false);
     assert.ok(rows.every((row) => !Object.hasOwn(row, 'baseUrl')), 'no base URL is kept');
     assert.doesNotMatch(JSON.stringify(rows), /\/v2|secret-path/, 'no base URL path enters dashboard state');
@@ -1467,6 +1469,17 @@ describe('parseKeys', () => {
       parseKeys([{ name: 'K', source: 'store', providers: ['openai', 7, ''] }]),
       [{ name: 'K', source: 'store', providers: ['openai'], providerInfo: [{ id: 'openai', displayName: 'openai', apiKeyUrl: null }] }],
     );
+  });
+
+  it('tips an ignored key as a warning and a credential the gateway cannot use as a problem, in the gateway\'s words', () => {
+    const [key, principal, plain] = parseKeys([
+      { name: 'OPENAI_API_KEY', source: 'environment', warning: 'Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.', ignored: { by: 'OPENAI_WORKLOAD_IDENTITY', what: 'key' } },
+      { name: 'OPENAI_WORKLOAD_IDENTITY', source: 'environment', warning: 'OPENAI_WORKLOAD_IDENTITY names an identity source that TOKEDEX_IDENTITY_SOURCES does not bind to it.' },
+      { name: 'GROQ_API_KEY', source: 'environment', ignored: { by: 'X', what: 'everything' } },
+    ]);
+    assert.deepEqual(credentialNotice(key!), { tone: 'warn', text: 'Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.' });
+    assert.deepEqual(credentialNotice(principal!), { tone: 'err', text: 'OPENAI_WORKLOAD_IDENTITY names an identity source that TOKEDEX_IDENTITY_SOURCES does not bind to it.' });
+    assert.equal(credentialNotice(plain!), null, 'no warning is no notice');
   });
 
   it('throws on a non-array payload, a nameless entry, or a source it does not know', () => {

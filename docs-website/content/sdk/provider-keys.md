@@ -57,6 +57,7 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 |---|---|
 | Agnes AI | `AGNES_API_KEY` |
 | Alibaba Cloud Model Studio | `DASHSCOPE_API_KEY` |
+| Amazon Bedrock | `AWS_BEDROCK_REGION`, and either `AWS_BEDROCK_API_KEY` or `AWS_BEDROCK_ACCESS_KEY_ID` and `AWS_BEDROCK_SECRET_ACCESS_KEY` (plus `AWS_BEDROCK_SESSION_TOKEN` for temporary credentials) |
 | Anthropic | `ANTHROPIC_API_KEY` |
 | Arcee | `ARCEE_API_KEY` |
 | Azure | `AZURE_API_KEY` and `AZURE_RESOURCE_NAME` |
@@ -64,9 +65,11 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 | Bitdeer | `BITDEER_API_KEY` |
 | Celeris | `CELERIS_API_KEY` |
 | Cerebras | `CEREBRAS_API_KEY` |
+| Cloudflare Workers AI | `CLOUDFLARE_WORKERS_AI_API_KEY` and `CLOUDFLARE_WORKERS_AI_ACCOUNT_ID` |
 | Cohere | `COHERE_API_KEY` |
 | CoreWeave | `COREWEAVE_API_KEY` |
 | Crusoe | `CRUSOE_API_KEY` |
+| Databricks | `DATABRICKS_API_KEY` and `DATABRICKS_WORKSPACE` |
 | DeepInfra | `DEEPINFRA_API_KEY` |
 | DeepSeek | `DEEPSEEK_API_KEY` |
 | DigitalOcean | `DIGITALOCEAN_API_KEY` |
@@ -82,6 +85,7 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 | Makora | `MAKORA_API_KEY` |
 | Meta | `META_API_KEY` |
 | MiniMax | `MINIMAX_API_KEY` |
+| Mistral | `MISTRAL_API_KEY` |
 | Moonshot AI | `MOONSHOT_API_KEY` |
 | Multiverse Computing | `COMPACTIFAI_API_KEY` |
 | Nebius | `NEBIUS_API_KEY` |
@@ -97,6 +101,7 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 | Thinking Machines | `TINKER_API_KEY` (Tinker's API is for testing your models; production inference access has a waitlist) |
 | Together | `TOGETHERAI_API_KEY` |
 | Upstage | `UPSTAGE_API_KEY` |
+| Verda | `VERDA_API_KEY` (an inference API key: a Verda Cloud API credential gets `401`; enable each model in the Verda console first, or calls get `403 subscription_required`) |
 | Wafer | `WAFER_API_KEY` |
 | xAI | `XAI_API_KEY` |
 | Xiaomi | `XIAOMI_API_KEY` |

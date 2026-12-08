@@ -1519,6 +1519,7 @@ NativeMessageRequestToolsItem = TypedDict(
         "strict": bool,
         "cache_control": "NativeCacheControl",
         "eager_input_streaming": bool,
+        "defer_loading": bool,
     },
     total=False,
 )
@@ -1871,6 +1872,7 @@ NativeMessageCountTokensRequestToolsItem = TypedDict(
         "strict": bool,
         "cache_control": "NativeCacheControl",
         "eager_input_streaming": bool,
+        "defer_loading": bool,
     },
     total=False,
 )

@@ -11,6 +11,7 @@ import copy
 import hashlib
 import json
 import math
+import re
 from collections.abc import Callable
 from functools import lru_cache
 from importlib.resources import files
@@ -50,7 +51,12 @@ def is_array(value: Any) -> TypeGuard[list[Any]]:
     return isinstance(value, list)
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
 def _json_string(value: str) -> str:
+    if value.isascii() or _SURROGATE.search(value) is None:
+        return json.dumps(value, ensure_ascii=False)
     # JSON text may contain escaped lone surrogates; JavaScript preserves them
     # as escapes, while valid pairs encode as their Unicode scalar.
     value = value.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
@@ -308,14 +314,15 @@ def read_runtime(value: Json) -> Json:
 
 
 @lru_cache(maxsize=1)
-def _installed_runtime() -> Json:
+def _installed_runtime_json() -> str:
     raw = json.loads(runtime_assets().joinpath("runtime.v1.json").read_text())
-    return read_runtime(raw)
+    return json.dumps(read_runtime(raw))
 
 
 def load_runtime() -> Json:
     """Return an independent authority: callers cannot modify the installed cache."""
-    return copy.deepcopy(_installed_runtime())
+    # The validated runtime is plain JSON, so parsing its text gives an independent copy.
+    return cast(Json, json.loads(_installed_runtime_json()))
 
 
 @lru_cache(maxsize=1)

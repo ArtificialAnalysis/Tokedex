@@ -1,6 +1,6 @@
 {
-  "numTotalTests": 326,
-  "numPassedTests": 326,
+  "numTotalTests": 324,
+  "numPassedTests": 324,
   "numFailedTests": 0,
   "numPendingTests": 0,
   "numTodoTests": 0,
@@ -40,14 +40,6 @@
           ],
           "title": "google-generate-content-buffered",
           "fullName": "extracted built Node gateway launcher drives every sealed offline final fetch google-generate-content-buffered",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [
-            "extracted built Node gateway launcher drives every sealed offline final fetch"
-          ],
-          "title": "anthropic-messages-to-openai-chat-buffered",
-          "fullName": "extracted built Node gateway launcher drives every sealed offline final fetch anthropic-messages-to-openai-chat-buffered",
           "status": "passed"
         },
         {
@@ -94,14 +86,6 @@
           ],
           "title": "google-generate-content-streamed",
           "fullName": "extracted built Node gateway launcher drives every sealed offline final fetch google-generate-content-streamed",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [
-            "extracted built Node gateway launcher drives every sealed offline final fetch"
-          ],
-          "title": "anthropic-messages-to-openai-chat-streamed",
-          "fullName": "extracted built Node gateway launcher drives every sealed offline final fetch anthropic-messages-to-openai-chat-streamed",
           "status": "passed"
         },
         {

@@ -1,0 +1,103 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "deepseek-4-1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "content": "The project codename you mentioned earlier is violet-731.",
+              "reasoning_content": "We need answer. Need identify codename mentioned earlier: violet-731. One short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a0648e20793afc76",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 33,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "deepseek-4-1-flash-1017",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "kimi-k3-1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 163586,
+            "message": {
+              "content": "The project codename is **violet-731**.",
+              "reasoning_content": "I need respond to the user's contextual recall request. The codename is violet-731. One short sentence. \"The project codename is violet-731.\" Straight. Ensure no security issue. I have context. Respond exactly.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_73e9e81155b4c292",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 70,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "kimi-k3-1-pro",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

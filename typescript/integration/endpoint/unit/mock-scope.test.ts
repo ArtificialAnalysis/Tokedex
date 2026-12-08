@@ -262,19 +262,6 @@ const zaiHost = "zai";
  * Whether a member of the cell's Group on the host admits the known controls
  * of every key of the cell, by the engine's own admission.
  */
-/**
- * The compiled catalogue, read once for the whole file. `readCatalogue` copies
- * the whole catalogue on every call, and the host predicates below run once per
- * matrix cell, so reading it per call cost more than every scope put together.
- * These helpers only read it.
- */
-let compiledOnce: ReturnType<typeof readCatalogue>["compiled"] | undefined;
-
-function compiledCatalogue() {
-  compiledOnce ??= readCatalogue().compiled;
-  return compiledOnce;
-}
-
 /** The enabled deployments on a host, by id, memoized per host. */
 const enabledOnHost = new Map<string, ReadonlySet<string>>();
 
@@ -282,8 +269,8 @@ function enabledDeploymentIdsOn(host: string): ReadonlySet<string> {
   let ids = enabledOnHost.get(host);
   if (ids === undefined) {
     ids = new Set(
-      compiledCatalogue()
-        .deployments.filter(
+      readCatalogue()
+        .compiled.deployments.filter(
           (deployment) => deployment.enabled && deployment.providerId === host,
         )
         .map((deployment) => deployment.deploymentId),
@@ -296,7 +283,7 @@ function enabledDeploymentIdsOn(host: string): ReadonlySet<string> {
 /** Whether the cell's public Group, on its own dialect, has a member on the host. */
 function hostServes(host: string, cell: MatrixCell) {
   const onHost = enabledDeploymentIdsOn(host);
-  return compiledCatalogue().deploymentGroups.some(
+  return readCatalogue().compiled.deploymentGroups.some(
     (group) =>
       group.publicModelId === cell.slug &&
       group.clientDialectId === clientDialectIdForProtocol(cell.protocol) &&

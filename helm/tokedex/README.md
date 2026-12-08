@@ -201,70 +201,37 @@ backend services and any configured provider separately.
 ## Migrate and upgrade
 
 The default `postgresql.migrationMode: auto` runs pending migrations during
-gateway boot under the database's migration locks. To run migrations in a
-separate operation, use `postgresql.migrationMode: check` and back up the
-database, custody material and gateway volume before upgrading. The following
-maintenance rollout pauses serving while the candidate image applies its schema.
-`current.yaml` and `next.yaml` are the full values files for the running and
-candidate versions.
+gateway boot under the database's migration locks, so with one replica an
+upgrade is one `helm upgrade`. With several replicas, set
+`postgresql.migrationMode: check`, keep it in your values, and apply migrations
+as a step of each upgrade, with every replica stopped:
+[Migrations with several replicas](../../docs-website/content/gateway/migrations.md).
 
-For a first install, use `helm upgrade --install` with `next.yaml`,
-`replicaCount=0` and `autoscaling.enabled=false`. Omit `--wait`. A new claim
-using a [WaitForFirstConsumer StorageClass](https://kubernetes.io/docs/concepts/storage/storage-classes/#volume-binding-mode)
+For a first install with `postgresql.migrationMode: check`, run
+`helm upgrade --install` with your values, `replicaCount=0` and
+`autoscaling.enabled=false`, and omit `--wait`: a new claim using a
+[WaitForFirstConsumer StorageClass](https://kubernetes.io/docs/concepts/storage/storage-classes/#volume-binding-mode)
 stays pending until the migration Job uses it. Wait for any bundled backend
-StatefulSets to become ready, then run the migration Jobs below.
+StatefulSets to become ready, then run the migration Jobs as that page shows.
 
-For an existing release, stop the gateway Pods before running the Jobs.
+`helm rollback` changes Kubernetes resources only, not the database: read
+[Upgrades and migrations](../../docs-website/content/gateway/upgrades.md) before
+you use it.
 
-```bash
-helm upgrade tokedex ./helm/tokedex -n tokedex -f current.yaml \
-  --set replicaCount=0 --set autoscaling.enabled=false --wait --timeout 10m
-kubectl -n tokedex wait --for=delete pod --timeout=10m \
-  -l app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway
-```
-
-```bash
-(
-  set -o pipefail
-  for action in apply check; do
-    migration=$(helm template tokedex ./helm/tokedex -n tokedex -f next.yaml \
-      --set replicaCount=0 --set autoscaling.enabled=false --set "migrationJob.action=$action" \
-      --show-only templates/migration-job.yaml | kubectl -n tokedex create -f - -o name) || exit 1
-    deadline=$((SECONDS + 600))
-    while :; do
-      conditions=$(kubectl -n tokedex get "$migration" --request-timeout=10s \
-        -o jsonpath='{range .status.conditions[?(@.status=="True")]}{.type}{" "}{end}') || exit 1
-      if [[ " $conditions " == *" Failed "* ]] || (( SECONDS >= deadline )); then
-        kubectl -n tokedex logs "$migration" || true
-        exit 1
-      fi
-      [[ " $conditions " == *" Complete "* ]] && break
-      sleep 2
-    done
-    kubectl -n tokedex logs "$migration" || exit 1
-  done
-)
-```
-
-Wait for both Jobs to succeed before restoring replicas. After a failure, inspect
-the Job logs before continuing.
-
-```bash
-helm upgrade tokedex ./helm/tokedex -n tokedex -f next.yaml \
-  --set postgresql.migrationMode=check --wait --timeout 10m
-helm test tokedex -n tokedex
-```
-
-Keep the migration mode in the ongoing values. Helm rollback changes Kubernetes
-resources. Use the [upgrade and recovery procedure](../../docs-website/content/gateway/upgrades.md)
-for database changes.
-
+Before `helm upgrade` changes anything, a `pre-upgrade` hook Job runs the new
+image's read-only catalogue check against the store, beside the running gateway.
 A new image whose catalogue differs from the stored one adopts it at startup when
 the review finds nothing to stop on, and keeps the replaced catalogue as
-`<catalogue>.replaced-<hash>`. Set `catalogue.upgrade: review` to approve every
-catalogue upgrade with `catalogue preview` and `catalogue apply`. Going back to
-the earlier image after an adoption needs that catalogue put back first; see
-[Go back after an adopted upgrade](../../docs-website/content/gateway/upgrades.md#go-back-after-an-adopted-upgrade).
+`<catalogue>.replaced-<hash>`. When the change needs approval, the hook fails, so
+`helm upgrade` stops with the old Pods still serving, and the Job's log gives the
+review digest: approve it with `--set catalogue.acknowledge=<review digest>`. A
+digest for any other review applies nothing. Set `catalogue.upgrade: review` to
+approve every catalogue upgrade. The chart takes no backup: back up before you
+upgrade. See
+[Upgrades and migrations](../../docs-website/content/gateway/upgrades.md).
+
+Values added after the chart's first release are optional, so
+`helm upgrade --reuse-values` works across chart versions.
 
 ## Retain and recover data
 

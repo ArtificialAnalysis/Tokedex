@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:002c1668767e827b9193620166332998f9241b9def5175bb6c54fe10b55089e0",
+  "revision": "sha256:e800e9573490fdb80fe1026fbd433f92b6dd9bfcdb8c7078f18836aa56339f7a",
   "revisionInputs": {
-    "reviewedSourceDigest": "sha256:86068897b4fd6f1e6441c3c4912e3a310f4e150bd7e7abc1e74380117b215407",
-    "selectorDigest": "sha256:6715c57f626b175f6f33b4bbe79149376525c6e151680924c1f9437945e4db96",
-    "catalogueDigest": "sha256:e8d838d95709afe94868cb3fafae586f9c0b8cc40585647c1e79c4f2f40814e2",
-    "tenantConfigurationDigest": "sha256:8c674cb2f663ab1fd23cc0668b10a279bb06e8d51397ae5f1361a564f55e7181",
-    "adapterRegistryDigest": "sha256:8008d8c2d5a95e8e778be1d8a417f3d72ac6377e8ceb8e0aaf77c6b85a4a82ae",
+    "reviewedSourceDigest": "sha256:c30448fb35dc6f35128fb91690494968b76368c0c9163da2d969751e5f84fdea",
+    "selectorDigest": "sha256:940f7558c4c0925752e5e2e47a9ee754a0ce47c1c7e85af273ceaadd6a663c6f",
+    "catalogueDigest": "sha256:e88db1c792ef77b6ba340ea049708129234108121c1c7514da35f6d363f1a2ff",
+    "tenantConfigurationDigest": "sha256:fee5afcf67efd8c537dc5da137239d3efa9a1bc2dd7a6fab36a47eaa700b678a",
+    "adapterRegistryDigest": "sha256:ed25c9a417715dd514a4699f7b9965e319997b6effd17fd3bf4015389c6323da",
     "behaviorContractRegistry": {
-      "revision": "sha256:060b9316bc604d41b984183a25973aa2b727d06966c698e171343aea7aabce30",
-      "contentDigest": "sha256:aaee51c8f6ec10085a02fa69e924ccbddc30e4d3688348d590a888a334b221ef"
+      "revision": "sha256:b46e8a6302157fc9366bc17722a2295954dffa277120d328cde8760554e0e75b",
+      "contentDigest": "sha256:1f271ad281659a5d78b3754c62e1cda75f27d763874010a622815019c4443651"
     },
-    "projectionContractRegistryDigest": "sha256:84d42b1d2f1cde821c23c6a432cb7347fe46221fed09b094303512af306f365c",
-    "routingStrategyRegistryDigest": "sha256:0c75cddaa3028d7c0590541f91f5b8c7511a781b10fd8c9da7702dbf81fae6f9",
+    "projectionContractRegistryDigest": "sha256:25eb85c74593c60b7d1566c666af2d9ba75c63b392a1bcdbe5a05e4f697c41ba",
+    "routingStrategyRegistryDigest": "sha256:3c5beefdded0e62e71c642f5d090259fd11c4fb0672e3d3ef31c162e5b09ac11",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:3d1b7f8eca141a7b6682d45b7e8f94ea91f695b000ef23a1bc494e79cc6e3326",
+  "contentDigest": "sha256:a2dfffbdf11f0c57b72910f9bf4b1e10f1548f2c9d56650d9fd114324678b33a",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {
@@ -755,6 +755,7 @@
           "operationId": "chat.completions",
           "providerDialectId": "openai.chat-completions",
           "nativeOperationId": "openai.chat-completions.create",
+          "stopSequencesRefused": true,
           "authProfileId": "openai.bearer",
           "requestContractId": "openai.chat-completions.request.v1",
           "responseContractId": "openai.chat-completions.response.v1",
@@ -879,6 +880,22 @@
                 "reportCarrierId": "fidelity-report-header"
               },
               {
+                "degradationId": "drop-anthropic-tool-deferral",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "advisory.tool-deferral",
+                  "canonicalPath": "$.publicDialect.anthropicToolDeferral"
+                },
+                "action": "omit",
+                "semanticClass": "advisory",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.tool_deferral_omitted"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
                 "degradationId": "drop-cross-dialect-cache-control",
                 "operationId": "chat.completions",
                 "when": {
@@ -908,6 +925,57 @@
                   "reportCode": "provider.degradation.openai.document_citations_omitted"
                 },
                 "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-foreign-reasoning-replay",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.foreign-reasoning-replay",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-foreign-reasoning-replay",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.foreign-reasoning-replay",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-foreign-reasoning-replay",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.foreign-reasoning-replay",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "openai.chat-completions",
                 "reportCarrierId": "fidelity-report-header"
               },
               {
@@ -1037,6 +1105,57 @@
                 },
                 "clientDialectId": "anthropic.messages",
                 "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "omit-refused-stop-sequences",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.stop-sequences",
+                  "canonicalPath": "$.stop"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.output.stop_sequences_omitted"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "omit-refused-stop-sequences",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.stop-sequences",
+                  "canonicalPath": "$.stop"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.output.stop_sequences_omitted"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "omit-refused-stop-sequences",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.stop-sequences",
+                  "canonicalPath": "$.stop"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.output.stop_sequences_omitted"
+                },
+                "clientDialectId": "openai.chat-completions",
+                "reportCarrierId": "fidelity-report-header"
               }
             ]
           },
@@ -1074,6 +1193,22 @@
               "reportCarrierId": "fidelity-report-header"
             },
             {
+              "degradationId": "drop-anthropic-tool-deferral",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "advisory.tool-deferral",
+                "canonicalPath": "$.publicDialect.anthropicToolDeferral"
+              },
+              "action": "omit",
+              "semanticClass": "advisory",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.tool_deferral_omitted"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
               "degradationId": "drop-cross-dialect-cache-control",
               "operationId": "chat.completions",
               "when": {
@@ -1103,6 +1238,57 @@
                 "reportCode": "provider.degradation.openai.document_citations_omitted"
               },
               "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-foreign-reasoning-replay",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.foreign-reasoning-replay",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-foreign-reasoning-replay",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.foreign-reasoning-replay",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-foreign-reasoning-replay",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.foreign-reasoning-replay",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
             },
             {
@@ -1231,6 +1417,57 @@
                 "reportCode": "provider.degradation.openai.reasoning_display_noop"
               },
               "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
             }
           ]
@@ -1290,6 +1527,7 @@
           "operationId": "chat.completions",
           "providerDialectId": "openai.chat-completions",
           "nativeOperationId": "openai.chat-completions.create",
+          "stopSequencesRefused": true,
           "authProfileId": "openai.bearer",
           "requestContractId": "openai.chat-completions.request.v1",
           "responseContractId": "openai.chat-completions.response.v1",
@@ -1414,6 +1652,22 @@
                 "reportCarrierId": "fidelity-report-header"
               },
               {
+                "degradationId": "drop-anthropic-tool-deferral",
+                "operationId": "chat.completions",
+                "when": {
+                  "semanticFeatureId": "advisory.tool-deferral",
+                  "canonicalPath": "$.publicDialect.anthropicToolDeferral"
+                },
+                "action": "omit",
+                "semanticClass": "advisory",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.tool_deferral_omitted"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
                 "degradationId": "drop-cross-dialect-cache-control",
                 "operationId": "chat.completions",
                 "when": {
@@ -1443,6 +1697,57 @@
                   "reportCode": "provider.degradation.openai.document_citations_omitted"
                 },
                 "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-foreign-reasoning-replay",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.foreign-reasoning-replay",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-foreign-reasoning-replay",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.foreign-reasoning-replay",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "drop-foreign-reasoning-replay",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.foreign-reasoning-replay",
+                  "canonicalPath": "$.input"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+                },
+                "clientDialectId": "openai.chat-completions",
                 "reportCarrierId": "fidelity-report-header"
               },
               {
@@ -1572,6 +1877,57 @@
                 },
                 "clientDialectId": "anthropic.messages",
                 "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "omit-refused-stop-sequences",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.stop-sequences",
+                  "canonicalPath": "$.stop"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.output.stop_sequences_omitted"
+                },
+                "clientDialectId": "anthropic.messages",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "omit-refused-stop-sequences",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.stop-sequences",
+                  "canonicalPath": "$.stop"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.output.stop_sequences_omitted"
+                },
+                "clientDialectId": "openai.responses",
+                "reportCarrierId": "fidelity-report-header"
+              },
+              {
+                "degradationId": "omit-refused-stop-sequences",
+                "operationId": "chat.completions",
+                "defaultEligible": false,
+                "when": {
+                  "semanticFeatureId": "operational.stop-sequences",
+                  "canonicalPath": "$.stop"
+                },
+                "action": "omit",
+                "semanticClass": "operational",
+                "resultContract": {
+                  "kind": "reported-degradation",
+                  "reportCode": "provider.degradation.output.stop_sequences_omitted"
+                },
+                "clientDialectId": "openai.chat-completions",
+                "reportCarrierId": "fidelity-report-header"
               }
             ]
           },
@@ -1609,6 +1965,22 @@
               "reportCarrierId": "fidelity-report-header"
             },
             {
+              "degradationId": "drop-anthropic-tool-deferral",
+              "operationId": "chat.completions",
+              "when": {
+                "semanticFeatureId": "advisory.tool-deferral",
+                "canonicalPath": "$.publicDialect.anthropicToolDeferral"
+              },
+              "action": "omit",
+              "semanticClass": "advisory",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.tool_deferral_omitted"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
               "degradationId": "drop-cross-dialect-cache-control",
               "operationId": "chat.completions",
               "when": {
@@ -1638,6 +2010,57 @@
                 "reportCode": "provider.degradation.openai.document_citations_omitted"
               },
               "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-foreign-reasoning-replay",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.foreign-reasoning-replay",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-foreign-reasoning-replay",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.foreign-reasoning-replay",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "drop-foreign-reasoning-replay",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.foreign-reasoning-replay",
+                "canonicalPath": "$.input"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.openai.foreign_reasoning_state_dropped"
+              },
+              "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
             },
             {
@@ -1766,6 +2189,57 @@
                 "reportCode": "provider.degradation.openai.reasoning_display_noop"
               },
               "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.responses",
               "reportCarrierId": "fidelity-report-header"
             }
           ]
@@ -2061,7 +2535,8 @@
             "forward-unhonoured-parallel-false",
             "forward-unhonoured-json-object",
             "pin-reasoning-effort-none-with-forced-tool-choice",
-            "approximate-thinking-budget-as-level"
+            "approximate-thinking-budget-as-level",
+            "omit-refused-stop-sequences"
           ],
           "reportCarriers": [
             {
@@ -2215,10 +2690,48 @@
         "fidelityAdmission": {
           "defaultMode": "strict",
           "requestModes": [
-            "strict"
+            "strict",
+            "best_effort"
           ],
-          "degradationDecisions": []
-        }
+          "degradationDecisions": [
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ]
+        },
+        "reviewedDegradationApprovals": [
+          {
+            "degradationId": "omit-refused-stop-sequences",
+            "operationId": "chat.completions",
+            "defaultEligible": false,
+            "when": {
+              "semanticFeatureId": "operational.stop-sequences",
+              "canonicalPath": "$.stop"
+            },
+            "action": "omit",
+            "semanticClass": "operational",
+            "resultContract": {
+              "kind": "reported-degradation",
+              "reportCode": "provider.degradation.output.stop_sequences_omitted"
+            },
+            "clientDialectId": "openai.chat-completions",
+            "reportCarrierId": "fidelity-report-header"
+          }
+        ]
       }
     },
     {
@@ -2501,7 +3014,8 @@
             "forward-unhonoured-parallel-false",
             "forward-unhonoured-json-object",
             "pin-reasoning-effort-none-with-forced-tool-choice",
-            "approximate-thinking-budget-as-level"
+            "approximate-thinking-budget-as-level",
+            "omit-refused-stop-sequences"
           ],
           "reportCarriers": [
             {
@@ -2655,10 +3169,48 @@
         "fidelityAdmission": {
           "defaultMode": "strict",
           "requestModes": [
-            "strict"
+            "strict",
+            "best_effort"
           ],
-          "degradationDecisions": []
-        }
+          "degradationDecisions": [
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ]
+        },
+        "reviewedDegradationApprovals": [
+          {
+            "degradationId": "omit-refused-stop-sequences",
+            "operationId": "chat.completions",
+            "defaultEligible": false,
+            "when": {
+              "semanticFeatureId": "operational.stop-sequences",
+              "canonicalPath": "$.stop"
+            },
+            "action": "omit",
+            "semanticClass": "operational",
+            "resultContract": {
+              "kind": "reported-degradation",
+              "reportCode": "provider.degradation.output.stop_sequences_omitted"
+            },
+            "clientDialectId": "openai.chat-completions",
+            "reportCarrierId": "fidelity-report-header"
+          }
+        ]
       }
     },
     {
@@ -2941,7 +3493,8 @@
             "forward-unhonoured-parallel-false",
             "forward-unhonoured-json-object",
             "pin-reasoning-effort-none-with-forced-tool-choice",
-            "approximate-thinking-budget-as-level"
+            "approximate-thinking-budget-as-level",
+            "omit-refused-stop-sequences"
           ],
           "reportCarriers": [
             {
@@ -3096,10 +3649,48 @@
         "fidelityAdmission": {
           "defaultMode": "strict",
           "requestModes": [
-            "strict"
+            "strict",
+            "best_effort"
           ],
-          "degradationDecisions": []
-        }
+          "degradationDecisions": [
+            {
+              "degradationId": "omit-refused-stop-sequences",
+              "operationId": "chat.completions",
+              "defaultEligible": false,
+              "when": {
+                "semanticFeatureId": "operational.stop-sequences",
+                "canonicalPath": "$.stop"
+              },
+              "action": "omit",
+              "semanticClass": "operational",
+              "resultContract": {
+                "kind": "reported-degradation",
+                "reportCode": "provider.degradation.output.stop_sequences_omitted"
+              },
+              "clientDialectId": "openai.chat-completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ]
+        },
+        "reviewedDegradationApprovals": [
+          {
+            "degradationId": "omit-refused-stop-sequences",
+            "operationId": "chat.completions",
+            "defaultEligible": false,
+            "when": {
+              "semanticFeatureId": "operational.stop-sequences",
+              "canonicalPath": "$.stop"
+            },
+            "action": "omit",
+            "semanticClass": "operational",
+            "resultContract": {
+              "kind": "reported-degradation",
+              "reportCode": "provider.degradation.output.stop_sequences_omitted"
+            },
+            "clientDialectId": "openai.chat-completions",
+            "reportCarrierId": "fidelity-report-header"
+          }
+        ]
       }
     }
   ],
@@ -3376,7 +3967,8 @@
           "forward-unhonoured-parallel-false",
           "forward-unhonoured-json-object",
           "pin-reasoning-effort-none-with-forced-tool-choice",
-          "approximate-thinking-budget-as-level"
+          "approximate-thinking-budget-as-level",
+          "omit-refused-stop-sequences"
         ],
         "reportCarriers": [
           {

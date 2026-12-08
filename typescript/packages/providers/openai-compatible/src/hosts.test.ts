@@ -667,6 +667,7 @@ for (const row of [
   { providerId: 'reka-ai', displayName: 'Reka AI', origin: 'https://api.reka.ai', pathPrefix: '/v1', credential: 'REKA_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
   { providerId: 'sarvam', displayName: 'Sarvam AI', origin: 'https://api.sarvam.ai', pathPrefix: '/v1', credential: 'SARVAM_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content', stringMessageContent: true },
   { providerId: 'upstage', displayName: 'Upstage', origin: 'https://api.upstage.ai', pathPrefix: '/v1', credential: 'UPSTAGE_API_KEY', capField: 'max_tokens', replayField: 'reasoning' },
+  { providerId: 'verda', displayName: 'Verda', origin: 'https://inference.verda.com', pathPrefix: '/v1', credential: 'VERDA_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
 ] as const) {
   const { providerId, displayName, origin, pathPrefix, credential, capField, replayField } = row;
   describe(displayName, () => {

@@ -7,7 +7,15 @@ description: Run tdx from CI jobs, scripts and coding agents. Find the commands,
 
 Run `tdx` from CI jobs, scripts and coding agents: find its commands, read its output, and recover from errors without repeating a change.
 
-You need: `tdx` connected to your gateway, as in the [CLI quickstart](/cli/quickstart), and an admin key whose preset covers the commands you run.
+You need: `tdx` connected to your gateway ([CLI quickstart](/cli/quickstart)), with an admin key for CI or scripts, or a browser sign-in profile for a coding agent working for a person ([Set up a gateway for a person](/for-agents#set-up-a-gateway-for-a-person)).
+
+## Give an agent the guide
+
+```bash
+tdx guide
+```
+
+Tell a coding agent to run `tdx guide` first: it prints [For agents](/for-agents) for the installed version. Use `tdx guide sdk`, `tdx guide gateway` or `tdx guide llms` for one section.
 
 ## Discover commands
 
@@ -119,6 +127,8 @@ stdout has the unfiltered result, with the key's `"status": "disabled"`, and std
 ```
 
 The key is disabled anyway. `CHANGE_APPLIED_RESPONSE_INVALID`, `KEY_CREATED_DELIVERY_FAILED` and `KEY_ROTATED_DELIVERY_FAILED` also mean the change was made. After exit code 1, or a timed-out write, read the current state, such as `tdx api-keys list`, before you run the write again: repeating `api-keys create` makes a second key. A filter that `jq` cannot compile is refused with exit code 2 before anything is sent.
+
+A read waits 3 seconds for the gateway and a write waits 15, then exits 7 with `REQUEST_TIMEOUT`. On a slow gateway, allow longer with `--timeout <seconds>` or `TOKEDEX_TIMEOUT`, up to 600 seconds.
 
 If browser sign-in exits 7 with `SIGN_IN_DELIVERY_UNCONFIRMED`, the gateway may have issued a personal access token. Revoke any token issued by that attempt under **Account → Access tokens** before signing in again.
 

@@ -1100,6 +1100,7 @@ InputMessageRequestToolsItem = TypedDict(
         "strict": bool,
         "cache_control": "InputCacheControl",
         "eager_input_streaming": bool,
+        "defer_loading": bool,
     },
     total=False,
 )

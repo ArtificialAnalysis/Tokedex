@@ -85,7 +85,6 @@ describe('coding agent setups', () => {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'fixture/messages',
       ANTHROPIC_CUSTOM_HEADERS: 'x-tokedex-tags: agent:claude-code',
       CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1',
-      DISABLE_PROMPT_CACHING: '1',
       CLAUDE_CODE_EFFORT_LEVEL: 'auto',
     });
   });
@@ -143,6 +142,13 @@ describe('coding agent setups', () => {
     assert.match(method(codex, 'desktop').troubleshooting?.join(' ') ?? '', /Remove model_reasoning_effort and plan_mode_reasoning_effort/);
     assert.doesNotMatch(method(codex, 'config').text, /model_reasoning_effort/);
     assert.doesNotMatch(method(codex, 'prompt').text, /Change model_reasoning_effort in this file/);
+  });
+
+  it('has the Codex CLI restart its background server before the first run on a new provider', () => {
+    const codex = setup('codex');
+    assert.match(method(codex, 'prompt').text, /quit Codex, run codex app-server daemon restart, then start Codex from a shell where TOKEDEX_API_KEY is set/);
+    const cli = agentSetupPresentation(codex, null).tabs.find((tab) => tab.kind === 'cli');
+    assert.match(cli?.methods.at(-1)?.text ?? '', /\ncodex app-server daemon restart\ncodex$/);
   });
 
   it('configures coding agents with effort for a provider-hosted model', () => {
@@ -280,7 +286,6 @@ describe('coding agent setups', () => {
       const config = JSON.parse(method(claude, 'config').text);
       assert.equal(config.alwaysThinkingEnabled, enabled);
       assert.equal(config.env.CLAUDE_CODE_EFFORT_LEVEL, 'high');
-      assert.equal(config.env.DISABLE_PROMPT_CACHING, '1');
       assert.match(method(claude, 'command').text, /"CLAUDE_CODE_EFFORT_LEVEL":\s*"high"/);
     }
   });

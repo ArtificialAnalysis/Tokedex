@@ -5,18 +5,19 @@ import { adoptSuppliedMasterKey, formatMasterKeyAdoptedNotice } from '../typescr
 import { createControlCoordinatorFromEnv } from '../typescript/packages/gateway/src/control-plane/mutation-coordinator.js';
 import type { StoreState } from '../typescript/packages/gateway/src/config/store-state.js';
 import { GatewayError, isGatewayError } from '../typescript/packages/engine/src/errors.js';
-import { ADMIN_VERBS } from '../typescript/packages/gateway/src/admin-cli/commands.js';
+import { ADMIN_VERBS, isReadOnlyAdminCommand } from '../typescript/packages/gateway/src/admin-cli/commands.js';
 import { runAdministration } from '../typescript/packages/gateway/src/admin-cli/run.js';
 import { describeError, errorCauses } from '../typescript/packages/gateway/src/access/contract/http.js';
 import { computeMasterKeyVerifier, verifyMasterKey } from '../typescript/packages/gateway/src/auth/master-key.js';
 import { startStandaloneServer } from '../typescript/packages/gateway/src/runtime/standalone.js';
-import { readCatalogueAtBoot, startCatalogueRecoveryServer } from '../typescript/packages/gateway/src/runtime/catalogue-recovery.js';
+import { readCatalogueAtBoot } from '../typescript/packages/gateway/src/runtime/catalogue-recovery.js';
+import { serveCatalogueRecovery, withRecoverySignIn } from '../typescript/packages/gateway/src/runtime/catalogue-approval.js';
 import { readCatalogueKeyScopes } from '../typescript/packages/gateway/src/config/catalogue-key-scopes.js';
 import { createInstalledCompiledGatewayAuthority } from '../typescript/packages/gateway/src/compiled/installed-authority.js';
 import { initializeAdminState, assertAdminStateInitialized } from '../typescript/packages/gateway/src/compiled/admin-lifecycle.js';
 import { announceQuickstart } from '../typescript/packages/gateway/src/cli-quickstart.js';
 import { formatCatalogueRecovery, formatWarning, resolveTerminalStyle } from '../typescript/packages/gateway/src/cli-terminal.js';
-import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, resolveGatewayStateDirectory } from '../typescript/packages/gateway/src/control-plane/master-key-initialization.js';
+import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, readGatewayStateKeys, resolveGatewayStateDirectory } from '../typescript/packages/gateway/src/control-plane/master-key-initialization.js';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 
@@ -47,7 +48,10 @@ async function main(): Promise<void> {
     process.exitCode = await runAdministration(args, {
       env: CONTAINER_ENV, stdin: process.stdin, stdout: process.stdout, stderr: process.stderr,
     }, async () => {
-      prepareGatewayStateKeys(CONTAINER_ENV);
+      // A read writes nothing: it reads the state keys that exist and creates none, and takes no lock. A write
+      // prepares them as startup does.
+      if (isReadOnlyAdminCommand(args)) readGatewayStateKeys(CONTAINER_ENV);
+      else prepareGatewayStateKeys(CONTAINER_ENV);
       return import('../typescript/packages/gateway/src/admin-cli/operations.js');
     });
     return;
@@ -59,12 +63,23 @@ async function main(): Promise<void> {
     warn: (message) => console.warn(`gateway: ${message}`),
   });
   const store = backends.configStore;
-  const existing = await readCatalogueAtBoot(store, async (port, error) => {
+  const existing = await readCatalogueAtBoot(store, async (port, error, masterKeyVerifier) => {
     const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: CONTAINER_ENV }, homedir()) : undefined;
-    console.error(style === undefined ? error.message : formatCatalogueRecovery(style, error.message));
-    await startCatalogueRecoveryServer(port, error.recovery, () => backends.close(), BIND_HOST);
+    const show = (text: string) => console.error(style === undefined ? text : formatCatalogueRecovery(style, text));
+    // A listener that cannot start still leaves the review in the log.
+    const { listener, restart } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: CONTAINER_ENV, host: BIND_HOST,
+      openCoordinator: () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)), warn: (line) => console.warn(`gateway: ${line}`) }).catch((failure: unknown) => { show(error.message); throw failure; });
+    // The browser path only once the listener serves it: a schema the sign-in would migrate turns it off.
+    show(restart === undefined ? error.message : withRecoverySignIn(error.message, port, CONTAINER_ENV));
     const notice = 'catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.';
     console.warn(style === undefined ? `gateway: ${notice}` : formatWarning(style, notice));
+    if (restart === undefined) return;
+    // Approved in the browser: startup carries on in this process and adopts the approved catalogue. An exit would
+    // leave the gateway down where the container restarts only on failure.
+    const outcome = await restart;
+    await listener.closeListener();
+    console.warn(`gateway: ${outcome === 'approved' ? 'the catalogue review was approved; starting the gateway.' : 'the store changed during catalogue recovery; reviewing it again.'}`);
+    return 'restart';
   }, () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)), () => readCatalogueKeyScopes(() => backends.openAccessForReview()));
   if (existing === null) return;
   const prepared = prepareGatewayMasterKey({

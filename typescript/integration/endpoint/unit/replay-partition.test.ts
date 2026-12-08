@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   buildContinuationLossCells,
+  continuationLossBundle,
   CONTINUATION_LOSS_MODES,
-  selectContinuationLossShard,
 } from "../matrix/continuation-loss-cells.ts";
+import { buildMatrix } from "../matrix/cells.ts";
+import { selectShard, type ReplayShard } from "../matrix/shards.ts";
 import {
   REPLAY_PARTITION_SCOPES,
   cellRoute,
@@ -19,8 +21,8 @@ const TARGETS = ["worker", "gateway"] as const;
 
 test("continuation shards retain complete coordinate bundles and balance every lifecycle mode", () => {
   const inventory = buildContinuationLossCells();
-  const parts = ["1/2", "2/2"].map((shard) =>
-    selectContinuationLossShard(inventory, shard as "1/2" | "2/2"),
+  const parts = (["1/2", "2/2"] as const).map((shard) =>
+    selectShard(inventory, shard, continuationLossBundle),
   );
   const union = parts.flatMap((part) => part.map((cell) => cell.id));
   assert.equal(new Set(union).size, union.length);
@@ -50,17 +52,19 @@ test("continuation shards retain complete coordinate bundles and balance every l
       1,
     );
   }
-  assert.deepEqual(selectContinuationLossShard(inventory, "1/1"), inventory);
-  for (const cells of [
-    inventory.slice(1),
-    [...inventory, inventory[0]!],
-    [...inventory.slice(1), { ...inventory[0]!, id: "invented-cell" }],
-  ]) {
-    assert.throws(
-      () => selectContinuationLossShard(cells, "1/2"),
-      /complete unique cell inventory/u,
-    );
-  }
+  assert.deepEqual(
+    selectShard(inventory, "1/1", continuationLossBundle),
+    inventory,
+  );
+  assert.throws(
+    () =>
+      selectShard([...inventory, inventory[0]!], "1/2", continuationLossBundle),
+    /inventory of unique cells/u,
+  );
+  assert.throws(
+    () => selectShard(inventory.slice(0, 4), "1/2", continuationLossBundle),
+    /2 shards need as many bundles, and the inventory has 1/u,
+  );
 });
 
 async function scopes(targetKind: string) {
@@ -172,43 +176,87 @@ for (const targetKind of TARGETS) {
       );
       assert.ok(landedExchangeMinimum(part, outcomes) > 0);
     }
-    await assert.rejects(
-      resolveScope("compaction", { targetKind, shard: "1/2" }),
-      /shards apply only/u,
-    );
-  });
-
-  test(`agent-tool shards replay every ${targetKind} cell once with unchanged judgments`, async () => {
-    const all = await resolveScope("agent-tool", { targetKind });
-    const parts = await Promise.all(
-      (["1/2", "2/2"] as const).map((shard) =>
-        resolveScope("agent-tool", { targetKind, shard }),
-      ),
-    );
-    const ids = parts.flatMap((part) => part.cellIds);
-    assert.deepEqual(ids.sort(), [...all.cellIds].sort());
-    for (const part of parts) {
-      assert.equal(part.matrixHash, all.matrixHash);
-      assert.equal(scopeStamp(part).shard, part.shard);
-      for (const id of part.cellIds) {
-        assert.deepEqual(comparedFacts(part, id), comparedFacts(all, id), id);
-      }
+    for (const scope of ["all", "direct-groups"]) {
+      await assert.rejects(
+        resolveScope(scope, { targetKind, shard: "1/2" }),
+        /shards apply only/u,
+      );
+    }
+    for (const options of [{ gate: true }, { record: true }]) {
+      await assert.rejects(
+        resolveScope("non-agent", { targetKind, shard: "1/2", ...options }),
+        /shards apply only/u,
+      );
     }
   });
 
   test(`the replay scopes compare exactly the ${targetKind} cells of all, each once and judged the same`, async () => {
     const { all, parts } = await scopes(targetKind);
+    const matrixNames = (await buildMatrix({ contract: "mocked-phased" })).map(
+      (cell) => `representative endpoint matrix ${cell.id}`,
+    );
     const union = parts.flatMap((part) => [...part.cellIds]);
     assert.equal(new Set(union).size, union.length, "no cell in two scopes");
     assert.deepEqual([...union].sort(), [...all.cellIds].sort());
     for (const part of parts) {
       assert.equal(part.matrixHash, all.matrixHash);
-      for (const cellId of part.cellIds) {
+      const judged = new Map(
+        part.cellIds.map((cellId) => [cellId, comparedFacts(part, cellId)]),
+      );
+      for (const [cellId, facts] of judged) {
         assert.deepEqual(
-          comparedFacts(part, cellId),
+          facts,
           comparedFacts(all, cellId),
           `${part.name} judges ${cellId} as all does`,
         );
+      }
+      const names = selected(part.nameFilter, matrixNames);
+      for (const total of [2, 3, 4]) {
+        const shards = await Promise.all(
+          Array.from({ length: total }, (_, index) =>
+            resolveScope(part.name, {
+              targetKind,
+              shard: `${index + 1}/${total}` as ReplayShard,
+            }),
+          ),
+        );
+        const split = `${part.name} in ${total} shards`;
+        const cellIds = shards.flatMap((shard) => [...shard.cellIds]);
+        assert.equal(new Set(cellIds).size, cellIds.length, split);
+        assert.deepEqual([...cellIds].sort(), [...part.cellIds].sort(), split);
+        const ran = shards.flatMap((shard) =>
+          selected(shard.nameFilter, names),
+        );
+        assert.equal(new Set(ran).size, ran.length, split);
+        assert.deepEqual([...ran].sort(), [...names].sort(), split);
+        for (const sum of [
+          (scope: typeof part) => scope.clientRequestCeiling,
+          (scope: typeof part) => scope.exchangeRange.plannedMin,
+          (scope: typeof part) => scope.exchangeRange.max,
+        ]) {
+          assert.equal(
+            shards.reduce((total, shard) => total + sum(shard), 0),
+            sum(part),
+            split,
+          );
+        }
+        for (const shard of shards) {
+          assert.equal(shard.name, part.name);
+          assert.equal(shard.matrixHash, part.matrixHash);
+          assert.ok(
+            Math.abs(shard.cells.length - part.cells.length / total) <=
+              part.cells.length / total / 10,
+            `${split}: ${shard.shard} holds ${shard.cells.length} of ${part.cells.length} cells`,
+          );
+          assert.equal(scopeStamp(shard).shard, shard.shard);
+          for (const cellId of shard.cellIds) {
+            assert.deepEqual(
+              comparedFacts(shard, cellId),
+              judged.get(cellId),
+              `${split}: ${shard.shard} judges ${cellId} as the scope does`,
+            );
+          }
+        }
       }
     }
   });

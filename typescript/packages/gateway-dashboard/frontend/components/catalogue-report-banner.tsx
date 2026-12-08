@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { useEffect, useState } from 'react';
-import { parseCatalogueReports, type CatalogueUpgradeReport } from '../../src/catalogue-report.js';
+import { catalogueChangeCounts, catalogueChangeLine, foldCatalogueChanges, parseCatalogueReports, type CatalogueUpgradeReport } from '../../src/catalogue-report.js';
 import { HttpError, useGateway } from './gateway.js';
 import { useUserManagement } from './user-management/features.js';
 
@@ -17,14 +17,21 @@ export function CatalogueReportBannerView({ reports, error, busy, canManage, onA
     {error && <div className="um-banner warn" role="alert">{error}</div>}
     {pending.map((report) => <section key={report.id} className="um-banner warn catalogue-report-banner" role="status" aria-label="Catalogue updated">
       <strong>The installed catalogue was updated.</strong>{' '}
-      Models added: {report.modelsAdded.length}; removed: {report.modelsRemoved.length}; endpoint price changes: {report.priceChanges.length};
+      {report.modelChanges === undefined
+        ? <>Models added: {report.modelsAdded.length}; removed: {report.modelsRemoved.length};</>
+        : (({ added, changed, removed }) => <>Models added: {added}; changed: {changed}; removed: {removed};</>)(catalogueChangeCounts(report.modelChanges))}
+      {' '}endpoint price changes: {report.priceChanges.length};
       {' '}disabled admin entries: {report.disabled.length}. Keys and settings retained.
       <details><summary>Review catalogue changes</summary>
         <p>Activated {report.timestamp}. Report {report.id}</p>
         <p>Source: <code>{report.source}</code><br />Target: <code>{report.target}</code></p>
         <p>Previous catalogue backup: <code>{report.backup}</code></p>
-        <h3>Models added</h3><p>{report.modelsAdded.join(', ') || 'None'}</p>
-        <h3>Models removed</h3><p>{report.modelsRemoved.join(', ') || 'None'}</p>
+        {report.modelChanges !== undefined && (({ listed, requestHandlingOnly }) => <><h3>What changes for each model</h3>
+          {listed.length === 0 ? <p>None</p> : <ul>{listed.map((change) => <li key={catalogueChangeLine(change)}>{catalogueChangeLine(change)}</li>)}</ul>}
+          {requestHandlingOnly.length > 0 && <details><summary>{requestHandlingOnly.length} {requestHandlingOnly.length === 1 ? 'model' : 'models'} changed only in request handling, not in hosts, prices, limits or capabilities</summary>
+            <p>{requestHandlingOnly.join(', ')}</p></details>}</>)(foldCatalogueChanges(report.modelChanges))}
+        {report.modelChanges === undefined && <><h3>Models added</h3><p>{report.modelsAdded.join(', ') || 'None'}</p>
+          <h3>Models removed</h3><p>{report.modelsRemoved.join(', ') || 'None'}</p></>}
         <h3>Prices and schedules</h3>
         {report.priceChanges.length === 0 ? <p>None</p> : report.priceChanges.map((change) => <details key={change.endpointId}>
           <summary>{change.endpointId}</summary><p>Before</p><pre>{JSON.stringify(change.before, null, 2)}</pre>

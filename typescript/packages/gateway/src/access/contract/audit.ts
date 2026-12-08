@@ -45,7 +45,8 @@ export type AuthDeniedReasonCode = (typeof AUTH_DENIED_REASON_CODES)[number];
 /**
  * Reason codes on change events that are not a direct operator request.
  * `leak_reported`: a key revoked by the system actor because someone presented
- * one of its live secrets at `POST /v1/keys/report-compromised`.
+ * one of its live secrets at `POST /v1/keys/report-compromised`. `scim_sync`:
+ * what an identity provider pushed over SCIM.
  */
 export const CHANGE_REASON_CODES = [
   'idp_sync',
@@ -54,6 +55,7 @@ export const CHANGE_REASON_CODES = [
   'distributed_failures',
   'owner_offboarded',
   'leak_reported',
+  'scim_sync',
 ] as const;
 
 export type ChangeReasonCode = (typeof CHANGE_REASON_CODES)[number];

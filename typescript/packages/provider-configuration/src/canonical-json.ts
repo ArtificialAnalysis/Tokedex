@@ -85,6 +85,21 @@ export function canonicalJson(value: JsonValue): string {
   return canonicalizeValidated(value);
 }
 
+/**
+ * The canonical JSON of an object, given the canonical JSON of each of its
+ * members: canonicalJson of the object, without encoding a member again. The
+ * caller vouches that each text is canonicalJson's output for that member.
+ */
+export function canonicalJsonOfMembers(memberJson: Readonly<Record<string, string>>): string {
+  return `{${Object.keys(memberJson)
+    .sort()
+    .map((key) => {
+      assertUnicodeScalarString(key, '$ key');
+      return `${JSON.stringify(key)}:${memberJson[key] as string}`;
+    })
+    .join(',')}}`;
+}
+
 export function deterministicJson(value: JsonValue): string {
   return `${JSON.stringify(JSON.parse(canonicalJson(value)), null, 2)}\n`;
 }

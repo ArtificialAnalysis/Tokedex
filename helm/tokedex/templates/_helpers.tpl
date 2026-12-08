@@ -81,6 +81,19 @@ app.kubernetes.io/component: gateway
   valueFrom:
     fieldRef:
       fieldPath: metadata.name
+{{- /* Releases that set POD_NAMESPACE in extraEnv before the chart did keep theirs. */ -}}
+{{- $podNamespace := true }}
+{{- range .Values.extraEnv }}
+{{- if eq .name "POD_NAMESPACE" }}
+{{- $podNamespace = false }}
+{{- end }}
+{{- end }}
+{{- if $podNamespace }}
+- name: POD_NAMESPACE
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.namespace
+{{- end }}
 - name: TOKEDEX_KEK_CUSTODY
   value: {{ .Values.custody.mode | quote }}
 {{- if eq .Values.custody.mode "file" }}
@@ -102,8 +115,13 @@ app.kubernetes.io/component: gateway
 - name: TOKEDEX_COMMIT_SHA
   value: {{ . | quote }}
 {{- end }}
+{{- $catalogue := .Values.catalogue | default dict }}
 - name: TOKEDEX_CATALOGUE_UPGRADE
-  value: {{ .Values.catalogue.upgrade | quote }}
+  value: {{ dig "upgrade" "auto" $catalogue | quote }}
+{{- with dig "acknowledge" "" $catalogue }}
+- name: TOKEDEX_CATALOGUE_ACKNOWLEDGE
+  value: {{ . | quote }}
+{{- end }}
 {{- if ne $postgres.mode "disabled" }}
 {{- range list "TOKEDEX_FINGERPRINT_KEY" "TOKEDEX_VERIFIER_ROOT" }}
 {{ include "tokedex.secretEnv" (dict "env" . "name" $root "key" .) }}
@@ -196,4 +214,22 @@ volumeMounts:
   {{- end }}
 resources:
   {{- toYaml .Values.resources | nindent 2 }}
+{{- end -}}
+
+{{- /*
+Why the pre-upgrade catalogue check does not run, or nothing when it does.
+`helm install` renders it too: Helm keeps revision 1's hooks for a rollback to
+it. On an upgrade, lookup sees what exists before it; every lookup here and in
+the check reads a kind the release manages, so Helm needs no other permission.
+*/ -}}
+{{- define "tokedex.catalogueCheckSkipped" -}}
+{{- if not (or .Values.autoscaling.enabled (gt (int .Values.replicaCount) 0)) -}}
+no gateway starts
+{{- else if eq .Values.persistence.accessMode "ReadWriteOncePod" -}}
+a ReadWriteOncePod claim mounts only in the running gateway
+{{- else if .Values.migrationJob.action -}}
+the migration Job renders alone
+{{- else if and .Release.IsUpgrade (eq .Values.postgresql.mode "bundled") (not (lookup "apps/v1" "StatefulSet" .Release.Namespace (printf "%s-postgresql" (include "tokedex.fullname" .)))) -}}
+this upgrade adds bundled Postgres, which holds nothing yet
+{{- end -}}
 {{- end -}}

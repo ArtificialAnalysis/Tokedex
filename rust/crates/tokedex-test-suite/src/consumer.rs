@@ -13,6 +13,15 @@ pub fn fixture_response_bytes(fixture: &Value) -> Vec<u8> {
     }
 }
 
+/// Preserve binary Bedrock streams in the test consumer's JSON report.
+pub fn captured_body(bytes: &[u8], content_type: Option<&String>) -> Value {
+    if content_type.is_some_and(|value| value.contains("application/vnd.amazon.eventstream")) {
+        serde_json::json!({ "base64": STANDARD.encode(bytes) })
+    } else {
+        serde_json::json!({ "text": String::from_utf8_lossy(bytes) })
+    }
+}
+
 /// The longest wait a retry hint may name: an hour.
 pub const RETRY_HINT_MAX_MS: u64 = 3_600_000;
 
@@ -200,11 +209,11 @@ impl RecordedTransport {
         let headers = response.headers.clone();
         // Diagnostic capture buffers decoded protocol bytes, not stream timing.
         let bytes = response.collect("native-capture", "native-capture").await?;
-        self.requests.lock().expect("requests")[index]["nativeResponse"] = json!({
-            "status": status,
-            "headers": headers.iter().filter(|(name,_)| matches!(name.as_str(), "content-type" | "x-request-id" | "request-id")).collect::<BTreeMap<_,_>>(),
-            "text": String::from_utf8_lossy(&bytes), "complete": true,
-        });
+        let mut capture = $crate::captured_body(&bytes, headers.get("content-type"));
+        capture["status"] = json!(status);
+        capture["headers"] = json!(headers.iter().filter(|(name,_)| matches!(name.as_str(), "content-type" | "x-request-id" | "request-id")).collect::<BTreeMap<_,_>>());
+        capture["complete"] = json!(true);
+        self.requests.lock().expect("requests")[index]["nativeResponse"] = capture;
         let mut recorded = HttpResponse::bytes(status, bytes);
         recorded.headers = headers;
         Ok(recorded)

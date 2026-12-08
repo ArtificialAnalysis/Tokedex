@@ -37,7 +37,6 @@ docs-website/src/lib/cli-reference-nav.mjs linguist-generated=true
 # Recorded or frozen artifacts that are never edited
 typescript/catalogue/fixtures/frozen/** linguist-generated=true
 typescript/integration/endpoint/RESULTS.md linguist-generated=true
-typescript/integration/endpoint/vitest-durations.json linguist-generated=true
 typescript/integration/endpoint/mock/fixtures/** linguist-generated=true
 typescript/integration/endpoint/mock/continuation-loss-state-models.json linguist-generated=true
 typescript/integration/endpoint/mock/reasoning-tool-required.json linguist-generated=true

@@ -101,6 +101,7 @@ test('qualification reuses only typed human custody, reports terminal failure an
     const result = await invoke(base, f.env);
     assert.equal(result.code, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout).data, { publicModelId: modelId, runId, status: 'failed', failure: 'upstream_auth', preview: null });
+    assert.equal(result.stderr, `Approved fixed test: at most 4 calls, 128 output tokens per call; total budget USD 0.10. Transport interruption does not cancel it.\ntesting: run ${runId}. Cancel only with qualify cancel <publicModelId> --run-id ${runId}.\n`);
     const start = f.requests.find((req) => req.path.endsWith('/qualification'))!;
     assert.deepEqual(start.body, { revision: 'revision', workspaceId: 'ws_synthetic', capUsd: '0.10', consent: true });
     const cancelled = await invoke(['models', 'custom', 'qualify', 'cancel', modelId, '--run-id', runId, '--json'], f.env);
@@ -130,6 +131,7 @@ test('the qualify entrypoint renews a definitively expired session before its on
     const result = await invoke(base, f.env);
     assert.equal(result.code, 0, result.stderr);
     assert.deepEqual(vi.mocked(openBrowser).mock.lastCall, [`${f.env.TOKEDEX_HOST}/?qualification-device=1`, f.env, false]);
+    assert.ok(result.stderr.startsWith(`Open ${f.env.TOKEDEX_HOST}/?qualification-device=1\nSign in as a human administrator and approve challenge: ${f.token.split('.')[0]}\nOnly approve a challenge shown by your own CLI.\n`), result.stderr);
     assert.equal(JSON.parse(result.stdout).data.status, 'enabled');
     assert.equal(f.requests.filter((req) => req.path.endsWith('/qualification')).length, 1);
     const begins = f.requests.filter((req) => req.path.includes('qualification-device'));

@@ -504,6 +504,12 @@ const VERSIONED_CONTROL_ROWS: readonly RowInput[] = [
   gated('GET', `${V1}/sso-providers`, 'identity.read', 'install'),
   gated('POST', `${V1}/sso-providers/:providerId/check`, 'identity.read', 'install'),
   gated('GET', `${V1}/sso-providers/test-results/:resultId`, 'identity.read', 'install'),
+  // A SCIM provider's records an operator acts on: those waiting for their person, those it deleted, and its linked people it does not provision.
+  gated('GET', `${V1}/sso-providers/:providerId/scim`, 'users.read', 'install'),
+  // Clearing a SCIM tombstone lets the provider push, and the identity sign in, again, so a
+  // later push can re-enable its person with their grants: a recent interactive session only,
+  // as the offboarding it can undo; the handler holds the caller to the person the record binds.
+  gated('DELETE', `${V1}/sso-providers/:providerId/scim-users/:recordId`, 'users.manage', 'install', { sessionOnly: true, stepUp: 'always' }),
   gated('GET', `${V1}/identity-settings`, 'identity.read', 'install'),
   gated('PUT', `${V1}/identity-settings`, 'identity.manage', 'install', { sessionOnly: true, stepUp: 'always' }),
   gated('POST', `${V1}/identity-settings/sign-out-everyone`, 'identity.manage', 'install', { sessionOnly: true, stepUp: 'always' }),
@@ -517,6 +523,21 @@ const VERSIONED_CONTROL_ROWS: readonly RowInput[] = [
   gated('PATCH', `${V1}/profile`, 'authenticated', 'self', { sessionOnly: true, principalKinds: ['user'] }),
   gated('POST', `${V1}/profile/password`, 'authenticated', 'self', { sessionOnly: true, principalKinds: ['user'] }),
   gated('GET', `${V1}/profile/identities`, 'authenticated', 'self', { principalKinds: ['user'] }),
+
+  // A person's own access token stages; the handler refuses any other caller,
+  // and every workspace out of the token's reach. Reading and cancelling are
+  // the staging token's, and denying its person's session's: the handler
+  // answers anyone else "absent".
+  filteringRows(gated('POST', `${V1}/staged-changes`, 'idp_bindings.stage', 'list', { principalKinds: ['user'] })),
+  // The person's own changes, from their session. Approving is a recent
+  // sign-in's, which the handler also requires to postdate the person's first
+  // preview of the change and to have approved nothing else; each handler
+  // requires the scope filter to admit every workspace of the batch.
+  gated('GET', `${V1}/staged-changes`, 'authenticated', 'self', { sessionOnly: true, principalKinds: ['user'] }),
+  filteringRows(gated('POST', `${V1}/staged-changes/:stagedId/preview`, 'idp_bindings.manage', 'list', { sessionOnly: true, principalKinds: ['user'] })),
+  filteringRows(gated('POST', `${V1}/staged-changes/:stagedId/approve`, 'idp_bindings.manage', 'list', { sessionOnly: true, stepUp: 'always', principalKinds: ['user'] })),
+  gated('GET', `${V1}/staged-changes/:stagedId`, 'authenticated', 'self', { principalKinds: ['user'] }),
+  gated('DELETE', `${V1}/staged-changes/:stagedId`, 'authenticated', 'self', { principalKinds: ['user'] }),
 ];
 
 const OBSERVABILITY_ROWS: readonly RowInput[] = [

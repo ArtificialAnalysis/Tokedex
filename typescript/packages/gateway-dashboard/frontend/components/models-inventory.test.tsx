@@ -244,3 +244,14 @@ test('a model the availability reply leaves out is restricted where its workspac
   assert.equal(modelStatusIn('ws_atlas', undefined, undefined), undefined, 'hidden and unrestricted: unknown');
   assert.equal(modelStatusIn(null, undefined, elsewhere), undefined, 'every workspace: no one workspace applies');
 });
+
+test('a custom model the catalogue now serves instead is named on its model row', () => {
+  const served = source('fixture-shadowing');
+  const custom: client.CustomModelRow = { publicModelId: served.publicModelId, upstreamModelId: 'fixture-upstream', protocol: CHAT, origin: 'https://example.invalid',
+    status: 'disabled', reason: `publicModelId ${served.publicModelId} is served by a reviewed model or alias`, shadowed: true, listed: true };
+  const row = buildModelsInventory(input({ groups: [group(served)], view: view([served], []), customModels: [custom] })).models
+    .find((model) => model.publicModelId === served.publicModelId)!;
+  assert.equal(row.status, 'needs-attention');
+  assert.equal(row.statusLabel, 'Replaced by the catalogue');
+  assert.match(row.statusDetail, /requests reach the catalogue model, and this custom model is off/u);
+});

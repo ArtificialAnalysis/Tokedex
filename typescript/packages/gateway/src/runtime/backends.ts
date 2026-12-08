@@ -54,7 +54,7 @@ import { createInMemoryQueueFactory, type AccessStore, type AuditJournal, type B
 import type { ConfigStore } from '../config/store.js';
 import { defaultStorePath } from '../config/store-path.js';
 import { createFileDocumentPairStore } from '../config/file-document-pair.js';
-import { createSplitConfigStore } from '../config/split-store.js';
+import { assertCatalogueStartupSettings, createSplitConfigStore } from '../config/split-store.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import type { AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import { FINGERPRINT_KEY_ENV, installFingerprintKey } from '../fingerprint-key.js';
@@ -118,8 +118,8 @@ export interface BackendsOptions {
   /** The authority the config store admits against; the installed one unless a test gives another. */
   readonly installed?: AdminInstalledAuthority;
   /**
-   * An open for reads only, such as catalogue preview and status: no audit journal is opened, so the
-   * database gets no journal row and no retention prune.
+   * An open for reads only, such as catalogue preview, status and check: no audit journal is opened, so the
+   * database gets no journal row and no retention prune, and Redis is not opened.
    */
   readonly readOnly?: true;
 }
@@ -200,6 +200,11 @@ export interface Backends {
    * opens them, nothing was migrated and a pending migration was refused.
    */
   openAccessForReview(): Promise<{ readonly store: Pick<AccessStore, 'load'>; close(): Promise<void> }>;
+  /**
+   * Why opening the access stores to write would migrate them, or undefined when it would not. Embedded SQLite reads
+   * the file without writing; Postgres says undefined, as its migrations ran or were refused with the backends.
+   */
+  accessMigrationPending(): Promise<string | undefined>;
   /** Banner lines describing what stands behind each port. */
   describe(): ReadonlyArray<string>;
   /** Apply or verify migrations (database modes); resolves the applied and pending names. */
@@ -262,7 +267,7 @@ function envOptionalInteger(env: EnvSource, name: string): number | undefined {
   return value;
 }
 
-function envMigrateMode(env: EnvSource): MigrateMode {
+export function envMigrateMode(env: EnvSource): MigrateMode {
   const raw = presentEnv(env, DATABASE_MIGRATE_ENV);
   if (raw === undefined) return 'auto';
   if (raw === 'auto' || raw === 'check' || raw === 'off') return raw;
@@ -461,6 +466,7 @@ export async function createRequiredBackendReadiness(contract: Pick<BackendsCont
  * modes that need them, so the embedded gateway never touches a driver.
  */
 export async function createBackendsFromEnv(env: EnvSource, options: BackendsOptions = {}): Promise<Backends> {
+  assertCatalogueStartupSettings(env);
   const installed = options.installed === undefined ? createInstalledCompiledGatewayAuthority() : assertInstalledAuthority(options.installed);
   const contract = resolveBackendsContract(env, options);
   const readiness = await createRequiredBackendReadiness(contract);
@@ -488,6 +494,7 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
   let healthReplication: HealthReplicationOptions | undefined;
   let openAccess: () => Promise<AccessBackends>;
   let openAccessForReview: Backends['openAccessForReview'];
+  let accessMigrationPending: Backends['accessMigrationPending'] = async () => undefined;
   let migrate: Backends['migrate'] = async () => ({ applied: [], pending: [] });
 
   // A step that throws after a closer is registered would otherwise leave
@@ -638,6 +645,27 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
           return loaded;
         } }, close: async () => {} };
       };
+      accessMigrationPending = async () => {
+        if (opened !== undefined) return undefined;
+        const [{ openOwnerOnlyDatabase }, { assertNamespacedSqliteSchemaCurrent }, { ACCESS_SQLITE_MIGRATIONS }, { SPEND_SQLITE_MIGRATIONS }, { SPEND_ALERT_SQLITE_MIGRATIONS }] = await Promise.all([
+          import('../sqlite/owner-only-database.js'),
+          import('../sqlite/namespaced-migrations.js'),
+          import('../access/store/sqlite-access-store.js'),
+          import('../access/store/sqlite-spend-store.js'),
+          import('../access/store/sqlite-spend-alert-store.js'),
+        ]);
+        try {
+          const db = await openOwnerOnlyDatabase({ path: accessPath, synchronous: 'FULL', readOnly: true, initialize: (handle) => {
+            assertNamespacedSqliteSchemaCurrent(handle, 'access', ACCESS_SQLITE_MIGRATIONS);
+            assertNamespacedSqliteSchemaCurrent(handle, 'limits', SPEND_SQLITE_MIGRATIONS);
+            assertNamespacedSqliteSchemaCurrent(handle, 'alerts', SPEND_ALERT_SQLITE_MIGRATIONS);
+          } });
+          db.close();
+          return undefined;
+        } catch (error) {
+          return `the access store at ${accessPath} is not current (${describeError(error)})`;
+        }
+      };
       openAccess = () => {
         opened ??= openAll().catch((error: unknown) => {
           opened = undefined;
@@ -647,7 +675,11 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
       };
     }
 
-    if (contract.redisUrl !== undefined) {
+    // A read, such as catalogue check before an upgrade, needs no fleet state: Redis is not opened, so its outage
+    // (or a Redis the upgrade brings) does not fail the read.
+    if (contract.redisUrl !== undefined && options.readOnly === true) {
+      lines.push('continuation: not opened (read-only)');
+    } else if (contract.redisUrl !== undefined) {
       const redisAdapter = await import('@tokedex/adapter-redis');
       const client = redisAdapter.createRedisClient({ url: contract.redisUrl, keyPrefix: contract.redisKeyPrefix });
       closers.push(() => client.close());
@@ -694,6 +726,7 @@ export async function createBackendsFromEnv(env: EnvSource, options: BackendsOpt
     queues,
     openAccess: () => openAccess(),
     openAccessForReview: () => openAccessForReview(),
+    accessMigrationPending: () => accessMigrationPending(),
     describe: () => lines,
     migrate,
     close: async () => {

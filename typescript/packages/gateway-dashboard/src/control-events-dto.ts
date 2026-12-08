@@ -106,6 +106,12 @@ export type ControlAuditAction =
   | 'user.identity_link'
   | 'user.identity_unlink'
   | 'user.sign_out_all'
+  | 'scim_user.create'
+  | 'scim_user.update'
+  | 'scim_user.delete'
+  | 'scim_group.create'
+  | 'scim_group.update'
+  | 'scim_group.delete'
   | 'invite.create'
   | 'invite.revoke'
   | 'invite.accept'
@@ -203,6 +209,7 @@ export type ControlChangedField =
   | 'workspaceRules'
   | 'idpBindings'
   | 'orgPolicy'
+  | 'provisioning'
   // end user-management
   ;
 
@@ -223,6 +230,8 @@ export type ControlResourceType =
   | 'inference_key'
   | 'management_key'
   | 'user'
+  | 'scim_user'
+  | 'scim_group'
   | 'invite'
   | 'session'
   | 'identity_settings'
@@ -234,6 +243,7 @@ export type ControlResourceType =
   | 'workspace'
   | 'workspace_rules'
   | 'policy'
+  | 'staged_change'
   // end user-management
   ;
 
@@ -317,6 +327,7 @@ export type ControlActorKind =
   // user-management
   | 'management_key'
   | 'user'
+  | 'identity_provider'
   // end user-management
   ;
 
@@ -332,7 +343,8 @@ export type ControlAuthMethod =
 // `operator`, `id` is an HMAC PRINCIPAL fingerprint (installation-local salt)
 // or null. A `management_key` or `user` actor is recorded by its public id
 // instead (a bare key id, or `usr_<ULID>`): the id is already public, and
-// recording it verbatim keeps the journal joinable to names.
+// recording it verbatim keeps the journal joinable to names. An
+// `identity_provider` actor (a SCIM push) is recorded by its provider id.
 export interface ControlEventActor {
   readonly kind: ControlActorKind;
   readonly id: string | null;
@@ -385,6 +397,7 @@ export interface ControlChangeRequestedData {
   // The installed router plan a membership-changing save replaces; its
   // candidate plan is `correlation.correlationId`.
   readonly previousPlanDigest?: string;
+  readonly staged?: ControlStagedChange;
 }
 
 export interface ControlChangeCompletedData {
@@ -393,6 +406,37 @@ export interface ControlChangeCompletedData {
   readonly changedFields?: ReadonlyArray<ControlChangedField>;
   // Bounded enum code, never a freeform message.
   readonly reasonCode?: string;
+  readonly staged?: ControlStagedChange;
+}
+
+// A staged change its person approved: the change's id, the token that staged
+// it, and every binding edit it makes. The resource is the staged change; the
+// actor is the approver. Bindings are not secret, so nothing is redacted.
+export interface ControlStagedChange {
+  readonly id: string;
+  readonly by: { readonly keyId: string };
+  readonly workspaceIds: readonly string[];
+  readonly edits: readonly ControlStagedBindingEdit[];
+}
+
+export type ControlStagedEditKind = 'added' | 'changed' | 'removed';
+
+// One binding added, changed (in role or budget) or removed. A change names its
+// role and budget after the edit, and before it in `before`; a removal names
+// what it removed.
+export interface ControlStagedBindingEdit {
+  readonly workspaceId: string;
+  readonly change: ControlStagedEditKind;
+  readonly providerId: string;
+  readonly group: string;
+  readonly role: 'admin' | 'developer' | 'viewer';
+  readonly budget?: ControlStagedBudget;
+  readonly before?: { readonly role: 'admin' | 'developer' | 'viewer'; readonly budget?: ControlStagedBudget };
+}
+
+export interface ControlStagedBudget {
+  readonly window: 'day' | 'week' | 'month';
+  readonly limitNanoUsd: number;
 }
 
 export interface ControlChangeReconciledData {
@@ -437,17 +481,34 @@ export interface ControlReadSensitiveData {
   readonly outcome: 'succeeded' | 'rejected';
 }
 
+// user-management
+// What a staged change does: binding identity-provider groups to workspace roles.
+export type ControlApprovalOperation = 'idp_bindings';
+
+// How a staged change ended. One that waits past its deadline leaves the store
+// and has no resolution: a requested event with none expired unapproved.
+export type ControlApprovalOutcome = 'applied' | 'denied' | 'cancelled' | 'stale' | 'refused' | 'expired';
+
+// A token staged a change for its person to approve in the dashboard. The
+// resource is the staged change (`{type: 'staged_change', id: 'stg_…'}`); the
+// actor is the token's person. Ids and a count only, never the bindings.
 export interface ControlApprovalRequestedData {
-  readonly policyId?: string;
-  readonly policyVersion?: string;
-  readonly approverRole?: string;
+  readonly stagedId: string;
+  readonly operation: ControlApprovalOperation;
+  readonly workspaceIds: readonly string[];
+  readonly editCount: number;
+  // The personal access token that staged it.
+  readonly keyId: string;
 }
 
+// A staged change ended; the actor is who ended it (its approver, or its token).
 export interface ControlApprovalResolvedData {
-  readonly decision: 'approved' | 'rejected' | 'expired';
-  readonly actorId?: string;
-  readonly policyVersion?: string;
+  readonly stagedId: string;
+  readonly operation: ControlApprovalOperation;
+  readonly outcome: ControlApprovalOutcome;
+  readonly keyId: string;
 }
+// end user-management
 
 // Operational data — one strict, bounded allowlist covering every operational
 // event type. Only enumerated, secret-free, machine fields; a `reasonCode` is a

@@ -149,7 +149,7 @@ const dropsForeign = (group: Group) => group.operation.fidelityAdmission.degrada
 const chatResponses = groups('openai.chat-completions', 'openai.responses').find((group) => binds(group, 'continuation.provider-state'))!;
 const messagesResponses = groups('anthropic.messages', 'openai.responses').find((group) => upstreamOf(group) === upstreamOf(chatResponses) && binds(group, 'continuation.provider-state'))!;
 const messagesOtherModel = groups('anthropic.messages', 'openai.responses').find((group) => providerOf(group) === providerOf(messagesResponses)
-  && upstreamOf(group) !== upstreamOf(messagesResponses) && !dropsForeign(group))!;
+  && upstreamOf(group) !== upstreamOf(messagesResponses))!;
 const messagesDropping = groups('anthropic.messages', 'openai.responses').find((group) => providerOf(group) !== providerOf(messagesResponses) && dropsForeign(group))!;
 const chatAnthropic = groups('openai.chat-completions', 'anthropic.messages')
   .filter((group) => group.operation.fidelityAdmission.requestModes.includes('strict') && group.projectionContract.requestInputOmissions !== undefined && binds(group, 'reasoning.signed-state'));

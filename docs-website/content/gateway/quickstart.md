@@ -24,7 +24,7 @@ gateway-1  |
 gateway-1  | Find it as /home/node/.tokedex/master-key. Follow the Quick start on Home after signing in.
 ```
 
-You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. Docker pulls the published image on the first start.
+You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. Docker pulls the latest stable release on the first start and keeps using that image. To move to a newer release, follow [Upgrades](/gateway/upgrades), which checks the new release's catalogue before the gateway restarts.
 
 Keep the container logs private because they contain the master key.
 
@@ -33,7 +33,7 @@ Keep the container logs private because they contain the master key.
 :::when platform=npm
 
 ```bash
-git clone https://github.com/ArtificialAnalysis/Tokedex.git
+git clone --branch v0.1.1 https://github.com/ArtificialAnalysis/Tokedex.git
 cd Tokedex
 npm install
 npm start
@@ -126,7 +126,7 @@ To back up the volume and rehearse a restore, choose **Docker** under **Run with
 
 The gateway keeps its state and the master key in `~/.tokedex`. To back it up, stop the gateway and archive that directory with your `.env` if you made one. Keep the archive in private, encrypted storage because it contains credentials.
 
-To upgrade, take a backup, check out the new release, then run `npm install` and `npm start`. The gateway keeps using `~/.tokedex`. If the new release fails, use the backup to restore the release you ran and its state.
+The clone is the release that `--branch` names. To upgrade, take a backup and follow [Upgrades](/gateway/upgrades): check out the new release's tag, build it, check its catalogue, then start it. The gateway keeps using `~/.tokedex`.
 
 To choose your own master key, set `TOKEDEX_MASTER_KEY` to at least 32 characters in a `.env` file in the repository root before the first start. `.env.example` lists the other settings.
 

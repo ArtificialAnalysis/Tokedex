@@ -1,7 +1,8 @@
 // What the built Node CLI gateway-artifact files share: starting the built CLI
 // behind the offline relay preload, the case bindings, the native fixtures and
 // the rich transcript every rich part runs. The cases are split across
-// built-node-cli.*.gateway-artifact.ts so that each file fits one CI job.
+// built-node-cli.*.gateway-artifact.ts because a file's cases run in turn and
+// files run side by side.
 import { createPostSdkArtifactRichRepresentativesV2, createPostSdkArtifactTextStreamRepresentativesV2 } from './artifact-representatives-v2.js';
 import { upstreamAuthCalledModels, upstreamAuthPreloadSource, type exerciseUpstreamAuthGateway } from './upstream-auth-gateway-fixture.js';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe } from 'vitest';
+import { afterAll, describe, test } from 'vitest';
 import { artifactCellTest } from './artifact-cell-test.js';
 import { COMPILED_GATEWAY_AUTHORING } from '@tokedex/provider-runtime-assets/compiled-authority';
 import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
@@ -22,7 +23,7 @@ import type { PostSdkOfflinePublicTextStreamCellV2 } from './offline-public-text
 import { createExternalGatewayExecutorPortsV2, type ExternalGatewayExecutionV2 } from './external-gateway-executor-v2.js';
 import { createExternalGatewayPreloadV2, createPerCallExternalGatewayPreloadV2, perCallBindingV2 } from './external-gateway-preload-v2.js';
 import { createBuiltNodeGatewayExecutionV2 } from './built-node-gateway-v2.js';
-import { observeBuiltCli } from './built-node-cli-process.js';
+import { exclusiveRelayCalls, observeBuiltCli } from './built-node-cli-process.js';
 import { mintInferenceKey } from '../in-container/mint-inference-key.js';
 import { createPublicRichSessionV2, keyedPublicToolCustodyV2 } from './offline-public-rich-gateway-v2.js';
 import {
@@ -59,8 +60,8 @@ export async function reservePort(): Promise<number> {
 export async function writeCompiledStore(home: string, port = 0): Promise<void> {
   const { createInstalledCompiledGatewayAuthority } = await import(new URL('../../../gateway/dist/compiled/installed-authority.js', import.meta.url).href);
   const installed = createInstalledCompiledGatewayAuthority();
-  // The installed baseline returns a fresh copy. Compile its immutable inputs
-  // once while keeping each process's home, config and store writes independent.
+  // The installed baseline is one frozen value shared by every reader. Each
+  // process's home, config and store are written from it independently.
   const generated = installed.initialAdminConfiguration;
   const { computeMasterKeyVerifier } = await import(new URL('../../../gateway/dist/auth/master-key.js', import.meta.url).href);
   await writeFile(
@@ -131,8 +132,9 @@ export async function startSharedBuiltCli(homePrefix: string): Promise<SharedBui
     const cli = spawnBuiltCli(home, preload);
     child = cli.child;
     const port = await cli.waitForListening();
+    const relayCall = exclusiveRelayCalls();
     const executeWithRelay = (id: string, invoke: (signal: AbortSignal) => Promise<'passed' | 'continue'>): ExternalGatewayExecutionV2 => ({
-      execute: async ({ proxyEndpoint, nativeRequestPredicate, relayCapability, signal }) => {
+      execute: ({ proxyEndpoint, nativeRequestPredicate, relayCapability, signal }) => relayCall(id, async () => {
         if (cli.child.exitCode !== null || cli.child.signalCode !== null) throw new Error(`the shared built CLI exited (${cli.child.exitCode ?? cli.child.signalCode}) before ${id}:\n${cli.output()}`);
         try {
           await writeFile(bindingFile, perCallBindingV2({ proxyEndpoint, relayCapability, predicate: nativeRequestPredicate, expectedCredentialSha256: syntheticCredentialDigestForPredicateV2(nativeRequestPredicate) }), { mode: 0o600 });
@@ -140,7 +142,7 @@ export async function startSharedBuiltCli(homePrefix: string): Promise<SharedBui
         } finally {
           await rm(bindingFile, { force: true });
         }
-      },
+      }),
     });
     const requestPublicWire = async (id: string, request: GatewayRequestV2, signal: AbortSignal): Promise<string> => {
       const response = await fetch(`http://127.0.0.1:${port}${request.path}`, { method: 'POST', headers: request.headers, body: request.body, signal });
@@ -176,6 +178,29 @@ export async function startSharedBuiltCli(homePrefix: string): Promise<SharedBui
     await close();
     throw error;
   }
+}
+
+/**
+ * The built Node counterpart of registerSharedDockerGatewayV2: one built CLI
+ * that the calling file's cases share, started by the first case that asks for
+ * it and stopped after the file. The cases run one at a time: they share its
+ * call binding. A start that failed is not kept, so the next case starts one
+ * and reports its own error rather than the first case's.
+ */
+export function registerSharedBuiltCli(homePrefix: string): () => Promise<SharedBuiltCli> {
+  let started: Promise<SharedBuiltCli> | undefined;
+  afterAll(async () => {
+    const cli = await started?.catch(() => undefined);
+    started = undefined;
+    await cli?.close();
+  });
+  return () => {
+    started ??= startSharedBuiltCli(homePrefix).catch((error: unknown) => {
+      started = undefined;
+      throw error;
+    });
+    return started;
+  };
 }
 
 /** A gateway execution that starts the built CLI behind the relay preload, mints a public key, and hands the running CLI to `drive`. */
@@ -277,15 +302,26 @@ export function publicFixtureCell(cell: PostSdkOfflinePublicTextStreamCellV2): G
   return { model: cell.publicModelId, providerId: cell.providerId, providerDialectId: cell.providerDialectId, clientDialectId: cell.clientDialectId, stream: cell.stream };
 }
 
-/** The body of each rich part's `built Node CLI verifies <cell> across three public turns` case. */
 /**
- * Registers, in the calling part file, its share of the sealed offline cells
- * the extracted built Node gateway launcher drives; the file's name picks the
- * share (gateway-artifact-parts.ts). Each cell has its own budget, and up to
+ * The cells the launcher runs, each on a gateway of its own. Every sealed cell
+ * runs, because the launcher's own code (the preload it writes, its check of
+ * the public response) differs by provider dialect and by buffered or
+ * streamed. The Chat-client cross-dialect pair runs too: it shows the launcher
+ * reads a response in the client's dialect. The Messages-client pair adds
+ * nothing of the launcher's to those, and the sealed relay matrix serves its
+ * Group, buffered and streamed, on one gateway.
+ */
+const LAUNCHER_CELLS_V2 = POST_SDK_OFFLINE_GATEWAY_CELLS_V2.filter((cell) =>
+  cell.id !== 'anthropic-messages-to-openai-chat-buffered' && cell.id !== 'anthropic-messages-to-openai-chat-streamed');
+
+/**
+ * Registers, in the calling part file, its share of the cells the extracted
+ * built Node gateway launcher drives; the file's name picks the share
+ * (gateway-artifact-parts.ts). Each cell has its own budget, and up to
  * AA_ARTIFACT_CELL_CONCURRENCY of them run at once (artifact-cell-test.ts).
  */
 export function registerBuiltNodeLauncherPartV2(partFileUrl: string): void {
-  const cells = gatewayArtifactPartEntries(POST_SDK_OFFLINE_GATEWAY_CELLS_V2, gatewayArtifactPartOf(partFileUrl), (cell) => cell.id);
+  const cells = gatewayArtifactPartEntries(LAUNCHER_CELLS_V2, gatewayArtifactPartOf(partFileUrl), (cell) => cell.id);
   describe('extracted built Node gateway launcher drives every sealed offline final fetch', () => {
     for (const cell of cells) artifactCellTest(cell.id, async () => {
       const fixture = await runtimeBinding({ groupId: cell.groupId, stream: cell.stream });
@@ -307,11 +343,25 @@ export function registerBuiltNodeLauncherPartV2(partFileUrl: string): void {
   });
 }
 
-export async function verifyBuiltNodeRichTranscriptV2(cell: (typeof PUBLIC_RICH_REPRESENTATIVES_V2)[number]): Promise<void> {
+/**
+ * Registers, in the calling part file, its share of the public rich
+ * transcripts; the file's name picks the share (gateway-artifact-parts.ts).
+ * One built CLI serves the part's transcripts one at a time, each on its own
+ * inference key, as the transcripts file's are.
+ */
+export function registerBuiltNodeRichPartV2(partFileUrl: string): void {
+  const shared = registerSharedBuiltCli('tokedex-post-sdk-cli-rich-');
+  for (const cell of gatewayArtifactPartEntries(PUBLIC_RICH_REPRESENTATIVES_V2, gatewayArtifactPartOf(partFileUrl), (entry) => entry.id)) {
+    test(`built Node CLI verifies ${cell.id} across three public turns`, async ({ signal }) => verifyBuiltNodeRichTranscriptV2(cell, await shared(), signal));
+  }
+}
+
+/** `signal` is the case's own, so that a case Vitest gives up on stops its calls and releases the shared CLI. */
+async function verifyBuiltNodeRichTranscriptV2(cell: (typeof PUBLIC_RICH_REPRESENTATIVES_V2)[number], shared: SharedBuiltCli, signal: AbortSignal): Promise<void> {
   const fixture = await runtimeBinding({ groupId: cell.groupId, stream: false, minCalls: 3, maxCalls: 3, behaviorContractIds: cell.behaviorContractIds, parameterValues: cell.parameterValues });
   const session = createPublicRichSessionV2(cell, keyedPublicToolCustodyV2(fixture.compiled, cell.groupId));
   let fixtureAssertion: unknown;
-  const gateway = createBuiltNodeGatewayExecutionV2({ model: cell.publicModelId, clientDialectId: cell.clientDialectId, providerDialectId: cell.providerDialectId, stream: false }, {
+  const gateway = await shared.session(cell.id, {
     nextRequest: (previous, publicKey) => {
       try { return session.nextRequest(previous, publicKey); }
       catch (error) { fixtureAssertion = error; throw error; }
@@ -331,7 +381,7 @@ export async function verifyBuiltNodeRichTranscriptV2(cell: (typeof PUBLIC_RICH_
   const prerequisite = createPrerequisitePortV2({ binding: fixture.portBinding, acquire: () => true });
   const controller = createRunControllerV2({ binding: fixture.binding, prerequisites: [prerequisite], transport: [ports.transport], executors: [ports.executor] });
   try {
-    for (const callNumber of [1, 2, 3]) await controller.run({ caseId: fixture.caseBinding.authority.scenario.caseId, callNumber, validateRequest: () => undefined, signal: new AbortController().signal });
+    for (const callNumber of [1, 2, 3]) await controller.run({ caseId: fixture.caseBinding.authority.scenario.caseId, callNumber, validateRequest: () => undefined, signal });
     controller.finalize();
     session.assertComplete();
     const evidence = createFinalEvidenceV2(controller);
@@ -341,8 +391,6 @@ export async function verifyBuiltNodeRichTranscriptV2(cell: (typeof PUBLIC_RICH_
     // controller receipts and runtime errors retain their closed redaction.
     if (fixtureAssertion instanceof assert.AssertionError) throw fixtureAssertion;
     throw error;
-  } finally {
-    await gateway.close();
   }
 }
 

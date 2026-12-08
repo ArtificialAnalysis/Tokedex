@@ -425,12 +425,6 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         // never carried.
         "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.5::best_effort",
         "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::best_effort",
-        // Claude Code's mid-conversation system turn on MiniMax native
-        // Messages, at $.input.
-        "agent-native-compaction::claude-cli::messages::minimax/minimax-m3::strict",
-        "agent-tool-turn::claude-cli::messages::minimax/minimax-m3::strict",
-        "agent-native-compaction::claude-cli::messages::minimax/minimax-m4::strict",
-        "agent-tool-turn::claude-cli::messages::minimax/minimax-m4::strict",
       ].sort(),
       targetKind,
     );

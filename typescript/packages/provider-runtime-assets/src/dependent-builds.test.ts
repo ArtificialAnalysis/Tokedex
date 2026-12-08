@@ -37,7 +37,9 @@ test('public install, dependent builds and exports leave committed authority unt
     })));
     const pnpm = async (...args: string[]) => {
       try {
-        await run('pnpm', args, { cwd: copied, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
+        // The full validation, whatever mode the CI job around this test uses:
+        // this test is what proves the full build converges.
+        await run('pnpm', args, { cwd: copied, timeout: 120_000, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, TOKEDEX_AUTHORITY_VALIDATION: 'full' } });
       } catch (error) {
         const failure = error as Error & { stdout?: string; stderr?: string };
         throw new Error(`${failure.message}\n${failure.stdout ?? ''}\n${failure.stderr ?? ''}`, { cause: error });

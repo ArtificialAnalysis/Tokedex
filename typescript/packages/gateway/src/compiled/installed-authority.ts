@@ -4,15 +4,15 @@ import { validateCompiledProviderConfiguration, assertCatalogueUpstreamCapabilit
 // contributes only its fixed HTTP bindings.
 
 import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
-import { getInstalledAuthoring, getSupportedCataloguePredecessors } from '@tokedex/provider-runtime-assets/installed-authoring';
-import { createInstalledComposition, attachInstalledRouters, getInstalledRouterPlan, installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { getInstalledAuthoring, getSupportedCataloguePredecessors, isInstalledAuthoringBuildValidated } from '@tokedex/provider-runtime-assets/installed-authoring';
+import { getInstalledComposition, attachInstalledRouters, getInstalledRouterPlan, installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { isDeepStrictEqual } from 'node:util';
 import { createAdminConfiguration, type CreatedAdminConfiguration } from './admin-configuration.js';
 import type { CompiledGatewayAuthority } from './from-store.js';
 import type { AdmittedCompiledGroupPlan, CompiledEngineOptions } from '@tokedex/engine';
 import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
 import type { CompiledProviderConfiguration, UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
-import { compileStoredAuthoring, type CompiledGatewayAuthoring, type InstalledMemberRoots } from './authoring.js';
+import { compileStoredAuthoring, takeBuildCompiledAuthoring, type CompiledGatewayAuthoring, type InstalledMemberRoots } from './authoring.js';
 import { isObject } from '../config/parse.js';
 import { preparedAdminConfiguration } from './admin-lifecycle.js';
 import { modelAddedAtIndex } from './model-added-at.js';
@@ -34,6 +34,7 @@ export interface InstalledCompiledGatewayAuthority {
   readonly authority: CompiledGatewayAuthority;
   /** Reviewed initial source closure for a fresh compiled mutable store. */
   readonly authoring: CompiledGatewayAuthoring;
+  /** What the installed catalogue derives with no operator intent: one frozen value, shared by every reader. */
   readonly initialAdminConfiguration: CreatedAdminConfiguration;
   /**
    * Admit a recompiled mutable Group candidate against fixed installed code and
@@ -50,8 +51,17 @@ export interface InstalledCompiledGatewayAuthority {
 export interface InstalledCompiledGatewayAuthoritySources {
   readonly compiled: CompiledProviderConfiguration;
   readonly authoring: CompiledGatewayAuthoring;
+
   /** Built on first admission, not when the authority is created. */
   readonly composition: () => InstalledComposition;
+  /** The built-in routers served beside the catalogue's own Groups, when the authority has any. */
+  readonly routers?: {
+    readonly definitions: () => NonNullable<InstalledCompiledGatewayAuthority['detachedRouters']>;
+    /** The installed catalogue's admitted plan with the routers attached. */
+    readonly plan: () => AdmittedCompiledGroupPlan;
+    /** Resolves the routers on `base` and attaches them to `effective`, whose Group ids `rebind` maps from base's. */
+    readonly attach: (base: AdmittedCompiledGroupPlan, effective?: AdmittedCompiledGroupPlan, rebind?: (id: string) => string) => AdmittedCompiledGroupPlan;
+  };
 }
 
 type InstalledComposition = CompiledEngineOptions['compiled']['composition'] & { readonly modelMetadata: ModelMetadataIndex };
@@ -80,11 +90,16 @@ export function assertInstalledAuthority<Authority extends object>(authority: Au
 export function createInstalledCompiledGatewayAuthority(): InstalledCompiledGatewayAuthority {
   if (installed !== undefined) return installed;
   const runtime = getInstalledRuntime();
+  const authoring = getInstalledAuthoring() as CompiledGatewayAuthoring;
+  // The admission still derives the closure with no operator intent and compares what it compiles to with the
+  // installed document; the build's proof stands only for the compile of a closure that is the authoring itself.
+  if (isInstalledAuthoringBuildValidated()) takeBuildCompiledAuthoring({ authoring, compiled: runtime.compiled });
   installed = branded(composeInstalled({
     compiled: runtime.compiled,
-    authoring: getInstalledAuthoring() as CompiledGatewayAuthoring,
-    composition: createInstalledComposition,
-  }, true, getSupportedCataloguePredecessors(), true));
+    authoring,
+    composition: getInstalledComposition,
+    routers: { definitions: installedRouterDefinitions, plan: getInstalledRouterPlan, attach: attachInstalledRouters },
+  }, true, getSupportedCataloguePredecessors()));
   return installed;
 }
 
@@ -99,22 +114,23 @@ export function composeFixtureInstalledAuthority(sources: InstalledCompiledGatew
 }
 
 /** An installed authority over the given sealed sources, admitted on first use. */
-function composeInstalled(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations: boolean, cataloguePredecessors?: InstalledCompiledGatewayAuthority['cataloguePredecessors'], detached = false): InstalledCompiledGatewayAuthority {
+function composeInstalled(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations: boolean, cataloguePredecessors?: InstalledCompiledGatewayAuthority['cataloguePredecessors']): InstalledCompiledGatewayAuthority {
+  const { routers } = sources;
   let admitted: ReturnType<typeof admitInstalledAuthority> | undefined;
-  const get = () => admitted ??= admitInstalledAuthority(sources.compiled, sources.authoring, sources.composition(), immutableRegistrations, detached);
+  const get = () => admitted ??= admitInstalledAuthority(sources.compiled, sources.authoring, sources.composition(), immutableRegistrations, routers);
   const admitInput = (input: unknown, authoring?: CompiledGatewayAuthoring) => get().admit(input, authoring);
   const authority = {
-    ...(detached ? { detachedRouters: freeze(installedRouterDefinitions()) } : {}),
+    ...(routers === undefined ? {} : { detachedRouters: freeze(routers.definitions()) }),
     ...(cataloguePredecessors === undefined ? {} : { cataloguePredecessors }),
     authoring: sources.authoring,
     get authority() { return get().authority; },
-    get initialAdminConfiguration() { return structuredClone(get().initialAdminConfiguration); },
+    get initialAdminConfiguration() { return get().initialAdminConfiguration; },
     admit: admitInput,
     resolve: (state: StoreState) => get().resolve(state, admitInput),
     validate: () => get().validate(),
   };
   // Spreading a getter would call it and admit everything before a refusal can run.
-  if (detached) Object.defineProperty(authority, 'memberRoots', { enumerable: true, get: () => get().memberRoots! });
+  if (routers !== undefined) Object.defineProperty(authority, 'memberRoots', { enumerable: true, get: () => get().memberRoots! });
   return Object.freeze(authority);
 }
 
@@ -163,10 +179,11 @@ function freezeInstalledMetadata(metadata: ModelMetadataIndex): ModelMetadataInd
   });
 }
 
-function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguration, authoring: CompiledGatewayAuthoring, sourceComposition: InstalledComposition, immutableRegistrations: boolean, detached: boolean) {
-  const memberRoots = !detached ? undefined : (() => {
+function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguration, authoring: CompiledGatewayAuthoring, sourceComposition: InstalledComposition, immutableRegistrations: boolean,
+  routers: InstalledCompiledGatewayAuthoritySources['routers']) {
+  const memberRoots = routers === undefined ? undefined : (() => {
     const { catalogueDigest, tenantConfigurationDigest: tenantDigest } = installedCompiled.revisionInputs;
-    const members = Object.freeze([...new Set(getInstalledRouterPlan().modelGroups.flatMap((router) =>
+    const members = Object.freeze([...new Set(routers.plan().modelGroups.flatMap((router) =>
       router.models.flatMap((member) => member.deploymentGroups.map(({ groupId }) => groupId))))]);
     const copies = new Set(members.map(memberOnlyGroupId));
     return Object.freeze({ catalogueDigest, tenantDigest, members, get copies(): ReadonlySet<string> { return new Set(copies); } });
@@ -178,6 +195,13 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
   const validated = new WeakSet<CompiledProviderConfiguration>();
   const installedValidator = memberRoots !== undefined ? {
     validate: (input: unknown, authority: UpstreamCapabilityAuthority) => {
+      // The installed document itself needs no member-only exemption, so the source validator, the stricter one,
+      // answers for it. The shipped validator returns this object without a second proof because the object is
+      // published only once proved: the first read of the installed runtime (getInstalledRuntime) checks its seal
+      // and takes the package build's complete validation when the build's record names these bytes, and
+      // validates it in full, once per process, otherwise. Either proof was made against the installed registries,
+      // and the shipped validator takes no other, so a different capability authority gets a proof of its own below.
+      if (input === installedCompiled && authority === behaviors) return sourceComposition.validator.validate(input, authority);
       const revision = CompiledProviderConfigurationSchema.shape.revisionInputs.safeParse(isObject(input) ? input['revisionInputs'] : undefined);
       return revision.success && revision.data.catalogueDigest === memberRoots.catalogueDigest
         ? validateCompiledProviderConfiguration(input, authority, memberRoots.copies)
@@ -185,13 +209,21 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
     },
   } : sourceComposition.validator;
   const privateValidator = reusePlans ? freeze(installedValidator) : undefined;
-  // Only snapshots this admission owns can skip a proof. Caller-owned inputs,
-  // even frozen ones or ones carrying an admitted digest, are checked afresh.
+  // Only snapshots this admission owns pass by identity. A caller-owned input,
+  // even a frozen one or one declaring an admitted digest, is proved afresh,
+  // unless its whole content equals the installed snapshot's (validateInputSnapshot).
   const reusable = (input: unknown, authority: UpstreamCapabilityAuthority): input is CompiledProviderConfiguration =>
     authority === behaviors && isImmutableUpstreamCapabilityAuthority(behaviors) && typeof input === 'object' && input !== null
       && validated.has(input as CompiledProviderConfiguration);
+  // The installed document's own snapshot, once admitted.
+  let installedSnapshot: CompiledProviderConfiguration | undefined;
   const validateInputSnapshot = (input: unknown): CompiledProviderConfiguration => {
     if (reusable(input, behaviors)) return input;
+    // An input with the installed document's content is that document: the proof and plan already made for that
+    // content stand for it, and the caller gets that snapshot, never its own object. The whole content is
+    // compared; the declared digest only lets a document that says it differs skip the comparison.
+    if (installedSnapshot !== undefined && isObject(input) && input['contentDigest'] === installedSnapshot.contentDigest
+      && isDeepStrictEqual(input, installedSnapshot)) return installedSnapshot;
     const proof = privateValidator === undefined
       ? validateCompiledProviderConfiguration(input, behaviors)
       : privateValidator.validate(input, behaviors);
@@ -231,12 +263,12 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
       if (plan === undefined) {
         freezeInstalledRegistrations(compiled, planComposition);
         plan = admitCompiledGroups(compiled, planComposition);
-        if (detached) {
-          if (compiled.contentDigest === installedCompiled.contentDigest) plan = attachInstalledRouters(plan);
+        if (routers !== undefined) {
+          if (compiled.contentDigest === installedCompiled.contentDigest) plan = routers.attach(plan);
           else {
-            const base = getInstalledRouterPlan();
+            const base = routers.plan();
             const ids = new Set(compiled.deploymentGroups.map((group) => group.groupId));
-            plan = attachInstalledRouters(base, plan, (id) => ids.has(memberOnlyGroupId(id)) ? memberOnlyGroupId(id) : id);
+            plan = routers.attach(base, plan, (id) => ids.has(memberOnlyGroupId(id)) ? memberOnlyGroupId(id) : id);
           }
         }
         compiled = plan.input;
@@ -286,10 +318,17 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
     return Object.freeze({ tenantId: admitted.compiled.tenantId, input: admitted.compiled, composition: admitted.composition, bindings, modelMetadata, modelAddedAt, providerNames });
   };
   const authority = admit(installedCompiled);
-  const initialAdminConfiguration = createAdminConfiguration(authoring, undefined, undefined, memberRoots);
-  if (initialAdminConfiguration.compiled.contentDigest !== installedCompiled.contentDigest) {
+  if (reusePlans) installedSnapshot = authority.input as CompiledProviderConfiguration;
+  const created = createAdminConfiguration(authoring, undefined, undefined, memberRoots);
+  if (created.compiled.contentDigest !== installedCompiled.contentDigest) {
     throw new Error('installed authoring does not match compiled authority');
   }
+  // One frozen copy serves every reader: none can alter it, and it shares nothing with the caller's sources.
+  // Its compiled output is the installed document, so where plans are reused it carries the admitted snapshot itself.
+  const initialAdminConfiguration = freeze({
+    ...structuredClone({ adminConfiguration: created.adminConfiguration, compiledAuthoring: created.compiledAuthoring }),
+    compiled: installedSnapshot !== undefined && isDeepStrictEqual(created.compiled, installedSnapshot) ? installedSnapshot : structuredClone(created.compiled),
+  });
   // Only this resolver knows that its saved-closure checks are exactly compile
   // plus installed admission. Custom resolvers must still run their own checks
   // and choose their own returned authority, even for an owned preparation.

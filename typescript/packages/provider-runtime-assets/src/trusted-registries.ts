@@ -43,7 +43,7 @@ import { installTrustedAdapters } from './trusted-adapters.js';
  */
 export type AdmitDigest = (contentDigest: string) => void;
 
-function deepFreeze<Value>(value: Value): Value {
+export function deepFreeze<Value>(value: Value): Value {
   if (value !== null && typeof value === 'object') {
     for (const child of Object.values(value)) deepFreeze(child);
     Object.freeze(value);

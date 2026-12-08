@@ -1,3 +1,4 @@
+import { restoreBuildValidatedCompiledGroups } from '@tokedex/engine/internal/build-validated-groups';
 import { admitCompiledGroups, CompiledBindingError, CompiledGroupError, type CompileCompiledGroupsOptions, type TrustedAdapterRegistry, type TrustedBehaviorRegistry, type TrustedModelGroupStrategyRegistry, type TrustedProjectionRegistry, type TrustedRoutingStrategyRegistry } from '@tokedex/engine';
 import type { TrustedModelMetadata } from '@tokedex/provider-configuration';
 import { assertArtifactDigest } from '@tokedex/provider-configuration/artifact-digests';
@@ -11,6 +12,7 @@ import {
   type RoutingStrategyRegistrySnapshot,
 } from '@tokedex/provider-configuration/schemas';
 import { validateCompiledAuthority } from './compiled-validation.js';
+import { buildValidatedFor } from './installed-build-validated.js';
 import { getInstalledRuntime } from './installed-runtime.js';
 import { createTrustedModelMetadata } from './trusted-model-metadata.js';
 import { attachInstalledRouters } from './installed-routers.js';
@@ -20,12 +22,13 @@ import {
   buildModelGroupStrategyRegistry,
   buildProjectionRegistry,
   buildRoutingStrategyRegistry,
+  deepFreeze,
 } from './trusted-registries.js';
 
 export { validateCompiledAuthority, createTrustedModelMetadata };
 export { attachInstalledRouters, installedRouterDefinitions, installedRouterStrategies } from './installed-routers.js';
 
-export { exchangeBindingCredentials, resolveAuthProfile, signingBindingCredentials, trustedBindingCredentials, trustedChatPathPrefix } from './trusted-adapters.js';
+export { exchangeBindingCredentials, resolveAuthProfile, workloadIdentityBindingCredentials, workloadIdentityOf, signingBindingCredentials, trustedBindingCredentials, trustedChatPathPrefix } from './trusted-adapters.js';
 
 // Each factory admits only the registry this package installed. The pins come
 // from those installed bytes, never from the snapshot a caller passes in.
@@ -75,10 +78,19 @@ export type InstalledComposition = CompileCompiledGroupsOptions & {
   readonly modelMetadata: ModelMetadataIndex & TrustedModelMetadata;
 };
 
-/** Build the complete trusted composition for this package's installed authority. */
-export function createInstalledComposition(): InstalledComposition {
+let installedComposition: InstalledComposition | undefined;
+
+/**
+ * The complete trusted composition for this package's installed authority.
+ * It is a pure function of the bundled assets, so it is built once and shared
+ * by every engine, Router and gateway in the process. No holder can alter it:
+ * the composition, each registry, and every adapter, projection and strategy a
+ * registry hands out are deeply frozen.
+ */
+export function getInstalledComposition(): InstalledComposition {
+  if (installedComposition !== undefined) return installedComposition;
   const runtime = getInstalledRuntime();
-  return Object.freeze({
+  const composition: InstalledComposition = {
     adapters: createTrustedDirectAdapterRegistry(runtime.registries.adapter),
     projections: createTrustedGatewayProjectionRegistry(runtime.registries.projectionContract),
     routingStrategies: createTrustedGatewayRoutingStrategyRegistry(runtime.registries.routingStrategy),
@@ -87,14 +99,34 @@ export function createInstalledComposition(): InstalledComposition {
     // One pinned artifact prices calls and ranks cost and quality ModelGroups.
     modelMetadata: createTrustedModelMetadata(runtime.modelMetadata),
     validator: { validate: validateCompiledAuthority },
-  });
+  };
+  // A registry answers only for entries of its installed snapshot, so these lookups reach everything it hands out.
+  const { adapter, projectionContract, routingStrategy } = runtime.registries;
+  for (const manifest of adapter.manifests) deepFreeze(composition.adapters.get(manifest.trustedImplementationId));
+  for (const contract of projectionContract.contracts) {
+    deepFreeze(composition.projections.get(contract.trustedImplementationId, contract.trustedImplementationVersion));
+  }
+  for (const strategy of routingStrategy.strategies) {
+    deepFreeze(composition.routingStrategies.get(strategy.routingStrategyId, strategy.routingStrategyVersion));
+  }
+  return installedComposition = deepFreeze(composition);
 }
 
 let installedPlan: ReturnType<typeof attachInstalledRouters> | undefined;
 
+/**
+ * The installed document's admitted plan with the built-in routers attached.
+ * Group admission is a pure function of the installed bytes and registries, so
+ * the plan is restored from the Group index the package build admitted when
+ * its record names these bytes, and admitted here otherwise. The registries'
+ * callbacks come from the installed composition either way.
+ */
 export function getInstalledRouterPlan(): ReturnType<typeof attachInstalledRouters> {
   if (installedPlan !== undefined) return installedPlan;
-  const composition = createInstalledComposition();
-  Object.values(composition).forEach(Object.freeze);
-  return installedPlan = attachInstalledRouters(admitCompiledGroups(getInstalledRuntime().compiled, composition));
+  const runtime = getInstalledRuntime();
+  const composition = getInstalledComposition();
+  const buildValidated = buildValidatedFor(runtime);
+  return installedPlan = attachInstalledRouters(buildValidated === undefined
+    ? admitCompiledGroups(runtime.compiled, composition)
+    : restoreBuildValidatedCompiledGroups(runtime.compiled, buildValidated.groups, composition));
 }

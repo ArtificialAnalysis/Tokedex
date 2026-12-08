@@ -161,12 +161,12 @@
         "via": "session",
         "grants": [
           {
-            "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
+            "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "idp_bindings.stage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
             "scope": {}
           }
         ],
-        "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
-        "installPermissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
+        "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "idp_bindings.stage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
+        "installPermissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.manage", "catalogue.read", "credentials.manage", "credentials.read", "identity.read", "idp_bindings.manage", "idp_bindings.stage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "policy.apply", "pricing.manage", "pricing.read", "settings.manage", "spend.read", "status.read", "traces.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.manage", "workspaces.read"],
         "selfServe": "direct"
       }
     },
@@ -185,7 +185,7 @@
             "scope": { "workspaceIds": ["ws_support"] }
           },
           {
-            "permissions": ["idp_bindings.manage"],
+            "permissions": ["idp_bindings.manage", "idp_bindings.stage"],
             "scope": { "workspaceIds": ["ws_support"] }
           },
           {
@@ -201,7 +201,7 @@
             "scope": {}
           }
         ],
-        "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.read", "idp_bindings.manage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.read"],
+        "permissions": ["audit.read", "budgets.manage", "budgets.read", "catalogue.read", "idp_bindings.manage", "idp_bindings.stage", "inference_keys.manage", "inference_keys.read", "invites.create", "management_keys.manage", "management_keys.read", "playground.use", "spend.read", "usage.read", "users.manage", "users.read", "workspace_rules.manage", "workspaces.read"],
         "installPermissions": ["catalogue.read", "playground.use"],
         "selfServe": "direct"
       }

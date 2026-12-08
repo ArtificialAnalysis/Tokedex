@@ -55,6 +55,13 @@ fn parse_handle(id: &str) -> Result<Option<String>, EngineError> {
     }
     Ok(Some(record.to_owned()))
 }
+pub(super) fn has_handles(request: &Value) -> bool {
+    rows(&request["input"]).iter().any(|item| {
+        item["callId"]
+            .as_str()
+            .is_some_and(|id| id.starts_with(PREFIX))
+    })
+}
 pub(super) fn requires(request: &Value) -> bool {
     request["tools"]
         .as_array()

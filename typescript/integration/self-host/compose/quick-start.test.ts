@@ -23,7 +23,7 @@ let session: QuickStartSession;
 it('uses the published gateway image by default and accepts a local image tag', () => {
   const args = ['config', '--images'];
   const variables = { ...stack.variables, COMPOSE_PROFILES: '' };
-  assert.match(stack.compose(args, { ...variables, TOKEDEX_GATEWAY_IMAGE: '' }).trim(), /^tokedex\/gateway:[\w.-]+$/u);
+  assert.equal(stack.compose(args, { ...variables, TOKEDEX_GATEWAY_IMAGE: '' }).trim(), 'tokedex/gateway:latest');
   assert.equal(stack.compose(args, variables).trim(), stack.variables['TOKEDEX_GATEWAY_IMAGE']);
 });
 

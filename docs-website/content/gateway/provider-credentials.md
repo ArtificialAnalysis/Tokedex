@@ -54,7 +54,7 @@ The **Env-var name** column on **Providers** names each provider's credentials a
 
 :::when interface=http
 
-`GET /control/keys` lists provider bindings and their sources. A public setting includes its `setting.label` and `setting.value`. The response hides credential values. This example shows two entries with `providerInfo` omitted.
+`GET /control/keys` lists provider bindings and their sources. A public setting includes its `setting.label` and `setting.value`. The response hides credential values. This example shows three entries with `providerInfo`, `configuration` and `fieldOnly` omitted.
 
 ```bash
 curl -sS "$TOKEDEX_URL/control/keys" \
@@ -63,10 +63,20 @@ curl -sS "$TOKEDEX_URL/control/keys" \
 
 ```json
 [
-  { "name": "ANTHROPIC_API_KEY", "source": "unset", "providers": ["anthropic"] },
-  { "name": "OPENAI_API_KEY", "source": "store", "providers": ["openai"] }
+  { "name": "ANTHROPIC_API_KEY", "source": "unset", "providers": ["anthropic"], "kind": "key" },
+  { "name": "AWS_BEDROCK_REGION", "source": "unset", "providers": ["amazon-bedrock"], "kind": "slot" },
+  { "name": "OPENAI_API_KEY", "source": "store", "providers": ["openai"], "kind": "key" }
 ]
 ```
+
+`kind` says what each entry holds. Companions and settings are listed before they are set, so the list names every value you can supply.
+
+| `kind` | Holds |
+| --- | --- |
+| `key` | A provider's key |
+| `companion` | A value the key needs beside it, such as `AWS_BEDROCK_ACCESS_KEY_ID` |
+| `bearer-token` | Bedrock's API key |
+| `slot` | A setting, such as a region |
 
 :::
 
@@ -95,6 +105,69 @@ Prefer saving keys on the gateway: a saved key needs no restart and is backed up
 Set the variable named for the credential, such as `OPENAI_API_KEY`, in the gateway's environment and restart the gateway. Google's key is also read from `GOOGLE_AI_API_KEY`.
 
 A key saved on the gateway wins over the environment variable of the same name, so keep each credential in one place: a changed variable has no effect while a saved key exists. To use the environment value, remove the saved key.
+
+## Use workload identity in place of a key
+
+On a gateway set up for [workload identity](/gateway/workload-identity), OpenAI and Anthropic take a principal in place of an API key: the ids from the provider's console and the name of an identity source. The gateway then gets short-lived tokens for its requests, and stores no provider key.
+
+| Provider | Credential name | Principal |
+|---|---|---|
+| OpenAI | `OPENAI_WORKLOAD_IDENTITY` | `{"identityProviderId":"…","serviceAccountId":"…","source":"…"}`, with an optional `clientId` |
+| Anthropic | `ANTHROPIC_WORKLOAD_IDENTITY` | `{"organizationId":"…","federationRuleId":"…","source":"…"}`, with an optional `serviceAccountId` and `workspaceId` |
+
+Ask the operator for the `source` name. The gateway refuses a principal whose source is not bound to that credential name, or that has a field it does not read, and says which.
+
+:::when interface=dashboard
+
+1. Open **Providers** and choose **+ Add key**.
+2. Under **Provider**, select OpenAI or Anthropic, and choose **Workload identity** as the **Configuration method**.
+3. Paste the principal into **Principal JSON**, then choose **Save key**.
+
+:::
+
+:::when interface=http
+
+`jq` turns the principal file into the request body.
+
+```bash
+jq -c '{ value: tojson }' principal.json \
+  | curl -sS -X PUT "$TOKEDEX_URL/control/keys/OPENAI_WORKLOAD_IDENTITY" \
+      -H @<(printf 'Authorization: Bearer %s\n' "$TOKEDEX_ADMIN_KEY") \
+      -H "Content-Type: application/json" \
+      --data-binary @-
+```
+
+```json
+{"name":"OPENAI_WORKLOAD_IDENTITY","set":true}
+```
+
+:::
+
+With the CLI, run `chmod 600 principal.json` first, because `tdx` refuses a file that is not owner-only, then `tdx providers keys set --name OPENAI_WORKLOAD_IDENTITY --value-file principal.json`. `tdx providers keys list` then lists the credential with `"source": "store"`, and a `warning` on any row to fix.
+
+**Connected** on **Providers** shows only that the principal is valid and names a bound source. To check that the provider accepts the token, send a request to one of the provider's models, or look for `workload identity for OPENAI_WORKLOAD_IDENTITY: minted` in the gateway log.
+
+A principal wins over the provider's API key from the moment it is saved: the gateway ignores the key, and a principal that fails never falls back to it. The key's row on **Providers** gets a warning icon whose tip says `Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.` Once a request succeeds with the principal, remove the key.
+
+## Provider settings
+
+Some providers need a setting beside their key, such as the account or region the key belongs to. Save both together; the **Add key** form asks for both.
+
+| Provider | Credential | Setting |
+| --- | --- | --- |
+| Amazon Bedrock | `AWS_BEDROCK_API_KEY`, or a key pair (below) | `AWS_BEDROCK_REGION` |
+| Azure | `AZURE_API_KEY` | `AZURE_RESOURCE_NAME` |
+| Cloudflare Workers AI | `CLOUDFLARE_WORKERS_AI_API_KEY` | `CLOUDFLARE_WORKERS_AI_ACCOUNT_ID` |
+| Databricks | `DATABRICKS_API_KEY` | `DATABRICKS_WORKSPACE` |
+| Google Vertex AI | `VERTEX_SERVICE_ACCOUNT_JSON`, a service-account key | `VERTEX_PROJECT` |
+
+A credential holds no whitespace. A service-account key is the exception: one JSON object, with no whitespace before or after it. With the CLI, save a downloaded service-account key from its file, which must be readable by you only (mode `600`):
+
+```bash
+chmod 600 service-account.json
+tdx providers keys set --name VERTEX_SERVICE_ACCOUNT_JSON \
+  --value-file service-account.json --setting VERTEX_PROJECT=<project-id>
+```
 
 ## Amazon Bedrock
 

@@ -4,7 +4,7 @@
 import { OPERATOR_PROVIDER_ID } from '@tokedex/custom-models';
 import type { CatalogueArtifact } from '@tokedex/provider-configuration';
 import { GatewayError, type CompiledClientProfile } from '@tokedex/engine';
-import type { CatalogueModelKind, GatewayController, PreparedMutation } from '../control-plane/controller.js';
+import type { CatalogueModel, CatalogueModelKind, CatalogueProvider, CatalogueReach, ControllerCatalogue, GatewayController, PreparedMutation } from '../control-plane/controller.js';
 import type { StoreState } from '../config/store-state.js';
 import { providerDisplayNames } from '../control-plane/credential-bindings.js';
 import { createCompiledGatewayApp, trackClose, type CompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
@@ -89,94 +89,32 @@ export function createCompiledGatewayController(
         await candidate?.runtime.close();
       }
     },
-    catalogue: () => {
+    catalogue: (workspaceId) => {
       const runtime = currentApp.runtime;
-      const hostedProviders = runtime.unreviewedHostedProviders();
-      const models = new Map<string, { clientDialects: string[]; kind: CatalogueModelKind; clientProfiles: Record<string, CompiledClientProfile> }>();
-      const sources: ReadonlyArray<readonly [CatalogueModelKind, ReadonlyArray<{
-        readonly publicModelId: string;
-        readonly clientDialectId: string;
-        readonly clientProfile?: CompiledClientProfile;
-        readonly deploymentIds?: readonly string[];
-      }>]> = [
-        ['group', runtime.discovery()],
-        ['model-group', runtime.modelGroupDiscovery()],
-        ['custom', runtime.unreviewedDiscovery()],
-      ];
-      for (const [kind, entries] of sources) {
-        for (const entry of entries) {
-          const model = models.get(entry.publicModelId) ?? { clientDialects: [], kind, clientProfiles: {} };
-          if (!model.clientDialects.includes(entry.clientDialectId)) model.clientDialects.push(entry.clientDialectId);
-          const providerHosted = entry.deploymentIds?.some((id) => hostedProviders.has(id));
-          if ((kind !== 'custom' || providerHosted === true) && entry.clientProfile !== undefined) {
-            model.clientProfiles[entry.clientDialectId] = entry.clientProfile;
-          }
-          models.set(entry.publicModelId, model);
-        }
-      }
-      // Scoping may name any Group or ModelGroup the installed authority
-      // holds, and any served custom model, served now or not, so enabling one
-      // later needs no key to be re-issued.
-      const known = [...new Set(
-        [...runtime.inventory(), ...runtime.modelGroupInventory(), ...runtime.unreviewedInventory()].map((group) => group.publicModelId),
-      )];
-      const accepted = new Set(known);
-      const deployments = runtime.deployments();
-      // A custom model's deployment counts as the provider access judges it by: a reviewed one's, or Custom endpoints.
-      const customProviders = runtime.unreviewedProviders();
-      const providerOf = new Map([...deployments.map((deployment) => [deployment.deploymentId, deployment.provider] as const), ...customProviders]);
-      const ready = new Set(runtime.readyDeploymentIds());
-      // An enabled Group's deployments by its id, so a ModelGroup is reached through its candidates'.
-      const groupDeployments = new Map<string, Set<string>>();
-      for (const group of runtime.inventory()) {
-        if (!group.enabled) continue;
-        const held = groupDeployments.get(group.groupId) ?? new Set<string>();
-        for (const deploymentId of group.deploymentIds) held.add(deploymentId);
-        groupDeployments.set(group.groupId, held);
-      }
-      const reachOf = new Map<string, { kind: CatalogueModelKind; deploymentIds: Set<string>; available: boolean }>();
-      const reached = (id: string, kind: CatalogueModelKind, deploymentIds: Iterable<string>, available: boolean): void => {
-        const entry = reachOf.get(id) ?? { kind, deploymentIds: new Set<string>(), available: false };
-        for (const deploymentId of deploymentIds) entry.deploymentIds.add(deploymentId);
-        entry.available ||= available;
-        reachOf.set(id, entry);
-      };
-      // What a key may name: enabled and listed, and a Group only where its id addresses it.
-      for (const [kind, inventory] of [['group', runtime.inventory()], ['custom', runtime.unreviewedInventory()]] as const) {
-        for (const group of inventory) {
-          if (!group.enabled || !group.listed || !group.addressable) continue;
-          reached(group.publicModelId, kind, group.deploymentIds, group.available);
-        }
-      }
-      for (const group of runtime.modelGroupInventory()) {
-        if (!group.enabled || !group.listed) continue;
-        reached(group.publicModelId, 'model-group', group.candidateGroupIds.flatMap((groupId) => [...(groupDeployments.get(groupId) ?? [])]), group.available);
-      }
-      const providersOf = (deploymentIds: Iterable<string>): string[] => [...new Set([...deploymentIds].flatMap((deploymentId) => {
-        const provider = providerOf.get(deploymentId);
-        return provider === undefined ? [] : [provider];
-      }))].sort();
-      const names = providerDisplayNames(current);
-      const providerCatalogue = current.compiledAuthoring?.catalogue as CatalogueArtifact | undefined;
+      const fixed = fixedCatalogueOf(currentApp, current);
+      // Readiness changes between requests (credentials, health), so what reads it is read for each view, once,
+      // and only when a reader asks for it: each of these walks every admitted Group.
+      // For one workspace, only what its own keys can reach is ready: a key pool may leave it out.
+      const ready = once(() => new Set(runtime.readyDeploymentIds(workspaceId)));
+      const models = once(() => catalogueModels(runtime));
+      const groups = once(() => runtime.inventoryView());
+      const reach = once(() => catalogueReach(runtime, fixed.providerOf, ready(), workspaceId !== undefined));
+      const providers = once(() => {
+        const readyProviders = new Set([...fixed.providerOf].filter(([deploymentId]) => ready().has(deploymentId)).map(([, provider]) => provider));
+        return fixed.providers.map((provider) => ({ ...provider, ready: readyProviders.has(provider.id) }));
+      });
       return {
-        ...(providerCatalogue === undefined ? {} : { providerIds: providerCatalogue.providers.map((provider) => provider.providerId) }),
-        models: [...models].map(([id, { clientDialects, kind, clientProfiles }]) => ({ id, clientDialects, kind, ...(Object.keys(clientProfiles).length === 0 ? {} : { clientProfiles }) })),
-        accepts: (modelId) => accepted.has(modelId),
-        known,
-        groups: runtime.inventoryView(),
-        customModels: runtime.customModels(),
-        deployments,
-        prices: runtime.cataloguePrices(),
-        deploymentPrices: runtime.deploymentPrices(),
-        reach: [...reachOf].map(([id, entry]) => {
-          const deploymentIds = [...entry.deploymentIds].sort();
-          return { id, kind: entry.kind, providers: providersOf(deploymentIds), readyProviders: providersOf(deploymentIds.filter((deploymentId) => ready.has(deploymentId))), deploymentIds, available: entry.available };
-        }),
-        providers: [...new Set(providerOf.values())].sort().map((id) => ({
-          id,
-          displayName: id === OPERATOR_PROVIDER_ID ? CUSTOM_ENDPOINTS : names(id),
-          ready: [...providerOf].some(([deploymentId, provider]) => provider === id && ready.has(deploymentId)),
-        })),
+        ...(fixed.providerIds === undefined ? {} : { providerIds: fixed.providerIds }),
+        get models() { return models(); },
+        accepts: fixed.accepts,
+        known: fixed.known,
+        get groups() { return groups(); },
+        customModels: fixed.customModels,
+        deployments: fixed.deployments,
+        prices: fixed.prices,
+        deploymentPrices: fixed.deploymentPrices,
+        get reach() { return reach(); },
+        get providers() { return providers(); },
       };
     },
     close: async () => {
@@ -184,4 +122,132 @@ export function createCompiledGatewayController(
       await Promise.all([currentApp.runtime.close(), ...closing]);
     },
   };
+}
+
+type CompiledRuntime = CompiledGatewayApp['runtime'];
+
+/** What one published snapshot fixes in the catalogue view: none of it reads readiness. */
+interface FixedCatalogue extends Pick<ControllerCatalogue, 'providerIds' | 'accepts' | 'known' | 'customModels' | 'deployments' | 'prices' | 'deploymentPrices'> {
+  /** Each deployment's provider as access judges it: a reviewed deployment's own, or a custom model's. */
+  readonly providerOf: ReadonlyMap<string, string>;
+  readonly providers: readonly Omit<CatalogueProvider, 'ready'>[];
+}
+
+const fixedCatalogues = new WeakMap<CompiledGatewayApp, FixedCatalogue>();
+
+/** Built once for each app the controller publishes: it serves one store state, and the controller never replaces its snapshot in place. */
+function fixedCatalogueOf(app: CompiledGatewayApp, state: StoreState): FixedCatalogue {
+  let fixed = fixedCatalogues.get(app);
+  if (fixed === undefined) {
+    fixed = fixedCatalogue(app.runtime, state);
+    fixedCatalogues.set(app, fixed);
+  }
+  return fixed;
+}
+
+function fixedCatalogue(runtime: CompiledRuntime, state: StoreState): FixedCatalogue {
+  // Scoping may name any Group or ModelGroup the installed authority
+  // holds, and any served custom model, served now or not, so enabling one
+  // later needs no key to be re-issued. An inventory lists every admitted
+  // Group whatever its readiness, so these ids are fixed for the snapshot.
+  const known = Object.freeze([...new Set(
+    [...runtime.inventory(), ...runtime.modelGroupInventory(), ...runtime.unreviewedInventory()].map((group) => group.publicModelId),
+  )]);
+  const accepted = new Set(known);
+  const deployments = Object.freeze(runtime.deployments().map((deployment) => Object.freeze(deployment)));
+  // A custom model's deployment counts as the provider access judges it by: a reviewed one's, or Custom endpoints.
+  const providerOf = new Map([...deployments.map((deployment) => [deployment.deploymentId, deployment.provider] as const), ...runtime.unreviewedProviders()]);
+  const names = providerDisplayNames(state);
+  const providerCatalogue = state.compiledAuthoring?.catalogue as CatalogueArtifact | undefined;
+  return {
+    ...(providerCatalogue === undefined ? {} : { providerIds: Object.freeze(providerCatalogue.providers.map((provider) => provider.providerId)) }),
+    accepts: (modelId) => accepted.has(modelId),
+    known,
+    customModels: runtime.customModels(),
+    deployments,
+    prices: runtime.cataloguePrices(),
+    deploymentPrices: runtime.deploymentPrices(),
+    providerOf,
+    providers: Object.freeze([...new Set(providerOf.values())].sort().map((id) => Object.freeze({
+      id,
+      displayName: id === OPERATOR_PROVIDER_ID ? CUSTOM_ENDPOINTS : names(id),
+    }))),
+  };
+}
+
+/** Every model discovery lists now, with the client dialects serving it. */
+function catalogueModels(runtime: CompiledRuntime): CatalogueModel[] {
+  const hostedProviders = runtime.unreviewedHostedProviders();
+  const models = new Map<string, { clientDialects: string[]; kind: CatalogueModelKind; clientProfiles: Record<string, CompiledClientProfile> }>();
+  const sources: ReadonlyArray<readonly [CatalogueModelKind, ReadonlyArray<{
+    readonly publicModelId: string;
+    readonly clientDialectId: string;
+    readonly clientProfile?: CompiledClientProfile;
+    readonly deploymentIds?: readonly string[];
+  }>]> = [
+    ['group', runtime.discovery()],
+    ['model-group', runtime.modelGroupDiscovery()],
+    ['custom', runtime.unreviewedDiscovery()],
+  ];
+  for (const [kind, entries] of sources) {
+    for (const entry of entries) {
+      const model = models.get(entry.publicModelId) ?? { clientDialects: [], kind, clientProfiles: {} };
+      if (!model.clientDialects.includes(entry.clientDialectId)) model.clientDialects.push(entry.clientDialectId);
+      const providerHosted = entry.deploymentIds?.some((id) => hostedProviders.has(id));
+      if ((kind !== 'custom' || providerHosted === true) && entry.clientProfile !== undefined) {
+        model.clientProfiles[entry.clientDialectId] = entry.clientProfile;
+      }
+      models.set(entry.publicModelId, model);
+    }
+  }
+  return [...models].map(([id, { clientDialects, kind, clientProfiles }]) => ({ id, clientDialects, kind, ...(Object.keys(clientProfiles).length === 0 ? {} : { clientProfiles }) }));
+}
+
+/** Each enabled, listed model a key may name, served now or not, and what serves it. */
+function catalogueReach(runtime: CompiledRuntime, providerOf: ReadonlyMap<string, string>, ready: ReadonlySet<string>, scoped: boolean): CatalogueReach[] {
+  // Each of these walks every admitted Group and reads its readiness, so each is read once.
+  const inventory = runtime.inventory();
+  const modelGroupInventory = runtime.modelGroupInventory();
+  const unreviewedInventory = runtime.unreviewedInventory();
+  // An enabled Group's deployments by its id, so a ModelGroup is reached through its candidates'.
+  const groupDeployments = new Map<string, Set<string>>();
+  for (const group of inventory) {
+    if (!group.enabled) continue;
+    const held = groupDeployments.get(group.groupId) ?? new Set<string>();
+    for (const deploymentId of group.deploymentIds) held.add(deploymentId);
+    groupDeployments.set(group.groupId, held);
+  }
+  const reachOf = new Map<string, { kind: CatalogueModelKind; deploymentIds: Set<string>; available: boolean }>();
+  const reached = (id: string, kind: CatalogueModelKind, deploymentIds: Iterable<string>, available: boolean): void => {
+    const entry = reachOf.get(id) ?? { kind, deploymentIds: new Set<string>(), available: false };
+    for (const deploymentId of deploymentIds) entry.deploymentIds.add(deploymentId);
+    entry.available ||= available;
+    reachOf.set(id, entry);
+  };
+  // What a key may name: enabled and listed, and a Group only where its id addresses it.
+  for (const [kind, groups] of [['group', inventory], ['custom', unreviewedInventory]] as const) {
+    for (const group of groups) {
+      if (!group.enabled || !group.listed || !group.addressable) continue;
+      reached(group.publicModelId, kind, group.deploymentIds, group.available);
+    }
+  }
+  for (const group of modelGroupInventory) {
+    if (!group.enabled || !group.listed) continue;
+    reached(group.publicModelId, 'model-group', group.candidateGroupIds.flatMap((groupId) => [...(groupDeployments.get(groupId) ?? [])]), group.available);
+  }
+  const providersOf = (deploymentIds: Iterable<string>): string[] => [...new Set([...deploymentIds].flatMap((deploymentId) => {
+    const provider = providerOf.get(deploymentId);
+    return provider === undefined ? [] : [provider];
+  }))].sort();
+  return [...reachOf].map(([id, entry]) => {
+    const deploymentIds = [...entry.deploymentIds].sort();
+    return { id, kind: entry.kind, providers: providersOf(deploymentIds), readyProviders: providersOf(deploymentIds.filter((deploymentId) => ready.has(deploymentId))), deploymentIds,
+      // For one workspace, a model is served only through a deployment its keys can reach.
+      available: entry.available && (!scoped || deploymentIds.some((deploymentId) => ready.has(deploymentId))) };
+  });
+}
+
+function once<Value>(read: () => Value): () => Value {
+  let cached: { readonly value: Value } | undefined;
+  return () => (cached ??= { value: read() }).value;
 }

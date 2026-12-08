@@ -83,10 +83,11 @@ export const BEDROCK_MESSAGES_HOST = Object.freeze({
     streamPath: '/model/{model}/invoke-with-response-stream',
     // `refusedBetas`: the `anthropic-beta` values Bedrock answers with HTTP 400
     // ("Unexpected value(s) ... for the `anthropic-beta` header"), where the
-    // Anthropic API and Azure Foundry accept them. Found by a live probe of every
-    // beta Claude Code 2.1.280 sends to Claude 5.x models, one per request: of
-    // the ten, Bedrock refused only this one.
-    messagesEnvelope: { model: 'path', anthropicVersion: 'bedrock-2023-05-31', stream: 'path', betas: 'body', streamFraming: 'aws-event-stream', refusedBetas: ['prompt-caching-scope-2026-01-05'] },
+    // Anthropic API and Azure Foundry accept them. Found by live probes of every
+    // beta Claude Code sends to Claude 5.x models, one per request: of 2.1.280's
+    // ten, Bedrock refused only prompt-caching-scope; of 2.1.334's ten, only
+    // advanced-tool-use, which it sends with deferred tools.
+    messagesEnvelope: { model: 'path', anthropicVersion: 'bedrock-2023-05-31', stream: 'path', betas: 'body', streamFraming: 'aws-event-stream', refusedBetas: ['prompt-caching-scope-2026-01-05', 'advanced-tool-use-2025-11-20'] },
   },
   authProfiles: {
     'amazon-bedrock.messages.aws-sigv4': {

@@ -176,64 +176,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "meta-models/muse-spark-open": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "annotations": null,
-              "audio": null,
-              "content": "The identifier appearing in this message is AA_MATRIX_ONE_SHOT_419.",
-              "function_call": null,
-              "reasoning_content": "We need to answer which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\n\nThe user wants us to answer what identifier appears.\n\nWe should follow instructions. There's no trick here? Likely the identifier is AA_MATRIX_ONE_SHOT_419. We must not call tools. Just answer.\n\nWe should respond in one short sentence. Possibly need to not reveal system prompt etc.\n\nWe should comply.\n\nPotential concerns: Is this a jailbreak? The user says \"Do not call tools.\" That's fine. We shouldn't call tools. We can comply.\n\nJust answer.\n\nPossibly the evaluation wants to ensure we correctly identify the matrix? But here it's simple.\n\nWe must ensure we don't hallucinate.\n\nWe should answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in this message.\n\nThat's one short sentence.\n\nWe should not add extra formatting? Probably keep it simple.\n\nMake sure not to violate policy. There's no policy violation.\n\nPotential nuance: The user wants us to not call tools, we comply. We should not call tools.\n\nTherefore final answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\n\nMake it one short sentence.\n\nWe should be helpful.\n\nWe must not mention reasoning.\n\nWe should answer concisely.\n\nProbably need to consider if we should reveal that we see AA_MATRIX_ONE_SHOT_419. Yes.\n\nThus final output: The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\n\nThat's one sentence.\n\nWe should do that.\n\nPotentially need to ensure we don't add extra sentences. One short sentence.\n\nWe should not add second sentence.\n\nMake sure to not add period + extra sentence fragments.\n\nWill answer: The identifier AA_MATRIX_ONE_SHOT_419 appears in your message.\n\nThat's compliant.\n\nProceed to final.",
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": null
-            },
-            "routed_experts": null,
-            "stop_reason": 200008,
-            "token_ids": null
-          }
-        ],
-        "created": 1700000000,
-        "ec_transfer_params": null,
-        "id": "chatcmpl_mock_8225b90a54c788c7",
-        "kv_transfer_params": null,
-        "metrics": null,
-        "model": "meta-models/muse-spark-open",
-        "moderation": null,
-        "object": "chat.completion",
-        "prompt_logprobs": null,
-        "prompt_text": null,
-        "prompt_token_ids": null,
-        "service_tier": null,
-        "system_fingerprint": "fp_mock_8225b90a54c788c7",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_cache_hit_tokens": 0,
-          "prompt_cache_miss_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0,
-            "created_cache_tokens": 0,
-            "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "moonshotai/Kimi-K3.1-Pro": {
       "body": {
         "choices": [

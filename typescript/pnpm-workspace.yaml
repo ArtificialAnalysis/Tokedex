@@ -27,7 +27,10 @@ overrides:
   '@ai-sdk/provider-utils@4.0.30': '4.0.33'
   'esbuild@0.27.7': '0.28.1'
   'follow-redirects@1.16.1': '1.16.2'
-  'minimatch@10.2.6': '11.0.5'
+  'minimatch@10.2.6': '11.0.10'
+  'minimatch@11.0.5': '11.0.10'
+  'cross-spawn@7.0.6': '7.1.2'
+  'ws@8.21.3': '8.23.1'
   # archiver-utils (testcontainers' archiver) pins glob 10, which no patched release
   # serves; glob 14 keeps the CommonJS sync API it calls.
   'glob@10.5.0': '14.0.6'

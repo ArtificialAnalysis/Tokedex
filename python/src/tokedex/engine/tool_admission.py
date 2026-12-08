@@ -185,7 +185,7 @@ def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> Non
         path = f"$.input[{index}]"
         kind = item["type"]
         if kind == "additional_tools":
-            _closed(item, {"type", "id", "role", "tools"}, path)
+            _closed(item, {"type", "id", "idSource", "role", "tools"}, path)
             if (
                 "id" in item
                 and not isinstance(item["id"], str)
@@ -213,7 +213,7 @@ def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> Non
             "function_call",
             "function_call_output",
         }:
-            fields = {"type", "id", "callId", "name", "namespace", "status"}
+            fields = {"type", "id", "idSource", "callId", "name", "namespace", "status"}
             fields |= (
                 {"output"}
                 if kind == "function_call_output"

@@ -13,7 +13,9 @@ import { selfHostSmoke } from './smoke/self-host.ts';
 // No provider credential: the smoke asserts the compiled routes are configured
 // and never dispatches to a provider. No master key either: the first replica
 // generates one, and every later replica reads it from the shared state volume.
-const stack = new ComposeStack('tokedex-self-host', ['compose.self-host.yaml'], { OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '' });
+const stack = new ComposeStack('tokedex-self-host', ['compose.self-host.yaml'], {
+  TOKEDEX_GATEWAY_IMAGE: 'tokedex-self-host-gateway:local', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
+});
 // Scaling needs a host port RANGE: replicas cannot share one fixed port. The
 // single replica runs without it, so it proves the documented default port.
 const SCALED = { ...stack.variables, TOKEDEX_GATEWAY_PORTS: '4000-4009' };
@@ -24,6 +26,13 @@ let masterKey: string;
 function replicaUrls(): string[] {
   return [1, 2, 3].map((index) => `http://${stack.port('gateway', 4000, index)}`);
 }
+
+// An upgrade selects the release the same way on both Compose files.
+it('uses the published gateway image by default and accepts a local image tag', () => {
+  const image = (variables = stack.variables) => JSON.parse(stack.compose(['config', '--format', 'json'], variables)).services.gateway.image;
+  assert.equal(image({ ...stack.variables, TOKEDEX_GATEWAY_IMAGE: '' }), 'tokedex/gateway:latest');
+  assert.equal(image(), stack.variables['TOKEDEX_GATEWAY_IMAGE']);
+});
 
 describe('Compose self-host stack on shared Postgres and Redis', () => {
   beforeAll(() => bringUp(stack, async () => {

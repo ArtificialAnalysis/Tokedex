@@ -464,6 +464,18 @@ describe('access service', () => {
     }
   });
 
+  it('commits under the nonce its caller supplies, and writes nothing under a nonce that already landed', async () => {
+    const store = createInMemoryAccessStore();
+    const { service } = await workspacesService({ store, writeConflictRetryMs: 0 });
+    const create = (keyId: string) => ({ action: 'inference_key.create', resource: { type: 'inference_key', id: keyId }, plan: (tx: FoundationAccessTx) => tx.keys.create(INFERENCE_DRAFT, { keyId }) });
+    const first = '01J9ZX0000000000000000ABCF';
+    await service.mutate(MASTER, create(first), { nonce: 'caller-nonce' });
+    assert.equal(await store.committed('caller-nonce'), true);
+    const again = '01J9ZX0000000000000000ABCG';
+    await assert.rejects(service.mutate(MASTER, create(again), { nonce: 'caller-nonce' }), (error: unknown) => error instanceof AccessApiError && error.code === 'write_conflict');
+    assert.equal(await store.getKey(again), undefined);
+  });
+
   it('refuses every write with audit_disabled when auditing is off', async () => {
     const coordinator = createMutationCoordinator({ mode: 'off' });
     const { service, store } = await workspacesService({ coordinator });

@@ -162,6 +162,12 @@ export function resolveBootstrapMasterKey(env: Env, opts: MasterKeyProvisioningO
  * value is a usable key at all is checked where it is read, so a boot that
  * does not read it is not stopped by it.
  */
+/** The master key the deployment sets, checked as startup checks it; undefined when none is set. */
+export function suppliedMasterKey(env: Env): string | undefined {
+  assertSuppliedMasterKeyShape(env);
+  return nonEmpty(env[MASTER_KEY_ENV]);
+}
+
 export function assertSuppliedMasterKeyShape(env: Env): void {
   assertMasterKeyShapeAllowed(presentValue(env[MASTER_KEY_ENV]));
 }

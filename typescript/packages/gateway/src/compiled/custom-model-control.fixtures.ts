@@ -157,7 +157,7 @@ export function describeSharedGateway(cases: SharedGatewayCases): void {
     const controller = createCompiledGatewayController(emptyState(), { createDeps: (state) => createCompiledGatewayDepsFromStore(depsFor(state)) });
     const wrapper = new InMemoryKeyWrapper();
     const plane = await createAccessControlPlane(runtime, { masterKeyVerifier: computeMasterKeyVerifier(MASTER, ENV), env: ENV, bindHost: '127.0.0.1',
-      catalogue: () => controller.catalogue?.(), coordinator: harness.coordinator, now: () => harness.now, alerts: { keyWrapper: () => wrapper } });
+      catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId), coordinator: harness.coordinator, now: () => harness.now, alerts: { keyWrapper: () => wrapper } });
     const persisted: StoreState[] = [];
     const directory = mkdtempSync(join(tmpdir(), 'aa-custom-write-boundary-'));
     afterAll(() => rmSync(directory, { recursive: true, force: true }));

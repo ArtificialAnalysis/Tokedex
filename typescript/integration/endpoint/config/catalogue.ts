@@ -11,16 +11,32 @@ import { getInstalledRuntime } from "../../../packages/provider-runtime-assets/d
 import { getInstalledRouterPlan } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
 import type { CompiledAuthorityDocument } from "../targets/compiled-route.ts";
 
-const read = new Map<string, CatalogueContents>();
+function freeze<Value>(value: Value): Value {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 
-/** Read a routing view, including installed detached routers only for the default catalogue. */
+// Frozen because every reader of a path in the process shares its value. A
+// path is read once: a file rewritten in place is not read again.
+const contentsByPath = new Map<string, CatalogueContents>();
+const routeViewsByPath = new Map<string, CompiledAuthorityDocument>();
+
+/**
+ * Read a routing view, including installed detached routers only for the
+ * default catalogue. Shared and frozen like the contents.
+ */
 export function readCatalogue(
   path: string | undefined,
   view: "routes",
 ): CompiledAuthorityDocument;
 /**
  * The reviewed catalogue file, through its full-file boundary, so the
- * `compiled` section is hydrated. Each call returns a fresh copy.
+ * `compiled` section is hydrated. Every call for a path returns the same
+ * deep-frozen value: a caller that edits what it reads takes
+ * `structuredClone` of it.
  */
 export function readCatalogue(path?: string): CatalogueContents;
 export function readCatalogue(path = CATALOGUE_PATH, view?: "routes") {
@@ -30,15 +46,15 @@ export function readCatalogue(path = CATALOGUE_PATH, view?: "routes") {
 }
 
 function readCatalogueFile(path: string): CatalogueContents {
-  let contents = read.get(path);
+  let contents = contentsByPath.get(path);
   if (contents === undefined) {
-    contents = validateCatalogueFile(JSON.parse(readFileSync(path, "utf8")));
-    read.set(path, contents);
+    contents = freeze(
+      validateCatalogueFile(JSON.parse(readFileSync(path, "utf8"))),
+    );
+    contentsByPath.set(path, contents);
   }
-  return structuredClone(contents);
+  return contents;
 }
-
-let installedRouteView: CompiledAuthorityDocument | undefined;
 
 function routeView(compiled: CatalogueContents["compiled"]) {
   const {
@@ -57,26 +73,38 @@ function routeView(compiled: CatalogueContents["compiled"]) {
   } as CompiledAuthorityDocument;
 }
 
+/** The default catalogue's compiled section, with the installed detached routers. */
+function installedCompiled(): CatalogueContents["compiled"] {
+  const { compiled, registries, modelMetadata } =
+    readCatalogueFile(CATALOGUE_PATH);
+  const installed = getInstalledRuntime();
+  if (
+    !isDeepStrictEqual(compiled, installed.compiled) ||
+    !isDeepStrictEqual(registries, installed.registries) ||
+    !isDeepStrictEqual(modelMetadata, installed.modelMetadata)
+  ) {
+    throw new Error(
+      "Installed runtime differs from expected catalogue; rebuild runtime assets before resolving endpoint routes",
+    );
+  }
+  return {
+    ...compiled,
+    modelGroups: [...getInstalledRouterPlan().modelGroups],
+  };
+}
+
 /** Routing evidence only, not a sealed input to any runtime. */
 function readEndpointAuthority(path: string) {
-  if (path !== CATALOGUE_PATH)
-    return routeView(readCatalogueFile(path).compiled);
-  if (installedRouteView === undefined) {
-    const { compiled, registries, modelMetadata } = readCatalogueFile(path);
-    const installed = getInstalledRuntime();
-    if (
-      !isDeepStrictEqual(compiled, installed.compiled) ||
-      !isDeepStrictEqual(registries, installed.registries) ||
-      !isDeepStrictEqual(modelMetadata, installed.modelMetadata)
-    ) {
-      throw new Error(
-        "Installed runtime differs from expected catalogue; rebuild runtime assets before resolving endpoint routes",
-      );
-    }
-    installedRouteView = routeView({
-      ...compiled,
-      modelGroups: structuredClone([...getInstalledRouterPlan().modelGroups]),
-    });
+  let view = routeViewsByPath.get(path);
+  if (view === undefined) {
+    view = freeze(
+      routeView(
+        path === CATALOGUE_PATH
+          ? installedCompiled()
+          : readCatalogueFile(path).compiled,
+      ),
+    );
+    routeViewsByPath.set(path, view);
   }
-  return structuredClone(installedRouteView);
+  return view;
 }

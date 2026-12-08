@@ -21,7 +21,8 @@ export default defineConfig({
     dir: ROOT,
     include: ['test/agent-clients.test.mjs'],
     pool: 'forks',
-    testTimeout: 0,
-    hookTimeout: 0,
+    // A hang ceiling, not a speed watchdog: one generous limit for every test and hook (AGENTS.md).
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
   },
 });

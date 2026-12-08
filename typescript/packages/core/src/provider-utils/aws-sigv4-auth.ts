@@ -2,6 +2,7 @@ import { ConfigurationError } from '../errors.js';
 import { signAwsRequest } from './aws-sigv4.js';
 import type { RequestAuthorizer } from './request-authorization.js';
 import type { CredentialCandidate, CredentialScope } from './request-authorizers.js';
+import { workloadIdentityUse } from './workload-identity.js';
 
 /**
  * AWS Signature Version 4 with an IAM access key. The deployment's credential
@@ -141,7 +142,8 @@ export function awsSigV4Authorizer(input: AwsSigV4AuthProfile, scope: Credential
 async function companionOrRefuse(companion: NonNullable<CredentialCandidate['readCompanion']>, candidate: CredentialCandidate, name: string): Promise<string> {
   let value: string | undefined;
   try { value = await companion.call(candidate, name); } catch { refused(); }
-  if (!usable(value) || /\s/u.test(value)) refused();
+  // A JSON document (a principal or a key file) is never sent as an API key.
+  if (!usable(value) || /\s/u.test(value) || value.startsWith('{')) refused();
   return value;
 }
 
@@ -157,8 +159,12 @@ function bearer(request: Parameters<RequestAuthorizer>[0], context: Parameters<R
 /**
  * Whether a profile can authorize with what is set: its credential and every
  * required companion, or, for a SigV4 profile that names one, a Bedrock API key alone.
+ * With a first-party workload identity, a principal that is set decides alone:
+ * ready where this host mints for it, and the key beside it is ignored.
  */
-export function authorizationReady(profile: { readonly type: string }, credentialSet: boolean, companionSet: (name: string) => boolean): boolean {
+export function authorizationReady(profile: { readonly type: string }, credentialSet: boolean, companionSet: (name: string) => boolean,
+  workloadIdentity?: { readonly principalSet: boolean; readonly admits: () => boolean }): boolean {
+  if (workloadIdentity !== undefined && workloadIdentityUse(workloadIdentity.principalSet, credentialSet).principal) return workloadIdentity.admits();
   const bearerToken = profile.type === 'aws-sigv4' ? (profile as AwsSigV4AuthProfile).bearerTokenReference : undefined;
   // The key pair complete, or else the profile's Bedrock API key.
   return (credentialSet && companionReferences(profile).required.every(companionSet)) || (bearerToken !== undefined && companionSet(bearerToken));

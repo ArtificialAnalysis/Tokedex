@@ -1,6 +1,6 @@
 import type { CompiledOperationContract, JsonValue } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
-import { compiledRequestBehaviorBindings, compiledRequestDecisionRelevant } from '@tokedex/engine';
+import { compiledGroupDefaultEffortRequest, compiledRequestBehaviorBindings, compiledRequestDecisionRelevant } from '@tokedex/engine';
 import { createInvocationSecretRegistry, type CanonicalResponseRequest } from '@tokedex/core/ir';
 import { decodeChatSdkRequest, decodeRequest } from '../../packages/codecs/dist/openai-chat/index.js';
 import { decodeCompiledAnthropicRequest } from '../../packages/codecs/dist/anthropic/index.js';
@@ -17,7 +17,47 @@ type Adapter = CatalogueRuntime['registries']['adapter']['manifests'][number]['o
 type Group = CatalogueRuntime['compiled']['deploymentGroups'][number];
 type Obligations = ReturnType<typeof capabilityObligations>;
 type Parameters = Record<string, JsonValue>;
+type Deployment = CatalogueRuntime['compiled']['deployments'][number];
+type Keying = 'keyed' | 'unkeyed';
 const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as JsonValue;
+
+// Which fields of a member and of its proof Group enter a member cell's key. A
+// cell proves that one deployment answers one request shape through a route
+// pinned to that member, with no fallback and one attempt on a first turn, so
+// a field stays out only when it cannot change what that route sends or
+// receives. A new field fails typecheck here until it is classified, and an
+// unclassified one found at run time leaves the cell unresolved.
+const DEPLOYMENT_KEYING = {
+  adapterManifestRef: 'keyed', credentialResolverRef: 'keyed', deploymentId: 'keyed', enabled: 'keyed', endpointId: 'keyed', limits: 'keyed', modelId: 'keyed', modelPathSegments: 'keyed',
+  native: 'keyed', nativeTransport: 'keyed', providerApiId: 'keyed', providerApiOrigin: 'keyed', providerId: 'keyed', providerTenantId: 'keyed',
+  slotResolverRefs: 'keyed', slots: 'keyed', trustedImplementationId: 'keyed', upstreamModelId: 'keyed', wireModelId: 'keyed',
+  // Entered scoped to the cell, beside the route.
+  operations: 'unkeyed',
+  // Outside the synchronous request a cell proves.
+  nativeBatch: 'unkeyed', nativeBatchTransport: 'unkeyed', variants: 'unkeyed',
+  // Measured speed sets the charge for a cut stream; it never shapes a request.
+  medianAnswerOutputTokensPerSecond: 'unkeyed',
+} as const satisfies Record<keyof Deployment, Keying>;
+const GROUP_KEYING = {
+  addressable: 'keyed', canonicalModelId: 'keyed', capabilities: 'keyed', clientDialectId: 'keyed', deploymentIds: 'keyed', enabled: 'keyed',
+  groupId: 'keyed', operation: 'keyed', projectionContract: 'keyed', publicModelId: 'keyed', routing: 'keyed', totalNativeAttemptCeiling: 'keyed',
+  discovery: 'unkeyed',
+  // Retries and fallback act only after a failed attempt, and the proof route
+  // pins one member, with one attempt on a first turn.
+  routingStrategy: 'unkeyed',
+} as const satisfies Record<keyof Group, Keying>;
+const ROUTING_KEYING = {
+  capabilityRoutes: 'keyed', fallbackRules: 'keyed', maxTotalNativeAttempts: 'keyed',
+  // Act only after a failed attempt.
+  maxRequestNativeAttempts: 'unkeyed', withinGroupRetryableFailureClasses: 'unkeyed',
+} as const satisfies Record<keyof Group['routing'], Keying>;
+
+function keyed<T extends object>(value: T, keying: Record<keyof T, Keying>): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([field]) => {
+    if (!Object.hasOwn(keying, field)) throw new Error('Unclassified cell authority field');
+    return keying[field as keyof T] === 'keyed';
+  })) as Partial<T>;
+}
 
 function responsesRequest(body: Record<string, unknown>): CanonicalResponseRequest {
   const sensitiveValues = createInvocationSecretRegistry(() => 'offline-proof');
@@ -47,8 +87,10 @@ function selection(obligations: Obligations, operation: Operation, kind: string,
   let ids = obligations.cellBindings(operation, kind);
   if (!ids) throw new Error('No maintained dependency selection');
   // Decode the writer's actual native body, including the distinction between
-  // a Responses string input and a Chat message history.
-  const request = cellRequest(operation, kind, parameters, fidelity);
+  // a Responses string input and a Chat message history. A request that omits
+  // effort is served with the Group's default, so it exercises that binding.
+  const decoded = cellRequest(operation, kind, parameters, fidelity);
+  const request = decoded && projection ? compiledGroupDefaultEffortRequest(projection, operation, decoded) : decoded;
   if (request) {
     ids = new Set(compiledRequestBehaviorBindings(request, operation, obligations.contracts).map((entry) => entry.behaviorContractId));
     for (const id of ids) obligations.contracts.get(id)?.requiredBehaviorContractIds.forEach((id) => ids!.add(id));
@@ -65,13 +107,22 @@ function selection(obligations: Obligations, operation: Operation, kind: string,
 }
 type Selection = ReturnType<typeof selection>;
 
-function scopedOperation<T extends Pick<Operation, 'effectiveBehaviorBindings' | 'fidelityAdmission' | 'reviewedDegradationApprovals'>>(value: T, scope: Selection, fidelity?: CellFidelity) {
+// The mode a cell is served under: its own, the whole admission when the cell
+// names none, or null when no mode can change how its request is served.
+type Mode = CellFidelity | null | undefined;
+function modes<T extends string>(modes: readonly T[], mode: Mode): T[] | undefined {
+  return mode === null ? undefined : mode ? modes.filter((entry) => entry === mode.fidelity) : [...modes];
+}
+
+function scopedOperation<T extends Pick<Operation, 'effectiveBehaviorBindings' | 'fidelityAdmission' | 'reviewedDegradationApprovals'>>(value: T, scope: Selection, fidelity?: Mode) {
+  const { defaultMode, requestModes, ...admission } = value.fidelityAdmission;
   return {
     ...value,
     effectiveBehaviorBindings: scope.bindings(value.effectiveBehaviorBindings),
     fidelityAdmission: {
-      ...value.fidelityAdmission,
-      ...(fidelity ? { defaultMode: fidelity.fidelity, requestModes: value.fidelityAdmission.requestModes.filter((mode) => mode === fidelity.fidelity) } : {}),
+      ...admission,
+      defaultMode: fidelity === null ? undefined : fidelity?.fidelity ?? defaultMode,
+      requestModes: modes(requestModes, fidelity),
       degradationDecisions: value.fidelityAdmission.degradationDecisions.filter(scope.relevant),
     },
     reviewedDegradationApprovals: (value.reviewedDegradationApprovals ?? []).filter(scope.relevant),
@@ -89,16 +140,16 @@ function scopedAdapter(adapter: Adapter, operation: Operation, scope: Selection)
   };
 }
 
-function scopedGroup(group: Group, scope: Selection, fidelity?: CellFidelity) {
-  const { discovery: _discovery, ...proof } = group;
+function scopedGroup(proof: Group, scope: Selection, fidelity: Mode) {
   return {
-    ...proof, capabilities: proof.capabilities.filter((id) => scope.capabilities.has(id)),
+    ...keyed(proof, GROUP_KEYING), routing: keyed(proof.routing, ROUTING_KEYING),
+    capabilities: proof.capabilities.filter((id) => scope.capabilities.has(id)),
     operation: scopedOperation(proof.operation, scope, fidelity),
     projectionContract: {
       ...proof.projectionContract, behaviorCeiling: scope.bindings(proof.projectionContract.behaviorCeiling),
       fidelityCeiling: {
         ...proof.projectionContract.fidelityCeiling,
-        ...(fidelity ? { allowedRequestModes: proof.projectionContract.fidelityCeiling.allowedRequestModes.filter((mode) => mode === fidelity.fidelity) } : {}),
+        allowedRequestModes: modes(proof.projectionContract.fidelityCeiling.allowedRequestModes, fidelity),
         allowedDegradationIds: proof.projectionContract.fidelityCeiling.allowedDegradationIds.filter((id) => scope.degradationIds.has(id)),
         reportCarriers: proof.projectionContract.fidelityCeiling.reportCarriers.filter(scope.carrier),
       },
@@ -106,15 +157,14 @@ function scopedGroup(group: Group, scope: Selection, fidelity?: CellFidelity) {
   };
 }
 
-function memberAuthority(runtime: CatalogueRuntime, target: Target, scope: Selection, fidelity?: CellFidelity) {
+function memberAuthority(runtime: CatalogueRuntime, target: Target, scope: Selection, fidelity?: Mode) {
   const member = runtime.compiled.deployments.find((entry) => entry.deploymentId === target.id)!;
   const operation = member.operations.find((entry) => entry.operationId === target.operation && entry.providerDialectId === target.dialect)!;
   const manifest = runtime.registries.adapter.manifests.find((entry) => entry.adapterId === member.adapterManifestRef.adapterId && entry.adapterVersion === member.adapterManifestRef.adapterVersion);
   const adapter = manifest?.operations.find((entry) => entry.operationId === operation.operationId);
   if (!manifest || !adapter) throw new Error('Unresolved adapter operation');
-  const { variants: _variants, nativeBatch: _nativeBatch, nativeBatchTransport: _batchTransport, operations: _operations, credentialResolverRef: _credentials, ...route } = member;
   return {
-    route, operation: scopedOperation(operation, scope, fidelity),
+    route: keyed(member, DEPLOYMENT_KEYING), operation: scopedOperation(operation, scope, fidelity),
     adapter: { adapterId: manifest.adapterId, adapterVersion: manifest.adapterVersion, trustedImplementationId: manifest.trustedImplementationId, operation: scopedAdapter(adapter, operation, scope) },
   };
 }
@@ -126,9 +176,11 @@ function captureAuthority(runtime: CatalogueRuntime, obligations: Obligations, t
   // implicit effort pinning still reads the member's own fidelity decisions.
   const selectedOperation = { ...operation, effectiveBehaviorBindings: proof?.operation.effectiveBehaviorBindings ?? operation.effectiveBehaviorBindings };
   const scope = selection(obligations, selectedOperation, kind, parameters, fidelity, proof?.operation);
-  // Basic requests omit the header: their effective default matters, not
-  // availability of a different mode they did not request.
-  const mode = fidelity ?? { fidelity: (proof?.operation ?? operation).fidelityAdmission.defaultMode };
+  // Basic requests omit the header, so they are served under the default mode,
+  // not a mode they did not request. With no degradation relevant to the
+  // request, every mode serves it alike and the mode stays out of the key.
+  const decisions = [operation, proof?.operation].flatMap((entry) => entry ? [...entry.fidelityAdmission.degradationDecisions, ...entry.reviewedDegradationApprovals ?? []] : []);
+  const mode = fidelity ?? (decisions.some(scope.relevant) ? { fidelity: (proof?.operation ?? operation).fidelityAdmission.defaultMode } : null);
   return {
     member: memberAuthority(runtime, target, scope, mode),
     proofRoute: proof ? scopedGroup(proof, scope, mode) : null,

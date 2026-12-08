@@ -44,7 +44,7 @@ tdx providers keys list [flags]
 
 | Field | Type | Description |
 |---|---|---|
-| `bindings` | public-binding[] | Binding names, source kinds, what the catalogue binds each as (key, companion, bearer-token or slot) and optional public setting with label and value. |
+| `bindings` | public-binding[] | Binding names, source kinds, what the catalogue binds each as (key, companion, bearer-token or slot), optional public setting with label and value, and a warning when the gateway ignores the binding or cannot use it. |
 
 ## tdx providers keys set
 

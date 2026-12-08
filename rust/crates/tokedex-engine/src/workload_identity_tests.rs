@@ -1,0 +1,859 @@
+//! The minter reproduces the shared workload identity vector, and keeps the
+//! behaviour the vector does not script.
+use super::*;
+use crate::config::IdentityTokenRead;
+use async_trait::async_trait;
+use futures::future::BoxFuture;
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicU64, Ordering};
+use tokedex_core::errors::{NetworkErrorSubkind, ProviderErrorSubkind};
+use tokedex_core::transport::{HttpRequest, HttpResponse};
+
+fn vector() -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../conformance/vectors/workload-identity/minting.json");
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("conformance: cannot read {}: {error}", path.display()));
+    serde_json::from_str(&text).expect("vector json")
+}
+
+fn exchange_named(name: &str) -> Exchange {
+    [Exchange::OpenAiTokenExchange, Exchange::AnthropicJwtBearer]
+        .into_iter()
+        .find(|exchange| exchange.name() == name)
+        .unwrap_or_else(|| panic!("unknown exchange {name}"))
+}
+
+fn binding_named(name: &str) -> &'static Binding {
+    &BINDINGS
+        .iter()
+        .find(|(implementation, _)| *implementation == name)
+        .expect("a reviewed binding")
+        .1
+}
+
+fn strings(value: &Value) -> BTreeMap<String, String> {
+    value
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(name, value)| (name.clone(), value.as_str().unwrap().to_owned()))
+        .collect()
+}
+
+type Respond = Box<dyn FnMut(usize, &Value) -> Result<HttpResponse, RouterError> + Send>;
+
+/// A token endpoint: records each exchange and answers it with `respond(n, body)`, n counting from 1.
+struct Issuer {
+    endpoint: &'static str,
+    exchanges: Mutex<Vec<Value>>,
+    respond: Mutex<Respond>,
+}
+
+impl Issuer {
+    fn new(endpoint: &'static str, respond: Respond) -> Arc<Self> {
+        Arc::new(Self {
+            endpoint,
+            exchanges: Mutex::default(),
+            respond: Mutex::new(respond),
+        })
+    }
+    fn bodies(&self) -> Vec<Value> {
+        self.exchanges
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|exchange| exchange["body"].clone())
+            .collect()
+    }
+}
+
+#[async_trait]
+impl HttpTransport for Issuer {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        _: RequestContext,
+    ) -> Result<HttpResponse, RouterError> {
+        assert_eq!(request.url, self.endpoint);
+        let n = {
+            let mut exchanges = self.exchanges.lock().unwrap();
+            exchanges.push(json!({"headers": request.headers, "body": request.body}));
+            exchanges.len()
+        };
+        (self.respond.lock().unwrap())(n, &request.body)
+    }
+}
+
+fn json_response(body: &Value) -> Result<HttpResponse, RouterError> {
+    Ok(HttpResponse::bytes(200, body.to_string()))
+}
+
+fn status(code: u16) -> Result<HttpResponse, RouterError> {
+    Ok(HttpResponse::bytes(code, r#"{"error":"fixture"}"#))
+}
+
+fn connection_reset() -> Result<HttpResponse, RouterError> {
+    Err(RouterError::Network {
+        subkind: NetworkErrorSubkind::Other,
+        provider: "fixture".into(),
+        model: String::new(),
+        admitted_fidelity: None,
+        message: "connection reset".into(),
+        source: None,
+    })
+}
+
+fn source(
+    binding: &str,
+    read: impl Fn() -> Option<String> + Send + Sync + 'static,
+) -> IdentitySource {
+    let read = Arc::new(read);
+    IdentitySource {
+        binding: binding.to_owned(),
+        read: Arc::new(move || {
+            let read = read.clone();
+            Box::pin(async move { read() })
+        }),
+    }
+}
+
+fn credential_fault(error: &RouterError) -> bool {
+    matches!(
+        error,
+        RouterError::Provider {
+            subkind: ProviderErrorSubkind::Authentication,
+            credential_fault: true,
+            ..
+        }
+    )
+}
+
+#[test]
+fn the_reviewed_bindings_are_the_vectors() {
+    let bindings: Map<String, Value> = BINDINGS
+        .iter()
+        .map(|(implementation, binding)| {
+            let mut row = json!({
+                "providerId": binding.provider_id,
+                "origin": binding.origin,
+                "exchange": binding.federation.exchange().name(),
+                "tokenEndpoint": binding.token_endpoint,
+                "reference": binding.reference,
+            });
+            if let Federation::AnthropicJwtBearer { anthropic_beta } = binding.federation {
+                row["anthropicBeta"] = json!(anthropic_beta);
+            }
+            ((*implementation).to_owned(), row)
+        })
+        .collect();
+    assert_eq!(Value::Object(bindings), vector()["bindings"]);
+}
+
+#[test]
+fn principals_parse_as_the_vector_says() {
+    let vector = vector();
+    let cases = vector["principals"].as_array().expect("principals");
+    assert!(cases.len() >= 9, "the vector lost its principal cases");
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let exchange = exchange_named(case["exchange"].as_str().unwrap());
+        let parsed = parse_principal(exchange, case["text"].as_str().unwrap());
+        let expected = &case["expected"];
+        match (parsed, expected.get("refused")) {
+            (Err(refused), Some(expected)) => assert_eq!(refused, *expected, "{name}"),
+            (Ok(principal), None) => {
+                assert_eq!(principal.exchange, exchange, "{name}");
+                assert_eq!(principal.source, expected["source"], "{name}");
+                let ids: Map<String, Value> = principal
+                    .ids
+                    .iter()
+                    .map(|(field, id)| ((*field).to_owned(), json!(id)))
+                    .collect();
+                assert_eq!(Value::Object(ids), expected["ids"], "{name}");
+            }
+            (parsed, _) => panic!("{name}: {:?}", parsed.map(|p| p.source)),
+        }
+    }
+}
+
+// What the vector's mock issuer is told to do for the current step.
+#[derive(Default)]
+struct StepIssuer {
+    status: Option<u16>,
+    network: bool,
+}
+
+#[tokio::test]
+async fn every_script_mints_as_the_vector_says() {
+    let vector = vector();
+    let scripts = vector["scripts"].as_array().expect("scripts");
+    assert!(scripts.len() >= 2, "the vector lost its scripts");
+    for script in scripts {
+        let name = script["name"].as_str().unwrap();
+        let binding = binding_named(script["binding"].as_str().unwrap());
+        let clock = Arc::new(AtomicU64::new(script["startMs"].as_u64().unwrap()));
+        let token = Arc::new(Mutex::new(String::new()));
+        let step_issuer = Arc::new(Mutex::new(StepIssuer::default()));
+        let prefix = script["tokenPrefix"].as_str().unwrap().to_owned();
+        let issuer = Issuer::new(binding.token_endpoint, {
+            let (clock, step_issuer, prefix) = (clock.clone(), step_issuer.clone(), prefix.clone());
+            let single_use = script["singleUse"] == true;
+            let expires_in = script["expiresIn"].as_u64().unwrap();
+            let mut accepted = BTreeSet::new();
+            Box::new(move |n, body| {
+                let assertion = body
+                    .get("subject_token")
+                    .or_else(|| body.get("assertion"))
+                    .and_then(Value::as_str)
+                    .expect("the token request carries an identity token")
+                    .to_owned();
+                let step = step_issuer.lock().unwrap();
+                if step.network {
+                    return connection_reset();
+                }
+                if let Some(code) = step.status {
+                    return status(code);
+                }
+                if single_use && accepted.contains(&assertion) {
+                    return status(401);
+                }
+                accepted.insert(assertion);
+                let mut answer = json!({"access_token": format!("{prefix}{n}"), "token_type": "Bearer", "expires_in": expires_in});
+                if binding.federation.exchange() == Exchange::OpenAiTokenExchange {
+                    answer["expires_at"] = json!(clock.load(Ordering::SeqCst) / 1000 + expires_in);
+                }
+                json_response(&answer)
+            })
+        });
+        // How long each source read takes on the clock during the current step.
+        let read_ms = Arc::new(AtomicU64::new(0));
+        let start = || {
+            let (read, read_clock, read_ms) = (token.clone(), clock.clone(), read_ms.clone());
+            let now = clock.clone();
+            Minter::new(
+                BTreeMap::from([(
+                    "pod".to_owned(),
+                    source(binding.reference, move || {
+                        read_clock.fetch_add(read_ms.load(Ordering::SeqCst), Ordering::SeqCst);
+                        Some(read.lock().unwrap().clone())
+                    }),
+                )]),
+                issuer.clone(),
+                Arc::new(move || now.load(Ordering::SeqCst)),
+            )
+        };
+        let mut minter = start();
+        let principal = script["principal"].as_str().unwrap();
+        let secrets: Vec<String> = serde_json::from_str::<Map<String, Value>>(principal)
+            .unwrap()
+            .values()
+            .map(|value| value.as_str().unwrap().to_owned())
+            .chain(std::iter::once(prefix.clone()))
+            .chain(
+                script["steps"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|step| step["token"].as_str().map(str::to_owned)),
+            )
+            .collect();
+        let steps = script["steps"].as_array().unwrap();
+        assert!(!steps.is_empty(), "{name}: the vector lost its steps");
+        for (index, step) in steps.iter().enumerate() {
+            let label = format!("{name}: step {index}");
+            clock.fetch_add(step["advanceMs"].as_u64().unwrap(), Ordering::SeqCst);
+            if let Some(next) = step["token"].as_str() {
+                next.clone_into(&mut token.lock().unwrap());
+            }
+            if step["restart"] == true {
+                minter = start();
+            }
+            read_ms.store(step["readMs"].as_u64().unwrap_or(0), Ordering::SeqCst);
+            *step_issuer.lock().unwrap() = StepIssuer {
+                status: step["issuerStatus"]
+                    .as_u64()
+                    .map(|code| u16::try_from(code).unwrap()),
+                network: match step.get("issuerFailure").map(Value::as_str) {
+                    None => false,
+                    Some(Some("network")) => true,
+                    Some(other) => panic!("{label}: unknown issuerFailure {other:?}"),
+                },
+            };
+            let before = issuer.exchanges.lock().unwrap().len();
+            let mut headers = strings(&script["requestHeaders"]);
+            let result = authorize(
+                Some(&minter),
+                Authorization {
+                    binding,
+                    scope: ["tenant", "default", "KEY", "KEY"],
+                    principal: Some(principal.to_owned()),
+                    profile_header: script["profile"]["header"].as_str().unwrap(),
+                },
+                &mut headers,
+                &RequestContext::default(),
+                &mut Vec::new(),
+            )
+            .await;
+            match step["refused"].as_str() {
+                None => {
+                    let minted = result.unwrap_or_else(|error| panic!("{label}: {error:?}"));
+                    assert!(minted, "{label}");
+                    assert_eq!(headers, strings(&step["sent"]), "{label}");
+                }
+                Some("credential-fault") => {
+                    let error = result.expect_err(&label);
+                    assert!(credential_fault(&error), "{label}: {error:?}");
+                    let shown = format!("{error} {error:?}");
+                    for secret in &secrets {
+                        assert!(!shown.contains(secret.as_str()), "{label}: {shown}");
+                    }
+                }
+                Some(other) => panic!("{label}: unknown refusal {other}"),
+            }
+            minter.settled().await;
+            let exchanges = issuer.exchanges.lock().unwrap();
+            assert!(
+                exchanges.len() <= before + 1,
+                "{label}: one exchange per step"
+            );
+            let exchange = exchanges.get(before).cloned().unwrap_or(Value::Null);
+            assert_eq!(exchange, step["exchange"], "{label}: exchange");
+        }
+    }
+}
+
+const OPENAI_PRINCIPAL: &str =
+    r#"{"identityProviderId":"idp-fixture","serviceAccountId":"sa-fixture","source":"pod"}"#;
+
+// Synthetic JWT-shaped identity tokens.
+fn jwt(n: u32) -> String {
+    format!("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.sig-{n}")
+}
+
+fn hour(n: usize, now: u64) -> Result<HttpResponse, RouterError> {
+    json_response(
+        &json!({"access_token": format!("minted-{n}"), "token_type": "Bearer", "expires_in": 3600, "expires_at": now / 1000 + 3600}),
+    )
+}
+
+/// One OpenAI minter over the source `pod`, on a clock the test moves.
+struct Harness {
+    clock: Arc<AtomicU64>,
+    issuer: Arc<Issuer>,
+    minter: Minter,
+}
+
+impl Harness {
+    fn openai(
+        read: impl Fn() -> Option<String> + Send + Sync + 'static,
+        respond: impl FnMut(usize, u64) -> Result<HttpResponse, RouterError> + Send + 'static,
+    ) -> Self {
+        let clock = Arc::new(AtomicU64::new(1_000_000_000_000));
+        let mut respond = respond;
+        let issuer = Issuer::new(BINDINGS[0].1.token_endpoint, {
+            let clock = clock.clone();
+            Box::new(move |n, _| respond(n, clock.load(Ordering::SeqCst)))
+        });
+        let now = clock.clone();
+        let minter = Minter::new(
+            BTreeMap::from([("pod".to_owned(), source(BINDINGS[0].1.reference, read))]),
+            issuer.clone(),
+            Arc::new(move || now.load(Ordering::SeqCst)),
+        );
+        Self {
+            clock,
+            issuer,
+            minter,
+        }
+    }
+    fn advance(&self, ms: u64) {
+        self.clock.fetch_add(ms, Ordering::SeqCst);
+    }
+    async fn send(
+        &self,
+        minter: Option<&Minter>,
+        principal: &str,
+        sensitive: &mut Vec<String>,
+    ) -> Result<BTreeMap<String, String>, RouterError> {
+        let mut headers = BTreeMap::from([
+            ("authorization".to_owned(), "caller".to_owned()),
+            ("content-type".to_owned(), "application/json".to_owned()),
+        ]);
+        authorize(
+            minter,
+            Authorization {
+                binding: &BINDINGS[0].1,
+                scope: [
+                    "tenant",
+                    "openai-default",
+                    "OPENAI_API_KEY",
+                    "OPENAI_API_KEY",
+                ],
+                principal: Some(principal.to_owned()),
+                profile_header: "authorization",
+            },
+            &mut headers,
+            &RequestContext::default(),
+            sensitive,
+        )
+        .await?;
+        Ok(headers)
+    }
+    async fn bearer(&self, principal: &str) -> String {
+        let headers = self
+            .send(Some(&self.minter), principal, &mut Vec::new())
+            .await
+            .unwrap();
+        headers["authorization"].clone()
+    }
+}
+
+#[tokio::test]
+async fn the_principal_the_identity_token_and_the_minted_token_are_registered_as_sensitive() {
+    let h = Harness::openai(|| Some(jwt(1)), hour);
+    let mut sensitive = Vec::new();
+    let headers = h
+        .send(Some(&h.minter), OPENAI_PRINCIPAL, &mut sensitive)
+        .await
+        .unwrap();
+    assert_eq!(headers["authorization"], "Bearer minted-1");
+    for secret in ["minted-1", OPENAI_PRINCIPAL, jwt(1).as_str()] {
+        assert!(sensitive.iter().any(|value| value == secret), "{secret}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_deadline_bounds_the_source_read_and_the_exchange_and_a_source_that_answers_late_is_never_exchanged()
+ {
+    let clock = Arc::new(AtomicU64::new(1_000_000_000_000));
+    let issuer = Issuer::new(
+        BINDINGS[0].1.token_endpoint,
+        Box::new(|n, _| hour(n, 1_000_000_000_000)),
+    );
+    let read: IdentityTokenRead = Arc::new(|| -> BoxFuture<'static, Option<String>> {
+        Box::pin(async {
+            tokio::time::sleep(Duration::from_secs(31)).await;
+            Some(jwt(1))
+        })
+    });
+    let now = clock.clone();
+    let minter = Minter::new(
+        BTreeMap::from([(
+            "pod".to_owned(),
+            IdentitySource {
+                binding: BINDINGS[0].1.reference.to_owned(),
+                read,
+            },
+        )]),
+        issuer.clone(),
+        Arc::new(move || now.load(Ordering::SeqCst)),
+    );
+    let started = tokio::time::Instant::now();
+    let error = minter
+        .token(
+            &BINDINGS[0].1,
+            ["tenant", "default", "KEY", "KEY"],
+            OPENAI_PRINCIPAL,
+            &RequestContext::default(),
+            &mut Vec::new(),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            RouterError::Network {
+                subkind: NetworkErrorSubkind::Timeout,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert_eq!(started.elapsed(), Duration::from_secs(30));
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    minter.settled().await;
+    assert!(issuer.exchanges.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_token_lives_no_longer_than_the_earlier_of_its_two_expiries_and_an_openai_token_at_most_an_hour()
+ {
+    // expires_in, expires_at (seconds after sending), and how long the token is served.
+    for (expires_in, expires_at, served_ms) in [
+        (7200, 36_000, 3_570_000),
+        (1800, 36_000, 1_770_000),
+        (7200, 1800, 1_770_000),
+    ] {
+        let h = Harness::openai(
+            || Some(jwt(1)),
+            move |n, now| {
+                json_response(
+                    &json!({"access_token": format!("minted-{n}"), "token_type": "Bearer", "expires_in": expires_in, "expires_at": now / 1000 + expires_at}),
+                )
+            },
+        );
+        assert_eq!(h.bearer(OPENAI_PRINCIPAL).await, "Bearer minted-1");
+        h.advance(served_ms - 1);
+        assert_eq!(h.bearer(OPENAI_PRINCIPAL).await, "Bearer minted-1");
+        h.minter.settled().await;
+        h.advance(1);
+        assert_eq!(
+            h.bearer(OPENAI_PRINCIPAL).await,
+            "Bearer minted-2",
+            "{expires_in} {expires_at}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn concurrent_requests_share_one_exchange() {
+    let h = Harness::openai(|| Some(jwt(1)), hour);
+    let all = futures::future::join_all((0..3).map(|_| h.bearer(OPENAI_PRINCIPAL))).await;
+    assert_eq!(all, ["Bearer minted-1"; 3]);
+    assert_eq!(h.issuer.exchanges.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_key_is_used_without_a_principal_and_a_principal_with_an_unbound_source_or_on_a_host_that_does_not_mint_is_refused_before_any_exchange()
+ {
+    let h = Harness::openai(|| Some(jwt(1)), hour);
+    let context = RequestContext::default();
+    for unset in [None, Some(String::new())] {
+        let mut headers = BTreeMap::from([("authorization".to_owned(), "caller".to_owned())]);
+        let minted = authorize(
+            Some(&h.minter),
+            Authorization {
+                binding: &BINDINGS[0].1,
+                scope: ["tenant", "default", "KEY", "KEY"],
+                principal: unset,
+                profile_header: "authorization",
+            },
+            &mut headers,
+            &context,
+            &mut Vec::new(),
+        )
+        .await
+        .unwrap();
+        assert!(!minted);
+        assert_eq!(headers["authorization"], "caller");
+    }
+    let unbound =
+        r#"{"identityProviderId":"idp-fixture","serviceAccountId":"sa-fixture","source":"other"}"#;
+    for (minter, principal, refusal) in [
+        // Whitespace is a principal that is set, refused as invalid: it never makes way for the key.
+        (
+            Some(&h.minter),
+            " ",
+            "the workload identity principal is not one JSON object",
+        ),
+        (
+            Some(&h.minter),
+            unbound,
+            "workload identity source other is not bound to OPENAI_WORKLOAD_IDENTITY",
+        ),
+        (
+            None,
+            OPENAI_PRINCIPAL,
+            "request authorization kind workload-identity is not installed on this host",
+        ),
+    ] {
+        match h.send(minter, principal, &mut Vec::new()).await {
+            Err(RouterError::Configuration { message, .. }) => assert_eq!(message, refusal),
+            other => panic!("{refusal}: {:?}", other.map_err(|error| error.to_string())),
+        }
+    }
+    assert!(h.issuer.exchanges.lock().unwrap().is_empty());
+}
+
+#[test]
+fn readiness_admits_a_principal_only_when_it_parses_and_names_a_source_bound_to_its_binding() {
+    let minter = Minter::new(
+        BTreeMap::from([(
+            "pod".to_owned(),
+            source(BINDINGS[0].1.reference, || Some(jwt(1))),
+        )]),
+        Issuer::new(BINDINGS[0].1.token_endpoint, Box::new(|n, _| hour(n, 0))),
+        Arc::new(|| 0),
+    );
+    let openai = &BINDINGS[0].1;
+    assert!(minter.admits(openai, OPENAI_PRINCIPAL));
+    assert!(!minter.admits(
+        openai,
+        r#"{"identityProviderId":"idp-fixture","serviceAccountId":"sa-fixture","source":"other"}"#
+    ));
+    assert!(!minter.admits(openai, r#"{"source":"pod"}"#));
+    assert!(!minter.admits(
+        &BINDINGS[1].1,
+        r#"{"organizationId":"org-fixture","federationRuleId":"fdrl_fixture","source":"pod"}"#
+    ));
+}
+
+#[test]
+fn only_a_first_party_implementation_of_its_own_provider_at_its_reviewed_origin_mints() {
+    let engine =
+        crate::engine::CompiledEngine::new(crate::config::EngineOptions::default()).unwrap();
+    let minting: BTreeSet<(String, String, String)> =
+        engine.inner.catalogue.compiled()["deployments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|deployment| binding_of(deployment).is_some())
+            .map(|deployment| {
+                let field = |name: &str| deployment[name].as_str().unwrap_or("").to_owned();
+                (
+                    field("trustedImplementationId"),
+                    field("providerId"),
+                    field("providerApiOrigin"),
+                )
+            })
+            .collect();
+    let reviewed: BTreeSet<(String, String, String)> = BINDINGS
+        .iter()
+        .map(|(implementation, binding)| {
+            (
+                (*implementation).to_owned(),
+                binding.provider_id.to_owned(),
+                binding.origin.to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(minting, reviewed);
+    let first_party = json!({"trustedImplementationId": "openai.direct", "providerId": "openai", "providerApiOrigin": "https://api.openai.com"});
+    for (field, other) in [
+        ("trustedImplementationId", "openai.compatible"),
+        ("providerId", "minimax"),
+        ("providerApiOrigin", "https://api.openai.com.example"),
+    ] {
+        let mut deployment = first_party.clone();
+        deployment[field] = json!(other);
+        assert!(binding_of(&deployment).is_none(), "{field}");
+    }
+}
+
+#[tokio::test]
+async fn a_principals_client_id_is_sent_as_client_id() {
+    let h = Harness::openai(|| Some(jwt(1)), hour);
+    h.bearer(r#"{"identityProviderId":"idp-fixture","serviceAccountId":"sa-fixture","clientId":"client-fixture","source":"pod"}"#)
+        .await;
+    assert_eq!(h.issuer.bodies()[0]["client_id"], "client-fixture");
+}
+
+#[tokio::test]
+async fn anthropic_spent_identity_tokens_are_kept_until_they_expire_and_a_source_with_too_many_unexpired_ones_fails_closed()
+ {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let clock = Arc::new(AtomicU64::new(1_000_000_000_000));
+    let file = Arc::new(Mutex::new(String::new()));
+    let issuer = Issuer::new(
+        BINDINGS[1].1.token_endpoint,
+        Box::new(|n, _| {
+            json_response(
+                &json!({"access_token": format!("sk-ant-oat01-minted-{n}"), "token_type": "Bearer", "expires_in": 1200}),
+            )
+        }),
+    );
+    let (read, now) = (file.clone(), clock.clone());
+    let minter = Minter::new(
+        BTreeMap::from([(
+            "pod".to_owned(),
+            source(BINDINGS[1].1.reference, move || {
+                Some(read.lock().unwrap().clone())
+            }),
+        )]),
+        issuer.clone(),
+        Arc::new(move || now.load(Ordering::SeqCst)),
+    );
+    let expiring = |n: u32| {
+        let exp = clock.load(Ordering::SeqCst) / 1000 + 600;
+        let payload =
+            URL_SAFE_NO_PAD.encode(json!({"sub": format!("pod-{n}"), "exp": exp}).to_string());
+        format!("eyJhbGciOiJSUzI1NiJ9.{payload}.sig-{n}")
+    };
+    // Each principal is its own cache entry, so each exchanges the file's current token.
+    let send = |n: u32| {
+        let principal = format!(
+            r#"{{"organizationId":"org-{n}","federationRuleId":"fdrl_fixture","source":"pod"}}"#
+        );
+        let minter = minter.clone();
+        async move {
+            minter
+                .token(
+                    &BINDINGS[1].1,
+                    [
+                        "tenant",
+                        "default",
+                        "ANTHROPIC_API_KEY",
+                        "ANTHROPIC_API_KEY",
+                    ],
+                    &principal,
+                    &RequestContext::default(),
+                    &mut Vec::new(),
+                )
+                .await
+        }
+    };
+    for n in 1..=64 {
+        *file.lock().unwrap() = expiring(n);
+        send(n).await.unwrap();
+    }
+    *file.lock().unwrap() = expiring(65);
+    assert!(matches!(
+        send(65).await,
+        Err(RouterError::Configuration { .. })
+    ));
+    assert_eq!(issuer.exchanges.lock().unwrap().len(), 64);
+    // Once the spent tokens expire (with five minutes for the issuer's clock), they are forgotten.
+    clock.fetch_add(900_001, Ordering::SeqCst);
+    *file.lock().unwrap() = expiring(66);
+    send(65).await.unwrap();
+    assert_eq!(issuer.exchanges.lock().unwrap().len(), 65);
+}
+
+fn openai_minter(
+    clock: &Arc<AtomicU64>,
+    issuer: Arc<Issuer>,
+    read: impl Fn() -> Option<String> + Send + Sync + 'static,
+) -> Minter {
+    let now = clock.clone();
+    Minter::new(
+        BTreeMap::from([("pod".to_owned(), source(BINDINGS[0].1.reference, read))]),
+        issuer,
+        Arc::new(move || now.load(Ordering::SeqCst)),
+    )
+}
+
+async fn openai_token(minter: &Minter) -> Result<String, RouterError> {
+    minter
+        .token(
+            &BINDINGS[0].1,
+            ["tenant", "default", "KEY", "KEY"],
+            OPENAI_PRINCIPAL,
+            &RequestContext::default(),
+            &mut Vec::new(),
+        )
+        .await
+}
+
+#[tokio::test]
+async fn a_refresh_that_ends_without_an_outcome_fails_as_an_unavailable_source_and_is_tried_again_ten_seconds_later()
+ {
+    let reads = Arc::new(AtomicU64::new(0));
+    let counted = reads.clone();
+    let h = Harness::openai(
+        move || {
+            assert!(
+                counted.fetch_add(1, Ordering::SeqCst) > 0,
+                "the fixture source panics on its first read"
+            );
+            Some(jwt(1))
+        },
+        hour,
+    );
+    for wait_ms in [0, 9_999] {
+        h.advance(wait_ms);
+        let error = h
+            .send(Some(&h.minter), OPENAI_PRINCIPAL, &mut Vec::new())
+            .await
+            .unwrap_err();
+        assert!(credential_fault(&error), "after {wait_ms} ms: {error:?}");
+        h.minter.settled().await;
+    }
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
+    h.advance(1);
+    assert_eq!(h.bearer(OPENAI_PRINCIPAL).await, "Bearer minted-1");
+}
+
+#[tokio::test]
+async fn a_failed_exchange_is_tried_again_ten_seconds_after_it_was_sent_however_long_it_took() {
+    let clock = Arc::new(AtomicU64::new(1_000_000_000_000));
+    let answering = clock.clone();
+    let issuer = Issuer::new(
+        BINDINGS[0].1.token_endpoint,
+        Box::new(move |n, _| {
+            if n == 1 {
+                answering.fetch_add(5_000, Ordering::SeqCst);
+                return status(503);
+            }
+            hour(n, answering.load(Ordering::SeqCst))
+        }),
+    );
+    let minter = openai_minter(&clock, issuer.clone(), || Some(jwt(1)));
+    assert!(openai_token(&minter).await.is_err());
+    // 9.999 s after the failed exchange was sent, 4.999 s after it was answered.
+    clock.fetch_add(4_999, Ordering::SeqCst);
+    assert!(openai_token(&minter).await.is_err());
+    assert_eq!(issuer.exchanges.lock().unwrap().len(), 1);
+    clock.fetch_add(1, Ordering::SeqCst);
+    assert_eq!(openai_token(&minter).await.unwrap(), "minted-2");
+}
+
+#[tokio::test]
+async fn a_source_that_answers_at_the_deadline_is_never_exchanged() {
+    let clock = Arc::new(AtomicU64::new(1_000_000_000_000));
+    let issuer = Issuer::new(BINDINGS[0].1.token_endpoint, Box::new(|n, _| hour(n, 0)));
+    let reading = clock.clone();
+    let minter = openai_minter(&clock, issuer.clone(), move || {
+        reading.fetch_add(30_000, Ordering::SeqCst);
+        Some(jwt(1))
+    });
+    let error = openai_token(&minter).await.unwrap_err();
+    assert!(
+        matches!(
+            error,
+            RouterError::Network {
+                subkind: NetworkErrorSubkind::Timeout,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert!(issuer.exchanges.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_refresh_dropped_before_it_ran_is_settled_by_the_request_that_finds_it_and_tried_again_ten_seconds_later()
+ {
+    let runtime = || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    };
+    let reads = Arc::new(AtomicU64::new(0));
+    let counted = reads.clone();
+    let h = Harness::openai(
+        move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Some(jwt(1))
+        },
+        hour,
+    );
+    assert_eq!(
+        runtime().block_on(h.bearer(OPENAI_PRINCIPAL)),
+        "Bearer minted-1"
+    );
+    // Past the soft deadline: the held token answers, and the runtime is dropped
+    // before the refresh behind the request is ever polled.
+    h.advance(2_400_000);
+    assert_eq!(
+        runtime().block_on(h.bearer(OPENAI_PRINCIPAL)),
+        "Bearer minted-1"
+    );
+    // Past the hard deadline, the request finds the refresh gone.
+    h.advance(1_200_000);
+    let later = runtime();
+    for wait_ms in [0, 9_999] {
+        h.advance(wait_ms);
+        let error = later
+            .block_on(h.send(Some(&h.minter), OPENAI_PRINCIPAL, &mut Vec::new()))
+            .unwrap_err();
+        assert!(credential_fault(&error), "after {wait_ms} ms: {error:?}");
+    }
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
+    h.advance(1);
+    assert_eq!(
+        later.block_on(h.bearer(OPENAI_PRINCIPAL)),
+        "Bearer minted-2"
+    );
+}

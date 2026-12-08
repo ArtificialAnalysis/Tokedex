@@ -62,7 +62,7 @@ fn every_other_provider_dialect_refuses_bedrock_reasoning_state() {
                     // state, and reports it.
                     assert!(
                         report.degradations.iter().any(|rule| rule.code
-                            == "provider.degradation.xai.foreign_reasoning_state_dropped"),
+                            == "provider.degradation.openai.foreign_reasoning_state_dropped"),
                         "{label}: {report:?}"
                     );
                     continue;

@@ -366,7 +366,9 @@ async fn embedded_file_batch_cleans_up_only_definitive_rejections() {
         Router::new(RouterOptions {
             batch_receipt_secret: Some("test-receipt-secret".into()),
             transport: Some(transport),
-            credentials: Some(Arc::new(|_| Some("obvious-provider-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-provider-key".into())
+            })),
             ..Default::default()
         })
         .unwrap()
@@ -405,7 +407,9 @@ async fn embedded_file_batch_cleans_up_only_definitive_rejections() {
 async fn embedded_google_batch_pending_inline_results_are_a_conflict() {
     let router = Router::new(RouterOptions {
         batch_receipt_secret: Some("obvious-receipt-fixture".into()),
-        credentials: Some(Arc::new(|_| Some("obvious-provider-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-provider-key".into())
+        })),
         transport: Some(mock(|request| {
             if request.method == HttpMethod::Post {
                 assert!(request.url.ends_with(":batchGenerateContent"));

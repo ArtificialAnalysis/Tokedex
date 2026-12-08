@@ -1,19 +1,49 @@
+import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 
 export type RelaySidecarInput = Readonly<{
-  upstream: string;
+  /**
+   * Where requests go: one URL for the sidecar's life, or a file that names
+   * the upstream of the call in flight and is absent between calls.
+   */
+  upstream: string | Readonly<{ file: string }>;
   port: number;
   host?: string;
   listenDelayMs?: number;
   neverListen?: boolean;
 }>;
 
-export async function main(input: RelaySidecarInput): Promise<Server> {
+/** The messages of an error and of the causes it wraps: `fetch` reports a network failure only in its cause. */
+function failureText(error: unknown): string {
+  const messages: string[] = [];
+  for (let current = error; current instanceof Error; current = current.cause) {
+    const code = (current as NodeJS.ErrnoException).code;
+    messages.push(
+      code === undefined || current.message.includes(code)
+        ? current.message
+        : `${code} ${current.message}`.trim(),
+    );
+  }
+  return messages.length === 0 ? String(error) : messages.join(": ");
+}
+
+/**
+ * Every failure answers 502, so `log` is what tells a harness that named no
+ * upstream from a host relay that refused: a line for each failure names the
+ * step that failed. It goes to stderr, which the sidecar's container logs keep.
+ */
+export async function main(
+  input: RelaySidecarInput,
+  log: (line: string) => void = (line) => {
+    process.stderr.write(line);
+  },
+): Promise<Server> {
   if (!Number.isInteger(input.port) || !input.upstream)
     throw new Error("sealed Docker relay sidecar is incomplete");
   const server = createServer(async (request, response) => {
+    let step = "reading the request";
     try {
       const chunks: Buffer[] = [];
       for await (const chunk of request)
@@ -33,7 +63,14 @@ export async function main(input: RelaySidecarInput): Promise<Server> {
       };
       if (typeof request.headers["anthropic-version"] === "string")
         headers["anthropic-version"] = request.headers["anthropic-version"];
-      const upstream = await fetch(input.upstream, {
+      let target: string;
+      if (typeof input.upstream === "string") target = input.upstream;
+      else {
+        step = "reading the upstream file";
+        target = await readFile(input.upstream.file, "utf8");
+      }
+      step = "forwarding to the upstream";
+      const upstream = await fetch(target, {
         method: request.method ?? "POST",
         headers,
         body: Buffer.concat(chunks),
@@ -43,7 +80,8 @@ export async function main(input: RelaySidecarInput): Promise<Server> {
         response.setHeader(name, value);
       if (upstream.body === null) response.end();
       else Readable.fromWeb(upstream.body as ReadableStream).pipe(response);
-    } catch {
+    } catch (error) {
+      log(`relay sidecar: ${step} failed: ${failureText(error)}\n`);
       response.writeHead(502).end("relay upstream unavailable");
     }
   });

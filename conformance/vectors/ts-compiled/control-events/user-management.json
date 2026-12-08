@@ -5,7 +5,8 @@
   "vocabulary": {
     "actorKinds": [
       "management_key",
-      "user"
+      "user",
+      "identity_provider"
     ],
     "authMethods": [
       "session"
@@ -31,10 +32,23 @@
       "user_disabled",
       "credential_rotated"
     ],
+    "approvalOperations": [
+      "idp_bindings"
+    ],
+    "approvalOutcomes": [
+      "applied",
+      "denied",
+      "cancelled",
+      "stale",
+      "refused",
+      "expired"
+    ],
     "resourceTypes": [
       "inference_key",
       "management_key",
       "user",
+      "scim_user",
+      "scim_group",
       "invite",
       "session",
       "identity_settings",
@@ -45,7 +59,8 @@
       "alert_slack_app",
       "workspace",
       "workspace_rules",
-      "policy"
+      "policy",
+      "staged_change"
     ],
     "actions": [
       "inference_key.create",
@@ -76,6 +91,12 @@
       "user.identity_link",
       "user.identity_unlink",
       "user.sign_out_all",
+      "scim_user.create",
+      "scim_user.update",
+      "scim_user.delete",
+      "scim_group.create",
+      "scim_group.update",
+      "scim_group.delete",
       "invite.create",
       "invite.revoke",
       "invite.accept",
@@ -144,13 +165,16 @@
       "guardrail",
       "workspaceRules",
       "idpBindings",
-      "orgPolicy"
+      "orgPolicy",
+      "provisioning"
     ]
   },
   "idPatterns": {
     "managementKeyId": "^[0-9A-HJKMNP-TV-Z]{26}$",
     "userId": "^usr_[0-9A-HJKMNP-TV-Z]{26}$",
     "sessionId": "^ses_[0-9A-HJKMNP-TV-Z]{26}$",
+    "workspaceId": "^ws_(default|[0-9A-HJKMNP-TV-Z]{26})$",
+    "stagedChangeId": "^stg_[A-Za-z0-9_-]{22}$",
     "credentialId": "^(ses_[0-9A-HJKMNP-TV-Z]{26}|[0-9A-HJKMNP-TV-Z]{26})$",
     "fingerprint": "^[0-9a-f]{64}$"
   },
@@ -391,13 +415,108 @@
       }
     },
     {
+      "name": "change-completed-identity-provider-scim-push",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000014",
+        "journalId": "jnl_conformance",
+        "sequence": 305,
+        "occurredAt": "2026-09-29T09:09:00.000Z",
+        "recordedAt": "2026-09-29T09:09:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "identity_provider",
+          "id": "entra",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_14"
+        },
+        "resource": {
+          "type": "scim_user",
+          "id": "scu_01J9ZX000000000000000000P1"
+        },
+        "data": {
+          "action": "scim_user.update",
+          "outcome": "committed",
+          "changedFields": [
+            "provisioning",
+            "status"
+          ],
+          "reasonCode": "scim_sync"
+        }
+      }
+    },
+    {
+      "name": "change-completed-identity-provider-scim-group-push",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000015",
+        "journalId": "jnl_conformance",
+        "sequence": 306,
+        "occurredAt": "2026-09-29T09:09:30.000Z",
+        "recordedAt": "2026-09-29T09:09:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "identity_provider",
+          "id": "entra",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_15"
+        },
+        "resource": {
+          "type": "scim_group",
+          "id": "scg_01J9ZX000000000000000000P1"
+        },
+        "data": {
+          "action": "scim_group.update",
+          "outcome": "committed",
+          "changedFields": [
+            "provisioning",
+            "roleAssignments",
+            "budgetLimit"
+          ],
+          "reasonCode": "scim_sync"
+        }
+      }
+    },
+    {
       "name": "change-completed-workspace-create-scoped",
       "event": {
         "schemaVersion": 1,
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000008",
         "journalId": "jnl_conformance",
-        "sequence": 305,
+        "sequence": 307,
         "occurredAt": "2026-09-29T09:07:00.000Z",
         "recordedAt": "2026-09-29T09:07:00.004Z",
         "node": {
@@ -444,7 +563,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000009",
         "journalId": "jnl_conformance",
-        "sequence": 306,
+        "sequence": 308,
         "occurredAt": "2026-09-29T09:08:00.000Z",
         "recordedAt": "2026-09-29T09:08:00.004Z",
         "node": {
@@ -484,7 +603,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000010",
         "journalId": "jnl_conformance",
-        "sequence": 307,
+        "sequence": 309,
         "occurredAt": "2026-09-29T09:09:00.000Z",
         "recordedAt": "2026-09-29T09:09:00.004Z",
         "node": {
@@ -523,7 +642,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000011",
         "journalId": "jnl_conformance",
-        "sequence": 308,
+        "sequence": 310,
         "occurredAt": "2026-09-29T09:10:00.000Z",
         "recordedAt": "2026-09-29T09:10:00.004Z",
         "node": {
@@ -562,7 +681,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000012",
         "journalId": "jnl_conformance",
-        "sequence": 309,
+        "sequence": 311,
         "occurredAt": "2026-09-29T09:11:00.000Z",
         "recordedAt": "2026-09-29T09:11:00.004Z",
         "node": {
@@ -598,13 +717,193 @@
       }
     },
     {
+      "name": "approval-requested-by-a-personal-token",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000016",
+        "journalId": "jnl_conformance",
+        "sequence": 312,
+        "occurredAt": "2026-09-29T09:11:30.000Z",
+        "recordedAt": "2026-09-29T09:11:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.approval.requested",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "bearer",
+          "credentialId": "01J9ZX000000000000000000PT"
+        },
+        "correlation": {
+          "operationId": "op_um_16"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "stagedId": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+          "operation": "idp_bindings",
+          "workspaceIds": [
+            "ws_01J9ZX000000000000000000W1",
+            "ws_default"
+          ],
+          "editCount": 3,
+          "keyId": "01J9ZX000000000000000000PT"
+        }
+      }
+    },
+    {
+      "name": "approval-resolved-denied-in-the-dashboard",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000017",
+        "journalId": "jnl_conformance",
+        "sequence": 313,
+        "occurredAt": "2026-09-29T09:12:00.000Z",
+        "recordedAt": "2026-09-29T09:12:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.approval.resolved",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_17"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "stagedId": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+          "operation": "idp_bindings",
+          "outcome": "denied",
+          "keyId": "01J9ZX000000000000000000PT"
+        }
+      }
+    },
+    {
+      "name": "change-completed-applies-a-staged-batch",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000018",
+        "journalId": "jnl_conformance",
+        "sequence": 314,
+        "occurredAt": "2026-09-29T09:12:30.000Z",
+        "recordedAt": "2026-09-29T09:12:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_18"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "action": "workspace.idp_bindings_update",
+          "outcome": "committed",
+          "changedFields": [
+            "idpBindings"
+          ],
+          "staged": {
+            "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+            "by": {
+              "keyId": "01J9ZX000000000000000000PT"
+            },
+            "workspaceIds": [
+              "ws_01J9ZX000000000000000000W1",
+              "ws_default"
+            ],
+            "edits": [
+              {
+                "workspaceId": "ws_01J9ZX000000000000000000W1",
+                "change": "added",
+                "providerId": "okta",
+                "group": "engineering",
+                "role": "developer",
+                "budget": {
+                  "window": "month",
+                  "limitNanoUsd": 50000000000
+                }
+              },
+              {
+                "workspaceId": "ws_default",
+                "change": "changed",
+                "providerId": "okta",
+                "group": "support",
+                "role": "viewer",
+                "before": {
+                  "role": "developer"
+                }
+              },
+              {
+                "workspaceId": "ws_default",
+                "change": "removed",
+                "providerId": "okta",
+                "group": "contractors",
+                "role": "viewer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "auth-denied-coalesced-anonymous",
       "event": {
         "schemaVersion": 1,
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000013",
         "journalId": "jnl_conformance",
-        "sequence": 310,
+        "sequence": 315,
         "occurredAt": "2026-09-29T09:13:00.000Z",
         "recordedAt": "2026-09-29T09:13:00.004Z",
         "node": {
@@ -880,6 +1179,59 @@
         "actor": {
           "kind": "master_key",
           "id": "principal_hmac_conformance",
+          "authMethod": "bearer"
+        },
+        "correlation": {
+          "operationId": "op_um_1",
+          "requestId": "req_um_1"
+        },
+        "resource": {
+          "type": "inference_key",
+          "id": "01J9ZX000000000000000000K1"
+        },
+        "revisions": {
+          "before": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:41",
+          "candidate": "access.v1:7a1c2f0e-5b1d-4c7a-9e2f-0d4b6a8c1e3f:0b9f4c1e-8d2a-4e6b-a1c3-5f7d9e2b4a60"
+        },
+        "data": {
+          "action": "inference_key.create",
+          "outcome": "committed",
+          "changedFields": [
+            "name",
+            "grants",
+            "heldBy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "identity-provider-actor-with-a-user-id",
+      "reason": "an identity_provider actor is recorded by its provider id",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000001",
+        "journalId": "jnl_conformance",
+        "sequence": 300,
+        "occurredAt": "2026-09-29T09:00:00.000Z",
+        "recordedAt": "2026-09-29T09:00:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "identity_provider",
+          "id": "usr_01J9ZX000000000000000000A1",
           "authMethod": "bearer"
         },
         "correlation": {
@@ -1391,7 +1743,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000010",
         "journalId": "jnl_conformance",
-        "sequence": 307,
+        "sequence": 309,
         "occurredAt": "2026-09-29T09:09:00.000Z",
         "recordedAt": "2026-09-29T09:09:00.004Z",
         "node": {
@@ -1431,7 +1783,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000010",
         "journalId": "jnl_conformance",
-        "sequence": 307,
+        "sequence": 309,
         "occurredAt": "2026-09-29T09:09:00.000Z",
         "recordedAt": "2026-09-29T09:09:00.004Z",
         "node": {
@@ -1472,7 +1824,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000010",
         "journalId": "jnl_conformance",
-        "sequence": 307,
+        "sequence": 309,
         "occurredAt": "2026-09-29T09:09:00.000Z",
         "recordedAt": "2026-09-29T09:09:00.004Z",
         "node": {
@@ -1512,7 +1864,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000012",
         "journalId": "jnl_conformance",
-        "sequence": 309,
+        "sequence": 311,
         "occurredAt": "2026-09-29T09:11:00.000Z",
         "recordedAt": "2026-09-29T09:11:00.004Z",
         "node": {
@@ -1555,7 +1907,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000012",
         "journalId": "jnl_conformance",
-        "sequence": 309,
+        "sequence": 311,
         "occurredAt": "2026-09-29T09:11:00.000Z",
         "recordedAt": "2026-09-29T09:11:00.004Z",
         "node": {
@@ -1591,6 +1943,383 @@
       }
     },
     {
+      "name": "approval-requested-carries-a-group-name",
+      "reason": "a staged change's request names ids and a count, never the bindings",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000016",
+        "journalId": "jnl_conformance",
+        "sequence": 312,
+        "occurredAt": "2026-09-29T09:11:30.000Z",
+        "recordedAt": "2026-09-29T09:11:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.approval.requested",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "bearer",
+          "credentialId": "01J9ZX000000000000000000PT"
+        },
+        "correlation": {
+          "operationId": "op_um_16"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "stagedId": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+          "operation": "idp_bindings",
+          "workspaceIds": [
+            "ws_01J9ZX000000000000000000W1",
+            "ws_default"
+          ],
+          "editCount": 3,
+          "keyId": "01J9ZX000000000000000000PT",
+          "group": "engineering"
+        }
+      }
+    },
+    {
+      "name": "approval-requested-without-its-staged-change",
+      "reason": "a staged change's events name it as their resource",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000016",
+        "journalId": "jnl_conformance",
+        "sequence": 312,
+        "occurredAt": "2026-09-29T09:11:30.000Z",
+        "recordedAt": "2026-09-29T09:11:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.approval.requested",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "bearer",
+          "credentialId": "01J9ZX000000000000000000PT"
+        },
+        "correlation": {
+          "operationId": "op_um_16"
+        },
+        "resource": {
+          "type": "workspace",
+          "id": "ws_01J9ZX000000000000000000W1"
+        },
+        "data": {
+          "stagedId": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+          "operation": "idp_bindings",
+          "workspaceIds": [
+            "ws_01J9ZX000000000000000000W1",
+            "ws_default"
+          ],
+          "editCount": 3,
+          "keyId": "01J9ZX000000000000000000PT"
+        }
+      }
+    },
+    {
+      "name": "approval-resolved-unknown-outcome",
+      "reason": "data.outcome is a closed enum",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000017",
+        "journalId": "jnl_conformance",
+        "sequence": 313,
+        "occurredAt": "2026-09-29T09:12:00.000Z",
+        "recordedAt": "2026-09-29T09:12:00.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.approval.resolved",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_17"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "stagedId": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+          "operation": "idp_bindings",
+          "outcome": "approved",
+          "keyId": "01J9ZX000000000000000000PT"
+        }
+      }
+    },
+    {
+      "name": "staged-batch-on-a-workspace-resource",
+      "reason": "a change that applies a staged change names it as its resource",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000018",
+        "journalId": "jnl_conformance",
+        "sequence": 314,
+        "occurredAt": "2026-09-29T09:12:30.000Z",
+        "recordedAt": "2026-09-29T09:12:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_18"
+        },
+        "resource": {
+          "type": "workspace",
+          "id": "ws_01J9ZX000000000000000000W1"
+        },
+        "data": {
+          "action": "workspace.idp_bindings_update",
+          "outcome": "committed",
+          "changedFields": [
+            "idpBindings"
+          ],
+          "staged": {
+            "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+            "by": {
+              "keyId": "01J9ZX000000000000000000PT"
+            },
+            "workspaceIds": [
+              "ws_01J9ZX000000000000000000W1",
+              "ws_default"
+            ],
+            "edits": [
+              {
+                "workspaceId": "ws_01J9ZX000000000000000000W1",
+                "change": "added",
+                "providerId": "okta",
+                "group": "engineering",
+                "role": "developer",
+                "budget": {
+                  "window": "month",
+                  "limitNanoUsd": 50000000000
+                }
+              },
+              {
+                "workspaceId": "ws_default",
+                "change": "changed",
+                "providerId": "okta",
+                "group": "support",
+                "role": "viewer",
+                "before": {
+                  "role": "developer"
+                }
+              },
+              {
+                "workspaceId": "ws_default",
+                "change": "removed",
+                "providerId": "okta",
+                "group": "contractors",
+                "role": "viewer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "staged-batch-unknown-edit-kind",
+      "reason": "a staged edit is added, changed or removed",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000018",
+        "journalId": "jnl_conformance",
+        "sequence": 314,
+        "occurredAt": "2026-09-29T09:12:30.000Z",
+        "recordedAt": "2026-09-29T09:12:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_18"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "action": "workspace.idp_bindings_update",
+          "outcome": "committed",
+          "changedFields": [
+            "idpBindings"
+          ],
+          "staged": {
+            "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+            "by": {
+              "keyId": "01J9ZX000000000000000000PT"
+            },
+            "workspaceIds": [
+              "ws_01J9ZX000000000000000000W1",
+              "ws_default"
+            ],
+            "edits": [
+              {
+                "workspaceId": "ws_01J9ZX000000000000000000W1",
+                "change": "renamed",
+                "providerId": "okta",
+                "group": "engineering",
+                "role": "developer",
+                "budget": {
+                  "window": "month",
+                  "limitNanoUsd": 50000000000
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "staged-batch-added-binding-with-a-before",
+      "reason": "only a changed binding names what it was",
+      "event": {
+        "schemaVersion": 1,
+        "eventVersion": 1,
+        "eventId": "e1000000-0000-4000-8000-000000000018",
+        "journalId": "jnl_conformance",
+        "sequence": 314,
+        "occurredAt": "2026-09-29T09:12:30.000Z",
+        "recordedAt": "2026-09-29T09:12:30.004Z",
+        "node": {
+          "nodeId": "node_conformance",
+          "replicaId": "replica_conformance",
+          "cellId": null,
+          "region": null
+        },
+        "eventType": "control.change.completed",
+        "category": "audit",
+        "severity": "info",
+        "source": "control_http",
+        "scope": {
+          "tenantId": null,
+          "workspaceId": null
+        },
+        "actor": {
+          "kind": "user",
+          "id": "usr_01J9ZX000000000000000000A1",
+          "authMethod": "session",
+          "credentialId": "ses_01J9ZX000000000000000000S1"
+        },
+        "correlation": {
+          "operationId": "op_um_18"
+        },
+        "resource": {
+          "type": "staged_change",
+          "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ"
+        },
+        "data": {
+          "action": "workspace.idp_bindings_update",
+          "outcome": "committed",
+          "changedFields": [
+            "idpBindings"
+          ],
+          "staged": {
+            "id": "stg_q0Vb3nX9kD2mL7pR4tW8yZ",
+            "by": {
+              "keyId": "01J9ZX000000000000000000PT"
+            },
+            "workspaceIds": [
+              "ws_01J9ZX000000000000000000W1",
+              "ws_default"
+            ],
+            "edits": [
+              {
+                "workspaceId": "ws_01J9ZX000000000000000000W1",
+                "change": "added",
+                "providerId": "okta",
+                "group": "engineering",
+                "role": "developer",
+                "budget": {
+                  "window": "month",
+                  "limitNanoUsd": 50000000000
+                },
+                "before": {
+                  "role": "viewer"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "auth-denied-request-path-with-an-email",
       "reason": "a denial names its route template, never the request path",
       "event": {
@@ -1598,7 +2327,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000013",
         "journalId": "jnl_conformance",
-        "sequence": 310,
+        "sequence": 315,
         "occurredAt": "2026-09-29T09:13:00.000Z",
         "recordedAt": "2026-09-29T09:13:00.004Z",
         "node": {
@@ -1640,7 +2369,7 @@
         "eventVersion": 1,
         "eventId": "e1000000-0000-4000-8000-000000000013",
         "journalId": "jnl_conformance",
-        "sequence": 310,
+        "sequence": 315,
         "occurredAt": "2026-09-29T09:13:00.000Z",
         "recordedAt": "2026-09-29T09:13:00.004Z",
         "node": {

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/amazon-bedrock/amazon-bedrock-invoke-messages-global-anthropic-claude-opus-4-5-20251101-v1-0-default/messages-create-refused-beta-advanced-tool-use-2025-11-20",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "anthropic-beta": "advanced-tool-use-2025-11-20"
+        },
+        "body": {
+          "model": "sdk-qualification-fe97cc86992602f8e89575277775289a",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.headers.anthropic-beta"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.headers.anthropic-beta"
+    }
+  },
+  "caseDigest": "85583cf2cb7b8a37e4698f2707d753f83ba495044cbe9d91b913369acadb63f2"
+}

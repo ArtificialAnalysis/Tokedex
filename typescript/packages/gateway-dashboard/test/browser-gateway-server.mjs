@@ -1,5 +1,5 @@
-// The gateway of one browser suite, as its own process: the Playwright global
-// setup (browser-gateways.setup.mjs) starts one per suite and stops it with SIGTERM.
+// The gateway of one browser suite, as its own process:
+// browser-gateway-process.mjs starts it and stops it with SIGTERM.
 //
 //   node test/browser-gateway-server.mjs <suite>
 //
@@ -22,7 +22,7 @@ const stop = async () => {
 };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
-// Started by browser-gateways.setup.mjs, it stops when that process ends.
+// Started by browser-gateway-process.mjs, it stops when that process ends.
 process.on('disconnect', stop);
 if (!process.env.TOKEDEX_TEST_MASTER_KEY) console.log(`master key ${gateway.masterKey}`);
 console.log(`browser gateway ${suite} ready at ${gateway.base}${gateway.playgroundModel ? ` serving ${gateway.playgroundModel}` : ''}`);

@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
-import { MASTER_KEY_FILE, persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, updateSavedGatewayMasterKey, type StateDirectoryAccess } from './master-key-initialization.js';
+import { MASTER_KEY_FILE, persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, readGatewayStateKeys, updateSavedGatewayMasterKey, type StateDirectoryAccess } from './master-key-initialization.js';
+import { isReadOnlyAdminCommand } from '../admin-cli/commands.js';
 
 const SAVED_KEY = 'saved-test-master-key-with-enough-characters';
 const SUPPLIED_KEY = 'supplied-test-master-key-with-enough-characters';
@@ -248,5 +249,29 @@ process.send('ready');
       for (const { child } of processes) if (child.exitCode === null) child.kill();
       await Promise.all(processes.map(({ closed }) => closed));
     }
+  });
+});
+
+describe('read-only commands and the state keys', () => {
+  it('a read command reads the shared keys that exist and creates no file, directory or lock', () => {
+    const root = mkdtempSync(join(tmpdir(), 'state-keys-read-'));
+    try {
+      const fresh = join(root, 'fresh');
+      const env: Record<string, string | undefined> = { TOKEDEX_DATABASE_URL: 'postgres://synthetic@127.0.0.1:1/synthetic' };
+      readGatewayStateKeys(env, fresh);
+      assert.equal(existsSync(fresh), false, 'nothing was created for a fresh state directory');
+      assert.equal(env['TOKEDEX_FINGERPRINT_KEY'], undefined);
+      // The keys a write prepared are read back as they are.
+      const prepared: Record<string, string | undefined> = { TOKEDEX_DATABASE_URL: env['TOKEDEX_DATABASE_URL'] };
+      const existing = join(root, 'existing');
+      prepareGatewayStateKeys(prepared, existing);
+      const read: Record<string, string | undefined> = { TOKEDEX_DATABASE_URL: env['TOKEDEX_DATABASE_URL'] };
+      readGatewayStateKeys(read, existing);
+      assert.deepEqual([read['TOKEDEX_FINGERPRINT_KEY'], read['TOKEDEX_VERIFIER_ROOT']], [prepared['TOKEDEX_FINGERPRINT_KEY'], prepared['TOKEDEX_VERIFIER_ROOT']]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+    assert.equal(isReadOnlyAdminCommand(['catalogue', 'check', '--json']), true);
+    assert.equal(isReadOnlyAdminCommand(['catalogue', 'status', '--store', '/synthetic/config.json']), true);
+    assert.equal(isReadOnlyAdminCommand(['catalogue', 'apply', '--acknowledge', 'sha256:x']), false);
+    assert.equal(isReadOnlyAdminCommand(['migrate']), false);
   });
 });

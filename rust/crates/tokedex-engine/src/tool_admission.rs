@@ -99,7 +99,7 @@ fn additional_declarations(request: &Value, same_native: bool) -> Result<(), Rou
                 "cross-native namespaced tool declaration",
             ));
         }
-        exact(item, &["type", "id", "role", "tools"], &path)?;
+        exact(item, &["type", "id", "idSource", "role", "tools"], &path)?;
         if item["role"] != "developer" || !item["tools"].is_array() {
             return Err(unsupported(
                 &path,
@@ -343,4 +343,22 @@ pub(super) fn admit(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::additional_declarations;
+    use serde_json::json;
+
+    #[test]
+    fn admits_additional_tools_whose_id_the_router_minted() {
+        // The Responses decoder marks a router-minted id, so OpenAI is not sent it.
+        let request = json!({"input": [{
+            "type": "additional_tools", "id": "item_0123456789abcdef0123456789abcdef",
+            "idSource": "router", "role": "developer",
+            "tools": [{"type": "namespace", "config": {"name": "fixture", "description": "Fixture namespace.",
+                "tools": [{"type": "function", "name": "lookup", "parameters": {"type": "object"}}]}}],
+        }]});
+        additional_declarations(&request, true).unwrap();
+    }
 }

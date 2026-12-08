@@ -6,7 +6,7 @@ import type { FidelityHeaderFinding } from "../run/types.ts";
 import type { ClaudeCompactionDiagnostics } from "../clients/claude-session-diagnostics.ts";
 import type { ClaudeSeedEvidence } from "../clients/claude-seed.ts";
 import type { MatrixContract } from "../matrix/cells.ts";
-import type { ContinuationLossShard } from "../matrix/continuation-loss-cells.ts";
+import type { ReplayShard } from "../matrix/shards.ts";
 
 export type Coordinates = {
   scenario: string;
@@ -53,7 +53,10 @@ export type DispositionRow = Partial<Coordinates> & {
     route?: Readonly<{ deployment?: string; fidelity_policy?: string }>;
     /** The policy the compiled Group admits on this answer's deployment. */
     admitted_fidelity_policy?: string;
-    /** The whole answer ended and was delivered to the client in full. */
+    /**
+     * The whole answer reached the client: through its body's end, or
+     * through its success terminal when the client left there.
+     */
     completed?: boolean;
     /** A 2xx answer's dialect terminal: success, an error frame, or neither. */
     terminal?: string;
@@ -93,7 +96,7 @@ export type Route = {
 };
 export type RunScope = {
   name: string;
-  shard?: ContinuationLossShard;
+  shard?: ReplayShard;
   cell_count: number;
   filter_sha256: string;
   matrix_manifest_hash: string;

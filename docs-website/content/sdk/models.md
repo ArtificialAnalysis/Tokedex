@@ -134,7 +134,7 @@ let completion = ordered.chat().completions().create(wire::ChatCompletionsReques
 println!("{:?}", completion.choices.first().map(|choice| &choice.message.content));
 ```
 
-When several providers serve a model, the Router tries them in the model's provider order, and moves to the next when one fails with a rate limit, an outage or a timeout. The catalogue orders them by list price, cheapest first, then the model maker's own provider, then provider ID; a gateway operator can set another order. `providerOrder` puts the providers you name first, in your order, and the rest follow in the model's order. It is a preference: a named provider that does not serve the model, or has no key, is skipped.
+When several providers serve a model, the Router tries up to the first two in the model's provider order, moving to the next on a rate limit, an outage or a timeout. The catalogue orders providers by list price, cheapest first, then the model maker's own provider, then provider ID; a gateway operator can set another order. [[providerOrder|provider_order]] puts the providers you name first, in your order, and the rest follow; any named provider that does not serve the model or has no key is skipped.
 
 Give the Router a default order for each model as [[`providerOrder: { '<model-id>': ['<provider-id>'] }` in its options|`provider_order={"<model-id>": ["<provider-id>"]}` when you create it|`Router::builder().provider_order("<model-id>", ["<provider-id>"])`]]. It applies to calls that name that exact model ID, and a call's own order replaces it. Start with the default order, which already prefers the cheapest provider, and set your own when a provider answers your prompts faster or better.
 
@@ -144,10 +144,6 @@ Give the Router a default order for each model as [[`providerOrder: { '<model-id
 - **Waits and timeouts.** A provider can ask for a longer wait before the next try. The Router waits up to 10 seconds, and moves to the next provider at once when asked for longer. With a [timeout](/sdk/errors-and-retries#set-a-timeout) set as [[`timeoutMs`|`timeout_ms`|`RequestOptions::timeout`]], it also moves on at once when the wait is longer than the time left. [[A `signal` from `AbortSignal.timeout(ms)` cannot tell the Router how long is left, so set `timeoutMs` instead.|A `cancel` token sets no time limit, so set `timeout_ms` as well.|A cancellation token sets no time limit, so set `timeout` as well.]]
 
 ## Pin a provider
-
-When several providers serve a model, the Router tries them in the model's [provider order](#order-the-providers). To choose instead, name the providers allowed to serve the call in `providers`. Only those are tried, in the call's provider order; the order you list them in `providers` does not rank them. When none of them can serve the call, it fails with `ProviderNotServedError`, whose `providers` lists the ones that can, and nothing is sent. [[onServed|on_served|on_served]] hears which provider served, once, before the result or the first stream event. [[router.models.retrieve(id)|router.models.retrieve(id)|router.models().retrieve(id)]] lists a model's providers, each with its own model ID, context window, reasoning efforts and Batch support, and how it picks among them.
-
-For a particular client API's routing, use [[`router.models.retrieve(id, { clientDialectId: 'openai.responses' })`|`router.models.retrieve(id, client_dialect_id="openai.responses")`|`router.models().retrieve_for_dialect(id, "openai.responses")`]]. Take the dialect ID from the model's list row. An unavailable row returns a not-found error.
 
 ```ts tab=models-pin
 import { ProviderNotServedError, Router } from '@tokedex/sdk';
@@ -208,6 +204,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+Name the providers allowed to serve a call in `providers`. Only those are tried, in the call's [provider order](#order-the-providers); listing them in `providers` does not rank them. Without a gateway, set a default list for every call with [[`new Router({ providers: ['<provider-id>'] })`|`Router(providers=["<provider-id>"])`|`Router::builder().providers(["<provider-id>"])`]]; a call's own list replaces it.
+
+When none of them can serve the call, it fails with `ProviderNotServedError` (whose `providers` lists the ones that can) before anything is sent. [[onServed|on_served|on_served]] reports which provider answered, once, before the result or the first stream event. [[router.models.retrieve(id)|router.models.retrieve(id)|router.models().retrieve(id)]] lists a model's providers—each with its own model ID, context window, reasoning efforts and Batch support—and its routing. For one client API's routing, use [[`router.models.retrieve(id, { clientDialectId: 'openai.responses' })`|`router.models.retrieve(id, client_dialect_id="openai.responses")`|`router.models().retrieve_for_dialect(id, "openai.responses")`]]; an unavailable row returns a not-found error.
 
 The pin applies the same way to streaming, token counting, tool runs and [Batch](/sdk/batch) jobs. A follow-up turn that carries state only the provider that answered accepts, such as a stored response, signed reasoning or signed tool calls, stays with that provider; a pin that leaves it out fails with `ProviderNotServedError` naming that provider. Any other follow-up turn follows the provider order, retrying each provider before it moves to the next. Through a gateway, `providers` travels as the `x-tokedex-provider` header, and a call that also sets that header is allowed only the providers both name; see [Choose a provider](/gateway/models#choose-a-provider).
 

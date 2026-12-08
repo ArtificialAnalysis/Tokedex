@@ -262,7 +262,7 @@ describe('native Responses admission', () => {
       for (const policy of ['strict', 'best_effort'] as const) {
         for (const stream of [false, true]) {
           for (const controls of [{}, { prompt_cache_options: { mode: 'explicit', ttl: '30m' } }]) {
-            await assert.rejects(h.run(model, { input, stream, ...controls }, policy), refused('does not admit requested behavior conversation.explicit-cache-breakpoints'));
+            await assert.rejects(h.run(model, { input, stream, ...controls }, policy), refused('does not admit requested behavior conversation.explicit-cache-breakpoints', 'capability-unadmitted'));
           }
         }
       }
@@ -278,7 +278,7 @@ describe('native Responses admission', () => {
       const h = harness();
       for (const policy of ['strict', 'best_effort'] as const) {
         for (const body of [{ input: markedInput }, { prompt_cache_options: options }, { input: markedInput, prompt_cache_options: options }]) {
-          await assert.rejects(h.run(model, body, policy), refused('does not admit requested behavior conversation.explicit-cache-breakpoints'));
+          await assert.rejects(h.run(model, body, policy), refused('does not admit requested behavior conversation.explicit-cache-breakpoints', 'capability-unadmitted'));
         }
       }
       assert.equal(h.calls.length, 0);

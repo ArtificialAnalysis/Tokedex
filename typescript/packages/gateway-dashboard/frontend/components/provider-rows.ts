@@ -119,6 +119,15 @@ export function providerOverviewRow(provider: ProviderAvailabilityView, place: s
 }
 
 /**
+ * Whether a provider that is not ready reads "Not used" in a workspace: its
+ * credential carries a notice, of either tone, that says what to do, so the row
+ * does not also say to add a key.
+ */
+export function notUsed(status: ProviderOverviewRow['status'] | undefined, binding: client.KeyView | null): boolean {
+  return status?.tone === 'muted' && binding !== null && client.credentialNotice(binding) !== null;
+}
+
+/**
  * A workspace's providers (`GET /workspaces/:id/availability`) as its
  * readers see them, connected first, then by name.
  */

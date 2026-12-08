@@ -335,6 +335,27 @@ describe('finite replies are projected, masked and fail closed', () => {
     assertMaskedEvent((data(await send(['audit', 'list'], page([leakingEvent(9)])))['events'] as Body[])[0]!);
   });
 
+  it('keeps the staged change an approved batch applied, and the data of the approval events', async () => {
+    const stagedId = 'stg_SYNTHETICstagedChange0';
+    const budget = { window: 'month', limitNanoUsd: 50_000_000_000 };
+    const staged = { id: stagedId, by: { keyId: '01M83N53FRJSNFAN03N49RBKSZ' }, workspaceIds: ['ws_synthetic'], edits: [
+      { workspaceId: 'ws_synthetic', change: 'changed', providerId: 'idp_synthetic', group: 'engineering', role: 'developer', budget, before: { role: 'viewer' } },
+      { workspaceId: 'ws_synthetic', change: 'removed', providerId: 'idp_synthetic', group: 'contractors', role: 'viewer' },
+    ] };
+    const applied = data(await send(['audit', 'show', '--id', 'evt-synthetic-1'], eventRecord(1, { data: { action: 'workspace.idp_bindings_update', outcome: 'committed', staged } })));
+    assert.deepEqual(((applied['event'] as Body)['data'] as Body[]).at(-1), { field: 'staged', value: { ...staged, edits: [
+      { ...staged.edits[0], before: { role: 'viewer', budget: null } }, { ...staged.edits[1], budget: null, before: null },
+    ] } });
+    const requested = data(await send(['audit', 'show', '--id', 'evt-synthetic-2'], eventRecord(2, { eventType: 'control.approval.requested', resource: { type: 'staged_change', id: stagedId },
+      data: { stagedId, operation: 'idp_bindings', workspaceIds: ['ws_synthetic'], editCount: 2, keyId: '01M83N53FRJSNFAN03N49RBKSZ' } })));
+    assert.deepEqual((requested['event'] as Body)['data'], [{ field: 'stagedId', value: stagedId }, { field: 'operation', value: 'idp_bindings' },
+      { field: 'workspaceIds', value: ['ws_synthetic'] }, { field: 'editCount', value: 2 }, { field: 'keyId', value: '01M83N53FRJSNFAN03N49RBKSZ' }]);
+    const resolved = data(await send(['audit', 'show', '--id', 'evt-synthetic-3'], eventRecord(3, { eventType: 'control.approval.resolved', resource: { type: 'staged_change', id: stagedId },
+      data: { stagedId, operation: 'idp_bindings', outcome: 'applied', keyId: '01M83N53FRJSNFAN03N49RBKSZ' } })));
+    assert.deepEqual((resolved['event'] as Body)['data'], [{ field: 'outcome', value: 'applied' }, { field: 'stagedId', value: stagedId },
+      { field: 'operation', value: 'idp_bindings' }, { field: 'keyId', value: '01M83N53FRJSNFAN03N49RBKSZ' }]);
+  });
+
   it('refuses a cursor masking would change, malformed replies, mask limits and gateway refusals', async () => {
     const page = (next: unknown, earliest: unknown = null, extra: Body = {}) => ({ object: 'list', data: [eventRecord(1)], page: { next, hasMore: true, limit: 50, earliest }, ...extra });
     for (const reply of [page(bearer), page(null, bearer), page('tokedex_ik_SYNTHETICCREDENTIAL'), page('bad cursor'), { ...page(null), object: 'other' },

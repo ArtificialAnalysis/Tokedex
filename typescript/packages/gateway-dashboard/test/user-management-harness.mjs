@@ -85,7 +85,12 @@ export async function openPage(t, browser, base, options = {}) {
     if (url.origin !== new URL(base).origin) return route.abort('blockedbyclient');
     // Model calls stay off unless a suite whose upstream is fake asks for them.
     if (url.pathname.startsWith('/v1/') && request.method() !== 'GET' && options.modelCalls !== true) return route.abort('blockedbyclient');
-    return route.continue();
+    // Handed back, not continued: when a test removes a page route, Playwright
+    // sends a request already on its way to that route's handler to the
+    // network itself and still offers it to this handler, whose `continue()`
+    // would then reject with "Route is already handled!". After `fallback()`
+    // Playwright sends the request on, and allows for one it has already sent.
+    return route.fallback();
   });
   page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));

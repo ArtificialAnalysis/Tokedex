@@ -111,17 +111,19 @@ test('providers keys set sends catalogue settings and protected credential input
   } finally { await f.close(); }
 });
 
-test('providers keys list includes public settings and projects away credential values', async () => {
+test('providers keys list includes public settings and warnings, and projects away credential values', async () => {
   const f = await fixture();
   try {
     f.reply([
       { name: 'FIXTURE_REGION', source: 'store', setting: { label: 'Region', value: 'us-west-2' } },
       { name: 'FIXTURE_KEY', source: 'environment', credentialValue: provider,
         configuration: [{ id: 'fixture', binding: 'FIXTURE_KEY', fields: [{ name: 'FIXTURE_KEY', kind: 'secret' }] }] },
+      { name: 'FIXTURE_OTHER_KEY', source: 'environment', warning: 'Not used: FIXTURE_PRINCIPAL is set and takes precedence. Remove this key.' },
     ]);
     assert.deepEqual(success(await bin(['providers', 'keys', 'list', '--json'], f.env)), { bindings: [
       { name: 'FIXTURE_REGION', source: 'store', setting: { label: 'Region', value: 'us-west-2' } },
       { name: 'FIXTURE_KEY', source: 'environment' },
+      { name: 'FIXTURE_OTHER_KEY', source: 'environment', warning: 'Not used: FIXTURE_PRINCIPAL is set and takes precedence. Remove this key.' },
     ] });
   } finally { await f.close(); }
 });

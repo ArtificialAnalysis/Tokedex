@@ -8,6 +8,7 @@
 // the moment its group no longer maps, and a same-named group from another
 // provider grants nothing.
 
+import type { WorkspaceRecord } from './model.js';
 import { GatewayError } from '@tokedex/engine';
 import {
   AccessApiError,
@@ -70,7 +71,10 @@ export function parseOrgRoleMapping(raw: unknown, path: string): OrgRoleMapping 
  * Someone who matches nothing is refused (`sso_no_role`), and a linked person
  * who no longer matches loses what this provider gave them.
  */
-export function mapIdentityClaims(claims: NormalizedClaims, orgRoles: OrgRoleMapping, vs: WorkspacesState): ClaimMappingResult {
+/** The workspaces bindings are read from: the state's, or a document's before it is written. */
+export type BindingWorkspaces = ReadonlyMap<string, Pick<WorkspaceRecord, 'name' | 'status' | 'idpBindings'>>;
+
+export function mapIdentityClaims(claims: Pick<NormalizedClaims, 'providerId' | 'groups'>, orgRoles: OrgRoleMapping, workspaces: BindingWorkspaces): ClaimMappingResult {
   const groups = new Set(claims.groups ?? []);
   const explain: MappingTrace[] = [];
   let orgRole: OrgRoleName | null = null;
@@ -82,7 +86,7 @@ export function mapIdentityClaims(claims: NormalizedClaims, orgRoles: OrgRoleMap
     }
   }
   const byWorkspace = new Map<string, WorkspaceRoleName>();
-  for (const [workspaceId, workspace] of vs.workspaces) {
+  for (const [workspaceId, workspace] of workspaces) {
     if (workspace.status === 'archived') continue;
     for (const binding of workspace.idpBindings) {
       // Keyed by provider: a same-named group from another provider is someone else's group.

@@ -5,7 +5,7 @@
   "required": [
     "image", "replicaCount", "secrets", "persistence", "custody", "postgresql", "redis",
     "ingress", "resources", "serviceAccount", "autoscaling", "podDisruptionBudget",
-    "networkPolicy", "catalogue", "migrationJob"
+    "networkPolicy", "migrationJob"
   ],
   "properties": {
     "image": { "$ref": "#/definitions/image" },
@@ -147,9 +147,16 @@
     "catalogue": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["upgrade"],
       "properties": {
-        "upgrade": { "enum": ["auto", "review"] }
+        "upgrade": { "enum": ["auto", "review"] },
+        "acknowledge": { "type": "string", "pattern": "^$|^sha256:[0-9a-f]{64}$" },
+        "check": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "resources": { "$ref": "#/definitions/resources" }
+          }
+        }
       }
     },
     "migrationJob": {

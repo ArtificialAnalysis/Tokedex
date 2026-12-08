@@ -941,3 +941,81 @@ async function checkAbandonedAnswer() {
     await closeServer(server);
   }
 }
+
+test("an answer the client leaves on its success terminal is complete, and one it leaves earlier is not", async () => {
+  const toolCall = `data: ${JSON.stringify({
+    choices: [
+      {
+        index: 0,
+        delta: {
+          tool_calls: [
+            {
+              index: 0,
+              id: "call_1",
+              function: { name: "bash", arguments: "{}" },
+            },
+          ],
+        },
+      },
+    ],
+  })}\n\n`;
+  const bodies: Record<string, string> = {
+    "/v1/chat/completions?terminal": `${toolCall}data: [DONE]\n\n`,
+    "/v1/chat/completions?earlier": toolCall,
+  };
+  let targetClosed = () => {};
+  // The target never ends a body, so the proxy can only learn what an answer
+  // was from what the client had been sent when it left.
+  const server = createServer((request, response) => {
+    request.resume();
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write(bodies[String(request.url)]);
+    response.on("close", () => {
+      targetClosed();
+    });
+  });
+  const origin = await listenLoopback(server);
+  const budget = await openRequestBudget(origin, 2);
+  try {
+    for (const [path, body] of Object.entries(bodies)) {
+      // The proxy closes its request to the target once it has seen the
+      // client leave, so the target's close follows the proxy's own reading.
+      const closed = new Promise<void>((resolve) => {
+        targetClosed = resolve;
+      });
+      const controller = new AbortController();
+      const answer = await fetch(`${budget.baseUrl}${path}`, {
+        method: "POST",
+        body: "{}",
+        signal: controller.signal,
+      });
+      const reader = answer.body!.getReader();
+      let received = 0;
+      while (received < Buffer.byteLength(body)) {
+        const { done, value } = await reader.read();
+        assert.equal(done, false);
+        received += value!.length;
+      }
+      controller.abort();
+      await closed;
+    }
+    assert.deepEqual(
+      budget.answers().map(({ completed, terminal, output }) => ({
+        completed,
+        terminal,
+        output,
+      })),
+      [
+        {
+          completed: true,
+          terminal: "success",
+          output: { text: false, tool_calls: ["bash"] },
+        },
+        { completed: false, terminal: undefined, output: undefined },
+      ],
+    );
+  } finally {
+    await budget.close();
+    await closeServer(server);
+  }
+});

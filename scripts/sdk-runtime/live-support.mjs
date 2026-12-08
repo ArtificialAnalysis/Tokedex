@@ -9,6 +9,8 @@ import { PROVIDER_DESCRIPTORS } from '../../typescript/packages/engine/dist/inde
 import { repositoryRoot } from './authority.mjs';
 import { packageProvenance } from './provenance.mjs';
 
+import { awsEventStreamString, decodeAwsEventStream } from '../../typescript/packages/core/dist/provider-utils/index.js';
+
 const hosts = JSON.parse(readFileSync(new URL('../../typescript/catalogue/sdk-runtime/provider-facts.v1.json', import.meta.url), 'utf8')).openAiCompatibleHosts;
 
 /** The installed origin with its tenant slots (Azure's `{resource}`) filled from the credentials. */
@@ -110,9 +112,18 @@ export function redact(value, secrets) {
   return value;
 }
 
-function nativeFrames(captured, streamed) {
+export function nativeFrames(captured, streamed) {
   assert.equal(captured.complete, true, 'native capture must reach EOF within its byte limit');
   if (!streamed) return [JSON.parse(captured.text)];
+  if (captured.base64 !== undefined) {
+    return decodeAwsEventStream(Buffer.from(captured.base64, 'base64')).map((message) => {
+      const exception = awsEventStreamString(message, ':exception-type');
+      if (exception !== undefined) return { error: { type: exception } };
+      assert.equal(awsEventStreamString(message, ':event-type'), 'chunk', 'expected a Bedrock chunk');
+      const chunk = JSON.parse(Buffer.from(message.payload).toString('utf8'));
+      return JSON.parse(Buffer.from(chunk.bytes, 'base64').toString('utf8'));
+    });
+  }
   return captured.text.split(/\r?\n\r?\n/u).flatMap((frame) => {
     const data = frame.split(/\r?\n/u).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
     return data === '' || data === '[DONE]' ? [] : [JSON.parse(data)];
@@ -223,7 +234,8 @@ function nativeResponseFields(captured, dialect, streamed) {
 export function nativeResponseEvidence(captured, dialect, streamed, sdkText, secrets = []) {
   const native = nativeResponseFields(captured, dialect, streamed);
   const digest = (text) => createHash('sha256').update(text).digest('hex');
-  return { captureMode: 'buffered-after-http-content-decoding', streamTimingQualified: false, status: captured.status, headers: captured.headers, bodySha256: digest(captured.text), bodyBytes: Buffer.byteLength(captured.text), answerText: redact(native.text, secrets), answerSha256: digest(native.text), answerLength: native.text.length, sdkTextSha256: digest(sdkText), exactSdkTextMatch: native.text === sdkText };
+  const body = captured.base64 === undefined ? Buffer.from(captured.text) : Buffer.from(captured.base64, 'base64');
+  return { captureMode: 'buffered-after-http-content-decoding', streamTimingQualified: false, status: captured.status, headers: captured.headers, bodySha256: digest(body), bodyBytes: body.length, answerText: redact(native.text, secrets), answerSha256: digest(native.text), answerLength: native.text.length, sdkTextSha256: digest(sdkText), exactSdkTextMatch: native.text === sdkText };
 }
 
 /** Compare a public Chat response with its own upstream response, never another sample. */
@@ -261,12 +273,19 @@ export function uploadFailureEvidence(text, secrets = []) {
   return { format: 'json', ...selected };
 }
 
-export async function liveCredentials(cells, file) {
+/** The variables live calls of these cells may read: each key, its companions and aliases, and each tenant slot. */
+export function liveCredentialNames(cells) {
   const names = new Set(cells.flatMap((cell) => [cell.credential, ...(cell.companions?.required ?? []), ...(cell.companions?.optional ?? []),
     ...Object.values(cell.slotResolverRefs ?? {}).map((ref) => ref.reference)]));
+  for (const descriptor of Object.values(PROVIDER_DESCRIPTORS).filter((entry) => names.has(entry.defaultEnvVar)))
+    for (const alias of descriptor.defaultEnvVarAliases ?? []) names.add(alias);
+  return names;
+}
+
+export async function liveCredentials(cells, file, base = process.env) {
+  const names = liveCredentialNames(cells);
   const descriptors = Object.values(PROVIDER_DESCRIPTORS).filter((descriptor) => names.has(descriptor.defaultEnvVar));
-  for (const descriptor of descriptors) for (const alias of descriptor.defaultEnvVarAliases ?? []) names.add(alias);
-  const environment = { ...process.env };
+  const environment = { ...base };
   if (file !== undefined) {
     for (const [name, value] of Object.entries(selectedSecrets(await readFile(file, 'utf8'), names))) if (!environment[name]) environment[name] = value;
   }

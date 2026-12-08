@@ -430,6 +430,21 @@ describe('control API: management keys', () => {
     assert.deepEqual((listed.body['data'] as Body[]).map((key) => key['id']), [id]);
   });
 
+  it('keeps idp_bindings.stage on a person\'s own access tokens: a shared key neither expands to it nor stores it', async () => {
+    const holds = (body: Body) => (body['grants'] as { permissions: string[] }[]).some((statement) => statement.permissions.includes('idp_bindings.stage'));
+    const shared = await call(harness, 'POST', '/control/v1/management-keys', MASTER, { name: 'shared admin', preset: 'admin' });
+    assert.equal(shared.status, 201, JSON.stringify(shared.body));
+    assert.equal(holds(shared.body), false, 'every_storable skips it for a shared key');
+    const explicit = await call(harness, 'POST', '/control/v1/management-keys', MASTER, { name: 'stager', grants: [{ permissions: ['idp_bindings.stage'], scope: {} }] });
+    assert.deepEqual([code(explicit), (explicit.body['error'] as Body)['param']], ['invalid_capability', 'grants[0].permissions[0]']);
+    const patched = await call(harness, 'PATCH', `/control/v1/management-keys/${shared.body['id']}`, MASTER, { grants: [{ permissions: ['idp_bindings.stage'], scope: {} }] });
+    assert.equal(code(patched), 'invalid_capability');
+
+    const personal = await call(harness, 'POST', '/control/v1/management-keys', await signIn(harness, ADMIN_USER), { name: 'cli', personal: true, preset: 'admin', expiresIn: '1d' });
+    assert.equal(personal.status, 201, JSON.stringify(personal.body));
+    assert.equal(holds(personal.body), true, 'a personal access token holds it');
+  });
+
   it('counts only a person\'s usable tokens against their cap, so expired ones never use it up', async () => {
     const fresh = await accessHarness();
     try {

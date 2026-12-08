@@ -35,6 +35,7 @@ mod tenant_slots;
 mod tool_admission;
 mod tool_custody;
 mod vertex_hosts;
+mod workload_identity;
 
 #[cfg(test)]
 mod auth_profile_tests;
@@ -49,6 +50,8 @@ mod cohere_engine_tests;
 #[cfg(test)]
 mod reference_tests;
 #[cfg(test)]
+mod refused_stop_tests;
+#[cfg(test)]
 mod reviewed_chat_tests;
 #[cfg(test)]
 mod snowflake_engine_tests;
@@ -57,8 +60,8 @@ mod vertex_engine_tests;
 
 pub use config::{
     CallOptions, CanonicalStream, Clock, ContinuationOptions, CredentialLookup, CustomInput,
-    CustomModel, CustomModelPrice, CustomProtocol, EngineOptions, LifecycleObserver, ServedEvent,
-    ServedStream, Sleep,
+    CustomModel, CustomModelPrice, CustomProtocol, EngineOptions, IdentitySource,
+    IdentityTokenRead, LifecycleObserver, ServedEvent, ServedStream, Sleep,
 };
 pub use continuation::{
     ContinuationStoreError, DEFAULT_CONTINUATION_TTL_MS, InMemoryResponseContinuationStore,

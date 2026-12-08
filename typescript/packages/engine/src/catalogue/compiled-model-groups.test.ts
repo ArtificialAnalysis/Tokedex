@@ -25,6 +25,7 @@ import {
 } from '@tokedex/provider-configuration';
 import fc from 'fast-check';
 import { parseServingSelection } from './serving-selection.js';
+import { publicErrorFor } from '../public-error-mapping.js';
 import {
   compileWithModelGroups,
   modelGroupInputs,
@@ -421,7 +422,7 @@ describe('compiled ModelGroup execution', () => {
       [testModelId('fixture/fixture-openai-responses-native'), false], [testModelId('fixture/fixture-anthropic-adaptive'), true], [testModelId('fixture/fixture-google-no-context-window'), true],
     ]);
     assert.match(outcomes[0]!.reason ?? '', /does not admit requested behavior tools/);
-    assert.equal(outcomes[0]!.code, 'unsupported_request');
+    assert.equal(outcomes[0]!.code, 'capability-unadmitted');
     assert.ok(receipt && receipt.kind !== 'provider-managed');
     assert.equal(catalogueReceipt(receipt).serving.modelGroupId, 'test-quality');
     assert.equal(receipt?.root.publicModelId, 'test/quality');
@@ -642,6 +643,19 @@ describe('compiled ModelGroup execution', () => {
       await assert.rejects(() => engine(eligible, refused.fetchImpl).respond(target, chat({}, 'test/pair'), context()));
       assert.deepEqual(refused.models(), ['fixture-openai-chat-none-tools'], `HTTP ${code} is not an eligible cross-model failure here`);
     }
+  });
+
+  it('ends the walk on a later model\'s refused request, and reports the earlier model\'s failure beside it', async () => {
+    const eligible = modelGroupPlan([{ modelGroupId: 'test-pair', publicModelId: 'test/pair', models: ['fixture/fixture-openai-chat-none-tools', 'fixture/fixture-anthropic-adaptive'], fallbackEligibleFailureClasses: ['provider-unavailable'] }]);
+    const refused = harness({
+      'fixture-openai-chat-none-tools': () => status(503, OVERLOADED),
+      'fixture-anthropic-adaptive': () => status(400, { type: 'error', error: { type: 'invalid_request_error', message: 'bad request' } }),
+    });
+    const error = await engine(eligible, refused.fetchImpl).respond(address('openai.chat-completions', 'test/pair'), chat({}, 'test/pair'), context()).then(() => assert.fail('served'), (failure: unknown) => failure);
+    assert.deepEqual(refused.models(), ['fixture-openai-chat-none-tools', 'fixture-anthropic-adaptive']);
+    const decision = publicErrorFor(error);
+    assert.equal(decision.code, 'invalid_request', 'the later refusal still decides the answer');
+    assert.match(decision.message, /an earlier model, fixture\/fixture-openai-chat-none-tools, failed first: .*unavailable/u);
   });
 
   it("moves to the next model when a provider refuses the router's own key, and answers with that refusal when every model does", async () => {

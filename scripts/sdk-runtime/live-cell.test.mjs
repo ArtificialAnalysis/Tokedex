@@ -7,15 +7,15 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { onTestFinished, test } from 'vitest';
 import { agenticCells, fixtureCredentials, orderedCells, orderedQualificationAuthority, pinnedQualificationAuthority, qualificationAuthority, singletonQualificationAuthority } from './authority.mjs';
-import { agentFixtures, agentKeys, agentValues } from './live-agent.mjs';
+import { agentDelivered, agentFixtures, agentKeys, agentPrompt, agentRequest, agentValues } from './live-agent.mjs';
 import { retryAfterMs, retryInfoMs } from './consumer-runner.mjs';
 import { nativeFixture } from './fixtures.mjs';
 import { consumeGateway } from './gateway-consumer.mjs';
 import {
-  ANSWER, CAPACITY_WAITS_MS, SURFACES, assertPackagesUnchanged, cellId, describeOutcome, followUpAttempts, interleaveByProvider, isCapacity, isTransient, liveJobs, liveOutcome, missingCredentials, streams, nativeRequest, providerLimiter, replyOutcome, retriedMiss, retryDelay, retryHintMs, runLiveCell, selectJobs, slotPool,
+  ANSWER, PROMPT, CAPACITY_WAITS_MS, SURFACES, assertPackagesUnchanged, cellId, describeOutcome, followUpAttempts, interleaveByProvider, isCapacity, isTransient, liveJobs, liveOutcome, missingCredentials, streams, nativeRequest, providerLimiter, replyOutcome, usageOutcome, retriedMiss, retryDelay, retryHintMs, runLiveCell, selectJobs, slotPool,
 } from './live-cell.mjs';
-import { KNOWN_FAILURES, verdict } from './live-known-failures.mjs';
 import { assertLiveDispatch, resolvedOrigin } from './live-support.mjs';
+import { providerSignal } from './live-provider-errors.mjs';
 import { closeConsumers, consume } from './parity.mjs';
 
 const typescriptRoot = fileURLToPath(new URL('../../typescript/', import.meta.url));
@@ -28,11 +28,20 @@ const context = (cell, overrides = {}) => ({
   timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume, consumeGateway, ...overrides,
 });
 
+// A buffered provider exchange for stand-in consumers. A test can return a
+// different client result to exercise loss or corruption in the integration.
+function withNativeJson(output, native = output.result) {
+  const requests = [...output.requests];
+  requests[requests.length - 1] = { ...requests.at(-1), nativeResponse: { complete: true, status: requests.at(-1).status, text: JSON.stringify(native) } };
+  return { ...output, requests };
+}
+
 test('every API format passes through every SDK and the gateway, buffered and streamed', async () => {
   onTestFinished(closeConsumers);
   const selected = [
     byDialect('openai.chat-completions'), byDialect('openai.responses'),
     byDialect('anthropic.messages', (cell) => cell.slotResolverRefs?.resource !== undefined), byDialect('google.generate-content'),
+    byDialect('anthropic.messages', (cell) => cell.nativeTransport?.messagesEnvelope?.streamFraming === 'aws-event-stream'),
   ];
   for (const job of liveJobs(selected)) {
     const record = await runLiveCell(job, context(job.cell, { recorded: replayed(ANSWER) }));
@@ -51,13 +60,13 @@ test('the gateway must report the deployment it served', async () => {
   assert.match(record.error.message, /selected deployment/u);
 });
 
-test('transient upstream failures get one retry and a wrong answer fails immediately', async () => {
+test('transient upstream failures get one retry, and any answer the model gives passes', async () => {
   const cell = { ...byDialect('openai.chat-completions'), providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
   const job = { id: cellId('typescript', 'create', cell.deploymentId), surface: 'typescript', operation: 'create', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
   const sequence = (...outputs) => { let index = 0; return async () => outputs[Math.min(index++, outputs.length - 1)]; };
-  const refused = (status) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}` }, requests: [{ url, status, body: { model: cell.upstreamModelId } }] });
-  const answered = { ok: true, result: { choices: [{ message: { content: '4' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { model: cell.upstreamModelId } }] };
+  const refused = (status) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}` }, requests: [{ url, status, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }] });
+  const answered = withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }] });
   const keyed = { ...credentials, FIXTURE_KEY: 'fixture-key' };
   const replaysAfter429 = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(429), answered) }));
   assert.equal(replaysAfter429.disposition, 'passed');
@@ -65,11 +74,11 @@ test('transient upstream failures get one retry and a wrong answer fails immedia
   const unauthorized = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(401), answered) }));
   assert.equal(unauthorized.disposition, 'provider-rejection');
   assert.equal(unauthorized.attempts.length, 1);
-  for (const status of [500, 502, 503, 529]) {
+  for (const status of [500, 502, 504]) {
     const recovered = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(status), answered) }));
     assert.deepEqual(recovered.attempts.map((attempt) => attempt.disposition), ['provider-rejection', 'passed']);
     const outage = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(status)) }));
-    assert.deepEqual([outage.disposition, outage.attempts.length], ['provider-rejection', 2], String(status));
+    assert.deepEqual([outage.disposition, outage.attempts.length], [status === 502 ? 'provider-unavailable' : 'provider-rejection', 2], String(status));
   }
   for (const error of [
     { kind: 'Network', subkind: 'Timeout', message: 'upstream timed out' },
@@ -83,14 +92,19 @@ test('transient upstream failures get one retry and a wrong answer fails immedia
   }
   const slow = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(refused(408)) }));
   assert.equal(slow.attempts.length, 2);
-  const reply = (content) => ({ ok: true, result: { choices: [{ message: { content }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { model: cell.upstreamModelId } }] });
-  const afterEmpty = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(reply(''), answered) }));
-  assert.equal(afterEmpty.disposition, 'passed', 'an empty answer is retried');
-  assert.deepEqual(afterEmpty.attempts.map((attempt) => attempt.disposition), ['qualification-failure', 'passed']);
-  const wrong = await runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(reply('5'), answered) }));
-  assert.deepEqual(wrong.attempts.map((attempt) => attempt.disposition), ['qualification-failure']);
-  assert.match(describeOutcome(wrong), /answered: "5"/u);
-  assert.equal(retriedMiss(afterEmpty), 'qualification-failure: 200 the model did not answer 4 (answered: "")');
+  const reply = (content, finish_reason = 'stop') => withNativeJson({ ...answered, result: { choices: [{ message: { content }, finish_reason }] } });
+  const run = (out) => runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(out, answered) }));
+  const empty = await run(reply(''));
+  assert.equal(empty.disposition, 'provider-unavailable');
+  assert.match(describeOutcome(empty), /no visible text/u);
+  for (const content of ['', 'any wording']) {
+    const incomplete = await run(reply(content, null));
+    assert.deepEqual([incomplete.disposition, incomplete.attempts.length], ['qualification-failure', 1]);
+  }
+  const changed = await run({ ...answered, result: reply('a different answer').result });
+  assert.deepEqual([changed.disposition, changed.attempts.length], ['qualification-failure', 1]);
+  assert.match(changed.error.message, /provider’s text/u);
+  assert.equal((await run(reply('any wording'))).disposition, 'passed');
   assert.equal(retriedMiss(replaysAfter429), undefined, 'a pass after a rate limit is no miss');
 });
 
@@ -98,7 +112,9 @@ test('a provider out of capacity is told apart from a real failure', () => {
   const refused = (status, error = {}) => ({ disposition: 'provider-rejection', refused: true, requests: [{ status }], error: { kind: 'Provider', ...error } });
   assert.equal(isCapacity(refused(429)), true);
   assert.equal(isCapacity(refused(429, { status: 'RESOURCE_EXHAUSTED', message: 'request rate limited' })), true, "Google's RESOURCE_EXHAUSTED arrives as a 429");
-  for (const value of [400, 401, 403, 404, 408, 422, 500, 502, 503, 529]) assert.equal(isCapacity(refused(value)), false, String(value));
+  assert.equal(isCapacity(refused(529)), false, 'an undocumented custom status is ambiguous');
+  assert.equal(isCapacity(refused(503)), true, 'a provider too busy to answer');
+  for (const value of [400, 401, 403, 404, 408, 422, 500, 502]) assert.equal(isCapacity(refused(value)), false, String(value));
   assert.equal(isCapacity(refused(400, { message: 'RESOURCE_EXHAUSTED: quota exceeded', subkind: 'RateLimit' })), false, 'only the status decides');
   assert.equal(isCapacity(refused(401, { subkind: 'Authentication', message: 'RESOURCE_EXHAUSTED' })), false, 'an authentication failure stays one');
   assert.equal(isCapacity(refused(429, { subkind: 'Authentication' })), false);
@@ -106,7 +122,7 @@ test('a provider out of capacity is told apart from a real failure', () => {
   assert.equal(isCapacity({ ...refused(429), refused: undefined }), false, 'a dispatch the harness rejected, or any failure it raised, is never capacity');
   assert.equal(isCapacity({ disposition: 'provider-rejection', refused: true, requests: [], error: {} }), false, 'no provider response was recorded');
   assert.equal(isCapacity({ disposition: 'sdk-failure', error: { kind: 'Provider', subkind: 'RateLimited' } }), false);
-  assert.equal(isCapacity({ disposition: 'qualification-failure', requests: [{ status: 200 }] }), false, 'a wrong answer');
+  assert.equal(isCapacity({ disposition: 'qualification-failure', requests: [{ status: 200 }] }), false, 'an empty answer');
   assert.equal(isCapacity({ disposition: 'timeout' }), false);
 });
 
@@ -115,10 +131,14 @@ test('a provider still out of capacity after three more attempts ends the cell a
   const job = { id: cellId('typescript', 'create', cell.deploymentId), surface: 'typescript', operation: 'create', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
   const sequence = (...outputs) => { let index = 0; return async () => outputs[Math.min(index++, outputs.length - 1)]; };
-  const refused = (status, error = {}, request = {}) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}`, ...error }, requests: [{ url, status, body: { model: cell.upstreamModelId }, ...request }] });
-  const answered = { ok: true, result: { choices: [{ message: { content: '4' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { model: cell.upstreamModelId } }] };
+  const refused = (status, error = {}, request = {}) => ({ ok: false, error: { kind: 'Provider', message: `status ${status}`, ...error }, requests: [{ url, status, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId }, ...request }] });
+  const answered = withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests: [{ url, status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }] });
   const keyed = { ...credentials, FIXTURE_KEY: 'fixture-key' };
   const run = (...outputs) => runLiveCell(job, context(cell, { credentials: keyed, consume: sequence(...outputs) }));
+  const overloaded = await run(refused(529, { message: 'System is overloaded' }, { nativeResponse: { complete: true, status: 529, text: JSON.stringify({ error: { type: 'overloaded_error' } }) } }));
+  assert.deepEqual([overloaded.disposition, overloaded.attempts.length], ['capacity', 4], 'an overloaded provider is out of capacity');
+  const tooBusy = await run(refused(503, { message: 'System is too busy now. Please try again later.' }));
+  assert.deepEqual([tooBusy.disposition, tooBusy.attempts.length], ['capacity', 4], 'a provider too busy to answer is out of capacity');
   const busy = await run(refused(429, { message: 'Model busy, retry later' }));
   assert.equal(busy.disposition, 'capacity');
   assert.equal(busy.attempts.length, 4, 'three capacity retries');
@@ -141,9 +161,53 @@ test('a provider still out of capacity after three more attempts ends the cell a
   assert.notEqual(sdkThrew.disposition, 'capacity', 'an SDK consumer failure that is not a provider error is never capacity');
 });
 
+test('only an attributed provider rejection warns, after validating its actual request', async () => {
+  const cell = { ...byDialect('openai.chat-completions'), providerId: 'groq', providerApiOrigin: 'https://fixture.invalid',
+    nativeTransport: { basePath: '/v1', requestPath: '/chat/completions' }, credential: 'FIXTURE_KEY' };
+  const [job] = liveJobs([cell], { surfaces: ['typescript'], operations: ['create'] });
+  const run = (status, upstreamError, overrides = {}, kind = 'Provider') => runLiveCell(job, context(cell, {
+    credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, retries: 0, capacityRetries: 0,
+    consume: async () => ({ ok: false, error: { kind, message: 'the call failed' }, requests: [{
+      url: 'https://fixture.invalid/v1/chat/completions', body: { model: cell.upstreamModelId, messages: [{ role: 'user', content: PROMPT }] },
+      status, nativeResponse: { complete: true, status, text: JSON.stringify({ error: upstreamError }) }, ...overrides,
+    }] }),
+  }));
+  assert.equal((await run(404, { code: 'model_not_found' })).disposition, 'provider-rejection');
+  assert.equal((await run(422, { message: 'invalid input' })).disposition, 'provider-rejection');
+  assert.equal((await run(404, { code: 'model_decommissioned' })).disposition, 'provider-unavailable');
+  assert.equal((await run(498, {})).disposition, 'capacity');
+  assert.equal((await run(500, { type: 'api_error' })).disposition, 'provider-unavailable');
+  assert.equal((await run(500, { type: 'api_error' }, {}, 'SyntaxError')).disposition, 'provider-rejection');
+  for (const status of [500, 504]) {
+    const timeout = { status, nativeResponse: { status, complete: true, text: '{"type":"error","error":{"type":"timeout_error"}}' } };
+    assert.equal(providerSignal('anthropic', timeout, false)?.disposition, 'provider-unavailable');
+    assert.equal(providerSignal('groq', timeout, false), undefined);
+  }
+  assert.equal((await run(429, {}, { body: { model: cell.upstreamModelId } })).disposition, 'qualification-failure');
+  assert.equal((await run(503, {}, { url: 'https://other.invalid/v1/chat/completions' })).disposition, 'qualification-failure');
+});
+
+test('the live stream preserves the usage in its own upstream reply, including zero', async () => {
+  const cell = byDialect('openai.chat-completions');
+  const [job] = liveJobs([cell], { surfaces: ['typescript'], operations: ['stream'] });
+  const run = (nativeCount, clientCount, clientTotal = 3 + clientCount) => runLiveCell(job, context(cell, {
+    recorded: () => {
+      const fixture = nativeFixture(cell, true, 'hello');
+      return [{ ...fixture, text: fixture.text.replace('"completion_tokens":2,"total_tokens":5', `"completion_tokens":${nativeCount},"total_tokens":${3 + nativeCount}`) }];
+    },
+    consume: async (...args) => {
+      const output = await consume(...args);
+      return { ...output, result: output.result.map((event) => event.usage == null ? event : { ...event, usage: { ...event.usage, completion_tokens: clientCount, total_tokens: clientTotal } }) };
+    },
+  }));
+  assert.equal((await run(0, 0)).disposition, 'passed');
+  assert.equal((await run(2, 0)).disposition, 'qualification-failure');
+  assert.equal((await run(2, 0, 5)).disposition, 'qualification-failure');
+});
+
 test('a provider that fails its stream after answering 200 is out of capacity on every surface, and an unreadable response never is', async () => {
   const cell = { ...byDialect('openai.chat-completions'), providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
-  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: { model: cell.upstreamModelId, stream: true } }];
+  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId, stream: true }, nativeResponse: { complete: true, status: 200, text: 'data: {"error":{"type":"overloaded_error"}}\n\n' } }];
   const run = (surface, error) => {
     const failed = async () => ({ ok: false, error, requests });
     const job = { id: cellId(surface, 'stream', cell.deploymentId), surface, operation: 'stream', cell };
@@ -192,7 +256,7 @@ test('the gateway harness tells a provider error event in a 200 stream from a st
 test('a gateway harness fault after a recorded 429 is a hard failure, never retried or capacity', async () => {
   const cell = { ...byDialect('openai.chat-completions'), providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
   const job = { id: cellId('gateway', 'create', cell.deploymentId), surface: 'gateway', operation: 'create', cell };
-  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 429, body: { model: cell.upstreamModelId } }];
+  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 429, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }];
   let calls = 0;
   // gateway-consumer.mjs's own shape when the harness throws after the upstream answered.
   const harnessFault = async () => { calls += 1; return { ok: false, harnessError: true, error: { kind: 'SyntaxError', message: 'Unexpected end of JSON input' }, requests }; };
@@ -200,7 +264,7 @@ test('a gateway harness fault after a recorded 429 is a hard failure, never retr
   assert.equal(record.disposition, 'harness-error');
   assert.equal(record.attempts.length, 1, 'not retried');
   assert.equal(calls, 1);
-  const refusedByGateway = async () => ({ ok: false, status: 429, error: { type: 'rate_limit_error', message: 'request rate limited' }, requests });
+  const refusedByGateway = async () => ({ ok: false, status: 429, error: { type: 'rate_limit_error', message: 'request rate limited', providerError: { kind: 'Provider', subkind: 'RateLimited' } }, requests });
   const capacity = await runLiveCell(job, context(cell, { credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, consumeGateway: refusedByGateway }));
   assert.equal(capacity.disposition, 'capacity', "the gateway's own 429 answer is still capacity");
 });
@@ -221,19 +285,6 @@ test('capacity retries wait 10, 30 and 60 s with jitter, or as long as the provi
   assert.equal(retryHintMs(capacity({ retryHintMs: 7_200_000 })), 0, 'a hint past an hour is not one');
   assert.equal(retryDelay({ disposition: 'provider-rejection', requests: [{ status: 408, retryHintMs: 600_000 }] }, 1), 60_000, 'other transient failures keep their one-minute cap');
   assert.deepEqual([1, 2, 3].map((index) => retryDelay({ disposition: 'provider-rejection', requests: [{ status: 500 }] }, index, 5_000, middle)), CAPACITY_WAITS_MS, 'an outage waits as capacity does');
-});
-
-test('a known failure is expected, and its pass fails until its entry is removed', () => {
-  const known = { 'listed--default': 'a reviewed upstream reason' };
-  const record = (deploymentId, disposition) => ({ id: `typescript/create/${deploymentId}`, surface: 'typescript', deploymentId, disposition });
-  assert.equal(verdict(record('listed--default', 'provider-rejection'), known), 'expected-failure');
-  assert.equal(verdict(record('listed--default', 'passed'), known), 'unexpected-pass');
-  assert.equal(verdict(record('other--default', 'provider-rejection'), known), 'failed');
-  assert.equal(verdict(record('other--default', 'passed'), known), 'passed');
-  for (const [deploymentId, reason] of Object.entries(KNOWN_FAILURES)) {
-    assert.match(reason, /\S/u);
-    assert.equal(verdict(record(deploymentId, 'qualification-failure')), 'expected-failure');
-  }
 });
 
 test('a gateway call past its deadline is cancelled, upstream call included', async () => {
@@ -267,7 +318,7 @@ test('transient classification', () => {
   assert.equal(isTransient({ disposition: 'sdk-failure', error: { kind: 'Provider', subkind: 'RateLimited' } }), true);
   assert.equal(isTransient({ disposition: 'sdk-failure', error: { kind: 'Provider', subkind: 'InvalidRequest' } }), false);
   assert.equal(isTransient({ disposition: 'qualification-failure', requests: [{ status: 200 }] }), false);
-  assert.equal(isTransient({ disposition: 'qualification-failure', requests: [{ status: 200 }], wrongAnswer: true }), false, 'a wrong answer');
+  assert.equal(isTransient({ disposition: 'qualification-failure', requests: [{ status: 200 }], emptyAnswer: false }), false, 'a reply that failed another check');
   assert.equal(isTransient({ disposition: 'passed' }), false);
   // What the gateway answers when the upstream connection failed: no upstream status, and the engine's record of why.
   const unreachable = (code, subkind) => ({ disposition: 'sdk-failure', requests: [{}], error: { code, message: 'upstream unavailable', providerError: { kind: 'Network', subkind } } });
@@ -281,6 +332,32 @@ test('transient classification', () => {
   assert.equal(isTransient(unparsed("the provider rejected the request: Failed to call a function. Please adjust your prompt. See 'failed_generation' for more details. (code: tool_use_failed)")), true, 'through the gateway');
   assert.equal(isTransient(unparsed('Invalid value for tool_choice')), false, 'any other 400 is our request');
   assert.equal(isTransient(unparsed("See 'failed_generation'", 401)), false);
+  const terse = unparsed('provider request failed with HTTP 400');
+  assert.equal(isTransient({ ...terse, error: { ...terse.error, upstreamMessage: "Failed to call a function. Please adjust your prompt. See 'failed_generation' for more details." } }), true,
+    "the Rust SDK's own message leaves the provider's out");
+});
+
+test("a generation its host could not parse is retried on every SDK and the gateway, from the provider's own message", async () => {
+  onTestFinished(closeConsumers);
+  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'tool-loop' && candidate.pin === undefined && candidate.tokenEndpoint === undefined
+    && (candidate.clientDialect ?? candidate.dialect) === 'openai.chat-completions' && candidate.dialect === 'openai.chat-completions');
+  assert.ok(cell, 'an unpinned Chat Completions tool loop');
+  const message = "Failed to call a function. Please adjust your prompt. See 'failed_generation' for more details.";
+  const refused = { status: 400, json: { error: { message, type: 'invalid_request_error', code: 'tool_use_failed', failed_generation: '<|call|>' } } };
+  const refusedOnce = () => { let attempts = 0; return (entry) => { const turns = agentFixtures(entry.cell); return attempts++ > 0 ? turns : [refused, ...turns.slice(1)]; }; };
+  // Replay records no status; a live call records the 400 the host answered, as here.
+  const answered400 = (run) => async (...args) => {
+    const output = await run(...args);
+    return output.ok ? output : { ...output, requests: (output.requests ?? []).map((request) => ({ ...request, status: 400 })) };
+  };
+  for (const job of liveJobs([cell], { surfaces: SURFACES })) {
+    const record = await runLiveCell(job, { authority: singletonQualificationAuthority(authority, cell), credentials, environment: process.env,
+      timeoutMs: 60_000, maxOutputTokens: 1024, retryDelayMs: 0, consume: answered400(consume), consumeGateway: answered400(consumeGateway), recorded: refusedOnce() });
+    assert.equal(record.disposition, 'passed', `${job.id}: ${JSON.stringify(record.attempts.map((attempt) => [attempt.disposition, attempt.error]))}`);
+    assert.deepEqual(record.attempts.map((attempt) => attempt.disposition), ['provider-rejection', 'passed'], job.id);
+    const { error } = record.attempts[0];
+    assert.ok([error.message, error.upstreamMessage].some((text) => text?.includes('failed_generation')), `${job.id} reports the provider's message: ${JSON.stringify(error)}`);
+  }
 });
 
 test("a model's generation its host could not parse is asked again in a tool loop, and the pass says so", async () => {
@@ -288,18 +365,18 @@ test("a model's generation its host could not parse is asked again in a tool loo
     providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', nativeTransport: undefined, credential: 'FIXTURE_KEY' };
   const job = { id: cellId('typescript', 'agent', cell.key), surface: 'typescript', operation: 'agent', cell };
   const url = 'https://fixture.invalid/v1/chat/completions';
-  const call = (keys) => ({ ok: true, requests: [{ url, status: 200, body: { model: cell.upstreamModelId } }],
+  const call = (keys) => ({ ok: true, requests: [{ url, status: 200, body: { messages: [{ role: 'user', content: agentPrompt(cell) }], model: cell.upstreamModelId, tools: agentRequest(cell, cell.dialect, [], 64).tools } }],
     result: { choices: [{ message: { role: 'assistant', content: null, tool_calls: keys.map((key, index) => ({ id: `call_${index}`, type: 'function', function: { name: 'lookup', arguments: JSON.stringify({ key }) } })) }, finish_reason: 'tool_calls' }] } });
-  const unparsed = { ok: false, requests: [{ url, status: 400, body: { model: cell.upstreamModelId } }],
+  const unparsed = { ok: false, requests: [{ url, status: 400, body: { tools: agentRequest(cell, cell.dialect, [], 64).tools, messages: [{ role: 'user', content: agentPrompt(cell) }], model: cell.upstreamModelId } }],
     error: { kind: 'Provider', subkind: 'InvalidRequest', message: "Parsing failed. The model generated output that could not be parsed. Please adjust your prompt. See 'failed_generation' for more details." } };
   // Each attempt draws fresh values; the answer quotes whatever the tool returned this attempt.
   let turn = 0;
   const consumeTurns = async (_surface, command) => {
     turn += 1;
     if (turn === 1) return unparsed;
-    if (turn === 2) return call(['alpha', 'beta']);
+    if (turn === 2) return withNativeJson(call(['alpha', 'beta']));
     const results = command.input.messages.filter((message) => message.role === 'tool').map((message) => message.content.split(' ')[0]);
-    return { ok: true, requests: [{ url, status: 200, body: { model: cell.upstreamModelId } }], result: { choices: [{ message: { role: 'assistant', content: results.join('-') }, finish_reason: 'stop' }] } };
+    return withNativeJson({ ok: true, requests: [{ url, status: 200, body: { model: cell.upstreamModelId, tools: command.input.tools, messages: command.input.messages } }], result: { choices: [{ message: { role: 'assistant', content: results.join('-') }, finish_reason: 'stop' }] } });
   };
   const record = await runLiveCell(job, context(cell, { credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, consume: consumeTurns }));
   assert.deepEqual(record.attempts.map((attempt) => attempt.disposition), ['provider-rejection', 'passed'], JSON.stringify(record.error));
@@ -353,9 +430,53 @@ test('reply reading requires exactly one finish', () => {
     { choices: [{ delta: { content: 'REA' }, finish_reason: null }] }, { choices: [{ delta: { content: 'DY' }, finish_reason: 'stop' }] }, { choices: [] },
   ]), { text: 'READY', terminals: 1 });
   assert.equal(replyOutcome('openai.responses', true, [{ type: 'response.output_text.delta', delta: 'READY' }]).terminals, 0);
-  assert.equal(replyOutcome('openai.responses', false, { status: 'incomplete', output: [] }).terminals, 0);
+  assert.equal(replyOutcome('openai.responses', false, { status: 'incomplete', output: [] }).terminals, 1);
   assert.equal(replyOutcome('anthropic.messages', true, [{ type: 'message_stop' }, { type: 'message_stop' }]).terminals, 2);
   assert.deepEqual(replyOutcome('google.generate-content', false, { candidates: [{ content: { parts: [{ text: 'hidden', thought: true }, { text: 'READY' }] }, finishReason: 'STOP' }] }), { text: 'READY', terminals: 1 });
+});
+
+test('chat completions preserve visible text and thinking across strings and structured content', () => {
+  const dialect = 'openai.chat-completions';
+  const content = [{ type: 'thinking', thinking: [{ type: 'text', text: 'hidden' }] }, { type: 'text', text: 'A' }];
+  const buffered = replyOutcome(dialect, false, { choices: [{ message: { content }, finish_reason: 'stop' }] });
+  assert.deepEqual(buffered, { text: 'A', reasoning: 'hidden', terminals: 1 });
+  const streamed = replyOutcome(dialect, true, [
+    { choices: [{ delta: { content } }] }, { choices: [{ delta: { content: 'B' }, finish_reason: 'stop' }] },
+  ]);
+  assert.deepEqual(streamed, { text: 'AB', reasoning: 'hidden', terminals: 1 });
+  assert.deepEqual(replyOutcome(dialect, false, { choices: [{ message: { content: 'A', reasoning_content: 'hidden' }, finish_reason: 'stop' }] }), buffered);
+});
+
+test('only equivalent upstream chat finishes coalesce and trailing deltas cannot add content', () => {
+  const read = (frames, upstream) => replyOutcome('openai.chat-completions', true, frames, { upstream });
+  const stop = { choices: [{ index: 0, finish_reason: 'stop', delta: { role: 'assistant', content: '' } }] };
+  const accounting = { ...stop, usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } };
+  assert.equal(read([stop, stop, accounting], true).terminals, 1);
+  assert.equal(read([stop, accounting], false).terminals, 2);
+  assert.equal(read([accounting, { choices: [{ finish_reason: 'length' }] }], true).terminals, 2);
+  assert.throws(() => read([stop, { choices: [{ delta: { content: 'late' } }] }], true), /another delta/u);
+  assert.throws(() => read([stop, { choices: [{ index: 1, finish_reason: 'stop' }] }], true), /single chat choice/u);
+});
+
+test('chat usage includes separately counted reasoning only when the provider total corroborates it', () => {
+  const read = (completion, total, upstream) => usageOutcome('openai.chat-completions', true, [{
+    choices: [], usage: { prompt_tokens: 10, completion_tokens: completion, total_tokens: total, completion_tokens_details: { reasoning_tokens: 7 } },
+  }], { upstream });
+  assert.equal(read(2, 19, true).outputTokens, 9);
+  assert.equal(read(9, 19, true).outputTokens, 9);
+  assert.equal(read(2, 19, false).outputTokens, 2, 'a caller that drops reasoning from its total output must fail the comparison');
+  assert.throws(() => read(2, 20, true), /reconcile/u);
+});
+
+test('only Novita’s explicit unavailable-model rejection identifies provider unavailability', () => {
+  const error = { type: 'invalid_request_error', message: 'The model is currently unavailable. trace_id: abc123' };
+  const signal = (provider, status, body) => providerSignal(provider, { status, nativeResponse: { complete: true, text: JSON.stringify(body) } }, false);
+  assert.equal(signal('novita', 400, error)?.disposition, 'provider-unavailable');
+  assert.equal(signal('novita', 400, { error })?.disposition, 'provider-unavailable');
+  assert.equal(signal('other', 400, error), undefined);
+  assert.equal(signal('novita', 404, error), undefined);
+  assert.equal(signal('novita', 400, { ...error, message: 'Invalid model name' }), undefined);
+  assert.equal(signal('novita', 400, { ...error, type: 'authentication_error' }), undefined);
 });
 
 test('no provider gets more than its limit of calls at once', async () => {
@@ -441,7 +562,7 @@ test("a refusing provider's retry hint is read only as a bounded number: Retry-A
   for (const value of ['sk-tokedex-sentinel-000000000000 2027', '2027-01-01', 'soon', '', '1.5', null]) assert.equal(retryAfterMs(value, now), undefined, String(value));
 });
 
-test('an agentic cell passes only when its answer carries what the tool returned, in every API format', async () => {
+test('an agentic cell passes only when the router delivers what the tool returned, in every API format', async () => {
   onTestFinished(closeConsumers);
   const agentic = agenticCells(authority, cells);
   // A host that exchanges its key for a token first (Vertex) has no replayed token answer, so replay reaches only static-key and signing hosts.
@@ -457,17 +578,130 @@ test('an agentic cell passes only when its answer carries what the tool returned
   const agentContext = (cell, recorded) => ({ authority: cell.pin === undefined ? singletonQualificationAuthority(authority, cell) : pinnedQualificationAuthority(authority, cell),
     credentials, environment: process.env, timeoutMs: 60_000, maxOutputTokens: 1024, retryDelayMs: 0, consume, consumeGateway, recorded });
   for (const job of liveJobs(selected, { surfaces: ['typescript', 'gateway'] })) {
-    const record = await runLiveCell(job, agentContext(job.cell, (entry) => agentFixtures(entry.cell, agentValues(entry.id))));
+    const record = await runLiveCell(job, agentContext(job.cell, (entry) => agentFixtures(entry.cell)));
     assert.equal(record.disposition, 'passed', `${job.id}: ${JSON.stringify(record.error)}`);
     assert.equal(record.attempts[0].turns, job.cell.scenario === 'handoff' ? agentKeys(job.cell).length + 1 : 2);
   }
-  // An answer without the values the tool returned fails the cell.
+  // A handoff host that refuses its turn outright is asked again on the same host.
+  const [handoffJob] = liveJobs([selected.at(-1)], { surfaces: ['typescript'] });
+  const thinking = (replace) => (entry) => agentFixtures(entry.cell).map(({ json }) => ({
+    json: { ...json, content: json.content.flatMap((block) => block.type === 'thinking' ? replace(block) : [block]) },
+  }));
+  const redacted = thinking((block) => [{ type: 'redacted_thinking', data: block.signature }]);
+  assert.equal((await runLiveCell(handoffJob, agentContext(handoffJob.cell, redacted))).disposition, 'passed');
+  const unsigned = await runLiveCell(handoffJob, agentContext(handoffJob.cell, thinking(() => [])));
+  assert.equal(unsigned.disposition, 'provider-unavailable');
+  assert.match(unsigned.warning, /signed thinking/u);
+  const refusing = (times, attempts = { count: 0 }) => (entry) => {
+    const [first, ...rest] = agentFixtures(entry.cell);
+    assert.ok(Array.isArray(first.json.content), 'the handoff opens on a Messages host');
+    const refusal = { json: { ...first.json, content: [], stop_reason: 'refusal' } };
+    return attempts.count++ > 0 ? [first, ...rest] : [...Array(times).fill(refusal), first, ...rest];
+  };
+  const afterRefusal = await runLiveCell(handoffJob, agentContext(handoffJob.cell, refusing(1)));
+  assert.equal(afterRefusal.disposition, 'passed', JSON.stringify(afterRefusal.error));
+  assert.deepEqual(afterRefusal.attempts.map((attempt) => attempt.disposition), ['passed']);
+  assert.equal(afterRefusal.attempts[0].reminders, 1);
+  const refusedThrice = await runLiveCell(handoffJob, agentContext(handoffJob.cell, refusing(3)));
+  assert.equal(refusedThrice.disposition, 'provider-unavailable');
+  assert.equal(refusedThrice.attempts.length, 1);
+  // The final answer can use arbitrary wording.
   const [job] = liveJobs([selected[0]], { surfaces: ['typescript'] });
-  const unanswered = (entry) => agentFixtures(entry.cell, agentValues(`${entry.id}/another attempt`));
-  const record = await runLiveCell(job, agentContext(job.cell, unanswered));
+  const otherWording = (entry) => agentFixtures(entry.cell, 'I have nothing to add.');
+  const answeredOtherwise = await runLiveCell(job, agentContext(job.cell, otherWording));
+  assert.equal(answeredOtherwise.disposition, 'passed', JSON.stringify(answeredOtherwise.error));
+  // A router that drops a tool result before the provider fails the cell.
+  const dropped = agentValues(job.id).beta.code;
+  const dropping = async (...args) => {
+    const output = await consume(...args);
+    return { ...output, requests: (output.requests ?? []).map((request) => ({ ...request, body: JSON.parse(JSON.stringify(request.body ?? null).replaceAll(dropped, '')) })) };
+  };
+  const record = await runLiveCell(job, { ...agentContext(job.cell, (entry) => agentFixtures(entry.cell)), consume: dropping });
   assert.equal(record.disposition, 'qualification-failure');
-  assert.match(record.error.message, /values the tool returned/u);
+  assert.match(record.error.message, /every tool result/u);
   assert.equal(record.attempts.length, 1);
+});
+
+test('a tool result counts as delivered only where it answers a call in the request, in every wire format the router sends', () => {
+  const cell = { scenario: 'tool-loop' };
+  const values = agentValues('delivered');
+  const [alpha, beta] = agentKeys(cell).map((key) => `${values[key].code} ${values[key].number}`);
+  const echo = `${alpha} and ${beta}`;
+  // Each format: a request with both results, and one whose results are empty but whose earlier answer repeats the codes.
+  const formats = {
+    'Chat Completions': (a, b) => ({ messages: [{ role: 'user', content: 'look them up' },
+      { role: 'assistant', content: echo, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'lookup', arguments: '{"key":"alpha"}' } }, { id: 'c2', type: 'function', function: { name: 'lookup', arguments: '{"key":"beta"}' } }] },
+      { role: 'tool', tool_call_id: 'c1', content: a }, { role: 'tool', tool_call_id: 'c2', content: b }] }),
+    Cohere: (a, b) => ({ messages: [{ role: 'assistant', tool_plan: echo, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'lookup', arguments: '{"key":"alpha"}' } }, { id: 'c2', type: 'function', function: { name: 'lookup', arguments: '{"key":"beta"}' } }] },
+      { role: 'tool', tool_call_id: 'c1', content: [{ type: 'document', document: { data: a } }] }, { role: 'tool', tool_call_id: 'c2', content: [{ type: 'document', document: { data: b } }] }] }),
+    Messages: (a, b) => ({ messages: [{ role: 'assistant', content: [{ type: 'thinking', thinking: echo, signature: 's' }, { type: 'tool_use', id: 't1', name: 'lookup', input: { key: 'alpha' } }, { type: 'tool_use', id: 't2', name: 'lookup', input: { key: 'beta' } }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: a }, { type: 'tool_result', tool_use_id: 't2', content: [{ type: 'text', text: b }] }] }] }),
+    Responses: (a, b) => ({ input: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: echo }] },
+      { type: 'function_call', call_id: 'r1', name: 'lookup', arguments: '{"key":"alpha"}' }, { type: 'function_call', call_id: 'r2', name: 'lookup', arguments: '{"key":"beta"}' },
+      { type: 'function_call_output', call_id: 'r1', output: a }, { type: 'function_call_output', call_id: 'r2', output: b }] }),
+    generateContent: (a, b) => ({ contents: [{ role: 'model', parts: [{ text: echo }, { functionCall: { name: 'lookup', args: { key: 'alpha' } } }, { functionCall: { name: 'lookup', args: { key: 'beta' } } }] },
+      { role: 'user', parts: [{ functionResponse: { name: 'lookup', response: { result: a } } }, { functionResponse: { name: 'lookup', response: { result: b } } }] }] }),
+    Converse: (a, b) => ({ messages: [{ role: 'assistant', content: [{ text: echo }, { toolUse: { toolUseId: 'u1', name: 'lookup', input: { key: 'alpha' } } }, { toolUse: { toolUseId: 'u2', name: 'lookup', input: { key: 'beta' } } }] },
+      { role: 'user', content: [{ toolResult: { toolUseId: 'u1', content: [{ text: a }] } }, { toolResult: { toolUseId: 'u2', content: [{ json: { result: b } }] } }] }] }),
+  };
+  for (const [format, request] of Object.entries(formats)) {
+    assert.equal(agentDelivered(cell, values, request(alpha, beta)), true, format);
+    assert.equal(agentDelivered(cell, values, JSON.stringify(request(alpha, beta))), true, `${format}, as sent`);
+    assert.equal(agentDelivered(cell, values, request(beta, alpha)), false, `${format}: each result must answer its own call`);
+    assert.equal(agentDelivered(cell, values, request('', '')), false, `${format}: the earlier answer repeats the codes, the results are empty`);
+    assert.equal(agentDelivered(cell, values, request(alpha, '')), false, `${format}: one result is empty`);
+  }
+  // A result that answers no call in the request is not delivered, whatever it carries.
+  const orphan = formats['Chat Completions'](alpha, beta);
+  orphan.messages[1].tool_calls = [];
+  assert.equal(agentDelivered(cell, values, orphan), false, 'no call to answer');
+  assert.equal(agentDelivered(cell, values, 'not JSON'), false, 'a body that is not JSON');
+});
+
+test('a model that answers before calling the tool is reminded on the same host, and the handoff goes on', async () => {
+  onTestFinished(closeConsumers);
+  const agentic = agenticCells(authority, cells);
+  const handoff = agentic.filter((cell) => cell.scenario === 'handoff')
+    .map((cell) => { const hops = cell.hops.filter((hop) => hop.tokenEndpoint === undefined); return { ...cell, ...hops[0], key: cell.key, scenario: 'handoff', operations: ['agent'], pin: { ...cell.pin, providers: [hops[0]?.providerId] }, hops }; })
+    .sort((a, b) => b.hops.length - a.hops.length)[0];
+  assert.ok(handoff !== undefined && handoff.hops.length >= 2, 'a Group several Messages hosts serve has a handoff cell');
+  const chat = agentic.find((cell) => cell.scenario === 'tool-loop' && cell.tokenEndpoint === undefined && (cell.clientDialect ?? cell.dialect) === 'openai.chat-completions');
+  const bodies = [];
+  const recording = async (...args) => {
+    const output = await consume(...args);
+    bodies.push(...(output.requests ?? []).map((request) => JSON.stringify(request.body ?? null)));
+    return output;
+  };
+  const agentContext = (cell, recorded) => ({ authority: cell.pin === undefined ? singletonQualificationAuthority(authority, cell) : pinnedQualificationAuthority(authority, cell),
+    credentials, environment: process.env, timeoutMs: 60_000, maxOutputTokens: 1024, retryDelayMs: 0, consume: recording, consumeGateway, recorded });
+  // The model's first turn answered in text, in its host's format.
+  const answered = (turn) => Array.isArray(turn.json.content)
+    ? { ...turn, json: { ...turn.json, content: [{ type: 'text', text: '14272771' }], stop_reason: 'end_turn' } }
+    : { ...turn, json: { ...turn.json, choices: [{ ...turn.json.choices[0], message: { role: 'assistant', content: '14272771' }, finish_reason: 'stop' }] } };
+  const answeringFirst = (times, attempts = { count: 0 }) => (entry) => {
+    const [first, ...rest] = agentFixtures(entry.cell);
+    return attempts.count++ > 0 ? [first, ...rest] : [...Array.from({ length: times }, () => answered(first)), first, ...rest];
+  };
+  for (const cell of [handoff, chat]) {
+    const [job] = liveJobs([cell], { surfaces: ['typescript'] });
+    bodies.length = 0;
+    const record = await runLiveCell(job, agentContext(job.cell, answeringFirst(1)));
+    assert.equal(record.disposition, 'passed', `${job.id}: ${JSON.stringify(record.error)}`);
+    assert.equal(record.attempts.length, 1);
+    assert.equal(record.attempts[0].reminders, 1);
+    assert.equal(record.attempts[0].turns, (cell.scenario === 'handoff' ? agentKeys(cell).length + 1 : 2) + 1, 'one turn more than without the reminder');
+    assert.match(bodies[1], /Call the lookup tool for the key \\"alpha\\" now/u, 'the reminder names the key still to look up');
+    // Recorded URLs carry redacted placeholders, so compare their origins as text.
+    const hosts = record.attempts[0].requests.map((request) => request.url.split('/').slice(0, 3).join('/'));
+    assert.equal(hosts[1], hosts[0], 'the reminder goes to the host that answered');
+    if (cell.scenario === 'handoff') assert.notEqual(hosts[2], hosts[0], 'the turn after the call goes to the next host');
+  }
+  const [job] = liveJobs([handoff], { surfaces: ['typescript'] });
+  const stubborn = await runLiveCell(job, agentContext(job.cell, answeringFirst(3)));
+  assert.equal(stubborn.disposition, 'provider-unavailable');
+  assert.match(stubborn.warning, /tool exchange/u);
+  assert.equal(stubborn.attempts.length, 1);
+
 });
 
 test('a signing host\'s API key alone serves it on the gateway as on an SDK', async () => {
@@ -513,21 +747,21 @@ test('an ordered cell whose first provider is out of capacity ends as capacity e
   const url = 'https://fixture.invalid/v1/chat/completions';
   const next = { url: 'https://next.invalid/v1/chat/completions', status: 200, body: { model: 'next-model' } };
   const sequence = (...outputs) => { let index = 0; return async () => outputs[Math.min(index++, outputs.length - 1)]; };
-  const answered = (requests) => ({ ok: true, result: { choices: [{ message: { content: '4' }, finish_reason: 'stop' }] }, requests, served: [{ provider: 'next-provider' }] });
+  const answered = (requests) => withNativeJson({ ok: true, result: { choices: [{ message: { content: 'Hello' }, finish_reason: 'stop' }] }, requests, served: [{ provider: 'next-provider' }] });
   // The consumer is a stand-in, so the authority only has to hold the cell's Group.
   const run = (...outputs) => runLiveCell(job, { authority: orderedQualificationAuthority(authority, source), credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' },
     environment: process.env, timeoutMs: 60_000, maxOutputTokens: 64, retryDelayMs: 0, consume: sequence(...outputs), consumeGateway });
-  const failedOver = await run(answered([{ url, status: 429, body: { model: cell.upstreamModelId } }, next]));
+  const failedOver = await run(answered([{ url, status: 429, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]));
   assert.deepEqual([failedOver.disposition, failedOver.attempts.length], ['capacity', 4], 'judged by the first member, retried as capacity');
   assert.ok(failedOver.attempts.every((attempt) => attempt.requests.length === 1 && attempt.requests[0].status === 429), 'only the first member\'s refusal is recorded');
-  const refusedThenServed = await run(answered([{ url, status: 400, body: { model: cell.upstreamModelId } }, next]));
+  const refusedThenServed = await run(answered([{ url, status: 400, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]));
   assert.deepEqual([refusedThenServed.disposition, refusedThenServed.attempts.length], ['provider-rejection', 1], 'a first member\'s refusal is a failure, even when another served');
-  const billingRefusal = answered([{ url, status: 403, body: { model: cell.upstreamModelId } }, next]);
+  const billingRefusal = answered([{ url, status: 403, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]);
   const error = { kind: 'Provider', insufficientBalance: true };
   assert.equal((await run({ ...billingRefusal, lifecycle: [{ stage: 'error', routeIndex: 0, error }] })).disposition, 'provider-unavailable');
   assert.equal((await run({ ...billingRefusal, lifecycle: [{ stage: 'error', routeIndex: 1, error }] })).disposition, 'provider-rejection');
-  const recovered = await run(answered([{ url, status: 503, body: { model: cell.upstreamModelId } }, next]),
-    { ...answered([{ url, status: 200, body: { model: cell.upstreamModelId } }]), served: [{ provider: cell.providerId }] });
+  const recovered = await run(answered([{ url, status: 503, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }, next]),
+    { ...answered([{ url, status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }]), served: [{ provider: cell.providerId }] });
   assert.equal(recovered.disposition, 'passed', 'a later attempt the first member serves passes');
   const wrongFirst = await run(answered([next]));
   assert.deepEqual([wrongFirst.disposition, wrongFirst.attempts.length], ['qualification-failure', 1], 'a first call to another member fails at once');
@@ -543,7 +777,7 @@ test('a follow-up turn the engine retried in place stays within its dispatch bou
   const bound = followUpAttempts(scoped, cell);
   const busy = { status: 429, headers: { 'retry-after': '0' }, json: { error: { message: 'fixture rate limit' } } };
   // The second turn is a follow-up: refused until its last allowed call, which answers.
-  const retried = (entry) => { const [first, second] = agentFixtures(entry.cell, agentValues(entry.id)); return [first, [...Array(bound - 1).fill(busy), second]]; };
+  const retried = (entry) => { const [first, second] = agentFixtures(entry.cell); return [first, [...Array(bound - 1).fill(busy), second]]; };
   const agentContext = (overrides = {}) => ({ authority: scoped, credentials, environment: process.env, timeoutMs: 60_000, maxOutputTokens: 1024, retryDelayMs: 0,
     consume, consumeGateway, recorded: retried, ...overrides });
   for (const job of liveJobs([cell], { surfaces: ['typescript', 'gateway'] })) {
@@ -582,7 +816,9 @@ test('a follow-up its Group retried in place is judged by its last call and a tu
   const job = { id: cellId('typescript', 'agent', cell.key), surface: 'typescript', operation: 'agent', cell };
   const scoped = pinnedQualificationAuthority(authority, source);
   const bound = followUpAttempts(scoped, cell);
-  const call = (status) => ({ url: 'https://fixture.invalid/v1/messages', ...(status === undefined ? {} : { status }), body: { model: cell.upstreamModelId } });
+  // A call's body forwards the turn's transcript when `command` is given, as a router does.
+  const call = (status, command) => ({ url: 'https://fixture.invalid/v1/messages', ...(status === undefined ? {} : { status }),
+    body: { messages: [{ role: 'user', content: agentPrompt(cell) }], model: cell.upstreamModelId, tools: agentRequest(cell, cell.dialect, [], 64).tools, ...(command === undefined ? {} : { messages: command.input.messages }) } });
   const served = [{ provider: cell.providerId }];
   const lookup = { ok: true, requests: [call(200)], served, result: { choices: [{ message: { role: 'assistant', content: null,
     tool_calls: agentKeys(cell).map((key, index) => ({ id: `call_${index}`, type: 'function', function: { name: 'lookup', arguments: JSON.stringify({ key }) } })) }, finish_reason: 'tool_calls' }] } };
@@ -591,21 +827,30 @@ test('a follow-up its Group retried in place is judged by its last call and a tu
     let followUps = 0;
     return async (_surface, command) => {
       const results = command.input.messages.filter((message) => message.role === 'tool');
-      return results.length === 0 ? lookup : followUp(followUps++, results.map((message) => message.content.split(' ')[0]).join('-'));
+      if (results.length === 0) return withNativeJson(lookup, { content: agentKeys(cell).map((key, i) => ({ type: 'tool_use', id: `call_${i}`, name: 'lookup', input: { key } })), stop_reason: 'tool_use' });
+      return followUp(followUps++, results.map((message) => message.content.split(' ')[0]).join('-'), command);
     };
   };
   const run = (followUp) => runLiveCell(job, { authority: scoped, credentials: { ...credentials, FIXTURE_KEY: 'fixture-key' }, environment: process.env, timeoutMs: 60_000,
     maxOutputTokens: 1024, retryDelayMs: 0, consume: consumeTurns(followUp), consumeGateway });
-  const answered = (requests, content) => ({ ok: true, requests, served, result: { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] } });
-  // A wrong answer after the retry in place fails the cell.
-  const missed = await run((count, codes) => answered([call(429), call(200)], count === 0 ? 'no idea' : codes));
+  const answered = (requests, content) => withNativeJson({ ok: true, requests, served, result: { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] } }, { content: [{ type: 'text', text: content }], stop_reason: 'end_turn' });
+  // The follow-up's last call decides: one that carried every tool result passes, whatever the model said.
+  const delivered = await run((_count, _codes, command) => answered([call(429, command), call(200, command)], 'no idea'));
+  assert.equal(delivered.disposition, 'passed', JSON.stringify(delivered.error));
+  // A last call that dropped them fails the cell, though an earlier refused call carried them.
+  const missed = await run((_count, codes, command) => answered([call(429, command), call(200)], codes));
   assert.deepEqual(missed.attempts.map((attempt) => attempt.disposition), ['qualification-failure'], JSON.stringify(missed.error));
-  assert.match(describeOutcome(missed), /^qualification-failure: 200 the answer must carry the values the tool returned/u);
+  assert.match(describeOutcome(missed), /^qualification-failure: 200 the router must send every tool result to the provider/u);
   // Refused once, then unreachable on the retry in place: an outage, retried as one.
-  const unreachable = await run(() => ({ ok: false, requests: [call(429), call(undefined)], error: { kind: 'Network', subkind: 'Other', message: 'fetch failed' } }));
+  const unreachable = await run((_count, _codes, command) => ({ ok: false, requests: [call(429, command), call(undefined, command)], error: { kind: 'Network', subkind: 'Other', message: 'fetch failed' } }));
   assert.deepEqual([unreachable.disposition, unreachable.attempts.length], ['sdk-failure', 2]);
   // Called once more than the Group retries in place: the engine's fault, though every call was a rate limit.
   const beyond = await run(() => ({ ok: false, requests: Array.from({ length: bound + 1 }, () => call(429)), error: { kind: 'Provider', subkind: 'RateLimited', message: 'status 429' } }));
   assert.deepEqual([beyond.disposition, beyond.attempts.length], ['qualification-failure', 1]);
   assert.match(beyond.error.message, /dispatch bound/u);
+  // An empty reply, asked again, leaves the next turn's dispatch failure the engine's fault, not retried.
+  const afterEmpty = await run((count, _codes, command) => count === 0 ? answered([call(200, command)], '')
+    : { ok: false, requests: Array.from({ length: bound + 1 }, () => call(429)), error: { kind: 'Provider', subkind: 'RateLimited', message: 'status 429' } });
+  assert.deepEqual([afterEmpty.disposition, afterEmpty.attempts.length], ['qualification-failure', 1], JSON.stringify(afterEmpty.attempts.map((attempt) => attempt.error)));
+  assert.match(afterEmpty.error.message, /dispatch bound/u);
 });

@@ -132,6 +132,9 @@ function probeOperations(mode: string): Record<string, AdminOperation> {
       if (mode === 'warn') warn?.(`warning carries Bearer synthetic-bearer-warn-61 and ${encodeURIComponent(master)}`);
       return { ok: true, data: { status: probeStatus(mode, master) } };
     },
+    'catalogue.check': async () => ({ ok: true, data: { check: mode === 'needs-approval'
+      ? { outcome: 'needs-approval', changes: false, reviewDigest: `sha256:${'a'.repeat(64)}`, message: 'Synthetic stop message.\nReview digest: synthetic.' }
+      : { outcome: mode, changes: mode === 'adopts', message: '' } } }),
     'catalogue.apply': async () => ({ ok: true, data: { outcome: { message: 'Catalogue document replaced.', disabled: [] } } }),
     'catalogue.rebuild': async () => ({ ok: true, data: { outcome: {
       recovery: { backup: '/synthetic/state/catalogue.backup', hash: 'b'.repeat(64) },
@@ -195,6 +198,17 @@ test('catalogue commands use the startup look on terminals and preserve their JS
   assert.equal(failure.code, 7);
   assert.ok(failure.stderr.includes('▲') && failure.stderr.includes('LOCAL_CONFIGURATION'));
   assert.equal(JSON.parse((await probe([...args, '--json'], 'error', {}, '', true)).stderr).error.code, 'LOCAL_CONFIGURATION');
+});
+
+test('catalogue check exits with its outcome and prints the stop message as it is', async () => {
+  for (const [mode, code] of [['unchanged', 0], ['adopts', 0], ['needs-approval', 10], ['refused', 11], ['migrates-first', 0], ['migrations-pending', 12]] as const) {
+    const plain = await probe(['catalogue', 'check'], mode, {}, '');
+    assert.equal(plain.code, code, mode);
+    const json = await probe(['catalogue', 'check', '--json'], mode, {}, '');
+    assert.equal(json.code, code, mode);
+    assert.equal(JSON.parse(json.stdout).data.check.outcome, mode);
+  }
+  assert.equal((await probe(['catalogue', 'check'], 'needs-approval', {}, '')).stdout, 'Synthetic stop message.\nReview digest: synthetic.\n');
 });
 
 test('catalogue rebuild displays the backup, replanned routers and launcher restart command', async () => {

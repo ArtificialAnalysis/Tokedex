@@ -16,6 +16,13 @@ import {
   memberProofRoute,
 } from "../targets/member-proof-authority.ts";
 import { evaluateMemberBehavior } from "../../../packages/engine/dist/catalogue/request-behavior.js";
+import { compiledRequestDecisionRelevant } from "@tokedex/engine";
+import type { CanonicalResponseRequest } from "@tokedex/core/ir";
+import {
+  decodeChatSdkRequest,
+  decodeRequest,
+} from "../../../packages/codecs/dist/openai-chat/index.js";
+import { basicCaptureBody } from "../mock/capture-parameters.ts";
 
 const reasoning = "behavior.openai.chat-completions.reasoning.v1";
 const history = "behavior.chat.history.v1";
@@ -23,7 +30,7 @@ const tool = "chat.tools.named-function-choice";
 const dialect = "openai.chat-completions";
 
 function fixture() {
-  const runtime = readCatalogue(TEST_CATALOGUE_PATH);
+  const runtime = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const source = runtime.compiled.deploymentGroups.find(
     (entry) =>
       entry.clientDialectId === dialect &&
@@ -299,6 +306,101 @@ test("projection binding presence, fidelity ceiling and member limit retain posi
       mutation,
     );
   }
+});
+
+test("member keys ignore measured speed, routing strategy, retry classes and a default mode no degradation reaches", () => {
+  const runtime = fixture();
+  const before = memberCells(runtime);
+  const basic = before.filter((cell) => cell.kind === "basic-response");
+  assert.ok(basic.length > 0 && before.length > basic.length);
+  const member = runtime.compiled.deployments[0]!;
+  const group = runtime.compiled.deploymentGroups[0]!;
+  member.medianAnswerOutputTokensPerSecond = 987;
+  group.routingStrategy = {
+    ...group.routingStrategy,
+    maximumNativeAttempts: 6,
+    followUpRetry: {
+      attemptsPerDeployment: 3,
+      backoffMs: [500, 1000],
+      maxRetryAfterMs: 10000,
+    },
+  };
+  group.routing.withinGroupRetryableFailureClasses = [];
+  assert.deepEqual(keys(memberCells(runtime)), keys(before));
+  const mode = member.operations[0]!.fidelityAdmission;
+  mode.defaultMode = "best_effort";
+  for (const cell of basic) assert.equal(keyAt(runtime, cell), cell.key);
+  // A degradation the basic request reaches puts the mode back in its key.
+  const reached = fixture();
+  const decision =
+    reached.compiled.deployments[0]!.operations[0]!.fidelityAdmission
+      .degradationDecisions[0]!;
+  decision.when = {
+    ...decision.when,
+    semanticFeatureId:
+      "operational.proof-unconditional" as typeof decision.when.semanticFeatureId,
+    canonicalPath: "$.proof",
+  };
+  const reachedBasic = memberCells(reached).filter(
+    (cell) => cell.kind === "basic-response",
+  );
+  reached.compiled.deployments[0]!.operations[0]!.fidelityAdmission.defaultMode =
+    "best_effort";
+  assert.ok(reachedBasic.some((cell) => keyAt(reached, cell) !== cell.key));
+});
+
+test("a deployment field the key tables do not classify leaves the member's cells unresolved", () => {
+  const runtime = fixture();
+  assert.ok(captures(memberCells(runtime)).every((cell) => cell.resolved));
+  Object.assign(runtime.compiled.deployments[0]!, { simulatedField: true });
+  const cells = captures(memberCells(runtime));
+  assert.ok(cells.length > 0 && cells.every((cell) => !cell.resolved));
+});
+
+test("the custom-tool projection reaches a declared custom tool or custom-tool history, never the READY request", () => {
+  const operation = fixture().compiled.deployments[0]!.operations[0]!;
+  const decision = {
+    ...operation.fidelityAdmission.degradationDecisions[0]!,
+    degradationId: "custom-tool-as-string-function",
+    when: {
+      semanticFeatureId: "operational.custom-tool" as const,
+      canonicalPath: "$.tools",
+    },
+    action: "approximate" as const,
+  };
+  const ready = decodeChatSdkRequest(
+    decodeRequest(
+      basicCaptureBody("chat-completions", "proof-model", {
+        "reasoning.effort": { state: "explicit", value: "high" },
+      }),
+    ).request,
+  );
+  const call = {
+    type: "custom_tool_call",
+    id: "item",
+    callId: "call",
+    callIdSource: "provider",
+    assistantMessageId: "assistant",
+    name: "lookup",
+    input: "text",
+  };
+  const reached = (request: CanonicalResponseRequest) =>
+    compiledRequestDecisionRelevant(request, decision, operation);
+  assert.equal(reached(ready), false);
+  assert.equal(
+    reached({
+      ...ready,
+      tools: [{ type: "custom", name: "lookup" }],
+    } as CanonicalResponseRequest),
+    true,
+  );
+  assert.equal(
+    reached({
+      ...ready,
+      input: [...(Array.isArray(ready.input) ? ready.input : []), call],
+    } as CanonicalResponseRequest),
+    true,
+  );
 });
 
 test("member-projected admission ignores aggregate modes and domains but uses the real member request", () => {

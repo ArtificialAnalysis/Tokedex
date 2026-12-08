@@ -17,7 +17,7 @@ use tokedex_engine::CallOptions as RequestOptions;
 use tokedex_engine::EngineError as Error;
 use tokedex_engine::EngineOptions as RouterOptions;
 
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 
 const MODEL: &str = "fixture-replay-consistency";
 const SIGNATURE: &str = "tokedex.minimax-thinking.v1:opaque-λ-signature";
@@ -85,11 +85,7 @@ fn fixture_for(implementation: &str, dialect: &str) -> (Value, String) {
         .iter_mut()
         .find(|row| row["groupId"] == group["groupId"])
         .unwrap()["publicModelId"] = json!(MODEL);
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[MODEL]);
     (
         authority,
         deployment["credentialResolverRef"]["reference"]
@@ -340,16 +336,11 @@ fn assistant() -> Value {
     ]}})
 }
 
-async fn execute(
-    authority: &Value,
-    credential: &str,
-    assistant: Value,
-    stream: bool,
-) -> (Result<(), Error>, Vec<Value>) {
+/// A Router serving `fixture`, and the provider requests it sends.
+fn fixture_router((authority, credential): (Value, String)) -> (Router, Arc<Recorded>) {
     let recorded = Arc::new(Recorded(Mutex::new(vec![])));
-    let credential = credential.to_owned();
     let router = Router::new(RouterOptions {
-        authority: Some(authority.clone()),
+        authority: Some(authority),
         transport: Some(recorded.clone()),
         credentials: Some(Arc::new(move |name| {
             (name == credential).then(|| "obvious-fixture-key".into())
@@ -357,6 +348,14 @@ async fn execute(
         ..Default::default()
     })
     .unwrap();
+    (router, recorded)
+}
+
+async fn execute(
+    (router, recorded): &(Router, Arc<Recorded>),
+    assistant: Value,
+    stream: bool,
+) -> (Result<(), Error>, Vec<Value>) {
     let has_call = assistant["replay"]["items"]
         .as_array()
         .unwrap()
@@ -398,7 +397,7 @@ async fn execute(
         original,
         "caller history is immutable"
     );
-    let requests = recorded.0.lock().unwrap().clone();
+    let requests = std::mem::take(&mut *recorded.0.lock().unwrap());
     (result, requests)
 }
 
@@ -451,7 +450,7 @@ fn assert_refusal(
 
 #[tokio::test]
 async fn public_chat_rejects_contradictory_replay_views_before_dispatch() {
-    let (authority, credential) = fixture();
+    let router = fixture_router(fixture());
     let mut outcomes = Vec::new();
     for stream in [false, true] {
         for (field, value) in [
@@ -469,7 +468,7 @@ async fn public_chat_rejects_contradictory_replay_views_before_dispatch() {
         ] {
             let mut message = assistant();
             message[field] = value;
-            let (result, requests) = execute(&authority, &credential, message, stream).await;
+            let (result, requests) = execute(&router, message, stream).await;
             outcomes.push((field, stream, result.is_err(), requests.len()));
             if result.is_err() {
                 assert_refusal(result, &requests, field);
@@ -478,7 +477,7 @@ async fn public_chat_rejects_contradictory_replay_views_before_dispatch() {
         let mut message = assistant();
         message["replay"]["items"][2]["arguments"] = json!("{\"n\":9007199254740992}");
         message["toolCalls"][0]["arguments"] = json!({"n":9_007_199_254_740_993_u64});
-        let (result, requests) = execute(&authority, &credential, message, stream).await;
+        let (result, requests) = execute(&router, message, stream).await;
         outcomes.push(("large-integer", stream, result.is_err(), requests.len()));
         if result.is_err() {
             assert_refusal(result, &requests, "toolCalls");
@@ -492,7 +491,7 @@ async fn public_chat_rejects_contradictory_replay_views_before_dispatch() {
 
 #[tokio::test]
 async fn public_chat_preserves_matching_replay_views_and_presence() {
-    let (authority, credential) = fixture();
+    let router = fixture_router(fixture());
     for stream in [false, true] {
         for variant in [
             "whole",
@@ -540,7 +539,7 @@ async fn public_chat_preserves_matching_replay_views_and_presence() {
                 }
                 _ => {}
             }
-            let (result, requests) = execute(&authority, &credential, message, stream).await;
+            let (result, requests) = execute(&router, message, stream).await;
             assert!(result.is_ok(), "{variant} stream={stream}: {result:?}");
             assert_eq!(requests.len(), 1);
             let blocks = requests[0]["messages"]
@@ -566,7 +565,7 @@ async fn public_chat_preserves_matching_replay_views_and_presence() {
 
 #[tokio::test]
 async fn public_chat_rejects_invalid_replay_envelopes_before_dispatch() {
-    let (authority, credential) = fixture();
+    let router = fixture_router(fixture());
     let mut outcomes = Vec::new();
     for stream in [false, true] {
         for variant in ["version", "group", "status", "duplicate"] {
@@ -578,7 +577,7 @@ async fn public_chat_rejects_invalid_replay_envelopes_before_dispatch() {
                 "duplicate" => message["replay"]["items"][1]["id"] = json!("reasoning-fixture"),
                 _ => unreachable!(),
             }
-            let (result, requests) = execute(&authority, &credential, message, stream).await;
+            let (result, requests) = execute(&router, message, stream).await;
             outcomes.push((variant, stream, result.is_err(), requests.len()));
             if result.is_err() {
                 let error = assert_refusal(

@@ -164,7 +164,9 @@ function workspace(value: unknown, detail: boolean) {
     budget: nullableMoney(v.budget), budgetDefault: nullableMoney(v.keyBudgetDefault),
     idpBindings: v.idpBindings === undefined ? null : (Array.isArray(v.idpBindings) ? v.idpBindings : invalid()).map((entry: unknown) => {
       const binding = obj(entry);
-      return { providerId: str(binding.providerId), group: str(binding.group), role: str(binding.role) };
+      // pushed: whether the provider has pushed this group over SCIM; null where it pushes no groups.
+      return { providerId: str(binding.providerId), group: str(binding.group), role: str(binding.role),
+        budget: nullableMoney(binding.budget), pushed: binding.pushed === undefined ? null : bool(binding.pushed) };
     }),
     spend: spend === null ? null : { spent: nullableStr(spend.spent), calls: nullableInt(spend.calls), limit: nullableStr(spend.limit), percent: nullableInt(spend.percent) },
   };

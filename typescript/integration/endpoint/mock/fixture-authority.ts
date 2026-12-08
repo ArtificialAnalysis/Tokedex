@@ -154,19 +154,22 @@ function repairDiagnostic(diagnostic: string, root: string) {
   return `${diagnostic}\n${hint}`;
 }
 
-export async function checkFixtures(
+/**
+ * Every diagnostic the fixture check fails on, and apart from them the
+ * missing recordings the reviewed debt lists carry.
+ */
+export function fixtureDiagnostics(
   authority: FixtureAuthority,
-  root = FIXTURES_ROOT,
+  files: readonly { path: string; fixture: Fixture; orphans: string[] }[],
+  warn?: (message: string) => void,
 ) {
-  if (!(await stat(root)).isDirectory())
-    throw new Error(`${root}: expected fixture directory`);
-  const files = await inspectFixtures(authority, root);
   const cover = authority.recordingCover
     ? checkRecordingEvidence(
         authority.recordingCover,
         fixtureCoordinates(files),
         undefined,
         fixtureReasoningCoordinates(files),
+        warn,
       )
     : undefined;
   const diagnostics = files.flatMap(({ path, fixture, orphans }) => [
@@ -177,10 +180,18 @@ export async function checkFixtures(
       ? [`${path}: empty responses map`]
       : []),
   ]);
-  if (cover) {
-    diagnostics.push(...cover.extras);
-    diagnostics.push(...cover.missing);
-  }
+  if (cover) diagnostics.push(...cover.extras, ...cover.missing);
+  return { diagnostics, known: cover?.known ?? [] };
+}
+
+export async function checkFixtures(
+  authority: FixtureAuthority,
+  root = FIXTURES_ROOT,
+) {
+  if (!(await stat(root)).isDirectory())
+    throw new Error(`${root}: expected fixture directory`);
+  const files = await inspectFixtures(authority, root);
+  const { diagnostics } = fixtureDiagnostics(authority, files);
   if (diagnostics.length)
     throw new Error(
       diagnostics.map((entry) => repairDiagnostic(entry, root)).join("\n"),

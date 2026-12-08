@@ -118,7 +118,7 @@ export function normalizeDisplayName(raw: unknown, param = 'displayName'): strin
 // ── Users ────────────────────────────────────────────────────────────────────
 
 const USER_STATUSES: readonly UserStatus[] = ['active', 'disabled', 'deprovisioned'];
-const VIAS: readonly UserRecord['via'][] = ['bootstrap', 'invite', 'jit'];
+const VIAS: readonly UserRecord['via'][] = ['bootstrap', 'invite', 'jit', 'scim'];
 
 function actorRefFrom(raw: unknown): ActorRef | undefined {
   if (!isRecord(raw) || typeof raw['kind'] !== 'string' || !(raw['id'] === null || typeof raw['id'] === 'string')) return undefined;
@@ -177,6 +177,12 @@ export type IdentityLinkStatus = 'linked' | 'deprovisioned';
 
 export interface StoredIdentityLink extends IdentityLink {
   readonly status: IdentityLinkStatus;
+  /**
+   * The provider's directory id for the person (Entra's `oid`), recorded only
+   * where its SCIM `externalId` is that id: how a SCIM record finds the person
+   * already linked through it.
+   */
+  readonly directoryId?: string;
 }
 
 export function identityLinkUniqueKey(issuer: string, subject: string): string {
@@ -190,6 +196,7 @@ export function linkFromEntity(entity: StoredEntity): StoredIdentityLink {
     if (typeof body[field] !== 'string') throw corrupt('identity link', entity.id, `${field} is a string`);
   }
   if (!isMs(body['linkedAt'])) throw corrupt('identity link', entity.id, 'linkedAt');
+  if (body['directoryId'] !== undefined && typeof body['directoryId'] !== 'string') throw corrupt('identity link', entity.id, 'directoryId is a string');
   const status = entity.status === 'deprovisioned' ? 'deprovisioned' : 'linked';
   return {
     id: entity.id as EntityId<'idn'>,
@@ -199,11 +206,19 @@ export function linkFromEntity(entity: StoredEntity): StoredIdentityLink {
     subject: body['subject'] as string,
     linkedAt: body['linkedAt'] as number,
     status,
+    ...(typeof body['directoryId'] === 'string' ? { directoryId: body['directoryId'] } : {}),
   };
 }
 
 export function linkBody(link: StoredIdentityLink): StoredEntity['body'] {
-  return { userId: link.userId, providerId: link.providerId, issuer: link.issuer, subject: link.subject, linkedAt: link.linkedAt };
+  return {
+    userId: link.userId,
+    providerId: link.providerId,
+    issuer: link.issuer,
+    subject: link.subject,
+    linkedAt: link.linkedAt,
+    ...(link.directoryId === undefined ? {} : { directoryId: link.directoryId }),
+  };
 }
 
 // ── Role assignments ─────────────────────────────────────────────────────────

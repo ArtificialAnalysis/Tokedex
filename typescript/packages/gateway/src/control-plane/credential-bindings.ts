@@ -17,11 +17,13 @@
 // golden exists to catch.
 
 import { PROVIDER_DESCRIPTORS, type EnvSource, type ProviderDescriptor } from '@tokedex/engine';
-import { credentialSpellings, environmentSpelling, sealedSpelling } from '../config/credential-spellings.js';
+import { credentialReady, credentialSpellings, environmentSpelling, principalSet, sealedSpelling } from '../config/credential-spellings.js';
 import { narrowTenantConfiguration } from '../compiled/group-authoring.js';
 import type { StoreState } from '../config/store-state.js';
 import { providerConfigurations, readProviderSetting } from './provider-configuration.js';
-import { companionReferences } from '@tokedex/core/provider-utils';
+import { workloadIdentityBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { companionReferences, workloadIdentityRefusal, workloadIdentityUse } from '@tokedex/core/provider-utils';
+import { identitySourcesFromEnv } from '../runtime/identity-sources.js';
 
 /**
  * A value the installed compiled catalogue binds for a provider: its key, a
@@ -125,6 +127,18 @@ export interface CredentialBinding {
   readonly kind?: CompiledCredential['kind'];
   readonly fieldOnly?: true;
   readonly setting?: { readonly label: string; readonly value: string | null };
+  /**
+   * What is wrong with how this Provider's credentials are set, and what to do,
+   * as the gateway also logs it at startup: a key ignored because a workload
+   * identity principal is set (`ignoredCredentialWarning`), or a principal this
+   * gateway cannot read or use.
+   */
+  readonly warning?: string;
+  /**
+   * This key, or the key pool for it, is set but not used, because the
+   * workload identity principal `by` is set and takes precedence.
+   */
+  readonly ignored?: { readonly by: string; readonly what: 'key' | 'key pool' | 'key and key pool' };
 }
 
 interface CredentialConfigurationMethod {
@@ -168,7 +182,17 @@ interface CredentialReference {
  * Deduplicated and sorted, for the reason `listKeyNames` gives: an order that
  * shifted with custody state would read as a change that did not happen.
  */
-export function listCredentialBindings(state: StoreState, env: EnvSource, unseal?: (state: StoreState, name: string) => string): ReadonlyArray<CredentialBinding> {
+export interface CredentialBindingReads {
+  /** Reads a stored value, as custody resolves it. */
+  readonly unseal?: (state: StoreState, name: string) => string;
+  /** Whether custody can read a stored value now; a stored value is not set until it can. */
+  readonly sealedReady?: (state: StoreState, name: string) => boolean;
+  /** The key references a provider key pool serves, so a pool counts as a key. */
+  readonly pooledReferences?: ReadonlySet<string>;
+}
+
+export function listCredentialBindings(state: StoreState, env: EnvSource, reads: CredentialBindingReads = {}): ReadonlyArray<CredentialBinding> {
+  const { unseal } = reads;
   const bindings = new Map<string, { source: CredentialSource; providers: Set<string> }>();
   const record = (name: string, source: CredentialSource, providers: ReadonlyArray<string>): void => {
     const existing = bindings.get(name);
@@ -239,6 +263,8 @@ export function listCredentialBindings(state: StoreState, env: EnvSource, unseal
     record(name, sealedSpelling(state, [name]) !== undefined ? 'store' : environmentSpelling(env, [name]) !== undefined ? 'environment' : 'unset', providers);
   }
 
+  const findings = workloadIdentityFindings(state, env, reads);
+
   const displayNames = catalogueDisplayNames(state);
   return [...bindings.entries()]
     .map(([name, { source, providers }]): CredentialBinding => {
@@ -246,14 +272,85 @@ export function listCredentialBindings(state: StoreState, env: EnvSource, unseal
       const configuration = configurations.get(name);
       const setting = settings.get(name);
       const kind = kinds.get(name);
+      const warning = findings.warnings.get(name);
+      const ignored = findings.ignored.get(name);
       return { name, source, providers: sorted, providerInfo: sorted.map((id) => credentialProvider(id, displayNames)),
         ...(kind === undefined ? {} : { kind }),
         ...(configuration === undefined ? {} : { configuration }),
         ...(fields.has(name) && !primaryNames.has(name) ? { fieldOnly: true } : {}),
         ...(setting === undefined ? {} : { setting }),
+        ...(warning === undefined ? {} : { warning }),
+        ...(ignored === undefined ? {} : { ignored }),
       };
     })
     .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+}
+
+/**
+ * The one sentence a key ignored beside a principal is warned with, as the
+ * Providers page, tdx and the startup log show it.
+ */
+export function ignoredCredentialWarning(ignored: NonNullable<CredentialBinding['ignored']>): string {
+  // A pool still decides which workspaces get the Provider, so removing it would give the Provider to every workspace.
+  return ignored.what === 'key'
+    ? `Not used: ${ignored.by} is set and takes precedence. Remove this key.`
+    : `Not used: ${ignored.by} is set and takes precedence. It is used in place of this ${ignored.what}, in the workspaces the pool serves.`;
+}
+
+/**
+ * Each row's warning under the rule readiness and request authorization apply
+ * (`workloadIdentityUse`): a principal that is set is used and the key or key
+ * pool beside it is ignored, so the key's row is warned; a principal this
+ * gateway cannot read or use fails its Provider's requests, so its own row is warned.
+ */
+function workloadIdentityFindings(state: StoreState, env: EnvSource, reads: CredentialBindingReads): {
+  readonly warnings: ReadonlyMap<string, string>;
+  readonly ignored: ReadonlyMap<string, NonNullable<CredentialBinding['ignored']>>;
+} {
+  // Without custody's answer (the init wizard reads names only), a stored value counts as readable.
+  const sealedReady = reads.sealedReady ?? (() => true);
+  let sources: ReturnType<typeof identitySourcesFromEnv>;
+  try { sources = identitySourcesFromEnv(env); } catch { sources = undefined; }
+  const displayNames = catalogueDisplayNames(state);
+  const warnings = new Map<string, string>();
+  const ignored = new Map<string, NonNullable<CredentialBinding['ignored']>>();
+  for (const { providerId, credential, exchange } of workloadIdentityBindingCredentials()) {
+    const principal = principalSet(state, env, credential);
+    if (!workloadIdentityUse(principal).principal) continue;
+    for (const { reference, spellings, providers } of credentialReferences(state)) {
+      if (!providers.includes(providerId)) continue;
+      const row = sealedSpelling(state, spellings) ?? environmentSpelling(env, spellings) ?? reference;
+      const key = workloadIdentityUse(principal, credentialReady(state, env, spellings, sealedReady)).keyIgnored;
+      const pool = workloadIdentityUse(principal, reads.pooledReferences?.has(reference) === true).keyIgnored;
+      if (!key && !pool) continue;
+      const found = { by: credential, what: key && pool ? 'key and key pool' : key ? 'key' : 'key pool' } as const;
+      ignored.set(row, found);
+      warnings.set(row, ignoredCredentialWarning(found));
+    }
+    const provider = displayNames.get(providerId) ?? providerId;
+    const stored = sealedSpelling(state, [credential]) !== undefined;
+    let text: string | undefined;
+    try { text = stored ? (sealedReady(state, credential) ? reads.unseal?.(state, credential) : undefined) : env[credential]; } catch { text = undefined; }
+    if (stored && text === undefined && reads.unseal !== undefined) {
+      warnings.set(credential, `${credential} is stored, but this gateway cannot open it, so requests to ${provider} fail. Save it again, or remove ${credential} to use a key.`);
+      continue;
+    }
+    const refusal = text === undefined ? undefined : workloadIdentityRefusal(sources, { exchange, reference: credential }, text);
+    if (refusal === undefined) continue;
+    warnings.set(credential, refusal === 'invalid'
+      ? `${credential} is not a valid workload identity principal, so requests to ${provider} fail. Correct it, or remove ${credential} to use a key.`
+      : `${credential} names an identity source that TOKEDEX_IDENTITY_SOURCES does not bind to it, so requests to ${provider} fail. Bind that source to ${credential}, or remove ${credential} to use a key.`);
+  }
+  return { warnings, ignored };
+}
+
+/**
+ * Every credential warning, each once, as the gateway logs them at startup:
+ * an ignored key's sentence after its name, a principal's own as it is.
+ */
+export function credentialWarnings(state: StoreState, env: EnvSource, reads: CredentialBindingReads = {}): readonly string[] {
+  const { warnings, ignored } = workloadIdentityFindings(state, env, reads);
+  return [...warnings].map(([name, warning]) => (ignored.has(name) ? `${name}: ${warning}` : warning));
 }
 
 function credentialProvider(id: string, displayNames: ReadonlyMap<string, string>): CredentialProvider {

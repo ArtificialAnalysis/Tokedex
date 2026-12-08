@@ -6,7 +6,7 @@ import { createBuildValidatedRuntimeComposition, createRuntimeComposition } from
 import { restoreWorkerArtifact, type PackedWorkerArtifact, type WorkerArtifactData } from './worker-artifact-data.js';
 import { attachInstalledRouters } from './installed-routers.js';
 
-export { resolveAuthProfile, trustedBindingCredentials } from './trusted-adapters.js';
+export { resolveAuthProfile, trustedBindingCredentials, workloadIdentityOf } from './trusted-adapters.js';
 export { installedRouterAddresses } from './installed-routers.js';
 
 let runtime: CatalogueRuntime | undefined;

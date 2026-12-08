@@ -63,7 +63,7 @@ const externalPackageVersions = {
   openai: "6.49.0",
   standardwebhooks: "1.1.1",
   "ts-algebra": "2.0.0",
-  ws: "8.21.3",
+  ws: "8.23.1",
   zod: "4.6.7",
 } as const;
 
@@ -540,6 +540,10 @@ const richProviders = {
   'upstage.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-upstage-key'],
     create: (_cell, fetch) => openAiCompatible({ name: 'upstage', baseUrl: 'https://api.upstage.ai', pathPrefix: '/v1', apiKey: 'synthetic-upstage-key', capabilities: ['toolCalling'], fetch }),
+  },
+  'verda.openai-compatible': {
+    credential: ['authorization', 'Bearer synthetic-verda-key'],
+    create: (_cell, fetch) => openAiCompatible({ name: 'verda', baseUrl: 'https://inference.verda.com', pathPrefix: '/v1', apiKey: 'synthetic-verda-key', capabilities: ['toolCalling'], fetch }),
   },
   'sarvam.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-sarvam-key'],

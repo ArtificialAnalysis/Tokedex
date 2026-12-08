@@ -10,8 +10,9 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     ...manualVitestOptions,
-    testTimeout: 0,
-    hookTimeout: 0,
+    // A hang ceiling, not a speed watchdog: one generous limit for every test and hook (AGENTS.md).
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
     projects: [
       {
         extends: true,

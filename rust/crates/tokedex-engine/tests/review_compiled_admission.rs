@@ -26,7 +26,7 @@ use tokedex_engine::CallOptions as RequestOptions;
 use tokedex_engine::EngineError as Error;
 use tokedex_engine::EngineOptions as RouterOptions;
 
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokio::sync::Notify;
 
 #[derive(Default)]
@@ -60,13 +60,6 @@ impl HttpTransport for Recorded {
             },
         ))
     }
-}
-fn reseal(authority: &mut Value) {
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        authority
-    ));
 }
 fn inline_group() -> (Value, NativeRequestAssociation) {
     let c = Catalogue::bundled().unwrap();
@@ -121,7 +114,7 @@ fn inline_group() -> (Value, NativeRequestAssociation) {
         .iter_mut()
         .find(|row| row["groupId"] == group["groupId"])
         .unwrap()["publicModelId"] = json!("fixture-preserved-inline");
-    reseal(&mut authority);
+    common::narrow_authority(&mut authority, &["fixture-preserved-inline"]);
     (authority, association)
 }
 async fn respond(
@@ -162,7 +155,9 @@ async fn preservation_refuses_only_images_that_need_materialization() {
             let transport = Arc::new(Recorded::default());
             let router = Router::new(RouterOptions {
                 authority: Some(authority.clone()),
-                credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+                })),
                 transport: Some(transport.clone()),
                 ..Default::default()
             })
@@ -237,12 +232,14 @@ async fn native_document_preservation_depends_on_the_selected_fetch_boundary() {
             .iter_mut()
             .find(|row| row["groupId"] == group["groupId"])
             .unwrap()["publicModelId"] = json!("fixture-preserved-document");
-        reseal(&mut authority);
+        common::narrow_authority(&mut authority, &["fixture-preserved-document"]);
         for stream in [false, true] {
             let transport = Arc::new(Recorded::default());
             let router = Router::new(RouterOptions {
                 authority: Some(authority.clone()),
-                credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+                })),
                 transport: Some(transport.clone()),
                 ..Default::default()
             })
@@ -319,12 +316,14 @@ async fn cancellation_drops_pending_admission_and_never_advances_to_another_cand
         .iter_mut()
         .find(|row| row["groupId"] == group["groupId"])
         .unwrap()["publicModelId"] = json!("fixture-pending-admission");
-    reseal(&mut authority);
+    common::narrow_authority(&mut authority, &["fixture-pending-admission"]);
     for stream in [false, true] {
         let transport = Arc::new(Recorded::default());
         let router = Router::new(RouterOptions {
             authority: Some(authority.clone()),
-            credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+            })),
             transport: Some(transport.clone()),
             ..Default::default()
         })
@@ -416,7 +415,7 @@ async fn a_group_without_history_admission_refuses_a_message_list_before_dispatc
         .as_array_mut()
         .unwrap()
         .retain(|capability| capability != "conversation.history");
-    reseal(&mut authority);
+    common::narrow_authority(&mut authority, &["fixture-without-history"]);
     for stream in [false, true] {
         for (input, accepted) in [
             (json!("ordinary"), true),
@@ -428,7 +427,9 @@ async fn a_group_without_history_admission_refuses_a_message_list_before_dispatc
             let transport = Arc::new(Recorded::default());
             let router = Router::new(RouterOptions {
                 authority: Some(authority.clone()),
-                credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+                })),
                 transport: Some(transport.clone()),
                 ..Default::default()
             })

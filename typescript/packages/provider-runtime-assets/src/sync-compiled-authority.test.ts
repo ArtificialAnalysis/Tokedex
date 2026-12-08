@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { fileURLToPath } from 'node:url';
+import { restoreWorkerArtifact } from './worker-artifact-data.js';
 
 import { canonicalJson, type JsonValue } from '@tokedex/provider-configuration';
 import { contentDigest, sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
@@ -16,12 +17,13 @@ import {
   splitCatalogueFile,
   validateCatalogueFile,
 } from '@tokedex/provider-configuration/catalogue-file';
+import { readBuildValidatedAuthority } from './build-validated-authority.js';
 
 const GENERATED = fileURLToPath(new URL('../generated/', import.meta.url));
 const SYNC = fileURLToPath(new URL('../scripts/sync-compiled-authority.mjs', import.meta.url));
 const CATALOGUE = fileURLToPath(new URL('../../../catalogue/production/expected/compiled.v1.json', import.meta.url));
 const ROUTER_AUTHORITY = fileURLToPath(new URL('../../../catalogue/production/router-authority.v1.json', import.meta.url));
-const SHIPPED = ['authoring.v1.json', 'predecessors.v1.json', 'runtime.v1.json', 'worker.v1.d.json.ts', 'worker.v1.json'];
+const SHIPPED = ['authoring.v1.json', 'build-validated.v1.d.json.ts', 'build-validated.v1.json', 'predecessors.v1.json', 'runtime.v1.json', 'worker.v1.d.json.ts', 'worker.v1.json'];
 
 interface Paths { readonly catalogue: string; readonly generated: string; readonly predecessors: string }
 
@@ -46,11 +48,30 @@ function withScratch(run: (paths: Paths) => void, source: string | URL = CATALOG
   }
 }
 
-const sync = (paths: Paths, validate = false, extra: readonly string[] = []) =>
-  spawnSync(process.execPath, [SYNC, '--catalogue', paths.catalogue, '--generated', paths.generated, '--predecessors', paths.predecessors, ...(validate ? ['--validate'] : []), ...extra], { encoding: 'utf8' });
+const sync = (paths: Paths, validate = false, extra: readonly string[] = [], validation?: string) => {
+  const env = { ...process.env };
+  delete env.TOKEDEX_AUTHORITY_VALIDATION;
+  if (validation !== undefined) env.TOKEDEX_AUTHORITY_VALIDATION = validation;
+  return spawnSync(process.execPath, [SYNC, '--catalogue', paths.catalogue, '--generated', paths.generated, '--predecessors', paths.predecessors, ...(validate ? ['--validate'] : []), ...extra], { encoding: 'utf8', env });
+};
+
+/** Reseals a compiled section that no longer matches deterministic compilation. */
+const forgeCompilationDrift = (file: any) => {
+  const contents = validateCatalogueFile(file);
+  const hydrated = hydrateCompiledSection(file.compiled, contents.registries) as typeof contents.compiled;
+  hydrated.deploymentGroups[0]!.discovery.listed = false;
+  const { revision: _revision, contentDigest: _digest, ...body } = hydrated;
+  file.compiled = encodeCompiledSection(sealArtifact('compiled-provider-configuration.v1', body), contents.registries);
+};
+const TEST_CATALOGUE = new URL('../../../catalogue/test/expected/compiled.v1.json', import.meta.url);
 
 const snapshot = (directory: string) =>
   Object.fromEntries(readdirSync(directory).sort().map((name) => [name, readFileSync(join(directory, name), 'utf8')]));
+
+const buildValidated = (paths: Paths) => readBuildValidatedAuthority(JSON.parse(readFileSync(join(paths.generated, 'build-validated.v1.json'), 'utf8')));
+
+/** What a refused run leaves of `shipped`: every half as it was, and no record of the earlier build's proof. */
+const withoutRecord = (shipped: Record<string, string>) => ({ ...shipped, 'build-validated.v1.json': '{}\n' });
 
 function rewrite(paths: Paths, edit: (file: any) => void): void {
   const file = JSON.parse(readFileSync(paths.catalogue, 'utf8'));
@@ -76,6 +97,7 @@ test('syncing writes the runtime and authoring halves and a non-admitted Worker 
     assert.equal(canonicalJson(runtime as JsonValue), canonicalJson(expected.runtime));
     assert.equal(canonicalJson(authoring as JsonValue), canonicalJson(expected.authoring));
     assert.deepEqual(JSON.parse(readFileSync(join(paths.generated, 'worker.v1.json'), 'utf8')), {});
+    assert.equal(buildValidated(paths), undefined, 'a split proves nothing');
     assert.doesNotThrow(() => readCatalogueRuntime(runtime));
     assert.doesNotThrow(() => readCatalogueAuthoring(authoring));
   });
@@ -99,6 +121,7 @@ test('build validation refuses resealed semantic corruption and deterministic co
   for (const corruption of ['semantic', 'deterministic']) {
     withScratch((paths) => {
       assert.equal(sync(paths, true).status, 0);
+      assert.notEqual(buildValidated(paths), undefined);
       const shipped = snapshot(paths.generated);
       rewrite(paths, (file) => {
         const contents = validateCatalogueFile(file);
@@ -116,8 +139,98 @@ test('build validation refuses resealed semantic corruption and deterministic co
       assert.match(result.stderr, corruption === 'semantic'
         ? /inconsistent canonical model identity/
         : /does not match deterministic compilation/);
-      assert.deepEqual(snapshot(paths.generated), shipped);
+      assert.deepEqual(snapshot(paths.generated), withoutRecord(shipped));
     }, new URL('../../../catalogue/test/expected/compiled.v1.json', import.meta.url));
+  }
+});
+
+test('validation in full mode, named or by default, refuses compilation drift', () => {
+  for (const validation of [undefined, 'full']) {
+    withScratch((paths) => {
+      rewrite(paths, forgeCompilationDrift);
+      const result = sync(paths, true, [], validation);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /does not match deterministic compilation/u);
+    }, TEST_CATALOGUE);
+  }
+});
+
+test('only validation in full mode writes the build-validated record, which names the compiled document and model metadata it proved', () => {
+  for (const validation of [undefined, 'full']) {
+    withScratch((paths) => {
+      const result = sync(paths, true, [], validation);
+      assert.equal(result.status, 0, result.stderr);
+      const file = JSON.parse(readFileSync(paths.catalogue, 'utf8'));
+      const record = buildValidated(paths);
+      assert.equal(record?.compiledContentDigest, file.compiled.contentDigest);
+      assert.equal(record?.modelMetadataContentDigest, file.modelMetadata.contentDigest);
+      const worker = JSON.parse(readFileSync(join(paths.generated, 'worker.v1.json'), 'utf8'));
+      assert.deepEqual(record?.groups, restoreWorkerArtifact(worker).groups, 'the Group index the Worker artifact carries');
+      // A later run that proves less does not vouch for it: neither a split alone nor a lighter validation.
+      assert.equal(sync(paths).status, 0);
+      assert.equal(buildValidated(paths), undefined, 'split');
+      for (const lighter of ['worker', 'none']) {
+        assert.equal(sync(paths, true, [], validation).status, 0);
+        assert.notEqual(buildValidated(paths), undefined);
+        assert.equal(sync(paths, true, [], lighter).status, 0);
+        assert.equal(buildValidated(paths), undefined, lighter);
+      }
+    }, TEST_CATALOGUE);
+  }
+});
+
+test('a run that fails leaves no build-validated record from an earlier build', () => {
+  const failures: readonly [string, (paths: Paths) => ReturnType<typeof sync>, RegExp][] = [
+    ['validation', (paths) => { rewrite(paths, forgeCompilationDrift); return sync(paths, true); }, /does not match deterministic compilation/u],
+    ['split', (paths) => { rewrite(paths, (file) => { file.generation = {}; }); return sync(paths); }, /carries a generation ledger/u],
+    ['validation mode', (paths) => sync(paths, true, [], 'off'), /TOKEDEX_AUTHORITY_VALIDATION must be one of/u],
+  ];
+  for (const [name, fails, message] of failures) {
+    withScratch((paths) => {
+      assert.equal(sync(paths, true).status, 0);
+      assert.notEqual(buildValidated(paths), undefined);
+      const shipped = snapshot(paths.generated);
+      const result = fails(paths);
+      assert.notEqual(result.status, 0, name);
+      assert.match(result.stderr, message, name);
+      assert.deepEqual(snapshot(paths.generated), withoutRecord(shipped), name);
+    }, TEST_CATALOGUE);
+  }
+});
+
+test('validation in worker mode skips the recompile but still builds the Worker artifact and refuses an invalid catalogue', () => {
+  withScratch((paths) => {
+    rewrite(paths, forgeCompilationDrift);
+    const result = sync(paths, true, [], 'worker');
+    assert.equal(result.status, 0, result.stderr);
+    assert.notDeepEqual(JSON.parse(readFileSync(join(paths.generated, 'worker.v1.json'), 'utf8')), {});
+  }, TEST_CATALOGUE);
+  withScratch((paths) => {
+    rewrite(paths, (file) => { delete file.compiled.revision; });
+    const result = sync(paths, true, [], 'worker');
+    assert.notEqual(result.status, 0);
+    assert.equal(existsSync(paths.generated), false);
+  }, TEST_CATALOGUE);
+});
+
+test('validation in none mode only splits, leaving the Worker placeholder', () => {
+  withScratch((paths) => {
+    rewrite(paths, forgeCompilationDrift);
+    const result = sync(paths, true, [], 'none');
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readdirSync(paths.generated).sort(), SHIPPED);
+    assert.deepEqual(JSON.parse(readFileSync(join(paths.generated, 'worker.v1.json'), 'utf8')), {});
+  }, TEST_CATALOGUE);
+});
+
+test('an unknown validation mode is refused before anything is written', () => {
+  for (const validation of ['', 'off', 'FULL']) {
+    withScratch((paths) => {
+      const result = sync(paths, true, [], validation);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /TOKEDEX_AUTHORITY_VALIDATION must be one of full, worker, none/u);
+      assert.equal(existsSync(paths.generated), false);
+    }, TEST_CATALOGUE);
   }
 });
 
@@ -133,8 +246,10 @@ test('syncing leaves unchanged halves untouched so incremental builds stay up to
 });
 
 test('syncing refuses a catalogue whose sections do not name each other', () => {
-  const cases: readonly [string, (file: any) => void, RegExp][] = [
-    ['tenant', (file) => { file.authoring.tenantConfiguration.contentDigest = `sha256:${'9'.repeat(64)}`; }, /different tenant configuration/u],
+  // The marked cases are one for each check the script makes: the eight digest cases share its link check, and the two
+  // missing sections share another.
+  const cases: readonly [string, (file: any) => void, RegExp, 'distinct check'?][] = [
+    ['tenant', (file) => { file.authoring.tenantConfiguration.contentDigest = `sha256:${'9'.repeat(64)}`; }, /different tenant configuration/u, 'distinct check'],
     ['catalogue', (file) => { file.authoring.catalogue.contentDigest = `sha256:${'9'.repeat(64)}`; }, /different catalogue than/u],
     ['adapter', (file) => { file.registries.adapter.contentDigest = `sha256:${'9'.repeat(64)}`; }, /different adapter registry/u],
     ['behavior', (file) => { file.registries.behaviorContract.contentDigest = `sha256:${'9'.repeat(64)}`; }, /different behavior contract registry/u],
@@ -145,28 +260,35 @@ test('syncing refuses a catalogue whose sections do not name each other', () => 
       const { revision: _revision, contentDigest: _digest, ...body } = file.registries.modelGroupStrategy;
       file.registries.modelGroupStrategy = sealArtifact('model-group-strategy-registry-snapshot.v1', { ...body, revisionInputs: { authorityRevision: 'fixture-resealed-strategies' } });
     }, /different ModelGroup strategy registry/u],
-    ['ledger', (file) => { file.generation = {}; }, /carries a generation ledger/u],
-    ['ModelGroup', (file) => { delete file.registries.modelGroupStrategy; }, /lacks the registries\.modelGroupStrategy section/u],
-    ['projection', (file) => { file.modelMetadata.revisionInputs.projectionDigest = `sha256:${'9'.repeat(64)}`; }, /different projection contract than the catalogue/u],
+    ['ledger', (file) => { file.generation = {}; }, /carries a generation ledger/u, 'distinct check'],
+    ['ModelGroup', (file) => { delete file.registries.modelGroupStrategy; }, /lacks the registries\.modelGroupStrategy section/u, 'distinct check'],
+    ['projection', (file) => { file.modelMetadata.revisionInputs.projectionDigest = `sha256:${'9'.repeat(64)}`; }, /different projection contract than the catalogue/u, 'distinct check'],
     ['authoring', (file) => { delete file.authoring; }, /lacks the authoring section/u],
-    ['schema', (file) => { file.schemaVersion = 'compiled-provider-configuration.v1'; }, /not a compiled-catalogue\.v1 file/u],
+    ['schema', (file) => { file.schemaVersion = 'compiled-provider-configuration.v1'; }, /not a compiled-catalogue\.v1 file/u, 'distinct check'],
   ];
-  for (const [name, edit, message] of cases) {
-    withScratch((paths) => {
+  withScratch((paths) => {
+    const refused = (name: string, edit: (file: any) => void, message: RegExp) => {
+      copyFileSync(CATALOGUE, paths.catalogue);
       rewrite(paths, edit);
       const result = sync(paths);
       assert.notEqual(result.status, 0, name);
       assert.match(result.stderr, message, name);
+    };
+    for (const [name, edit, message] of cases) {
+      refused(name, edit, message);
       assert.throws(() => readdirSync(paths.generated), name);
+    }
 
-      copyFileSync(CATALOGUE, paths.catalogue);
-      assert.equal(sync(paths).status, 0, name);
-      const shipped = snapshot(paths.generated);
-      rewrite(paths, edit);
-      assert.match(sync(paths).stderr, message, name);
+    copyFileSync(CATALOGUE, paths.catalogue);
+    assert.equal(sync(paths).status, 0);
+    const shipped = snapshot(paths.generated);
+    // Every check precedes the first write, so one refusal per check shows the order.
+    for (const [name, edit, message, distinct] of cases) {
+      if (distinct === undefined) continue;
+      refused(name, edit, message);
       assert.deepEqual(snapshot(paths.generated), shipped, `${name}: a refusal leaves the last good halves`);
-    });
-  }
+    }
+  });
 });
 
 test('syncing refuses a missing catalogue', () => {
@@ -196,7 +318,11 @@ test('the committed projections exactly match materialization of the reviewed ca
     const result = sync(paths, true, ['--router-authority', ROUTER_AUTHORITY]);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(Object.keys(snapshot(GENERATED)), ['router-authority.v1.json', ...SHIPPED].sort());
-    assert.deepEqual(snapshot(GENERATED), snapshot(paths.generated));
+    const { 'build-validated.v1.json': installedRecord, ...installed } = snapshot(GENERATED);
+    const { 'build-validated.v1.json': fullRecord, ...materialized } = snapshot(paths.generated);
+    assert.deepEqual(installed, materialized);
+    // A build around this test that validated in a lighter mode left the placeholder, never another record.
+    assert.ok(installedRecord === fullRecord || installedRecord === '{}\n');
   });
 });
 
@@ -219,7 +345,7 @@ test('release projection rejects a predecessor manifest bound to a different ins
     const result = sync(paths, true);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /supported predecessor target does not match installed authoring/);
-    assert.deepEqual(snapshot(paths.generated), shipped);
+    assert.deepEqual(snapshot(paths.generated), withoutRecord(shipped));
   }, new URL('../../../catalogue/test/expected/compiled.v1.json', import.meta.url));
 });
 

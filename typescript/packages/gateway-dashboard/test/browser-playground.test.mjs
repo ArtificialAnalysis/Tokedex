@@ -44,6 +44,9 @@ async function sendPrompt(page, prompt) {
   await page.getByText('Choices reflect public discovery for this API.').waitFor();
   await page.locator('#test-endpoint').selectOption('chat');
   await page.locator('#test-model').fill(model);
+  // The page has read the key's budget and caps the reply at what it buys. Sent before that read
+  // lands, after a refused one, the default cap costs more than the budget and the gateway refuses it.
+  await page.locator('#pg-budget-note').waitFor();
   await page.locator('#test-prompt').fill(prompt);
   await page.locator('#sendBtn').click();
   await page.waitForFunction(() => document.querySelector('#test-output')?.textContent?.includes('Fixture reply from the fake provider.'));

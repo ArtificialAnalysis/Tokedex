@@ -16,6 +16,9 @@ use tokedex_core::transport::HttpRequest;
 use tokedex_core::transport::HttpResponse;
 use tokedex_core::transport::HttpTransport;
 
+#[path = "../../tokedex-engine/tests/common/mod.rs"]
+mod common;
+
 /// The richest Group on `dialect` that serves `deployment`, preferring one
 /// that serves it alone (`alone` admits no other). A fixture copies it as
 /// shipped: other hosts the Group spans need a tenant slot the fixture
@@ -74,7 +77,8 @@ fn slot_references() -> &'static std::collections::BTreeSet<String> {
 /// slot-free members serve.
 fn fixture_credentials() -> Option<tokedex::RouterCredentials> {
     Some(Arc::new(|reference: &str| {
-        (!slot_references().contains(reference)).then(|| "fixture-key".into())
+        (!slot_references().contains(reference) && !reference.ends_with("_WORKLOAD_IDENTITY"))
+            .then(|| "fixture-key".into())
     }))
 }
 
@@ -233,20 +237,37 @@ impl HttpTransport for Transport {
         ))
     }
 }
+/// The authority narrowed to `fixture-google`, for the tests that call it
+/// alone. A provider-managed fallback finds its targets among every Group, so
+/// the policy tests keep the whole authority.
+fn google_authority() -> Value {
+    static VALUE: OnceLock<Value> = OnceLock::new();
+    VALUE
+        .get_or_init(|| {
+            let mut value = authority().value;
+            common::narrow_authority(&mut value, &["fixture-google"]);
+            value
+        })
+        .clone()
+}
 fn router(replies: Vec<String>) -> (Router, Arc<Transport>, Authority) {
     let authority = authority();
+    let (router, transport) = router_on(authority.value.clone(), replies);
+    (router, transport, authority)
+}
+fn router_on(authority: Value, replies: Vec<String>) -> (Router, Arc<Transport>) {
     let transport = Arc::new(Transport {
         replies: Mutex::new(replies.into()),
         ..Default::default()
     });
     let router = Router::new(RouterOptions {
-        authority: Some(authority.value.clone()),
+        authority: Some(authority),
         credentials: fixture_credentials(),
         transport: Some(transport.clone()),
         ..Default::default()
     })
     .unwrap();
-    (router, transport, authority)
+    (router, transport)
 }
 fn request_value(extra: Value) -> Value {
     let mut value = json!({"model":"fixture-policy-primary","messages":[{"role":"user","content":"hello"}],"max_tokens":128});
@@ -509,7 +530,7 @@ async fn google_signed_replay_expires_at_the_shorter_of_storage_and_operation_re
     use tokedex_core::continuation::{
         ContinuationLeaseLookup, ContinuationLeaseStore, ContinuationLookupKey,
     };
-    let authority = authority().value;
+    let authority = google_authority();
     let reviewed = authority["deploymentGroups"]
         .as_array()
         .unwrap()
@@ -590,7 +611,7 @@ async fn signed_tool_custody_restores_across_clients_and_refuses_foreign_or_chan
                 Arc::new(tokedex_core::continuation::InMemoryContinuationLeaseStore::default());
             let make = |owner: &str| {
                 Router::new(RouterOptions {
-                    authority: Some(authority().value),
+                    authority: Some(google_authority()),
                     transport: Some(transport.clone()),
                     credentials: fixture_credentials(),
                     continuation: tokedex::RouterContinuationOptions {
@@ -691,11 +712,14 @@ async fn signed_tool_custody_restores_late_parallel_results_and_rejects_duplicat
         let parts:Vec<_>=keys.iter().map(|key|json!({"functionCall":{"id":format!("native-{key}"),"name":"lookup","args":{"key":key}},"thoughtSignature":format!("signature-{key}")})).collect();
         json!({"responseId":"fixture-response","candidates":[{"index":0,"content":{"role":"model","parts":parts},"finishReason":"STOP"}]}).to_string()
     }
-    let (router, transport, _) = router(vec![
-        calls(&["a", "b"]),
-        calls(&["c"]),
-        google_reply(false, false),
-    ]);
+    let (router, transport) = router_on(
+        google_authority(),
+        vec![
+            calls(&["a", "b"]),
+            calls(&["c"]),
+            google_reply(false, false),
+        ],
+    );
     let mut request = google_request(false);
     let first = google_call(&router, request.clone(), false, false)
         .await
@@ -772,7 +796,7 @@ async fn signed_tool_custody_reservation_and_commit_failures_never_publish_succe
                 ..Default::default()
             });
             let router = Router::new(RouterOptions {
-                authority: Some(authority().value),
+                authority: Some(google_authority()),
                 credentials: fixture_credentials(),
                 transport: Some(transport.clone()),
                 continuation: tokedex::RouterContinuationOptions {
@@ -820,8 +844,10 @@ async fn signed_tool_custody_reservation_and_commit_failures_never_publish_succe
 
 #[tokio::test]
 async fn signed_tool_custody_best_effort_rewrites_only_the_preceding_prefix() {
-    let (router, transport, _) =
-        router(vec![google_reply(true, false), google_reply(false, false)]);
+    let (router, transport) = router_on(
+        google_authority(),
+        vec![google_reply(true, false), google_reply(false, false)],
+    );
     let mut request = google_request(false);
     let first = google_call(&router, request.clone(), false, false)
         .await
@@ -857,4 +883,49 @@ async fn signed_tool_custody_best_effort_rewrites_only_the_preceding_prefix() {
     assert!(body.contains("rewritten prefix"));
     assert!(!body.contains("U0lHTkVE"));
     assert!(body.contains("c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="));
+}
+
+#[tokio::test]
+async fn a_group_without_custody_reads_another_groups_tool_handle_as_a_plain_call_id() {
+    let transport = Arc::new(Transport {
+        replies: Mutex::new(
+            vec![
+                google_reply(true, false),
+                response("fixture", json!([{"type":"text","text":"done"}])).to_string(),
+            ]
+            .into(),
+        ),
+        ..Default::default()
+    });
+    let router = Router::new(RouterOptions {
+        authority: Some(authority().value),
+        transport: Some(transport.clone()),
+        credentials: fixture_credentials(),
+        continuation: tokedex::RouterContinuationOptions {
+            store: Some(tokedex::router::create_in_memory_response_continuation_store()),
+            lease_store: Some(Arc::new(
+                tokedex_core::continuation::InMemoryContinuationLeaseStore::default(),
+            )),
+            owner_key: Some("fixture-owner".into()),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+    .unwrap();
+    let first = google_call(&router, google_request(true), true, false)
+        .await
+        .unwrap();
+    let public = json!(first);
+    let handle = find_public_handle(&public).unwrap().to_owned();
+    // The client switches from Gemini to a native Claude Group, which holds no custody.
+    let mut followup = google_request(true);
+    followup["model"] = json!("fixture-policy-primary");
+    followup["messages"].as_array_mut().unwrap().extend([
+        json!({"role":"assistant","content":[{"type":"tool_use","id":handle,"name":"lookup","input":{"key":"value"}}]}),
+        json!({"role":"user","content":[{"type":"tool_result","tool_use_id":handle,"content":"answer"}]}),
+    ]);
+    google_call(&router, followup, true, false).await.unwrap();
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1].body["messages"][1]["content"][0]["id"], handle);
 }

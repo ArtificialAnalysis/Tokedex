@@ -398,7 +398,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
     if (item.type !== 'additional_tools') continue;
     const path = `$.input[${index}]`;
     const record = customRecord(item, path);
-    exactCustomFields(record, ['type', 'id', 'role', 'tools'], path);
+    exactCustomFields(record, ['type', 'id', 'idSource', 'role', 'tools'], path);
     if (record.type !== 'additional_tools' || (record.id !== undefined && typeof record.id !== 'string') || record.role !== 'developer' || !Array.isArray(record.tools)) {
       customToolFidelityError(path, 'invalid additional tools declaration');
     }
@@ -425,7 +425,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
     const path = `$.input[${index}]`;
     const record = customRecord(item, path);
     if (record.type === 'function_call') {
-      exactCustomFields(record, ['type', 'id', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'arguments', 'argumentsMalformed', 'namespace', 'status'], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'arguments', 'argumentsMalformed', 'namespace', 'status'], path);
       if (
         typeof record.assistantMessageId !== 'string'
         || typeof record.callId !== 'string'
@@ -439,7 +439,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
         customToolFidelityError(`${path}.status`, 'invalid namespaced function call lifecycle status');
       }
     } else {
-      exactCustomFields(record, ['type', 'id', 'callId', 'output', 'name', 'namespace', 'status'], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'callId', 'output', 'name', 'namespace', 'status'], path);
       if (typeof record.callId !== 'string' || typeof record.namespace !== 'string' || record.namespace.length === 0) {
         customToolFidelityError(path, 'invalid namespaced function output replay');
       }
@@ -459,7 +459,7 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
     if (item.type !== 'custom_tool_call' || item.namespace === undefined) continue;
     const path = `$.input[${index}]`;
     const record = customRecord(item, path);
-    exactCustomFields(record, ['type', 'id', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status'], path);
+    exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status'], path);
     if (typeof record.namespace !== 'string' || record.namespace.length === 0) {
       customToolFidelityError(`${path}.namespace`, 'invalid custom tool namespace');
     }
@@ -498,7 +498,7 @@ export function assertCompiledOpenAiResponsesCustomTools(
     const path = `$.input[${index}]`;
     const record = customRecord(item, path);
     if (record.type === 'custom_tool_call') {
-      exactCustomFields(record, ['type', 'id', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status'], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status'], path);
       if (
         typeof record.assistantMessageId !== 'string'
         || typeof record.callId !== 'string'
@@ -508,7 +508,7 @@ export function assertCompiledOpenAiResponsesCustomTools(
         || record.namespace !== undefined && typeof record.namespace !== 'string'
       ) customToolFidelityError(path, 'invalid custom tool call replay');
     } else {
-      exactCustomFields(record, ['type', 'id', 'callId', 'output', 'status'], path);
+      exactCustomFields(record, ['type', 'id', 'idSource', 'callId', 'output', 'status'], path);
       if (typeof record.callId !== 'string' || (typeof record.output !== 'string' && !Array.isArray(record.output))) {
         customToolFidelityError(path, 'invalid custom tool output replay');
       }

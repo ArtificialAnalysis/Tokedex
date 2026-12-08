@@ -100,8 +100,7 @@ impl CompiledEngine {
         )?;
         let mut refusal = None;
         for target in targets {
-            if !crate::routing::custom_server(&target)
-                && self.credential(&target.deployment).is_none()
+            if !crate::routing::custom_server(&target) && !self.credential_ready(&target.deployment)
             {
                 continue;
             }

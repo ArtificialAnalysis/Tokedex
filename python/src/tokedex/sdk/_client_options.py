@@ -18,6 +18,7 @@ from tokedex.engine.runtime import (
     CustomModel,
     LifecycleObserver,
 )
+from tokedex.engine.workload_identity import IdentitySource
 from tokedex.sdk._not_given import NOT_GIVEN, NotGiven
 
 ResponseHeaders = Callable[[Mapping[str, str]], None]
@@ -45,6 +46,12 @@ class RouterSettings(Generic[HttpClient]):
     keyed by the exact model id the call names, such as ``{"vendor/model": ["alpha"]}``."""
     providers: Sequence[str] | None = None
     """The default provider list for embedded calls. A call's own list takes precedence."""
+    identity_sources: Mapping[str, IdentitySource] | None = None
+    """Identity tokens for workload identity federation, by source name. Each source is
+    bound to the one credential binding whose principal may name it, such as
+    ``OPENAI_WORKLOAD_IDENTITY``. A principal set in that binding is then exchanged for a
+    short-lived provider token, and each exchanged identity token is read again only after
+    it has rotated."""
 
     def __post_init__(self) -> None:
         if self.credentials is not None and not isinstance(self.credentials, CredentialSource):

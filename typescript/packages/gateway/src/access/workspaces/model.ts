@@ -102,9 +102,18 @@ export interface IdpBinding {
   readonly providerId: string;
   readonly group: string;
   readonly role: WorkspaceRoleName;
+  /**
+   * The default budget of each person in the group, in this workspace (their
+   * `user@workspace` budget), set while the provider pushes the group over
+   * SCIM. The most generous of a person's bound groups applies; a budget an
+   * administrator set for them wins.
+   */
+  readonly budget?: MoneyCapInput;
 }
 
-const MAX_IDP_BINDINGS = 50;
+export const MAX_IDP_BINDINGS = 50;
+
+const FORMAT_CHARACTERS = /\p{Cf}/u;
 
 export interface WorkspaceRecord {
   readonly slug: string;
@@ -280,9 +289,36 @@ export function moneyText(nanoUsd: number): string {
   return formatUsdAmount(nanoUsd, 2);
 }
 
-interface MoneyCapInput {
+export interface MoneyCapInput {
   readonly window: BudgetWindow;
   readonly limitNanoUsd: number;
+}
+
+/** `{ window, limitNanoUsd }` as the store holds it. */
+function storedMoneyCap(raw: unknown, param: string): MoneyCapInput {
+  if (!isRecord(raw)) throw invalid(param, `${param} is { window, limitNanoUsd }`);
+  onlyFields(raw, ['window', 'limitNanoUsd'], param);
+  return { window: parseWindow(raw['window'], `${param}.window`), limitNanoUsd: parseInteger(raw['limitNanoUsd'], `${param}.limitNanoUsd`, 1, MAX_BUDGET_LIMIT_NANO_USD) };
+}
+
+/** A binding as the store holds it. */
+export function storedBinding(binding: IdpBinding): Record<string, AccessJson> {
+  return {
+    providerId: binding.providerId,
+    group: binding.group,
+    role: binding.role,
+    ...(binding.budget === undefined ? {} : { budget: { window: binding.budget.window, limitNanoUsd: binding.budget.limitNanoUsd } }),
+  };
+}
+
+/** A binding as responses and policy files show it: money in USD. */
+export function bindingView(binding: IdpBinding): Record<string, AccessJson> {
+  return {
+    providerId: binding.providerId,
+    group: binding.group,
+    role: binding.role,
+    ...(binding.budget === undefined ? {} : { budget: { window: binding.budget.window, limit: moneyText(binding.budget.limitNanoUsd) } }),
+  };
 }
 
 /** `{ window, limit: "10.00" }` from the API. */
@@ -364,16 +400,26 @@ export function parseIdpBindings(raw: unknown, param: string, write: BindingWrit
   const bindings = raw.map((entry, index): IdpBinding => {
     const at = `${param}[${index}]`;
     if (!isRecord(entry)) throw invalid(at, `${at} is { providerId, group, role }`);
-    onlyFields(entry, ['providerId', 'group', 'role'], at);
+    onlyFields(entry, ['providerId', 'group', 'role', 'budget'], at);
     const providerId = entry['providerId'];
     if (!isIdentityProviderId(providerId)) throw invalid(`${at}.providerId`, `${at}.providerId is an identity provider id`);
     const group = entry['group'];
     if (typeof group !== 'string' || group.length === 0 || group.length > 256 || CONTROL_CHARACTERS.test(group)) throw invalid(`${at}.group`, `${at}.group is a group name or id`);
+    // Format characters (bidi overrides, zero-width joiners) can make one group
+    // name read as another on a review, so no write adds one.
+    if (write !== 'stored' && FORMAT_CHARACTERS.test(group) && !write.held.some((held) => held.providerId === providerId && held.group === group)) {
+      throw invalid(`${at}.group`, `${at}.group has a format character (a direction override or an invisible joiner); bind the group by a name without one`);
+    }
     const role = parseRoleName(entry['role'], `${at}.role`);
     if (write !== 'stored' && !write.configured.includes(providerId) && !write.held.some((held) => held.providerId === providerId && held.group === group && held.role === role)) {
       throw invalid(`${at}.providerId`, `${at}.providerId names an identity provider this gateway configures`);
     }
-    return { providerId, group, role };
+    const rawBudget = entry['budget'];
+    if (rawBudget === undefined || rawBudget === null) return { providerId, group, role };
+    const budget = write === 'stored' ? storedMoneyCap(rawBudget, `${at}.budget`) : parseMoneyCap(rawBudget, `${at}.budget`);
+    // A lifetime budget counts from when it is made, and a group default is made again each time someone rejoins.
+    if (write !== 'stored' && budget.window === 'total') throw invalid(`${at}.budget.window`, `${at}.budget is a day, week or month budget: a group default is written again whenever someone rejoins, so a lifetime one would start over`);
+    return { providerId, group, role, budget };
   });
   const seen = new Set(bindings.map((binding) => `${binding.providerId}\u0000${binding.group}`));
   if (seen.size !== bindings.length) throw invalid(param, `${param} binds a provider's group at most once`);
@@ -433,7 +479,7 @@ export function serializeWorkspace(workspace: WorkspaceRecord): EntityBody {
     statusReason: workspace.statusReason,
     guardrail: serializePolicyLayer(workspace.guardrail),
     rules: serializePolicyLayer(workspace.rules),
-    idpBindings: workspace.idpBindings.map((binding) => ({ providerId: binding.providerId, group: binding.group, role: binding.role })),
+    idpBindings: workspace.idpBindings.map(storedBinding),
     policyRevision: workspace.policyRevision,
     createdAt: workspace.createdAt,
   };

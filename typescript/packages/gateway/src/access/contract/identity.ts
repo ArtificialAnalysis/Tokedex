@@ -35,7 +35,8 @@ export interface UserRecord {
   readonly breakGlass: boolean;
   /** Incremented to end every session and the outstanding reset link. */
   readonly authEpoch: number;
-  readonly via: 'bootstrap' | 'invite' | 'jit';
+  /** `scim`: an identity provider pushed them over SCIM before they first signed in. */
+  readonly via: 'bootstrap' | 'invite' | 'jit' | 'scim';
   readonly createdAt: number;
   readonly createdBy: ActorRef;
 }
@@ -198,6 +199,8 @@ export interface NormalizedClaims {
    */
   readonly groups: readonly string[] | null;
   readonly authTime?: number;
+  /** Entra's `oid`, read only where the provider's SCIM `externalId` is it (`scim.linkClaim: oid`). */
+  readonly directoryId?: string;
 }
 
 export interface MappingTrace {

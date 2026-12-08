@@ -6,7 +6,7 @@
 //! TypeScript gateway: the same upstream requests embedded, the golden's HTTP
 //! requests pointed at a gateway, and the same normalised result or refusal.
 //! `conformance/parity/README.md` is the contract. Each case and mode is one
-//! libtest-mimic trial; `PARITY_SHARD=<k>/<n>` runs one slice of the cases.
+//! libtest-mimic trial.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -74,31 +74,6 @@ fn case_ids() -> Vec<String> {
     walk(&base, &base, &mut ids);
     ids.sort();
     ids
-}
-
-/// `PARITY_SHARD=<k>/<n>` runs the k-th of n slices of the sorted ids, as every driver does.
-fn shard_of(ids: &[String]) -> Vec<String> {
-    let Ok(value) = std::env::var("PARITY_SHARD") else {
-        return ids.to_vec();
-    };
-    if value.is_empty() {
-        return ids.to_vec();
-    }
-    let (index, count) = value
-        .split_once('/')
-        .and_then(|(index, count)| {
-            Some((index.parse::<usize>().ok()?, count.parse::<usize>().ok()?))
-        })
-        .filter(|(index, count)| *index >= 1 && index <= count)
-        .expect("PARITY_SHARD must be <k>/<n> with 1 <= k <= n");
-    let mut sorted = ids.to_vec();
-    sorted.sort();
-    sorted
-        .into_iter()
-        .enumerate()
-        .filter(|(position, _)| position % count == index - 1)
-        .map(|(_, id)| id)
-        .collect()
 }
 
 fn stale_corpus() -> Vec<String> {
@@ -1813,7 +1788,7 @@ fn main() {
     ];
     let packed = read_json(&corpus().join("authorities.v1.json"));
     let mut authorities: BTreeMap<String, Value> = BTreeMap::new();
-    for id in shard_of(&planned_corpus) {
+    for id in planned_corpus {
         let case = cases[&id].clone();
         let name = case["authority"].as_str().expect("authority").to_owned();
         let authority = authorities
@@ -1832,7 +1807,7 @@ fn main() {
     }
     // A recorded difference still runs, and must still differ: one that stops
     // reproducing fails, so its skip and ledger row are removed with the fix.
-    for id in shard_of(&ids) {
+    for id in ids {
         let case = cases[&id].clone();
         let skip = case["skip"]["rust"].clone();
         if skip.is_null() {

@@ -329,7 +329,7 @@ executables, and the offline unit tests run under `pnpm test`.
 | Directory    | Holds                                                                                                                          |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | `config/`    | Path, timeout, request-budget, marker and compaction constants. Leaf modules with no project imports.                          |
-| `matrix/`    | The 296-cell matrix: dimensions, cell construction, static limitations, and the expected-rejection rules.                      |
+| `matrix/`    | The matrix: dimensions, cell construction, static limitations, and the expected-rejection rules.                               |
 | `scenarios/` | Protocol-shaped request bodies, prompts, and pure readers over native client event streams.                                    |
 | `clients/`   | One driver per client (curl, Codex, Claude, Copilot, Stirrup), the process spawn helper, and the dispatcher.                   |
 | `run/`       | Target derivation, credentials, preflight, the managed Python environment, and the run orchestrator.                           |
@@ -488,7 +488,7 @@ retained native and xAI coordinates with tighter request budgets),
 Responses coordinates), `live-members` (5 retained member coordinates),
 `live-member-responses` (one retained OpenAI Responses compaction),
 `agent`, and
-`all` (279 selected non-static cells; the 17 static rows also execute so their audit rows are
+`all` (every selected non-static cell; the static rows also execute so their audit rows are
 recorded). The `aa/xai` and `aa/glm` Groups ride the OpenAI-compatible
 adapter; the loopback double fronts xAI and Fireworks like every other
 provider, from the recordings of the live-record run. Cells listed
@@ -641,6 +641,13 @@ fidelity header and exchange count. A complete run is stamped for the
 comparator; a run a test name filter (`-t`) narrowed is not.
 `AA_ROUTER_REPLAY_ORDER=reversed` starts the cells in reverse order.
 
+A replay file may run one shard of `non-agent`, `agent-tool`, `compaction` or
+`continuation-loss` (`shard: "<index>/<total>"` in its selection; see
+`matrix/shards.ts`). The shards of one total together run each cell of the
+scope once, on targets of their own, so their files run side by side. A
+shard's run is stamped for its own cells: the `scope` of its `mock-run.json`
+names the scope and the `shard`, as its cross-target parity report does.
+
 The comparator retains each cell's classification, outcome, route, pin and
 refusal evidence. MATCH_GREEN and rule-matched green variants describe served
 or explicitly expected outcomes; pins and limitations stay labelled rather
@@ -692,10 +699,10 @@ picking its default run.
 
 ## Assertions and artifacts
 
-The suite registers a representative 296-cell matrix, including 17 explicit
-static skips and 279 selected non-static cells. The complete catalogue matrix
-has 812 rows, including 482 non-static cells. Deleted coordinates are no longer
-endpoint evidence and have not been moved to a nightly job.
+The suite registers a representative matrix of selected non-static cells and
+explicit static skips, a subset of the complete catalogue matrix. Deleted
+coordinates are no longer endpoint evidence and have not been moved to a
+nightly job.
 
 Seven xAI coordinates retain Responses transcript replay,
 Stirrup include and finish handling, the Messages projection, and Codex's strict
@@ -763,7 +770,7 @@ recording, and live runs do not publish these diagnostics.
 `clients/compiled-client-driver.ts` is the separate three-turn coding-review
 path. Its six reviewed coordinates are bound against installed compiled Group
 authority by `targets/compiled-client-routes.ts`; they are not cells in the
-296-cell matrix above. Native synthetic execution uses fixed scripted
+matrix above. Native synthetic execution uses fixed scripted
 tool/text replies and proves transport/replay only. Google and Chat native
 fixtures also exercise admitted cross-route requests. A rejected rich tool
 output or unreviewed cross-native cache carrier remains unsupported evidence,
@@ -816,8 +823,8 @@ runner needs a fresh source/closure/packet identity and separate execution relea
 
 ### Direct Groups
 
-The mocked-only `direct-groups` scope has 26 cells outside the ordinary
-296/279 representative matrix and its manifest hash. It covers Sol Responses with Codex,
+The mocked-only `direct-groups` scope's cells are outside the ordinary
+representative matrix and its manifest hash. It covers Sol Responses with Codex,
 Copilot and curl, and Sonnet 5 / Opus 5 / Fable 5.1 Messages with Claude Code and curl,
 under strict and best-effort fidelity. Agent cells use the existing tool-turn
 scenario; Codex sends its default request without a reasoning-summary override.
@@ -882,22 +889,19 @@ alone, since the managed Worker installs no SigV4 authorizer.
 
 ### Continuation loss
 
-The mocked-only `continuation-loss` scope has 96 plaintext protocol/root/policy/lifecycle cells and 16 Messages thinking-state controls. The raw Haiku control is a real single-deployment Group; its explicit synthetic Worker grant exists only in this isolated fixture. The ordinary matrix, pins, approvals and full removal gate are unchanged.
+The mocked-only `continuation-loss` scope has 168 plaintext protocol/root/policy/lifecycle cells and 16 Messages thinking-state controls. The raw Haiku control is a real single-deployment Group; its explicit synthetic Worker grant exists only in this isolated fixture. The ordinary matrix, pins, approvals and full removal gate are unchanged.
 
 ```sh
-# AA_ROUTER_REPLAY_SHARD=1/4 selects a shard
 AA_ROUTER_REPLAY_SCOPE=continuation-loss pnpm integration:endpoint:mocked
 ```
-
-Cells sharing a protocol, slug, fidelity and state stay in one shard.
 
 Each cell separately counts two canonical Engine tool-turn seeds and two authenticated HTTP requests. The first HTTP request must resolve exactly one lease under the issued owner and namespace and pin its original deployment. A second fresh seed precedes the loss transition. The HTTP follow-up must observe the owner- and namespace-scoped lookup, exact dispatch count, native answer or exact refusal. Seeds use synthetic provider replies and do not count as public HTTP turns or proxy exchanges.
 Plain Google strict loss requires `unsupported` HTTP 422 naming exactly `$.input[1].providerState` and zero dispatch; owned custody-history mismatches retain their separate named public reason.
 The Messages thinking-state controls are served after every loss on both gateway variants, because both `aa/anthropic` members use one credential.
 
-Delayed cases advance an injected clock past the issued expiry. Gateway restart replaces the embedded lease store while retaining the principal and verifier. Worker restart stops and starts Workerd with its actual D1 persistence retained: this is a durable present-pin control. Configuration changes reseal, recompile and admit real authority; old leases remain in their old namespace. Gateway uses its runtime replacement. The Worker revision case composes production authentication, bounded parsing, compiled inference and production error framing through the existing authority seam; other Worker cases use the full entrypoint. Model switches address another actual Group with the same owner and call ID.
+Delayed cases advance an injected clock past the issued expiry. Gateway restart replaces the embedded lease store while retaining the principal and verifier. Worker restart stops and starts Workerd with its actual D1 persistence retained: this is a durable present-pin control. Configuration changes reseal the tenant configuration under a new revision; old leases remain in their old namespace. The gateway recompiles and admits that real authority and uses its runtime replacement. The Worker fixture reseals its installed compiled rows under the resealed tenant configuration's content digest, the revision input a compile records, and admits them. The Worker revision case composes production authentication, bounded parsing, compiled inference and production error framing through the existing authority seam; other Worker cases use the full entrypoint. Model switches address another actual Group with the same owner and call ID.
 
-An explicit cross-target comparison of these 112 IDs is expected to report three structural differences at ordinary restart, one per protocol for Google strict. The embedded gateway loses its lease and refuses; D1 retains its lease and serves. These are different persistence conditions, not approved parity exceptions. Run the existing comparator and report its exit and paired mechanisms honestly; its `--gate` still requires the complete `all` scope.
+An explicit cross-target comparison of these 184 IDs is expected to report three structural differences at ordinary restart, one per protocol for Google strict. The embedded gateway loses its lease and refuses; D1 retains its lease and serves. These are different persistence conditions, not approved parity exceptions. Run the existing comparator and report its exit and paired mechanisms honestly; its `--gate` still requires the complete `all` scope.
 
 Only Messages exposes the selected client-held thinking state to this predicate. Chat rejects signed state in its public grammar; the Responses gateway path refuses encrypted fields without its request-local secret bridge. Canonical Engine tests separately cover encrypted content and other provider state. Custody, provider handles and owned native fallback witnesses remain separate mandatory refusal coverage, and Engine tests cover partial lease hits. This scope does not qualify live provider signatures or durable embedded storage.
 
@@ -907,6 +911,6 @@ Only Messages exposes the selected client-held thinking state to this predicate.
 
 The scope retains raw recordings under `.local/mockgen/<timestamp>/recordings.jsonl` and never writes fixtures automatically. Replay orchestration refuses this scope; offline scope resolution remains available for `fold-red-run.ts`. The five required keys are `one-shot`, `transcript-replay-turn1`, `transcript-replay-turn2`, `agent-tool` and `agent-post-tool`. Claude's Bash-only turn advertises no finish tool. No delayed live cell or compaction is needed.
 
-The recorded direct replay family has 26 cells, including six Fable replay cells backed by reviewed QA evidence. Generate and review the five fixture additions before enabling the six Fable replay cells. Commit those fixtures and cells together after both gateway variant replays and their scoped comparison pass. The ordinary 296/279 matrix is unchanged.
+The recorded direct replay family includes six Fable replay cells backed by reviewed QA evidence. Generate and review the five fixture additions before enabling the six Fable replay cells. Commit those fixtures and cells together after both gateway variant replays and their scoped comparison pass. The ordinary matrix is unchanged.
 
 `fable-agent-record` selects only the strict Claude CLI tool-turn cell, with the same three-request budget and two required keys (`agent-tool`, `agent-post-tool`). Use a fresh ledger for an approved retry; preserve the earlier curl recordings and tripped ledger. Both recording scopes save redacted `claude-output.jsonl` (separate stdout/stderr) and `proxy-requests.jsonl` (method, path, digest, timing, status and forwarded/over-budget metadata) in the endpoint run directory. No request bodies or headers enter that proxy trace. Capture survives process errors and budget aborts. The original three-cell recording and the agent-only retry both keep raw provider recordings only.

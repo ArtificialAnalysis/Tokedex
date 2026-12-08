@@ -12,7 +12,7 @@ use tokedex_engine::CallOptions as RequestOptions;
 mod common;
 use common::FixtureEngine as Router;
 use futures::StreamExt;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
 use tokedex_core::provider::RequestContext;
 use tokedex_core::transport::HttpRequest;
@@ -86,11 +86,7 @@ fn cell() -> (Value, String, String) {
         .unwrap();
     group["publicModelId"] = json!("fixture-admission");
     group["deploymentIds"] = json!([deployment["deploymentId"]]);
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &["fixture-admission"]);
     (
         authority,
         "fixture-admission".into(),
@@ -127,21 +123,22 @@ async fn call(
 }
 #[tokio::test]
 async fn compiled_callback_awaits_and_rejects_changed_losses_or_retryable_veto() {
+    let (authority, model, reference) = cell();
+    let transport = Arc::new(Replay::default());
+    let router = Router::new(RouterOptions {
+        authority: Some(authority),
+        credentials: Some(Arc::new(move |name| {
+            (name == reference).then(|| "fixture-key".into())
+        })),
+        transport: Some(transport.clone()),
+        ..Default::default()
+    })
+    .unwrap();
     for stream in [false, true] {
         for mode in [
             "void", "restated", "mutate", "erase", "profile", "weaken", "raise", "veto",
         ] {
-            let (authority, model, reference) = cell();
-            let transport = Arc::new(Replay::default());
-            let router = Router::new(RouterOptions {
-                authority: Some(authority),
-                credentials: Some(Arc::new(move |name| {
-                    (name == reference).then(|| "fixture-key".into())
-                })),
-                transport: Some(transport.clone()),
-                ..Default::default()
-            })
-            .unwrap();
+            transport.0.lock().unwrap().clear();
             let admissions = Arc::new(AtomicUsize::new(0));
             let observations = Arc::new(Mutex::new(vec![]));
             let seen = observations.clone();

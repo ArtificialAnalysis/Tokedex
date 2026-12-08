@@ -56,6 +56,7 @@ import {
   CompiledGroupEngine,
   CompiledGroupError,
   FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID,
+  REFUSED_STOP_SEQUENCES_DEGRADATION_ID,
   THINKING_BUDGET_AS_LEVEL_DEGRADATION_ID,
   CompiledInputModalityRefusal,
   CompiledProviderExcludedError,
@@ -5858,6 +5859,86 @@ describe('compiled sibling reasoning bindings', () => {
     assert.deepEqual(seen.at(-1)!.reasoning, { effort: 'high' });
     assert.deepEqual(decisions.at(-1)!.degradations.map(({ code, path, action, source, target }) => ({ code, path, action, source, target })),
       [{ code: rule.resultContract.reportCode, path: '$.reasoning.budgetTokens', action: 'approximate', source: '3000', target: 'high' }]);
+  });
+
+  describe('stop sequences on a member whose route refuses them', () => {
+    const rule = { degradationId: REFUSED_STOP_SEQUENCES_DEGRADATION_ID, operationId: 'chat.completions', defaultEligible: false,
+      when: { semanticFeatureId: 'operational.stop-sequences' as const, canonicalPath: '$.stop' }, action: 'omit' as const, semanticClass: 'operational' as const,
+      resultContract: { kind: 'reported-degradation' as const, reportCode: 'provider.degradation.output.stop_sequences_omitted' } };
+    const SIBLING = 'stop-capable-sibling';
+    // The refusing member's route says its upstream refuses stop; the sibling is
+    // another upstream that honours stop. The refusing member runs either a
+    // best-effort policy approving the omission, or a strict one.
+    const fixture = (refusingPolicy: 'omits' | 'strict') => {
+      const catalogue = resealed('catalogue.v1', syntheticCatalogue(EFFORT_DOMAIN), (body) => {
+        const refusing = body.endpoints.find((endpoint) => endpoint.endpointId === 'synthetic-one-endpoint')!;
+        return { ...body, endpoints: [
+          ...body.endpoints.map((endpoint) => endpoint !== refusing ? endpoint : { ...endpoint,
+            routes: endpoint.routes.map((route) => ({ ...route, stopSequencesRefused: true as const, degradationIds: [rule.degradationId] })) }),
+          { ...structuredClone(refusing), endpointId: 'synthetic-stop-capable-endpoint', upstreamModelId: 'synthetic-stop-capable' },
+        ] };
+      });
+      const adapters = AdapterRegistrySnapshotSchema.parse(resealed('adapter-registry-snapshot.v1', adapterRegistry(EFFORT_DOMAIN), (body) => ({ ...body,
+        manifests: body.manifests.map((manifest) => ({ ...manifest, operations: manifest.operations.map((operation) => ({ ...operation,
+          degradationRules: [rule], reportCarriers: [CARRIER] })) })) })));
+      const behaviors = declareFixtureUpstreams(catalogue, behaviorRegistry(EFFORT_DOMAIN));
+      const tenant = TenantConfigurationSchema.parse(resealed('tenant-configuration.v1', syntheticTenant(true, EFFORT_DOMAIN), (body) => ({ ...body,
+        providerTenants: body.providerTenants.map((providerTenant) => ({ ...providerTenant, enabledEndpointIds: [...providerTenant.enabledEndpointIds, 'synthetic-stop-capable-endpoint'] })),
+        fidelityPolicies: [{ policyVersion: 'fidelity-admission-policy.v1', policyId: 'omits-stop', mode: 'best_effort', defaultMode: 'strict',
+          operationApprovals: [{ operationId: 'chat.completions', clientDialectId: CARRIER.clientDialectId, reportCarrierId: CARRIER.reportCarrierId, approvedDegradationIds: [rule.degradationId] }] },
+        { policyVersion: 'fidelity-admission-policy.v1', policyId: 'strict-only', mode: 'strict' }],
+        deployments: body.deployments.flatMap((deployment) => [{ ...deployment, fidelityPolicyId: refusingPolicy === 'omits' ? 'omits-stop' : 'strict-only' },
+          { ...deployment, deploymentId: SIBLING, endpointId: 'synthetic-stop-capable-endpoint', fidelityPolicyId: 'strict-only' }]),
+        deploymentGroups: body.deploymentGroups.map((group) => ({ ...group, deploymentIds: [...group.deploymentIds, SIBLING] })) })));
+      const projections = ProjectionContractRegistrySnapshotSchema.parse(resealed('projection-contract-registry-snapshot.v1', projectionRegistry(EFFORT_DOMAIN), (body) => ({ ...body,
+        contracts: body.contracts.map((contract) => ({ ...contract,
+          fidelityCeiling: { allowedRequestModes: ['strict', 'best_effort'], allowedDegradationIds: [rule.degradationId], reportCarriers: [CARRIER] } })) })));
+      const source = compileProviderConfiguration({ catalogue, tenantConfiguration: tenant, adapterRegistry: adapters,
+        behaviorContractRegistry: behaviors, projectionContractRegistry: projections, routingStrategyRegistry: routingRegistry() });
+      const seen: CanonicalResponseRequest[] = [];
+      const decisions: FidelityDecision[] = [];
+      const engine = (ready: (deploymentId: string) => boolean = () => true) => new CompiledGroupEngine(source, options(source, () => {
+        const client = provider(() => ({ kind: 'success' }));
+        return { ...client, invoke: async (request, context) => { seen.push(request); return client.invoke!(request, context); } };
+      }, adapters), enginePorts(ready));
+      return { source, engine, seen, decisions };
+    };
+    const stopped: CanonicalResponseRequest = { ...REQUEST, stop: ['</block>'] };
+
+    it('are left out at best effort and reported, and skip the member under strict', async () => {
+      const { source, engine, seen, decisions } = fixture('omits');
+      assert.equal(source.deployments.find((deployment) => deployment.deploymentId !== SIBLING)!.operations[0]!.stopSequencesRefused, true);
+      assert.equal(Object.hasOwn(source.deployments.find((deployment) => deployment.deploymentId === SIBLING)!.operations[0]!, 'stopSequencesRefused'), false);
+      // A compiled member that loses its route's refusal no longer matches its upstream's declaration.
+      const { revision: _revision, contentDigest: _contentDigest, ...body } = structuredClone(source);
+      delete (body.deployments.find((deployment) => deployment.deploymentId !== SIBLING)!.operations[0] as { stopSequencesRefused?: true }).stopSequencesRefused;
+      assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)), /stop sequences refused/);
+      assert.deepEqual(engine().admittingDeploymentIds(ADDRESS, { ...stopped, fidelity: 'strict' }), [SIBLING]);
+      assert.equal(engine().admittingDeploymentIds(ADDRESS, { ...REQUEST, stop: [], fidelity: 'strict' }).length, 2, 'an empty stop list asks for nothing');
+      // With the stop-capable sibling unready, the refusing member alone is left.
+      const alone = engine((deploymentId) => deploymentId !== SIBLING);
+      await assert.rejects(alone.respond(ADDRESS, { ...stopped, fidelity: 'strict' }, executionContext()));
+      assert.equal(seen.length, 0);
+      await alone.respond(ADDRESS, { ...stopped, fidelity: 'best_effort' }, { ...executionContext(), onFidelityDecision: (decision) => { decisions.push(decision); } });
+      assert.equal(seen.length, 1);
+      assert.equal(Object.hasOwn(seen[0]!, 'stop'), false);
+      assert.deepEqual(decisions.at(-1)!.degradations.map(({ code, path, action }) => ({ code, path, action })),
+        [{ code: 'provider.degradation.output.stop_sequences_omitted', path: '$.stop', action: 'omit' }]);
+    });
+
+    it('are never forwarded to it when its own fidelity policy is strict', async () => {
+      const { source, engine, seen } = fixture('strict');
+      // A strict policy leaves the member no degradation decisions; the route fact stays.
+      const refusing = source.deployments.find((deployment) => deployment.deploymentId !== SIBLING)!.operations[0]!;
+      assert.deepEqual(refusing.fidelityAdmission.degradationDecisions, []);
+      assert.equal(refusing.stopSequencesRefused, true);
+      assert.deepEqual(engine().admittingDeploymentIds(ADDRESS, { ...stopped, fidelity: 'strict' }), [SIBLING]);
+      const alone = engine((deploymentId) => deploymentId !== SIBLING);
+      for (const fidelity of ['strict', 'best_effort'] as const) {
+        await assert.rejects(alone.respond(ADDRESS, { ...stopped, fidelity }, executionContext()));
+      }
+      assert.equal(seen.length, 0, 'the refusing upstream never receives stop');
+    });
   });
 
 

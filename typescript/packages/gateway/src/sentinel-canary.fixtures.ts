@@ -123,6 +123,18 @@ export const SENTINELS: ReadonlyArray<Sentinel> = [
     value: 'SENTINEL-CREATED-2d7b9e34',
     role: 'A caller-supplied API-key value refused by the control plane. Its rejection must not echo it into responses, journals, logs or events. Server-minted token probes register their revealed tokens as runtime sentinels.',
   },
+  {
+    id: 'scim_token',
+    label: 'SCIM bearer token',
+    value: 'SENTINEL-SCIM-6d0f3b8a-4c2e9a7151d3e8b06f4a2c9d',
+    role: 'An identity provider\'s SCIM token, read from the environment and kept only as a digest. Also sent as a resource id, which must be refused before anything journals it.',
+  },
+  {
+    id: 'oidc_client_secret',
+    label: 'OIDC client secret',
+    value: 'SENTINEL-OIDC-CLIENT-1a9e5c3f',
+    role: 'The SCIM provider\'s client secret, read from the environment.',
+  },
 ];
 
 /** Each reviewed exception names the surface, the reason, and the work that closes it. */
@@ -137,6 +149,22 @@ function sentinelValue(id: string): string {
 export const MASTER_KEY = sentinelValue('master_key');
 export const PROVIDER_SECRET = sentinelValue('provider_secret');
 export const VIRTUAL_KEY = sentinelValue('virtual_key_seeded');
+export const SCIM_TOKEN = sentinelValue('scim_token');
+
+/**
+ * An OIDC provider that provisions over SCIM, written outside the lane's home so
+ * the file scan never reads it, and the environment that names its secrets.
+ */
+export async function writeScimProvider(dir: string): Promise<Readonly<Record<string, string>>> {
+  const file = join(dir, 'oidc-providers.json');
+  await writeFile(file, JSON.stringify({
+    providers: [{
+      id: 'canary', displayName: 'Canary', issuer: 'http://127.0.0.1:9/canary', clientId: 'canary', clientSecretEnv: 'TOKEDEX_OIDC_CANARY_SECRET',
+      allowInsecureHttp: true, allowedEmailDomains: ['canary.test'], scim: { tokenEnv: 'TOKEDEX_OIDC_CANARY_SCIM', linkClaim: 'sub' },
+    }],
+  }));
+  return { TOKEDEX_OIDC_PROVIDERS_FILE: file, TOKEDEX_OIDC_CANARY_SECRET: sentinelValue('oidc_client_secret'), TOKEDEX_OIDC_CANARY_SCIM: SCIM_TOKEN };
+}
 
 // ── the verifier-backed virtual key ─────────────────────────────────────────────
 // The static sentinels are fixed strings. A v2 token cannot be:
@@ -772,6 +800,8 @@ export interface UserManagementSurfaces {
   readonly observedTraces: number;
   /** The inference key the lane reported at `POST /v1/keys/report-compromised`, and whether the report killed it. */
   readonly leak: { readonly keyId: string; readonly revokedReason: string | null };
+  /** Each SCIM push's status, by what it tried; its responses are in `probes` too. */
+  readonly scim: Readonly<Record<string, number>>;
 }
 
 /** A person's session, issued before boot into the access store the gateway will open. */
@@ -1039,7 +1069,28 @@ export async function exerciseUserManagement(baseUrl: string, user: SeededUserSe
   }
   probes.push(await probeResult('POST /v1/chat/completions (reported inference key → 401)', await send('POST', '/v1/chat/completions', rotated.token, chat)));
   probes.push(await probeResult('GET /control/v1/events (after the report)', await send('GET', '/control/v1/events', MASTER_KEY)));
-  return { reveals, probes, sweep, session: { exchange, token: sessionToken }, observedTraces, leak: { keyId: inference.id, revokedReason } };
+
+  // The SCIM plane, with the provider's token: a push, a malformed id that is the
+  // token itself, the wrong credentials, and a delete. Nothing it answers or
+  // journals may carry the token.
+  const scim: Record<string, number> = {};
+  const push = async (name: string, method: string, path: string, token: string, body?: unknown): Promise<ProbeResult> => {
+    const result = await probeResult(`${method} /scim/v2/canary${path} (${name})`, await send(method, `/scim/v2/canary${path}`, token, body));
+    scim[name] = result.status;
+    probes.push(result);
+    return result;
+  };
+  const scimCreated = await push('create', 'POST', '/Users', SCIM_TOKEN, {
+    schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'], externalId: 'canary-sub-1', userName: 'scim.canary@canary.test', active: true,
+    emails: [{ value: 'scim.canary@canary.test', primary: true }], name: { formatted: 'Scim Canary' },
+  });
+  const recordId = String((bodyOf(scimCreated) as { id?: unknown }).id ?? '');
+  await push('list', 'GET', '/Users?filter=userName%20eq%20%22scim.canary%40canary.test%22', SCIM_TOKEN);
+  await push('token as id', 'PATCH', `/Users/${SCIM_TOKEN}`, SCIM_TOKEN, { schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], Operations: [{ op: 'replace', path: 'active', value: false }] });
+  await push('master key', 'GET', '/Users', MASTER_KEY);
+  await push('delete', 'DELETE', `/Users/${recordId}`, SCIM_TOKEN);
+  probes.push(await probeResult('GET /control/v1/events (after SCIM)', await send('GET', '/control/v1/events', MASTER_KEY)));
+  return { reveals, probes, sweep, session: { exchange, token: sessionToken }, observedTraces, leak: { keyId: inference.id, revokedReason }, scim };
 }
 
 // ── scanning ─────────────────────────────────────────────────────────────────

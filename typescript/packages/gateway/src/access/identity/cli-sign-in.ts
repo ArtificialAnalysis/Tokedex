@@ -81,7 +81,7 @@ export function displayUserCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
-function newUserCode(): string {
+export function newUserCode(): string {
   let code = '';
   for (let index = 0; index < CODE_LENGTH; index += 1) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return code;

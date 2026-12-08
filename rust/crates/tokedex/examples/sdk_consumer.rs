@@ -123,6 +123,13 @@ fn error(error: Error) -> Value {
                     {
                         value["code"] = code.clone();
                     }
+                    // The provider's own message, which the SDK keeps out of its error message.
+                    if let Some(text) = upstream
+                        .as_deref()
+                        .and_then(|upstream| upstream.message.as_deref())
+                    {
+                        value["upstreamMessage"] = json!(text);
+                    }
                     if credential_fault {
                         value["credentialFault"] = json!(true);
                     }

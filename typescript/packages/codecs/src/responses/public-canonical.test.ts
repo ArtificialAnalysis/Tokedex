@@ -1463,3 +1463,36 @@ describe('canonical Responses public streaming egress', () => {
     }, ingress), detached);
   });
 });
+
+describe('Responses item ids across a model switch', () => {
+  it('sends OpenAI the ids it issued and none the router minted for another provider', () => {
+    const routerCall = 'call_d06a420b280b4993883a0b13ec783f16';
+    const routerMessage = 'msg_35aaf2e30a1b4601a9cee810e2bc85c0';
+    const openAiCall = 'fc_0412c0d6e3b41f3a00693a1f2c66c88190a0a7b1d1a9f0b2c1';
+    const { request } = decode({
+      model: 'fixture-model',
+      input: [
+        { type: 'message', role: 'user', content: 'Weather in Canberra?' },
+        { type: 'function_call', id: routerCall, call_id: 'toolu_fixture', name: 'get_weather', arguments: '{}' },
+        { type: 'function_call_output', call_id: 'toolu_fixture', output: '22C' },
+        { type: 'message', id: routerMessage, role: 'assistant', content: [{ type: 'output_text', text: 'Sunny.', annotations: [] }] },
+        { type: 'function_call', id: openAiCall, call_id: 'call_fixture', name: 'get_weather', arguments: '{}' },
+        { type: 'function_call_output', call_id: 'call_fixture', output: '23C' },
+      ],
+    });
+    const sent = encodeResponsesRequest(request, openAiEgressContext()).input as readonly Record<string, unknown>[];
+    assert.deepEqual(sent.map((item) => item['id']), [undefined, undefined, undefined, undefined, openAiCall, undefined]);
+  });
+
+  it('keeps a namespaced tool round trip admissible when its ids are the router\'s', () => {
+    const { request } = decode({
+      model: 'fixture-model',
+      input: [
+        { type: 'message', role: 'user', content: 'Wait a moment.' },
+        { type: 'function_call', id: 'call_d06a420b280b4993883a0b13ec783f16', call_id: 'call_namespaced', name: 'wait', namespace: 'functions', arguments: '{}' },
+        { type: 'function_call_output', id: 'item_35aaf2e30a1b4601a9cee810e2bc85c0', call_id: 'call_namespaced', output: 'done' },
+      ],
+    });
+    assert.doesNotThrow(() => assertCompiledOpenAiResponsesNamespacedCustomTools(request, true));
+  });
+});

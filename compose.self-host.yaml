@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
 
   gateway:
-    image: ${COMPOSE_PROJECT_NAME:-tokedex-self-host}-gateway
+    image: ${TOKEDEX_GATEWAY_IMAGE:-tokedex/gateway:latest}
     build:
       context: .
       dockerfile: docker/gateway.Dockerfile
@@ -58,6 +58,8 @@ services:
       - TOKEDEX_DATABASE_URL=postgres://${TOKEDEX_POSTGRES_USER:-tokedex}:${TOKEDEX_POSTGRES_PASSWORD:-tokedex-local-postgres}@postgres:5432/${TOKEDEX_POSTGRES_DB:-tokedex}
       - TOKEDEX_DATABASE_MIGRATE=${TOKEDEX_DATABASE_MIGRATE:-auto}
       - TOKEDEX_CATALOGUE_UPGRADE=${TOKEDEX_CATALOGUE_UPGRADE:-auto}
+      - TOKEDEX_CATALOGUE_ACKNOWLEDGE
+      - TOKEDEX_CATALOGUE_RECOVERY_SIGNIN
       - TOKEDEX_REDIS_URL=redis://redis:6379
       - TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=0
       # User management: the URL browsers open the dashboard at (unset answers
@@ -152,6 +154,7 @@ services:
       - REKA_API_KEY
       - SARVAM_API_KEY
       - UPSTAGE_API_KEY
+      - VERDA_API_KEY
       - CLOUDFLARE_WORKERS_AI_API_KEY
       - CLOUDFLARE_WORKERS_AI_ACCOUNT_ID
       - DATABRICKS_API_KEY

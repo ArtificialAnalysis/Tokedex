@@ -3841,6 +3841,9 @@
               },
               "eager_input_streaming": {
                 "type": "boolean"
+              },
+              "defer_loading": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -4728,6 +4731,9 @@
                 "$ref": "#/$defs/CacheControl"
               },
               "eager_input_streaming": {
+                "type": "boolean"
+              },
+              "defer_loading": {
                 "type": "boolean"
               }
             },

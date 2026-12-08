@@ -7,7 +7,7 @@ use tokedex_engine::EngineError as Error;
 mod common;
 use common::FixtureEngine as Router;
 use futures::StreamExt;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
 use tokedex_core::provider::RequestContext;
 use tokedex_core::transport::HttpRequest;
@@ -92,11 +92,7 @@ fn authority() -> (Value, String) {
     groups[source]["routing"]["fallbackRules"] =
         json!([{"failureClassId":"provider-unavailable","fallbackGroupIds":[fallback]}]);
     groups[source]["routing"]["maxRequestNativeAttempts"] = json!(2);
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[&model]);
     (authority, model)
 }
 async fn execute(router: &Router, model: &str, stream: bool, file: bool) -> Result<(), Error> {
@@ -113,16 +109,18 @@ async fn execute(router: &Router, model: &str, stream: bool, file: bool) -> Resu
 }
 #[tokio::test]
 async fn group_fallback_dispatches_only_for_its_declared_failure() {
+    let (authority, model) = authority();
     for stream in [false, true] {
         for (status, success) in [(503, true), (429, false)] {
-            let (authority, model) = authority();
             let transport = Arc::new(Replay {
                 calls: Mutex::new(vec![]),
                 failures: vec![status],
             });
             let router = Router::new(RouterOptions {
-                authority: Some(authority),
-                credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+                authority: Some(authority.clone()),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                })),
                 transport: Some(transport.clone()),
                 ..Default::default()
             })
@@ -205,11 +203,7 @@ async fn changed_failure_class_stops_the_sibling_walk_before_a_third_dispatch() 
     root["routing"]["fallbackRules"] = json!([{"failureClassId":"provider-unavailable","fallbackGroupIds":["fixture-branch-b","fixture-branch-c"]}]);
     root["routing"]["maxRequestNativeAttempts"] = json!(3);
     groups.push(root);
-    compiled.as_object_mut().unwrap().remove("contentDigest");
-    compiled["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &compiled
-    ));
+    common::narrow_authority(&mut compiled, &["fixture-branch-a"]);
     for stream in [false, true] {
         let replay = Arc::new(Replay {
             calls: Mutex::default(),
@@ -218,7 +212,9 @@ async fn changed_failure_class_stops_the_sibling_walk_before_a_third_dispatch() 
         let engine = Router::new(RouterOptions {
             authority: Some(compiled.clone()),
             transport: Some(replay.clone()),
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             ..Default::default()
         })
         .unwrap();

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/anthropic-messages-on-chat-claude-signed-thinking-under-the-default-policy",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "a thought",
+                  "signature": "U0lHLUZJWFRVUkU="
+                },
+                {
+                  "type": "text",
+                  "text": "Hi."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Go on."
+            }
+          ],
+          "max_tokens": 128
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history"
+    }
+  },
+  "caseDigest": "5ce5e835e9f862cf35e2e24842b9c00b028eb5fdf0038c26512534ad59a47de9"
+}

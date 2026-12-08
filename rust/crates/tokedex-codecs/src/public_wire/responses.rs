@@ -505,6 +505,16 @@ fn items(
             "opaque" => return Err(bad("$.input.type", "opaque is canonical-only")),
             _ => {}
         }
+        // A client that switches model mid-conversation echoes the ids the router
+        // minted for the previous provider. They identify nothing to the next one,
+        // so they go no further than the router.
+        if !matches!(kind, "item_reference" | "reasoning")
+            && converted["id"]
+                .as_str()
+                .is_some_and(tokedex_core::ir::is_router_item_id)
+        {
+            converted["idSource"] = json!("router");
+        }
         output.push(converted);
     }
     Ok(Value::Array(output))

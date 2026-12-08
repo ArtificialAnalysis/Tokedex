@@ -10,7 +10,8 @@ pub use tokedex_engine::{
     ContinuationStoreError, CredentialLookup as RouterCredentials,
     CustomInput as RouterCustomInput, CustomModel as RouterCustomModel,
     CustomModelPrice as RouterCustomPrice, CustomProtocol as RouterCustomProtocol,
-    EngineOptions as RouterOptions, LifecycleObserver as RouterLifecycleObserver,
+    EngineOptions as RouterOptions, IdentitySource as RouterIdentitySource,
+    IdentityTokenRead as RouterIdentityTokenRead, LifecycleObserver as RouterLifecycleObserver,
     MAX_RESPONSE_CONTINUATION_RECORD_BYTES, ResponseContinuationStore, StoredResponse,
     create_in_memory_response_continuation_store, gateway_error,
 };
@@ -144,6 +145,21 @@ impl RouterBuilder {
     #[must_use]
     pub fn credentials(mut self, credentials: RouterCredentials) -> Self {
         self.options.credentials = Some(credentials);
+        self
+    }
+    /// Declare an identity token source for workload identity federation. A
+    /// principal set in the source's binding, such as `OPENAI_WORKLOAD_IDENTITY`,
+    /// that names this source is exchanged for a short-lived provider token.
+    #[must_use]
+    pub fn identity_source(
+        mut self,
+        name: impl Into<String>,
+        source: RouterIdentitySource,
+    ) -> Self {
+        self.options
+            .identity_sources
+            .get_or_insert_default()
+            .insert(name.into(), source);
         self
     }
     /// Add an explicitly declared native endpoint alongside the catalogue.

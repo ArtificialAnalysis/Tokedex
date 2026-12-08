@@ -4,7 +4,7 @@ import type {
   SlugSource,
 } from "../targets/slug-bindings.ts";
 import type { MatrixCell, MatrixContract } from "../matrix/cells.ts";
-import type { ContinuationLossShard } from "../matrix/continuation-loss-cells.ts";
+import type { ReplayShard } from "../matrix/shards.ts";
 import type { CellRecord, ParityException } from "./policy-records.ts";
 import type { FidelityRule } from "../matrix/expected-error-rules.ts";
 import type { TargetKind } from "../targets/types.ts";
@@ -45,7 +45,7 @@ export type Scope = {
   matrixContract: MatrixContract;
   matrixHash: string;
   name: string;
-  shard?: ContinuationLossShard;
+  shard?: ReplayShard;
   nameFilter: string;
   /** Whether the run executes the audited pins it holds, report-only. */
   /** Cells that run and leave rows while nothing gates on them. */

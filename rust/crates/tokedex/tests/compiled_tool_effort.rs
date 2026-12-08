@@ -11,7 +11,7 @@ use tokedex_engine::EngineError as Error;
 mod common;
 use common::FixtureEngine as Router;
 use futures::StreamExt;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
 use tokedex_core::provider::RequestContext;
 use tokedex_core::transport::HttpRequest;
@@ -478,11 +478,7 @@ fn a_resealed_group_cannot_remove_derived_tool_reasoning_approval() {
                 rules.retain(|rule| rule["degradationId"] != PIN);
             }
         }
-        authority.as_object_mut().unwrap().remove("contentDigest");
-        authority["contentDigest"] = json!(content_digest(
-            "compiled-provider-configuration.v1/content",
-            &authority
-        ));
+        common::narrow_authority(&mut authority, &[&cell.public_model]);
         let replay = Arc::new(Replay::default());
         let result = Router::new(RouterOptions {
             authority: Some(authority),
@@ -528,37 +524,35 @@ async fn canonical_effort_disclosures_use_ecmascript_scalar_strings() {
             .find(|group| group["groupId"] == cell.group_id)
             .unwrap();
         group["publicModelId"] = json!(model);
-        authority.as_object_mut().unwrap().remove("contentDigest");
-        authority["contentDigest"] = json!(content_digest(
-            "compiled-provider-configuration.v1/content",
-            &authority
-        ));
+        common::narrow_authority(&mut authority, &[model]);
+        let recorded = Arc::new(Mutex::new(Vec::new()));
+        let captured = recorded.clone();
+        let replay = Arc::new(Replay::default());
+        let credential = cell.credential.clone();
+        let router = Router::new(RouterOptions {
+            authority: Some(authority),
+            credentials: Some(Arc::new(move |key| {
+                (key == credential).then(|| "fixture-placeholder".into())
+            })),
+            transport: Some(replay.clone()),
+            observer: Some(Arc::new(move |event: &LifecycleEvent| {
+                if let LifecycleEvent::Canonical { event, .. } = event
+                    && event.stage == LifecycleStage::Completion
+                    && let Some(result) = &event.result
+                {
+                    captured
+                        .lock()
+                        .unwrap()
+                        .push(serde_json::to_value(result).unwrap());
+                }
+            })),
+            ..Default::default()
+        })
+        .unwrap();
         for stream in [false, true] {
             for (effort, expected) in &values {
-                let recorded = Arc::new(Mutex::new(Vec::new()));
-                let captured = recorded.clone();
-                let replay = Arc::new(Replay::default());
-                let credential = cell.credential.clone();
-                let router = Router::new(RouterOptions {
-                    authority: Some(authority.clone()),
-                    credentials: Some(Arc::new(move |key| {
-                        (key == credential).then(|| "fixture-placeholder".into())
-                    })),
-                    transport: Some(replay.clone()),
-                    observer: Some(Arc::new(move |event: &LifecycleEvent| {
-                        if let LifecycleEvent::Canonical { event, .. } = event
-                            && event.stage == LifecycleStage::Completion
-                            && let Some(result) = &event.result
-                        {
-                            captured
-                                .lock()
-                                .unwrap()
-                                .push(serde_json::to_value(result).unwrap());
-                        }
-                    })),
-                    ..Default::default()
-                })
-                .unwrap();
+                recorded.lock().unwrap().clear();
+                replay.0.lock().unwrap().clear();
                 let request = CanonicalResponseRequest::from_value(json!({
                     "model":model,"input":"Look up a fixture key.","store":false,
                     "tools":[{"type":"function","name":"lookup","parameters":{"type":"object","properties":{"key":{"type":"string"}},"required":["key"],"additionalProperties":false}}],

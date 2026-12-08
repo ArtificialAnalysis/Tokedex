@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Callable
 from typing import Any
 
 from tokedex.codecs.canonical import (
@@ -16,6 +17,7 @@ from tokedex.codecs.canonical import (
 from tokedex.codecs.xai import xai_reasoning_origin
 from tokedex.core._internal.json import array_value, is_array
 from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue, FidelityPolicy
+from tokedex.engine.errors import GatewayError
 
 Json = dict[str, Any]
 
@@ -47,7 +49,14 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
 
 
 def project_request(
-    request: Json, deployment: Json, group: Json, capabilities: set[str]
+    request: Json,
+    deployment: Json,
+    group: Json,
+    capabilities: set[str],
+    policy: FidelityPolicy,
+    *,
+    defaulted: bool,
+    preserved: bool = False,
 ) -> tuple[Json, list[FidelityDegradation]]:
     request = copy.deepcopy(request)
     dialect = deployment["operation"]["providerDialectId"]
@@ -56,6 +65,14 @@ def project_request(
         rule["degradationId"]: rule
         for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
     }
+    # Strict, or a best effort the caller did not ask for under a permission-only
+    # drop, keeps foreign reasoning, so admission names the capability it needs.
+    foreign_drop = rules.get("drop-foreign-reasoning-replay")
+    drops_foreign = (
+        foreign_drop is not None
+        and policy == "best_effort"
+        and not (defaulted and foreign_drop.get("defaultEligible") is False)
+    )
     losses: list[FidelityDegradation] = []
 
     def declare(
@@ -219,7 +236,7 @@ def project_request(
                     else namespace + "__" + item["name"],
                 }
                 item.pop("namespace", None)
-            if "drop-foreign-reasoning-replay" in rules:
+            if drops_foreign:
                 kinds = (
                     ["xai.reasoning"]
                     if xai_reasoning_origin(item)
@@ -249,6 +266,9 @@ def project_request(
                     continue
             projected.append(item)
         request["input"] = projected
+    _drop_foreign_tool_call_signatures(
+        request, group, foreign_drop, drops_foreign, preserved, declare
+    )
     if custom_names:
         request["_customToolNames"] = custom_names
     reasoning: Json = request.get("reasoning") or Json()
@@ -302,7 +322,88 @@ def project_request(
     ):
         declare("drop-anthropic-no-op-beta", "public dialect beta")
         request["publicDialect"].pop("anthropicBeta")
+    extensions = request.get("extensions", {})
+    deferred = extensions.get("tokedex.messages-public", {}).get("deferredTools", [])
+    if deferred and cross:
+        extensions.pop("tokedex.messages-public")
+        if not extensions:
+            request.pop("extensions")
+        if policy != "best_effort" or "drop-anthropic-tool-deferral" not in rules:
+            raise FidelityError(
+                [
+                    FidelityIssue(
+                        path=path,
+                        feature="Anthropic deferred tool loading on a cross-dialect Group",
+                    )
+                    for path in deferred
+                ],
+                "request",
+            )
+        declare(
+            "drop-anthropic-tool-deferral",
+            "Anthropic deferred tool loading",
+            path="$.publicDialect.anthropicToolDeferral",
+            related_paths=deferred,
+            source="anthropic.messages.tools.defer_loading",
+            target="provider_default",
+            reason=(
+                "The target dialect cannot defer a tool, "
+                "so every declared tool is loaded with the request."
+            ),
+        )
     return request, losses
+
+
+def _first_state_type(item: Json) -> object:
+    states: list[Json] = item.get("providerState") or []
+    return states[0].get("type") if states else None
+
+
+def _drop_foreign_tool_call_signatures(
+    request: Json,
+    group: Json,
+    foreign_drop: Json | None,
+    drops_foreign: bool,
+    preserved: bool,
+    declare: Callable[..., None],
+) -> None:
+    """Gemini signs the function call itself; another target keeps the call without it.
+
+    A Group that may drop the signature but was not permitted to (strict, or a defaulted
+    best effort under a permission-only drop) refuses naming the capability, rather than
+    leaving its codec to refuse the path. A preserved native Messages body keeps its bytes.
+    """
+    own = NATIVE_REPLAY_STATE_TYPES.get(group["operation"]["continuationDomainId"])
+    if foreign_drop is None or own is None or "google.thought_signature" in own or preserved:
+        return
+    signed = [
+        (items, index)
+        for field in ("input", "instructions")
+        if is_array(items := request.get(field))
+        for index, item in enumerate(items)
+        if item["type"] == "function_call" and _first_state_type(item) == "google.thought_signature"
+    ]
+    if not signed:
+        return
+    if not drops_foreign:
+        raise GatewayError(
+            "UnsupportedRequest",
+            f"compiled public group: Group {group['groupId']} "
+            "does not admit requested behavior continuation.signed-tool-state",
+        )
+    for items, index in signed:
+        items[index] = {key: value for key, value in items[index].items() if key != "providerState"}
+    declare(
+        "drop-foreign-reasoning-replay",
+        "foreign signed tool call",
+        path="$.input",
+        source="continuation.signed-tool-state",
+        target="provider_history_without_signature",
+        reason=(
+            "The tool call carries another provider's thought signature, which this target "
+            "cannot read; the call and its output are kept."
+        ),
+    )
 
 
 def prepare_chat_history(request: Json, group: Json) -> bool:

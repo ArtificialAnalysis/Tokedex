@@ -1350,6 +1350,68 @@ async def test_model_group_filters_reviewed_variant_facts_before_ranking(authori
     assert selected == ["fixture-beta"]
 
 
+async def _walk_failure(authority: Json, group_ids: list[str]) -> tuple[list[str], ProviderError]:
+    """A ModelGroup over the named Groups: one call overloaded, then one refused."""
+    authority["modelGroups"] = [
+        {
+            "modelGroupId": "fixture-pair",
+            "publicModelId": "fixture-pair",
+            "enabled": True,
+            "discovery": {"listed": True},
+            "clientDialects": [
+                {
+                    "clientDialectId": "openai.chat-completions",
+                    "candidates": [{"groupId": group_id} for group_id in group_ids],
+                }
+            ],
+            "models": [
+                {"modelId": group["canonicalModelId"]}
+                for group in authority["deploymentGroups"]
+                if group["groupId"] in group_ids
+            ],
+            "modelGroupStrategy": {"strategy": {"pipeline": []}, "facts": {}},
+            "maxRequestNativeAttempts": 2,
+            "fallbackEligibleFailureClasses": ["provider-unavailable"],
+        }
+    ]
+    replies = [
+        httpx2.Response(503, json={"error": {"message": "overloaded", "type": "server_error"}}),
+        httpx2.Response(
+            400, json={"error": {"message": "bad request", "type": "invalid_request_error"}}
+        ),
+    ]
+    selected: list[str] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        selected.append(json.loads(request.content)["model"])
+        return replies[len(selected) - 1]
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        engine = CompiledEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client)
+        with pytest.raises(ProviderError) as raised:
+            await engine.create({"model": "fixture-pair", "input": "hi"})
+    # The later refusal still decides the answer.
+    assert raised.value.data.status_code == 400
+    return selected, raised.value
+
+
+async def test_model_group_reports_an_earlier_models_failure_beside_the_refusal_ending_the_walk(
+    authority: Json,
+) -> None:
+    selected, error = await _walk_failure(authority, ["fixture-alpha", "fixture-beta"])
+    assert selected == ["fixture-alpha", "fixture-beta"]
+    assert str(error) == "bad request; an earlier model, fixture-alpha, failed first: overloaded"
+
+
+async def test_model_group_adds_nothing_for_a_retry_within_the_group_ending_the_walk(
+    authority: Json,
+) -> None:
+    # One candidate Group retries its own second host; that failure is the Group's own.
+    selected, error = await _walk_failure(authority, ["fixture-fallback"])
+    assert selected == ["fixture-alpha", "fixture-beta"]
+    assert str(error) == "bad request"
+
+
 def _intelligence_ranked(authority: Json, pins: dict[str, str], source: str = "reviewed") -> None:
     groups = authority["deploymentGroups"][:2]
     for group, identity in zip(
@@ -1617,19 +1679,19 @@ async def test_compiled_chat_include_is_native_not_a_cross_dialect_loss(
         if carrier == "encryptedContent" or policy == "strict":
             with pytest.raises(FidelityError) as caught:
                 await engine.create(encrypted_request, CallOptions(fidelity=policy))
+            # Strict keeps the foreign item, so the codec refuses the state itself.
             assert [issue.model_dump(exclude_none=True) for issue in caught.value.issues] == [
                 {
-                    "path": "$.input[1].encryptedContent"
-                    if carrier == "encryptedContent"
-                    else "$.input",
-                    "feature": "encrypted reasoning history"
-                    if carrier == "encryptedContent"
-                    else "foreign signed reasoning item",
+                    "path": "$.input[1].encryptedContent",
+                    "feature": "encrypted reasoning history",
                     "fidelity": "unsupported",
-                    "reason": "This route cannot replay encrypted reasoning history."
-                    if carrier == "encryptedContent"
-                    else reason,
-                    **({} if carrier == "encryptedContent" else {"code": code}),
+                    "reason": "This route cannot replay encrypted reasoning history.",
+                }
+                if carrier == "encryptedContent"
+                else {
+                    "path": "$.input[1].providerState",
+                    "feature": "signed reasoning state",
+                    "fidelity": "unsupported",
                 }
             ]
             assert len(sent) == before

@@ -45,6 +45,7 @@ import { QuickStartTokenProvider } from './quick-start.js';
 import { createSignOut } from './sign-out.js';
 import { returnNoticeAfter, returnNoticeFrom, ReturnNoticeBanner, samePrincipal, type ReturnNotice } from './return-notice.js';
 import { clearStepUpPending, takeStepUpPending, type PendingStepUp } from './step-up.js';
+import { forgetBindingDraft } from './workspaces/binding-draft.js';
 import { SignOutFailedBanner } from './sign-out-failed.js';
 import { useCapabilityRead } from './use-loaded.js';
 import { useWorkspaceScope } from './workspace-scope.js';
@@ -194,6 +195,7 @@ export function UserManagementShell({
         setCreatingAccount(false);
         setReturnNotice((notice) => returnNoticeAfter(notice, { kind: 'ended' }));
         clearStepUpPending();
+        forgetBindingDraft();
         setPhase({ kind: 'signed-out', error: '' });
         // An account may have been made elsewhere since the page loaded. The
         // card shows at once, and is mounted afresh if the answer differs.

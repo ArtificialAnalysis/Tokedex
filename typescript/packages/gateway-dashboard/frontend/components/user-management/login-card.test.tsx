@@ -23,9 +23,9 @@ describe('the sign-in card on a first run', () => {
 
 
   it('says where each install keeps the master key, in a tooltip that starts hidden', () => {
-    const toggle = /<button type="button" class="login-key-tip-toggle" aria-describedby="([^"]+)">.*?Where do I find it\?<\/button>/.exec(html);
+    const toggle = /<button type="button" class="tip-toggle" aria-describedby="([^"]+)">.*?Where do I find it\?<\/button>/.exec(html);
     assert.ok(toggle, 'the button beside the label');
-    const tip = new RegExp(`<div id="${toggle[1]}" role="tooltip" class="login-key-tip" hidden="">([\\s\\S]*?)</div>`).exec(html);
+    const tip = new RegExp(`<div id="${toggle[1]}" role="tooltip" class="tip" hidden="">([\\s\\S]*?)</div>`).exec(html);
     assert.ok(tip, 'the tooltip that describes it, hidden until wanted');
     assert.match(tip[1]!, /<code>master-key<\/code> file in the gateway state directory/);
     assert.match(tip[1]!, /<code>~\/\.tokedex<\/code>/);

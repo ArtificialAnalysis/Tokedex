@@ -54,6 +54,16 @@ fn member_decisions(target: &Target, operation: &Value, defaulted: bool) -> Vec<
 }
 
 const FORCED_CHOICE_PIN: &str = "pin-reasoning-effort-none-with-forced-tool-choice";
+const REFUSED_STOP: &str = "omit-refused-stop-sequences";
+
+/// Whether the request names at least one stop sequence.
+fn stop_requested(request: &Value) -> bool {
+    match &request["stop"] {
+        Value::String(stop) => !stop.is_empty(),
+        Value::Array(stops) => !stops.is_empty(),
+        _ => false,
+    }
+}
 
 fn server_reasoning(request: &Value, protocol: &CustomProtocol) -> Result<(), EngineError> {
     let reasoning = &request["reasoning"];
@@ -341,10 +351,16 @@ impl CompiledEngine {
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
         let mut replay_admitted = true;
+        // Strict, or a best effort the caller did not ask for under a
+        // permission-only drop, keeps the state, so admission names the
+        // capability the history needs.
+        let best_effort = effective["fidelity"] == "best_effort";
         if let Some(decision) = group_decisions.iter().find(|rule| {
             rule["action"] == "omit"
                 && rule["when"]["canonicalPath"] == "$.input"
                 && rule["when"]["semanticFeatureId"] == "operational.foreign-reasoning-replay"
+                && best_effort
+                && !(defaulted && rule["defaultEligible"] == false)
         }) {
             replay_admitted = decisions.contains(decision);
             let domain = target.group["operation"]["continuationDomainId"]
@@ -400,6 +416,19 @@ impl CompiledEngine {
                 }
             }
         }
+        let signature_loss = drop_foreign_tool_call_signatures(
+            &mut effective,
+            &target.group,
+            group_decisions,
+            best_effort,
+            defaulted,
+            preserved,
+        )?;
+        let deferral_loss = if operation["providerDialectId"] == "anthropic.messages" {
+            None
+        } else {
+            take_tool_deferral(&mut effective, decisions, best_effort)?
+        };
         let custom_approximated = self.inner.catalogue.facts()["toolFamilies"]
             .as_array()
             .into_iter()
@@ -599,6 +628,61 @@ impl CompiledEngine {
             }
             effective["reasoning"]["effort"] = json!("none");
         }
+        // A member whose route refuses stop sequences answers them with an
+        // error, so they are never forwarded to it. The fact is the route's,
+        // whatever the member's fidelity policy: best effort leaves them out
+        // and says so only with the member's own reviewed omission, and
+        // otherwise the Group's other members take the request.
+        let mut stop_loss = None;
+        if stop_requested(&effective) && operation["stopSequencesRefused"] == true {
+            let decision = decisions
+                .iter()
+                .find(|rule| rule["degradationId"] == REFUSED_STOP && rule["action"] == "omit");
+            let reason = "This model refuses stop sequences here, so they are left out and the output runs on past them.";
+            let code = decision
+                .and_then(|rule| rule["resultContract"]["reportCode"].as_str())
+                .unwrap_or("provider.parameter.unsupported");
+            if decision.is_none() || effective["fidelity"] != "best_effort" {
+                return Err(
+                    RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
+                        vec![FidelityIssue {
+                            code: Some(code.into()),
+                            path: "$.stop".into(),
+                            related_paths: None,
+                            feature: "stop sequences".into(),
+                            fidelity: Fidelity::Unsupported,
+                            reason: Some(format!(
+                                "{reason} Best effort sends the request without them."
+                            )),
+                            provider_profile_id: None,
+                        }],
+                        tokedex_core::errors::FidelityPhase::Request,
+                    ))
+                    .into(),
+                );
+            }
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "member transformation cannot preserve the admitted native request",
+                )
+                .into());
+            }
+            if let Some(request) = effective.as_object_mut() {
+                request.remove("stop");
+            }
+            stop_loss = Some(FidelityDegradation {
+                code: code.into(),
+                path: "$.stop".into(),
+                related_paths: None,
+                feature: "stop sequences".into(),
+                action: FidelityDegradationAction::Omit,
+                source: "stop".into(),
+                target: Some("provider_default".into()),
+                reason: reason.into(),
+                provider_profile_id: None,
+            });
+        }
         // Server URLs use their native protocol. Provider-hosted groups also
         // check the installed operation's domains and the client projection.
         let reasoning_losses = if !crate::routing::custom_server(target) {
@@ -712,6 +796,18 @@ impl CompiledEngine {
         }
         if let Some(loss) = loss {
             fidelity.degradations.push(loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if let Some(loss) = stop_loss {
+            fidelity.degradations.push(loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if let Some(loss) = deferral_loss {
+            fidelity.degradations.push(loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if let Some(loss) = signature_loss {
+            fidelity.degradations.insert(0, loss);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
         if let Some(loss) = replay_loss {
@@ -1293,6 +1389,163 @@ pub(super) fn requested_input_capabilities(
             tokedex_core::types::InputModality::Video => "input.video",
         })
         .collect()
+}
+
+/// Canonical tools cannot defer loading: an Anthropic target receives the
+/// preserved flag, and any other target loads every tool, the loss reported
+/// at best effort.
+/// Gemini signs the function call itself, so another target keeps the call
+/// without the signature. A Group that may drop it but was not permitted to
+/// (strict, or a defaulted best effort under a permission-only drop) refuses
+/// naming the capability, rather than leaving its codec to refuse the path.
+/// A preserved native Messages body keeps its own bytes.
+fn drop_foreign_tool_call_signatures(
+    request: &mut Value,
+    group: &Value,
+    decisions: &[Value],
+    best_effort: bool,
+    defaulted: bool,
+    preserved: bool,
+) -> Result<Option<FidelityDegradation>, EngineError> {
+    let Some(decision) = decisions.iter().find(|rule| {
+        rule["action"] == "omit"
+            && rule["when"]["canonicalPath"] == "$.input"
+            && rule["when"]["semanticFeatureId"] == "operational.foreign-reasoning-replay"
+    }) else {
+        return Ok(None);
+    };
+    let domain = group["operation"]["continuationDomainId"]
+        .as_str()
+        .unwrap_or_default();
+    let Some(own) = native_replay_state_types(domain) else {
+        return Ok(None);
+    };
+    if own.contains(&"google.thought_signature") || preserved {
+        return Ok(None);
+    }
+    let signed = |item: &Value| {
+        item["type"] == "function_call"
+            && item["providerState"][0]["type"] == "google.thought_signature"
+    };
+    let fields = ["input", "instructions"];
+    if !fields.iter().any(|field| {
+        request[*field]
+            .as_array()
+            .is_some_and(|items| items.iter().any(signed))
+    }) {
+        return Ok(None);
+    }
+    if !best_effort || (defaulted && decision["defaultEligible"] == false) {
+        return Err(gateway(
+            GatewayErrorKind::UnsupportedRequest,
+            &format!(
+                "compiled public group: Group {} does not admit requested behavior continuation.signed-tool-state",
+                group["groupId"].as_str().unwrap_or("")
+            ),
+        ));
+    }
+    for field in fields {
+        if let Some(items) = request.get_mut(field).and_then(Value::as_array_mut) {
+            for item in items.iter_mut() {
+                if signed(item)
+                    && let Some(call) = item.as_object_mut()
+                {
+                    call.remove("providerState");
+                }
+            }
+        }
+    }
+    let code = decision["resultContract"]["reportCode"]
+        .as_str()
+        .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+    Ok(Some(FidelityDegradation {
+        code: code.into(),
+        path: "$.input".into(),
+        related_paths: None,
+        feature: "foreign signed tool call".into(),
+        action: FidelityDegradationAction::Omit,
+        source: "continuation.signed-tool-state".into(),
+        target: Some("provider_history_without_signature".into()),
+        reason: "The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept.".into(),
+        provider_profile_id: None,
+    }))
+}
+
+fn take_tool_deferral(
+    request: &mut Value,
+    decisions: &[Value],
+    best_effort: bool,
+) -> Result<Option<FidelityDegradation>, EngineError> {
+    let mut deferred = Vec::new();
+    // Index with get_mut: a missing tools key must stay missing.
+    for (index, tool) in request
+        .get_mut("tools")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let Some(extensions) = tool.get_mut("extensions").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        let Some(native) = extensions
+            .get_mut("anthropic.messages")
+            .and_then(Value::as_object_mut)
+        else {
+            continue;
+        };
+        if native.remove("defer_loading") == Some(json!(true)) {
+            deferred.push(format!("$.tools[{index}].defer_loading"));
+        }
+        if native.is_empty() {
+            extensions.remove("anthropic.messages");
+        }
+        if extensions.is_empty()
+            && let Some(tool) = tool.as_object_mut()
+        {
+            tool.remove("extensions");
+        }
+    }
+    if deferred.is_empty() {
+        return Ok(None);
+    }
+    let rule = decisions.iter().find(|rule| {
+        rule["action"] == "omit"
+            && rule["when"]["canonicalPath"] == "$.publicDialect.anthropicToolDeferral"
+    });
+    let (Some(rule), true) = (rule, best_effort) else {
+        let issues = deferred
+            .iter()
+            .map(|path| {
+                tokedex_core::ir::unsupported(
+                    path,
+                    "Anthropic deferred tool loading on a cross-dialect Group",
+                    None,
+                )
+            })
+            .collect();
+        return Err(
+            RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
+                issues,
+                tokedex_core::errors::FidelityPhase::Request,
+            ))
+            .into(),
+        );
+    };
+    let code = rule["resultContract"]["reportCode"]
+        .as_str()
+        .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+    Ok(Some(FidelityDegradation {
+        code: code.into(),
+        path: "$.publicDialect.anthropicToolDeferral".into(),
+        related_paths: Some(deferred),
+        feature: "Anthropic deferred tool loading".into(),
+        action: FidelityDegradationAction::Omit,
+        source: "anthropic.messages.tools.defer_loading".into(),
+        target: Some("provider_default".into()),
+        reason: "The target dialect cannot defer a tool, so every declared tool is loaded with the request.".into(),
+        provider_profile_id: None,
+    }))
 }
 
 #[cfg(test)]

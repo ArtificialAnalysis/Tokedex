@@ -1,4 +1,6 @@
-import { companionReferences } from '@tokedex/core/provider-utils';
+import { companionReferences, parseWorkloadIdentityPrincipal } from '@tokedex/core/provider-utils';
+import { workloadIdentityBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { identitySourcesFromEnv } from '../runtime/identity-sources.js';
 import { GatewayError, type EnvSource } from '@tokedex/engine';
 import type { AuthProfileDefinition, CatalogueArtifact } from '@tokedex/provider-configuration';
 import { normalizeTenantSlotValue, type TenantSlot } from '@tokedex/provider-configuration/tenant-slots';
@@ -75,6 +77,7 @@ export function providerConfigurations(state: StoreState): readonly ProviderConf
   const apis = new Map((catalogue?.providerApis ?? []).map((api) => [api.providerApiId, api]));
   const tenants = narrowTenantConfiguration(authoring.tenantConfiguration).providerTenants;
   const credentialNames = new Set(tenants.flatMap((tenant) => credentialSpellings(tenant.providerId, tenant.credentialResolverRef.reference)));
+  for (const { credential } of workloadIdentityBindingCredentials()) credentialNames.add(credential);
   for (const api of apis.values()) {
     for (const profile of Object.values(api.authProfiles ?? {})) {
       const { required, optional } = companionReferences(profile);
@@ -110,6 +113,11 @@ export function providerConfigurations(state: StoreState): readonly ProviderConf
         }
       }
     }
+    // A first-party Provider also takes a workload identity principal in its own binding.
+    for (const identity of workloadIdentityBindings(tenant.providerId)) {
+      methods.set(identity.credential, { id: `${tenant.providerTenantId}:${methods.size + 1}`, label: 'Workload identity', key: identity.credential,
+        fields: [field(identity.credential, 'Principal JSON', true, 'secret-json'), ...settings.values()] });
+    }
     const choices = [...methods.values()];
     if (choices.length > 1 || choices.some((method) => method.fields.length > 1 || method.fields[0]?.kind === 'secret-json')) {
       result.push({ provider: tenant.providerId, binding: key, methods: choices });
@@ -138,15 +146,39 @@ function refuseJsonCredential(name: string): never {
   throw new GatewayError('BadRequest', `Enter ${name} as one JSON object with no whitespace around it`);
 }
 
+function workloadIdentityBindings(providerId: string) {
+  return workloadIdentityBindingCredentials().filter((binding) => binding.providerId === providerId);
+}
+
+/**
+ * A workload identity principal must pass its schema and, where the gateway's
+ * environment is known, name a source the deployer bound to this binding. The
+ * refusal names only the schema's fields and the binding, never what was written.
+ */
+function assertWorkloadIdentityPrincipal(name: string, value: string, env: EnvSource | undefined): void {
+  const binding = workloadIdentityBindingCredentials().find(({ credential }) => credential === name);
+  if (binding === undefined) return;
+  const { principal, refused } = parseWorkloadIdentityPrincipal(binding.exchange, value);
+  if (refused !== undefined) throw new GatewayError('BadRequest', `${name}: ${refused}`);
+  if (env === undefined) return;
+  let sources: ReturnType<typeof identitySourcesFromEnv>;
+  try { sources = identitySourcesFromEnv(env); } catch { sources = undefined; }
+  if (sources === undefined || !sources.bound(principal.source, name)) {
+    throw new GatewayError('BadRequest', `${name}: the principal's source is not an identity source the deployer bound to ${name}`);
+  }
+}
+
 /** A JSON credential binding takes only one JSON object; every other binding's value is checked as before. */
-export function assertCredentialValue(state: StoreState, name: string, value: string): void {
+export function assertCredentialValue(state: StoreState, name: string, value: string, env?: EnvSource): void {
   if (isJsonCredentialBinding(state, name) && !jsonObjectCredential(value)) refuseJsonCredential(name);
+  assertWorkloadIdentityPrincipal(name, value, env);
 }
 
 /** A write that declares its value a JSON credential: the binding must read one, and the value must be one JSON object. */
-export function assertJsonCredentialWrite(state: StoreState, name: string, value: string): void {
+export function assertJsonCredentialWrite(state: StoreState, name: string, value: string, env?: EnvSource): void {
   if (!isJsonCredentialBinding(state, name)) throw new GatewayError('BadRequest', `${name} is not a JSON credential binding, so it takes no jsonCredential`);
   if (!jsonObjectCredential(value)) refuseJsonCredential(name);
+  assertWorkloadIdentityPrincipal(name, value, env);
 }
 
 export function settingValue(field: SettingField, value: string | undefined): string | null {
@@ -188,6 +220,7 @@ export function configurationWrites(state: StoreState, env: EnvSource, name: str
     } else {
       const supplied = credentials.get(fieldName);
       if (supplied !== undefined && field.kind === 'secret-json' && !jsonObjectCredential(supplied)) refuseJsonCredential(fieldName);
+      if (supplied !== undefined) assertWorkloadIdentityPrincipal(fieldName, supplied, env);
       if (supplied !== undefined) writes.set(fieldName, supplied);
       else if (field.required) {
         const names = field.name === method.key ? credentialSpellings(provider, field.name) : [fieldName];

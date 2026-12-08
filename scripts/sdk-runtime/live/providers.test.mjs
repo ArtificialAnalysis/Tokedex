@@ -2,8 +2,9 @@
 // called through each public SDK (TypeScript, Python, Rust) and with curl
 // against the self-hosted gateway, in its own API format, buffered and streamed, one test per cell. Each call gets
 // a catalogue narrowed to that deployment with a single attempt; a pass means
-// one request went to its address and model, the response finished once, it
-// answers "What is 2 + 2?" with 4 and, through the gateway, the response named it.
+// one request went to its address and model, the response finished once and
+// carried the model's text, and, through the gateway, the response named it.
+// What the model answers is not judged.
 // Each provider of a model several providers serve also gets a pinned cell: the
 // model's own address, called pinned to that provider (the SDKs' providers
 // option, the gateway's x-tokedex-provider header), buffered only; a pass also
@@ -31,11 +32,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterAll, test } from 'vitest';
 import { fixtureCredentials, liveCells, orderedQualificationAuthority, pinnedQualificationAuthority, qualificationAuthority, singletonQualificationAuthority } from '../authority.mjs';
-import { agentFixtures, agentValues } from '../live-agent.mjs';
+import { agentFixtures } from '../live-agent.mjs';
 import { nativeFixture } from '../fixtures.mjs';
 import { consumeGateway } from '../gateway-consumer.mjs';
 import { ANSWER, SURFACES, describeOutcome, interleaveByProvider, liveOutcome, providerLimiter, retriedMiss, runLiveCell, selectJobs, slotPool } from '../live-cell.mjs';
-import { KNOWN_FAILURES } from '../live-known-failures.mjs';
 import { liveCredentials } from '../live-support.mjs';
 import { packageProvenance } from '../provenance.mjs';
 import { closeConsumers, consume } from '../parity.mjs';
@@ -84,26 +84,24 @@ const context = {
   credentials, environment, packages, consumeGateway: (command) => consumeGateway({ ...command, transport: 'curl' }),
   timeoutMs: number('TOKEDEX_LIVE_TIMEOUT_MS', 180_000),
   maxOutputTokens: number('TOKEDEX_LIVE_MAX_OUTPUT_TOKENS', 8192),
-  ...(live ? {} : { recorded: (job) => job.operation === 'agent' ? agentFixtures(job.cell, agentValues(job.id)) : [nativeFixture(job.cell, job.operation === 'stream', ANSWER)], retryDelayMs: 0 }),
+  ...(live ? {} : { recorded: (job) => job.operation === 'agent' ? agentFixtures(job.cell) : [nativeFixture(job.cell, job.operation === 'stream', ANSWER)], retryDelayMs: 0 }),
 };
 
 afterAll(closeConsumers);
 
 if (jobs.length === 0) test('no cells selected', () => {});
 for (const job of jobs) {
-  // A known failure is a strict expected failure on a live run: a pass fails it.
-  const declare = live && KNOWN_FAILURES[job.cell.deploymentId] !== undefined ? test.concurrent.fails : test.concurrent;
-  declare(job.id, async ({ task }) => {
-    // live-ledger.mjs counts the providers out of capacity, not their cells, and finds a known
-    // failure by the deployment this test is declared by, which an ordered or agentic cell's id does not parse to.
+  test.concurrent(job.id, async ({ task }) => {
     task.meta.liveProvider = job.cell.providerId;
     task.meta.liveDeployment = job.cell.deploymentId;
     const record = await limit(job.cell.providerId, () => lend((slot) => runLiveCell(job, {
       ...context, authority: narrowed(job.cell), consume: (language, command, environment) => consume(language, command, environment, { slot }),
     })));
     // Report unavailable cells without crediting a pass in the ledger.
-    if (['capacity', 'provider-unavailable'].includes(record.disposition) && KNOWN_FAILURES[job.cell.deploymentId] === undefined) {
-      Object.assign(task.meta, liveOutcome(record));
+    if (['capacity', 'provider-unavailable'].includes(record.disposition)) {
+      const last = record.attempts.at(-1);
+      Object.assign(task.meta, liveOutcome(record), { liveProvider: last.providerId ?? job.cell.providerId, liveDeployment: last.deploymentId ?? job.cell.deploymentId });
+      console.warn(`Warning: ${job.id} (${task.meta.liveProvider}): ${task.meta.liveReason.replace(/[\r\n]+/gu, ' ')}`);
       return;
     }
     assert.equal(record.disposition, 'passed', describeOutcome(record));

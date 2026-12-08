@@ -298,34 +298,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "qwen/qwen3-vl-30b-a3b-instruct": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "message": {
-              "content": "The project codename is Violet-731.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_a838d267510d61c8",
-        "model": "qwen/qwen3-vl-30b-a3b-instruct",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_a838d267510d61c8",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": null,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": null,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "tencent/hy3": {
       "body": {
         "choices": [

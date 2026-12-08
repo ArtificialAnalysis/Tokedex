@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import * as client from '../../../src/client.js';
-import { buildKeySnippets, closeReveal, snippetModels, type KeySnippet, type SnippetId } from '../../../src/user-management/shared.js';
+import { buildKeySnippets, closeReveal, revealExpiryNote, snippetModels, type KeySnippet, type SnippetId } from '../../../src/user-management/shared.js';
 import type { MintedKeyView } from '../../../src/user-management/shared-dto.js';
 import { Tabs } from '../common.js';
 import { useGateway } from '../gateway.js';
@@ -59,6 +59,7 @@ export function SecretRevealModal({
     };
   }, []);
   const active = snippets.find((snippet) => snippet.id === tab) ?? snippets[0];
+  const expiryNote = revealExpiryNote(minted);
 
   async function runTest() {
     setTest({ kind: 'running' });
@@ -125,6 +126,7 @@ export function SecretRevealModal({
         <p className="secret-warning">
           This is the only time the key is shown. The gateway keeps only a one-way check of it, so it cannot be shown again: if you lose it, revoke it and create another.
         </p>
+        {expiryNote !== null && <p className="notice">{expiryNote}</p>}
         <label className="field" htmlFor={`${id}-secret`}>
           <span className="field-label">Your key</span>
           <span className="secret-field">

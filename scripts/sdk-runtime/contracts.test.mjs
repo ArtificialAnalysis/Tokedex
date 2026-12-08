@@ -9,21 +9,22 @@ const shape = (deployment) => JSON.stringify([deployment.providerId, Object.entr
 
 test('Rust templated-host contracts measure serving and reject the former readiness refusal', async () => {
   const { authority, cells } = await qualificationAuthority();
+  // The Messages reasoning cases are prepared once; each host below selects its own.
+  const configuration = { authority, cells, credentials: fixtureCredentials(authority, 'fixture-key'), scenarioPrefix: 'messages-reasoning/' };
+  const measure = prepareContractRunner({ ...configuration, languages: ['typescript', 'rust'] });
+  const measureRust = prepareContractRunner({ ...configuration, languages: ['rust'] });
   // Templated hosts with a static key that the contract corpus covers; a host that signs each request reads
   // companions this regression does not cover, and a Chat host has no Messages reasoning scenario (the parity corpus covers it).
   const templated = authority.deployments.filter((deployment) => Object.keys(deployment.slots ?? {}).length > 0
     && !deployment.operations.some((operation) => operation.authProfile?.type === 'aws-sigv4')
-    && contractCaseIds({ authority, cells, credentials: {}, languages: ['rust'], scenarioPrefix: `messages-reasoning/${deployment.deploymentId}/` }).length > 0)
+    && measureRust.caseIds.some((id) => id.startsWith(`rust/contracts/messages-reasoning/${deployment.deploymentId}/`)))
     // One host per provider and slot shape: the regression is in filling a slot into the URL, which hosts sharing a shape do alike.
     .filter((deployment, index, all) => all.findIndex((other) => shape(other) === shape(deployment)) === index);
   assert.ok(templated.length > 0, 'installed templated authority supplies the regression boundary');
   try {
     for (const deployment of templated) {
-      const configuration = {
-        authority, cells, credentials: fixtureCredentials(authority, 'fixture-key'), languages: ['typescript', 'rust'],
-        scenarioPrefix: `messages-reasoning/${deployment.deploymentId}/`,
-      };
-      const baseline = await runContracts({ ...configuration, consume });
+      const scenarioPrefix = `messages-reasoning/${deployment.deploymentId}/`;
+      const baseline = await measure({ scenarioPrefix, consume });
       assert.deepEqual(baseline.results.filter((result) => !result.passed).map(({ id, error }) => ({ id, error })), []);
       assert.deepEqual(baseline.results.map(({ id }) => id), baseline.expectedCaseIds);
       const rust = baseline.results.filter(({ id }) => id.startsWith('rust/'));
@@ -34,7 +35,7 @@ test('Rust templated-host contracts measure serving and reject the former readin
         assert.equal(row.requests.length, 1);
         for (const slot of Object.values(deployment.slots)) assert.ok(row.requests[0].url.includes(placeholderSlotValue(slot)));
       }
-      const refusal = await runContracts({ ...configuration, languages: ['rust'], consume: async () => ({
+      const refusal = await measureRust({ scenarioPrefix, consume: async () => ({
         ok: false, requests: [], error: { kind: 'NotFound', message: 'no compatible deployment with available credentials' },
       }) });
       assert.deepEqual(refusal.results.filter((result) => !result.passed).map(({ id }) => id), rust.map(({ id }) => id));
@@ -79,10 +80,10 @@ test('standalone reviewed factories enforce their native endpoint and token conv
 
 test('Google terminal measurement rejects silent promotion of a failed tool turn', async () => {
   const { authority, cells } = await qualificationAuthority();
-  const configuration = { authority, cells, credentials: fixtureCredentials(authority, 'fixture-key'), languages: ['typescript'], scenarioPrefix: 'google-tool-terminal/' };
+  const measure = prepareContractRunner({ authority, cells, credentials: fixtureCredentials(authority, 'fixture-key'), languages: ['typescript'], scenarioPrefix: 'google-tool-terminal/' });
   const recorded = [];
   try {
-    const baseline = await runContracts({ ...configuration, consume: async (language, command) => {
+    const baseline = await measure({ consume: async (language, command) => {
       const output = await consume(language, command);
       recorded.push(structuredClone(output));
       return output;
@@ -99,7 +100,7 @@ test('Google terminal measurement rejects silent promotion of a failed tool turn
         else if (field === 'reason') response.termination.reason = 'tool_calls';
         else if (terminal !== undefined) terminal.type = 'response.completed';
         else response.termination.nativeReason = 'STOP';
-        const measured = await runContracts({ ...configuration, scenarioPrefix: row.id.slice('typescript/contracts/'.length), consume: async () => output });
+        const measured = await measure({ scenarioPrefix: row.id.slice('typescript/contracts/'.length), consume: async () => output });
         assert.deepEqual(measured.results.filter((result) => !result.passed).map(({ id }) => id), [row.id]);
       }
     }
@@ -118,9 +119,8 @@ test('independent retry commands start with the authored deployment order', asyn
 
 test('public contract measurement rejects wrong deployments, outputs and dispatch counts', async () => {
   const { authority, cells } = await qualificationAuthority();
-  const configuration = { authority, cells, credentials: fixtureCredentials(authority, 'fixture-key'), languages: ['typescript'] };
-  const measure = prepareContractRunner(configuration);
-  const fidelityCase = contractCaseIds(configuration).find((id) => id.includes('/contracts/fidelity/'));
+  const measure = prepareContractRunner({ authority, cells, credentials: fixtureCredentials(authority, 'fixture-key'), languages: ['typescript'] });
+  const fidelityCase = measure.caseIds.find((id) => id.includes('/contracts/fidelity/'));
   assert.ok(fidelityCase);
   const measured = { scenarioPrefix: fidelityCase.slice('typescript/contracts/'.length) };
   const executions = [];

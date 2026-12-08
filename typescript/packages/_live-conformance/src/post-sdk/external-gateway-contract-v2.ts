@@ -208,6 +208,7 @@ export const EXTERNAL_GATEWAY_EXECUTOR_IMPLEMENTATION_PATHS_V2 = Object.freeze([
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.readiness.gateway-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.relay.gateway-artifact.ts",
+  "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.launcher.gateway-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.startup.gateway-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.store-migration.gateway-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.transcripts.gateway-artifact.ts",
@@ -225,6 +226,9 @@ export const EXTERNAL_GATEWAY_EXECUTOR_IMPLEMENTATION_PATHS_V2 = Object.freeze([
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.rich-3.gateway-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.rich-4.gateway-artifact.ts",
   "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.rich-5.gateway-artifact.ts",
+  "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.rich-6.gateway-artifact.ts",
+  "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.rich-7.gateway-artifact.ts",
+  "typescript/packages/_live-conformance/src/post-sdk/built-docker-image.rich-8.gateway-artifact.ts",
 ] as const);
 
 export interface ExternalGatewayImplementationSourceRecordV2 {

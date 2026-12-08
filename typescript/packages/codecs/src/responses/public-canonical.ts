@@ -7,6 +7,7 @@ import {
   createInvocationSecretRegistry,
   fidelityReport,
   isCandidateModelStreamEvent,
+  isRouterItemId,
   isRouterReasoningId,
   type Annotation,
   type BinarySource,
@@ -786,8 +787,16 @@ function decodeItems(value: unknown, secrets: SensitiveValueRegistry, path: stri
     const assistant = role === 'assistant' || isAssistantItem(row);
     if (assistant && !inAssistantRun) assistantMessageId = ids.next('message');
     inAssistantRun = assistant;
-    return inputItemFromWire(entry, assistantMessageId, secrets, `${path}[${index}]`);
+    return routerIdentified(inputItemFromWire(entry, assistantMessageId, secrets, `${path}[${index}]`));
   });
+}
+
+// A client that switches model mid-conversation echoes the ids the router
+// minted for the previous provider. They identify nothing to the next one,
+// so they go no further than the router.
+function routerIdentified(item: InputItem): InputItem {
+  if (item.type === 'item_reference' || item.type === 'reasoning' || item.id === undefined || !isRouterItemId(item.id)) return item;
+  return { ...item, idSource: 'router' } as InputItem;
 }
 
 function textFromWire(value: unknown, path: string): JsonValue {

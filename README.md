@@ -21,6 +21,22 @@ Tokedex is the open-source router and token management gateway from [Artificial 
 
 ## Quick start
 
+### Start with your agent
+
+```bash
+npm install --global @tokedex/cli
+```
+
+Then paste this prompt into your coding agent, such as Claude Code or Codex:
+
+```text
+Help me run Tokedex with the tdx CLI. Run "tdx guide" first and follow it.
+```
+
+The agent starts the gateway and sets it up. You read the master key, sign in to the dashboard and approve the agent's sign-in in your browser yourself, so the agent never sees the master key or your provider key.
+
+### Run it yourself
+
 ```bash
 git clone https://github.com/ArtificialAnalysis/Tokedex.git
 cd Tokedex

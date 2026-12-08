@@ -29,7 +29,8 @@ export interface GatewayController {
   // The models the live configuration serves, read by the control API's
   // catalogue routes and by key scoping. Operator inventory, read on the
   // control side only: the data plane never serves it with user management on.
-  catalogue?(): ControllerCatalogue;
+  /** What the gateway serves; for one workspace, readiness counts only the keys it may use. */
+  catalogue?(workspaceId?: string): ControllerCatalogue;
   /** Inspect a live or temporary publication without activation, request admission or provider dispatch. */
   inspectModelGroups?(inputs: readonly ModelGroupReadinessInput[], state?: StoreState): Promise<readonly ModelGroupReadiness[]>;
   /** Whether each declared custom model serves now, and the code of why not. */

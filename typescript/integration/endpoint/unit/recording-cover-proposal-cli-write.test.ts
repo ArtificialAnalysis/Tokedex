@@ -1,7 +1,7 @@
 // The proposal CLI's write path against a temporary stale copy of the
 // committed baseline. Split from recording-cover-proposal-cli.test.ts, whose
-// read-only case makes its own catalogue-wide proposal, so the two run on
-// separate shards.
+// read-only case makes its own catalogue-wide proposal, so the two run side
+// by side.
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

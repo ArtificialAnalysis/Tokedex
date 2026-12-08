@@ -14,6 +14,7 @@ export type {
   RouterCallOptions, RouterChat,
   RouterChatCompletions, RouterContinuationOptions,
   RouterCredentials,
+  RouterIdentitySource,
   RouterCustomModel, RouterProviderModel, RouterServerModel, RouterDiscovery, RouterLimits, RouterLimitsView, RouterGenerateContent, RouterModel, RouterModelDetail, RouterModelRetrieveOptions, RouterModels, RouterMessages,
   RouterNativeCallOptions, RouterOptions, RouterResponses, RouterRunOptions
 } from './router.js';

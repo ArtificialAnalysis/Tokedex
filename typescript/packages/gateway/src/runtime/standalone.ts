@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { serve } from '@hono/node-server';
 import type { GatewayController } from '../control-plane/controller.js';
 import { createControlPlaneApp } from '../control-plane/router.js';
+import { credentialWarnings } from '../control-plane/credential-bindings.js';
 import { createAdminCustomModelManager, type AdminCustomModelManager } from '../compiled/admin-custom-models.js';
 import { createMutationSerialiser } from '../control-plane/mutation-serialiser.js';
 import { assembleStandaloneApp } from '../control-plane/assemble.js';
@@ -52,6 +53,7 @@ import type { KeyWrapper } from '@tokedex/credential-envelope';
 import { reuseAuthorityForUnchangedInputs } from '../compiled/authority-reuse.js';
 import { createCompiledGatewayController } from '../compiled/controller.js';
 import { createProviderTransport } from './provider-transport.js';
+import { workloadIdentityMinterFromEnv } from './identity-sources.js';
 import { createCompiledGatewayDepsFromStore, createCompiledQualificationDepsFromStore, reviewedCredentialNamesOf, type CompiledGatewayAuthority, type CompiledGatewayFromStoreOptions } from '../compiled/from-store.js';
 import { createCompiledGatewayApp } from '../compiled/app.js';
 import type { CustomQualificationPorts } from '../compiled/custom-model-qualification.js';
@@ -183,6 +185,8 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
 
   let startupBaseline: StoreState | undefined;
   const warn = opts.dataPlane?.warn ?? ((message: string) => console.warn(message));
+  // One minter for the process, shared by inference and custom-model admission: a configuration swap never mints again.
+  const workloadIdentity = workloadIdentityMinterFromEnv(opts.baseEnv, opts.compiled?.fetchImpl ?? fetch, (message) => warn(`[tokedex] ${message}`));
 
   let resolveCompiledAuthority: ((state: StoreState) => CompiledGatewayAuthority) | undefined;
   {
@@ -413,6 +417,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
               ...(providerKeyPools === undefined ? {} : { providerKeyPools }),
               resolveSealedKey: (current, name) => custody.resolveBinding(current, name),
               isSealedKeyReady: (current, name) => custody.isBindingReady(current, name),
+              ...(workloadIdentity === undefined ? {} : { workloadIdentity }),
             },
           });
         }
@@ -454,6 +459,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
             ...(readiness === undefined ? {} : { readiness }),
             ...(backends === undefined ? {} : { continuationTtlMs: backends.contract.continuationTtlMs }),
             ...(compiled.fetchImpl === undefined ? {} : { fetchImpl: compiled.fetchImpl }),
+            ...(workloadIdentity === undefined ? {} : { workloadIdentity }),
             documentFetch: documents.documentFetch,
             ...(observability === undefined ? {} : { observability }),
             health: compiledTracker,
@@ -559,11 +565,14 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
 
   const host = opts.host ?? DEFAULT_BIND_HOST;
   let app: ReturnType<typeof assembleStandaloneApp>;
-  let poolNotices: readonly string[] = [];
+  let startupNotices: readonly string[] = [];
   try {
-    if (providerKeyPools !== undefined) poolNotices = providerKeyPoolSealNotices(providerKeyPools,
+    if (providerKeyPools !== undefined) startupNotices = providerKeyPoolSealNotices(providerKeyPools,
       (resolveCompiledAuthority!(state).input as CompiledProviderConfiguration).deployments,
       new Set(Object.keys(state.sealedKeys ?? {})));
+    // A key ignored beside a workload identity principal, or a principal this gateway cannot use, is said once at startup.
+    startupNotices = [...startupNotices, ...credentialWarnings(state, opts.baseEnv, { unseal: custody.resolveBinding, sealedReady: (current, name) => custody.isBindingReady(current, name),
+      ...(providerKeyPools === undefined ? {} : { pooledReferences: new Set(providerKeyPools.slots.map(({ slot }) => slot)) }) }).map((line) => `[tokedex] ${line}`)];
     // A single-writer restart cannot resume the previous process's suite or
     // infer success from its settlements. Persist compact failure before any
     // control route accepts a new run. Shared stores may have a live owner on
@@ -668,7 +677,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       masterKeyVerifier: state.config.server.masterKeyVerifier,
       env: opts.baseEnv,
       bindHost: host,
-      catalogue: () => controller.catalogue?.(),
+      catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
       coordinator,
       warn,
       traces: () => embedded?.write,
@@ -695,6 +704,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       // ONE env per plane: the control plane resolves the verifier root
       // under the SAME map the controller builds the data plane from.
       env: opts.baseEnv,
+      ...(providerKeyPools === undefined ? {} : { pooledReferences: new Set(providerKeyPools.slots.map(({ slot }) => slot)) }),
       ...(compiledGroups === undefined ? {} : { compiledGroups }),
       ...(compiledAddresses === undefined ? {} : { compiledAddresses }),
       ...(customModels === undefined ? {} : { customModels }),
@@ -745,6 +755,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       ...(observabilityApp !== undefined ? { observability: observabilityApp } : {}),
       gate: plane.gate.middleware,
       auth: plane.auth,
+      scim: plane.scim,
       leakReport: plane.leakReport.app,
     });
   } catch (error) {
@@ -761,7 +772,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
     try {
       server = serve({ fetch: app.fetch, port: state.config.server.port, hostname: host }, (info) => {
         server.off('error', failListen);
-        for (const notice of poolNotices) warn(notice);
+        for (const notice of startupNotices) warn(notice);
         let shutdownPromise: Promise<void> | undefined;
 
         const closeServer = (): Promise<void> =>

@@ -3,9 +3,8 @@
 # nextest runs every test in its own process. It does not run doctests:
 # `cargo test --doc --workspace --all-features` does.
 #
-# CI runs the `ci` profile and splits the suite across jobs with
-# `--partition hash:<n>/<total>`, which keeps each test in the same partition
-# however the inventory changes.
+# CI runs the whole suite in one run of the `ci` profile:
+# `cargo nextest run --profile ci`.
 
 [store]
 dir = "target/nextest"
@@ -17,13 +16,17 @@ default-filter = "not (package(tokedex) and binary(parity))"
 
 [profile.ci]
 default-filter = "not (package(tokedex) and binary(parity))"
-# Report every failure in the partition, not only the first.
+# Report every failure in the run, not only the first.
 fail-fast = false
 # Individual retries use an exact test filter and a reviewed reason upstream.
 retries = 0
 failure-output = "immediate-final"
 status-level = "fail"
 final-status-level = "slow"
+# A hang ceiling, not a speed watchdog: a test is reported slow each minute
+# and killed after five, the same ceiling the other test runners use, so a
+# hang is named before the job's 10-minute cap stops it.
+slow-timeout = { period = "60s", terminate-after = 5 }
 
 [profile.ci.junit]
 path = "junit.xml"

@@ -23,6 +23,8 @@ import type { GatewayLogger } from '../logging/logger.js';
 import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority, type InstalledCompiledGatewayAuthority } from './installed-authority.js';
 import { createProviderTransport } from '../runtime/provider-transport.js';
+import { credentialWarnings } from '../control-plane/credential-bindings.js';
+import { workloadIdentityMinterFromEnv } from '../runtime/identity-sources.js';
 import { createCompiledDocumentServices } from './document-services.js';
 import { resourceCleanup } from '../runtime/resource-cleanup.js';
 
@@ -69,6 +71,9 @@ async function composeCompiledConfigGateway(
   const health = createHealthTracker();
   const transport = createProviderTransport();
   const documents = createCompiledDocumentServices();
+  const workloadIdentity = workloadIdentityMinterFromEnv(baseEnv, options.fetchImpl ?? fetch, warn);
+  // With no Providers page here, the log is where an ignored key or an unusable principal is said.
+  for (const line of credentialWarnings(state, baseEnv, file.providerKeyPools === undefined ? {} : { pooledReferences: new Set(file.providerKeyPools.slots.map(({ slot }) => slot)) })) warn(`[tokedex] ${line}`);
   let gateway: CompiledGatewayApp | undefined;
   const cleanup = resourceCleanup([
     () => observability?.forceFlush?.(),
@@ -90,6 +95,7 @@ async function composeCompiledConfigGateway(
       observabilityEnabled: enablement.enabled,
       traceByDefault: enablement.enabled,
       ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+      ...(workloadIdentity === undefined ? {} : { workloadIdentity }),
       documentFetch: documents.documentFetch,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     })));

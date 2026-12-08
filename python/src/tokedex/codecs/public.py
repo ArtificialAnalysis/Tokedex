@@ -79,6 +79,11 @@ _ENVELOPES = {
 # dropped when it comes back.
 _NO_REPLAY_STATE_MARKER = "tokedex.no-replay-state.v1:"
 _ROUTER_REASONING_ID = r"rs_tokedex_[0-9a-f]{32}"
+# A message, call or item id the router generated for a provider that issued
+# none of its own. A provider that checks the ids it is sent (OpenAI Responses
+# requires its own prefixes) must never receive one. Mirrors TypeScript's
+# isRouterItemId.
+_ROUTER_ITEM_ID = r"(?:msg|call|item)_[0-9a-f]{32}"
 # Opaque encrypted content (OpenAI's, or any not in a router envelope) that
 # looks like a router envelope rides in this escape and is decoded one layer,
 # so no provider's bytes are read as another's state. Mirrors TypeScript's
@@ -576,6 +581,20 @@ def _response_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -
     return _keys(raw)
 
 
+def _router_identified(item: Json) -> Json:
+    """A client that switches model mid-conversation echoes the ids the router
+    minted for the previous provider. They identify nothing to the next one, so
+    they go no further than the router."""
+    item_id = item.get("id")
+    if (
+        item.get("type") in {"item_reference", "reasoning"}
+        or not isinstance(item_id, str)
+        or not re.fullmatch(_ROUTER_ITEM_ID, item_id)
+    ):
+        return item
+    return {**item, "idSource": "router"}
+
+
 def responses_request(body: Json, secrets: InvocationSecretRegistry | None = None) -> Json:
     """Decode the native Responses request without the flat Chat bridge."""
     assert_json_structure_bounds(body)
@@ -634,7 +653,9 @@ def responses_request(body: Json, secrets: InvocationSecretRegistry | None = Non
                         assistant = "msg_" + uuid.uuid4().hex
                     elif not is_assistant:
                         assistant = None
-                    result[key].append(_response_item(item, assistant or "", secrets))
+                    result[key].append(
+                        _router_identified(_response_item(item, assistant or "", secrets))
+                    )
     for key in _DIRECT | {"stream", "text", "reasoning", "tool_choice"}:
         if key in {"text", "reasoning"} and is_object(body.get(key)):
             allowed = (
@@ -1358,13 +1379,13 @@ def messages_request(
                     "strict",
                     "cache_control",
                     "eager_input_streaming",
+                    "defer_loading",
                 },
                 "$.tools",
             )
-            if "eager_input_streaming" in tool and not isinstance(
-                tool["eager_input_streaming"], bool
-            ):
-                raise ValueError("eager_input_streaming must be a boolean")
+            for key in ("eager_input_streaming", "defer_loading"):
+                if key in tool and not isinstance(tool[key], bool):
+                    raise ValueError(key + " must be a boolean")
             if tool.get("input_schema", {}).get("type") != "object":
                 raise ValueError("Messages input_schema.type must be object")
         result["tools"] = [
@@ -1377,6 +1398,17 @@ def messages_request(
             }
             for tool in body["tools"]
         ]
+        # Canonical tools cannot defer loading: the preserved body carries the flag to
+        # Anthropic, and admission drops it, reported, for any other target.
+        deferred = [
+            f"$.tools[{index}].defer_loading"
+            for index, tool in enumerate(body["tools"])
+            if tool.get("defer_loading") is True
+        ]
+        if deferred:
+            result.setdefault("extensions", {})["tokedex.messages-public"] = {
+                "deferredTools": deferred
+            }
     choice = body.get("tool_choice")
     if choice is not None:
         _only(

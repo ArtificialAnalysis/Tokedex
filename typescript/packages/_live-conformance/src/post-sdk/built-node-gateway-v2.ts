@@ -8,7 +8,7 @@ import { COMPILED_GATEWAY_AUTHORING } from "@tokedex/provider-runtime-assets/com
 import type { ExternalGatewayExecutionV2 } from "./external-gateway-executor-v2.js";
 import { mintInferenceKey } from "../in-container/mint-inference-key.js";
 import { createExternalGatewayPreloadV2 } from "./external-gateway-preload-v2.js";
-import { POST_SDK_SYNTHETIC_PROVIDER_KEYS_V2, syntheticCredentialDigestForPredicateV2, publicRequestForGatewayCellV2, type GatewayCellFixtureV2, type GatewaySessionV2 } from "./gateway-cell-fixtures-v2.js";
+import { POST_SDK_SYNTHETIC_PROVIDER_KEYS_V2, syntheticCredentialDigestForPredicateV2, publicRequestForGatewayCellV2, type GatewayCellFixtureV2 } from "./gateway-cell-fixtures-v2.js";
 import { assertPublicGatewayResponseV2 } from "./public-response-v2.js";
 import { observeBuiltCli } from "./built-node-cli-process.js";
 
@@ -43,7 +43,7 @@ async function writeCompiledStoreDocuments(home: string): Promise<void> {
   const { createSplitConfigStore } = await import(new URL("../../../gateway/dist/config/split-store.js", import.meta.url).href);
   const { createInstalledCompiledGatewayAuthority } = await import(new URL("../../../gateway/dist/compiled/installed-authority.js", import.meta.url).href);
   const installed = createInstalledCompiledGatewayAuthority();
-  // This getter clones the validated immutable template for each fresh store.
+  // One frozen value shared by every reader of the installed authority; the store only serializes it.
   const generated = installed.initialAdminConfiguration;
   const store = createSplitConfigStore(createFileDocumentPairStore(join(home, ".tokedex", "config.json")), { TOKEDEX_VERIFIER_ROOT: VERIFIER_ROOT }, installed);
   await store.write({
@@ -235,22 +235,14 @@ export async function closeBuiltNodeGatewayV2(gateway: BuiltNodeGatewayV2): Prom
 }
 
 /**
- * Code-owned driver for the built Node CLI gateway. Its child gets only synthetic keys. The
- * master key mints the inference key every public request carries.
+ * Code-owned driver for the built Node CLI gateway: each execution starts its
+ * own gateway, sends the cell's one public request and stops it. Its child gets
+ * only synthetic keys. The master key mints the inference key the request carries.
  */
-export function createBuiltNodeGatewayExecutionV2(cell: GatewayCellFixtureV2, session?: GatewaySessionV2): ExternalGatewayExecutionV2 & { close(): Promise<void> } {
-  let previousPublicWire: string | undefined;
-  let retained: BuiltNodeGatewayV2 | undefined;
-  const close = async () => {
-    const current = retained;
-    retained = undefined;
-    if (current !== undefined) await closeBuiltNodeGatewayV2(current);
-  };
+export function createBuiltNodeGatewayExecutionV2(cell: GatewayCellFixtureV2): ExternalGatewayExecutionV2 {
   return {
-    close,
     execute: async ({ proxyEndpoint, nativeRequestPredicate, relayCapability, signal }) => {
-      let gateway = retained;
-      let keepSession = false;
+      let gateway: BuiltNodeGatewayV2 | undefined;
       let cancelled = signal.aborted;
       const abort = () => {
         cancelled = true;
@@ -259,36 +251,23 @@ export function createBuiltNodeGatewayExecutionV2(cell: GatewayCellFixtureV2, se
       signal.addEventListener("abort", abort, { once: true });
       try {
         if (cancelled) throw cancelledError();
-        gateway ??= await startBuiltNodeGatewayV2({
-          preload: (home) => createExternalGatewayPreloadV2({ proxyEndpoint, relayCapability, predicate: nativeRequestPredicate, expectedCredentialSha256: syntheticCredentialDigestForPredicateV2(nativeRequestPredicate), ...(session === undefined ? {} : { callBindingFile: join(home, 'active-call.json') }) }),
+        gateway = await startBuiltNodeGatewayV2({
+          preload: () => createExternalGatewayPreloadV2({ proxyEndpoint, relayCapability, predicate: nativeRequestPredicate, expectedCredentialSha256: syntheticCredentialDigestForPredicateV2(nativeRequestPredicate) }),
           signal,
         });
         if (cancelled) throw cancelledError();
-        const { home, port, publicKey } = gateway;
-        if (session !== undefined) await writeFile(join(home, 'active-call.json'), JSON.stringify({ proxyEndpoint, relayCapability }), { mode: 0o600 });
-        const request = session?.nextRequest(previousPublicWire, publicKey) ?? publicRequestForGatewayCellV2(cell, publicKey);
+        const { port, publicKey } = gateway;
+        const request = publicRequestForGatewayCellV2(cell, publicKey);
         const response = await fetch(`http://127.0.0.1:${port}${request.path}`, { method: "POST", headers: request.headers, body: request.body, signal });
         if (!response.ok) throw new Error("built Node gateway rejected its sealed public request");
-        const publicWire = await response.text();
-        if (session === undefined) assertPublicResponse(cell, publicWire);
-        else {
-          const result = session.assertResponse(publicWire);
-          previousPublicWire = publicWire;
-          keepSession = result === 'continue';
-          if (keepSession) retained = gateway;
-          return result;
-        }
+        assertPublicResponse(cell, await response.text());
         return "passed";
       } catch (error) {
         if (cancelled || signal.aborted) throw cancelledError();
         throw error;
       } finally {
         signal.removeEventListener("abort", abort);
-        if (gateway !== undefined && session !== undefined) await rm(join(gateway.home, 'active-call.json'), { force: true });
-        if (!keepSession) {
-          retained = undefined;
-          if (gateway !== undefined) await closeBuiltNodeGatewayV2(gateway);
-        }
+        if (gateway !== undefined) await closeBuiltNodeGatewayV2(gateway);
       }
     },
   };

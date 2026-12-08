@@ -101,7 +101,7 @@ test("child selection parses without a catalogue but retains shape, uniqueness a
 test("maintained selection creation and approved runner require exact enabled listed addressable Groups from the selected authority", async () => {
   const root = await mkdtemp(join(tmpdir(), "record-selection-authority-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const source = readCatalogue(TEST_CATALOGUE_PATH);
+  const source = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const {
     revision: _revision,
     contentDigest: _digest,

@@ -11,15 +11,21 @@ import { createFileDocumentPairStore } from './file-document-pair.js';
 import { createSplitConfigStore, detachedRouterPlanDigest } from './split-store.js';
 import { initialStoreState } from './store-state.js';
 import { compactInstalledAuthority } from '../compiled/admin-authoring.fixtures.js';
-import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { initializeAdminState, prepareAdminAliasEdit } from '../compiled/admin-lifecycle.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
-import { reviewedSourceGroupPair, defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
+import { builtInRouterTestAuthority, reviewedSourceGroupPair, defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
 
-export async function fixture(t: TestContext, installed = compactInstalledAuthority(
-  reviewedSourceGroupPair(defaultTestAuthority(), 'openai.responses').map((group) => group.groupId), ['aa-fast'],
-), aliases?: Parameters<typeof initializeAdminState>[2]) {
+let splitStoreAuthority: ReturnType<typeof compactInstalledAuthority> | undefined;
+
+/** The authority a fixture runs on unless its case names one: two Responses Groups and one reviewed ModelGroup. */
+function splitStoreTestAuthority() {
+  return splitStoreAuthority ??= compactInstalledAuthority(
+    reviewedSourceGroupPair(defaultTestAuthority(), 'openai.responses').map((group) => group.groupId), ['aa-fast'],
+  );
+}
+
+export async function fixture(t: TestContext, installed = splitStoreTestAuthority(), aliases?: Parameters<typeof initializeAdminState>[2]) {
   const dir = await mkdtemp('/tmp/catalogue-split-');
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'config.json');
@@ -39,7 +45,7 @@ export async function fixture(t: TestContext, installed = compactInstalledAuthor
 
 /** A source edit that removes one member from every installed router, with the exact approval it needs. */
 export async function installedRouterMemberEdit(t: TestContext) {
-  const installed = createInstalledCompiledGatewayAuthority();
+  const installed = builtInRouterTestAuthority();
   const f = await fixture(t, installed);
   const before = (await f.store.read())!;
   const routers = new Set(installed.detachedRouters!.map(({ modelGroupId }) => modelGroupId));

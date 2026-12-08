@@ -1039,16 +1039,18 @@ function optionalFinite(value: unknown, path: string): number | undefined {
   return value;
 }
 
-// Canonical tools have no carrier for eager_input_streaming, so only a
-// preserved native body, which an Anthropic target receives verbatim, admits it.
+// Canonical tools have no carrier for eager_input_streaming or defer_loading,
+// so only a preserved native body, which an Anthropic target receives
+// verbatim, admits them.
 function nativeTools(value: unknown, preserved: boolean): readonly ToolDefinition[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) bad('$.tools: expected an array');
   if (value.length === 0) return undefined;
   return value.map((entry, index) => {
     const tool = object(entry, `$.tools[${index}]`);
-    onlyKeys(tool, `$.tools[${index}]`, ['name', 'input_schema', 'description', 'strict', 'cache_control', ...(preserved ? ['eager_input_streaming'] : [])]);
+    onlyKeys(tool, `$.tools[${index}]`, ['name', 'input_schema', 'description', 'strict', 'cache_control', ...(preserved ? ['eager_input_streaming', 'defer_loading'] : [])]);
     if (tool.eager_input_streaming !== undefined && typeof tool.eager_input_streaming !== 'boolean') bad(`$.tools[${index}].eager_input_streaming: expected a boolean`);
+    if (tool.defer_loading !== undefined && typeof tool.defer_loading !== 'boolean') bad(`$.tools[${index}].defer_loading: expected a boolean`);
     cacheControl(tool.cache_control, `$.tools[${index}].cache_control`);
     const name = string(tool.name, `$.tools[${index}].name`);
     const schema = finiteJson(tool.input_schema, `$.tools[${index}].input_schema`);
@@ -1257,6 +1259,7 @@ export function decodeCompiledAnthropicRequest(body: unknown, association?: Nati
 
 export const ANTHROPIC_BETA_DEGRADATION_PATH = '$.publicDialect.anthropicBeta';
 export const ANTHROPIC_CACHE_CONTROL_DEGRADATION_PATH = '$.promptCacheBreakpoint';
+export const ANTHROPIC_TOOL_DEFERRAL_DEGRADATION_PATH = '$.publicDialect.anthropicToolDeferral';
 
 export interface CompiledCrossDialectAdmission {
   readonly policy: 'strict' | 'best_effort';
@@ -1341,6 +1344,24 @@ export function canonicalizeCompiledAnthropicRequest(
     .flatMap((tool, index) => (typeof tool === 'object' && tool !== null && 'eager_input_streaming' in tool ? [`$.tools[${index}].eager_input_streaming`] : []));
   if (eager.length > 0) {
     throw new FidelityError(eager.map((path) => ({ path, feature: 'Anthropic eager input streaming on a cross-dialect Group', fidelity: 'unsupported' as const })));
+  }
+  const deferred = (Array.isArray(retained.originalBody.tools) ? retained.originalBody.tools : [])
+    .flatMap((tool, index) => (typeof tool === 'object' && tool !== null && (tool as NativeObject).defer_loading === true ? [`$.tools[${index}].defer_loading`] : []));
+  if (deferred.length > 0) {
+    const decision = approvedDrop(admission, ANTHROPIC_TOOL_DEFERRAL_DEGRADATION_PATH);
+    if (decision === undefined) {
+      throw new FidelityError(deferred.map((path) => ({ path, feature: 'Anthropic deferred tool loading on a cross-dialect Group', fidelity: 'unsupported' as const })), 'request');
+    }
+    degradations.push({
+      code: decision.resultContract.reportCode as FidelityDegradation['code'],
+      path: ANTHROPIC_TOOL_DEFERRAL_DEGRADATION_PATH,
+      relatedPaths: deferred,
+      feature: 'Anthropic deferred tool loading',
+      action: decision.action,
+      source: 'anthropic.messages.tools.defer_loading',
+      target: 'provider_default',
+      reason: 'The target dialect cannot defer a tool, so every declared tool is loaded with the request.',
+    });
   }
   let canonical = structuredClone(request);
   const cached = cacheControlPaths(retained.originalBody, '$');

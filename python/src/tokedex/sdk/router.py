@@ -17,6 +17,7 @@ from tokedex.engine.runtime import (
     CustomModel,
     LifecycleObserver,
 )
+from tokedex.engine.workload_identity import IdentitySource
 from tokedex.sdk._client_options import ResponseHeaders, RouterSettings, gateway_connection
 from tokedex.sdk._limits import LimitsResource
 from tokedex.sdk._models import ModelsResource
@@ -94,6 +95,7 @@ class Router:
         now: Callable[[], float] | None = None,
         providers: Sequence[str] | None = None,
         provider_order: Mapping[str, Sequence[str]] | None = None,
+        identity_sources: Mapping[str, IdentitySource] | None = None,
     ) -> None: ...
 
     def __init__(
@@ -118,6 +120,7 @@ class Router:
         now: Callable[[], float] | None | NotGiven = NOT_GIVEN,
         providers: Sequence[str] | None | NotGiven = NOT_GIVEN,
         provider_order: Mapping[str, Sequence[str]] | None | NotGiven = NOT_GIVEN,
+        identity_sources: Mapping[str, IdentitySource] | None | NotGiven = NOT_GIVEN,
     ) -> None:
         kwargs = provided(
             fireworks_account_id=fireworks_account_id,
@@ -134,6 +137,7 @@ class Router:
             now=now,
             providers=providers,
             provider_order=provider_order,
+            identity_sources=identity_sources,
         )
         connection = gateway_connection(
             base_url, api_key, default_headers, on_response_headers, options, kwargs
@@ -175,6 +179,7 @@ class Router:
                 now=options.now,
                 providers=options.providers,
                 provider_order=options.provider_order,
+                identity_sources=options.identity_sources,
             ),
         )
 
@@ -231,6 +236,7 @@ class Router:
 RouterCustomModel = CustomModel
 RouterContinuationOptions = ContinuationOptions
 RouterCredentials = CredentialLookup
+RouterIdentitySource = IdentitySource
 
 
 __all__ = [
@@ -245,6 +251,7 @@ __all__ = [
     "RouterMessagesConfig",
     "RouterContinuationOptions",
     "RouterCredentials",
+    "RouterIdentitySource",
     "ChatResource",
     "ResponsesResource",
     "AsyncChatResource",

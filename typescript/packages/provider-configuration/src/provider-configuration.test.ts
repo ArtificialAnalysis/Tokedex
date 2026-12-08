@@ -249,7 +249,13 @@ for (const reverse of [false, true]) for (const variant of ['subset', 'different
       if (!merged.has(identity(decision)) || decision.defaultEligible !== false) merged.set(identity(decision), decision);
     }
     const union = [...merged.values()].sort((a, b) => a.degradationId.localeCompare(b.degradationId) || a.reportCarrierId.localeCompare(b.reportCarrierId));
-    if (variant === 'eligibility-conflict') assert.ok(union.length > 0 && union.every((decision) => decision.defaultEligible !== false));
+    if (variant === 'eligibility-conflict') {
+      // The conflict: decisions the first member may default to and the second only permits.
+      const conflicted = memberDecisions[0]!.filter((decision) => decision.defaultEligible !== false
+        && memberDecisions[1]!.some((other) => identity(other) === identity(decision) && other.defaultEligible === false)).map(identity);
+      assert.ok(conflicted.length > 0);
+      assert.ok(conflicted.every((key) => merged.get(key)!.defaultEligible !== false));
+    }
     if (variant === 'second-carrier') assert.ok(union.some((decision) => decision.reportCarrierId === 'fixture-alternate-report'));
     const bestEffortDefault = operations.some((operation, index) => operation.fidelityAdmission.defaultMode === 'best_effort'
       && memberDecisions[index]!.some((decision) => decision.defaultEligible !== false));
@@ -760,6 +766,35 @@ test('unknown policies, unreviewed degradations, and mandatory paths fail closed
     }),
     /semantic class conflicts/,
   );
+
+  // Stop sequences an upstream refuses may be left out on Chat Completions,
+  // under their own report code and no other.
+  const stopRegistry = (reportCode: string) => sealArtifact('adapter-registry-snapshot.v1', {
+    ...registryBody,
+    manifests: adapterRegistry.manifests.map((entry) =>
+      entry.adapterId === 'openai-adapter'
+        ? {
+            ...entry,
+            operations: entry.operations.map((operation) => ({
+              ...operation,
+              degradationRules: operation.degradationRules.map((rule) => ({
+                ...rule,
+                when: { semanticFeatureId: 'operational.stop-sequences' as const, canonicalPath: '$.stop' },
+                action: 'omit' as const,
+                semanticClass: 'operational' as const,
+                resultContract: { kind: 'reported-degradation' as const, reportCode },
+              })),
+            })),
+          }
+        : entry,
+    ),
+  });
+  const compileWith = (registry: ReturnType<typeof stopRegistry>) => compileProviderConfiguration({
+    catalogue, tenantConfiguration, adapterRegistry: registry, behaviorContractRegistry,
+    projectionContractRegistry: fixtureProjectionContractRegistry(), routingStrategyRegistry: fixtureRoutingStrategyRegistry(),
+  });
+  assert.doesNotThrow(() => compileWith(stopRegistry('provider.degradation.output.stop_sequences_omitted')));
+  assert.throws(() => compileWith(stopRegistry('provider.degradation.output.stop_sequences_unhonoured')), /closed unchanged-forward authority/);
 });
 
 test('Deployment Groups are explicit, derived, and reject unsafe membership or fallback authority', () => {

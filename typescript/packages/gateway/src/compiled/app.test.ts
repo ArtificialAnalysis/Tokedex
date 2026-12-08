@@ -2720,11 +2720,11 @@ test('compiled Chat tools are admitted for the cross-dialect Groups and refused 
   const refused = await app.request('/v1/chat/completions', { ...request(OPENAI), headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' } });
   assert.equal(refused.status, 422, await refused.clone().text());
   assert.equal((await refused.json() as { error: { message: string } }).error.message, LUNA_CHAT_TOOLS_STRICT_REFUSAL);
-  // A Group that admits no tool behaviour at all is a different refusal and
-  // keeps the unnamed public message.
+  // A Group that admits no tool behaviour at all is a different refusal,
+  // named by the capability it lacks.
   const unbound = await app.request('/v1/chat/completions', request(OPENAI_STRICT));
   assert.equal(unbound.status, 422, await unbound.clone().text());
-  assert.equal((await unbound.json() as { error: { message: string } }).error.message, 'request is not supported');
+  assert.equal((await unbound.json() as { error: { message: string } }).error.message, 'function tools and tool calls are not supported by this model');
   assert.equal(provider.calls.length, 1, 'only the admitted Luna call reaches the upstream');
 });
 
@@ -5153,6 +5153,229 @@ test('compiled Messages forwards eager_input_streaming to an Anthropic model and
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /\$\.tools\[0\]\.eager_input_streaming/);
   assert.equal(crossed.calls.length, 0);
+});
+
+test('compiled Messages forwards defer_loading to an Anthropic model, and loads every tool for another at best effort with the drop reported', async () => {
+  // Claude Code declares tools it would load on demand with defer_loading.
+  const body = (model: string) => JSON.stringify({
+    model, max_tokens: 32, messages: [{ role: 'user', content: 'Hi' }],
+    tools: [{ name: 'Read', input_schema: { type: 'object' } }, { name: 'Placeholder', input_schema: { type: 'object' }, defer_loading: true }],
+  });
+  const native = providerHarness();
+  const served = await createCompiledGatewayApp(deps(native)).app.request('/v1/messages', { method: 'POST', headers: masterHeaders, body: body(ANTHROPIC) });
+  assert.equal(served.status, 200, await served.clone().text());
+  assert.deepEqual((native.calls[0]?.body.tools as readonly Record<string, unknown>[] | undefined)?.map((tool) => tool['defer_loading']), [undefined, true]);
+
+  const crossed = providerHarness();
+  const dropped = await createCompiledGatewayApp(deps(crossed)).app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' }, body: body(OPENAI),
+  });
+  assert.equal(dropped.status, 200, await dropped.clone().text());
+  assert.equal(crossed.calls.length, 1);
+  assert.match(JSON.stringify(crossed.calls[0]?.body.tools), /"Placeholder"/u, 'the deferred tool is sent with the request');
+  const report = JSON.parse(dropped.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { degradations: { code: string }[] };
+  assert.ok(report.degradations.some((degradation) => degradation.code.endsWith('.tool_deferral_omitted')), JSON.stringify(report));
+
+  const strict = await createCompiledGatewayApp(deps(crossed)).app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' }, body: body(OPENAI),
+  });
+  assert.equal(strict.status, 422);
+  assert.equal(crossed.calls.length, 1, 'strict refuses before dispatch');
+});
+
+test('compiled Messages serves a tool result for a call another Group gave a custody handle', async () => {
+  // A client that switches model while Gemini's call is pending sends the
+  // handle custody gave that call. A Group that never held its state reads
+  // it as an ordinary call id.
+  const handle = 'tokedex_public_tool_00000000-0000-4000-8000-000000000000_0';
+  const body = (model: string) => JSON.stringify({
+    model, max_tokens: 32,
+    tools: [{ name: 'lookup', input_schema: { type: 'object' } }],
+    messages: [
+      { role: 'user', content: 'Look it up.' },
+      { role: 'assistant', content: [{ type: 'tool_use', id: handle, name: 'lookup', input: {} }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: handle, content: 'found' }] },
+    ],
+  });
+  for (const model of [ANTHROPIC, OPENAI]) {
+    const native = providerHarness();
+    const served = await createCompiledGatewayApp(deps(native)).app.request('/v1/messages', { method: 'POST', headers: masterHeaders, body: body(model) });
+    assert.equal(served.status, 200, `${model}: ${await served.clone().text()}`);
+    assert.match(JSON.stringify(native.calls[0]?.body), new RegExp(handle));
+  }
+});
+
+test('compiled gateway serves the model swaps Claude Code and Codex sent mid tool call, or refuses them naming the state it cannot take', async () => {
+  // The request sequences Claude Code and Codex sent when the user changed
+  // model between a tool call and the next turn, in each direction that once
+  // failed, with invented ids and placeholder text. Model A's turns run here
+  // first, so the ids, custody handles and signed state B receives are the
+  // ones this gateway issued. Neither client sends a fidelity policy; a drop
+  // that needs the caller's permission is shown again with best_effort.
+  type Item = Record<string, unknown>;
+  // Shaped like the models swapped live: Claude takes a per-turn effort on
+  // Messages and best effort over Responses; OpenAI is Responses-native.
+  const HAIKU = 'fixture/fixture-anthropic-adaptive-only', LUNA = OPENAI_STRICT;
+  const scripted: unknown[] = [];
+  const sent: Item[] = [];
+  const base = providerHarness();
+  const provider: ProviderHarness = {
+    ...base,
+    fetch: async (input, init) => {
+      const body = JSON.parse(String(init?.body)) as Item;
+      sent.push(body);
+      // B's turns stream, as both clients sent them; A's are scripted.
+      return body.stream === true || scripted.length === 0 ? base.fetch(input, init) : Response.json(scripted.shift());
+    },
+  };
+  const virtual = mintVirtualKey(0, ENV);
+  const input = deps(provider);
+  const { app } = createCompiledGatewayApp({ ...input, auth: { ...input.auth, virtualKeys: [virtual.entry] } });
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
+    const response = await app.request(path, {
+      method: 'POST', body: JSON.stringify(body),
+      headers: { authorization: `Bearer ${virtual.token}`, 'content-type': 'application/json', ...headers },
+    });
+    return { status: response.status, text: await response.text(), report: response.headers.get('x-tokedex-fidelity-v1') ?? '' };
+  };
+  const usage = { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 };
+  const geminiCall = (name: string, args: Item) => ({
+    responseId: 'fixture-gemini-tool', modelVersion: GOOGLE, usageMetadata: usage,
+    candidates: [{ index: 0, finishReason: 'STOP', content: { role: 'model', parts: [
+      { functionCall: { id: 'fixture-gemini-call', name, args }, thoughtSignature: 'fixture-gemini-signature' },
+    ] } }],
+  });
+
+  // Claude Code: A is Gemini, whose call custody holds behind a public handle.
+  const claudeTools = ['Agent', 'Bash', 'Edit', 'Read', 'Write'].map((name) => ({ name, description: `${name} (placeholder)`, input_schema: { type: 'object', properties: {} } }));
+  const claudeTurn = (model: string, stream: boolean, messages: unknown[]) => ({
+    model, max_tokens: 32_000, stream, metadata: { user_id: 'fixture-user' },
+    thinking: { type: 'adaptive', display: 'updates' }, context_management: { edits: [{ type: 'clear_thinking_20251015', keep: 'all' }] }, output_config: { effort: 'high' },
+    system: [{ type: 'text', text: 'Placeholder preamble.' }, { type: 'text', text: 'Placeholder identity.', cache_control: { type: 'ephemeral' } }, { type: 'text', text: 'Placeholder system prompt.', cache_control: { type: 'ephemeral' } }],
+    tools: claudeTools, messages,
+  });
+  const prompt = { role: 'user', content: [{ type: 'text', text: 'Placeholder reminder.' }, { type: 'text', text: 'Run pwd with Bash.' }] };
+  const context = { role: 'system', content: [{ type: 'text', text: 'Placeholder session context.', cache_control: { type: 'ephemeral' } }] };
+  const betas = ['claude-code-20250219', 'interleaved-thinking-2025-05-14', 'context-management-2025-06-27', 'mid-conversation-tool-changes-2026-07-01',
+    'thinking-token-count-2026-05-13', 'effort-2025-11-24', 'thinking-display-updates-2026-08-18'];
+  const claudeHeaders = (perTurn: boolean) => ({ 'anthropic-version': '2023-06-01', 'anthropic-beta': [...betas, ...(perTurn ? ['per-turn-control-2026-07-01'] : [])].join(',') });
+  for (const model of [HAIKU, LUNA]) {
+    scripted.push(geminiCall('Bash', { command: 'pwd', description: 'Print the working directory' }));
+    const first = await post('/v1/messages', claudeTurn(GOOGLE, false, [prompt, context]), claudeHeaders(false));
+    assert.equal(first.status, 200, first.text);
+    const call = (JSON.parse(first.text) as { content: Item[] }).content.find((block) => block.type === 'tool_use')!;
+    assert.match(String(call.id), /^tokedex_public_tool_/u);
+    // Toward Claude, Claude Code also lowered the effort for this turn.
+    const perTurn = model === HAIKU;
+    const swapped = await post('/v1/messages', claudeTurn(model, true, [
+      prompt, { role: 'system', content: 'Placeholder agent and skill listing.', ...(perTurn ? { output_config: { effort: 'medium' } } : {}) },
+      { role: 'assistant', content: [{ type: 'tool_use', id: call.id, name: call.name, input: call.input }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: '/fixture/workdir', is_error: false }, { type: 'text', text: 'Placeholder reminder.' }] },
+      context,
+    ]), claudeHeaders(perTurn));
+    assert.equal(swapped.status, 200, `Claude Code, Gemini to ${model}: ${swapped.text}`);
+    assert.ok(JSON.stringify(sent.at(-1)).includes(String(call.id)), 'B reads the handle as the call id');
+  }
+
+  // Codex: each exec runs the tool and answers, and the next resumes the
+  // session on B with every item echoed.
+  const codexTools = [
+    { type: 'function', name: 'exec_command', description: 'Runs a command (placeholder).', strict: false,
+      parameters: { type: 'object', properties: { cmd: { type: 'string' } }, required: ['cmd'], additionalProperties: false } },
+    { type: 'namespace', name: 'multi_agent_v1', description: 'Placeholder agent tools.',
+      tools: [{ type: 'function', name: 'send_input', description: 'Placeholder.', strict: false, parameters: { type: 'object', properties: {} } }] },
+    { type: 'web_search', external_web_access: false },
+  ];
+  const codexTurn = (model: string, stream: boolean, input: unknown[]) => ({
+    model, instructions: 'Placeholder agent instructions.', tools: codexTools, tool_choice: 'auto', parallel_tool_calls: true,
+    reasoning: { effort: 'high', summary: 'auto' }, store: false, stream, include: ['reasoning.encrypted_content'],
+    prompt_cache_key: '00000000-0000-4000-8000-0000000000c0',
+    client_metadata: { session_id: '00000000-0000-4000-8000-0000000000c1', turn_id: '00000000-0000-4000-8000-0000000000c2' }, input,
+  });
+  const codexMessage = (n: number, role: string, text: string) => ({
+    type: 'message', id: `msg_00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, role, content: [{ type: 'input_text', text }],
+  });
+  const opening = [codexMessage(1, 'developer', 'Placeholder permissions.'), codexMessage(2, 'user', 'Placeholder environment context.'), codexMessage(3, 'user', 'Run pwd with exec_command.')];
+  const closing = [codexMessage(5, 'developer', 'Placeholder model switch notice.'), codexMessage(6, 'user', 'Say done.')];
+  // The keys of an output item Codex keeps when it echoes it.
+  const echo = (item: Item): Item => item.type === 'reasoning'
+    ? { type: 'reasoning', id: item.id, summary: item.summary, content: null, encrypted_content: item.encrypted_content }
+    : item.type === 'function_call' ? { type: 'function_call', id: item.id, name: item.name, arguments: item.arguments, call_id: item.call_id }
+      : { type: 'message', id: item.id, role: 'assistant', content: (item.content as Item[]).map((part) => ({ type: 'output_text', text: part.text })), ...(item.phase ? { phase: item.phase } : {}) };
+  const outputOf = (text: string) => (JSON.parse(text) as { output: Item[] }).output;
+  const nativeTurn = {
+    anthropic: (content: unknown[]) => ({ id: 'msg_fixture', type: 'message', role: 'assistant', model: 'fixture', content,
+      stop_reason: content.some((block) => (block as Item).type === 'tool_use') ? 'tool_use' : 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }),
+    openai: (output: unknown[]) => ({ ...OPENAI_RESPONSES_RESPONSE, id: 'resp_fixture', output }),
+  };
+  const openAiId = (prefix: string, n: number) => `${prefix}_${'0a'.repeat(24)}${String(n).padStart(2, '0')}`;
+  const dropped = (report: string) => (JSON.parse(report) as { degradations: { code: string }[] }).degradations.map((loss) => loss.code);
+  const codexCells = [
+    // OpenAI takes only the item ids it issued.
+    { a: HAIKU, b: LUNA, refused: undefined, turns: [
+      nativeTurn.anthropic([{ type: 'tool_use', id: 'toolu_fixture000000000001', name: 'exec_command', input: { cmd: 'pwd' } }]),
+      nativeTurn.anthropic([{ type: 'text', text: 'The directory is /fixture/workdir.' }]),
+    ] },
+    // Claude cannot read OpenAI's encrypted reasoning: dropping it needs the caller's permission.
+    { a: LUNA, b: HAIKU, refused: /encrypted reasoning another model produced/u, turns: [
+      nativeTurn.openai([
+        { type: 'reasoning', id: openAiId('rs', 1), summary: [], encrypted_content: 'fixture-openai-encrypted-reasoning' },
+        { type: 'message', id: openAiId('msg', 2), role: 'assistant', status: 'completed', phase: 'commentary', content: [{ type: 'output_text', text: 'Running pwd.', annotations: [] }] },
+        { type: 'function_call', id: openAiId('fc', 3), call_id: 'call_fixtureLunaCall00001', name: 'exec_command', arguments: '{"cmd":"pwd"}', status: 'completed' },
+      ]),
+      nativeTurn.openai([{ type: 'message', id: openAiId('msg', 4), role: 'assistant', status: 'completed', phase: 'final_answer', content: [{ type: 'output_text', text: 'Done.', annotations: [] }] }]),
+    ] },
+  ];
+  for (const { a, b, refused, turns } of codexCells) {
+    scripted.push(...turns);
+    const call = await post('/v1/responses', codexTurn(a, false, opening));
+    assert.equal(call.status, 200, call.text);
+    const called = outputOf(call.text).map(echo);
+    const result = { type: 'function_call_output', id: 'fco_00000000-0000-4000-8000-000000000004', call_id: called.find((item) => item.type === 'function_call')!.call_id, output: '/fixture/workdir' };
+    const answer = await post('/v1/responses', codexTurn(a, false, [...opening, ...called, result]));
+    assert.equal(answer.status, 200, answer.text);
+    const answered = outputOf(answer.text).map(echo);
+    const history = [...opening, ...called, result, ...answered, ...closing];
+    const swapped = await post('/v1/responses', codexTurn(b, true, history));
+    const label = `Codex, ${a} to ${b}`;
+    if (refused === undefined) {
+      assert.equal(swapped.status, 200, `${label}: ${swapped.text}`);
+      const upstream = JSON.stringify(sent.at(-1));
+      for (const item of [...called, ...answered]) assert.ok(!upstream.includes(String(item.id)), `${label}: A's item id ${String(item.id)} reaches B`);
+      continue;
+    }
+    assert.equal(swapped.status, 422, `${label}: ${swapped.text}`);
+    assert.match(swapped.text, refused, label);
+    const permitted = await post('/v1/responses', codexTurn(b, true, history), { 'x-tokedex-fidelity-policy': 'best_effort' });
+    assert.equal(permitted.status, 200, `${label} at best_effort: ${permitted.text}`);
+    assert.ok(dropped(permitted.report).includes('provider.degradation.anthropic.foreign_reasoning_state_dropped'), permitted.report);
+    assert.ok(!JSON.stringify(sent.at(-1)).includes('fixture-openai-encrypted-reasoning'), `${label}: the encrypted reasoning reaches B`);
+  }
+
+  // A Responses client that echoes Gemini's call as served, signature and all.
+  const ask = { role: 'user', content: 'Run pwd with exec_command.' };
+  const rawTurn = (model: string, input: unknown[]) => ({
+    model, input, tools: [codexTools[0]], store: false, include: ['reasoning.encrypted_content'], reasoning: { effort: 'high', summary: 'auto' }, max_output_tokens: 1024,
+  });
+  for (const model of [HAIKU, LUNA]) {
+    scripted.push(geminiCall('exec_command', { cmd: 'pwd' }));
+    const first = await post('/v1/responses', rawTurn(GOOGLE, [ask]));
+    assert.equal(first.status, 200, first.text);
+    const call = outputOf(first.text).find((item) => item.type === 'function_call')!;
+    assert.ok(JSON.stringify(call.extra_content).includes('fixture-gemini-signature'), JSON.stringify(call));
+    const history = [ask, call, { type: 'function_call_output', call_id: call.call_id, output: '/fixture/workdir' }];
+    const [swapped, permitted] = [await post('/v1/responses', rawTurn(model, history)), await post('/v1/responses', rawTurn(model, history), { 'x-tokedex-fidelity-policy': 'best_effort' })];
+    assert.equal(swapped.status, 422, `Gemini to ${model}: ${swapped.text}`);
+    assert.match(swapped.text, /signed tool-call state this model cannot take/u);
+    if (model === LUNA) {
+      // OpenAI's Responses Group serves strict only, so it cannot drop the signature.
+      assert.equal(permitted.status, 422, permitted.text);
+      continue;
+    }
+    assert.equal(permitted.status, 200, `Gemini to ${model} at best_effort: ${permitted.text}`);
+    assert.ok(dropped(permitted.report).includes('provider.degradation.anthropic.foreign_reasoning_state_dropped'), permitted.report);
+    assert.ok(!JSON.stringify(sent.at(-1)).includes('fixture-gemini-signature'), 'the signature reaches B');
+  }
 });
 
 test('compiled Messages keeps an unexpected trusted projection failure closed as an internal error', async () => {
@@ -8567,16 +8790,19 @@ test('shipped Moonshot Kimi routes force a named tool choice as required over th
       for (const [dialect, shape] of Object.entries(dialects)) {
         for (const stream of [false, true]) {
           const label = `${upstreamModel} ${dialect} stream=${stream}`;
-          const provider = providerHarness({
+          const moonshot = `kimi-chat-completions--${upstreamModel}--default`;
+          const harness = providerHarness({
             openAiChatResponses: [completion({ content: '', tool_calls: [call] }, 'tool_calls'), completion({ content: 'It is 14:05 in Paris.' }, 'stop')],
             openAiChatStreams: [toolStream, answerStream],
           });
+          // Only Moonshot's member has a credential, so it serves wherever the Group orders it.
+          const provider = { ...harness, authentication: testStaticAuthentication(() => () => 'test-key', ({ deployment }) => deployment.deploymentId === moonshot) };
           const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, undefined, undefined, shipped) });
           const post = async (body: Record<string, unknown>) => {
             const response = await app.request(shape.path, { method: 'POST', headers: masterHeaders, body: JSON.stringify({ model: `moonshotai/${upstreamModel}`, stream, ...body }) });
             const text = await response.text();
             assert.equal(response.status, 200, `${label}: ${text}`);
-            assert.equal(response.headers.get('x-tokedex-deployment'), `kimi-chat-completions--${upstreamModel}--default`, label);
+            assert.equal(response.headers.get('x-tokedex-deployment'), moonshot, label);
             const report = JSON.parse(response.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { issues?: { code?: string }[] } | null;
             return { text, codes: (report?.issues ?? []).map((issue) => issue.code) };
           };
@@ -10076,6 +10302,14 @@ test('OpenAI Chat still refuses other includes and opaque encrypted input before
       body: JSON.stringify({ model: OPENAI_CHAT_ONLY, input: 'Hi', store: false, ...extra }),
     });
     const body = await response.text();
+    // Another model's encrypted reasoning is dropped and reported at best
+    // effort; the call and its output still reach the model.
+    if (extra.input !== undefined && policy === 'best_effort') {
+      assert.equal(response.status, 200, body);
+      assert.deepEqual(fidelityReport(response).degradations.map(({ code, path }) => [code, path]), [['provider.degradation.openai.foreign_reasoning_state_dropped', '$.input']]);
+      assert.doesNotMatch(JSON.stringify(provider.calls[0]?.body), /opaque-test-state/u);
+      continue;
+    }
     assert.equal(response.status, 422, body);
     if (extra.input !== undefined) assert.match(body, /\$\.input\[1\]\.encryptedContent/u);
     assert.equal(provider.calls.length, 0);
@@ -10297,16 +10531,25 @@ test('aa/fireworks hands reasoning back in the plain envelope and replays it as 
       assert.deepEqual(messages[1], { role: 'assistant', content: 'hello' }, model);
     }
 
-    // Only a Chat target reads the envelope; a Messages Group still sees opaque state.
+    // Only a Chat target reads the envelope; a Messages Group sees opaque state,
+    // which it refuses under strict and drops, reported, at best effort.
     for (const policy of ['strict', 'best_effort']) {
       const before = provider.calls.length;
       const elsewhere = await app.request('/v1/responses', {
         method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
         body: JSON.stringify({ model: 'aa/anthropic', store: false, include, input: [{ type: 'message', role: 'user', content: 'Hi' }, echoed, { type: 'message', role: 'user', content: 'Again?' }] }),
       });
-      assert.equal(elsewhere.status, 422, `${model} ${policy}`);
-      assert.equal(((await elsewhere.json()) as { error: { message: string } }).error.message, 'request is not supported', `${model} ${policy}`);
-      assert.equal(provider.calls.length, before, `${model} ${policy}: nothing dispatched`);
+      if (policy === 'strict') {
+        assert.equal(elsewhere.status, 422, `${model} ${policy}`);
+        assert.equal(((await elsewhere.json()) as { error: { message: string } }).error.message,
+          'the conversation history carries provider state this model cannot take, such as encrypted reasoning another model produced; remove it from the history', `${model} ${policy}`);
+        assert.equal(provider.calls.length, before, `${model} ${policy}: nothing dispatched`);
+        continue;
+      }
+      assert.equal(elsewhere.status, 200, `${model} ${policy}: ${await elsewhere.clone().text()}`);
+      const report = JSON.parse(elsewhere.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { degradations?: readonly { code: string }[] } | null;
+      assert.ok(report?.degradations?.some(({ code }) => code === 'provider.degradation.anthropic.foreign_reasoning_state_dropped'), `${model}: ${JSON.stringify(report)}`);
+      assert.ok(!JSON.stringify(provider.calls[before]?.body).includes(PREFIX), model);
     }
   }
 });
@@ -12041,8 +12284,33 @@ test('aa/xai drops OpenAI reasoning at best effort, reported, and refuses it und
       assert.equal(provider.calls[0]?.url, XAI_RESPONSES_URL, label);
       const sent = JSON.stringify(provider.calls[0]?.body.input);
       assert.ok(!sent.includes('rs_0a1b2c') && !sent.includes('ciphertext') && !sent.includes('summary'), `${label}: ${sent}`);
-      assert.deepEqual(fidelityReport(response).degradations.map(({ code, path }) => [code, path]), [['provider.degradation.xai.foreign_reasoning_state_dropped', '$.input']], label);
+      assert.deepEqual(fidelityReport(response).degradations.map(({ code, path }) => [code, path]), [['provider.degradation.openai.foreign_reasoning_state_dropped', '$.input']], label);
     }
+  }
+});
+
+test('compiled Chat replays the thinking another provider signed as plain text, without its signature, under either policy', async () => {
+  const messages = [
+    { role: 'user', content: 'List the files.' },
+    { role: 'assistant', content: null,
+      reasoning_details: [{ type: 'reasoning.text', format: 'anthropic-claude-v1', text: 'Run ls.', signature: 'claude-signature', index: 0,
+        tokedex: { provider: 'anthropic', continuation_domain: 'anthropic.messages.conversation', model: 'claude-fixture' } }],
+      tool_calls: [{ id: 'call_ls', type: 'function', function: { name: 'bash', arguments: '{"command":"ls"}' } }] },
+    { role: 'tool', tool_call_id: 'call_ls', content: 'README.md' },
+  ];
+  const tools = [{ type: 'function', function: { name: 'bash', parameters: { type: 'object', properties: { command: { type: 'string' } } } } }];
+  // A Chat client carries signed state only as router-tagged reasoning, so a
+  // model swap never meets the foreign-reasoning drop: nothing is refused.
+  for (const policy of ['strict', 'best_effort'] as const) {
+    const provider = providerHarness();
+    const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/chat/completions', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
+      body: JSON.stringify({ model: 'aa/openai', reasoning_effort: 'none', tools, messages }),
+    });
+    assert.equal(response.status, 200, `${policy}: ${await response.clone().text()}`);
+    const sent = provider.calls[0]?.body.messages as Record<string, unknown>[];
+    assert.ok(!JSON.stringify(sent).includes('claude-signature'), JSON.stringify(sent));
+    assert.deepEqual(sent.map((message) => message['role']), ['user', 'assistant', 'tool'], policy);
   }
 });
 
@@ -12359,16 +12627,14 @@ test('DeepSeek native Chat serves logprobs under strict and forwards them to the
   assert.equal(provider.calls[0]!.body.top_logprobs, 1);
 });
 
-test('Responses HTTP refuses a foreign signed call in instructions before Chat dispatch', async (t) => {
+function foreignSignedCallRequest(policy: 'strict' | 'best_effort') {
   const group = validateCompiledProviderConfiguration(compiledDocument()).deploymentGroups.find((candidate) => candidate.enabled
     && candidate.addressable !== false && candidate.clientDialectId === 'openai.responses'
     && candidate.operation.providerDialectId === 'openai.chat-completions'
     && !candidate.capabilities.includes('continuation.signed-tool-state'));
   assert.ok(group);
-  const provider = providerHarness();
-  const { app } = createCompiledGatewayApp(deps(provider));
-  const response = await app.request('/v1/responses', {
-    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' },
+  return {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
     body: JSON.stringify({
       model: group.publicModelId, store: false,
       instructions: [
@@ -12379,12 +12645,48 @@ test('Responses HTTP refuses a foreign signed call in instructions before Chat d
       input: [{ type: 'message', role: 'user', content: 'Again.' }],
       tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
     }),
-  });
+  };
+}
+
+test('Responses HTTP refuses a foreign signed call in instructions before Chat dispatch', async () => {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(deps(provider));
+  const response = await app.request('/v1/responses', foreignSignedCallRequest('strict'));
   const body = await response.text();
-  console.log(JSON.stringify({ status: response.status, body, calls: provider.calls }));
   assert.equal(response.status, 422, body);
-  assert.deepEqual(JSON.parse(body), { error: { code: 'unsupported', message: 'request is not supported', type: 'invalid_request_error' } });
+  assert.deepEqual(JSON.parse(body), { error: { code: 'unsupported', message: 'the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history', type: 'invalid_request_error' } });
   assert.doesNotMatch(body, /U0lHLUZJWFRVUkU=/);
   assert.deepEqual(provider.calls, []);
   assert.equal(provider.secretReads(), 0);
+});
+
+test('Responses HTTP keeps a foreign signed call and its output for Chat at best effort, without the signature, and reports the drop', async () => {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(deps(provider));
+  const response = await app.request('/v1/responses', foreignSignedCallRequest('best_effort'));
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(provider.calls.length, 1);
+  const sent = JSON.stringify(provider.calls[0]!.body);
+  assert.doesNotMatch(sent, /U0lHLUZJWFRVUkU=/u);
+  assert.match(sent, /call-fixture/u, 'the call and its output still reach the model');
+  const report = JSON.parse(response.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { degradations: { code: string; feature: string }[] };
+  assert.ok(report.degradations.some((degradation) => degradation.feature === 'foreign signed tool call' && degradation.code.endsWith('.foreign_reasoning_state_dropped')), JSON.stringify(report));
+});
+
+test('compiled Messages names the capability a model lacks when it refuses signed reasoning it cannot take', async () => {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(deps(provider));
+  const response = await app.request('/v1/messages', {
+    method: 'POST', headers: masterHeaders,
+    body: JSON.stringify({ model: OPENAI, max_tokens: 64, messages: [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: [{ type: 'thinking', thinking: 'Thinking.', signature: 'signature-from-another-model' }, { type: 'text', text: 'Hello' }] },
+      { role: 'user', content: 'Again' },
+    ] }),
+  });
+  assert.equal(response.status, 422);
+  const body = await response.json() as { error: { code: string; message: string } };
+  assert.equal(body.error.code, 'unsupported');
+  assert.match(body.error.message, /signed reasoning this model cannot take/u);
+  assert.equal(provider.calls.length, 0);
 });

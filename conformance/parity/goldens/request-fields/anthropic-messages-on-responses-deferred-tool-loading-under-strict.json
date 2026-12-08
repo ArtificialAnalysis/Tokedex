@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/anthropic-messages-on-responses-deferred-tool-loading-under-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "max_tokens": 128,
+          "tools": [
+            {
+              "name": "read",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "search",
+              "input_schema": {
+                "type": "object"
+              },
+              "defer_loading": true
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.tools[1].defer_loading"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.tools[1].defer_loading"
+    }
+  },
+  "caseDigest": "a99e40ccbccbaeb4179f500d7f3a072188787797c5b50e4aaaf81b9af2147145"
+}

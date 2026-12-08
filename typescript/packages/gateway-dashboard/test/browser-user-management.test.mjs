@@ -251,9 +251,24 @@ test('the first-key flow mints a key, shows it once with snippets, tests it live
   await signInWithKey(page, base, key);
   // An empty key list offers the one-click key.
   await page.goto(`${base}/api-keys/`);
-  await page.getByRole('button', { name: 'Use with Claude Code' }).click();
+  const oneClick = page.getByRole('button', { name: 'Use with Claude Code' });
+  // Once its preview is read, the button says when the key expires: nothing else ends it, so in 30 days.
+  const terms = page.locator(`[id="${await oneClick.getAttribute('aria-describedby')}"]`);
+  await terms.filter({ hasText: 'expires' }).waitFor();
+  const termsText = await terms.innerText();
+  const shown = /^All permitted models, expires (\w{3} \d{1,2}, \d{4}) UTC$/.exec(termsText)?.[1];
+  assert.ok(shown !== undefined, termsText);
+  const daysToShown = (Date.parse(`${shown} 00:00 UTC`) - Date.now()) / 86_400_000;
+  assert.ok(daysToShown > 28.9 && daysToShown <= 30, `the date 30 days ahead: ${termsText}`);
+  await oneClick.click();
   const dialog = page.getByRole('alertdialog', { name: 'Save your new key' });
   await dialog.waitFor();
+  // The dialog says the same expiry, to the minute.
+  const expires = /^Expires (\w{3} \d{1,2}, \d{4} \d{2}:\d{2}) UTC\.$/.exec(await dialog.getByText(/^Expires /).innerText())?.[1];
+  assert.ok(expires !== undefined);
+  const daysToExpiry = (Date.parse(`${expires} UTC`) - Date.now()) / 86_400_000;
+  assert.ok(daysToExpiry > 29.9 && daysToExpiry <= 30, `30 days ahead: ${expires}`);
+  assert.equal(new Date(Date.parse(`${expires} UTC`)).toISOString().slice(0, 10), new Date(Date.parse(`${shown} 00:00 UTC`)).toISOString().slice(0, 10), 'on the day the button said');
   const token = await dialog.getByLabel('Your key').inputValue();
   assert.match(token, /^tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_[0-9A-Za-z]{49}$/);
   // Coming back to the window reads the session again; the dialog still showing the key stays.
@@ -312,8 +327,12 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   const featured = live.find((binding) => binding.providers.some((provider) => QUICK_START_PROVIDERS.includes(provider)));
   assert.ok(featured !== undefined, 'a featured provider is bound');
   const featuredName = featured.providerInfo.find((provider) => QUICK_START_PROVIDERS.includes(provider.id)).displayName;
+  // A binding's configuration methods say which of its fields are set, so they follow its source too.
+  const sourced = (binding, value) => ({ ...binding, source: value, ...(binding.configuration === undefined ? {} : {
+    configuration: binding.configuration.map((method) => ({ ...method, fields: method.fields.map((field) => field.kind === 'setting' ? field : { ...field, configured: value !== 'unset' && field.name === binding.name }) })),
+  }) });
   await page.route('**/control/keys', (route) =>
-    route.request().method() === 'GET' ? route.fulfill({ json: live.map((binding) => ({ ...binding, source: binding.name === featured.name ? source : 'unset' })) }) : route.fallback(),
+    route.request().method() === 'GET' ? route.fulfill({ json: live.map((binding) => sourced(binding, binding.name === featured.name ? source : 'unset')) }) : route.fallback(),
   );
   const saved = [];
   await page.route(`**/control/keys/${featured.name}`, (route) => {
@@ -411,7 +430,7 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   // The agent card has key controls of its own: the command's are the request step's.
   const commandStep = card.locator('li.checklist-step').nth(1);
   await commandStep.getByRole('button', { name: 'Show key' }).waitFor();
-  assert.deepEqual(mints.map(({ allowedModels, expiresIn, tags, name }) => ({ allowedModels, expiresIn, tags, name })), [{ allowedModels: null, expiresIn: 'never', tags: ['quick-start'], name: 'Quick start' }]);
+  assert.deepEqual(mints.map(({ allowedModels, expiresIn, tags, name }) => ({ allowedModels, expiresIn, tags, name })), [{ allowedModels: null, expiresIn: '30d', tags: ['quick-start'], name: 'Quick start' }]);
   await page.waitForFunction((id) => document.querySelector('.quick-start-command pre')?.textContent?.includes(JSON.stringify(id)), model);
   const masked = await command.textContent();
   assert.ok(await command.locator('.syntax-code .token').count() > 0, 'the masked quick-start command is highlighted');

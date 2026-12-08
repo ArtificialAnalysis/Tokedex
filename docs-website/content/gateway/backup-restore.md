@@ -21,6 +21,7 @@ volume=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "volume") 
 test -n "$volume" &&
   mkdir tokedex-backup &&
   docker inspect --format '{{.Image}}' "$container" > tokedex-backup/image-id &&
+  docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$container" > tokedex-backup/release &&
   docker stop "$container" &&
   docker run --rm --network none -v "$volume:/source:ro" alpine:3.20 \
     tar -czf - -C /source . > tokedex-backup/state.tgz &&
@@ -45,6 +46,7 @@ Run from the Compose project directory with your usual environment. These comman
   project=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$gateway")
   mkdir tokedex-shared-backup
   docker inspect -f '{{.Image}}' "$gateway" > tokedex-shared-backup/image-id
+  docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$gateway" > tokedex-shared-backup/release
   shared stop gateway
   shared exec -T postgres sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     > tokedex-shared-backup/postgres.dump
@@ -67,19 +69,27 @@ Use the same Compose project options you normally pass to `docker compose`. If a
 :::when platform=kubernetes
 
 ```bash
-umask 077
-helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
-  --set replicaCount=0 --set autoscaling.enabled=false --wait --timeout 10m
-kubectl -n tokedex wait --for=delete pod --timeout=10m \
-  -l app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway
-# Take an on-demand snapshot of your managed Postgres now.
-# Take a Redis snapshot now if you need stored conversations to survive.
-kubectl -n tokedex apply -f volume-pod.yaml
-kubectl -n tokedex wait --for=condition=Ready pod/tokedex-volume --timeout=5m
-kubectl -n tokedex exec tokedex-volume -- tar -czf - -C /state . > tokedex-data.tgz
-kubectl -n tokedex delete pod tokedex-volume
-helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml --wait --timeout 10m
+(
+  set -euo pipefail
+  umask 077
+  backup="tokedex-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir "$backup"
+  helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
+    --set replicaCount=0 --set autoscaling.enabled=false --wait --timeout 10m
+  kubectl -n tokedex wait --for=delete pod --timeout=10m \
+    -l app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway
+  # With bundled Postgres, dump it; with managed Postgres, take an on-demand snapshot now instead.
+  kubectl -n tokedex exec tokedex-postgresql-0 -- pg_dump -Fc -U postgres -d tokedex > "$backup/postgres.dump"
+  # Take a Redis snapshot now if you need stored conversations to survive.
+  kubectl -n tokedex apply -f volume-pod.yaml
+  kubectl -n tokedex wait --for=condition=Ready pod/tokedex-volume --timeout=5m
+  kubectl -n tokedex exec tokedex-volume -- tar -czf - -C /state . > "$backup/tokedex-data.tgz"
+  kubectl -n tokedex delete pod tokedex-volume
+  helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml --wait --timeout 10m
+)
 ```
+
+Each run writes a new directory, `tokedex-backup-<time>`, and never overwrites an earlier backup. When a step fails, the rest do not run, and the gateway stays stopped: fix the cause, delete the incomplete directory, and run the commands again, or start the gateway with the last `helm upgrade` line.
 
 `volume-pod.yaml` mounts the gateway's volume claim in a Pod that runs as root, so the archive keeps each file's owner and mode; a namespace that enforces the `restricted` Pod Security Standard refuses it. Set `image` to the image your release runs:
 
@@ -105,7 +115,7 @@ spec:
         claimName: tokedex-data
 ```
 
-You need: `kubectl` and `helm` access to the release, here `tokedex` in the namespace `tokedex` with the values it runs in `release-values.yaml`, a maintenance window, and private, encrypted storage: the archive holds the key that decrypts stored provider credentials. Block client traffic first.
+You need: `kubectl` and `helm` access to the release, here `tokedex` in the namespace `tokedex` with the values it runs in `release-values.yaml`, a maintenance window, and private, encrypted storage: the archive holds the key that decrypts stored provider credentials. Skip the `pg_dump` line without bundled Postgres. Block client traffic first.
 
 :::
 
@@ -165,11 +175,11 @@ docker volume create tokedex-data-restore &&
     "$(cat tokedex-backup/image-id)"
 ```
 
-Use a new volume so the restore can run beside the original gateway. If the recorded image is absent from this host, use the same image version from your original launch settings. Reapply externally supplied gateway settings and credentials from the same backup when you start it.
+Use a new volume so the restore can run beside the original gateway. If the recorded image is absent from this host, use `tokedex/gateway:<release>`, with the release saved in `tokedex-backup/release`. Reapply externally supplied gateway settings and credentials from the same backup when you start it.
 
 ### Restore Postgres and Redis
 
-Use the same gateway image and Compose file that took the backup. Load your original Compose settings and credentials from the backup and your secret store. Use a new project name and a free loopback port so you can rehearse beside the original gateway.
+Use the same gateway image and Compose file that took the backup. The recipe starts the image recorded in `image-id`, whatever `.env` names. If that image is absent from this host, set `TOKEDEX_GATEWAY_IMAGE` in the recipe to `tokedex/gateway:<release>` instead, with the release saved in `release`. Load your original Compose settings and credentials from the backup and your secret store. Use a new project name and a free loopback port so you can rehearse beside the original gateway.
 
 ```bash
 (
@@ -179,7 +189,9 @@ Use the same gateway image and Compose file that took the backup. Load your orig
   restore() { docker compose -p "$project" -f compose.self-host.yaml "$@"; }
   test -z "$(restore ps --all -q)"
   test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
-  docker image tag "$(cat "$backup/image-id")" "$project-gateway"
+  image=$(cat "$backup/image-id")
+  test -n "$image"
+  export TOKEDEX_GATEWAY_IMAGE="$image"
   for name in state-data kek-data auth-data spend-unwritten redis-data; do
     volume="${project}_${name}"
     docker volume create --label "com.docker.compose.project=$project" \
@@ -205,8 +217,8 @@ The new gateway listens on port `4001`, checks the restored schema, and keeps al
 
 Restore every part from the same backup, with the gateway version that took it, and keep clients away until the checks below pass. Restore beside the running release, never over it, so it stays your way back if the restore fails. [Upgrade](/gateway/upgrades) afterwards: an earlier version cannot always read state a later one wrote.
 
-1. Restore Postgres into a new instance. For stored conversations, restore Redis into a new instance from its matching snapshot. Start with empty Redis if you can discard those conversations and provider key cooldowns.
-2. Create the namespace `tokedex-restore` and its Secrets from your secret manager. Keep the original gateway Secret values, including `TOKEDEX_MASTER_KEY`, `TOKEDEX_FINGERPRINT_KEY`, `TOKEDEX_VERIFIER_ROOT` and `TOKEDEX_PASSWORD_PEPPER` if set. Point the Postgres and Redis Secrets at the new instances.
+1. With managed Postgres, restore it into a new instance. With bundled Postgres, step 5 restores the dump into the new release's own Postgres. For stored conversations, restore Redis into a new instance from its matching snapshot. Start with empty Redis if you can discard those conversations and provider key cooldowns.
+2. Create the namespace `tokedex-restore` and its Secrets from your secret manager. Keep the original gateway Secret values, including `TOKEDEX_MASTER_KEY`, `TOKEDEX_FINGERPRINT_KEY`, `TOKEDEX_VERIFIER_ROOT` and `TOKEDEX_PASSWORD_PEPPER` if set. Point the Postgres and Redis Secrets at the new instances; with bundled Postgres, create its Secret as for a new install.
 3. In a copy of `release-values.yaml` named `restore-values.yaml`, set `publicUrl` and `ingress.host` to a restore address such as `gateway-restore.example.com`, and `ingress.tlsSecretName` to a TLS Secret for that hostname in `tokedex-restore`, as [HTTPS and reverse proxies](/gateway/https) shows. Install with no replicas:
 
    ```bash
@@ -219,11 +231,20 @@ Restore every part from the same backup, with the gateway version that took it, 
    ```bash
    kubectl -n tokedex-restore apply -f volume-pod.yaml
    kubectl -n tokedex-restore wait --for=condition=Ready pod/tokedex-volume --timeout=5m
-   kubectl -n tokedex-restore exec -i tokedex-volume -- tar -xzpf - -C /state < tokedex-data.tgz
+   kubectl -n tokedex-restore exec -i tokedex-volume -- tar -xzpf - -C /state < tokedex-backup-<time>/tokedex-data.tgz
    kubectl -n tokedex-restore delete pod tokedex-volume
    ```
 
-5. Start the gateway:
+5. With bundled Postgres, restore the dump into the new release's empty database, as the gateway's database user:
+
+   ```bash
+   kubectl -n tokedex-restore wait --for=condition=Ready pod/tokedex-postgresql-0 --timeout=5m
+   kubectl -n tokedex-restore exec -i tokedex-postgresql-0 -- sh -ec 'PGPASSWORD="$POSTGRES_APP_PASSWORD" \
+     pg_restore --single-transaction --no-owner --no-acl -h 127.0.0.1 -U tokedex -d tokedex' \
+     < tokedex-backup-<time>/postgres.dump
+   ```
+
+6. Start the gateway:
 
    ```bash
    helm upgrade tokedex ./helm/tokedex -n tokedex-restore -f restore-values.yaml \

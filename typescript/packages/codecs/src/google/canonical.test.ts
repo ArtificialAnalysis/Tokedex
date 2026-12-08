@@ -491,6 +491,21 @@ describe('cross-dialect Claude Code conventions', () => {
       : undefined, 'OK');
   });
 
+  it('reads an answer cut off at the output limit, and leaves out its continuation token', () => {
+    // Thinking spent a 64-token budget: one empty text part and an opaque resume token.
+    const cutOff = { responseId: 'native-cut-off-response', modelVersion: 'gemini-3.5-flash',
+      candidates: [{ index: 0, content: { role: 'model', parts: [{ text: '' }] }, finishReason: 'MAX_TOKENS', continuationToken: 'b3BhcXVl' }] };
+    const buffered = decodeGeminiResponse(cutOff, context()).responses[0]!;
+    assert.equal(buffered.status, 'incomplete');
+    assert.equal(JSON.stringify(buffered).includes('b3BhcXVl'), false);
+    const decoder = createGeminiStreamDecoder(context());
+    const events = [...decoder.decode(cutOff), ...decoder.finish()];
+    assert.equal(events.at(-1)?.event.type, 'response.incomplete');
+    assert.equal(JSON.stringify(events).includes('b3BhcXVl'), false);
+    assert.throws(() => decodeGeminiResponse({ ...cutOff, candidates: [{ ...cutOff.candidates[0]!, continuationToken: 7 }] }, context()),
+      /continuationToken must be a string/);
+  });
+
   it('refuses a named thinking budget in both fidelity policies', () => {
     for (const policy of ['strict', 'best_effort'] as const) {
       const report = analyzeGeminiRequest(

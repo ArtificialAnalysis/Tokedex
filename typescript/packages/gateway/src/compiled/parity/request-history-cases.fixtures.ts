@@ -74,6 +74,11 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
     input: history({ type: 'reasoning', id: 'rs_fixture', summary: [{ type: 'summary_text', text: 'detail' }] }),
   });
   replay.fixtures[0].json.candidates[0].content.parts.unshift({ text: 'a thought', thought: true });
+  // Dropping another provider's reasoning needs the caller's permission.
+  replay.nativeHeaders = { 'x-tokedex-fidelity-policy': 'best_effort' };
+  add(responses, 'google', 'reasoning summary without encrypted state under the default policy', {
+    input: history({ type: 'reasoning', id: 'rs_fixture', summary: [{ type: 'summary_text', text: 'detail' }] }),
+  }, '$.input[1].providerState');
   add(responses, 'google', 'router-owned reasoning summary without provider state', {
     input: history({ type: 'reasoning', id: 'rs_tokedex_0123456789abcdef0123456789abcdef', summary: [{ type: 'summary_text', text: 'detail' }] }),
   }, '$.input[1].summary');

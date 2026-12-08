@@ -49,7 +49,8 @@ pub use options::{CancellationToken, RequestOptions};
 pub use router::{
     ChatInput, ChatResource, ContinuationStoreError, Router, RouterBuilder,
     RouterContinuationOptions, RouterCredentials, RouterCustomInput, RouterCustomModel,
-    RouterCustomPrice, RouterCustomProtocol, RouterLifecycleObserver, RouterOptions,
+    RouterCustomPrice, RouterCustomProtocol, RouterIdentitySource, RouterIdentityTokenRead,
+    RouterLifecycleObserver, RouterOptions,
 };
 pub use tokedex_core::errors::{
     DocumentInputError, FidelityError, FidelityPhase, RouterError, RouterErrorData,

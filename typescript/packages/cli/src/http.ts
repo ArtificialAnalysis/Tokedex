@@ -2,6 +2,7 @@ import { Client, EnvHttpProxyAgent, fetch } from 'undici';
 import type { Dispatcher, Response } from 'undici';
 import { commandName } from './command-name.js';
 import { CliError, usageError } from './errors.js';
+import { connectDeadline, requestDeadline } from './deadline.js';
 import type { ParsedCommand } from './parser.js';
 import { bearerToken, canonicalOrigin, configuredHost, connection, environmentBearerHost, requireMatchingOrigin, selectedProfile } from './connection.js';
 import type { BearerConnection, Environment } from './connection.js';
@@ -72,6 +73,10 @@ function proxyDispatcher(signal: AbortSignal, extra: { bodyTimeout?: number } = 
   return new EnvHttpProxyAgent({ factory, clientFactory: factory, connect, proxyTls: connect, requestTls: connect, ...extra });
 }
 
+/** A staged change whose workspace moved: the gateway's refusal and a wait's outcome read the same. */
+export const STALE_HINT = 'A workspace this change edits changed after the change was staged. Nothing was applied.';
+export const STALE_FIX = `Read the workspace's bindings with ${commandName} workspaces show --id <workspace-id>, then stage the change again. No automatic retry was made.`;
+
 // Gateway conflict codes whose cause the CLI can name. The api command and management-key routes receive the same
 // codes as the dedicated commands, so each text holds for every caller and names both the flag and the request form.
 const conflicts: Readonly<Record<string, readonly [code: string, hint: string, fix: string]>> = {
@@ -85,10 +90,46 @@ const conflicts: Readonly<Record<string, readonly [code: string, hint: string, f
     'Wait until that grace period ends, or end it now and rotate: api-keys rotate takes --end-previous-grace, and a rotate request through the API sends endPreviousGrace as true. The earlier secret then stops working. No automatic retry was made.'],
   key_revoked: ['KEY_REVOKED', 'The key is revoked: it cannot be enabled, rotated or changed, and takes no new budget.',
     `Create a new key to replace it, for an API key with ${commandName} api-keys create. No automatic retry was made.`],
+  workspace_archived: ['WORKSPACE_ARCHIVED', 'The workspace is archived: it neither changes, mints keys nor gains roles until it is restored.',
+    `Restore it first with ${commandName} workspaces restore, or leave it out of the change. No automatic retry was made.`],
+  no_change: ['NO_CHANGE', 'An edit of the staged change changes nothing: it removes a binding the workspace does not hold, adds one it already holds, or replaces the list with the same list. Nothing was staged.',
+    `Read the workspace's bindings with ${commandName} workspaces show --id <workspace-id>, then drop or correct that edit. No automatic retry was made.`],
+  staged_change_stale: ['STAGED_CHANGE_STALE', STALE_HINT, STALE_FIX],
 };
 
-/** The error for a refused status; never throws. Only journal-cursor callers map an expired cursor. */
-async function refusal(response: Response, mutating: boolean, cursorExpiry = false, bearer = true): Promise<CliError> {
+// Refusals of the stage request that are not conflicts, under the exit code their status already maps to. Only the stage request maps them:
+// other routes send rate_limited for their own limits.
+const stagingRefusals: Readonly<Record<string, readonly [status: number, exitCode: 2 | 7, code: string, hint: string, fix: string]>> = {
+  batch_too_large: [400, 2, 'BATCH_TOO_LARGE', 'The staged change names more workspaces, or makes more binding edits, than one approval may read. Nothing was staged.',
+    'Split it into smaller staged changes. No automatic retry was made.'],
+  rate_limited: [429, 7, 'RATE_LIMITED', 'You staged as many changes as the gateway allows a person in an hour. Nothing was staged.',
+    'Wait, then stage again. A batch counts as one change, so idp-bindings stage --file can carry several edits. No automatic retry was made.'],
+  too_many_staged_changes: [429, 7, 'TOO_MANY_STAGED_CHANGES', 'You have as many changes waiting for approval as a person may. Nothing was staged.',
+    `Approve or deny one on the gateway's /approve page, or cancel one with ${commandName} staged-changes cancel --id <staged-change-id>. No automatic retry was made.`],
+};
+
+/** The failing edit a staging refusal names, as the gateway's param; validated here, so it may print. */
+const EDIT_PARAM = /^edits\[\d{1,3}\](\.(add|remove|bindings|workspaceId)(\[\d{1,3}\])?)?$/u;
+
+/** A refusal of the stage request: its own codes, the reason for a 403, and the edit it names. */
+function stagingRefusal(status: number, code: unknown, param: unknown, mutating: boolean): CliError {
+  const edit = typeof param === 'string' && EDIT_PARAM.test(param) ? param : undefined;
+  if (status === 403 && edit !== undefined && code === 'permission_denied') return new CliError(4, 'STAGED_EDIT_ADMIN',
+    `${edit} would bind a group as Admin, or change an Admin binding's budget. Nothing was staged.`,
+    'Make that edit in the dashboard: a staged change never makes an Admin binding. Removing an Admin binding, or lowering it to another role, can be staged. No automatic retry was made.');
+  if (status === 403 && edit !== undefined && code === 'grant_not_permitted') return new CliError(4, 'STAGED_EDIT_NOT_PERMITTED',
+    `${edit} binds a role that grants more than you hold in that workspace. Nothing was staged.`,
+    'Bind a role you could assign yourself, or ask someone who holds that role to bind it. No automatic retry was made.');
+  if (status === 403) return new CliError(4, 'FORBIDDEN', 'The gateway refused to stage with this credential. Nothing was staged.',
+    `Stage with your own personal access token from ${commandName} auth login, which needs idp_bindings.stage; an admin key never stages. No automatic retry was made.`);
+  const staging = typeof code === 'string' && Object.hasOwn(stagingRefusals, code) ? stagingRefusals[code]! : undefined;
+  const named = status === 409 && typeof code === 'string' && Object.hasOwn(conflicts, code) ? new CliError(6, ...conflicts[code]!)
+    : staging !== undefined && status === staging[0] ? new CliError(staging[1], staging[2], staging[3], staging[4]) : statusError(status, mutating);
+  return edit === undefined ? named : new CliError(named.exitCode, named.code, named.hint, `${named.fix} The gateway refused ${edit}.`);
+}
+
+/** The error for a refused status; never throws. Only journal-cursor callers map an expired cursor, and only the stage request its refusals. */
+async function refusal(response: Response, mutating: boolean, cursorExpiry = false, bearer = true, staging = false): Promise<CliError> {
   // Inspect only a bounded JSON error code. Never echo the remote message,
   // URL, parameters or headers, even when the gateway returns credentials.
   let code: unknown;
@@ -116,6 +157,7 @@ async function refusal(response: Response, mutating: boolean, cursorExpiry = fal
   // The gateway's earliest retained cursor and its message are never shown.
   if (cursorExpiry && response.status === 410 && code === 'CursorExpired') return new CliError(6, 'CURSOR_EXPIRED', 'The gateway no longer holds the position this cursor names.',
     'Restart without --cursor: the journal was pruned past it or replaced since it was issued. No gateway details are displayed and no automatic retry was made.');
+  if (staging) return stagingRefusal(response.status, code, param, mutating);
   if (response.status === 409 && typeof code === 'string' && Object.hasOwn(conflicts, code)) return new CliError(6, ...conflicts[code]!);
   // The gateway's only unique conflict on a budget's window: one already holds that target and window.
   if (response.status === 409 && code === 'unique_conflict' && param === 'window') return new CliError(6, 'BUDGET_EXISTS',
@@ -127,7 +169,7 @@ async function refusal(response: Response, mutating: boolean, cursorExpiry = fal
 interface RequestOptions {
   method: string;
   body?: unknown;
-  /** Whole-request deadline, including the body read; 3 seconds unless a caller needs longer. */
+  /** Whole-request deadline, including the body read; unset, the read or write default (src/deadline.ts). */
   timeoutMs?: number;
   /** Maximum decoded response size, in MiB. */
   responseLimitMiB?: number;
@@ -136,6 +178,8 @@ interface RequestOptions {
   headers?: { 'Idempotency-Key'?: string };
   /** Map 410 CursorExpired to CURSOR_EXPIRED. */
   cursorExpiry?: boolean;
+  /** The stage request: map its refusals, the reason for a 403, and the edit a refusal names. */
+  staging?: boolean;
 }
 /** Only the credential and origin reach the transport; inference-key reads build this without profile metadata. */
 export interface HttpCredential { readonly token: string; readonly source: { readonly origin: string } }
@@ -157,10 +201,10 @@ async function request(connection: RequestTarget, path: string, options: Request
   const idempotencyKey = options.headers?.['Idempotency-Key'];
   if (idempotencyKey !== undefined && !/^[\x21-\x7e]{1,255}$/u.test(idempotencyKey)) throw usageError('Invalid Idempotency-Key.', 'Use 1-255 printable ASCII characters without spaces.');
   const controller = new AbortController();
-  const limitMs = options.timeoutMs ?? 3000;
+  const mutating = options.mutating ?? !['GET', 'HEAD', 'OPTIONS'].includes(options.method);
+  const limitMs = requestDeadline(mutating, options.timeoutMs);
   const responseLimitMiB = options.responseLimitMiB ?? 1;
   const responseLimitBytes = responseLimitMiB * 1024 * 1024;
-  const mutating = options.mutating ?? !['GET', 'HEAD', 'OPTIONS'].includes(options.method);
   const timeout = setTimeout(() => { controller.abort(); }, limitMs);
   let dispatcher: Dispatcher | undefined;
   let applied = false;
@@ -181,7 +225,7 @@ async function request(connection: RequestTarget, path: string, options: Request
     }
     if (!response.ok) {
       refusedStatus = response.status;
-      throw await refusal(response, mutating, options.cursorExpiry === true, connection.token !== null);
+      throw await refusal(response, mutating, options.cursorExpiry === true, connection.token !== null, options.staging === true);
     }
     acceptedStatus = response.status;
     applied = mutating;
@@ -213,7 +257,7 @@ async function request(connection: RequestTarget, path: string, options: Request
     // Diagnostic-body failure cannot erase an already observed refusal.
     if (refusedStatus !== undefined) throw error instanceof CliError ? error : statusError(refusedStatus, mutating, connection.token !== null);
     const uncertain = !mutating ? '' : ' The write outcome may be unknown; inspect gateway state before repeating it.';
-    if (controller.signal.aborted) throw new CliError(7, 'REQUEST_TIMEOUT', 'The gateway request timed out.', `Check gateway availability; requests are limited to ${limitMs / 1000} seconds and are not retried.${uncertain}`);
+    if (controller.signal.aborted) throw new CliError(7, 'REQUEST_TIMEOUT', 'The gateway request timed out.', `Check gateway availability; this request was limited to ${limitMs / 1000} seconds and was not retried. Allow longer with --timeout <seconds> or TOKEDEX_TIMEOUT.${uncertain}`);
     if (error instanceof CliError) throw error;
     throw new CliError(7, 'TRANSPORT_FAILED', 'Unable to reach the selected gateway securely.', `Check the self-host origin, network and TLS configuration; no automatic retry was made.${uncertain}`);
   } finally {
@@ -280,14 +324,15 @@ export function streamClosed(): CliError {
 }
 
 /**
- * One origin-bound text/event-stream GET with request()'s headers, proxying, redirect and status rules. The 3 second
- * bound lasts until response headers arrive; after that only the idle bound applies, and only while a read waits.
+ * One origin-bound text/event-stream GET with request()'s headers, proxying, redirect and status rules. The connect
+ * deadline (3 seconds, or --timeout) lasts until response headers arrive; after that only the idle bound applies, and only while a read waits.
  * Aborting `stop` closes the stream, during connect too.
  */
 export async function requestStream(connection: BearerConnection, path: string, idleMs: number, stop: AbortSignal): Promise<ByteStream> {
   const url = requestUrl(connection.source.origin, path);
   const controller = new AbortController();
-  const timeout = setTimeout(() => { controller.abort(); }, 3000);
+  const limitMs = connectDeadline();
+  const timeout = setTimeout(() => { controller.abort(); }, limitMs);
   let dispatcher: Dispatcher | undefined;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let closed = false;
@@ -326,7 +371,7 @@ export async function requestStream(connection: BearerConnection, path: string, 
     await close();
     if (refusedStatus !== undefined) throw error instanceof CliError ? error : statusError(refusedStatus, false);
     if (error instanceof CliError) throw error;
-    if (timedOut) throw new CliError(7, 'REQUEST_TIMEOUT', 'The gateway request timed out.', 'Check gateway availability; connecting is limited to 3 seconds and is not retried.');
+    if (timedOut) throw new CliError(7, 'REQUEST_TIMEOUT', 'The gateway request timed out.', `Check gateway availability; connecting was limited to ${limitMs / 1000} seconds and was not retried. Allow longer with --timeout <seconds> or TOKEDEX_TIMEOUT.`);
     throw new CliError(7, 'TRANSPORT_FAILED', 'Unable to reach the selected gateway securely.', 'Check the self-host origin, network and TLS configuration; no automatic retry was made.');
   }
   const body = reader;

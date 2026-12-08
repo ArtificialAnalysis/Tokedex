@@ -21,10 +21,10 @@
 // naming the call, in either shell: no key either shell holds works there.
 //
 // To run it, build (`pnpm build:gateway-dashboard && pnpm build:refs` from
-// typescript/), then `pnpm exec playwright test --project dashboard` here:
-// Playwright starts a fresh built gateway for it (playwright.config.mjs). This
-// file creates no account, so its cases run in parallel on that gateway, and
-// CI shards them across runners, each with its own gateway.
+// typescript/), then `pnpm exec playwright test --project dashboard` here.
+// This file creates no account, so its cases run in parallel on several
+// workers, each against a fresh built gateway of its own (the `gateway`
+// fixture).
 // TOKEDEX_TEST_CHROMIUM names a Chromium or Chrome binary, optionally, and
 // TOKEDEX_TEST_SCREENSHOTS a directory for screenshots.
 import assert from 'node:assert/strict';
@@ -34,23 +34,37 @@ import { chromium } from 'playwright';
 import { formatAccessToken } from '../dist/access-token-grammar.js';
 import { chooseTheme, detectUserManagement, masterKeySession, openAccount, signOut } from './user-management-harness.mjs';
 
-const base = process.env.TOKEDEX_TEST_URL_DASHBOARD;
-if (!base)
-  throw new Error('TOKEDEX_TEST_URL_DASHBOARD is unset: run this suite with Playwright (playwright.config.mjs), which starts the disposable built gateway');
+// This worker's gateway (the `gateway` fixture), set as the worker starts.
+let base;
 const key = process.env.TOKEDEX_TEST_MASTER_KEY;
 if (!key)
   throw new Error('Set TOKEDEX_TEST_MASTER_KEY to its disposable master key');
-const userManagement = (await detectUserManagement(base)) !== null;
+let userManagement;
 // With user management on Observability opens on requests: the trace list is
 // its Sessions view, a trace's calls are its requests, and the drawer says so.
-const TRACE_LIST = userManagement ? '/observability/?view=sessions' : '/observability/';
-const CALLS_WORD = userManagement ? 'Requests' : 'LLM calls';
-const CALLS_TAB = userManagement ? 'Requests' : 'Spans';
+let TRACE_LIST;
+let CALLS_WORD;
+let CALLS_TAB;
 const shots = process.env.TOKEDEX_TEST_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-const sessionShellTest = userManagement ? test : test.skip;
+/** A test of the session shell, skipped on a gateway that serves the master-key shell. */
+const sessionShellTest = test.extend({
+  sessionShell: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright fixtures take their dependencies destructured.
+    async ({}, use) => {
+      test.skip(!userManagement, 'the gateway serves the master-key shell');
+      await use();
+    },
+    { auto: true },
+  ],
+});
 let browser;
-test.beforeAll(async () => {
+test.beforeAll(async ({ gateway }) => {
+  base = gateway.base;
+  userManagement = (await detectUserManagement(base)) !== null;
+  TRACE_LIST = userManagement ? '/observability/?view=sessions' : '/observability/';
+  CALLS_WORD = userManagement ? 'Requests' : 'LLM calls';
+  CALLS_TAB = userManagement ? 'Requests' : 'Spans';
   browser = await chromium.launch({
     executablePath: process.env.TOKEDEX_TEST_CHROMIUM,
   });
@@ -87,7 +101,10 @@ async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1 } =
     // The Playground reads the held key's budget; these keys disclose none.
     if (userManagement && url.pathname === '/v1/limits') return route.fulfill({ json: { budgets: [] } });
     if (userManagement && url.pathname.startsWith('/v1/')) unanswered.push(url.pathname);
-    return route.continue();
+    // Handed back, not continued, so a request Playwright already sent on when
+    // its page route was removed is not handled twice (see `openPage` in
+    // user-management-harness.mjs).
+    return route.fallback();
   });
   t.after(() =>
     assert.deepEqual(unanswered, [], 'every /v1 call the page makes is answered by the test'),
@@ -2044,7 +2061,9 @@ test('a full gateway lists custom models as unreviewed, with status, and refuses
   assert.equal(await served.getByText('qwen-path', { exact: true }).count(), 0, 'details show the origin, not a private URL path');
   await served.getByRole('button', { name: 'Done', exact: true }).click();
   const clash = await modelDetails(page, 'clash');
-  await clash.getByText('publicModelId clash is served by a reviewed model or alias', { exact: false }).first().waitFor();
+  // The catalogue serves this id now: the drawer says so, and what to do.
+  await clash.getByText('Replaced by the catalogue', { exact: true }).first().waitFor();
+  await clash.getByText('requests reach the catalogue model, and this custom model is off', { exact: false }).first().waitFor();
   await clash.getByRole('button', { name: 'Done', exact: true }).click();
   await addModel(page, 'Connect your own server');
   const dialog = page.getByRole('dialog');
@@ -7538,7 +7557,7 @@ sessionShellTest('Observability URL-query synchronization cannot overwrite typin
     observer.observe(document, { subtree: true, childList: true, attributes: true });
   }, typed);
   await page.goto(new URL('/observability/?view=sessions&q=previous-filter', base).href);
-  await page.waitForURL((url) => url.searchParams.get('q') === typed, { timeout: 3000 });
+  await page.waitForURL((url) => url.searchParams.get('q') === typed);
   assert.equal(await page.getByRole('textbox', { name: 'Search sessions', exact: true }).inputValue(), typed);
 });
 

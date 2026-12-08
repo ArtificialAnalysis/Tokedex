@@ -11,6 +11,14 @@ pub use model_metadata::validate_model_metadata;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime.v1.json"));
+const PROVIDER_FACTS: &str = include_str!(concat!(env!("OUT_DIR"), "/provider-facts.v1.json"));
+const CANONICAL_IR: &str = include_str!(concat!(env!("OUT_DIR"), "/canonical-ir.v1.json"));
+// Empty when the catalogue ships no resolved router sidecar.
+const RESOLVED_ROUTERS: &str = include_str!(concat!(env!("OUT_DIR"), "/resolved-routers.v1.json"));
+
+static BUNDLED: OnceLock<Result<Catalogue, String>> = OnceLock::new();
+
 #[derive(Debug, thiserror::Error)]
 #[error("invalid compiled catalogue: {0}")]
 pub struct CatalogueError(pub String);
@@ -28,40 +36,54 @@ fn fail(message: impl Into<String>) -> CatalogueError {
 
 /// Canonical semantic JSON bytes used by the reviewed artifact hashes.
 pub fn canonical_json(value: &Value) -> String {
+    let mut bytes = Vec::new();
+    write_canonical_json(value, &mut bytes);
+    String::from_utf8(bytes).expect("canonical JSON is UTF-8")
+}
+
+// Writes into one buffer: catalogue seals digest documents of several megabytes.
+fn write_canonical_json(value: &Value, out: &mut Vec<u8>) {
     match value {
-        Value::Array(items) => format!(
-            "[{}]",
-            items
-                .iter()
-                .map(canonical_json)
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-        Value::Object(members) => {
-            let mut keys: Vec<_> = members.keys().collect();
-            keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
-            format!(
-                "{{{}}}",
-                keys.into_iter()
-                    .map(|key| format!(
-                        "{}:{}",
-                        serde_json::to_string(key).expect("JSON key"),
-                        canonical_json(&members[key])
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            )
+        Value::Array(items) => {
+            out.push(b'[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(b',');
+                }
+                write_canonical_json(item, out);
+            }
+            out.push(b']');
         }
+        Value::Object(members) => write_canonical_object(members.iter(), out),
         Value::Number(number) => {
             let number = number.as_f64().expect("finite JSON number");
             if number == 0.0 {
-                return "0".into();
+                out.push(b'0');
+                return;
             }
             let encoded = serde_json::to_string(&number).expect("finite JSON number");
-            canonical_number(&encoded)
+            out.extend_from_slice(canonical_number(&encoded).as_bytes());
         }
-        _ => value.to_string(),
+        _ => serde_json::to_writer(out, value).expect("JSON scalar"),
     }
+}
+
+fn write_canonical_object<'a>(
+    members: impl Iterator<Item = (&'a String, &'a Value)>,
+    out: &mut Vec<u8>,
+) {
+    let mut entries: Vec<_> = members.collect();
+    entries.sort_by(|(a, _), (b, _)| a.encode_utf16().cmp(b.encode_utf16()));
+    out.push(b'{');
+    for (index, (key, member)) in entries.into_iter().enumerate() {
+        if index > 0 {
+            out.push(b',');
+        }
+        serde_json::to_writer(&mut *out, key).expect("JSON key");
+        out.push(b':');
+        write_canonical_json(member, out);
+    }
+    out.push(b'}');
 }
 
 fn canonical_number(encoded: &str) -> String {
@@ -106,28 +128,38 @@ fn canonical_number(encoded: &str) -> String {
 }
 
 pub fn content_digest(domain: &str, value: &Value) -> String {
+    let mut canonical = Vec::new();
+    write_canonical_json(value, &mut canonical);
+    digest(domain, &canonical)
+}
+
+fn digest(domain: &str, canonical: &[u8]) -> String {
     let mut hash = Sha256::new();
     hash.update(b"aa-router-provider-configuration\0");
     hash.update(domain.as_bytes());
     hash.update(b"\0");
-    hash.update(canonical_json(value).as_bytes());
+    hash.update(canonical);
     format!("sha256:{:x}", hash.finalize())
 }
 
 pub fn validate_artifact(domain: &str, artifact: &Value) -> Result<(), CatalogueError> {
-    let mut members = artifact
+    let members = artifact
         .as_object()
-        .ok_or_else(|| fail(format!("{domain} is not an object")))?
-        .clone();
+        .ok_or_else(|| fail(format!("{domain} is not an object")))?;
     let expected = members
-        .remove("contentDigest")
+        .get("contentDigest")
         .ok_or_else(|| fail(format!("{domain} lacks contentDigest")))?;
     if artifact["revision"]
         != content_digest(&format!("{domain}/revision"), &artifact["revisionInputs"])
     {
         return Err(fail(format!("{domain} revision mismatch")));
     }
-    if expected != content_digest(&format!("{domain}/content"), &Value::Object(members)) {
+    let mut content = Vec::new();
+    write_canonical_object(
+        members.iter().filter(|(key, _)| *key != "contentDigest"),
+        &mut content,
+    );
+    if *expected != digest(&format!("{domain}/content"), &content) {
         return Err(fail(format!("{domain} content digest mismatch")));
     }
     Ok(())
@@ -138,20 +170,21 @@ impl Catalogue {
         static SCHEMA: OnceLock<Result<Value, String>> = OnceLock::new();
         SCHEMA
             .get_or_init(|| {
-                let schema: Value = serde_json::from_str(include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/canonical-ir.v1.json"
-                )))
-                .map_err(|e| e.to_string())?;
+                let schema: Value =
+                    serde_json::from_str(CANONICAL_IR).map_err(|e| e.to_string())?;
                 validate_artifact("canonical-ir.v1", &schema).map_err(|e| e.to_string())?;
-                let runtime: Value = serde_json::from_str(include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/runtime.v1.json"
-                )))
-                .map_err(|e| e.to_string())?;
-                if schema["revisionInputs"]["runtimeDigest"]
-                    != content_digest("compiled-catalogue-runtime.v1", &runtime)
-                {
+                // A loaded bundled catalogue has already checked that its provider
+                // facts name the digest of this same runtime, so the runtime is
+                // parsed and digested again only when none is loaded yet.
+                let runtime_digest = match BUNDLED.get() {
+                    Some(Ok(bundled)) => bundled.facts["revisionInputs"]["runtimeDigest"].clone(),
+                    _ => {
+                        let runtime: Value =
+                            serde_json::from_str(RUNTIME).map_err(|e| e.to_string())?;
+                        content_digest("compiled-catalogue-runtime.v1", &runtime).into()
+                    }
+                };
+                if schema["revisionInputs"]["runtimeDigest"] != runtime_digest {
                     return Err("canonical schema runtime link mismatch".into());
                 }
                 Ok(schema)
@@ -168,9 +201,19 @@ impl Catalogue {
         Self::parse_runtime(runtime, facts)
     }
     pub fn with_compiled(&self, compiled: Value) -> Result<Self, CatalogueError> {
-        let mut runtime = self.runtime.clone();
-        runtime["compiled"] = compiled;
-        let parsed = Self::parse_runtime(runtime, self.facts.clone())?;
+        // The installed compiled section is replaced, so only the other members are copied.
+        let installed = self.runtime.as_object().into_iter().flatten();
+        let position = installed
+            .clone()
+            .take_while(|(key, _)| *key != "compiled")
+            .count();
+        let mut runtime: serde_json::Map<_, _> = installed
+            .filter(|(key, _)| *key != "compiled")
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        // `runtime()` exposes member order, so the replacement takes the section's place.
+        runtime.shift_insert(position, "compiled".into(), compiled);
+        let parsed = Self::parse_runtime(runtime.into(), self.facts.clone())?;
         if list(parsed.compiled(), "deploymentGroups")?
             .iter()
             .chain(
@@ -191,7 +234,10 @@ impl Catalogue {
         if runtime["schemaVersion"] != "compiled-catalogue-runtime.v1" {
             return Err(fail("unsupported runtime schema"));
         }
-        runtime["compiled"] = hydrate_compiled(&runtime["compiled"], &runtime["registries"])?;
+        // A section without a closure is already hydrated; hydrating it would only copy it.
+        if runtime["compiled"].get("closure").is_some() {
+            runtime["compiled"] = hydrate_compiled(&runtime["compiled"], &runtime["registries"])?;
+        }
         let compiled = &runtime["compiled"];
         if compiled["schemaVersion"] != "compiled-provider-configuration.v1" {
             return Err(fail("unsupported compiled schema"));
@@ -301,34 +347,27 @@ impl Catalogue {
     }
 
     pub fn bundled() -> Result<&'static Self, CatalogueError> {
-        static CATALOGUE: OnceLock<Result<Catalogue, String>> = OnceLock::new();
-        CATALOGUE
-            .get_or_init(|| {
-                let runtime = serde_json::from_str(include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/runtime.v1.json"
-                )))
-                .map_err(|e| e.to_string())?;
-                let facts = serde_json::from_str(include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/provider-facts.v1.json"
-                )))
-                .map_err(|e| e.to_string())?;
-                let mut catalogue = Self::parse(runtime, facts).map_err(|e| e.to_string())?;
-                let bytes = include_str!(concat!(env!("OUT_DIR"), "/resolved-routers.v1.json"));
-                let sidecar = if bytes.is_empty() {
-                    None
-                } else {
-                    Some(serde_json::from_str(bytes).map_err(|e| e.to_string())?)
-                };
-                catalogue.model_groups.extend(
-                    resolved_routers::admit(&catalogue, sidecar.as_ref())
-                        .map_err(|e| e.to_string())?,
-                );
-                Ok(catalogue)
-            })
+        BUNDLED
+            .get_or_init(|| Self::load(RUNTIME, PROVIDER_FACTS, RESOLVED_ROUTERS))
             .as_ref()
             .map_err(|e| fail(e.clone()))
+    }
+    /// Checks every seal and link of the bundled runtime, provider facts and
+    /// resolved routers, and admits the routers. `canonical_ir` checks the
+    /// canonical IR schema's seal and runtime link on its first read.
+    fn load(runtime: &str, facts: &str, routers: &str) -> Result<Self, String> {
+        let runtime = serde_json::from_str(runtime).map_err(|e| e.to_string())?;
+        let facts = serde_json::from_str(facts).map_err(|e| e.to_string())?;
+        let mut catalogue = Self::parse(runtime, facts).map_err(|e| e.to_string())?;
+        let sidecar = if routers.is_empty() {
+            None
+        } else {
+            Some(serde_json::from_str(routers).map_err(|e| e.to_string())?)
+        };
+        catalogue.model_groups.extend(
+            resolved_routers::admit(&catalogue, sidecar.as_ref()).map_err(|e| e.to_string())?,
+        );
+        Ok(catalogue)
     }
 
     pub fn runtime(&self) -> &Value {
@@ -771,7 +810,7 @@ mod tests {
     use serde_json::json;
 
     fn raw_runtime() -> Value {
-        serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/runtime.v1.json"))).unwrap()
+        serde_json::from_str(RUNTIME).unwrap()
     }
 
     fn reseal(domain: &str, artifact: &mut Value) {
@@ -829,6 +868,21 @@ mod tests {
             bundled.registries()["modelGroupStrategy"]["contentDigest"].clone();
         reseal_compiled(&mut compiled);
         compiled
+    }
+
+    #[test]
+    fn canonical_json_orders_keys_by_utf16_code_unit() {
+        // U+10000 is a surrogate pair, below U+E000 as UTF-16 and above it as UTF-8.
+        assert_eq!(
+            canonical_json(
+                &json!({"\u{e000}": 1.0, "\u{10000}": -0.0, "small": 0.000001, "large": 1e21})
+            ),
+            "{\"large\":1e+21,\"small\":0.000001,\"\u{10000}\":0,\"\u{e000}\":1}"
+        );
+        assert_eq!(
+            canonical_json(&json!({"b": 1, "a": 2, "_": 3, "B": 4, "9": 5, "10": 6, "": 7})),
+            r#"{"":7,"10":6,"9":5,"B":4,"_":3,"a":2,"b":1}"#
+        );
     }
 
     #[test]
@@ -1072,6 +1126,45 @@ mod tests {
         assert_eq!(
             error.0,
             "compiled-provider-configuration.v1 content digest mismatch"
+        );
+    }
+
+    #[test]
+    fn bundled_assets_edited_without_resealing_are_refused_when_loaded() {
+        fn edited(asset: &str, pointer: &str) -> String {
+            let mut value: Value = serde_json::from_str(asset).unwrap();
+            *value.pointer_mut(pointer).expect(pointer) = json!("edited");
+            value.to_string()
+        }
+        Catalogue::load(RUNTIME, PROVIDER_FACTS, RESOLVED_ROUTERS)
+            .expect("the bundled assets load as they were built");
+        assert_eq!(
+            Catalogue::load(
+                &edited(RUNTIME, "/compiled/deployments/0/upstreamModelId"),
+                PROVIDER_FACTS,
+                RESOLVED_ROUTERS
+            )
+            .unwrap_err(),
+            "invalid compiled catalogue: provider facts runtime link mismatch"
+        );
+        assert_eq!(
+            Catalogue::load(
+                RUNTIME,
+                &edited(PROVIDER_FACTS, "/reservedCredentials"),
+                RESOLVED_ROUTERS
+            )
+            .unwrap_err(),
+            "invalid compiled catalogue: sdk-provider-facts.v1 content digest mismatch"
+        );
+        assert!(!RESOLVED_ROUTERS.is_empty(), "the catalogue ships routers");
+        assert_eq!(
+            Catalogue::load(
+                RUNTIME,
+                PROVIDER_FACTS,
+                &edited(RESOLVED_ROUTERS, "/routers/0/routerDefinitionVersion")
+            )
+            .unwrap_err(),
+            "invalid compiled catalogue: resolved-router-sidecar.v1 content digest mismatch"
         );
     }
 }

@@ -17,6 +17,8 @@ import {
 } from './catalogue-file.js';
 import { fixtureArtifact, productionArtifact, testArtifact } from './catalogue-file.fixtures.js';
 import { canonicalJson, type JsonValue } from './canonical-json.js';
+// The runtime boundary resolves its validator through the package's import map, so its proofs are counted in the built module.
+import { provenInFull } from '../dist/proof-cache.js';
 import { type CompiledProviderConfiguration } from './schemas.js';
 
 const fixture = (name: string): any => fixtureArtifact(name);
@@ -390,6 +392,35 @@ test('the runtime half refuses model metadata resealed over another projection t
     revisionInputs: { ...projection.modelMetadata.revisionInputs, projectionDigest: `sha256:${'2'.repeat(64)}` },
   });
   assert.throws(() => readCatalogueRuntime(projection), /model metadata projection digest does not match/);
+});
+
+test('the runtime half reads the document a build validated on its seal alone, and validates any other document in full', () => {
+  const contents = testContents();
+  const { runtime } = splitCatalogueFile(composeCatalogueFile(contents)) as { runtime: any };
+  const buildValidated = { buildValidatedCompiledDigest: contents.compiled.contentDigest };
+  let proofs = provenInFull();
+  const read = readCatalogueRuntime(clone(runtime), buildValidated);
+  assert.equal(provenInFull(), proofs, 'the build-validated read ran no complete validation');
+  assert.deepEqual(read, readCatalogueRuntime(clone(runtime)));
+
+  // A stale seal is refused by the seal check, with no proof attempted.
+  const stale = clone(runtime);
+  stale.compiled.deploymentGroups[0].enabled = !stale.compiled.deploymentGroups[0].enabled;
+  proofs = provenInFull();
+  assert.throws(() => readCatalogueRuntime(stale, buildValidated), /compiled-provider-configuration\.v1 content digest/);
+  assert.equal(provenInFull(), proofs);
+
+  // An honest reseal carries another digest, so the build's validation does not stand for it.
+  const hydrated = hydrateCompiledSection(runtime.compiled, contents.registries) as CompiledProviderConfiguration;
+  const forged = clone(runtime);
+  forged.compiled = encodeCompiledSection(reseal('compiled-provider-configuration.v1', { ...hydrated, deploymentGroups: [
+    { ...hydrated.deploymentGroups[0]!, canonicalModelId: 'fixture-forged-model' }, ...hydrated.deploymentGroups.slice(1),
+  ] }), contents.registries);
+  proofs = provenInFull();
+  assert.throws(() => readCatalogueRuntime(forged, buildValidated), /inconsistent canonical model identity/);
+  assert.equal(provenInFull() - proofs, 1);
+  // The same forgery under its own digest is what the option trusts a build to have refused.
+  assert.doesNotThrow(() => readCatalogueRuntime(forged, { buildValidatedCompiledDigest: forged.compiled.contentDigest }));
 });
 
 test('the compiled section has no seal of its own on disk, so an edit to it fails the hydrated digest check', () => {

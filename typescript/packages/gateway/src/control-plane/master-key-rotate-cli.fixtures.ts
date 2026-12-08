@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { createFileDocumentPairStore } from '../config/file-document-pair.js';
+import { seedStoreOnce } from '../config/seeded-store.fixtures.js';
 import { createSplitConfigStore } from '../config/split-store.js';
 import { BUILT_CLI } from '../built-cli.fixtures.js';
 import { runLocal } from '../compiled/built-cli.fixtures.js';
@@ -154,18 +155,24 @@ function compiledStore(doc: Record<string, unknown>): Record<string, unknown> {
   return { ...doc, adminConfiguration: compiled.adminConfiguration, compiledAuthoring: compiled.compiledAuthoring };
 }
 
+async function writeStore(storePath: string, doc: Record<string, unknown>): Promise<void> {
+  if (doc['adminConfiguration'] !== undefined) {
+    const installed = createInstalledCompiledGatewayAuthority();
+    await createSplitConfigStore(createFileDocumentPairStore(storePath), ENV, installed).write({ ...doc, catalogueAuthoring: installed.authoring } as unknown as StoreState);
+  } else await writeFile(storePath, JSON.stringify(doc, null, 2));
+}
+
+const writeSeededStore = seedStoreOnce('master-key-rotate', (storePath) => writeStore(storePath, compiledStore(seededStoreDoc())));
+
 export async function withSeededHome(
   body: (home: string, storePath: string) => Promise<void>,
-  doc: Record<string, unknown> = compiledStore(seededStoreDoc())
+  doc?: Record<string, unknown>
 ): Promise<void> {
   const home = await mkdtemp(join(tmpdir(), 'aa-gw-rotate-'));
   const storePath = join(home, '.tokedex', 'config.json');
   try {
     await mkdir(join(home, '.tokedex'), { recursive: true });
-    if (doc['adminConfiguration'] !== undefined) {
-      const installed = createInstalledCompiledGatewayAuthority();
-      await createSplitConfigStore(createFileDocumentPairStore(storePath), ENV, installed).write({ ...doc, catalogueAuthoring: installed.authoring } as unknown as StoreState);
-    } else await writeFile(storePath, JSON.stringify(doc, null, 2));
+    await (doc === undefined ? writeSeededStore(storePath) : writeStore(storePath, doc));
     await body(home, storePath);
   } finally {
     await rm(home, { recursive: true, force: true });

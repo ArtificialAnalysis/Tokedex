@@ -1804,6 +1804,20 @@ pub fn is_router_reasoning_id(id: &str) -> bool {
         })
 }
 
+/// Recognize a message, call or item id the router generated for a provider that
+/// issued none of its own. A provider that checks the ids it is sent (OpenAI
+/// Responses requires its own prefixes) must never receive one.
+pub fn is_router_item_id(id: &str) -> bool {
+    ["msg_", "call_", "item_"].iter().any(|prefix| {
+        id.strip_prefix(prefix).is_some_and(|suffix| {
+            suffix.len() == 32
+                && suffix
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+    })
+}
+
 pub fn create_canonical_id(kind: &str) -> String {
     format!(
         "{}_{}",

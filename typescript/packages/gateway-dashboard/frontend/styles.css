@@ -253,6 +253,14 @@ legend { padding: 0; }
 .cli-sign-in-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .cli-sign-in-facts dt { color: var(--fg-muted-2); }
 .cli-sign-in-facts dd { margin: 0; overflow-wrap: anywhere; }
+.approve-card { width: min(100%, 880px); }
+.approve-card h1 { font: var(--text-page); letter-spacing: -0.02em; }
+.approve-card > .form-error { color: var(--danger); }
+.approve-card ul { margin: 0; padding-left: 20px; }
+.approve-card .approve-list { padding-left: 0; list-style: none; }
+.approve-rows li + li { margin-top: 4px; }
+.approve-rows .chip { margin-left: 6px; }
+.approve-card .um-banner { align-items: flex-start; margin: 0; }
 .qualification-device-consent {
   display: flex; align-items: flex-start; gap: 10px;
   padding: 12px; border: 1px solid var(--border-1);
@@ -772,6 +780,7 @@ legend { padding: 0; }
 #page-providers .provider-row-unset .chip-err { background: var(--surface); color: var(--fg-muted-2); border-color: var(--border-2); }
 #page-providers .provider-row-unset .status-dot.err { --lamp: var(--fg-subtle-2); }
 #page-providers .provider-notice { margin: -8px 0 12px; }
+#page-providers .provider-status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #page-providers .provider-alias { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; }
 /* A provider's state on its own lines; several providers sharing one key are named above theirs. */
 #page-providers .provider-place { display: flex; flex-direction: column; align-items: flex-start; }
@@ -2325,16 +2334,21 @@ fieldset.field > legend { padding: 0; margin-bottom: 4px; }
  * the Master key label, as wide as the field, and its ::before bridges the gap
  * so the pointer can reach its link. */
 .login-key-label { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.login-key-tip-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--fg-muted-2); cursor: help; }
-.login-key-tip-wrap:hover .login-key-tip-toggle, .login-key-tip-toggle:focus-visible { color: var(--app-fg); }
-.login-key-tip-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-tag); }
-.login-key-tip { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border: 1px solid var(--border-2); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-popover); font-size: 13px; line-height: 1.5; color: var(--fg-muted-2); }
-.login-key-tip::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
-.login-key-tip[hidden] { display: none; }
-.login-key-tip ul { margin: 0; padding-left: 16px; display: grid; gap: 6px; }
-.login-key-tip ul ul { margin-top: 4px; gap: 2px; list-style: circle; }
-.login-key-tip strong { color: var(--app-fg); font-weight: 600; }
-.login-key-tip code { overflow-wrap: anywhere; }
+.tip-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--fg-muted-2); cursor: help; }
+.tip-wrap:hover .tip-toggle, .tip-toggle:focus-visible { color: var(--app-fg); }
+.tip-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-tag); }
+.tip { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border: 1px solid var(--border-2); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-popover); font-size: 13px; line-height: 1.5; color: var(--fg-muted-2); }
+.tip::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.tip[hidden] { display: none; }
+.tip ul { margin: 0; padding-left: 16px; display: grid; gap: 6px; }
+.tip ul ul { margin-top: 4px; gap: 2px; list-style: circle; }
+.tip strong { color: var(--app-fg); font-weight: 600; }
+.tip code { overflow-wrap: anywhere; }
+/* Inside a table cell: anchored to its button and as wide as its text. */
+.tip-inline { position: relative; display: inline-block; vertical-align: middle; }
+.tip-inline .tip { right: auto; width: max-content; max-width: 40ch; white-space: normal; }
+.tip-icon-warn { color: var(--status-warn-fg); }
+.tip-icon-err { color: var(--danger); }
 
 /* Home checklist, invite card, empty states and quickstarts. */
 .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

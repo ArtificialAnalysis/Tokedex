@@ -737,8 +737,9 @@ carry this vocabulary). A **case set**. It is a file of its own so that
 | `valid[]`, `invalid[]` | `{name, event}` and `{name, reason, event}`, as in `events.json`. |
 
 The valid cases cover a management-key actor, a user by session (with its
-`credentialId`) and by personal token, the master key signed in by session, a key
-action and a workspace action, the two security events
+`credentialId`) and by personal token, the master key signed in by session, an
+identity provider's SCIM push (recorded by its provider id), a key action and a
+workspace action, the two security events
 and an anonymous coalesced denial. Each invalid case breaks one actor or
 security-event rule.
 

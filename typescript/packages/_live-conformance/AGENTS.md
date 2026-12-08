@@ -23,8 +23,9 @@ pnpm exec vitest run --project self-host:post-sdk built-node-cli.         # need
 pnpm exec vitest run --project self-host:post-sdk built-docker-image.     # needs Docker; slow
 ```
 
-- The package project excludes `src/post-sdk/**`, which is its own project. CI shards the Node and Docker artifact runs by file.
+- The package project excludes `src/post-sdk/**`, which is its own project. CI runs the Node artifact files in one job and the Docker artifact files in another.
 - Each Docker artifact file builds `docker/gateway.Dockerfile` in its `beforeAll`. `TOKEDEX_TEST_GATEWAY_IMAGE=<tag>` reuses an image you have already built.
+- A gateway start costs far more than a case, so cases that only send requests share one gateway per file and run one at a time, each on its own inference key: `registerSharedBuiltCli` for the built CLI, `registerSharedDockerGatewayV2` for the image, which also shares one relay sidecar per file and names each call's host relay to it. A case starts its own gateway, and a relay sidecar for each of its calls, only when it tests startup, readiness, the relay's lifecycle or the launcher itself.
 - A bare `vitest run` from `typescript/` includes the post-SDK project, Docker files and all. Name the project and a path filter.
-- The artifact suites split each inventory across part files named `<variant>.<inventory>-<index>.gateway-artifact.ts`; `GATEWAY_ARTIFACT_PARTS` in `src/post-sdk/gateway-artifact-parts.ts` gives each inventory's count, and `gateway-artifact-parts.test.ts` checks the two agree. Adding a part means adding its file and updating the count.
+- The artifact suites split each inventory across part files named `<variant>.<inventory>-<index>.gateway-artifact.ts`. A part file's name gives its index, and the part files of its inventory beside it give the count (`src/post-sdk/gateway-artifact-parts.ts`), so adding a part means adding its file with the next index. The files must be numbered 1 to the count: a gap fails every part file of the inventory as it loads. Removing the last part leaves no gap, and the remaining files run its entries.
 - A secret-named `docker run --env` must appear in the redaction list in `src/post-sdk/built-docker-gateway-v2.ts`.

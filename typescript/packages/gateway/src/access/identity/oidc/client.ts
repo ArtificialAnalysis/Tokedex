@@ -17,7 +17,7 @@
 // the SSRF-guarded fetch; the discovered endpoints are checked before use.
 
 import * as oauth from 'oauth4webapi';
-import { AccessApiError, describeError } from '../../contract/index.js';
+import { AccessApiError, describeError, isRecord } from '../../contract/index.js';
 import type { OidcProvider } from './config.js';
 import { endpointProblem, guardedFetch, OidcNetworkError, type Fetcher } from './network.js';
 
@@ -82,7 +82,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
     ? oauth.None()
     : provider.tokenEndpointAuth === 'client_secret_post'
       ? oauth.ClientSecretPost(provider.clientSecret ?? '')
-      : oauth.ClientSecretBasic(provider.clientSecret ?? '');
+      : clientSecretBasic(provider.clientSecret ?? '');
 
   let server: { readonly as: oauth.AuthorizationServer; readonly at: number } | undefined;
   let status: DiscoveryStatus = { state: 'unchecked' };
@@ -172,7 +172,7 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
         // error the provider returned; its description is never echoed.
         params = oauth.validateAuthResponse(as, client, callback.searchParams, expected.state);
       } catch (error) {
-        throw new OidcCallbackError(`the authorization response was refused: ${describeError(error)}`, { cause: error });
+        throw new OidcCallbackError(`the authorization response was refused: ${await describeOidcError(error)}`, { cause: error });
       }
       try {
         const response = await oauth.authorizationCodeGrantRequest(as, client, clientAuth, params, redirectUri, expected.codeVerifier, requestOptions);
@@ -187,10 +187,62 @@ export function createOidcClient(options: OidcClientOptions): OidcClient {
         return { idToken };
       } catch (error) {
         if (error instanceof OidcCallbackError) throw error;
-        throw new OidcCallbackError(`the code exchange or ID token was refused: ${describeError(error)}`, { cause: error });
+        throw new OidcCallbackError(`the code exchange or ID token was refused: ${await describeOidcError(error)}`, { cause: error });
       }
     },
   };
+}
+
+/**
+ * `client_secret_basic` with the id and secret form-encoded (RFC 6749
+ * §2.3.1), except the unreserved `-._~`. oauth4webapi encodes those too, and
+ * Okta refuses a secret whose `-` or `_` arrives as `%2D` or `%5F`; leaving
+ * them as they are is the same value to a server that decodes.
+ */
+export function clientSecretBasic(clientSecret: string): oauth.ClientAuth {
+  const encode = (value: string) => encodeURIComponent(value)
+    .replace(/[!'()*]/gu, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%20/gu, '+');
+  return (_as, client, _body, headers) => {
+    headers.set('authorization', `Basic ${btoa(`${encode(client.client_id)}:${encode(clientSecret)}`)}`);
+  };
+}
+
+/** An OAuth error code as a log may carry it: a short token, never a provider's prose. */
+function errorCode(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[\w.-]{1,64}$/u.test(value) ? value : undefined;
+}
+
+/**
+ * What a refused exchange or callback said, by the error codes oauth4webapi
+ * parsed: an error response's `error`, a refused token request's body
+ * `error`, or each WWW-Authenticate challenge's scheme and `error` parameter,
+ * or the body's when the challenge has none (Okta's `invalid_client`). Their
+ * causes are parsed values, not errors, and a description, the callback's
+ * query or a token is never echoed.
+ */
+async function describeOidcError(error: unknown): Promise<string> {
+  if (error instanceof oauth.AuthorizationResponseError || error instanceof oauth.ResponseBodyError) {
+    const status = error instanceof oauth.ResponseBodyError ? `the provider answered ${error.status}` : 'the provider returned an error';
+    return `${status}: ${errorCode(error.error) ?? 'an error code that is not a token'}`;
+  }
+  if (!(error instanceof oauth.WWWAuthenticateChallengeError)) {
+    // oauth4webapi's own errors carry what they refused as the cause (an ID
+    // token, a response, the parsed claims, or a JSON parse error that quotes
+    // the provider's text), so only the message and the code are told.
+    const own = error instanceof oauth.OperationProcessingError || error instanceof oauth.UnsupportedOperationError;
+    if (!(error instanceof Error) || (!own && (error.cause === undefined || error.cause instanceof Error))) return describeError(error);
+    const code = errorCode((error as { code?: unknown }).code);
+    return code === undefined ? error.message : `${error.message} (${code})`;
+  }
+  const codes = error.cause.map((challenge) => errorCode(challenge.parameters.error)).filter((code) => code !== undefined);
+  if (codes.length === 0) {
+    const body: unknown = await error.response.clone().json().catch(() => undefined);
+    const code = isRecord(body) ? errorCode(body.error) : undefined;
+    if (code !== undefined) codes.push(code);
+  }
+  const schemes = [...new Set(error.cause.map((challenge) => challenge.scheme))].join(', ');
+  return `the provider answered ${error.status} with a ${schemes} challenge${codes.length === 0 ? '' : `: ${codes.join(', ')}`}`;
 }
 
 export function oidcRedirectUri(origin: string, providerId: string): string {

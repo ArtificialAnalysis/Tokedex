@@ -239,7 +239,9 @@ async fn provider_hosted_chat_forwards_named_effort_and_refuses_levels_outside_t
         .filter(|provider| chat_efforts(catalogue, provider) == Some(&available))
         .find_map(|provider| {
             Router::builder()
-                .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+                .credentials(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+                }))
                 .transport(upstream.clone())
                 .custom_model(
                     RouterCustomModel::on_provider("team/hosted", provider, UPSTREAM)
@@ -304,7 +306,9 @@ async fn provider_hosted_chat_forwards_named_effort_and_refuses_levels_outside_t
     }
     let implicit = Router::builder()
         .providers([provider])
-        .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap()
@@ -739,7 +743,9 @@ async fn provider_hosted_messages_forwards_adaptive_effort_and_explicit_off() {
     let provider = messages_hosting_provider();
     let upstream = Arc::new(MessagesUpstream::default());
     let router = Router::builder()
-        .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+        }))
         .transport(upstream.clone())
         .custom_model(
             hosted_messages(&provider).with_protocol(RouterCustomProtocol::Messages {
@@ -818,7 +824,9 @@ async fn a_provider_hosted_messages_model_takes_only_the_media_it_declares() {
             hosted_messages(&provider)
         };
         let router = Router::builder()
-            .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+            .credentials(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+            }))
             .transport(upstream.clone())
             .custom_model(model)
             .build()
@@ -946,7 +954,9 @@ async fn a_provider_hosted_model_continues_a_stored_conversation_under_its_provi
         .expect("an installed provider can host a custom model on Responses");
     let upstream = Arc::new(ResponsesUpstream::default());
     let router = Router::builder()
-        .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+        }))
         .transport(upstream.clone())
         .custom_model(hosted(&provider))
         .build()
@@ -1113,7 +1123,9 @@ async fn an_unknown_reserved_router_id_is_never_sent_to_a_provider() {
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers(["fireworks"])
-        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1145,7 +1157,9 @@ async fn unlisted_routing_uses_default_override_header_and_failover_order() {
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers(["fireworks", "deepinfra", "baseten"])
-        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1186,7 +1200,9 @@ async fn unlisted_routing_uses_default_override_header_and_failover_order() {
         .await
         .unwrap();
     let header_only = Router::builder()
-        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap()
@@ -1222,7 +1238,9 @@ async fn unlisted_failover_honors_the_visit_budget_and_treats_generic_404_as_ter
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers(["fireworks", "deepinfra", "baseten"])
-        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1260,7 +1278,9 @@ async fn unlisted_continuation_keeps_its_serving_deployment_after_provider_reord
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers(["fireworks", "deepinfra"])
-        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1304,7 +1324,9 @@ async fn unlisted_follow_ups_make_one_attempt_per_provider_and_stored_turns_stay
     let upstream = Arc::new(Upstream::default());
     let router = Router::new(tokedex::RouterOptions {
         providers: Some(vec!["fireworks".into(), "deepinfra".into()]),
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         transport: Some(upstream.clone()),
         sleep: Some(Arc::new(|_| Box::pin(async {}))),
         ..Default::default()
@@ -1357,7 +1379,9 @@ async fn implicit_passthrough_stays_on_the_reviewed_static_key_apis() {
     let (provider, _, _) = hosting_provider();
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
-        .credentials(Arc::new(|_| Some("fixture-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1390,7 +1414,9 @@ async fn passthrough_prefers_an_eligible_native_api_and_validates_raw_ids() {
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers(["openai"])
-        .credentials(Arc::new(|_| Some("provider-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1443,7 +1469,9 @@ async fn a_passthrough_model_uses_the_provider_hosted_fidelity_rules() {
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers([&provider])
-        .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1484,7 +1512,9 @@ async fn passthrough_messages_defaults_omitted_wire_limits_without_capping_expli
     let upstream = Arc::new(MessagesUpstream::default());
     let router = Router::builder()
         .providers([&provider])
-        .credentials(Arc::new(|_| Some("provider-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
+        }))
         .transport(upstream.clone())
         .build()
         .unwrap();
@@ -1566,7 +1596,9 @@ async fn declared_and_dormant_authority_addresses_take_precedence_over_unlisted_
     let router = || {
         Router::builder()
             .providers([&provider])
-            .credentials(Arc::new(|_| Some("provider-key".into())))
+            .credentials(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
+            }))
             .transport(upstream.clone())
     };
     let catalogue = Catalogue::bundled().unwrap();
@@ -1639,7 +1671,9 @@ async fn passthrough_cannot_shadow_reviewed_models_or_restore_disabled_provider_
     let router = || {
         Router::builder()
             .providers([&provider])
-            .credentials(Arc::new(|_| Some("provider-key".into())))
+            .credentials(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
+            }))
             .transport(upstream.clone())
     };
     let model = reviewed;
@@ -1688,7 +1722,9 @@ async fn a_provider_hosted_chat_model_answers_messages_and_responses_clients_thr
     let provider = translating_chat_provider();
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
-        .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+        }))
         .transport(upstream.clone())
         .custom_model(
             RouterCustomModel::on_provider("team/hosted", &provider, UPSTREAM)
@@ -1762,7 +1798,9 @@ async fn a_provider_hosted_messages_model_answers_a_chat_client_with_its_declare
     let provider = messages_hosting_provider();
     let upstream = Arc::new(MessagesUpstream::default());
     let router = Router::builder()
-        .credentials(Arc::new(|_| Some("provider-key".to_owned())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".to_owned())
+        }))
         .transport(upstream.clone())
         .custom_model(hosted_messages(&provider))
         .build()
@@ -1821,7 +1859,9 @@ async fn a_hosted_group_orders_and_pins_providers_across_native_apis() {
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
         .providers([&second, &first])
-        .credentials(Arc::new(|_| Some("provider-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
+        }))
         .transport(upstream.clone())
         .custom_model(hosted_messages(&second))
         .custom_model_with_price(
@@ -1973,7 +2013,9 @@ async fn a_hosted_group_validates_prices_and_keeps_unlisted_routes_callable() {
     other.listed = false;
     let transport = Arc::new(Upstream::default());
     let router = Router::builder()
-        .credentials(Arc::new(|_| Some("provider-key".into())))
+        .credentials(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
+        }))
         .transport(transport.clone())
         .custom_model_with_price(primary, RouterCustomPrice::tokens("0.100001", "0"))
         .custom_model_with_price(other, RouterCustomPrice::tokens("0", "0.300004"))

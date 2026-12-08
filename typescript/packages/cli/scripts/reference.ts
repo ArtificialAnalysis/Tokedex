@@ -18,6 +18,7 @@ const noteTitles: Record<keyof typeof sharedHelpText, string> = {
   inviteSafety: 'Invitation links',
   workspaceRead: 'Workspace reads',
   workspaceWrite: 'Workspace changes',
+  stagedApproval: 'Staged binding changes',
   catalogueRead: 'Catalogue reads',
   catalogueWrite: 'Catalogue changes',
   publication: 'Catalogue republishing',

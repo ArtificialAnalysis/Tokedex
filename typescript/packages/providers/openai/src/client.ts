@@ -413,8 +413,10 @@ function createOpenAiClient(
     const serializedBody = JSON.stringify(body);
     const { Authorization: _sdkAuthorization, ...unsignedHeaders } = makeHeaders();
     const targetUrl = requestUrl('/v1/responses', (body as { stream?: boolean }).stream === true);
+    let authorized = false;
     try {
       const headers = await apiKey.headers({ method: 'POST', url: targetUrl, headers: unsignedHeaders, body: serializedBody }, ctx.signal);
+      authorized = true;
       throwIfRequestEnded(ctx);
       return await fetchImpl(targetUrl, {
         method: 'POST',
@@ -425,7 +427,8 @@ function createOpenAiClient(
         redirect: 'manual',
       });
     } catch (error) {
-      if (error instanceof ConfigurationError) throw error;
+      // An authorization failure keeps its own type (a refused token exchange is the credential's), as on Chat.
+      if (error instanceof ConfigurationError || (!authorized && !ctx.signal.aborted)) throw error;
       const subkind: NetworkErrorSubkind = openaiNetworkSubkind(error, ctx.signal);
       const message = subkind === 'Abort'
         ? 'openai: request aborted'

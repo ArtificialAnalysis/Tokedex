@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/hero";
+import { AgentStart } from "@/components/agent-start";
 import { SectionCards } from "@/components/section-cards";
 import { JobLinks } from "@/components/job-links";
 import { FeatureCards } from "@/components/feature-cards";
@@ -23,6 +24,9 @@ export default function Home() {
   return (
     <div className="home">
       <Hero />
+      <div className="home-section">
+        <AgentStart />
+      </div>
       <div className="home-section">
         <SectionCards />
       </div>

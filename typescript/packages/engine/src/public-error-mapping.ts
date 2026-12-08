@@ -1,7 +1,7 @@
 import { documentInputPublicMessage, extractRouterErrorData, type RouterErrorData } from '@tokedex/core';
 import { FidelityError, RequestBoundsError } from '@tokedex/core/ir';
 import { CompiledBindingError } from './catalogue/compiled-bindings.js';
-import { CompiledGroupError, CompiledInputModalityRefusal, CompiledProviderExcludedError, CompiledProviderNotServedError, CompiledTargetPermissionError } from './catalogue/compiled-groups.js';
+import { CompiledGroupError, CompiledInputModalityRefusal, earlierWalkFailure, CompiledProviderExcludedError, CompiledProviderNotServedError, CompiledTargetPermissionError } from './catalogue/compiled-groups.js';
 import { CompiledRouterMetadataError } from './catalogue/compiled-router-metadata.js';
 import { compiledGroupPublicMessage, compiledInputModalityMessage, compiledRequestRefusalMessage, CONTINUATION_STATE_TOO_LARGE_REFUSAL, PUBLIC_TOOL_TURN_TOO_LARGE_REFUSAL, STORED_RESPONSE_TOO_LARGE_REFUSAL, STORED_TURN_TOO_LARGE_REFUSAL } from './catalogue/compiled-public-reasons.js';
 import { NativeFallbackCustodyCeilingError } from './catalogue/native-fallback-witness.js';
@@ -51,6 +51,15 @@ export function publicDecision(code: PublicErrorCode, message: string = PUBLIC_E
  * host before it calls this.
  */
 export function publicErrorFor(error: unknown, options: PublicErrorOptions = {}): PublicErrorDecision {
+  const decision = failureDecision(error, options);
+  const walked = earlierWalkFailure(error);
+  // An earlier member's failure of the same kind adds nothing the answer does not say.
+  const earlier = walked === undefined ? undefined : failureDecision(walked.error, {});
+  if (walked === undefined || earlier === undefined || earlier.code === decision.code) return decision;
+  return { ...decision, message: `${decision.message}; an earlier model, ${walked.model}, failed first: ${earlier.message}` };
+}
+
+function failureDecision(error: unknown, options: PublicErrorOptions): PublicErrorDecision {
   if (error instanceof PublicError) return publicDecision(error.code, error.message);
   if (error instanceof RequestBoundsError) return publicDecision('invalid_request', error.message);
   if (error instanceof ResponseContinuationKeyError) return publicDecision('previous_response_not_found');

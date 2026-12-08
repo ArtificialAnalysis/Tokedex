@@ -134,7 +134,26 @@ def _assertion(material: str, profile: Mapping[str, Any], issued: int) -> str:
         raise GatewayError("Configuration", _MATERIAL_ERROR) from None
 
 
-def _failure(reason: str) -> RouterError:
+class CredentialExchangeError(Exception):
+    """A failed exchange with a token endpoint, by a closed reason.
+
+    The reason is one of ``http status <code>``, ``redirect``, ``timeout``, ``network``,
+    ``malformed response``, ``identity source unavailable`` and ``identity token already
+    exchanged``; the HTTP status is the only upstream value it carries.
+    """
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("credential exchange failed: " + reason)
+        self.reason = reason
+
+    @property
+    def answered(self) -> bool:
+        """Whether the token endpoint answered and refused, rather than accepted or went silent."""
+        return self.reason == "redirect" or self.reason.startswith("http status ")
+
+
+def exchange_failure(reason: str) -> RouterError:
+    """The typed error for a failed credential exchange; it never carries a credential."""
     message = "credential exchange failed: " + reason
     base: dict[str, Any] = {"provider": "request-authorization", "model": "", "message": message}
     status = int(reason.removeprefix("http status ")) if reason.startswith("http status ") else 0
@@ -142,7 +161,13 @@ def _failure(reason: str) -> RouterError:
         return NetworkError(NetworkErrorData(subkind="Timeout", **base))
     if reason == "network":
         return NetworkError(NetworkErrorData(subkind="Other", **base))
-    if status in {400, 401, 403}:
+    # An identity source that yields no usable token leaves the credential unusable, as a
+    # refused one does.
+    if reason in {"identity source unavailable", "identity token already exchanged"} or status in {
+        400,
+        401,
+        403,
+    }:
         data = ProviderErrorData(subkind="Authentication", credential_fault=True, **base)
     elif status == 402:
         data = ProviderErrorData(subkind="BadRequest", status_code=402, **base)
@@ -254,63 +279,91 @@ class OAuthTokens:
         issued = math.floor(self._now())
         assertion = _assertion(material, profile, issued)
         timeout = profile["exchangeTimeoutSeconds"]
-        deadline = time.monotonic() + timeout
         try:
-            async with asyncio.timeout(timeout):
-                async with self._client.stream(
-                    "POST",
-                    profile["tokenEndpoint"],
-                    headers={
-                        "content-type": "application/x-www-form-urlencoded",
-                        "accept": "application/json",
-                    },
-                    data={
-                        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                        "assertion": assertion,
-                    },
-                    follow_redirects=False,
-                    timeout=timeout,
-                ) as response:
-                    if 300 <= response.status_code < 400:
-                        raise _failure("redirect")
-                    if not 200 <= response.status_code < 300:
-                        raise _failure(f"http status {response.status_code}")
-                    content = bytearray()
-                    empty = 0
-                    async for chunk in response.aiter_bytes():
-                        if time.monotonic() >= deadline:
-                            raise _failure("timeout")
-                        empty = empty + 1 if not chunk else 0
-                        if empty > 1024 or len(content) + len(chunk) > _MAX_BYTES:
-                            raise _failure("malformed response")
-                        content.extend(chunk)
-                    try:
-                        body: Any = json.loads(content.decode("utf-8"))
-                        token, expiry = body["access_token"], body["expires_in"]
-                        kind = body.get("token_type", "bearer")
-                        if (
-                            not isinstance(token, str)
-                            or len(token) > 8192
-                            or not re.fullmatch(r"[\x21-\x7e]+", token)
-                            or type(expiry) is not int
-                            or not profile["refreshSkewSeconds"] < expiry <= 2**53 - 1
-                            or not isinstance(kind, str)
-                            or kind.lower() != "bearer"
-                        ):
-                            raise ValueError
-                        until = (
-                            issued
-                            + min(expiry, profile["assertionLifetimeSeconds"])
-                            - profile["refreshSkewSeconds"]
-                        )
-                        if self._now() >= until:
-                            raise ValueError
-                        return _Token(token, until)
-                    except (ValueError, TypeError, KeyError, AttributeError):
-                        raise _failure("malformed response") from None
-        except (TimeoutError, httpx2.TimeoutException):
-            raise _failure("timeout") from None
-        except (GatewayError, RouterError):
-            raise
-        except Exception:
-            raise _failure("network") from None
+            content = await post_token_request(
+                self._client,
+                profile["tokenEndpoint"],
+                headers={
+                    "content-type": "application/x-www-form-urlencoded",
+                    "accept": "application/json",
+                },
+                data={
+                    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                    "assertion": assertion,
+                },
+                timeout=timeout,
+            )
+        except CredentialExchangeError as error:
+            raise exchange_failure(error.reason) from None
+        try:
+            body: Any = json.loads(content.decode("utf-8"))
+            token, expiry = body["access_token"], body["expires_in"]
+            kind = body.get("token_type", "bearer")
+            if (
+                not isinstance(token, str)
+                or len(token) > 8192
+                or not re.fullmatch(r"[\x21-\x7e]+", token)
+                or type(expiry) is not int
+                or not profile["refreshSkewSeconds"] < expiry <= 2**53 - 1
+                or not isinstance(kind, str)
+                or kind.lower() != "bearer"
+            ):
+                raise ValueError
+            until = (
+                issued
+                + min(expiry, profile["assertionLifetimeSeconds"])
+                - profile["refreshSkewSeconds"]
+            )
+            if self._now() >= until:
+                raise ValueError
+            return _Token(token, until)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise exchange_failure("malformed response") from None
+
+
+async def post_token_request(
+    client: httpx2.AsyncClient,
+    url: str,
+    *,
+    headers: Mapping[str, str],
+    timeout: float,
+    data: Mapping[str, str] | None = None,
+    content: bytes | None = None,
+) -> bytes:
+    """POST one token request and return its whole body.
+
+    Redirects are never followed, a failed response's body is never read, and every failure
+    is a :class:`CredentialExchangeError`.
+    """
+    deadline = time.monotonic() + timeout
+    try:
+        async with asyncio.timeout(timeout):
+            async with client.stream(
+                "POST",
+                url,
+                headers=dict(headers),
+                data=None if data is None else dict(data),
+                content=content,
+                follow_redirects=False,
+                timeout=timeout,
+            ) as response:
+                if 300 <= response.status_code < 400:
+                    raise CredentialExchangeError("redirect")
+                if not 200 <= response.status_code < 300:
+                    raise CredentialExchangeError(f"http status {response.status_code}")
+                body = bytearray()
+                empty = 0
+                async for chunk in response.aiter_bytes():
+                    if time.monotonic() >= deadline:
+                        raise CredentialExchangeError("timeout")
+                    empty = empty + 1 if not chunk else 0
+                    if empty > 1024 or len(body) + len(chunk) > _MAX_BYTES:
+                        raise CredentialExchangeError("malformed response")
+                    body.extend(chunk)
+                return bytes(body)
+    except CredentialExchangeError:
+        raise
+    except (TimeoutError, httpx2.TimeoutException):
+        raise CredentialExchangeError("timeout") from None
+    except Exception:
+        raise CredentialExchangeError("network") from None

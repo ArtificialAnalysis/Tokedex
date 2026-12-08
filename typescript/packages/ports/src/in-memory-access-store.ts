@@ -285,12 +285,32 @@ export function createInMemoryAccessStore(options: InMemoryAccessStoreOptions = 
       const recordRevisions = new Map<string, number>();
       const keyNow = (keyId: string) => (stagedKeys.has(keyId) ? stagedKeys.get(keyId) ?? undefined : keys.get(keyId));
       const entityNow = (id: string) => (stagedEntities.has(id) ? stagedEntities.get(id) ?? undefined : entities.get(id));
+      // The ids holding each unique key, built on the first check and moved
+      // with each staged write, so a commit of many writes is not a scan of
+      // every entity per write.
+      const slotOf = (entity: StoredEntity) => `${entity.namespace}\u0000${entity.kind}\u0000${entity.uniqueKey}`;
+      let holders: Map<string, Set<string>> | undefined;
+      const hold = (id: string, entity: StoredEntity | undefined) => {
+        if (holders === undefined || entity === undefined || entity.uniqueKey === null || entity.deletedAt !== null) return;
+        const slot = slotOf(entity);
+        const ids = holders.get(slot);
+        if (ids === undefined) holders.set(slot, new Set([id]));
+        else ids.add(id);
+      };
+      const stageEntity = (id: string, next: StoredEntity | null) => {
+        const before = entityNow(id);
+        if (holders !== undefined && before !== undefined && before.uniqueKey !== null) holders.get(slotOf(before))?.delete(id);
+        stagedEntities.set(id, next);
+        hold(id, next ?? undefined);
+      };
       const liveHolder = (candidate: StoredEntity): StoredEntity | undefined => {
-        const ids = new Set([...entities.keys(), ...stagedEntities.keys()]);
-        for (const id of ids) {
+        if (holders === undefined) {
+          holders = new Map();
+          for (const id of new Set([...entities.keys(), ...stagedEntities.keys()])) hold(id, entityNow(id));
+        }
+        for (const id of holders.get(slotOf(candidate)) ?? []) {
           const entity = entityNow(id);
-          if (entity !== undefined && entity.deletedAt === null && entity.namespace === candidate.namespace && entity.kind === candidate.kind
-            && entity.uniqueKey === candidate.uniqueKey && entity.id !== candidate.id) return entity;
+          if (entity !== undefined && entity.deletedAt === null && entity.uniqueKey === candidate.uniqueKey && entity.id !== candidate.id) return entity;
         }
         return undefined;
       };
@@ -317,7 +337,7 @@ export function createInMemoryAccessStore(options: InMemoryAccessStoreOptions = 
         const matches = op.expectedRevision === null ? before === undefined : before?.recordRevision === op.expectedRevision;
         if (!matches) throw new AccessRecordConflictError(id);
         if (op.op === 'purge_entity') {
-          stagedEntities.set(id, null);
+          stageEntity(id, null);
           recordRevisions.delete(id);
           continue;
         }
@@ -325,7 +345,7 @@ export function createInMemoryAccessStore(options: InMemoryAccessStoreOptions = 
         if (next.uniqueKey !== null && next.deletedAt === null && liveHolder(next) !== undefined) {
           throw new AccessUniqueConflictError(next.namespace, next.kind, next.uniqueKey);
         }
-        stagedEntities.set(id, next);
+        stageEntity(id, next);
         recordRevisions.set(id, next.recordRevision);
       }
       for (const [keyId, key] of stagedKeys) {

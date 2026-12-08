@@ -18,7 +18,7 @@ use tokedex_engine::EngineError as Error;
 mod common;
 use common::FixtureEngine as Router;
 use futures::StreamExt;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
 use tokedex_engine::EngineOptions as RouterOptions;
 
@@ -160,11 +160,7 @@ fn fixture(budget: usize) -> Fixture {
     let deployment_ids =
         std::array::from_fn(|i| members[i]["deploymentId"].as_str().unwrap().to_owned());
     let providers = std::array::from_fn(|i| members[i]["providerId"].as_str().unwrap().to_owned());
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[&model]);
     Fixture {
         authority,
         model,
@@ -199,7 +195,9 @@ fn client(
     let router = Router::new(RouterOptions {
         authority: Some(fixture.authority.clone()),
         credentials: Some(Arc::new(move |key| {
-            (key != first_key || read.load(Ordering::SeqCst)).then(|| "obvious-fixture-key".into())
+            (!key.ends_with("_WORKLOAD_IDENTITY")
+                && (key != first_key || read.load(Ordering::SeqCst)))
+            .then(|| "obvious-fixture-key".into())
         })),
         transport: Some(replay.clone()),
         observer: Some(Arc::new(move |event: &LifecycleEvent| {

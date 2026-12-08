@@ -38,7 +38,8 @@ function rejectOptOutNearMisses(value: Record<string, unknown>, source: string):
 export const MASTER_KEY_VERIFIER_GUIDANCE =
   'the one-way verifier of the master key (hmac1:v1:…), never the key itself. Copy it from a ' +
   'wizard-written store (~/.tokedex/config.json), or compute it in an authoring script with ' +
-  'computeMasterKeyVerifier from @tokedex/gateway — see docs/hardening.md ("Master key").';
+  'computeMasterKeyVerifier from @tokedex/gateway; see ' +
+  'https://github.com/ArtificialAnalysis/Tokedex/blob/main/docs/hardening.md#master-key';
 
 export function narrowServer(value: unknown): GatewayConfig['server'] {
   if (!isObject(value)) throw new GatewayError('Configuration', 'config: server must be an object');

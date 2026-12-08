@@ -121,7 +121,7 @@ function nativeWire(dialect: string) {
 interface ListedGroupFacts {
   readonly groupId: string;
   readonly enabled: boolean;
-  readonly addressable?: false;
+  readonly addressable?: false | undefined;
   readonly discovery?: { readonly listed?: boolean };
   readonly publicModelId: string;
   readonly operation: { readonly providerDialectId: string };
@@ -283,6 +283,23 @@ function exposureServes(
   );
 }
 
+type SelectedCell = Pick<
+  MatrixCell,
+  "slug" | "protocol" | "scenario" | "client"
+>;
+
+const selectedKey = (cell: SelectedCell, key: string) =>
+  JSON.stringify([cell.slug, cell.protocol, cell.scenario, cell.client, key]);
+
+/** Every fixture key each cell sends, as reachableKeys looks it up. */
+function selectedKeys(cells: readonly SelectedCell[]): ReadonlySet<string> {
+  return new Set(
+    cells.flatMap((cell) =>
+      cellFixtureKeys(cell).map((key) => selectedKey(cell, key)),
+    ),
+  );
+}
+
 function reachableKeys(
   exposures: ReturnType<typeof publicExposures>,
   witness: RecordingWitness,
@@ -291,10 +308,7 @@ function reachableKeys(
     nativeOperation: string;
     capabilityId: string | null;
   },
-  selectedCells?: readonly Pick<
-    MatrixCell,
-    "slug" | "protocol" | "scenario" | "client"
-  >[],
+  selected?: ReadonlySet<string>,
 ) {
   const keys = new Set<string>();
   for (const exposure of exposures) {
@@ -307,14 +321,17 @@ function reachableKeys(
           clients.some(
             (client) =>
               runnable(client, scenario, key, exposure) &&
-              (selectedCells === undefined ||
-                selectedCells.some(
-                  (cell) =>
-                    cell.slug === group.publicModelId &&
-                    cell.protocol === nativeWire(group.clientDialectId) &&
-                    cell.scenario === scenario &&
-                    cell.client === client &&
-                    cellFixtureKeys(cell).includes(key),
+              (selected === undefined ||
+                selected.has(
+                  selectedKey(
+                    {
+                      slug: group.publicModelId,
+                      protocol: nativeWire(group.clientDialectId),
+                      scenario,
+                      client,
+                    },
+                    key,
+                  ),
                 )),
           )
         )
@@ -380,11 +397,12 @@ const atomKey = (atom: {
     atom.parameters,
   ]);
 
+type RecordingCoverProposal = ReturnType<typeof proposeRecordingCover>;
+
 function persistedAssignments(
-  runtime: CatalogueRuntime,
+  initial: RecordingCoverProposal,
   data: RecordingCoverData,
 ) {
-  const initial = proposeRecordingCover(runtime);
   return data.assignments.flatMap(({ witness, atoms }) => {
     const ids = new Set(atoms.map((atom) => canonicalJson(atom)));
     return [...ids].map((key) => {
@@ -409,15 +427,15 @@ function persistedAssignments(
 function partitionAssignments(
   runtime: CatalogueRuntime,
   data: RecordingCoverData,
+  initial: RecordingCoverProposal,
 ) {
-  const initial = proposeRecordingCover(runtime);
   const primary: ReturnType<typeof persistedAssignments> = [];
   const basic: ReturnType<typeof persistedAssignments> = [];
   const stale: ReturnType<typeof persistedAssignments> = [];
   const seen = new Set<string>();
   const pairs = new Set<string>();
   const exposures = publicExposures(runtime);
-  for (const assignment of persistedAssignments(runtime, data)) {
+  for (const assignment of persistedAssignments(initial, data)) {
     const atom = initial.obligations[assignment.obligationId];
     if (!seen.has(assignment.obligationId) || atom?.kind !== "basic-response") {
       primary.push(assignment);
@@ -455,7 +473,7 @@ export function proposeCoverData(
   existing?: RecordingCoverData,
 ): RecordingCoverData {
   const persisted = existing
-    ? partitionAssignments(runtime, existing)
+    ? partitionAssignments(runtime, existing, proposeRecordingCover(runtime))
     : undefined;
   const proposal = proposeRecordingCover(
     runtime,
@@ -546,11 +564,13 @@ export function recordingCoverPolicy(
   protectedRetentions: readonly RecordingRetention[],
 ) {
   const exposures = publicExposures(runtime);
-  const selectedCells = buildMatrixCells({
-    ...runtime.compiled,
-    deploymentGroups: exposures.map(({ group }) => group),
-  } as CompiledAuthorityDocument);
-  const retainedWorkflows = [
+  const selectedCellKeys = selectedKeys(
+    buildMatrixCells({
+      ...runtime.compiled,
+      deploymentGroups: exposures.map(({ group }) => group),
+    } as CompiledAuthorityDocument),
+  );
+  const retainedWorkflowKeys = selectedKeys([
     // The ordinary matrix samples other Google routes. These two direct
     // workflows still witness the assigned native tool and history contracts.
     // They select cover requirements only, not replay cells or new assignments.
@@ -566,9 +586,9 @@ export function recordingCoverPolicy(
       scenario: "non-agent-transcript-replay",
       client: "curl",
     },
-  ];
+  ]);
   const initial = proposeRecordingCover(runtime);
-  const persisted = partitionAssignments(runtime, data);
+  const persisted = partitionAssignments(runtime, data, initial);
   const assignments = persisted.primary;
   const proposal = proposeRecordingCover(runtime, assignments);
   const approved = new Set<string>();
@@ -606,8 +626,13 @@ export function recordingCoverPolicy(
     const reachable = reachableKeys(exposures, witness, atom);
     // Retain existing recorded evidence approvals, but require only keys a
     // maintained representative cell can actually produce.
-    const selected = reachableKeys(exposures, witness, atom, selectedCells);
-    const retained = reachableKeys(exposures, witness, atom, retainedWorkflows);
+    const selected = reachableKeys(exposures, witness, atom, selectedCellKeys);
+    const retained = reachableKeys(
+      exposures,
+      witness,
+      atom,
+      retainedWorkflowKeys,
+    );
     for (const key of keys) {
       if (!reachable.has(key)) continue;
       const coordinate = coordinateId({

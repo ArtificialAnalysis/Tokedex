@@ -107,6 +107,9 @@ describe('foundation route table', () => {
       'GET /observability/v1/traces/:id',
       'GET /observability/v1/usage',
       'GET /observability/v1/usage/series',
+      'POST /control/v1/staged-changes',
+      'POST /control/v1/staged-changes/:stagedId/approve',
+      'POST /control/v1/staged-changes/:stagedId/preview',
     ]);
   });
 

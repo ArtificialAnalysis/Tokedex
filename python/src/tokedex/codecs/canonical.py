@@ -2159,7 +2159,14 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
                 messages[-1][field] = messages[-1].get(field, "") + text
             assistant_group = group
         else:
-            refuse("$.input", f"Chat Completions cannot carry {kind}")
+            raise FidelityError(
+                [
+                    FidelityIssue(
+                        path=path, feature=kind, reason="Chat has no exact item representation"
+                    )
+                ],
+                "request",
+            )
     flush_attachments()
     if control_issues:
         raise FidelityError(control_issues, "request")

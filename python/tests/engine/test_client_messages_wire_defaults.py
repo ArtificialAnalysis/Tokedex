@@ -15,8 +15,8 @@ from tokedex.engine.runtime import CallOptions
 Json = dict[str, Any]
 
 
-def _credential(_name: str) -> str:
-    return "obvious-fixture-key"
+def _credential(name: str) -> str | None:
+    return None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
 
 
 def _inventory() -> list[tuple[Json, Json]]:

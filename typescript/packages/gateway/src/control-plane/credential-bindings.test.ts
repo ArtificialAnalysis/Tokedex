@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PROVIDER_DESCRIPTORS, type ProviderDescriptor } from '@tokedex/engine';
 import { sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
 
-import { compiledCredentials, listCredentialBindings, type CredentialBinding } from './credential-bindings.js';
+import { compiledCredentials, listCredentialBindings, type CredentialBinding, type CredentialBindingReads } from './credential-bindings.js';
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { testEnv } from '../test-env.fixtures.js';
 import type { StoreState } from '../config/store-state.js';
@@ -80,6 +80,32 @@ describe('credential bindings — gateway', () => {
     const bindings = listCredentialBindings(compiled(), testEnv({ GOOGLE_AI_API_KEY: 'sk-g' }));
     assert.deepEqual(rows(bindings).find((b) => b.source === 'environment'), { name: 'GOOGLE_AI_API_KEY', source: 'environment', providers: ['google'] });
     assert.ok(!bindings.some((b) => b.name === 'GEMINI_API_KEY'), 'the unsatisfied primary spelling must not also appear');
+  });
+
+  it('warns that a key or key pool beside a workload identity principal is ignored, and what to fix when the principal cannot be used', () => {
+    const principal = '{"identityProviderId":"idp-fixture","serviceAccountId":"sa-fixture","source":"pod"}';
+    const bound = { TOKEDEX_IDENTITY_SOURCES: JSON.stringify({ pod: { file: '/var/run/secrets/tokens/openai', binding: 'OPENAI_WORKLOAD_IDENTITY' } }) };
+    const warnings = (env: Record<string, string>, reads: CredentialBindingReads = {}, state = compiled()) =>
+      listCredentialBindings(state, testEnv(env), reads).flatMap(({ name, warning, ignored }) => (warning === undefined ? [] : [{ name, warning, ...(ignored === undefined ? {} : { ignored }) }]));
+    // The principal's own row is not warned: it is the credential in use.
+    assert.deepEqual(warnings({ ...bound, OPENAI_API_KEY: 'sk-o', OPENAI_WORKLOAD_IDENTITY: principal, ANTHROPIC_API_KEY: 'sk-a' }), [
+      { name: 'OPENAI_API_KEY', warning: 'Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.', ignored: { by: 'OPENAI_WORKLOAD_IDENTITY', what: 'key' } },
+    ]);
+    assert.deepEqual(warnings({ ...bound, OPENAI_WORKLOAD_IDENTITY: principal }, { pooledReferences: new Set(['OPENAI_API_KEY']) }), [
+      { name: 'OPENAI_API_KEY', warning: 'Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. It is used in place of this key pool, in the workspaces the pool serves.', ignored: { by: 'OPENAI_WORKLOAD_IDENTITY', what: 'key pool' } },
+    ]);
+    // A stored key custody cannot read yet is not set, so it changes nothing beside a principal.
+    assert.deepEqual(warnings({ ...bound, OPENAI_WORKLOAD_IDENTITY: principal }, { sealedReady: () => false }, compiled(['OPENAI_API_KEY'])), []);
+    assert.deepEqual(warnings({ OPENAI_WORKLOAD_IDENTITY: principal }), [{ name: 'OPENAI_WORKLOAD_IDENTITY',
+      warning: 'OPENAI_WORKLOAD_IDENTITY names an identity source that TOKEDEX_IDENTITY_SOURCES does not bind to it, so requests to OpenAI fail. '
+        + 'Bind that source to OPENAI_WORKLOAD_IDENTITY, or remove OPENAI_WORKLOAD_IDENTITY to use a key.' }]);
+    // A principal of only whitespace is set, so it is refused as invalid rather than making way for the key.
+    assert.deepEqual(warnings({ ...bound, OPENAI_API_KEY: 'sk-o', OPENAI_WORKLOAD_IDENTITY: '   ' }), [
+      { name: 'OPENAI_API_KEY', warning: 'Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.', ignored: { by: 'OPENAI_WORKLOAD_IDENTITY', what: 'key' } },
+      { name: 'OPENAI_WORKLOAD_IDENTITY', warning: 'OPENAI_WORKLOAD_IDENTITY is not a valid workload identity principal, so requests to OpenAI fail. Correct it, or remove OPENAI_WORKLOAD_IDENTITY to use a key.' },
+    ]);
+    assert.deepEqual(warnings({ OPENAI_API_KEY: 'sk-o' }), [], 'a key alone is used');
+    assert.deepEqual(warnings({ ...bound, OPENAI_WORKLOAD_IDENTITY: principal }), [], 'a principal alone is used');
   });
 
   it('reports only stored credentials when a compiled store carries no authoring', () => {

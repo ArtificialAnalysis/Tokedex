@@ -28,6 +28,6 @@
     "allowArbitraryExtensions": true,
     "jsx": "react-jsx"
   },
-  "include": ["vitest.config.ts", "vitest.durations.config.ts", "vitest.shared.ts", "vitest.node-test.ts", "packages/*/vitest.config.ts", "packages/providers/*/vitest.config.ts", "scripts/export-docs-data*.ts", "packages/*/src/**/*", "packages/gateway-dashboard/frontend/**/*.test.tsx", "packages/_live-conformance/src/**/*", "packages/providers/*/src/**/*", "../docker/verify-compiled-gateway-image*.ts", "../docker/in-container/**/*.ts"],
+  "include": ["vitest.config.ts", "vitest.shared.ts", "vitest.node-test.ts", "packages/*/vitest.config.ts", "packages/providers/*/vitest.config.ts", "scripts/export-docs-data*.ts", "packages/*/src/**/*", "packages/gateway-dashboard/frontend/**/*.test.tsx", "packages/_live-conformance/src/**/*", "packages/providers/*/src/**/*", "../docker/verify-compiled-gateway-image*.ts", "../docker/in-container/**/*.ts"],
   "exclude": ["node_modules"]
 }

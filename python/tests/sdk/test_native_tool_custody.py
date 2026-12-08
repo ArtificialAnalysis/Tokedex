@@ -96,7 +96,9 @@ def test_owned_tool_handles_restore_native_state_across_clients(
 
         def router(owner: str) -> Router:
             return Router(
-                credentials=lambda _: "obvious-fixture-key",
+                credentials=lambda name: (
+                    None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
+                ),
                 http_client=client,
                 continuation=RouterContinuationOptions(
                     store=store, lease_store=leases, owner_key=owner
@@ -458,3 +460,71 @@ def test_public_tool_history_reserves_the_shared_record_bound_before_dispatch() 
     )
     with pytest.raises(FidelityError, match="bounded record"):
         custody.check()
+
+
+def test_a_group_without_custody_reads_another_groups_tool_handle_as_a_plain_call_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = load_runtime()
+    compiled = runtime["compiled"]
+    group = next(
+        group
+        for group in compiled["deploymentGroups"]
+        if group["enabled"]
+        and group["clientDialectId"] == "anthropic.messages"
+        and group["operation"]["providerDialectId"] == "anthropic.messages"
+        and not supports(group)
+    )
+    deployment = next(
+        row for row in compiled["deployments"] if row["deploymentId"] == group["deploymentIds"][0]
+    )
+    group.update(publicModelId="fixture-claude", deploymentIds=[deployment["deploymentId"]])
+    compiled.update(deploymentGroups=[group], deployments=[deployment], modelGroups=[])
+    monkeypatch.setattr("tokedex.engine.runtime.load_runtime", lambda: copy.deepcopy(runtime))
+    omit_installed_router_rows(monkeypatch)
+    sent: list[Json] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_fixture",
+                "type": "message",
+                "role": "assistant",
+                "model": deployment["upstreamModelId"],
+                "content": [{"type": "text", "text": "done"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 3, "output_tokens": 2},
+            },
+        )
+
+    # A Gemini Group issued this handle; the client then switched to Claude.
+    handle = "tokedex_public_tool_00000000-0000-4000-8000-000000000000_0"
+    history: list[MessageParam] = [
+        {"role": "user", "content": "hello"},
+        {
+            "role": "assistant",
+            "content": [{"type": "tool_use", "id": handle, "name": "lookup", "input": {}}],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": handle, "content": "done"}],
+        },
+    ]
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(respond)) as client,
+        Router(
+            credentials=lambda name: (
+                None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
+            ),
+            http_client=client,
+            continuation=RouterContinuationOptions(
+                store=create_in_memory_response_continuation_store(),
+                lease_store=create_in_memory_continuation_lease_store(),
+                owner_key="fixture-owner",
+            ),
+        ) as router,
+    ):
+        router.messages.create(model="fixture-claude", messages=history, max_tokens=64)
+    assert [block["id"] for block in sent[0]["messages"][1]["content"]] == [handle]

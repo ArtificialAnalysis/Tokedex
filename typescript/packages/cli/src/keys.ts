@@ -95,7 +95,7 @@ function rotationOutcomeUnknown(grace: Grace | undefined): CliError {
   return new CliError(7, 'REQUEST_TIMEOUT', 'The gateway request timed out; whether the key was rotated could not be determined.',
     `Do not repeat rotation blindly. Inspect the key's secret generations with ${commandName} api-keys view before rotating again. A rotation that did commit delivered no credential${grace === 'now'
       ? ', and with --grace now it would already have ended the previous secret.'
-      : '; the previous secret would keep working until its grace window ends.'} Requests are limited to 3 seconds and are not retried. No token is displayed as a fallback.`);
+      : '; the previous secret would keep working until its grace window ends.'} Requests are not retried; allow longer with --timeout <seconds> or TOKEDEX_TIMEOUT. No token is displayed as a fallback.`);
 }
 
 function rotatedResponseInvalid(): CliError {
@@ -341,11 +341,15 @@ export async function providerKeysList(parsed: ParsedCommand, env: Environment):
     // gateway does not say, and a stored credential no binding claims has none.
     const kind = entry.kind;
     if (kind !== undefined && !CREDENTIAL_KINDS.includes(kind as NonNullable<Binding['kind']>)) throw invalidResponse();
-    const listed = { name: entry.name, source: entry.source, ...(kind === undefined ? {} : { kind: kind as NonNullable<Binding['kind']> }) } satisfies Pick<Binding, 'name' | 'source' | 'kind'>;
+    // A key ignored beside a workload identity principal, or a principal the gateway cannot use, and what to do.
+    const warning = entry.warning;
+    if (warning !== undefined && !text(warning, [connection.token])) throw invalidResponse();
+    const listed = { name: entry.name, source: entry.source, ...(kind === undefined ? {} : { kind: kind as NonNullable<Binding['kind']> }),
+      ...(warning === undefined ? {} : { warning }) } satisfies Pick<Binding, 'name' | 'source' | 'kind' | 'warning'>;
     const setting = entry.setting;
     if (setting === undefined) return listed;
     if (!record(setting) || !text(setting.label, [connection.token]) || (setting.value !== null && !text(setting.value, [connection.token]))) throw invalidResponse();
-    return { ...listed, setting: { label: setting.label, value: setting.value } } satisfies Pick<Binding, 'name' | 'source' | 'kind' | 'setting'>;
+    return { ...listed, setting: { label: setting.label, value: setting.value } } satisfies Pick<Binding, 'name' | 'source' | 'kind' | 'warning' | 'setting'>;
   });
   return { bindings: maskedOutput({ request: { method: 'GET', path }, response: value, output: { records } }, [connection.token]).records };
 }

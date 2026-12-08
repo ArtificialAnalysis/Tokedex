@@ -202,10 +202,11 @@ drawer, as the key is minted or later on its Budget tab, or with `PATCH` or
 gets. After the mint, the key's holder and its workspace's admins and viewers
 can read it, in the key drawer's Budget tab or through the budgets routes
 (§7), but not change or remove it. The dashboard's one-click first key
-(**Use with Claude Code**) takes the Coding agent template's budget, but not
-its lifetime: it calls every model and never expires, unless the workspace's
-key preview bounds either. Home's quick-start key and a key from the create-key
-drawer default to every model and no expiry too. A key minted without a
+(**Use with Claude Code**) calls every model and takes the Coding agent
+template's budget and lifetime, 30 days as seeded; a key no one holds gets 30
+days. Home's quick-start key calls every model and expires in 30 days. The
+workspace's policy or the holder's access end can make either expire sooner.
+A key from the create-key drawer defaults to every model and no expiry. A key minted without a
 template, as one whose every field was chosen by hand is, gets no budget from
 the mint, so set `keyBudgetDefault` (§6.4) to cap every key.
 `GET /control/v1/templates` lists the templates and how many live keys used
@@ -606,6 +607,16 @@ keys and personal access tokens, offboarding, issuing a reset link, changing
 the sign-in settings, binding identity-provider groups, applying a policy file,
 and assigning or inviting into an admin-grade role.
 
+A sign-in or a confirmation through an identity provider counts from the ID
+token's `auth_time`, when the person last signed in at the provider, capped at
+now. So one login at the provider approves at most one staged change, whichever
+session it reaches. A provider that still holds a session can sign a person in
+again without a password, so the gateway session's own start does not count. A
+sign-in whose token carries no `auth_time` is not recent. "Confirm it's you"
+through a provider asks for a new login (`prompt=login`), and an `auth_time`
+more than 120 seconds before the round trip began is refused under either
+`stepUp` setting (§5.1).
+
 A key has no person to ask, so a bearer key is not asked. But an action whose
 target is admin-grade (assigning or inviting into an admin-grade role, or
 disabling, enabling or editing a person who holds one) is refused outright to a
@@ -636,7 +647,7 @@ POST /control/v1/invites
 - `expiresInHours`: the link's lifetime, in whole hours. An admin-grade invite
   that leaves it out gets 24.
 - `methods`: how the link may be accepted,
-  `{"password": true, "providers": ["okta"]}`, where `providers` lists ids
+  `{"password": true, "providers": ["company"]}`, where `providers` lists ids
   from the providers file (§5.1). A field left out takes its default: a
   password while password sign-in is on and single sign-on is not required,
   and every configured identity provider once `TOKEDEX_PUBLIC_URL` is set.
@@ -705,7 +716,7 @@ The file is `{ providers: [ … ] }`, with at most 16 providers. Each provider:
 | `scopes` | list of strings | `[openid, email, profile, groups]` | 1 to 16 scopes; must include `openid`. |
 | `allowedEmailDomains` | list of strings | `[]` | Up to 64 domains, compared exactly and in lower case: `example.com` does not admit `eu.example.com`. Required by `emailVerification: provider`, and by `jit: true` unless `hostedDomain` is set. |
 | `hostedDomain` | string | none | When set, JIT, invite pickup at sign-in and linking through this provider admit only an ID token whose `hd` claim equals it (case-insensitive); an invite accepted from its own link, and an identity already linked, are not held to it (§5.3). The claim is Google Workspace's: `hd` names the account's organisation whatever the address's domain. On its own it is enough, `jit: true` included; with `allowedEmailDomains` set too, the address's domain must also be in that list. Trimmed and lower-cased; a blank one refuses the boot. Only Google (`https://accounts.google.com`) sends `hd`: on any other issuer the gateway boots with a warning, and nobody gets in through that provider by JIT, invite pickup at sign-in or linking unless it sends a matching `hd`. It does not vouch for an unverified address, so `emailVerification: provider` still needs `allowedEmailDomains`. |
-| `emailVerification` | `claim` or `provider` | `claim` | `claim`: an address counts as proven only with `email_verified: true`. `provider`: the provider only issues addresses it verified (Entra with verified domains, which never sends the claim). |
+| `emailVerification` | `claim` or `provider` | `claim` | `claim`: an address counts as proven only with `email_verified: true`. `provider`: the provider only issues addresses it verified (Entra with verified domains, which never sends the claim, and Okta's `default` authorization server, which doesn't either). |
 | `jit` | boolean | `false` | Create an account on first sign-in (§5.3). Needs `groups` in `trustedClaims`, since the account's role comes from its groups. |
 | `authoritative` | boolean | `true` | This provider's identities cannot be unlinked by their holder, and a sign-in through it is what keeps that person's personal access tokens working (§10.2). Leave it on for your corporate provider, so that removing someone there ends their access here. |
 | `trustedClaims` | `[groups]` or `[]` | `[groups]` | Whether the gateway reads the groups claim; `groups` is the only claim it can name. A person can often edit their own profile at the provider but not their groups. `[]` reads no groups, and is refused with a non-empty `roleMapping.orgRoles` or `jit: true`. |
@@ -713,10 +724,14 @@ The file is `{ providers: [ … ] }`, with at most 16 providers. Each provider:
 | `roleMapping.orgRoles` | map | `{}` | `owner`, `admin`, `viewer` and `member`, each a list of at most 100 group names or ids of 1 to 256 characters (§5.4); any other key is refused, and so are groups for `owner` without `allowSuperRole: true`. Workspace roles are not here: each workspace binds them (§5.5). |
 | `roleMapping.sync` | `on_login` or `initial` | `on_login` | `on_login` replaces the roles this provider granted with what the mapping says at every sign-in; `initial` applies the mapping only when the account is created. |
 | `roleMapping.allowSuperRole` | boolean | `false` | Whether the mapping may make someone an Owner. Required by any group in `orgRoles.owner`. |
-| `stepUp` | `require_auth_time` or `accept_fresh_login` | `require_auth_time` | For "Confirm it's you" through this provider: `require_auth_time` accepts only an ID token whose `auth_time` shows the person actually signed in again; `accept_fresh_login` accepts any successful round trip. |
+| `stepUp` | `require_auth_time` or `accept_fresh_login` | `require_auth_time` | For "Confirm it's you" through this provider: `require_auth_time` accepts only an ID token whose `auth_time` shows the person actually signed in again; `accept_fresh_login` also accepts a round trip whose token has no `auth_time`, but still refuses an old one. Under either setting a sign-in or a confirmation counts from its `auth_time` (§4.3). |
 | `idTokenAlgorithms` | list | `[RS256, PS256, ES256, EdDSA]` | The ID-token signature algorithms accepted, intersected with what the provider's discovery document advertises. |
 | `allowInsecureHttp` | boolean | `false` | Plain `http` to a loopback issuer, for a local development provider. Never for a remote host. |
 | `allowPrivateNetwork` | boolean | `false` | An issuer at a private or loopback IP address. |
+| `scim.tokenEnv` | string | required | Turns on SCIM provisioning for this provider at `<TOKEDEX_PUBLIC_URL>/scim/v2/<id>` (§5.8). The name of the environment variable holding the bearer token the provider sends, matching `^TOKEDEX_OIDC_[A-Z0-9_]+$`. The variable must be set, at least 43 characters (`openssl rand -base64 32` makes one), and its token is refused if it equals `nextTokenEnv`'s, the provider's client secret, or another provider's SCIM token. |
+| `scim.nextTokenEnv` | string | none | A second token accepted during a rotation (§5.8), held to the same rules. |
+| `scim.linkClaim` | `sub` or `oid` | required | The ID-token claim that carries what the provider sends as a SCIM user's `externalId`: `oid` for Entra's object id (which needs the `profile` scope), or `sub` for Okta's user id, which is the token's subject. Only a signed sign-in whose claim equals a SCIM record's `externalId` joins the two; an address never does. |
+| `scim.groups.key` | `displayName` or `externalId` | required | Set to take SCIM Groups from the provider (§5.8), whose pushed groups then decide its people's roles in place of their tokens' `groups` claim. The value says which attribute of a pushed group bindings name: `externalId` for Entra (the group's object id, as its tokens carry it), `displayName` for Okta, which pushes no group `externalId`. Needs `roleMapping.sync: on_login`; with `initial` the gateway refuses to start. |
 
 Every request to a provider (discovery, the token endpoint, its keys) is held
 to the same address rules, follows no redirect, and is bounded to 5 seconds and
@@ -734,11 +749,11 @@ the gateway's `environment`, and mount the file.
 
 ```yaml
 providers:
-  - id: okta
+  - id: company
     displayName: Example SSO
-    issuer: https://login.example.com/oauth2/default
+    issuer: https://login.example.com
     clientId: tokedex-gateway
-    clientSecretEnv: TOKEDEX_OIDC_OKTA_SECRET
+    clientSecretEnv: TOKEDEX_OIDC_COMPANY_SECRET
     allowedEmailDomains: [example.com]
     jit: true
     roleMapping:
@@ -757,24 +772,32 @@ and someone in none of those groups and bound to no workspace role is refused.
 A sign-in through a provider is decided in this order:
 
 1. An identity already linked to an account signs that person in, after the
-   provider's roles are synchronised (§5.4). A disabled person is refused.
-2. A proven address that an account already holds is refused
+   provider's roles are synchronised (§5.4). A disabled person is refused. At
+   a SCIM provider (§5.8), a record still waiting for its person whose
+   `externalId` equals this token's `scim.linkClaim` is bound to them in the
+   same commit.
+2. At a SCIM provider, an identity whose `scim.linkClaim` equals the
+   `externalId` of a record bound to someone with no link at this provider is
+   linked to that person, who then signs in as in step 1. A record the
+   provider deactivated, or a person on hold, is refused (`user_disabled`).
+3. A proven address that an account already holds is refused
    (`sso_account_exists`): an address never joins an identity to an account by
    itself. That person signs in another way and links the provider from their
    profile, which needs "Confirm it's you".
-3. A pending invite for exactly that proven address is accepted, when it is
+4. A pending invite for exactly that proven address is accepted, when it is
    still usable (unexpired, and no workspace it names archived), lets this
    provider accept it, grants nothing admin-grade, and the provider's domain
    rules (`allowedEmailDomains`, `hostedDomain`, whichever are set) admit it.
    A provider with neither takes up no invite this way. Any other invite is
    accepted from its link.
-4. With `jit: true`, an account is made when the address is proven and
+5. With `jit: true`, an account is made when the address is proven and
    admitted by `allowedEmailDomains` and `hostedDomain` (whichever are set),
    the groups could be read, and the mapping gives the person a role.
-   Otherwise the sign-in is refused (`sso_domain_not_allowed`,
+   Otherwise the sign-in is refused (`sso_email_unverified` for an address
+   that is missing or unproven, `sso_domain_not_allowed`,
    `sso_groups_overage`, `sso_no_role`). Google's own ID tokens carry no
    groups, so JIT straight through Google ends in `sso_no_role`.
-5. Without JIT, the sign-in is refused (`sso_no_account`).
+6. Without JIT, the sign-in is refused (`sso_no_account`).
 
 Linking an identity is held to the same domain rules. Once a person has linked
 one, their local password is removed, unless they have emergency sign-in or the
@@ -828,7 +851,8 @@ A binding is `{ providerId, group, role }`, with `role` one of `admin`,
 
 ```
 PUT /control/v1/workspaces/:workspaceId/idp-bindings
-{"bindings": [{"providerId": "okta", "group": "acme-developers", "role": "developer"}],
+{"bindings": [{"providerId": "company", "group": "acme-developers", "role": "developer",
+               "budget": {"window": "month", "limit": "50.00"}}],
  "acknowledge": "sha256:…"}
 ```
 
@@ -848,7 +872,14 @@ PUT /control/v1/workspaces/:workspaceId/idp-bindings
 - Binding a group hands its role to everyone the provider puts in the group, so
   the route is a stepped-up session only (never a key), the binder must hold
   every permission the role gives, and the change is always reviewed (§6.3).
-- Narrowing or removing a binding takes effect at each person's next sign-in.
+- Narrowing or removing a binding takes effect at each person's next sign-in,
+  or at once for the people a provider pushes with their groups (§5.8).
+- `budget` is optional, and applies only at a provider that pushes its groups
+  (§5.8): each person in the group gets it as their own budget in this
+  workspace. It is per workspace, not an org-wide total. Its window is `day`,
+  `week` or `month`; `total` is refused, because the gateway writes a group
+  default again whenever someone rejoins. Raising or removing one is reviewed
+  as widening.
 - Org Owners and Admins may bind, and so may the workspace's admins unless the
   organisation set `lockIdpBindings` (in its policy, §6.4).
 
@@ -875,6 +906,147 @@ one account with emergency sign-in (an Owner turns it on with
 `PATCH /control/v1/users/:userId` and `{"breakGlass": true}`): the settings warn
 when there is none, because only the master key could sign in while the
 provider is down.
+
+### 5.8 SCIM provisioning
+
+A provider with a `scim` block (§5.1) can push its people to
+`<TOKEDEX_PUBLIC_URL>/scim/v2/<id>` over SCIM 2.0, with the bearer token
+`scim.tokenEnv` names; `docs-website/content/gateway/scim-provisioning.md` is
+the operator's guide, with the Entra and Okta steps. The code is in
+`src/access/scim/`.
+
+- **Records.** Each pushed user is a `scim_user` record in its own `scim`
+  namespace, keyed by the provider and its `externalId`, which is required,
+  unique per provider and never changes. Its SCIM `id` is the record's
+  (`scu_…`), not the person's.
+- **Binding.** A record binds a person only on proof that they are the same
+  identity: a live link at the provider and its issuer under that `externalId`
+  (`sub`, or the Entra `oid` recorded on the link at sign-in). A record whose
+  address someone else holds, or whose person is break-glass or already
+  provisioned by another provider, waits unbound; the person's next sign-in
+  through the provider binds it (§5.3). Otherwise the push creates the person
+  (`via: scim`), with an unverified address that the provider's
+  `allowedEmailDomains` must admit. A provider provisions at most 10,000 live
+  records.
+- **Ownership.** The record a token's claim names decides whose identity it
+  is, on every path that signs it in or attaches it: sign-in, re-authentication,
+  a link from the account page, an invite, JIT and the first account. Each
+  checks while deciding and again inside its commit. A live record bound to
+  another person refuses it (`sso_account_exists`); a tombstone refuses it
+  (`user_disabled`), its own person's included, so a deleted identity neither
+  gets a JIT account nor signs in after a local Enable until it is cleared.
+  A link's recorded `oid` is set once and never replaced: a sign-in, a link or
+  a re-authentication whose token carries another one is refused as a
+  conflict. A record keeps the issuer it was made under, and names no
+  identity of another issuer: a provider id pointed at a new issuer neither
+  signs in nor binds through the old records, and pushes that meet them get
+  409. When a linked person's signed sign-in proves that a record bound to
+  someone else names their identity, the refusal also records the conflict on
+  the record. Sign-in, re-authentication and a confirmation from the account
+  page share one check: the link's `oid` first (a token carrying another one
+  marks nothing), then the record, then the last-Owner waiver, judged again
+  inside the sign-in's commit. On a marked record every request that says
+  `active`, even repeating it, and its `DELETE` get 409, so the provider
+  shows them failed rather than disabling the wrong account. The conflict
+  warning is written only once the mark is stored; a failed write is
+  reported as unrecorded, and the next sign-in retries it. An unverified
+  address is held as a verified one is while a record manages its person,
+  after the provider deleted that record, or when the provider made the
+  person: no JIT account or invite is made at it, so a record whose
+  `externalId` is not the link claim, a re-creation under a new one, or a
+  re-push after a clear cannot leave a second account beside the one it
+  manages.
+- **First sign-in.** A provisioned person's first link is held to the
+  provider's admission rules, as any first link is. With
+  `roleMapping.sync: initial`, a person the push created gets the initial
+  mapping there; one who existed before keeps what they hold. A verified ID
+  token carrying the pushed address marks it verified, unless someone else
+  already holds it verified.
+- **Ownership of the record.** A bound person's name and address follow the
+  record; renaming them in the gateway is refused (`managed_by_scim`), and so
+  is turning on their emergency sign-in. Their status is active only while the
+  provider says `active` and no administrator holds them: an administrator's
+  Disable sets the hold, also on someone the provider already deactivated, and
+  a later `active: true` does not undo it; Enable lifts it.
+  Their roles still come from their groups (§5.4): at sign-in, or as the
+  provider pushes them (**Groups** below). A waiting record
+  that says inactive and would disable the last active Owner when their
+  sign-in binds it is left waiting, and the sign-in completes
+  (`last_admin_kept`). Likewise, when a record refuses the identity of the
+  last active Owner (deleted, or bound to someone else), their sign-in and
+  re-authentication still complete, with a `last_admin_kept` warning:
+  provider data alone never locks them out. Clearing a tombstone keeps an
+  administrator's hold.
+- **Removal.** `active: false` disables the person: their sessions end and their
+  personal keys, personal access tokens and held management keys stop.
+  Workspace automation keys keep working. `DELETE` does the same and leaves
+  the record as a tombstone, also for a record bound to nobody, so the same
+  `externalId` is refused (409) and its identity cannot sign in. Neither
+  offboards anyone; offboarding (§9) also tombstones the person's record.
+  `DELETE /control/v1/sso-providers/:providerId/scim-users/:recordId`
+  (`users.manage` from a recent interactive session, held to the person the
+  record binds, as offboarding is) clears a tombstone
+  (**Allow provisioning again** in the dashboard). The provider's next push
+  then binds the record to the person again if they had signed in through it.
+  Otherwise a person the provider made still holds the address, so the push
+  waits; offboard such a person before clearing, and the push makes a new
+  one.
+- **Groups.** With `scim.groups` set, the provider also pushes SCIM Groups
+  (`scim_group` records, `scg_…` ids; at most 1,000 per provider, 5,000
+  members each, a larger push refused with 400 `tooMany`). Without it, `/Groups` answers 404 and discovery lists no
+  Group, so nothing is stored before the cutover. A group belongs to the
+  issuer that pushed it: after the provider's issuer changes, the old groups
+  answer 404 and give nobody anything. A group binds by the attribute
+  `scim.groups.key` names, so with `externalId` a rename never moves a
+  binding to another group, and with `displayName` a rename leaves every
+  binding naming the old name until it is renamed too. A rename that names
+  the group's own `id` beside `displayName` is accepted.
+  - Members are the provider's own records. A member it has since deleted is
+    left out; anything else is refused (400 `invalidValue`) and changes
+    nothing. A `PUT` replaces the members, so it must send `members` (`[]` for
+    none); a `PATCH` changes the name alone.
+  - Each push moves its members' roles and group default budgets in its own
+    commit, and so does any change to a workspace's bindings, from its route
+    or a policy file. All grants land before any withdrawal, so a push that
+    hands the Owner role to someone else ends with the new holder alone.
+  - Pushed groups govern a person once their record is bound to them, for
+    the provider's current issuer, and not in conflict. Their sign-in then
+    maps the pushed groups, not the token's. Everyone else maps their
+    token's. A push that would change the groups of a record in conflict is
+    refused (409) until you resolve it.
+  - A change that would take the last active Owner's role keeps it
+    (`last_admin_kept`), and that person can still sign in and step up.
+  - The workspace's bindings mark each group the provider has not pushed
+    (`pushed: false`), as after a rename at the provider, and give each pushed
+    group's current name (`groupName`), so a binding that names an object id
+    shows what people call the group.
+- **Group default budgets.** A binding's `budget` (§5.5) becomes each member's
+  `user@workspace` budget there. A person in several bound groups gets the
+  most generous per window; a bound group without a budget adds none, and
+  budgets in different windows each apply. The gateway raises, lowers and
+  removes the budgets it set as memberships and bindings change.
+  - A budget an administrator set, or changed in any field after the gateway
+    set it, is theirs and wins: the groups never change or remove it.
+  - Deleting a group default while the person's groups still give it writes
+    it again in the same commit. To lift it, set the person's own budget.
+  - The gateway writes these budgets as the provider, so a workspace admin's
+    binding change reaches people outside their own reach.
+- **Inventory.** `GET /control/v1/sso-providers/:providerId/scim`
+  (`users.read`) lists the records waiting for their person, the removed ones,
+  the people linked through the provider whom no record provisions, the
+  records in conflict with the person they sign in as, and, at an `oid`
+  provider, how many links have no object id yet.
+- **Audit.** One request is one mutation, journaled as the provider (actor
+  `identity_provider`, reason `scim_sync`; a group push as `scim_group.*`);
+  a retry that changes nothing writes nothing. Disabling the last active Owner is refused (409) with nothing
+  changed.
+- **Replicas.** Every request reads the store first; a replica that cannot
+  answers 503, and the provider retries.
+- **Requests.** A body is read no further than 1 MiB. A resource id that is
+  not one of the gateway's `scu_` ids is 404 before anything is journaled.
+  An attribute with a control, format or line-separator character is 400
+  `invalidValue`. A client whose wrong tokens spent its auth-limiter window
+  gets 429 before any compare, the right token included.
 
 ## 6. Policies
 
@@ -1169,7 +1341,7 @@ workspaces:
       models: [aa/openai, aa/anthropic]
     budget: { window: month, limit: "500.00" }
     idpBindings:
-      - { providerId: okta, group: checkout-developers, role: developer }
+      - { providerId: company, group: checkout-developers, role: developer }
 ```
 
 ## 7. Budgets and limits

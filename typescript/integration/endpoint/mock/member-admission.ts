@@ -159,24 +159,31 @@ function memberAdmission(
       },
     },
   });
+  // Many cells and every resolved scope ask about the same request, and the
+  // engine's answer depends on nothing else: admit each request once.
+  const admitted = new Map<string, ReadonlySet<string>>();
   return (cell, publicModelId, key) => {
     const controls = knownRequestControls(cell, key, reasoningEffort);
     if (controls === undefined) return undefined;
-    return new Set(
-      engine.admittingDeploymentIds(
-        {
-          tenantId: compiled.tenantId,
-          clientDialectId: clientDialectIdForProtocol(cell.protocol),
-          publicModelId,
-        },
-        {
-          model: publicModelId,
-          input: "hello",
-          fidelity: cell.fidelity as "strict" | "best_effort",
-          ...controls,
-        },
-      ),
-    );
+    const clientDialectId = clientDialectIdForProtocol(cell.protocol);
+    const request = {
+      model: publicModelId,
+      input: "hello",
+      fidelity: cell.fidelity as "strict" | "best_effort",
+      ...controls,
+    };
+    const requestKey = JSON.stringify([clientDialectId, request]);
+    let deploymentIds = admitted.get(requestKey);
+    if (deploymentIds === undefined) {
+      deploymentIds = new Set(
+        engine.admittingDeploymentIds(
+          { tenantId: compiled.tenantId, clientDialectId, publicModelId },
+          request,
+        ),
+      );
+      admitted.set(requestKey, deploymentIds);
+    }
+    return deploymentIds;
   };
 }
 

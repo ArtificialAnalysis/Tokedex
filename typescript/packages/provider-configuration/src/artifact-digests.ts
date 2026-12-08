@@ -5,11 +5,19 @@ import { assertSecretFreeArtifact } from './secret-safety.js';
 import { countSecretScan, rememberScannedClean, scannedCleanKey, wasScannedClean } from './proof-cache.js';
 
 export function contentDigest(domain: string, value: JsonValue): `sha256:${string}` {
+  return contentDigestOfCanonicalJson(domain, canonicalJson(value));
+}
+
+/**
+ * contentDigest of the value whose canonical JSON is given, for a caller that
+ * holds the text already. The caller vouches that it is canonicalJson's output.
+ */
+export function contentDigestOfCanonicalJson(domain: string, json: string): `sha256:${string}` {
   const digest = createHash('sha256')
     .update('aa-router-provider-configuration\0', 'utf8')
     .update(domain, 'utf8')
     .update('\0', 'utf8')
-    .update(canonicalJson(value), 'utf8')
+    .update(json, 'utf8')
     .digest('hex');
   return `sha256:${digest}`;
 }

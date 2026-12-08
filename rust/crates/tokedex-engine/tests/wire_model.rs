@@ -10,6 +10,8 @@ use tokedex_core::{
 };
 use tokedex_engine::{CallOptions, CompiledEngine, EngineOptions};
 
+mod common;
+
 #[derive(Default)]
 struct Replay(Mutex<Vec<HttpRequest>>);
 
@@ -57,11 +59,7 @@ async fn wire_model_drives_codec_transport_and_unsigned_replay() {
         let wire = "tenant/fixture wire";
         assert_ne!(upstream, wire);
         deployment["wireModelId"] = json!(wire);
-        authority.as_object_mut().unwrap().remove("contentDigest");
-        authority["contentDigest"] = json!(content_digest(
-            "compiled-provider-configuration.v1/content",
-            &authority
-        ));
+        common::narrow_authority(&mut authority, &[group["publicModelId"].as_str().unwrap()]);
         let replay = Arc::new(Replay::default());
         let engine = CompiledEngine::new(EngineOptions {
             authority: Some(authority),
@@ -164,11 +162,7 @@ fn google_wire_authority() -> (Value, Value) {
         .find(|deployment| deployment["deploymentId"] == group["deploymentIds"][0])
         .unwrap();
     deployment["wireModelId"] = json!("fixture-wire-model");
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[group["publicModelId"].as_str().unwrap()]);
     (authority, group)
 }
 

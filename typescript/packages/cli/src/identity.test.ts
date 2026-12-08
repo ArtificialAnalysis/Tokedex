@@ -10,6 +10,7 @@ import { PLANE_ENV, accessHarness, issueSession, mintManagementKey, sessionHeade
 import type { AccessHarness } from '../../gateway/src/access/control-plane.fixtures.js';
 import { OIDC_TEST_KIND } from '../../gateway/src/access/identity/oidc/provision.js';
 import { ROUTE_TABLE } from '../../gateway/src/access/route-table.js';
+import { run } from './main.js';
 import { walkCommands } from './schema.js';
 
 type Result = { code: number | null; stdout: string; stderr: string };
@@ -25,6 +26,12 @@ async function binary(args: readonly string[], env: Readonly<Record<string, stri
   child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString(); });
   child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
   const code = await new Promise<number | null>((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
+  return { code, stdout, stderr };
+}
+
+async function invoke(args: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<Result> {
+  let stdout = ''; let stderr = '';
+  const code = await run(args, { stdout: (text) => { stdout += text; }, stderr: (text) => { stderr += text; } }, env);
   return { code, stdout, stderr };
 }
 
@@ -88,7 +95,7 @@ describe('dashboard-only identity commands and check dry-runs have no effect', (
   });
 
   it('every session-only command exits 7 SESSION_REQUIRED with no request, file or token echo, dry-run and jq included', async () => {
-    assert.equal(sessionOnly.length, 3);
+    assert.equal(sessionOnly.length, 4);
     const env = { TOKEDEX_TOKEN: bearer, HOME: config, XDG_CONFIG_HOME: config };
     for (const command of sessionOnly) {
       for (const flags of [[], ['--dry-run'], ['--json'], ['--dry-run', '--json'], ['--json', '--jq', 'INVALID_FILTER(']]) {
@@ -199,6 +206,20 @@ describe('identity replies are validated, masked and fail closed', () => {
   });
 
 
+  it('scim list reads the provider\'s SCIM inventory and prints every field under the gateway\'s names', async () => {
+    const person = { id: 'usr_synthetic_one', displayName: 'Synthetic One', email: 'one@corp.example.test', status: 'active' };
+    const other = { id: 'usr_synthetic_two', displayName: 'Synthetic Two', email: 'two@corp.example.test', status: 'active' };
+    const entry = { id: 'scu_synthetic', userName: 'one@corp.example.test', externalId: 'synthetic-external-id', person: null };
+    const inventory = { providerId: 'synthetic-corp', waiting: [entry], removed: [{ ...entry, id: 'scu_removed', person }],
+      unmanaged: [other], conflicts: [{ ...entry, id: 'scu_conflict', person, signsInAs: other }], linksWithoutDirectoryId: 2 };
+    const listed = await send(['sso-providers', 'scim', 'list', '--id', 'synthetic-corp'], 200, { object: 'scim_inventory', ...inventory });
+    assert.equal(listed.code, 0, listed.stderr);
+    assert.deepEqual(stub.received.at(-1), { method: 'GET', path: '/control/v1/sso-providers/synthetic-corp/scim', body: null });
+    assert.deepEqual(dataOf(listed), { scim: inventory });
+    const wrong = await send(['sso-providers', 'scim', 'list', '--id', 'synthetic-corp'], 200, { object: 'scim_inventory', ...inventory, providerId: 'synthetic-other' });
+    assert.equal(wrong.code, 7, wrong.stderr); assert.equal(errorCode(wrong), 'INVALID_RESPONSE');
+  });
+
   it('withholds an unprintable identity-provider reason as █ without refusing the reply, while a non-string reason is invalid', async () => {
     const other = { ...provider, id: 'synthetic-other', discovery: { state: 'ok', checkedAt: 7 } };
     const { object: _other, ...otherExpected } = other;
@@ -225,14 +246,14 @@ describe('identity replies are validated, masked and fail closed', () => {
     ['bidi embeddings and overrides', [0x202a, 0x202b, 0x202c, 0x202d, 0x202e]],
     ['bidi isolates', [0x2066, 0x2067, 0x2068, 0x2069]],
   ] as const) {
-    for (const reason of [true, false]) for (const json of [false, true]) it(`${reason ? 'withholds' : 'refuses'} ${kind} ${reason ? 'reasons' : 'other text'} through the public bin (${json ? 'JSON' : 'human'})`, async () => {
-      for (const point of points) {
+    for (const reason of [true, false]) for (const json of [false, true]) {
+      const list = async (cli: typeof binary, point: number) => {
         const value = `synthetic-${String.fromCodePoint(point)}-text`;
         const label = `U+${point.toString(16).toUpperCase().padStart(4, '0')}`;
         stub.reply(200, { object: 'list', data: [{ ...provider, ...(reason
           ? { discovery: { ...provider.discovery, reason: value } } : { displayName: value }) }] });
         const before = stub.received.length;
-        const result = await binary(['sso-providers', 'list', ...(json ? ['--json'] : [])], env());
+        const result = await cli(['sso-providers', 'list', ...(json ? ['--json'] : [])], env());
         assert.equal(stub.received.length, before + 1, 'exactly one synthetic loopback request');
         assert.equal(result.code, reason ? 0 : 7, `${label}: ${result.stderr}`);
         assert.ok(!(result.stdout + result.stderr).includes(value), `${label} value must not reach output`);
@@ -244,8 +265,17 @@ describe('identity replies are validated, masked and fail closed', () => {
           if (json) assert.equal(errorCode(result), 'INVALID_RESPONSE');
           else assert.match(result.stderr, /INVALID_RESPONSE/u);
         }
-      }
-    });
+      };
+      const claim = `${reason ? 'withholds' : 'refuses'} ${kind} ${reason ? 'reasons' : 'other text'}`;
+      const mode = json ? 'JSON' : 'human';
+      it(`${claim} at every code point in process (${mode})`, async () => {
+        for (const point of points) await list(invoke, point);
+      });
+      // The binary only passes its arguments to run(), so one code point per class shows it prints the same masking.
+      it(`${claim} through the public bin (${mode})`, async () => {
+        await list(binary, points[0]);
+      });
+    }
   }
 
   for (const json of [false, true]) it(`preserves printable neighbors and multilingual text through the public bin (${json ? 'JSON' : 'human'})`, async () => {
@@ -259,7 +289,8 @@ describe('identity replies are validated, masked and fail closed', () => {
     }
   });
 
-  it('allows a synthetic check reply just beyond the gateway discovery deadline', async () => {
+  // The four deadline tests answer from their own servers and never touch the shared stub, so their waits overlap.
+  it.concurrent('allows a synthetic check reply just beyond the gateway discovery deadline', async () => {
     let requests = 0;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const server = await listen(createServer((_request, response) => {
@@ -281,7 +312,7 @@ describe('identity replies are validated, masked and fail closed', () => {
     }
   });
 
-  for (const check of [false, true]) it(`bounds a no-reply synthetic ${check ? 'check at six' : 'read at three'} seconds without retries`, async () => {
+  for (const check of [false, true]) it.concurrent(`bounds a no-reply synthetic ${check ? 'check at six' : 'read at three'} seconds without retries`, async () => {
     let requests = 0;
     const server = await listen(createServer(() => { requests++; }));
     try {
@@ -294,7 +325,7 @@ describe('identity replies are validated, masked and fail closed', () => {
     } finally { await server.close(); }
   });
 
-  it('preserves an accepted check when a partial JSON reply stalls past the deadline', async () => {
+  it.concurrent('preserves an accepted check when a partial JSON reply stalls past the deadline', async () => {
     let requests = 0;
     const server = await listen(createServer((_request, response) => {
       requests++;
@@ -409,6 +440,10 @@ describe('identity replies are validated, masked and fail closed', () => {
       // A literal bearer echo outside discovery.reason is refused by the structure check; encoded echoes are masked (above).
       [['sso-providers', 'list'], 200, { object: 'list', data: [{ ...provider, displayName: `Synthetic ${bearer}` }] }, 7, 'INVALID_RESPONSE'],
       [['sso-providers', 'list'], 200, { object: 'list', data: [{ ...provider, sync: 7 }] }, 7, 'INVALID_RESPONSE'],
+      // scim list checks the inventory against the bearer too: an echo of it in a pushed userName is refused.
+      [['sso-providers', 'scim', 'list', '--id', 'synthetic-corp'], 200, { object: 'scim_inventory', providerId: 'synthetic-corp',
+        waiting: [{ id: 'scu_synthetic', userName: `synthetic-${bearer}`, externalId: 'synthetic-external-id', person: null }],
+        removed: [], unmanaged: [], conflicts: [], linksWithoutDirectoryId: 0 }, 7, 'INVALID_RESPONSE'],
       [['sso-providers', 'list'], 200, withDiscovery('ok'), 7, 'INVALID_RESPONSE'],
       [['sso-providers', 'list'], 200, withDiscovery({ checkedAt: 1 }), 7, 'INVALID_RESPONSE'],
       [['sso-providers', 'list'], 200, withDiscovery({ state: 7 }), 7, 'INVALID_RESPONSE'],

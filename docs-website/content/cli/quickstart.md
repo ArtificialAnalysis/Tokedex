@@ -53,7 +53,7 @@ In the browser page that opens:
 
 1. Sign in to the dashboard, if it asks.
 2. Enter the code from your terminal and choose **Continue**.
-3. Check the request: the CLI's name, the network it asked from and how long its token lasts. Choose **Approve**. If you signed in more than 10 minutes ago, confirm it's you first.
+3. Check the request: the CLI's name, the network it asked from and how long its token lasts. Choose **Approve**. If you signed in more than 10 minutes ago, confirm it's you first. Through single sign-on, that counts from when you last signed in at your identity provider, and if the provider doesn't say when, you confirm every time.
 
 The page says **Request approved. Return to your terminal to confirm that sign-in completed.** The terminal prints the saved profile when sign-in completes.
 

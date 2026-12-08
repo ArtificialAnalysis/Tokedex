@@ -27,6 +27,7 @@ Each page here is built from the same schema as `tdx <command> --help`; `tdx <co
 | [tdx doctor](/cli/reference/doctor) | Check connection, auth, catalogue and backend information. | Read |
 | [tdx guide](/cli/reference/guide) | Print bundled agent getting-started material. | Local |
 | [tdx identity-settings](/cli/reference/identity-settings) | Inspect sign-in and session settings. | Group |
+| [tdx idp-bindings](/cli/reference/idp-bindings) | Stage IdP group binding edits across workspaces for you to approve. | Group |
 | [tdx invites](/cli/reference/invites) | Manage one-shot invitation links. | Group |
 | [tdx limits](/cli/reference/limits) | Read the calling API key's budgets and rate limits. | Read |
 | [tdx models](/cli/reference/models) | Models callers can request from this gateway. | Group |
@@ -39,6 +40,7 @@ Each page here is built from the same schema as `tdx <command> --help`; `tdx <co
 | [tdx sessions](/cli/reference/sessions) | Inspect sessions; interactive revocation is unavailable. | Group |
 | [tdx spend](/cli/reference/spend) | Read spend counters and settlements. | Group |
 | [tdx sso-providers](/cli/reference/sso-providers) | Inspect SSO (OIDC sign-in) providers. | Group |
+| [tdx staged-changes](/cli/reference/staged-changes) | Wait for or cancel a change you staged. | Group |
 | [tdx usage](/cli/reference/usage) | Read usage reports. | Group |
 | [tdx users](/cli/reference/users) | Manage people and their role assignments. | Group |
 | [tdx workspaces](/cli/reference/workspaces) | Manage workspaces, their policy and spend. | Group |
@@ -56,6 +58,7 @@ Every command takes these flags.
 | `--json` | field-list |  | Print versioned JSON; optionally keep only these comma-separated fields of data. |
 | `--jq` | string |  | Filter the masked JSON with your installed jq; requires --json. A command that is not a read checks that the filter compiles before it sends anything. A filter that fails after a write exits 1 with CHANGE_APPLIED_JQ_FAILED and the unfiltered JSON on stdout: the change was applied. Under --dry-run the same failure is PREVIEW_JQ_FAILED, with nothing applied. |
 | `--dry-run` | boolean | `false` | Show what a write would send without sending it; reads still run. |
+| `--timeout` | integer |  | Seconds each gateway request may take, 1-600; default 3 for a read and 15 for a write; a command that needs longer keeps its own. Also read from `TOKEDEX_TIMEOUT`. |
 
 ## Environment variables
 
@@ -64,6 +67,7 @@ Every command takes these flags.
 | `TOKEDEX_HOST` | Gateway address; --host takes precedence. |
 | `TOKEDEX_PROFILE` | Profile name; --profile takes precedence. |
 | `TOKEDEX_TOKEN` | Token for this run only, such as an admin key; requires --host or TOKEDEX_HOST; never printed, and saved only by auth login. |
+| `TOKEDEX_TIMEOUT` | Seconds each gateway request may take, 1-600; --timeout takes precedence. |
 | `XDG_CONFIG_HOME` | Existing absolute directory whose tokedex/ folder holds saved profiles; unset, $HOME/.config is used (HOME must exist). |
 | `HTTP_PROXY` | Always honored for HTTP and as HTTPS fallback without Node proxy opt-in; lowercase http_proxy takes precedence. |
 | `HTTPS_PROXY` | Always honored for HTTPS regardless of NODE_USE_ENV_PROXY or NODE_OPTIONS; lowercase https_proxy takes precedence. |
@@ -122,6 +126,10 @@ Uses auth status host-bound bearer rules; the gateway decides what this credenti
 
 Uses auth status host-bound bearer rules; the gateway authorizes and validates every change, and the CLI enforces no permission itself. Only the options you supply are sent. Structured inputs are inline JSON options, never files or stdin, whose object keys must be the gateway's field names for that option: a layer's models, maxKeyLifetimeDays, keyRpmMax and keyBudgetMax, and a budget's window and limit. Invalid local input is refused before any profile, credential or gateway access. --dry-run sends no request and reads no profile, credential, stdin or file; it shows only a local preview of the requested method, path and body, without current state, review or gateway checks. One request, never retried. See [Masked write output](/cli/reference#masked-write-output). Outside a --dry-run preview, key ids and names, a review's key summaries, and budgets (`{"window": day, week, month or total, "limit": a USD amount}`) and rate and lifetime settings in the gateway's own shapes print in clear unless they show too much of a token body. Other values sent or returned under key-like names (such as a budget in any other shape, or the source guardrail of a limit the guardrail sets, which masks the review kind) are learned as aliases, so matching public values may print as █ too. A --dry-run preview shows --key-budget-default and a layer's keyBudgetMax, and any string a layer holds under a key-like name, as █; a layer's number and null limits usually print as sent, but a number sharing digits with a whole-number budget limit prints as █ (write limits with a decimal point). See [Checked request values](/cli/reference#checked-request-values).
 
+### Staged binding changes
+
+A token may stage a change; only a person may apply it. The gateway stages a change only from your own personal access token (from auth login), which holds idp_bindings.stage wherever you may bind groups, never from an admin key, and applies nothing until you approve it in the dashboard. The command prints the gateway's /approve page and, on its own line, a code: open the page, type the code, read the change, confirm it's you and approve. Only enter a code that your own terminal shows you. It then prints the staged id and waits until the code expires, 10 minutes, for how the change ends: An applied change exits 0; a denied one exits 4 (STAGED_CHANGE_DENIED); a cancelled, expired, stale or refused one exits 6 (STAGED_CHANGE_CANCELLED, STAGED_CHANGE_EXPIRED, STAGED_CHANGE_STALE or STAGED_CHANGE_REFUSED, with the gateway's error code in the hint). An unknown outcome is read again until the wait ends, because a late commit can still apply it; one still unknown then exits 7 (STAGED_CHANGE_UNKNOWN): check workspaces show before you stage it again. --no-wait returns once the change is staged; staged-changes wait reads how it ends, and staged-changes cancel withdraws it. --no-browser prints the page without opening it. --dry-run sends nothing, opens no browser and reads no profile or credential. An edit that would bind a group as Admin, or change an Admin binding's budget, is refused with STAGED_EDIT_ADMIN (exit 4); removing an Admin binding, or lowering it to another role, is staged. An edit binding a role that grants more than you hold is refused with STAGED_EDIT_NOT_PERMITTED (exit 4). A refusal names the edit it refused, such as edits[1].remove[0]. The staged change's id and the approval page, code and expiry are masked like any gateway value, judged against the request and the whole raw reply; state and errorCode print as the CLI validated them.
+
 ### Catalogue reads
 
 Uses auth status host-bound bearer rules. The response shape is checked, then recursively masked like api output, so fields named like token, key, secret or credential (for example contextWindowTokens) are intentionally shown as █. Gateway error bodies are never displayed; --dry-run performs the same read.
@@ -144,7 +152,7 @@ Output values pass the same fail-closed masking as api, with aliases learned fro
 
 ### Audit event fields
 
-Each event is projected under fixed names: envelope ids, times, category, severity, source, node, scope, actor (kind, id, auth method; the credential id is withheld), correlation, resource, revisions, and data as an array of { field, value } from a fixed list of the gateway's data field names; unknown data fields and idempotency key hashes are withheld.
+Each event is projected under fixed names: envelope ids, times, category, severity, source, node, scope, actor (kind, id, auth method; the credential id is withheld), correlation, resource, revisions, and data as an array of { field, value } from a fixed list of the gateway's data field names; unknown data fields and idempotency key hashes are withheld. A value is a string, number, boolean, null or list of strings, except staged: the staged change an approved batch applied, as { id, by: { keyId }, workspaceIds, edits }, each edit with its workspaceId, change (added, changed or removed), providerId, group, role, budget and before. The approval events control.approval.requested and control.approval.resolved carry stagedId, operation, keyId and either workspaceIds and editCount or outcome.
 
 ### Sign-in settings output
 

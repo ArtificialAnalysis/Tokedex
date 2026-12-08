@@ -9,7 +9,7 @@ import { homedir } from 'node:os';
 import { ACCESS_TOKEN_TYPES, LEGACY_VIRTUAL_KEY_PREFIX } from '../auth/access-token.js';
 import { formatCatalogueResult, formatTerminalHelp, formatWarning, resolveTerminalStyle, type TerminalStyle } from '../cli-terminal.js';
 import {
-  ADMIN_COMMANDS, BIN, ENVIRONMENT, commandLines, ERROR_SHAPE, EXIT_CODES, HELP_VERSION, SUCCESS_VERSION, operationId,
+  ADMIN_COMMANDS, BIN, ENVIRONMENT, commandLines, ERROR_SHAPE, EXIT_CODES, HELP_VERSION, SUCCESS_VERSION, operationId, optionsOf, usage,
   type AdminCommand, type AdminNode, type AdminOption,
 } from './commands.js';
 import { AdminCliError, errorEnvelope, usageError, type AdminExitCode } from './errors.js';
@@ -30,12 +30,6 @@ const CREDENTIAL_PREFIXES = [...ACCESS_TOKEN_TYPES.map((type) => `tokedex_${type
 const INPUT_ONLY = new Set(['value-file', 'value-stdin', 'body-file']);
 const HINT_LIMIT = 4096;
 
-const GLOBAL_OPTIONS: readonly AdminOption[] = [
-  { name: 'help', kind: 'boolean', description: 'Show help; with --json, machine-readable help' },
-  { name: 'json', kind: 'string', description: 'Print the JSON envelope; --json=<a,b> selects declared output fields' },
-];
-const DRY_RUN: AdminOption = { name: 'dry-run', kind: 'boolean', description: 'Preview the requested change; opens and reads nothing' };
-
 type LoadOperations = () => Promise<{ readonly adminOperations: Readonly<Record<string, AdminOperation>> }>;
 interface TerminalSession {
   readonly style: TerminalStyle;
@@ -48,14 +42,13 @@ interface TerminalSession {
  * execution.
  */
 export async function runAdministration(argv: readonly string[], io: AdminIo,
-  load: LoadOperations = () => import('./operations.js')): Promise<0 | AdminExitCode> {
-  const catalogue = argv[0] === 'catalogue' && ['status', 'preview', 'apply', 'rebuild'].includes(argv[1] ?? '');
+  load: LoadOperations = () => import('./operations.js')): Promise<0 | AdminExitCode | CatalogueCheckExitCode> {
+  const catalogue = argv[0] === 'catalogue' && ['status', 'preview', 'check', 'apply', 'rebuild'].includes(argv[1] ?? '');
   const machine = argv.some((token) => token === '--json' || token.startsWith('--json=') || token === '--dry-run');
   const style = machine ? undefined : resolveTerminalStyle(io, io.env['HOME'] ?? homedir());
   const terminal: TerminalSession | undefined = style === undefined ? undefined : { style };
   try {
-    await dispatch(argv, io, load, terminal);
-    return 0;
+    return await dispatch(argv, io, load, terminal);
   } catch (error) {
     const safe = errorEnvelope(error);
     const { code, hint, fix } = safe.detail;
@@ -98,7 +91,14 @@ const ARGV_SECRETS: Readonly<Record<string, { readonly flags: readonly string[];
   },
 };
 
-async function dispatch(argv: readonly string[], io: AdminIo, load: LoadOperations, terminal?: TerminalSession): Promise<void> {
+type CatalogueCheckExitCode = 10 | 11 | 12;
+/** `catalogue check` reports its outcome in its exit code too, beside the envelope. */
+function checkExitCode(data: Readonly<Record<string, unknown>>): 0 | CatalogueCheckExitCode {
+  const outcome = (data['check'] as { outcome?: unknown } | undefined)?.outcome;
+  return outcome === 'needs-approval' ? 10 : outcome === 'refused' ? 11 : outcome === 'migrations-pending' ? 12 : 0;
+}
+
+async function dispatch(argv: readonly string[], io: AdminIo, load: LoadOperations, terminal?: TerminalSession): Promise<0 | CatalogueCheckExitCode> {
   const launcher = gatewayAdminLauncher(io.env).command;
   const secret = argv[0] !== undefined && Object.hasOwn(ARGV_SECRETS, argv[0]) ? ARGV_SECRETS[argv[0]] : undefined;
   if (secret !== undefined && argv.slice(1).some((token) => secret.flags.some((flag) => token === `--${flag}` || token.startsWith(`--${flag}=`)))) {
@@ -110,7 +110,7 @@ async function dispatch(argv: readonly string[], io: AdminIo, load: LoadOperatio
   if (help || node.kind === 'namespace') {
     io.stdout.write(json ? `${JSON.stringify({ schemaVersion: HELP_VERSION, command: node.path.join(' '), data: machineHelp(node) }, null, 2)}\n`
       : humanHelp(node, io.env, terminal?.style));
-    return;
+    return 0;
   }
   const parsed = parseOptions(node, rest, launcher);
   const selected = selection(node, parsed.json);
@@ -133,18 +133,26 @@ async function dispatch(argv: readonly string[], io: AdminIo, load: LoadOperatio
   const { data, previewSummary } = write && parsed.dryRun
     ? { data: maskedData({ preview: preview(node, input) }, [], false), previewSummary: undefined }
     : await execute(node, parsed, input, io, write, load);
+  const exitCode = operationId(node) === 'catalogue.check' ? checkExitCode(data) : 0;
+  // A deployment hook prints the check's output as is: the plain message a person acts on.
+  if (parsed.json === undefined && operationId(node) === 'catalogue.check') {
+    const { message } = data['check'] as { readonly message: string };
+    io.stdout.write(`${message}\n`);
+    return exitCode;
+  }
   if (terminal !== undefined) {
     const { style } = terminal;
     const id = operationId(node);
     const launcher = id === 'catalogue.rebuild' ? gatewayAdminLauncher(io.env) : undefined;
     const formatted = formatCatalogueResult(style, id, data, previewSummary, launcher)
       ?? formatAdminOperation(style, io.env, id, data, terminal.store);
-    if (formatted !== undefined) { io.stdout.write(`${formatted}\n`); return; }
+    if (formatted !== undefined) { io.stdout.write(`${formatted}\n`); return 0; }
   }
   if (previewSummary !== undefined) io.stderr.write(`${previewSummary}\n`);
   const envelope = { schemaVersion: SUCCESS_VERSION, command: node.path.join(' '), data: selected === undefined ? data
     : Object.fromEntries(selected.filter((name) => Object.hasOwn(data, name)).map((name) => [name, data[name]])) };
   io.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
+  return exitCode;
 }
 
 interface Parsed {
@@ -362,6 +370,7 @@ const SHAPES: Readonly<Record<string, { readonly [field: string]: Shape }>> = {
   'master-key.rotate': { rotation: { rotated: 'boolean', displayed: 'boolean', restartRequired: 'boolean' }, message: 'string' },
   'catalogue.preview': { review: 'json' },
   'catalogue.status': { status: 'json' },
+  'catalogue.check': { check: 'json' },
   'catalogue.acknowledge': { outcome: 'json' },
   'catalogue.apply': { outcome: 'json' },
   'catalogue.rebuild': { outcome: 'json' },
@@ -384,16 +393,6 @@ const SHAPES: Readonly<Record<string, { readonly [field: string]: Shape }>> = {
   'source-edits.remove': removed,
   'model-group-edits.remove': removed,
 };
-
-function optionsOf(node: AdminNode): readonly AdminOption[] {
-  return node.kind === 'command' ? [...node.options, ...GLOBAL_OPTIONS, ...(node.effect === 'write' ? [DRY_RUN] : [])] : GLOBAL_OPTIONS;
-}
-
-function usage(node: AdminNode, launcher: string = BIN): string {
-  if (node.kind === 'namespace') return [launcher, ...node.path, '<command>', '[flags]'].filter(Boolean).join(' ');
-  const required = node.options.filter((option) => option.required === true).map((option) => `--${option.name}${option.kind === 'boolean' ? '' : ` <${option.kind}>`}`);
-  return [launcher, ...node.path, ...required, '[flags]'].join(' ');
-}
 
 function machineHelp(node: AdminNode): Record<string, unknown> {
   return {

@@ -39,6 +39,7 @@ import { clearStepUpPending, rememberStepUpPending, retryAfterStepUp, stepUpMeth
 import { useWorkspaceScope } from './workspace-scope.js';
 import { QualificationDeviceApproval } from './qualification-device.js';
 import { CliSignInApproval } from './cli-sign-in.js';
+import { StagedChangeApproval } from './approve.js';
 
 export interface UserManagementValue {
   readonly config: AuthConfigView;
@@ -60,6 +61,12 @@ export interface UserManagementValue {
   refresh(): void;
   /** Run an action; if the gateway asks for a fresh sign-in, confirm it and run it once more. */
   withStepUp<T>(run: () => Promise<T>): Promise<T>;
+  /**
+   * Ask "Confirm it's you" and nothing more: it resolves once a password
+   * confirms it, and rejects on cancel. A confirmation through an identity
+   * provider leaves the page, so it never resolves.
+   */
+  confirmIdentity(): Promise<void>;
   /**
    * The catalogue's models, read once per session and again on focus. `fresh`
    * reads again now: after a provider credential changes, which changes what
@@ -159,6 +166,9 @@ export function UserManagementProvider({ session, theme, children }: { session: 
   // `tdx auth login` sends the person here; the page stands alone, like the device approval.
   const [cliSignIn, setCliSignIn] = useState(false);
   useEffect(() => { setCliSignIn(window.location.pathname.replace(/\/$/u, '') === '/cli-sign-in'); }, []);
+  // A change a person's token staged is approved on a page of its own too.
+  const [stagedApproval, setStagedApproval] = useState(false);
+  useEffect(() => { setStagedApproval(window.location.pathname.replace(/\/$/u, '') === '/approve'); }, []);
   const catalogueCache = useRef<Promise<readonly CatalogueModelView[]> | null>(null);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
@@ -190,10 +200,8 @@ export function UserManagementProvider({ session, theme, children }: { session: 
   const canInstallWide = useCallback((permission: string) => meHolds(me, permission, 'install'), [me]);
   const allows = useCallback((permission: string, resource: PermissionResource) => meAllows(me, permission, resource), [me]);
 
-  const withStepUp = useCallback(
-    <T,>(run: () => Promise<T>): Promise<T> => retryAfterStepUp(run, () => new Promise<void>((resolve, reject) => setStepUp({ resolve, reject }))),
-    [],
-  );
+  const confirmIdentity = useCallback(() => new Promise<void>((resolve, reject) => setStepUp({ resolve, reject })), []);
+  const withStepUp = useCallback(<T,>(run: () => Promise<T>): Promise<T> => retryAfterStepUp(run, confirmIdentity), [confirmIdentity]);
 
   const tier = features?.identityTier ?? 'solo';
   const value = useMemo<UserManagementValue>(() => {
@@ -211,6 +219,7 @@ export function UserManagementProvider({ session, theme, children }: { session: 
       allows,
       refresh,
       withStepUp,
+      confirmIdentity,
       session,
       catalogue(fresh = false) {
         if (fresh) catalogueCache.current = null;
@@ -225,11 +234,11 @@ export function UserManagementProvider({ session, theme, children }: { session: 
         return catalogueCache.current;
       },
     };
-  }, [session, features, me, grants, loadError, tier, can, canInstallWide, allows, refresh, withStepUp, request]);
+  }, [session, features, me, grants, loadError, tier, can, canInstallWide, allows, refresh, withStepUp, confirmIdentity, request]);
 
   return (
     <Context.Provider value={value}>
-      {deviceApproval ? <QualificationDeviceApproval theme={theme} /> : cliSignIn ? <CliSignInApproval theme={theme} /> : children}
+      {deviceApproval ? <QualificationDeviceApproval theme={theme} /> : cliSignIn ? <CliSignInApproval theme={theme} /> : stagedApproval ? <StagedChangeApproval theme={theme} /> : children}
       {stepUp !== null && (
         <StepUpDialog
           onDone={() => {

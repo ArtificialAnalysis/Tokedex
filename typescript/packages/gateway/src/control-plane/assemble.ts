@@ -14,7 +14,8 @@
 // and not the dashboard's own `/observability` page. The public `/auth/v1`
 // plane is mounted at `/auth`, before the dashboard, with a gate of its own
 // registered the same way, and the leak report answers its one `/v1` path
-// ahead of the data plane.
+// ahead of the data plane. The SCIM plane, where identity providers push their
+// people, is mounted at `/scim` with its own gate too.
 
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { GatewayController } from './controller.js';
@@ -24,6 +25,8 @@ export const DEFAULT_CONTROL_PREFIX = '/control';
 export const DEFAULT_OBSERVABILITY_PREFIX = '/observability';
 
 export const AUTH_PREFIX = '/auth';
+
+export const SCIM_PREFIX = '/scim';
 
 export interface StandaloneAppOptions {
   readonly controlPrefix?: string;
@@ -38,6 +41,8 @@ export interface StandaloneAppOptions {
   readonly gate: MiddlewareHandler;
   // User management's `/auth/v1` plane and its own gate.
   readonly auth: { readonly app: Hono; readonly gate: MiddlewareHandler };
+  // The SCIM plane (`/scim/v2/<providerId>`) and its own gate.
+  readonly scim: { readonly app: Hono; readonly gate: MiddlewareHandler };
   // User management's `POST /v1/keys/report-compromised`, which authenticates
   // nothing (possession of the reported key is its authority), registered at
   // its absolute path before the data-plane catch-all.
@@ -80,12 +85,13 @@ export function assembleGatedRoot(
  * permutes the mounts under exactly these, so the prefixes it proves are the
  * runtime's own.
  */
-export function standaloneGates(options: Pick<StandaloneAppOptions, 'controlPrefix' | 'observabilityPrefix' | 'gate' | 'auth'>): readonly GateMount[] {
+export function standaloneGates(options: Pick<StandaloneAppOptions, 'controlPrefix' | 'observabilityPrefix' | 'gate' | 'auth' | 'scim'>): readonly GateMount[] {
   const controlPrefix = options.controlPrefix ?? DEFAULT_CONTROL_PREFIX;
   const observabilityPrefix = options.observabilityPrefix ?? DEFAULT_OBSERVABILITY_PREFIX;
   return [
     { middleware: options.gate, prefixes: [controlPrefix, `${observabilityPrefix}/v1`] },
     { middleware: options.auth.gate, prefixes: [AUTH_PREFIX] },
+    { middleware: options.scim.gate, prefixes: [SCIM_PREFIX] },
   ];
 }
 
@@ -96,7 +102,7 @@ export function assembleStandaloneApp(
 ): Hono {
   const controlPrefix = options.controlPrefix ?? DEFAULT_CONTROL_PREFIX;
   const observabilityPrefix = options.observabilityPrefix ?? DEFAULT_OBSERVABILITY_PREFIX;
-  const mounts: StandaloneMount[] = [{ prefix: controlPrefix, app: controlPlane }, { prefix: AUTH_PREFIX, app: options.auth.app }];
+  const mounts: StandaloneMount[] = [{ prefix: controlPrefix, app: controlPlane }, { prefix: AUTH_PREFIX, app: options.auth.app }, { prefix: SCIM_PREFIX, app: options.scim.app }];
   if (options.dashboard !== undefined) mounts.push({ prefix: '/', app: options.dashboard });
   if (options.observability !== undefined) mounts.push({ prefix: observabilityPrefix, app: options.observability });
   mounts.push({ prefix: '/', app: options.leakReport });

@@ -25,9 +25,11 @@ export interface PermissionSpec {
   readonly sessionOnly: boolean;
   /** Exposes captured prompt or response text. */
   readonly contentBearing: boolean;
+  /** Storable only in a personal access token's grants: every other key is refused it, and `every_storable` leaves it out for them. */
+  readonly personalOnly: boolean;
 }
 
-type PermissionFlags = Partial<Pick<PermissionSpec, 'scopable' | 'adminGrade' | 'sessionOnly' | 'contentBearing'>>;
+type PermissionFlags = Partial<Pick<PermissionSpec, 'scopable' | 'adminGrade' | 'sessionOnly' | 'contentBearing' | 'personalOnly'>>;
 
 /** A permission spec with the conservative defaults: install-wide, not admin-grade, storable. */
 function definePermission<const N extends string>(name: N, description: string, flags: PermissionFlags = {}): PermissionSpec & { readonly name: N } {
@@ -38,6 +40,7 @@ function definePermission<const N extends string>(name: N, description: string, 
     adminGrade: flags.adminGrade ?? false,
     sessionOnly: flags.sessionOnly ?? false,
     contentBearing: flags.contentBearing ?? false,
+    personalOnly: flags.personalOnly ?? false,
   };
 }
 
@@ -77,6 +80,9 @@ export const WORKSPACE_PERMISSIONS: readonly PermissionSpec[] = [
   // Binding a group to a role hands that role to everyone the provider puts in
   // the group, so it is admin-grade, and a session-only stepped-up action.
   definePermission('idp_bindings.manage', 'Bind identity-provider groups to workspace roles.', { scopable: true, adminGrade: true, sessionOnly: true }),
+  // Staging applies nothing: the person approves each staged change from a
+  // fresh dashboard sign-in. Only their own token may stage, never a shared key.
+  definePermission('idp_bindings.stage', 'Stage identity-provider binding changes for the person to approve in the dashboard, and read the bindings.', { scopable: true, personalOnly: true }),
   // Session-only: a policy file can rebind identity-provider groups, and every
   // IdP-binding write is a stepped-up session action, so no bearer key
   // can apply one.
@@ -214,10 +220,17 @@ export const PERMISSION_REGISTRY: PermissionRegistry = {
   presets: new Map([...FOUNDATION_PRESETS, ...WORKSPACE_PRESETS].map((preset) => [preset.id, preset])),
 };
 
+/** Who a preset is expanded for: `personal` is a personal access token, the only key a `personalOnly` permission may be stored on. */
+export interface PresetHolder {
+  readonly personal?: boolean;
+}
+
 /** What a preset expands to, before any scope is applied. */
-export function presetPermissionNames(preset: PresetSpec): readonly PermissionName[] {
+export function presetPermissionNames(preset: PresetSpec, holder: PresetHolder = {}): readonly PermissionName[] {
   const specs = [...PERMISSION_REGISTRY.permissions.values()];
-  if (preset.permissions === 'every_storable') return specs.filter((spec) => !spec.sessionOnly).map((spec) => spec.name);
+  if (preset.permissions === 'every_storable') {
+    return specs.filter((spec) => !spec.sessionOnly && (holder.personal === true || !spec.personalOnly)).map((spec) => spec.name);
+  }
   if (preset.permissions === 'every_read') {
     return specs.filter((spec) => spec.name.endsWith('.read') && !spec.sessionOnly && !spec.contentBearing).map((spec) => spec.name);
   }
@@ -297,6 +310,8 @@ function parseScope(raw: unknown, param: string): GrantScope {
 export interface ParseGrantsOptions {
   /** Grants stored on a key: session-only permissions are refused. */
   readonly forKey: boolean;
+  /** The key is a personal access token, so it may store `personalOnly` permissions. */
+  readonly personal?: boolean;
 }
 
 /**
@@ -325,6 +340,9 @@ export function parseGrantStatements(raw: unknown, options: ParseGrantsOptions):
       if (spec === undefined) throw invalid(at, `${at} is not a registered permission`);
       if (options.forKey && spec.sessionOnly) {
         throw new AccessApiError('invalid_capability', `${spec.name} is session-only and cannot be held by a key`, { param: at, permission: spec.name });
+      }
+      if (options.forKey && spec.personalOnly && options.personal !== true) {
+        throw new AccessApiError('invalid_capability', `${spec.name} can be held only by a person's own access token`, { param: at, permission: spec.name });
       }
       if (isScoped(scope) && !spec.scopable) {
         throw new AccessApiError('invalid_capability', `${spec.name} applies install-wide and cannot be scoped`, { param: at, permission: spec.name });
@@ -570,13 +588,13 @@ export function scopeFilterAdmits(result: ScopeFilterResult, resource: AuthzReso
  * holds any unscopable permission instead of silently leaving those at install
  * scope, which would be wider than the caller asked for.
  */
-export function expandPreset(presetId: string, scope: GrantScope = {}): readonly GrantStatement[] {
+export function expandPreset(presetId: string, scope: GrantScope = {}, holder: PresetHolder = {}): readonly GrantStatement[] {
   const preset = PERMISSION_REGISTRY.presets.get(presetId);
   if (preset === undefined) throw invalid('preset', `unknown preset "${presetId}"`);
   if (preset.requiredScope !== undefined && scope[preset.requiredScope] === undefined) {
     throw invalid(`scope.${preset.requiredScope}`, `preset "${presetId}" requires scope.${preset.requiredScope}`);
   }
-  const names = presetPermissionNames(preset);
+  const names = presetPermissionNames(preset, holder);
   if (isScoped(scope)) {
     const unscopable = names.find((name) => PERMISSION_REGISTRY.permissions.get(name)?.scopable !== true);
     if (unscopable !== undefined) {

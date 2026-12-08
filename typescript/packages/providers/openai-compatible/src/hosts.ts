@@ -621,6 +621,18 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     reasoningReplayField: 'reasoning',
     maxTokensField: 'max_tokens',
   }),
+  // https://docs.verda.com/inference/openai-compatibility/: reasoning in `message.reasoning_content`,
+  // and `max_tokens` caps reasoning and answer together.
+  Object.freeze({
+    providerId: 'verda',
+    displayName: 'Verda',
+    catalogueAdmission: true,
+    origin: 'https://inference.verda.com',
+    pathPrefix: '/v1',
+    credential: 'VERDA_API_KEY',
+    reasoningReplayField: 'reasoning_content',
+    maxTokensField: 'max_tokens',
+  }),
   // Account-scoped hosts: the origin is a template the deployment's tenant slots fill.
   // https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/. Its SDK example reads
   // CLOUDFLARE_API_KEY, but wrangler reads that name and CLOUDFLARE_ACCOUNT_ID for its own auth, so the

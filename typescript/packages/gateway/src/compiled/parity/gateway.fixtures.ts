@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
-import { createInstalledComposition, resolveAuthProfile, trustedBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { getInstalledComposition, resolveAuthProfile, trustedBindingCredentials } from '@tokedex/provider-runtime-assets/trusted-composition';
 
 import {
   compressRepeats, expandCase, expandRepeats, normalizeContext, normalizeResult, normalizeRules, normalizeUpstreamRequest, operation, repeatsOf, parseSseText, replayFetch, responseId, responseText, nativeCallId, nativeCallIds,
@@ -47,7 +47,7 @@ export function parityGatewayDeps(authority: { readonly tenantId: string; readon
   return {
     tenantId: authority.tenantId,
     compiled: {
-      input: authority, composition: createInstalledComposition(),
+      input: authority, composition: getInstalledComposition(),
       ports: {
         continuationStore: createInMemoryContinuationLeaseStore(),
         fetchImpl,

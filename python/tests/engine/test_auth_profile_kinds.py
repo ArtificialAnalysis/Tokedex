@@ -233,8 +233,12 @@ async def test_static_operation_never_uses_multiline_oauth_material(
         sent.append(request)
         return httpx2.Response(500)
 
+    key = authority["deployments"][0]["credentialResolverRef"]["reference"]
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(transport)) as client:
-        engine = CompiledEngine(credentials=lambda _: material, http_client=client)
+        # Only the key is set: a principal in its own binding is a workload identity.
+        engine = CompiledEngine(
+            credentials=lambda name: material if name == key else None, http_client=client
+        )
         deployment = engine._deployments[authority["deployments"][0]["deploymentId"]]
         static = {
             **deployment["operations"][0],
@@ -259,6 +263,55 @@ async def test_static_operation_never_uses_multiline_oauth_material(
         with pytest.raises(GatewayError, match="did not return a valid string") as caught:
             await engine._headers(attempt, accounts)
         assert "service_account" not in str(caught.value)
+        assert sent == []
+        await engine.close()
+
+
+@pytest.mark.parametrize(
+    "material",
+    [
+        '{"identityProviderId":"x"}',
+        ' \t{"identityProviderId":"x"}',
+        '\ufeff{"identityProviderId":"x"}',
+        '\u00a0\ufeff\u2003{"identityProviderId":"x"}',
+    ],
+)
+@pytest.mark.parametrize(
+    "profile",
+    [{"type": "bearer", "header": "authorization"}, {"type": "api-key", "header": "x-api-key"}],
+)
+async def test_static_operation_never_sends_a_json_credential(
+    authority: Json, material: str, profile: Json
+) -> None:
+    sent: list[httpx2.Request] = []
+
+    def transport(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(500)
+
+    key = authority["deployments"][0]["credentialResolverRef"]["reference"]
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(transport)) as client:
+        # Only the key is set: a principal in its own binding is a workload identity.
+        engine = CompiledEngine(
+            credentials=lambda name: material if name == key else None, http_client=client
+        )
+        deployment = engine._deployments[authority["deployments"][0]["deploymentId"]]
+        static = {**deployment["operations"][0], "authProfile": profile}
+        attempt = _PreparedAttempt(
+            deployment={**deployment, "operation": static, "operations": [static]},
+            admitted={},
+            decision=FidelityDecision(
+                policy="strict", provider_profile_id="fixture", fidelity="native", degradations=[]
+            ),
+            body={},
+            sensitive_values=[],
+            request_betas=[],
+            cache_headers={},
+            preservation=None,
+        )
+        with pytest.raises(GatewayError, match="did not return a valid string") as caught:
+            await engine._headers(attempt, {})
+        assert "identityProviderId" not in str(caught.value)
         assert sent == []
         await engine.close()
 

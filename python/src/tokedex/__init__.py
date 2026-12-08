@@ -38,6 +38,9 @@ if TYPE_CHECKING:
         RouterCustomProtocol as RouterCustomProtocol,
     )
     from tokedex.sdk import (
+        RouterIdentitySource as RouterIdentitySource,
+    )
+    from tokedex.sdk import (
         RouterMessagesConfig as RouterMessagesConfig,
     )
     from tokedex.sdk import (
@@ -60,6 +63,7 @@ __all__ = [
     "RouterMessagesConfig",
     "RouterContinuationOptions",
     "RouterCredentials",
+    "RouterIdentitySource",
     "SyncStream",
     "AsyncStream",
     "run_tools",

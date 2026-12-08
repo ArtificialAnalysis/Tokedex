@@ -1,8 +1,9 @@
-// How the gateway-artifact part files register their cells: one at a time by
-// default, or several at once when AA_ARTIFACT_CELL_CONCURRENCY is above 1, at
-// most that many (the projects' maxConcurrency caps them). Overlap only pays
-// on a runner with cores to spare: a cell spends most of its time starting its
-// own gateway child. CI runs two Node cells together and six Docker cells.
+// How the built Node launcher parts and the packed Worker's rich parts
+// register their cells: one at a time by default, or several at once when
+// AA_ARTIFACT_CELL_CONCURRENCY is above 1, at most that many (the projects'
+// maxConcurrency caps them). Overlap only pays on a runner with cores to
+// spare: a cell spends most of its time starting its own gateway child or
+// Worker.
 //
 // A cell that may overlap others cannot rely on Vitest's one current test to
 // name it, so its body runs in a read-tracing harness's case scope when one is

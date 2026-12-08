@@ -374,14 +374,18 @@ function groupDeployments(
             ceiling.behaviorContractId === binding.behaviorContractId,
         ),
     );
+    const boundCapabilities = new Set(
+      (authority.behaviorContractDefinitions ?? [])
+        .filter((definition) =>
+          memberBindings.some(
+            (binding) =>
+              binding.behaviorContractId === definition.behaviorContractId,
+          ),
+        )
+        .map((definition) => definition.capabilityId),
+    );
     const capabilities = (group.capabilities ?? []).filter((capability) =>
-      memberBindings.some((binding) =>
-        authority.behaviorContractDefinitions?.some(
-          (definition) =>
-            definition.behaviorContractId === binding.behaviorContractId &&
-            definition.capabilityId === capability,
-        ),
-      ),
+      boundCapabilities.has(capability),
     );
     const efforts = reasoningEffortValues(
       authority,

@@ -67,7 +67,7 @@ The guides in `content/sdk/` and `content/gateway/` show one view at a time: a l
 
 CI compiles every `python`, `rust` and `ts` code block against the SDKs. A block that can't compile opts out with a fence attribute: `check=signature` for an API shape, `check=command` for a shell command in a language tab, or `check=skip` with a reasoned row in the upstream sample skip list. The upstream harness supplies common bindings such as `router` and checks each language separately. These attributes are removed from the published pages.
 
-The CLI's command reference, `content/cli/reference/`, has one page per top-level `tdx` command. The pages and sidebar list in `src/lib/cli-reference-nav.mjs` are generated from the CLI's command schema. After changing the CLI's help, regenerate them from `typescript/` with `pnpm exec vitest run -u packages/cli/src/reference-docs.test.ts` or `pnpm --filter @tokedex/cli docs:generate`.
+The CLI's command reference, `content/cli/reference/`, has one page per top-level `tdx` command. The pages and sidebar list in `src/lib/cli-reference-nav.mjs` are generated from the CLI's command schema. After changing the CLI's help, regenerate them from `typescript/` with `pnpm exec vitest run packages/cli/src/reference-docs.test.ts -u` or `pnpm --filter @tokedex/cli docs:generate`.
 
 Pages live in `content/` as Markdown with `title` / `description` frontmatter.
 The navigation tree, breadcrumb, prev/next pager, and command-palette index are

@@ -421,6 +421,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("reka-ai", "REKA_API_KEY", "https://api.reka.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("sarvam", "SARVAM_API_KEY", "https://api.sarvam.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("upstage", "UPSTAGE_API_KEY", "https://api.upstage.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerJsonWire("verda", "VERDA_API_KEY", "https://inference.verda.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   // Account-scoped hosts: the seed path keeps the template (URL-encoded, as a parsed URL holds it); the
   // compiled recorder replaces it with the validated runtime origin and exact path.
   bearerJsonWire("cloudflare", "CLOUDFLARE_WORKERS_AI_API_KEY", "https://api.cloudflare.com",

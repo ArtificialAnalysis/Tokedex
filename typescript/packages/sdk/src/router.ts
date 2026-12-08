@@ -27,7 +27,7 @@ import {
   type FidelityDecision,
   type FidelityPolicy,
 } from '@tokedex/core/ir';
-import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, publicDocumentFetch } from '@tokedex/core/provider-utils';
+import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, createWorkloadIdentityMinter, publicDocumentFetch, workloadIdentityPrincipalSet, type WorkloadIdentityMinter } from '@tokedex/core/provider-utils';
 import {
   OPERATOR_INPUTS,
   OPERATOR_MESSAGES_API_VERSION,
@@ -106,12 +106,13 @@ import {
   validateCompiledAuthority,
 } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 import {
-  createInstalledComposition,
+  getInstalledComposition,
   getInstalledRouterPlan,
   createTrustedGatewayModelGroupStrategyRegistry,
   createTrustedGatewayRoutingStrategyRegistry,
   resolveAuthProfile,
   trustedBindingCredentials,
+  workloadIdentityOf,
 } from '@tokedex/provider-runtime-assets/trusted-composition';
 import type { ZodTypeAny, z } from 'zod';
 import { GenerateContentResource, MessagesResource, NativeResource, ResponsesResource, nativePath, type NativeOperation } from './native.js';
@@ -252,6 +253,23 @@ export interface RouterOptions {
    * `providerOrder` replaces it. See {@link RouterCallOptions.providerOrder}.
    */
   readonly providerOrder?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Identity tokens for workload identity federation, by source name. Each
+   * source is bound to the one credential binding whose principal may name
+   * it, such as `OPENAI_WORKLOAD_IDENTITY`, and `read` returns the current
+   * identity token (a projected Kubernetes token, a CI OIDC token). A
+   * principal set in that binding is then exchanged for a short-lived provider
+   * token. Each exchanged token is read again only after it has rotated.
+   */
+  readonly identitySources?: Readonly<Record<string, RouterIdentitySource>>;
+}
+
+/** One identity token source for {@link RouterOptions.identitySources}. */
+export interface RouterIdentitySource {
+  /** The credential binding whose principal may name this source. */
+  readonly binding: string;
+  /** Returns the source's current identity token. */
+  readonly read: () => string | Promise<string>;
 }
 
 /** Options for one {@link Router} call. */
@@ -601,7 +619,15 @@ class SdkHost {
     // and ends with the Router.
     const health = createHealthTracker({ now: this.#now });
     const batch = options.batch ?? {};
-    const authentication = reviewedAuthentication(credential, fetchImpl, this.#now);
+    const sources = options.identitySources;
+    const workloadIdentity = sources === undefined ? undefined : createWorkloadIdentityMinter({ fetch: fetchImpl, now: this.#now, sources: {
+      bound: (name, binding) => Object.hasOwn(sources, name) && sources[name]!.binding === binding,
+      read: async (name) => {
+        if (!Object.hasOwn(sources, name)) throw new CompiledBindingError(`identity source ${name} is not declared`);
+        return sources[name]!.read();
+      },
+    } });
+    const authentication = reviewedAuthentication(credential, fetchImpl, this.#now, workloadIdentity);
     const catalogue = catalogueHost(options.authority, credential, fetchImpl, options.documentFetch ?? publicAddressFetch, leases, this.#now, health, batch, authentication);
     this.#catalogue = catalogue;
     const installed = getInstalledRouterPlan();
@@ -1027,7 +1053,7 @@ function catalogueHost(
     mode: 'compiled',
     compiled: {
       input: authority,
-      composition: installedPlan?.createComposition() ?? createInstalledComposition(),
+      composition: installedPlan?.createComposition() ?? getInstalledComposition(),
       ports: {
         nativeBatch: { ...(batch.fireworksAccountId === undefined ? {} : { fireworksAccountId: batch.fireworksAccountId }), ...(batch.xiaomiBatchOrigin === undefined ? {} : { xiaomiBatchOrigin: batch.xiaomiBatchOrigin }) },
         slotResolver: slotResolver(authority, credential),
@@ -1044,27 +1070,39 @@ function catalogueHost(
   return { engine, plan: new DialectRoutePlan(engine, BINDINGS), tenantId: engine.configurationIdentity().tenantId, disclosure: disclosureIndex(authority), authority };
 }
 
-function reviewedAuthentication(credential: (name: string) => string | undefined, fetchImpl: typeof fetch, now: () => number): CompiledAuthenticationResolver {
+function reviewedAuthentication(credential: (name: string) => string | undefined, fetchImpl: typeof fetch, now: () => number, workloadIdentity: WorkloadIdentityMinter | undefined): CompiledAuthenticationResolver {
   const reference = (deployment: { readonly credentialResolverRef: { readonly kind: string; readonly reference: string } }): string => {
     if (deployment.credentialResolverRef.kind !== 'environment') throw new CompiledBindingError('the SDK supports only environment credential references');
     return deployment.credentialResolverRef.reference;
   };
-  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer', 'aws-sigv4', 'snowflake-keypair-jwt'], fetch: fetchImpl, now });
-  const installed = (operation: Parameters<typeof resolveAuthProfile>[0], reference: string, credentialSet: () => boolean) => {
+  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer', 'aws-sigv4', 'snowflake-keypair-jwt'], fetch: fetchImpl, now,
+    ...(workloadIdentity === undefined ? {} : { workloadIdentity }) });
+  const installed = (operation: Parameters<typeof resolveAuthProfile>[0], reference: string, credentialSet: () => boolean, deployment: Parameters<typeof workloadIdentityOf>[0]) => {
     try {
       const profile = resolveAuthProfile(operation);
       // A signing profile never reads an ambient AWS name. It is ready with its credential and required
       // companions, or with its Bedrock API key alone.
       return authorizers.supports(profile) && !(profile.type === 'aws-sigv4' && AMBIENT_AWS_CREDENTIAL_NAMES.includes(reference))
-        // An uninstalled profile reads no credential.
-        && authorizationReady(profile, credentialSet(), (name) => present(credential(name)) !== undefined);
+        // An uninstalled profile reads no credential, and a principal that is set is decided before the key is looked up:
+        // the key beside it is never read, so a key store that fails cannot take the principal offline.
+        && ((identity) => authorizationReady(profile, identity?.principalSet === true ? false : credentialSet(), (name) => present(credential(name)) !== undefined, identity))(identityOf(deployment));
     } catch { return false; }
+  };
+  const identityOf = (deployment: Parameters<typeof workloadIdentityOf>[0]) => {
+    const identity = workloadIdentityOf(deployment);
+    return identity === undefined ? undefined : { principalSet: workloadIdentityPrincipalSet(credential(identity.reference)), admits: () => {
+      const principal = present(credential(identity.reference));
+      return principal !== undefined && authorizers.admitsWorkloadIdentity(identity, principal);
+    } };
   };
   return {
     resolve: ({ tenantId, deployment }, operation) => {
       const name = reference(deployment);
       const profile = resolveAuthProfile(operation);
-      const { required, optional } = companionReferences(profile);
+      const identity = workloadIdentityOf(deployment);
+      const signed = companionReferences(profile);
+      const required = signed.required;
+      const optional = identity === undefined ? signed.optional : [...signed.optional, identity.reference];
       return authorizers.authorizer(profile, { tenantId, providerTenantId: deployment.providerTenantId, reference: name }, { candidateId: name, read: () => {
         const value = present(credential(name));
         if (value === undefined) throw new CompiledBindingError(`credential ${name} is not set`);
@@ -1073,13 +1111,13 @@ function reviewedAuthentication(credential: (name: string) => string | undefined
         // Only the names this operation's reviewed profile declares.
         if (!required.includes(companion) && !optional.includes(companion)) throw new CompiledBindingError(`credential ${companion} is not a companion of ${name}`);
         return present(credential(companion));
-      } });
+      } }, identity);
     },
     isReady: ({ deployment }) => {
       const credentialSet = () => deployment.credentialResolverRef.kind === 'environment' && present(credential(deployment.credentialResolverRef.reference)) !== undefined;
       return deployment.operations.length === 0 ? credentialSet()
         : deployment.credentialResolverRef.kind === 'environment'
-          && deployment.operations.every((operation) => installed(operation, deployment.credentialResolverRef.reference, credentialSet));
+          && deployment.operations.every((operation) => installed(operation, deployment.credentialResolverRef.reference, credentialSet, deployment));
     },
   };
 }

@@ -453,7 +453,7 @@ export function assertKeyShape(record: AccessKeyRecord): void {
     if (record.grants === null) throw invalid('grants', 'a management key must hold grants');
     if (record.allowedModels !== null) throw invalid('allowedModels', 'a management key has no model scope');
     if (record.allowedProviders !== null) throw invalid('allowedProviders', 'a management key has no provider scope');
-    parseGrantStatements(record.grants, { forKey: true });
+    parseGrantStatements(record.grants, { forKey: true, personal: isPersonalAccessToken(record) });
   } else {
     if (record.grants !== null) throw invalid('grants', 'an inference key holds no grants');
     if (record.preset !== null) throw invalid('preset', 'an inference key has no preset');

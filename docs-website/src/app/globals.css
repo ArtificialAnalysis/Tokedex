@@ -1083,6 +1083,8 @@
 .job-desc { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 
 /* ---- Home: Contribute — a lede, then the job cards' style for its three GitHub links ---- */
+.agent-start-steps { max-width: 760px; margin: 16px 0; }
+.agent-start-steps pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .contribute-lede { margin-bottom: 16px; }
 .contribute-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 768px) { .contribute-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

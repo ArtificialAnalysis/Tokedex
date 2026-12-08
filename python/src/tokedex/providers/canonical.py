@@ -44,7 +44,7 @@ from tokedex.codecs.shared.errors import (
     stream_credential_subkind,
 )
 from tokedex.codecs.xai import normalized_xai_error_body
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.json import is_array, is_json_object_text, is_object
 from tokedex.core._internal.sensitive import resolve_sensitive_values
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core._ir_validation import CanonicalValidationError
@@ -962,6 +962,8 @@ class CanonicalClient:
             not isinstance(value, str)
             or not value.strip()
             or any(character in value for character in "\r\n\0")
+            # A JSON document (a workload-identity principal, a service-account key) is never sent.
+            or is_json_object_text(value)
         ):
             raise ConfigurationError(
                 ConfigurationErrorData(

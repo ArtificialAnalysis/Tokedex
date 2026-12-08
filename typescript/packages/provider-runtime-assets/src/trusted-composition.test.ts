@@ -25,7 +25,7 @@ import { createTrustedModelMetadata } from './model-metadata.js';
 import { getInstalledRuntime } from './installed-runtime.js';
 import { createBuildValidatedRuntimeComposition, createRuntimeComposition } from './runtime-composition.js';
 import {
-  createInstalledComposition,
+  getInstalledComposition,
   createTrustedDirectAdapterRegistry,
   createTrustedGatewayBehaviorRegistry,
   createTrustedGatewayModelGroupStrategyRegistry,
@@ -116,16 +116,44 @@ test('every composition a host builds from the installed runtime answers each mo
   for (const [name, composition] of [
     ['ordinary', createRuntimeComposition(runtime)],
     ['build-validated', createBuildValidatedRuntimeComposition(runtime)],
-    ['installed', createInstalledComposition()],
+    ['installed', getInstalledComposition()],
   ] as const) {
     for (const model of models) assert.deepEqual(composition.modelMetadata!.variants(model.modelId), model.variants, `${name} ${model.modelId}`);
     assert.equal(composition.modelMetadata!.variants('unknown-model'), undefined, name);
   }
 });
 
+function assertDeepFrozen(value: unknown, path: string): void {
+  if (value !== null && typeof value === 'object') {
+    assert.ok(Object.isFrozen(value), `${path} is not frozen`);
+    for (const [key, child] of Object.entries(value)) assertDeepFrozen(child, `${path}.${key}`);
+  }
+}
+
+test('the installed composition is one object per process, frozen down to every adapter, projection and routing strategy it hands out', () => {
+  const composition = getInstalledComposition();
+  assert.equal(getInstalledComposition(), composition);
+  assertDeepFrozen(composition, 'composition');
+  // What serving looks up: the implementation of each shipped Deployment and Group.
+  const { deployments, deploymentGroups } = getInstalledRuntime().compiled;
+  const adapters = new Set(deployments.map((deployment) => composition.adapters.get(deployment.trustedImplementationId)));
+  const projections = new Set(deploymentGroups.map(({ projectionContract }) =>
+    composition.projections.get(projectionContract.trustedImplementationId, projectionContract.trustedImplementationVersion)));
+  const routingStrategies = new Set(deploymentGroups.map(({ routingStrategy }) =>
+    composition.routingStrategies.get(routingStrategy.routingStrategyId, routingStrategy.routingStrategyVersion)));
+  for (const [name, handedOut] of Object.entries({ adapters, projections, routingStrategies })) {
+    assert.ok(handedOut.size > 0 && !handedOut.has(undefined), `${name}: every shipped lookup is answered`);
+    for (const implementation of handedOut) assertDeepFrozen(implementation, name);
+  }
+  const [adapter] = adapters;
+  assert.throws(() => { adapter!.createProvider = () => { throw new Error('replaced'); }; }, TypeError);
+  const [projection] = projections;
+  assert.throws(() => { projection!.assertProjection = () => undefined; }, TypeError);
+});
+
 test('the installed composition admits the shipped authority, its ModelGroups included, without resolving a credential', () => {
   let credentialResolutions = 0;
-  assert.ok(Object.isFrozen(createInstalledComposition()));
+  assert.ok(Object.isFrozen(getInstalledComposition()));
   // Built-in routers attach from the installed router authority, not from the compiled document.
   assert.equal(COMPILED_PROVIDER_CONFIGURATION.modelGroups, undefined);
   const plan = getInstalledRouterPlan();

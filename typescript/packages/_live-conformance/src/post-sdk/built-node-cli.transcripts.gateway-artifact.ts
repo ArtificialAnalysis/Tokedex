@@ -6,15 +6,15 @@ import { NATIVE_RESPONSES_DEFAULT_GATEWAY_CELL, NATIVE_RESPONSES_DEFAULT_BEHAVIO
 import { createCustomToolGatewayFixture, CUSTOM_TOOL_BEHAVIORS } from './custom-tool-gateway-fixture.js';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { afterAll, onTestFinished, test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
 import {
   PUBLIC_TEXT_STREAM_REPRESENTATIVES_V2,
   builtCliGateway,
   nativeFixtureCell,
   publicFixtureCell,
+  registerSharedBuiltCli,
   runtimeBinding,
   startSharedBuiltCli,
-  type SharedBuiltCli,
 } from './built-node-cli-artifact.js';
 import { POST_SDK_OFFLINE_GATEWAY_CELLS_V2 } from './cohort-v2.js';
 import { createExternalGatewayExecutorPortsV2 } from './external-gateway-executor-v2.js';
@@ -52,15 +52,10 @@ import { runGatewayArtifactCalls } from './gateway-artifact-run.js';
 
 // These cases run serially. Each transcript gets a fresh key on the same CLI
 // before it starts its controller, and only its own relay is bound per turn.
-let transcriptCli: Promise<SharedBuiltCli> | undefined;
+const transcriptCli = registerSharedBuiltCli('tokedex-post-sdk-cli-transcripts-');
 async function transcriptGateway(id: string, session: GatewaySessionV2) {
-  transcriptCli ??= startSharedBuiltCli('tokedex-post-sdk-cli-transcripts-');
-  return (await transcriptCli).session(id, session);
+  return (await transcriptCli()).session(id, session);
 }
-afterAll(async () => {
-  const cli = await transcriptCli?.catch(() => undefined);
-  await cli?.close();
-});
 
 test('built Node CLI drives the current sealed OpenAI SDK to one offline final fetch', async () => {
   const fixture = await runtimeBinding();

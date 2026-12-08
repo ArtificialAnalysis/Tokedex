@@ -16,22 +16,7 @@ export function createScenarioConsumer(configuration, createClient) {
   let constructorError;
   const transport = async (source, init) => {
     const { input, requests } = current;
-    const response = await dispatch(source, init, input, requests, () => current.fixtureIndex++);
-    if (input.captureNativeResponse !== true) return response;
-    const captured = { status: response.status, headers: Object.fromEntries(['content-type', 'x-request-id', 'request-id'].flatMap((name) => response.headers.has(name) ? [[name, response.headers.get(name)]] : [])), text: '', complete: false };
-    requests.at(-1).nativeResponse = captured;
-    const chunks = [];
-    let size = 0;
-    // Diagnostic capture buffers decoded protocol bytes; its timing is not a streaming qualification.
-    if (response.body !== null) for await (const chunk of response.body) {
-      size += chunk.byteLength;
-      if (size > 16 * 1024 * 1024) throw new Error('native capture exceeds byte limit');
-      chunks.push(chunk);
-    }
-    const bytes = Buffer.concat(chunks);
-    captured.text = bytes.toString('utf8');
-    captured.complete = true;
-    return new Response(bytes, { status: response.status, statusText: response.statusText, headers: response.headers });
+    return dispatch(source, init, input, requests, () => current.fixtureIndex++);
   };
   try {
     client = createClient({ ...configuration, fetch: transport, observer(event) {
@@ -130,7 +115,9 @@ export function createScenarioConsumer(configuration, createClient) {
       ...(error.phase === undefined ? {} : { phase: error.phase }), ...(error.issues === undefined ? {} : { issues: error.issues }),
       ...(data.kind !== 'Provider' ? {} : { isCredentialFault: isCredentialFault(data), ...(data.credentialFault === undefined ? {} : { credentialFault: data.credentialFault }), ...(data.clientSafeDetail === undefined ? {} : { clientSafeDetail: data.clientSafeDetail }) }), ...(data.retryAfterMs === undefined ? {} : { retryAfterMs: data.retryAfterMs }),
       // Google's RetryInfo, from the upstream body the SDK already read within its own bound.
-      ...(retryInfoMs(data.upstream?.body) === undefined ? {} : { retryHintMs: retryInfoMs(data.upstream?.body) }) }, requests, lifecycle, decisions, admissions, toolExecutions };
+      ...(retryInfoMs(data.upstream?.body) === undefined ? {} : { retryHintMs: retryInfoMs(data.upstream?.body) }),
+      // The provider's own message, as every SDK keeps it, whatever the SDK's own message says.
+      ...(typeof data.upstream?.message === 'string' ? { upstreamMessage: data.upstream.message } : {}) }, requests, lifecycle, decisions, admissions, toolExecutions };
   }
   };
 }
@@ -166,7 +153,7 @@ export function retryInfoMs(text) {
 
 export function hasInsufficientBalance(error) {
   return error?.insufficientBalance === true || error?.code === 'insufficient_balance'
-    || /\binsufficient[ _-]+balance\b/iu.test(error?.message ?? '');
+    || [error?.message, error?.upstreamMessage].some((text) => /\binsufficient[ _-]+balance\b/iu.test(text ?? ''));
 }
 
 export async function dispatch(source, init, input, requests, nextFixture) {
@@ -176,6 +163,26 @@ export async function dispatch(source, init, input, requests, nextFixture) {
     const fields = input.live ? ['anthropic-beta', 'content-type'] : ['anthropic-beta', 'content-type', 'x-session-affinity', 'x-grok-conv-id'];
     const recorded = { method: request.method, url: request.url, body, headerNames: [...request.headers.keys()].sort(), headers: Object.fromEntries(fields.flatMap((key) => request.headers.has(key) ? [[key, request.headers.get(key)]] : [])) };
     requests.push(recorded);
+    const response = await dispatchResponse(request, input, recorded, nextFixture);
+    if (input.captureNativeResponse !== true) return response;
+    const captured = { status: response.status, headers: Object.fromEntries(['content-type', 'x-request-id', 'request-id'].flatMap((name) => response.headers.has(name) ? [[name, response.headers.get(name)]] : [])), text: '', complete: false };
+    recorded.nativeResponse = captured;
+    const chunks = [];
+    let size = 0;
+    // Diagnostic capture buffers decoded protocol bytes; its timing is not a streaming qualification.
+    if (response.body !== null) for await (const chunk of response.body) {
+      size += chunk.byteLength;
+      if (size > 16 * 1024 * 1024) throw new Error('native capture exceeds byte limit');
+      chunks.push(chunk);
+    }
+    const bytes = Buffer.concat(chunks);
+    if (response.headers.get('content-type')?.includes('application/vnd.amazon.eventstream')) captured.base64 = bytes.toString('base64');
+    else captured.text = bytes.toString('utf8');
+    captured.complete = true;
+    return new Response(bytes, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
+async function dispatchResponse(request, input, recorded, nextFixture) {
     if (input.live === true) {
       const response = await fetch(request);
       recorded.status = response.status;

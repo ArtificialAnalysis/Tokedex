@@ -22,6 +22,11 @@ import { createControlGate, gateDecision, type ControlGate, type GateEvent, type
 import { coordinatorActorFor } from './coordinator-actor.js';
 import { createAuthLimiter } from './identity/auth-limiter.js';
 import { createAuthPlane } from './identity/auth-routes.js';
+import { createScimPlane, type ScimPlane } from './scim/plane.js';
+import { bindingWorkspaces, governingRecord, groupKeys, keptOwnerWarning, syncProvisionedPeople } from './scim/groups.js';
+import { scimGroupsIn } from './scim/scim-tx.js';
+import type { FoundationAccessTx } from './service.js';
+import type { ScimProvider } from './scim/users.js';
 import { addressPrefix, clientAddress, socketPeer, trustedProxiesFromEnv } from './identity/client-address.js';
 import { createIdentityContext, inviteRef, type IdentityContext } from './identity/context.js';
 import { createHttpGuards, dashboardSecurityHeaders, misdirectedPage, type HttpGuards } from './identity/http-guards.js';
@@ -32,6 +37,7 @@ import { registerSessionRoutes } from './identity/session-routes.js';
 import { createSessionManager, type SessionManager } from './identity/sessions.js';
 import { createQualificationDevice, QUALIFICATION_DEVICE_HEADER } from './identity/qualification-device.js';
 import { createCliSignIn } from './identity/cli-sign-in.js';
+import { createStagedChanges } from './identity/staged-changes.js';
 import { createLeakReportPlane, REPORT_COMPROMISED_PATH, type LeakReportPlane } from './leak-report.js';
 import { createObservabilityReadAccess } from './observability-access.js';
 import { ROUTE_TABLE } from './route-table.js';
@@ -46,7 +52,7 @@ export interface AccessControlPlaneOptions {
   readonly env: EnvSource;
   /** The address the server binds: a loopback bind keeps loopback hosts allowed beside a public URL. */
   readonly bindHost: string;
-  readonly catalogue: () => ControllerCatalogue | undefined;
+  readonly catalogue: (workspaceId?: string) => ControllerCatalogue | undefined;
   /** Journals the gate's refusals, sign-ins and sign-outs; absent in unaudited embeddings. */
   readonly coordinator?: MutationCoordinator;
   readonly now?: () => number;
@@ -76,6 +82,8 @@ export interface AccessControlPlane {
   readonly table: readonly RouteRow[];
   /** The `/auth/v1` plane, mounted at `/auth` with its gate on the root for `/auth/*`. */
   readonly auth: { readonly app: Hono; readonly gate: MiddlewareHandler };
+  /** The SCIM plane, mounted at `/scim` with its gate on the root for `/scim/*`. */
+  readonly scim: ScimPlane;
   readonly sessions: SessionManager;
   readonly guards: HttpGuards;
   /** Passwords, throttling and identity providers, shared by the sign-in flows and the people routes. */
@@ -181,7 +189,18 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
   });
   cliSignIn.register(api.app);
   // Budgets, pricing and spend, over the ledger the gateway meters into.
-  const limitsApi = createLimitsControlApi({ service, limits: runtime.limits, catalogue: options.catalogue, now: clock, warn, ...(options.traces === undefined ? {} : { traces: options.traces }) });
+  // The access service's transactions are foundation ones.
+  const groupsProviders = () => identity.providers.filter((provider): provider is ScimProvider => provider.scim !== null && provider.scim.groups !== null);
+  const limitsApi = createLimitsControlApi({
+    service, limits: runtime.limits, catalogue: options.catalogue, now: clock, warn, ...(options.traces === undefined ? {} : { traces: options.traces }),
+    afterPersonBudgetRemoved: (tx, userId) => {
+      const foundation = tx as FoundationAccessTx;
+      for (const provider of groupsProviders()) {
+        const record = governingRecord(provider, foundation.scim.boundTo(userId));
+        if (record !== undefined) syncProvisionedPeople(foundation, provider, [record.id], bindingWorkspaces(foundation));
+      }
+    },
+  });
   limitsApi.register(api.app);
   // Where spend alerts go; install-wide, so the gate needs no resolver of theirs.
   const alerts = createSpendAlertsPlane({
@@ -200,15 +219,32 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
   alerts.register(api.app);
   const people = registerPeopleRoutes(api.app, identity);
 
-  registerWorkspaceRoutes(api.app, {
+  const workspaceRoutes = registerWorkspaceRoutes(api.app, {
     snapshot: () => service.snapshot(),
     keys: () => [...service.model().records.values()],
     key: (keyId) => service.model().records.get(keyId),
     principal: (c) => gateDecision(c).principal,
     listFilter: (c) => gateDecision(c).listFilter ?? { kind: 'none' },
-    mutate: (c, mutation) => service.mutate(gateDecision(c).principal, mutation, { requestId: randomUUID() }),
+    mutate: (c, mutation) => service.mutate(gateDecision(c).principal, mutation, { requestId: randomUUID(), ...(mutation.nonce === undefined ? {} : { nonce: mutation.nonce }) }),
     spend: (c) => limitsApi.spendReader(c),
     identityProviders: () => identity.providers.map((provider) => provider.id),
+    // The routes' commits run on the access service, whose transactions are foundation ones.
+    syncProvisioned: (tx, workspaces) => {
+      const warnings: string[] = [];
+      for (const provider of identity.providers) {
+        if (provider.scim === null || provider.scim.groups === null) continue;
+        const foundation = tx as FoundationAccessTx;
+        const scim = provider as ScimProvider;
+        for (const userId of syncProvisionedPeople(foundation, scim, foundation.scim.usersOf(provider.id).map((record) => record.id), workspaces)) warnings.push(keptOwnerWarning(scim, userId));
+      }
+      return () => warnings.forEach((message) => warn(message));
+    },
+    pushedGroups: (providerId) => {
+      const provider = identity.providers.find((entry) => entry.id === providerId);
+      if (provider?.scim === undefined || provider.scim === null || provider.scim.groups === null) return undefined;
+      const groups = scimGroupsIn(service.model().entities, providerId, provider.issuer);
+      return new Map(groups.flatMap((group) => groupKeys(provider as ScimProvider, [group]).map((key) => [key, group.displayName] as const)));
+    },
     catalogue: options.catalogue,
     deploymentPrices: () => limitsApi.deploymentPrices(),
     pendingInvitesInto: async (workspaceId) =>
@@ -218,6 +254,11 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
         .map((invite) => ({ id: invite.id, email: invite.email, targetLabel: invite.targetLabel, ref: inviteRef(invite.id) })),
     now: clock,
   });
+  createStagedChanges(identity, {
+    personalTokenFresh: (userId, model) => people.personalTokenFresh(userId, model),
+    clientNetwork: (c) => addressPrefix(clientAddress(peerOf(c), c.req.header('x-forwarded-for'), trusted)),
+    workspaces: workspaceRoutes,
+  }).register(api.app);
   const workspace: GateResourceResolver = ({ params, model }) => workspaceResource(params, model.snapshot.workspaces);
   const keyPreview: GateResourceResolver = ({ params, body, principal }) => keyPreviewResource(params, body, principal);
   const workspaceSpend: GateResourceResolver = ({ params, model, principal }) => workspaceSpendResource(params, model.snapshot.workspaces, principal);
@@ -253,6 +294,16 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
     ...(options.onDecision === undefined ? {} : { onDecision: options.onDecision }),
   });
 
+  const scim = createScimPlane({
+    service,
+    providers: identity.providers,
+    limiter: createAuthLimiter({ trusted, now: clock, warn, surface: 'SCIM requests with a wrong token', ...peer }),
+    origin: (c) => identity.origin(c),
+    // Without replicas this process is the store's one writer, so its model is the store.
+    fresh: replication === undefined ? async () => undefined : () => service.serialiser.run(() => service.refreshUnserialized()),
+    warn,
+  });
+
   // Last, once nothing here can refuse the boot any more: a boot refused for
   // any reason leaves the store's pepper check values as it found them.
   await identity.pepper.commit();
@@ -262,6 +313,7 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
     api: api.app,
     table,
     auth,
+    scim,
     sessions,
     guards,
     identity: identity as IdentityContext,

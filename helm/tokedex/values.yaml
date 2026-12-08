@@ -116,9 +116,19 @@ networkPolicy:
 
 # What the gateway does at startup when its image ships a newer catalogue than the store holds.
 # auto adopts an upgrade whose review finds nothing to stop on, saving the replaced catalogue;
-# review leaves every upgrade to `catalogue preview` and `catalogue apply`.
+# review stops every catalogue upgrade for approval.
+# acknowledge approves one upgrade that stopped for review: set it to the review digest
+# the stop message prints. A digest for any other review applies nothing.
+# check.resources are the requests of the Job that checks the catalogue before an upgrade.
+# Values added after the first chart release are optional, so `helm upgrade --reuse-values` works.
 catalogue:
   upgrade: auto
+  acknowledge: ""
+  check:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
 
 # Set action only when rendering the migration Job as a separate operation.
 migrationJob:

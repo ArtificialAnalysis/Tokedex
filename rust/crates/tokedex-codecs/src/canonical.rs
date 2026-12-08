@@ -4549,9 +4549,15 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                 message[field] = json!(format!("{}{text}", message[field].as_str().unwrap_or("")));
             }
             _ => {
-                return Err(unsupported(
-                    "$.input",
-                    "item is not supported by Chat Completions",
+                return Err(RouterError::FidelityError(
+                    tokedex_core::errors::FidelityError::new(
+                        vec![tokedex_core::ir::unsupported(
+                            &format!("$.input[{index}]"),
+                            item["type"].as_str().unwrap_or("unknown"),
+                            Some("Chat has no exact item representation"),
+                        )],
+                        tokedex_core::errors::FidelityPhase::Request,
+                    ),
                 ));
             }
         }
@@ -6626,12 +6632,26 @@ fn google_parts(candidate: &Value) -> Result<&[Value], RouterError> {
         .as_object()
         .ok_or_else(|| unsupported("$.candidates", "expected a Gemini candidate"))?;
     if fields.keys().any(|key| {
-        !matches!(key.as_str(), "index" | "content" | "finishReason")
-            && !GOOGLE_CANDIDATE_METADATA.contains(&key.as_str())
+        // An answer cut off at the output limit carries an opaque token that
+        // resumes it through a request field the gateway never sends, so no
+        // caller can use it: it is read and left out.
+        !matches!(
+            key.as_str(),
+            "index" | "content" | "finishReason" | "continuationToken"
+        ) && !GOOGLE_CANDIDATE_METADATA.contains(&key.as_str())
     }) {
         return Err(unsupported(
             "$.candidates",
             "unrecognized Gemini candidate field",
+        ));
+    }
+    if fields
+        .get("continuationToken")
+        .is_some_and(|token| !token.is_null() && !token.is_string())
+    {
+        return Err(unsupported(
+            "$.candidates.continuationToken",
+            "expected a string",
         ));
     }
     for &key in GOOGLE_CANDIDATE_METADATA {
@@ -6708,12 +6728,7 @@ fn google_usage(raw: Option<&Value>, provider: &str) -> Result<Value, RouterErro
         return Ok(Value::Null);
     };
     let normalized = checked_google_usage_fields(raw)?;
-    usage_of(
-        &normalized,
-        "promptTokenCount",
-        "candidatesTokenCount",
-        provider,
-    )
+    usage_of(&normalized, "google.generate-content", provider)
 }
 
 pub(crate) fn checked_google_usage_fields(
@@ -7271,12 +7286,7 @@ fn candidate_packets(raw: &Value, dialect: &str) -> Result<Vec<(usize, Value)>, 
 
 fn invocation_usage(raw: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
     if policy.dialect == "openai.chat-completions" {
-        usage_of(
-            &raw["usage"],
-            "prompt_tokens",
-            "completion_tokens",
-            &policy.provider,
-        )
+        usage_of(&raw["usage"], "openai.chat-completions", &policy.provider)
     } else {
         google_usage(raw.get("usageMetadata"), &policy.provider)
     }
@@ -7594,12 +7604,7 @@ pub fn decode_response(
                     xai_segment(item, index, &mut ids, &mut counts);
                 }
             }
-            usage = usage_of(
-                &raw["usage"],
-                "input_tokens",
-                "output_tokens",
-                &policy.provider,
-            )?;
+            usage = usage_of(&raw["usage"], "openai.responses", &policy.provider)?;
         }
         "openai.chat-completions" => {
             let choices = raw["choices"]
@@ -7687,12 +7692,7 @@ pub fn decode_response(
                 };
                 output.push(json!({"type":"function_call","id":id("fc"),"status":"completed","callId":call["id"],"name":call["function"]["name"],"arguments":arguments}));
             }
-            usage = usage_of(
-                &raw["usage"],
-                "prompt_tokens",
-                "completion_tokens",
-                &policy.provider,
-            )?;
+            usage = usage_of(&raw["usage"], "openai.chat-completions", &policy.provider)?;
             native_reason = choice["finish_reason"].as_str().map(str::to_owned);
             let finish = choice["finish_reason"].as_str().unwrap_or("stop");
             stop = match (
@@ -7747,12 +7747,7 @@ pub fn decode_response(
                     _ => return Err(unsupported("$.content", "unrecognized Messages output block")),
                 });
             }
-            usage = usage_of(
-                &raw["usage"],
-                "input_tokens",
-                "output_tokens",
-                &policy.provider,
-            )?;
+            usage = usage_of(&raw["usage"], "anthropic.messages", &policy.provider)?;
             native_reason = raw["stop_reason"].as_str().map(str::to_owned);
             let mut metadata = json!({});
             if let Some(value) = raw.get("stop_sequence").filter(|v| v.is_string()) {
@@ -8135,7 +8130,7 @@ fn anthropic_annotation(citation: &Value) -> Value {
     json!({"type":"provider_citation","dialect":"anthropic.messages","citation":citation})
 }
 
-fn usage_of(raw: &Value, input: &str, output: &str, provider: &str) -> Result<Value, RouterError> {
+fn usage_of(raw: &Value, dialect: &str, provider: &str) -> Result<Value, RouterError> {
     if !raw.is_object() || raw.as_object().is_some_and(|v| v.is_empty()) {
         return Ok(Value::Null);
     }
@@ -8148,6 +8143,11 @@ fn usage_of(raw: &Value, input: &str, output: &str, provider: &str) -> Result<Va
                 unsupported("$.usage", "token counters must be nonnegative integers")
             })
         }
+    };
+    let (input, output) = match dialect {
+        "google.generate-content" => ("promptTokenCount", "candidatesTokenCount"),
+        "openai.chat-completions" => ("prompt_tokens", "completion_tokens"),
+        _ => ("input_tokens", "output_tokens"),
     };
     let mut i = read(&raw[input])?;
     let mut o = read(&raw[output])?;
@@ -8172,7 +8172,7 @@ fn usage_of(raw: &Value, input: &str, output: &str, provider: &str) -> Result<Va
             .unwrap_or(&Value::Null),
     )?;
     let tool = read(&raw["toolUsePromptTokenCount"])?;
-    let google = output == "candidatesTokenCount";
+    let google = dialect == "google.generate-content";
     if google {
         i = i.and_then(|n| n.checked_add(tool.unwrap_or(0)));
         if let Some(total) = total {
@@ -8236,20 +8236,6 @@ fn usage_of(raw: &Value, input: &str, output: &str, provider: &str) -> Result<Va
             None
         },
         ..Default::default()
-    };
-    let dialect = if google {
-        "google.generate-content"
-    } else if input == "prompt_tokens" {
-        "openai.chat-completions"
-    } else if raw.get("cache_read_input_tokens").is_some()
-        || write.is_some()
-        || raw
-            .pointer("/output_tokens_details/thinking_tokens")
-            .is_some()
-    {
-        "anthropic.messages"
-    } else {
-        "openai.responses"
     };
     let catalogue =
         Catalogue::bundled().map_err(|_| unsupported("$.usage", "catalogue unavailable"))?;
@@ -9244,12 +9230,7 @@ impl NativeStreamDecoder {
             }
             "openai.chat-completions" => {
                 if let Some(usage) = raw.get("usage").filter(|v| !v.is_null()) {
-                    self.usage = usage_of(
-                        usage,
-                        "prompt_tokens",
-                        "completion_tokens",
-                        &self.policy.provider,
-                    )?;
+                    self.usage = usage_of(usage, "openai.chat-completions", &self.policy.provider)?;
                 }
                 for choice in raw["choices"].as_array().into_iter().flatten() {
                     if choice["index"].as_u64().unwrap_or(0) != 0 {
@@ -9948,6 +9929,22 @@ mod execution_policy_tests {
             responses_cache: None,
             chat_wire: None,
         }
+    }
+    #[test]
+    fn responses_usage_with_cache_write_details_keeps_cached_tokens_inside_input() {
+        // Azure Foundry's Responses usage names cache writes; that alone is not Messages usage.
+        let raw = json!({"id":"resp_fixture","object":"response","status":"completed","model":"fixture-model",
+            "output":[{"type":"message","id":"msg_fixture","role":"assistant","status":"completed",
+                "content":[{"type":"output_text","text":"4","annotations":[]}]}],
+            "usage":{"input_tokens":13,"input_tokens_details":{"cached_tokens":4,"cache_write_tokens":0},
+                "output_tokens":311,"output_tokens_details":{"reasoning_tokens":310},"total_tokens":324}});
+        let response = decode_response(&raw, &policy("openai.responses"), "fixture-model")
+            .expect("Responses usage with cache write details decodes");
+        let usage = &response["usage"];
+        assert_eq!(usage["inputTokens"], 13);
+        assert_eq!(usage["outputTokens"], 311);
+        assert_eq!(usage["totalTokens"], 324);
+        assert_eq!(usage["inputTokensDetails"]["cachedTokens"], 4);
     }
     #[test]
     fn chat_tool_media_follows_all_tool_results_in_its_original_order() {

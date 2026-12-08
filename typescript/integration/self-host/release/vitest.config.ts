@@ -22,8 +22,9 @@ export default defineConfig({
     include: ['quickstart.test.mjs', 'native-sdk-release.test.mjs'],
     pool: 'forks',
     isolate: true,
-    testTimeout: 0,
-    hookTimeout: 0,
+    // A hang ceiling, not a speed watchdog: one generous limit for every test and hook (AGENTS.md).
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
     includeTaskLocation: true,
   },
 });

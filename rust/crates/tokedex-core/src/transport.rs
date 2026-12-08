@@ -412,14 +412,20 @@ pub fn classify_http_failure(
     classify: HttpErrorClassifier,
     sensitive_values: &[String],
 ) -> RouterError {
+    // A beta name is not a secret, and an operator needs it when the provider refuses it.
+    let sent = || {
+        request
+            .headers
+            .iter()
+            .filter(|(name, _)| !name.eq_ignore_ascii_case("anthropic-beta"))
+            .map(|(_, value)| value.as_str())
+    };
     let secrets = sensitive_values
         .iter()
         .map(|value| Some(value.as_str()))
-        .chain(request.headers.values().map(|value| Some(value.as_str())))
+        .chain(sent().map(Some))
         .chain(
-            request
-                .headers
-                .values()
+            sent()
                 .filter_map(|value| value.strip_prefix("Bearer "))
                 .map(Some),
         )
@@ -571,6 +577,61 @@ mod tests {
         assert_eq!(provider_code.as_deref(), Some("invalid_api_key"));
         assert_eq!(provider_type.as_deref(), Some("authentication_error"));
         assert_eq!(request_id.as_deref(), Some("req_fixture-1"));
+    }
+    #[test]
+    fn only_the_anthropic_beta_value_is_left_unredacted_when_nothing_was_registered() {
+        const BEARER_KEY: &str = "bearer-sentinel-333333333333";
+        const API_KEY: &str = "api-key-sentinel-444444444444";
+        const ANTHROPIC_SECRET: &str = "anthropic-sentinel-555555555555";
+        const BETA: &str = "oauth-2025-04-20,files-api-2025-04-14";
+        fn echoing_every_sent_value(
+            status: u16,
+            raw: &Value,
+            text: &str,
+            headers: &BTreeMap<String, String>,
+            secrets: &[Option<&str>],
+        ) -> HttpErrorClassification {
+            HttpErrorClassification {
+                client_safe_detail: Some(format!(
+                    "detail {BEARER_KEY} {API_KEY} {ANTHROPIC_SECRET} {BETA}"
+                )),
+                ..echoing_classifier(status, raw, text, headers, secrets)
+            }
+        }
+        let request = HttpRequest {
+            method: HttpMethod::Post,
+            provider: "fixture".into(),
+            model: "fixture-model".into(),
+            url: "https://fixture.invalid/v1".into(),
+            headers: [
+                ("authorization".to_owned(), format!("Bearer {BEARER_KEY}")),
+                ("x-api-key".to_owned(), API_KEY.to_owned()),
+                (
+                    "anthropic-invented-key".to_owned(),
+                    ANTHROPIC_SECRET.to_owned(),
+                ),
+                ("anthropic-beta".to_owned(), BETA.to_owned()),
+            ]
+            .into(),
+            body: Value::Null,
+        };
+        let error = classify_http_failure(
+            &request,
+            400,
+            &BTreeMap::new(),
+            &Value::Null,
+            "",
+            echoing_every_sent_value,
+            &[],
+        );
+        let text = format!(
+            "{error:?} {error} {}",
+            serde_json::to_string(&error.to_data()).unwrap()
+        );
+        for secret in [BEARER_KEY, API_KEY, ANTHROPIC_SECRET] {
+            assert!(!text.contains(secret), "a sent value survived: {text}");
+        }
+        assert!(text.contains(BETA), "the beta list was redacted: {text}");
     }
     #[tokio::test]
     async fn post_serialization_has_exactly_one_content_type_and_the_encoded_body() {

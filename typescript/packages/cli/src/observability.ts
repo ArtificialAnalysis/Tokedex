@@ -26,6 +26,7 @@ export const controlEventDataFields = [
   'approverRole', 'decision', 'actorId', 'stage', 'durationMs', 'revision', 'build', 'mode', 'generation',
   'fromSequence', 'toSequence', 'byteCount', 'droppedCount', 'truncatedBytes', 'incompleteIntents', 'exporterId',
   'origin', 'queueDepth', 'lagSeconds', 'projectionId', 'projectionVersion', 'checksum',
+  'stagedId', 'operation', 'workspaceIds', 'editCount', 'keyId', 'staged',
 ] as const;
 const tokenFields = ['inputTokens', 'outputTokens', 'nonCachedInputTokens', 'cachedInputTokens', 'cacheCreationInputTokens',
   'reasoningOutputTokens', 'totalTokens'] as const;
@@ -228,6 +229,26 @@ function dataValue(value: unknown): unknown {
   if (typeof value === 'number') return num(value);
   return Array.isArray(value) ? strs(value) : str(value);
 }
+function stagedBudget(value: unknown) {
+  const v = obj(value);
+  return { window: term(v.window), limitNanoUsd: count(v.limitNanoUsd) };
+}
+/** The staged change an approved batch applied: its id, the token that staged it, and every binding edit. */
+function stagedChange(value: unknown) {
+  const v = obj(value);
+  return {
+    id: ident(v.id), by: { keyId: ident(obj(v.by).keyId) }, workspaceIds: list(v.workspaceIds).map(ident),
+    edits: list(v.edits).map((entry) => {
+      const edit = obj(entry);
+      const before = edit.before === undefined ? null : obj(edit.before);
+      return {
+        workspaceId: ident(edit.workspaceId), change: term(edit.change), providerId: ident(edit.providerId), group: str(edit.group), role: term(edit.role),
+        budget: edit.budget === undefined ? null : stagedBudget(edit.budget),
+        before: before === null ? null : { role: term(before.role), budget: before.budget === undefined ? null : stagedBudget(before.budget) },
+      };
+    }),
+  };
+}
 /** The event under CLI names, with `data` as values only; its constant field names are added after masking. */
 function controlEvent(value: unknown) {
   const v = obj(value);
@@ -250,7 +271,7 @@ function controlEvent(value: unknown) {
       resource: resource === null ? null : { type: term(resource.type), id: ident(resource.id) },
       revisions: revisions === null ? null : { before: oident(revisions.before), candidate: oident(revisions.candidate),
         active: oident(revisions.active), durable: oident(revisions.durable) },
-      data: fields.map((name) => dataValue(data[name])),
+      data: fields.map((name) => name === 'staged' ? stagedChange(data[name]) : dataValue(data[name])),
     },
   };
 }

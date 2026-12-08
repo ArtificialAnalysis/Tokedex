@@ -75,6 +75,7 @@ The gateway checks every budget that applies before it contacts a provider. If a
 | Workspace | Everything spent in the workspace | Organisation Owner or Admin |
 | Organisation | Everything spent in every workspace | Organisation Owner or Admin |
 | Default per API key | Each key in a workspace or the organisation without its own budget for that period | Organisation Owner or Admin; a Workspace admin can set or lower their workspace's |
+| Group default | A person's own keys in one workspace, given by their identity-provider groups | The gateway, from the workspace's [group bindings](/gateway/scim-provisioning#group-default-budgets); a person budget an administrator sets in that workspace wins |
 
 The **Playground** also has a fixed allowance of $1 a day per person.
 

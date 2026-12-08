@@ -2033,9 +2033,17 @@ function candidateMetadata(candidate: Record<string, unknown>, path: string): Js
   return metadata;
 }
 
+// An answer cut off at the output limit carries an opaque token that resumes
+// it through a request field the gateway never sends, so no caller can use it:
+// it is read and left out, not kept as candidate metadata.
+const GEMINI_UNUSABLE_CANDIDATE_FIELDS = ["continuationToken"] as const;
+
 function assertKnownCandidateFields(candidate: Record<string, unknown>): void {
-  const unsupported = Object.keys(candidate).find((key) => !GEMINI_CANDIDATE_FIELDS.includes(key as typeof GEMINI_CANDIDATE_FIELDS[number]));
+  const unsupported = Object.keys(candidate).find((key) => !GEMINI_CANDIDATE_FIELDS.includes(key as typeof GEMINI_CANDIDATE_FIELDS[number])
+    && !GEMINI_UNUSABLE_CANDIDATE_FIELDS.includes(key as typeof GEMINI_UNUSABLE_CANDIDATE_FIELDS[number]));
   if (unsupported !== undefined) throw new TypeError(`Gemini candidate field ${unsupported} is not supported`);
+  const token = candidate["continuationToken"];
+  if (token !== undefined && token !== null && typeof token !== "string") throw new TypeError("Gemini candidate continuationToken must be a string");
 }
 
 function candidateParts(candidate: Record<string, unknown>, path: string): unknown[] {

@@ -41,6 +41,7 @@ import {
   assembleGatedRoot,
   assembleStandaloneApp,
   standaloneGates,
+  SCIM_PREFIX,
   type StandaloneMount,
 } from '../control-plane/assemble.js';
 import type { ControllerCatalogue, GatewayController } from '../control-plane/controller.js';
@@ -134,7 +135,7 @@ export const PROJECT_VIEWER: `usr_${string}` = 'usr_01J9ZX0000000000000000CV01';
 export const INGEST_TOKEN = 'ingest-token';
 
 const PASS: MiddlewareHandler = async (_c, next) => next();
-const [CONTROL_GATE, AUTH_GATE] = standaloneGates({ gate: PASS, auth: { app: new Hono(), gate: PASS } });
+const [CONTROL_GATE, AUTH_GATE] = standaloneGates({ gate: PASS, auth: { app: new Hono(), gate: PASS }, scim: { app: new Hono(), gate: PASS } });
 
 /** Where the standalone root registers the control gate: the control plane and the observability API. */
 export const GATED_PREFIXES: readonly string[] = CONTROL_GATE!.prefixes;
@@ -263,7 +264,7 @@ export interface AccessHarness {
   flushTraces(): void;
   readonly runtime: AccessRuntime;
   /** What the gateway's controller tells the control plane it serves, as the plane reads it. */
-  catalogue(): ControllerCatalogue | undefined;
+  catalogue(workspaceId?: string): ControllerCatalogue | undefined;
   readonly plane: AccessControlPlane;
   readonly coordinator: MutationCoordinator;
   readonly store: AccessStore;
@@ -470,7 +471,7 @@ export async function accessHarness(
     masterKeyVerifier: MASTER_VERIFIER,
     env: options.planeEnv ?? PLANE_ENV,
     bindHost: '127.0.0.1',
-    catalogue: () => controller.catalogue?.(),
+    catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
     coordinator,
     now: clock,
     warn: (message) => warnings.push(message),
@@ -504,7 +505,7 @@ export async function accessHarness(
     gated: { access: plane.observability, now: clock },
   });
   const dashboard = createDashboardApp(dashboardAssets, plane.dashboard(dashboardAssets));
-  const accessMounts = { gate: plane.gate.middleware, auth: plane.auth, leakReport: plane.leakReport.app };
+  const accessMounts = { gate: plane.gate.middleware, auth: plane.auth, scim: plane.scim, leakReport: plane.leakReport.app };
   const byName: Readonly<Record<MountName, StandaloneMount>> = {
     control: { prefix: DEFAULT_CONTROL_PREFIX, app: control },
     auth: { prefix: AUTH_PREFIX, app: plane.auth.app },
@@ -518,7 +519,7 @@ export async function accessHarness(
   // path last as the runtime mounts it.
   const app = order.join() === DEFAULT_MOUNT_ORDER.join()
     ? assembleStandaloneApp(controller, control, { dashboard, observability, ...accessMounts })
-    : assembleGatedRoot(controller, [...order.map((name) => byName[name]), { prefix: '/', app: plane.leakReport.app }], standaloneGates(accessMounts));
+    : assembleGatedRoot(controller, [...order.map((name) => byName[name]), { prefix: SCIM_PREFIX, app: plane.scim.app }, { prefix: '/', app: plane.leakReport.app }], standaloneGates(accessMounts));
 
   return Object.assign(harness, {
     app,
@@ -528,7 +529,7 @@ export async function accessHarness(
       drain?.flush();
     },
     runtime,
-    catalogue: () => controller.catalogue?.(),
+    catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
     plane,
     coordinator,
     store,

@@ -331,22 +331,9 @@ export async function sealDockerCallBindingV2(
       "--user",
       "0:0",
       container,
-      "chown",
-      "node:node",
-      "/qa/active-call.json",
-    ],
-    undefined,
-    signal,
-  );
-  await dockerCommand(
-    [
-      "exec",
-      "--user",
-      "0:0",
-      container,
-      "chmod",
-      "600",
-      "/qa/active-call.json",
+      "sh",
+      "-c",
+      "chown node:node /qa/active-call.json && chmod 600 /qa/active-call.json",
     ],
     undefined,
     signal,
@@ -402,7 +389,8 @@ export function dockerRelayEndpointV2(proxyEndpoint: string): string {
   return url.href;
 }
 
-async function waitForRelaySidecar(
+/** Waits, from inside the gateway container, until the relay sidecar accepts connections at `post-sdk-relay`. */
+export async function waitForRelaySidecarV2(
   container: string,
   port: number,
   signal: AbortSignal,
@@ -419,6 +407,123 @@ async function waitForRelaySidecar(
     if (signal.aborted) throw new Error("built Docker gateway execution cancelled");
     throw new Error("sealed Docker relay sidecar did not become ready");
   }
+}
+
+const ACTIVE_CALL_BINDING = "active-call.json";
+const PENDING_CALL_BINDING = "active-call.next.json";
+
+/**
+ * Publishes a call's binding at the gateway's `/qa/active-call.json`. The
+ * runner renames a file of its own over the previous call's, which the image's
+ * `node` user owns at 0600 and the runner cannot overwrite on Linux CI, then
+ * gives that user sole access to it.
+ */
+export async function publishDockerCallBindingV2(input: Readonly<{
+  qa: string;
+  container: string;
+  binding: string;
+  signal: AbortSignal;
+  dockerCommand?: typeof runDockerCommandV2;
+}>): Promise<void> {
+  const pending = join(input.qa, PENDING_CALL_BINDING);
+  await writeFile(pending, input.binding, { mode: 0o600 });
+  await rename(pending, join(input.qa, ACTIVE_CALL_BINDING));
+  await sealDockerCallBindingV2(input.container, input.signal, input.dockerCommand ?? runDockerCommandV2);
+}
+
+/** Removes a call's binding, published or still pending, and returns the removals that failed. */
+export async function removeDockerCallBindingV2(qa: string): Promise<unknown[]> {
+  const errors: unknown[] = [];
+  for (const name of [ACTIVE_CALL_BINDING, PENDING_CALL_BINDING]) {
+    try { await rm(join(qa, name), { force: true }); }
+    catch (error) { errors.push(error); }
+  }
+  return errors;
+}
+
+const RELAY_UPSTREAM = "post-sdk-relay-upstream";
+
+/** The host relay as a sidecar reaches it, from the endpoint the controller advertises to the gateway. */
+function relaySidecarUpstream(proxyEndpoint: string): string {
+  return proxyEndpoint.replace("post-sdk-relay", "host.docker.internal");
+}
+
+/**
+ * Names a call's host relay to a sidecar that serves every call of its
+ * gateway. Unlike the call binding, the file is not handed to the gateway's
+ * user: it holds only the address a one-call sidecar's module holds, and the
+ * sidecar reads it as it reads that module.
+ */
+export async function publishDockerRelayUpstreamV2(qa: string, proxyEndpoint: string): Promise<void> {
+  await writeFile(join(qa, RELAY_UPSTREAM), relaySidecarUpstream(proxyEndpoint));
+}
+
+/** Withdraws a call's host relay, so that the sidecar forwards nothing until the next call names its own. */
+export async function removeDockerRelayUpstreamV2(qa: string): Promise<void> {
+  await rm(join(qa, RELAY_UPSTREAM), { force: true });
+}
+
+/** Test-only controls of a relay sidecar's listener and of the wait for it. */
+export type RelaySidecarLifecycleV2 = Readonly<{
+  readonly listenDelayMs?: number;
+  readonly neverListen?: boolean;
+  readonly readinessDeadlineMs?: number;
+  readonly onReadinessWait?: () => void;
+}>;
+
+/**
+ * Starts a relay sidecar under the `post-sdk-relay` alias on the gateway's
+ * internal network, joins it to the bridge so it reaches the host relay, and
+ * waits until the gateway reaches it. Given a `proxyEndpoint` it serves that
+ * one call; without one it serves each call whose host relay
+ * `publishDockerRelayUpstreamV2` names. The caller names the sidecar, so that
+ * its diagnostics and cleanup also cover one that failed to start.
+ */
+export async function startRelaySidecarV2(input: Readonly<{
+  sidecar: string;
+  container: string;
+  tag: string;
+  network: string;
+  qa: string;
+  /** One call's host relay, as the controller advertises it to the gateway. */
+  proxyEndpoint?: string;
+  secrets: ReadonlyArray<string>;
+  signal: AbortSignal;
+  lifecycle?: RelaySidecarLifecycleV2;
+  dockerCommand?: typeof runDockerCommandV2;
+}>): Promise<void> {
+  const dockerCommand = input.dockerCommand ?? runDockerCommandV2;
+  await writeFile(join(input.qa, "post-sdk-relay-sidecar.mjs"), await bundleInContainerModuleV2(inContainerModuleV2("relay-sidecar"), {
+    upstream: input.proxyEndpoint === undefined ? { file: `/qa/${RELAY_UPSTREAM}` } : relaySidecarUpstream(input.proxyEndpoint),
+    port: POST_SDK_RELAY_LISTEN_PORT_V2,
+    ...(input.lifecycle?.listenDelayMs === undefined ? {} : { listenDelayMs: input.lifecycle.listenDelayMs }),
+    ...(input.lifecycle?.neverListen === undefined ? {} : { neverListen: input.lifecycle.neverListen }),
+  }));
+  const args = [
+    "run", "--detach", "--no-healthcheck", "--name", input.sidecar, "--network", input.network,
+    "--network-alias", "post-sdk-relay", "--add-host", "host.docker.internal:host-gateway",
+    "--mount", `type=bind,src=${input.qa},dst=/qa,readonly`,
+    "--entrypoint", "node", input.tag, "/qa/post-sdk-relay-sidecar.mjs",
+  ];
+  assertEnvSecretsRedactedV2(args, input.secrets);
+  await dockerCommand(args, undefined, input.signal);
+  await dockerCommand(["network", "connect", "bridge", input.sidecar], undefined, input.signal);
+  input.lifecycle?.onReadinessWait?.();
+  await waitForRelaySidecarV2(input.container, POST_SDK_RELAY_LISTEN_PORT_V2, input.signal, input.lifecycle?.readinessDeadlineMs, dockerCommand);
+}
+
+/** After a call: the gateway still reaches nothing beyond its network, and its logs show no synthetic provider key. */
+export async function assertDockerGatewaySealedV2(
+  container: string,
+  signal: AbortSignal,
+  dockerCommand = runDockerCommandV2,
+): Promise<void> {
+  await runInContainerModuleV2({
+    container, module: inContainerModuleV2("refuse-egress"),
+    input: { url: "https://example.com", timeoutMs: 1_000 }, signal, dockerCommand,
+  });
+  const logs = await dockerCommand(["logs", container], undefined, signal);
+  if (logs.includes("post-sdk-synthetic-")) throw new Error("built Docker gateway's logs show a synthetic provider credential");
 }
 
 /** Polls the image's healthcheck until it passes, the container fails, or the caller cancels. */
@@ -587,12 +692,7 @@ export function createBuiltDockerGatewayExecutionV2(
     /** Synthetic artifact cells retain final children for assertions before close. */
     failureDiagnostics?: Readonly<{ secrets: ReadonlyArray<string> }>;
     /** Test-only relay lifecycle controls for actual Docker readiness coverage. */
-    sidecar?: Readonly<{
-      readonly listenDelayMs?: number;
-      readonly neverListen?: boolean;
-      readonly readinessDeadlineMs?: number;
-      readonly onReadinessWait?: () => void;
-    }>;
+    sidecar?: RelaySidecarLifecycleV2;
     /** Test-only: hold or fail the gateway's start, or shorten its readiness budget. */
     gateway?: Readonly<{ readonly startDelayMs?: number; readonly exitDuringStart?: boolean; readonly readinessBudgetMs?: number }>;
   }>,
@@ -664,8 +764,6 @@ export function createBuiltDockerGatewayExecutionV2(
           ...(input.gateway?.exitDuringStart === true ? ["process.exit(1);"] : []),
         ];
         await writeFile(preloadPath, [...startHold, preload].join("\n"));
-        const parentRelay = proxyEndpoint.replace("post-sdk-relay", "host.docker.internal");
-        await writeFile(join(input.qa, "post-sdk-relay-sidecar.mjs"), await bundleInContainerModuleV2(inContainerModuleV2("relay-sidecar"), { upstream: parentRelay, port: POST_SDK_RELAY_LISTEN_PORT_V2, ...input.sidecar }));
         if (container === undefined) {
           container = `tokedex-post-sdk-docker-${postSdkResourceIdV2()}`;
           diagnosticContainer = container;
@@ -701,66 +799,20 @@ export function createBuiltDockerGatewayExecutionV2(
         }
         if (publicKey === undefined) throw new Error("built Docker gateway has no inference key for its retained gateway");
         if (session !== undefined) {
-          const activeCall = join(input.qa, "active-call.json");
-          const pendingCall = join(input.qa, "active-call.next.json");
-          // Publish a runner-owned replacement rather than overwriting the
-          // previous node-owned 0600 binding on the second controller call.
-          await writeFile(pendingCall, JSON.stringify({ proxyEndpoint: relayEndpoint, relayCapability }), { mode: 0o600 });
-          await rename(pendingCall, activeCall);
-          // The bind mount is written by the host runner but read by the
-          // image's unprivileged `node` user.  Preserve the private 0600
-          // per-call capability while giving that user ownership on Linux CI.
-          await sealDockerCallBindingV2(container, signal, dockerCommand);
+          // This preload seals the predicate itself; the binding names only the call's relay.
+          await publishDockerCallBindingV2({ qa: input.qa, container, binding: JSON.stringify({ proxyEndpoint: relayEndpoint, relayCapability }), signal, dockerCommand });
         }
         sidecar = `${container}-relay-${postSdkResourceIdV2()}`;
         diagnosticSidecar = sidecar;
-        const args = [
-          "run",
-          "--detach",
-          "--no-healthcheck",
-          "--name",
-          sidecar,
-          "--network",
-          input.network,
-          "--network-alias",
-          "post-sdk-relay",
-          "--add-host",
-          "host.docker.internal:host-gateway",
-          "--mount",
-          `type=bind,src=${input.qa},dst=/qa,readonly`,
-          "--entrypoint",
-          "node",
-          input.tag,
-          "/qa/post-sdk-relay-sidecar.mjs",
-        ];
-        assertEnvSecretsRedactedV2(args, secrets);
-        await dockerCommand(args, undefined, signal);
-        await dockerCommand(
-          ["network", "connect", "bridge", sidecar],
-          undefined,
-          signal,
-        );
-        input.sidecar?.onReadinessWait?.();
-        await waitForRelaySidecar(
-          container,
-          POST_SDK_RELAY_LISTEN_PORT_V2,
-          signal,
-          input.sidecar?.readinessDeadlineMs,
+        await startRelaySidecarV2({
+          sidecar, container, tag: input.tag, network: input.network, qa: input.qa, proxyEndpoint, secrets, signal,
+          ...(input.sidecar === undefined ? {} : { lifecycle: input.sidecar }),
           dockerCommand,
-        );
+        });
         const publicRequest = session?.nextRequest(previousPublicWire, publicKey) ?? publicRequestForGatewayCellV2(input.cell, publicKey);
         const wire = await invokeDockerPublicRequestV2({ container, publicRequest, signal, dockerCommand });
         if (session === undefined) assertBuiltDockerPublicWireV2(input.cell, wire);
-        await runInContainerModuleV2({
-          container, module: inContainerModuleV2("refuse-egress"),
-          input: { url: "https://example.com", timeoutMs: 1_000 }, signal, dockerCommand,
-        });
-        const logs = await dockerCommand(
-          ["logs", container],
-          undefined,
-          signal,
-        );
-        if (logs.includes("post-sdk-synthetic-")) throw new Error("built Docker gateway exposed a synthetic provider credential");
+        await assertDockerGatewaySealedV2(container, signal, dockerCommand);
         const result = session?.assertResponse(wire) ?? "passed";
         previousPublicWire = wire;
         keepSession = result === "continue";
@@ -778,11 +830,7 @@ export function createBuiltDockerGatewayExecutionV2(
         executionError = input.failureDiagnostics === undefined ? error : await failure(error);
         throw executionError;
       } finally {
-        const errors: unknown[] = [];
-        for (const path of [join(input.qa, "active-call.json"), join(input.qa, "active-call.next.json")]) {
-          try { await rm(path, { force: true }); }
-          catch (error) { errors.push(error); }
-        }
+        const errors = await removeDockerCallBindingV2(input.qa);
         if (!succeeded) retainedContainer = undefined;
         try {
           await cleanupDockerChildrenV2({

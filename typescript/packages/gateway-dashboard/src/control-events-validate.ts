@@ -30,6 +30,9 @@ import type {
   ControlReconcileResolution,
   ControlResourceType,
   ControlSessionRevokedReason,
+  ControlApprovalOperation,
+  ControlApprovalOutcome,
+  ControlStagedEditKind,
   ControlTerminalOutcome,
 } from './control-events-dto.js';
 
@@ -150,13 +153,15 @@ export const CONTROL_CORE_VOCABULARY = {
 
 // user-management
 export const USER_MANAGEMENT_VOCABULARY = {
-  actorKinds: ['management_key', 'user'],
+  actorKinds: ['management_key', 'user', 'identity_provider'],
   authMethods: ['session'],
   auditEventTypes: ['control.auth.succeeded', 'control.session.revoked'],
   resourceTypes: [
     'inference_key',
     'management_key',
     'user',
+    'scim_user',
+    'scim_group',
     'invite',
     'session',
     'identity_settings',
@@ -168,6 +173,7 @@ export const USER_MANAGEMENT_VOCABULARY = {
     'workspace',
     'workspace_rules',
     'policy',
+    'staged_change',
   ],
   actions: [
     'inference_key.create',
@@ -198,6 +204,13 @@ export const USER_MANAGEMENT_VOCABULARY = {
     'user.identity_link',
     'user.identity_unlink',
     'user.sign_out_all',
+    // What an identity provider pushed over SCIM about one of its people.
+    'scim_user.create',
+    'scim_user.update',
+    'scim_user.delete',
+    'scim_group.create',
+    'scim_group.update',
+    'scim_group.delete',
     // Regenerating an invite is a revoke plus a create by the current actor,
     // so it needs no action of its own and cannot inherit the old inviter.
     'invite.create',
@@ -272,6 +285,7 @@ export const USER_MANAGEMENT_VOCABULARY = {
     'workspaceRules',
     'idpBindings',
     'orgPolicy',
+    'provisioning',
   ],
 } as const satisfies ControlVocabularyBlock & ControlActorVocabulary;
 
@@ -284,6 +298,10 @@ export const CONTROL_AUTH_SUCCEEDED_METHODS = [
   'reset',
   'bootstrap',
 ] as const satisfies readonly ControlAuthSucceededMethod[];
+
+export const CONTROL_APPROVAL_OPERATIONS = ['idp_bindings'] as const satisfies readonly ControlApprovalOperation[];
+
+export const CONTROL_APPROVAL_OUTCOMES = ['applied', 'denied', 'cancelled', 'stale', 'refused', 'expired'] as const satisfies readonly ControlApprovalOutcome[];
 
 export const CONTROL_SESSION_REVOKED_REASONS = [
   'self',
@@ -303,6 +321,12 @@ export const CONTROL_KEY_ID_PATTERN = new RegExp(`^${ULID}$`);
 export const CONTROL_USER_ID_PATTERN = new RegExp(`^usr_${ULID}$`);
 export const CONTROL_SESSION_ID_PATTERN = new RegExp(`^ses_${ULID}$`);
 export const CONTROL_CREDENTIAL_ID_PATTERN = new RegExp(`^(ses_${ULID}|${ULID})$`);
+// An identity provider's id, as the providers file declares it.
+export const CONTROL_PROVIDER_ID_PATTERN = /^[a-z0-9-]{1,32}$/;
+// A workspace: `ws_<ULID>`, or the Default one.
+export const CONTROL_WORKSPACE_ID_PATTERN = new RegExp(`^ws_(default|${ULID})$`);
+// A staged change's random id: never a `.`, so it never shares a store key's shape.
+export const CONTROL_STAGED_CHANGE_ID_PATTERN = /^stg_[A-Za-z0-9_-]{22}$/;
 // end user-management
 
 // A coalesced denial names the route TEMPLATE it was refused on, never the
@@ -540,6 +564,7 @@ export function validateControlEvent(value: unknown): ValidationResult {
     if (value.eventType === 'control.change.requested') {
       requireEnum(value.data.action, CONTROL_AUDIT_ACTIONS, 'data.action', errors);
     }
+    if (value.data.staged !== undefined) validateStagedChange(value, value.data.staged, errors);
     validateSecurityEventData(value, value.data, errors);
   }
 
@@ -563,6 +588,7 @@ function validateActor(actor: Record<string, unknown>, errors: string[]): void {
   if (id !== null && typeof id !== 'string') errors.push('actor.id must be a string or null');
   if (kind === 'management_key' && !matches(id, CONTROL_KEY_ID_PATTERN)) errors.push('actor.id of a management_key actor must be its key id');
   if (kind === 'user' && !matches(id, CONTROL_USER_ID_PATTERN)) errors.push('actor.id of a user actor must be a usr_ id');
+  if (kind === 'identity_provider' && !matches(id, CONTROL_PROVIDER_ID_PATTERN)) errors.push('actor.id of an identity_provider actor must be its provider id');
   if ((kind === 'master_key' || kind === 'operator') && id !== null && !matches(id, CONTROL_FINGERPRINT_ID_PATTERN)) {
     errors.push(`actor.id of a ${kind} actor must be null or a fingerprint`);
   }
@@ -594,6 +620,8 @@ const SECURITY_DATA_KEYS: Readonly<Record<string, readonly string[]>> = {
   // user-management
   'control.auth.succeeded': ['method', 'providerId'],
   'control.session.revoked': ['reasonCode'],
+  'control.approval.requested': ['stagedId', 'operation', 'workspaceIds', 'editCount', 'keyId'],
+  'control.approval.resolved': ['stagedId', 'operation', 'outcome', 'keyId'],
   // end user-management
 };
 
@@ -620,6 +648,79 @@ function validateSecurityEventData(event: Record<string, unknown>, data: Record<
       errors.push('control.session.revoked names the session it ended as its resource');
     }
   }
+  if (event.eventType === 'control.approval.requested' || event.eventType === 'control.approval.resolved') {
+    if (!matches(data.stagedId, CONTROL_STAGED_CHANGE_ID_PATTERN)) errors.push('data.stagedId must be a stg_ id');
+    requireEnum(data.operation, CONTROL_APPROVAL_OPERATIONS, 'data.operation', errors);
+    if (!matches(data.keyId, CONTROL_KEY_ID_PATTERN)) errors.push('data.keyId must be the staging token\'s key id');
+    const resource = isObject(event.resource) ? event.resource : {};
+    if (resource.type !== 'staged_change' || resource.id !== data.stagedId) errors.push(`${event.eventType} names its staged change as its resource`);
+  }
+  if (event.eventType === 'control.approval.requested') {
+    const ids = data.workspaceIds;
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => matches(id, CONTROL_WORKSPACE_ID_PATTERN))) errors.push('data.workspaceIds must list ws_ ids');
+    if (typeof data.editCount !== 'number' || !Number.isInteger(data.editCount) || data.editCount < 1) errors.push('data.editCount must be a positive integer');
+  }
+  if (event.eventType === 'control.approval.resolved') requireEnum(data.outcome, CONTROL_APPROVAL_OUTCOMES, 'data.outcome', errors);
+}
+
+export const CONTROL_STAGED_EDIT_KINDS = ['added', 'changed', 'removed'] as const satisfies readonly ControlStagedEditKind[];
+const STAGED_ROLES = ['admin', 'developer', 'viewer'] as const;
+const STAGED_WINDOWS = ['day', 'week', 'month'] as const;
+
+function validateStagedBudget(budget: unknown, at: string, errors: string[]): void {
+  if (budget === undefined) return;
+  if (!isObject(budget) || Object.keys(budget).some((key) => key !== 'window' && key !== 'limitNanoUsd')) {
+    errors.push(`${at} is { window, limitNanoUsd }`);
+    return;
+  }
+  requireEnum(budget.window, STAGED_WINDOWS, `${at}.window`, errors);
+  if (typeof budget.limitNanoUsd !== 'number' || !Number.isInteger(budget.limitNanoUsd) || budget.limitNanoUsd < 1) errors.push(`${at}.limitNanoUsd must be a positive integer`);
+}
+
+// A change event that applies a staged change names it as its resource, and
+// carries ids, enums and the bindings it edits, in closed shapes.
+function validateStagedChange(event: Record<string, unknown>, staged: unknown, errors: string[]): void {
+  if (!isObject(staged)) {
+    errors.push('data.staged must be an object');
+    return;
+  }
+  for (const key of Object.keys(staged)) {
+    if (!['id', 'by', 'workspaceIds', 'edits'].includes(key)) errors.push(`unknown data.staged key: ${key}`);
+  }
+  if (!matches(staged.id, CONTROL_STAGED_CHANGE_ID_PATTERN)) errors.push('data.staged.id must be a stg_ id');
+  const resource = isObject(event.resource) ? event.resource : {};
+  if (resource.type !== 'staged_change' || resource.id !== staged.id) errors.push('a change that applies a staged change names it as its resource');
+  if (!isObject(staged.by) || Object.keys(staged.by).some((key) => key !== 'keyId') || !matches(staged.by.keyId, CONTROL_KEY_ID_PATTERN)) errors.push('data.staged.by is { keyId } of the staging token');
+  const ids = staged.workspaceIds;
+  if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => matches(id, CONTROL_WORKSPACE_ID_PATTERN))) errors.push('data.staged.workspaceIds must list ws_ ids');
+  if (!Array.isArray(staged.edits) || staged.edits.length === 0) {
+    errors.push('data.staged.edits must list its binding edits');
+    return;
+  }
+  staged.edits.forEach((edit: unknown, index: number) => {
+    const at = `data.staged.edits[${index}]`;
+    if (!isObject(edit)) {
+      errors.push(`${at} must be an object`);
+      return;
+    }
+    for (const key of Object.keys(edit)) {
+      if (!['workspaceId', 'change', 'providerId', 'group', 'role', 'budget', 'before'].includes(key)) errors.push(`unknown ${at} key: ${key}`);
+    }
+    if (!matches(edit.workspaceId, CONTROL_WORKSPACE_ID_PATTERN) || !(Array.isArray(ids) && ids.includes(edit.workspaceId))) errors.push(`${at}.workspaceId must be one of data.staged.workspaceIds`);
+    requireEnum(edit.change, CONTROL_STAGED_EDIT_KINDS, `${at}.change`, errors);
+    if (!matches(edit.providerId, CONTROL_PROVIDER_ID_PATTERN)) errors.push(`${at}.providerId must be an identity provider id`);
+    if (typeof edit.group !== 'string' || edit.group.length === 0) errors.push(`${at}.group must be a group name or id`);
+    requireEnum(edit.role, STAGED_ROLES, `${at}.role`, errors);
+    validateStagedBudget(edit.budget, `${at}.budget`, errors);
+    if (edit.change === 'changed') {
+      const before = edit.before;
+      if (!isObject(before) || Object.keys(before).some((key) => key !== 'role' && key !== 'budget')) errors.push(`${at}.before is { role, budget? }`);
+      else {
+        requireEnum(before.role, STAGED_ROLES, `${at}.before.role`, errors);
+        validateStagedBudget(before.budget, `${at}.before.budget`, errors);
+      }
+    } else if (edit.before !== undefined) errors.push(`${at}.before is only on a changed binding`);
+  });
 }
 
 function matches(value: unknown, pattern: RegExp): boolean {

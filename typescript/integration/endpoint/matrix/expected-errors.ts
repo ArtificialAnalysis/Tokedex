@@ -141,7 +141,7 @@ function cellRefusal(
 function toolRoundtripRefusal(cell: RefusalCell, targetKind: string) {
   return cellRefusal(cell, targetKind, UNSUPPORTED_REQUEST_REASON, [
     UNSUPPORTED_REQUEST_REASON,
-    "request is not supported",
+    "function tools and tool calls are not supported by this model",
   ]);
 }
 
@@ -157,7 +157,7 @@ function providerStateContinuationRefusal(
 ) {
   return cellRefusal(cell, targetKind, UNSUPPORTED_REQUEST_REASON, [
     UNSUPPORTED_REQUEST_REASON,
-    "request is not supported",
+    "provider state this model cannot take",
   ]);
 }
 

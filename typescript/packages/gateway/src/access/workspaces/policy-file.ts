@@ -30,6 +30,7 @@ import {
   parseTags,
   policyLayerView,
   type WorkspacePurpose,
+  bindingView,
 } from './model.js';
 
 export const POLICY_FILE_MAX_BYTES = 512 * 1024;
@@ -61,7 +62,7 @@ export function documentFile(document: PolicyDocument): Record<string, AccessJso
       rules: policyLayerView(workspace.rules),
       budget: budgetView(workspace.budget),
       keyBudgetDefault: budgetView(workspace.keyBudgetDefault),
-      idpBindings: canonicalBindings(workspace.idpBindings).map((binding) => ({ providerId: binding.providerId, group: binding.group, role: binding.role })),
+      idpBindings: canonicalBindings(workspace.idpBindings).map(bindingView),
     })),
     // Only the restricted models and providers, and only when there is one: any other is in every workspace.
     ...(document.modelAccess.length === 0 ? {} : { modelAccess: document.modelAccess.map((access) => ({ model: access.modelId, workspaces: access.workspaceIds.map((id) => findWorkspace(document, id)?.slug ?? id) })) }),

@@ -163,6 +163,19 @@ async def test_empty_resolver_result_fails_fast_no_http_send() -> None:
     assert len(calls) == 0
 
 
+@pytest.mark.parametrize(
+    "material", ['{"identityProviderId":"x"}', ' \t{"identityProviderId":"x"}']
+)
+async def test_json_resolver_result_is_never_sent_as_a_key(material: str) -> None:
+    client, calls = recording(lambda _req, _i: json_response(200, OK_BODY))
+    async with client:
+        provider = google(api_key=lambda: material, http_client=client)
+        with pytest.raises(ConfigurationError) as exc:
+            await provider.chat(basic_request(), ctx())
+    assert "identityProviderId" not in str(exc.value)
+    assert len(calls) == 0
+
+
 # ── client: streaming URL ─────────────────────────────────────────────────────
 
 

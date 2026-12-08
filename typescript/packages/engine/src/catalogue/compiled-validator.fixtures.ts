@@ -2,6 +2,7 @@ import { fixtureCapabilityAuthority, validateFixtureCompiled as validateCompiled
 import { isDeepStrictEqual } from 'node:util';
 
 import { type CompiledProviderConfiguration, type UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
+import { admitCompiledGroups, type AdmittedCompiledGroupPlan, type CompileCompiledGroupsOptions } from './compiled-groups.js';
 
 function deepFreeze<Value>(value: Value): Value {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -42,3 +43,24 @@ export const reviewedValidator = Object.freeze({
     return validated;
   },
 });
+
+/**
+ * Admits a compiled document through `reviewedValidator` and the caller's
+ * registries and model metadata, each frozen as the installed composition's
+ * are. The caller builds them from its own catalogue read, so a shipped read
+ * stays in the test that makes it.
+ */
+export function admitWithReviewedValidator(
+  compiled: unknown,
+  registrations: Required<Omit<CompileCompiledGroupsOptions, 'validator' | 'admittedPlan'>>,
+): AdmittedCompiledGroupPlan {
+  return admitCompiledGroups(compiled, {
+    adapters: Object.freeze(registrations.adapters),
+    behaviors: Object.freeze(registrations.behaviors),
+    projections: Object.freeze(registrations.projections),
+    routingStrategies: Object.freeze(registrations.routingStrategies),
+    modelGroupStrategies: Object.freeze(registrations.modelGroupStrategies),
+    modelMetadata: Object.freeze(registrations.modelMetadata),
+    validator: reviewedValidator,
+  });
+}

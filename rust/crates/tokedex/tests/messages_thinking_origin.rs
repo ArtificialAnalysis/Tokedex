@@ -20,7 +20,7 @@ use tokedex_engine::CallOptions as RequestOptions;
 use tokedex_engine::EngineError as Error;
 use tokedex_engine::EngineOptions as RouterOptions;
 
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 
 const SIGNATURE: &str = "tokedex.minimax-thinking.v1:opaque-λ-\"-\\-signature";
 
@@ -105,11 +105,7 @@ fn cases(require_signed_replay: bool) -> Vec<(Value, String)> {
                 .iter_mut()
                 .find(|row| row["groupId"] == group["groupId"])
                 .unwrap()["publicModelId"] = json!("fixture-origin-messages");
-            authority.as_object_mut().unwrap().remove("contentDigest");
-            authority["contentDigest"] = json!(content_digest(
-                "compiled-provider-configuration.v1/content",
-                &authority
-            ));
+            common::narrow_authority(&mut authority, &["fixture-origin-messages"]);
             Some((
                 authority,
                 deployment["credentialResolverRef"]["reference"]
@@ -298,19 +294,28 @@ async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_r
                     .chat_create(foreign.clone())
                     .await;
                 // The member's omission is not default-eligible, so a request
-                // naming no mode is refused as strict is.
+                // naming no mode keeps the item as strict does, as a Group without
+                // the omission would: the Group refuses the capability it lacks, or
+                // the codec the state it cannot carry.
                 if policy != Some("best_effort") {
-                    let Error::Router(error) = result.unwrap_err() else {
-                        panic!("router refusal")
-                    };
-                    let RouterError::FidelityError(error) = *error else {
-                        panic!("fidelity refusal")
-                    };
-                    assert_eq!(
-                        error.issues[0].code.as_deref(),
-                        Some("provider.degradation.anthropic.foreign_reasoning_state_dropped")
-                    );
-                    assert_eq!(error.issues[0].path, "$.input");
+                    match result.unwrap_err() {
+                        Error::Router(error) => {
+                            let RouterError::FidelityError(error) = *error else {
+                                panic!("fidelity refusal")
+                            };
+                            assert_eq!(
+                                json!(error.issues),
+                                json!([{"path":"$.input[0].providerState","feature":"foreign signed reasoning state","fidelity":"unsupported"}]),
+                                "{policy:?}"
+                            );
+                        }
+                        error => assert!(
+                            error.to_string().ends_with(
+                                "does not admit requested behavior reasoning.signed-state"
+                            ),
+                            "{policy:?}: {error}"
+                        ),
+                    }
                     assert_eq!(recorded.0.lock().unwrap().len(), before);
                 } else {
                     let decision = result.unwrap().fidelity.unwrap();

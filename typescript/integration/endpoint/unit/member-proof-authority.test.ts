@@ -100,8 +100,8 @@ test("a Group whose members disagree projects each member with the fidelity deri
 });
 
 test("a member whose continuation domain differs from its Group's projects with its own domain", () => {
-  const runtime = readCatalogue(
-    TEST_CATALOGUE_PATH,
+  const runtime = structuredClone(
+    readCatalogue(TEST_CATALOGUE_PATH),
   ) as unknown as CatalogueRuntime;
   const dialect = "google.generate-content";
   const group = runtime.compiled.deploymentGroups.find(

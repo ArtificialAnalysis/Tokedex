@@ -5,24 +5,20 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { ModelGroupStrategyRegistrySnapshotSchema, sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
-import { getInstalledRouterPlan } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { createSplitConfigStore, detachedRouterPlanDigest } from './split-store.js';
 import { nextStoreState, type StoreState } from './store-state.js';
 import { prepareAdminAliasEdit } from '../compiled/admin-lifecycle.js';
 import { authoringDigest } from '../compiled/admin-configuration.js';
-import { testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
-import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
+import { builtInRouterTestAuthority, testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
 import { acknowledgeCatalogueReport } from '../compiled/catalogue-report.js';
 import { fixture } from './split-store.fixtures.js';
 
-// The report reapply and acknowledgement repeatedly resolve the full catalogue
-// and persist document pairs. Give this case room for those operations under CI load.
 test('catalogue report acknowledgement never promotes an operator plan approval without catalogue review', async (t) => {
-  const installed = createInstalledCompiledGatewayAuthority();
+  const installed = builtInRouterTestAuthority();
   // A known inline predecessor's upgrade publishes the report to acknowledge.
   const { revision: _revision, contentDigest: _digest, ...tenant } = TenantConfigurationSchema.parse(installed.authoring.tenantConfiguration);
   const [reviewed] = ModelGroupStrategyRegistrySnapshotSchema.parse(installed.authoring.modelGroupStrategyRegistry).strategies;
-  const modelGroups = getInstalledRouterPlan().modelGroups.map(({ clientDialects: _dialects, strategySource: _source, modelGroupStrategy: _strategy, ...row }) => ({
+  const modelGroups = installed.authority.composition.admittedPlan!.modelGroups.map(({ clientDialects: _dialects, strategySource: _source, modelGroupStrategy: _strategy, ...row }) => ({
     ...row, strategyRef: { modelGroupStrategyId: reviewed!.id, modelGroupStrategyVersion: reviewed!.version },
   }));
   const old = testAuthorityOver({ ...installed.authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, modelGroups }) });

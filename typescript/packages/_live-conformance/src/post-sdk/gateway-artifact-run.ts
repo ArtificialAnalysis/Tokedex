@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateCompiledAuthority as validateCompiledProviderConfiguration } from "@tokedex/provider-runtime-assets/compiled-authority";
 import { getCompiledProviderConfiguration } from "@tokedex/provider-runtime-assets/compiled-runtime-authority";
 const COMPILED_PROVIDER_CONFIGURATION = getCompiledProviderConfiguration();
 import { createCallBudget } from "../framework/call-budget.js";
@@ -21,6 +20,7 @@ import {
 } from "./external-gateway-contract-v2.js";
 import type { ExternalGatewayExecutorPortsV2 } from "./external-gateway-executor-v2.js";
 import { postSdkReachableDeploymentsV2 } from "./binding-v2.js";
+import { admitCompiledAuthorityV2 } from "./compiled-authority-v2.js";
 import { createPostSdkCurrentConfigManifestV2 } from "./manifest-v2.js";
 import { createPrerequisitePortV2 } from "./ports-v2.js";
 import {
@@ -44,9 +44,9 @@ async function readGatewayArtifactInputs(
   });
   if (snapshot !== undefined)
     externalGatewayExecutorClosureDigestFromRecordsV2(snapshot);
-  const compiled = validateCompiledProviderConfiguration(
-    COMPILED_PROVIDER_CONFIGURATION,
-  );
+  // An admitted snapshot, so the seams this binding is handed to take it as
+  // it is instead of each validating the whole configuration again.
+  const compiled = admitCompiledAuthorityV2(COMPILED_PROVIDER_CONFIGURATION);
   const externalGatewayImplementationSources =
     snapshot ??
     (await Promise.all(
@@ -68,6 +68,18 @@ async function readGatewayArtifactInputs(
         externalGatewayImplementationSources,
       ),
   });
+}
+
+// Every cell of a process binds against the same installed authority and the
+// same sources on disk, so they are validated and digested once per process.
+// A failed read is not kept, and supplied sources never are.
+let installedInputs: ReturnType<typeof readGatewayArtifactInputs> | undefined;
+function readInstalledGatewayArtifactInputs() {
+  installedInputs ??= readGatewayArtifactInputs().catch((error: unknown) => {
+    installedInputs = undefined;
+    throw error;
+  });
+  return installedInputs;
 }
 
 export type GatewayArtifactBinding = Awaited<
@@ -94,9 +106,9 @@ export async function createGatewayArtifactBinding(
     compiled,
     externalGatewayImplementationSources,
     implementationClosureDigest,
-  } = await readGatewayArtifactInputs(
-    input.externalGatewayImplementationSources,
-  );
+  } = await (input.externalGatewayImplementationSources === undefined
+    ? readInstalledGatewayArtifactInputs()
+    : readGatewayArtifactInputs(input.externalGatewayImplementationSources));
   const groupId = input.groupId;
   const reviewed = compiled.deploymentGroups.find(
     (group) => group.groupId === groupId,

@@ -12,7 +12,8 @@
     "NEBIUS_API_KEY": "obvious-offline-fixture-key",
     "PARASAIL_API_KEY": "obvious-offline-fixture-key",
     "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
-    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "VERDA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"

@@ -70,7 +70,7 @@ function withoutTools(scope: AgentToolScope["scope"]) {
 
 function refusalRow(
   cell: AgentToolScope["served"]["cell"],
-  reason = `copilot failed (exit 1): {"code":"unsupported","message":"request is not supported","type":"invalid_request_error"}`,
+  reason = `copilot failed (exit 1): {"code":"unsupported","message":"function tools and tool calls are not supported by this model","type":"invalid_request_error"}`,
 ) {
   return {
     cell_id: cell.id,
@@ -191,7 +191,7 @@ test("the run judges a registered tool-less cell's admission refusal as its expe
   });
   const row = refusalRow(
     cell,
-    `{"code":"unsupported","message":"request is not supported"}`,
+    `{"code":"unsupported","message":"function tools and tool calls are not supported by this model"}`,
   );
   assert.equal(run.acceptedDisposition(cell, { ...row }), false);
   run.register(cell);

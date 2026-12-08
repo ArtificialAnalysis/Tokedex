@@ -33,6 +33,7 @@ import { identityLinkUniqueKey } from '../records.js';
 import { providerMapsGroups } from '../../workspaces/index.js';
 import type { WorkspacesState } from '../../workspaces/state.js';
 import { startMockIdp, type GrantForgery, type MockIdentity, type MockIdp } from './mock-idp.fixtures.js';
+import { assignmentEntity, seedIdentity, workspaceEntity } from '../../control-plane.fixtures.js';
 
 interface RoundTrip {
   readonly status: number;
@@ -288,7 +289,7 @@ describe('single sign-on', () => {
   it('refuses JIT outside the allow-list, an unproven address, and a person no rule maps', async () => {
     for (const [identity, code] of [
       [{ sub: 'far-1', email: 'far@elsewhere.test', groups: ['devs'] }, 'sso_domain_not_allowed'],
-      [{ sub: 'unverified-1', email: 'unverified@northwind.test', emailVerified: false, groups: ['devs'] }, 'sso_domain_not_allowed'],
+      [{ sub: 'unverified-1', email: 'unverified@northwind.test', emailVerified: false, groups: ['devs'] }, 'sso_email_unverified'],
       [{ sub: 'nobody-1', email: 'nobody@northwind.test', groups: ['sales'] }, 'sso_no_role'],
     ] as const) {
       const trip = await roundTrip(harness, idp, 'mock', identity);
@@ -313,13 +314,13 @@ describe('single sign-on', () => {
     assert.deepEqual(assignmentsOf(harness, person!.id), ['member@hosted']);
 
     // Another organisation's hd, no hd, and an address the provider did not prove.
-    for (const identity of [
-      { sub: 'hd-elsewhere', email: 'elsewhere@subsidiary.test', groups: ['devs'], extra: { hd: 'elsewhere.example' } },
-      { sub: 'hd-none', email: 'none@subsidiary.test', groups: ['devs'] },
-      { sub: 'hd-unverified', email: 'unverified@subsidiary.test', emailVerified: false, groups: ['devs'], extra: northwind },
-    ]) {
+    for (const [identity, code] of [
+      [{ sub: 'hd-elsewhere', email: 'elsewhere@subsidiary.test', groups: ['devs'], extra: { hd: 'elsewhere.example' } }, 'sso_domain_not_allowed'],
+      [{ sub: 'hd-none', email: 'none@subsidiary.test', groups: ['devs'] }, 'sso_domain_not_allowed'],
+      [{ sub: 'hd-unverified', email: 'unverified@subsidiary.test', emailVerified: false, groups: ['devs'], extra: northwind }, 'sso_email_unverified'],
+    ] as const) {
       const trip = await roundTrip(harness, hosted, 'hosted', identity);
-      assert.equal(trip.target, '/#auth_error=sso_domain_not_allowed', identity.sub);
+      assert.equal(trip.target, `/#auth_error=${code}`, identity.sub);
       assert.equal(trip.session, undefined);
     }
 
@@ -808,7 +809,7 @@ describe('single sign-on', () => {
     assert.equal(personal.target, '/#auth_error=sso_domain_not_allowed');
     assert.equal(identities(), before, 'nothing was linked');
     const unproven = await roundTrip(harness, idp, 'mock', { sub: 'two-ids-unverified', email: 'two.unverified@northwind.test', emailVerified: false, groups: ['devs'] }, { intent: 'link', headers: page, returnTo: '/account/' });
-    assert.equal(unproven.target, '/#auth_error=sso_domain_not_allowed', 'an address the provider did not prove is in no allow-list');
+    assert.equal(unproven.target, '/#auth_error=sso_email_unverified', 'an address the provider did not prove is refused as unproven, not for its domain');
 
     const linked = await roundTrip(harness, idp, 'mock', second, { intent: 'link', headers: page, returnTo: '/account/' });
     assert.equal(linked.target, '/account/');
@@ -961,7 +962,7 @@ describe('single sign-on', () => {
     const logged = () => harness.warnings.filter((line) => line.includes('email claim'));
     const before = logged().length;
     const trip = await roundTrip(harness, idp, 'mock', { sub: 'single-label', email: 'dev@localhost', groups: ['devs'] });
-    assert.equal(trip.target, '/#auth_error=sso_domain_not_allowed');
+    assert.equal(trip.target, '/#auth_error=sso_email_unverified');
     assert.deepEqual(logged().slice(before), ['[tokedex] an SSO sign-in through mock failed: its email claim is not an address the gateway accepts (email is not an email address)']);
     assert.equal(harness.warnings.some((line) => line.includes('dev@localhost')), false);
   });
@@ -1118,6 +1119,11 @@ describe('confirming it is you through a provider that sends auth_time only when
     assert.equal(await steppedUp(page), true);
   });
 
+  it('lands a step-up begun on the approval page back on that page, where the staged change waits', async () => {
+    const trip = await reauth(strict, 'strict', await stale(), { returnTo: '/approve/' });
+    assert.equal(trip.target, '/approve/#step_up=confirmed');
+  });
+
   it('refuses a token without auth_time, and names that reason on the page, in the journal and to the operator', async () => {
     const page = await stale();
     const warned = harness.warnings.length;
@@ -1180,6 +1186,16 @@ describe('confirming it is you through a provider that sends auth_time only when
     assert.equal(await steppedUp(page), true);
   });
 
+  it('holds an auth_time to the window where the provider is set to accept a fresh login without one', async () => {
+    const page = await stale();
+    const old = await reauth(lax, 'lax', page, { forgery: { authAgeSeconds: 3600 } });
+    assert.equal(old.target, `${RETURN_TO}#auth_error=reauth_auth_time_stale`);
+    assert.equal(await steppedUp(page), false);
+    const fresh = await reauth(lax, 'lax', page);
+    assert.equal(fresh.target, `${RETURN_TO}#step_up=confirmed`);
+    assert.equal(await steppedUp(page), true);
+  });
+
 
   it('steps up the session that started the round trip, whatever cookie comes back with it, so the fragment proves nothing about the page it lands on', async () => {
     const mo = await stale();
@@ -1201,6 +1217,63 @@ describe('confirming it is you through a provider that sends auth_time only when
     const unbound = await callback(harness, `${redirect.pathname}${redirect.search}`, page['cookie']!);
     assert.equal(unbound.target, '/#auth_error=sso_failed');
     assert.equal(await steppedUp(page), false);
+  });
+});
+
+describe('a sign-in through a provider is a recent sign-in only from when the person signed in there', () => {
+  const MO = { sub: 'mo-at-fresh', email: 'mo@northwind.test' };
+  let harness: AccessHarness;
+  let idp: MockIdp;
+  let dir: string;
+
+  before(async () => {
+    idp = await startMockIdp({ clientId: 'tokedex-fresh', clientSecret: 'fresh-secret' });
+    dir = mkdtempSync(join(tmpdir(), 'aa-oidc-sign-in-fresh-'));
+    const file = join(dir, 'providers.json');
+    writeFileSync(file, JSON.stringify({
+      providers: [{ id: 'fresh', displayName: 'Fresh IdP', issuer: idp.issuer, clientId: idp.clientId, clientSecretEnv: 'TOKEDEX_OIDC_FRESH_SECRET', allowInsecureHttp: true }],
+    }));
+    harness = await accessHarness({ planeEnv: { ...PLANE_ENV, TOKEDEX_OIDC_PROVIDERS_FILE: file, TOKEDEX_OIDC_FRESH_SECRET: idp.clientSecret } });
+    // A whole second, as auth_time is in seconds.
+    harness.now = Math.floor(Date.now() / 1000) * 1000;
+    const mo = await signIn(harness, MEMBER_USER);
+    assert.equal((await roundTrip(harness, idp, 'fresh', MO, { intent: 'link', headers: mo, returnTo: '/account/' })).target, '/account/');
+  });
+
+  after(async () => {
+    await harness.close();
+    await idp.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const signInAt = async (forgery: GrantForgery): Promise<Record<string, string>> => {
+    const trip = await roundTrip(harness, idp, 'fresh', MO, { forgery });
+    assert.ok(trip.session !== undefined, trip.target);
+    return pageFor(harness, trip.session);
+  };
+  const stepUpUntil = async (headers: Record<string, string>): Promise<number> =>
+    Date.parse(String((await json(await harness.request('/control/v1/profile', { headers })))['stepUpUntil'])) || 0;
+  const mint = (headers: Record<string, string>) => harness.request('/control/v1/management-keys', { method: 'POST', headers, body: JSON.stringify({ name: 'mo token', personal: true, grants: [{ permissions: ['management_keys.read'], scope: { self: true } }], expiresIn: '30d' }) });
+
+  it('a silent round trip on an old provider session is not stepped up; a re-authentication is', async () => {
+    const page = await signInAt({ authTime: (harness.now - 3_600_000) / 1000 });
+    assert.ok(await stepUpUntil(page) <= harness.now, 'no step-up from an hour-old sign-in at the provider');
+    assert.equal(await errorCode(await mint(page)), 'reauthentication_required');
+    const reauth = await roundTrip(harness, idp, 'fresh', MO, { intent: 'reauth', headers: page });
+    assert.equal(reauth.target, '/account/#step_up=confirmed');
+    assert.equal(await stepUpUntil(page), harness.now + STEP_UP_WINDOW_MS);
+    assert.equal((await mint(page)).status, 201);
+  });
+
+  it('a sign-in without auth_time is not stepped up', async () => {
+    const page = await signInAt({ authAgeSeconds: null });
+    assert.ok(await stepUpUntil(page) <= harness.now);
+    assert.equal(await errorCode(await mint(page)), 'reauthentication_required');
+  });
+
+  it('the step-up runs from auth_time, and no later than now', async () => {
+    assert.equal(await stepUpUntil(await signInAt({ authTime: (harness.now - 60_000) / 1000 })), harness.now - 60_000 + STEP_UP_WINDOW_MS);
+    assert.equal(await stepUpUntil(await signInAt({ authTime: (harness.now + 60_000) / 1000 })), harness.now + STEP_UP_WINDOW_MS);
   });
 });
 
@@ -1253,5 +1326,85 @@ describe('the identity provider\'s sync across replicas', () => {
     await r1.runtime.service.serialiser.run(() => r1.runtime.service.refreshUnserialized());
     assert.deepEqual(owners(), ['owner-a@northwind.test'], 'planned again on owner-b\'s demotion, the sync keeps owner-a');
     assert.ok(r1.warnings.some((line) => line.includes('last_admin_kept')));
+  });
+});
+
+describe('one provider login is one confirmation', () => {
+  const MO = { sub: 'mo-at-fresh', email: 'mo@northwind.test' };
+  const OPS = 'ws_01J9ZX0000000000000000DPS1';
+  const STAGE = '/control/v1/staged-changes';
+  type Body = Record<string, unknown>;
+  let harness: AccessHarness;
+  let idp: MockIdp;
+  let dir: string;
+
+  before(async () => {
+    idp = await startMockIdp({ clientId: 'tokedex-fresh', clientSecret: 'fresh-secret' });
+    dir = mkdtempSync(join(tmpdir(), 'aa-oidc-claim-'));
+    const file = join(dir, 'providers.json');
+    writeFileSync(file, JSON.stringify({ providers: [
+      { id: 'fresh', displayName: 'Fresh IdP', issuer: idp.issuer, clientId: idp.clientId, clientSecretEnv: 'TOKEDEX_OIDC_FRESH_SECRET', allowInsecureHttp: true },
+      { id: 'okta', displayName: 'Okta', issuer: 'https://idp.example.test', clientId: 'tokedex', tokenEndpointAuth: 'none' },
+    ] }));
+    harness = await accessHarness({
+      planeEnv: { ...PLANE_ENV, TOKEDEX_OIDC_PROVIDERS_FILE: file, TOKEDEX_OIDC_FRESH_SECRET: idp.clientSecret },
+      seed: async (store) => {
+        await seedIdentity(store);
+        await store.commit(randomUUID(), [
+          { op: 'put_entity', entity: workspaceEntity(OPS, 'Ops'), expectedRevision: null },
+          { op: 'put_entity', entity: assignmentEntity('rol_01J9ZX0000000000000000RA07', MEMBER_USER, 'workspace_admin', { workspaceId: PROJECT_WORKSPACE }), expectedRevision: null },
+          { op: 'put_entity', entity: assignmentEntity('rol_01J9ZX0000000000000000RA08', MEMBER_USER, 'workspace_admin', { workspaceId: OPS }), expectedRevision: null },
+        ]);
+      },
+    });
+    // Whole seconds, as an ID token's auth_time is.
+    harness.now = Math.floor(Date.now() / 1000) * 1000;
+  });
+  after(async () => {
+    await harness.close();
+    await idp.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const post = (path: string, headers: Record<string, string>, body: Body) => harness.request(path, { method: 'POST', headers, body: JSON.stringify(body) });
+  async function stage(token: string, workspaceId: string): Promise<{ readonly id: string; readonly code: string }> {
+    const reply = await harness.request(STAGE, { method: 'POST', headers: bearer(token), body: JSON.stringify({ op: 'idp_bindings', edits: [{ workspaceId, add: [{ providerId: 'okta', group: 'eng', role: 'viewer' }] }] }) });
+    const body = await json(reply);
+    assert.equal(reply.status, 201, JSON.stringify(body));
+    return { id: String(body['id']), code: String(body['userCode']) };
+  }
+  async function digestOf(session: Record<string, string>, change: { readonly id: string; readonly code: string }): Promise<string> {
+    const body = await json(await post(`${STAGE}/${change.id}/preview`, session, { userCode: change.code }));
+    assert.equal(body['refusal'], null, JSON.stringify(body['refusal']));
+    return String((body['review'] as Body)['digest']);
+  }
+  /** `applied`, or the refusal's code. */
+  async function approve(session: Record<string, string>, change: { readonly id: string; readonly code: string }): Promise<unknown> {
+    const body = await json(await post(`${STAGE}/${change.id}/approve`, session, { userCode: change.code, reviewDigest: await digestOf(session, change) }));
+    return body['state'] ?? (body['error'] as Body | undefined)?.['code'];
+  }
+  const signedInAt = async (authTimeMs: number): Promise<Record<string, string>> => {
+    const trip = await roundTrip(harness, idp, 'fresh', MO, { forgery: { authTime: authTimeMs / 1000 } });
+    assert.ok(trip.session !== undefined, trip.target);
+    return pageFor(harness, trip.session);
+  };
+
+  it('approves one of two staged changes with one provider login, confirmed and then signed in again through it', async () => {
+    const local = await signIn(harness, MEMBER_USER);
+    assert.equal((await roundTrip(harness, idp, 'fresh', MO, { intent: 'link', headers: local, returnTo: '/account/' })).target, '/account/');
+    const minted = await json(await post('/control/v1/management-keys', local, { name: 'cli', personal: true, expiresIn: '30d', grants: [{ permissions: ['idp_bindings.stage'], scope: { workspaceIds: [PROJECT_WORKSPACE, OPS] } }] }));
+    const token = String(minted['token']);
+    const page = await signedInAt(harness.now - 3_600_000);
+    const first = await stage(token, PROJECT_WORKSPACE);
+    const second = await stage(token, OPS);
+    await digestOf(page, first);
+    await digestOf(page, second);
+    // One login at the provider; the gateway handles its callback 300 ms later.
+    const loginAt = harness.now + 5000;
+    harness.now = loginAt + 300;
+    assert.equal((await roundTrip(harness, idp, 'fresh', MO, { intent: 'reauth', headers: page, returnTo: '/approve/', forgery: { authTime: loginAt / 1000 } })).target, '/approve/#step_up=confirmed');
+    assert.equal(await approve(page, first), 'applied');
+    harness.now += 2000;
+    assert.equal(await approve(await signedInAt(loginAt), second), 'reauthentication_required', 'the same login, reaching a new session');
   });
 });

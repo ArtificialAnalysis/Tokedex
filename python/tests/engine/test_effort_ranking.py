@@ -879,7 +879,10 @@ async def test_member_provider_limit_applies_to_fallback_and_its_continuation(
         )
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond)) as client:
-        async with ManagedEngine(credentials=lambda _: "fixture", http_client=client) as engine:
+        async with ManagedEngine(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture",
+            http_client=client,
+        ) as engine:
             request = {"model": "ranked", "input": "first"}
             if allow_fallback:
                 reply = await engine.create(request)

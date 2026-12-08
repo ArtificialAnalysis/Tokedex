@@ -105,7 +105,7 @@ function subset(narrow: ParameterDomainDefinition, broad: ParameterDomainDefinit
 }
 
 type CapabilitySubject = Pick<CompiledDeployment, 'deploymentId' | 'modelId' | 'endpointId' | 'providerId' | 'providerApiId' | 'upstreamModelId' | 'adapterManifestRef' | 'trustedImplementationId' | 'native'> & {
-  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
+  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
 };
 
 /** The upstream transport key also pins the identities used for fallback targets and prices. */
@@ -136,6 +136,8 @@ export function assertUpstreamCapabilities(deployment: CapabilitySubject, author
     if (operation.hostDefaultReasoningEffort !== hostDefault) fail(`operation ${operation.operationId} host default reasoning effort`);
     const budgetLevels = operator ? undefined : declaration!.routes.find((candidate) => candidate.operationId === operation.operationId)?.thinkingBudgetLevels;
     if (!same(operation.thinkingBudgetLevels ?? null, budgetLevels ?? null)) fail(`operation ${operation.operationId} thinking budget levels`);
+    const stopRefused = operator ? undefined : declaration!.routes.find((candidate) => candidate.operationId === operation.operationId)?.stopSequencesRefused;
+    if (operation.stopSequencesRefused !== stopRefused) fail(`operation ${operation.operationId} stop sequences refused`);
     if (!operator) {
       try {
         assertClassifiedChatControlBindings(route!.behaviorBindings, authority, 'serving-singleton', operation.operationId);

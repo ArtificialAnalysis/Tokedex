@@ -1,4 +1,7 @@
-import { TenantConfigurationSchema, sealArtifact, type AdapterRegistrySnapshot, type BehaviorContractRegistrySnapshot, type ModelGroupStrategyRegistrySnapshot, type ModelMetadataArtifact, type ProjectionContractRegistrySnapshot, type RoutingStrategyRegistrySnapshot, type TenantConfiguration } from '@tokedex/provider-configuration';
+import { TenantConfigurationSchema, sealArtifact, type AdapterRegistrySnapshot, type BehaviorContractRegistrySnapshot, type CatalogueArtifact, type ModelGroupStrategyRegistrySnapshot, type ModelMetadataArtifact, type ProjectionContractRegistrySnapshot, type RoutingStrategyRegistrySnapshot, type TenantConfiguration } from '@tokedex/provider-configuration';
+import { compileReviewedModelGroupStrategy } from '@tokedex/provider-configuration/compiler';
+import { admitCompiledGroups, type AdmittedCompiledGroupPlan } from '@tokedex/engine';
+import { admitInstalledRouters, type InstalledRouterAuthority } from '@tokedex/engine/internal/build-validated-groups';
 import { registerFixtureBehaviorAuthority, validateFixtureCompiled as validateCompiledAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
@@ -59,6 +62,12 @@ export function resealedTestAuthority(edit: (tenant: UnsealedTenant) => Unsealed
  */
 /** `predecessors`: the authorings of the catalogues this one upgrades from, as a release names them. */
 export function testAuthorityOver(authoring: CompiledGatewayAuthoring, modelMetadata?: ModelMetadataIndex, predecessors?: readonly CompiledGatewayAuthoring[]): InstalledCompiledGatewayAuthority {
+  const { compiled, composition } = fixtureComposition(authoring, modelMetadata);
+  return composeInstalledCompiledGatewayAuthority({ authoring, compiled, composition }, modelMetadata === undefined, predecessors === undefined ? undefined
+    : { target: authoringDigest(authoring), predecessors: predecessors.map((predecessor) => ({ digest: authoringDigest(predecessor) })) });
+}
+
+function fixtureComposition(authoring: CompiledGatewayAuthoring, modelMetadata?: ModelMetadataIndex) {
   const registries = {
     adapter: authoring.adapterRegistry as AdapterRegistrySnapshot,
     behaviorContract: authoring.behaviorContractRegistry as BehaviorContractRegistrySnapshot,
@@ -68,16 +77,86 @@ export function testAuthorityOver(authoring: CompiledGatewayAuthoring, modelMeta
   };
   registerFixtureBehaviorAuthority(registries.behaviorContract, registries.adapter);
   const compiled = compileStoredAuthoring(authoring);
-  return composeInstalledCompiledGatewayAuthority({
-    authoring,
+  return {
     compiled,
     composition: () => Object.freeze({
       ...testCatalogueRegistries({ registries }, compiled.deployments),
       modelMetadata: modelMetadata ?? testCatalogueModelMetadata({ modelMetadata: (authoring.modelMetadata ?? testCatalogue().modelMetadata) as ModelMetadataArtifact }),
       validator: { validate: validateCompiledAuthority },
     }),
-  }, modelMetadata === undefined, predecessors === undefined ? undefined
-    : { target: authoringDigest(authoring), predecessors: predecessors.map((predecessor) => ({ digest: authoringDigest(predecessor) })) });
+  };
+}
+
+// fixture-multi-host's model, the router's first member, is served on every router dialect: a reviewed ModelGroup
+// takes its client dialects from its first member, and some tests turn the router's row into one. These Groups
+// serve that model as the test catalogue's aa/fireworks provider router, so they get the model's own address.
+const MULTI_HOST_ON_OTHER_DIALECTS = ['aa-fireworks-messages', 'aa-fireworks-responses'];
+// One Group for each model on each client dialect it is served on, so every model is a router member there.
+// fixture-multi-host is served by two providers; fixture-xai-chat and fixture-anthropic-adaptive-only on one of the
+// router's client dialects only, the latter beside a second Anthropic member; and the Google Group on a client
+// dialect the router does not serve.
+const ROUTED_GROUP_IDS = [
+  'fixture-multi-host-chat',
+  ...MULTI_HOST_ON_OTHER_DIALECTS,
+  'xai-fixture-xai-chat-chat',
+  'anthropic-fixture-anthropic-adaptive-only-messages',
+  'openai-chat-fixture-anthropic-adaptive',
+  'anthropic-fixture-anthropic-adaptive-messages',
+  'openai-responses-fixture-anthropic-adaptive',
+  'openai-fixture-openai-chat-only-chat',
+  'anthropic-fixture-openai-chat-only-messages',
+  'openai-responses-fixture-openai-chat-only',
+  'google-fixture-google-no-context-window-generate-content',
+];
+const ROUTER_DIALECTS = ['anthropic.messages', 'openai.chat-completions', 'openai.responses'];
+const ROUTER_FAILURE_CLASSES = ['provider-unavailable', 'rate-limited', 'timeout', 'transport-error'] as const;
+
+let routed: InstalledCompiledGatewayAuthority | undefined;
+
+/**
+ * A compact test authority that serves one built-in router beside its Groups, attached as the shipped routers are:
+ * for claims about built-in routers that do not depend on which routers or members the shipped catalogue has.
+ */
+export function builtInRouterTestAuthority(): InstalledCompiledGatewayAuthority {
+  if (routed !== undefined) return routed;
+  const selected = compactAuthoringGroups(testCatalogueInstalledSources().authoring, ROUTED_GROUP_IDS);
+  const { revision: _revision, contentDigest: _digest, ...tenant } = selected.tenantConfiguration as TenantConfiguration;
+  const deploymentGroups = tenant.deploymentGroups.map((group) => MULTI_HOST_ON_OTHER_DIALECTS.includes(group.groupId)
+    ? { ...group, publicModelId: 'fixture/fixture-multi-host' } : group);
+  const authoring = freeze(compactAuthoringRegistries({ ...selected, tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, deploymentGroups }) }));
+  const { compiled, composition: compose } = fixtureComposition(authoring);
+  const composition = compose();
+  // Admission reuses plans only over frozen registrations, as the shipped composition's are.
+  Object.values(composition).forEach(Object.freeze);
+  const program = {
+    id: 'fixture-router.intelligence.v1', version: '1.0.0', language: 'strategy-tree.v1' as const,
+    strategy: { pipeline: [{ sort: [{ intelligence: 'desc' as const }] }] },
+    facts: { intelligence: { metric: (authoring.modelMetadata as ModelMetadataArtifact).qualityMetric } },
+    maximumNativeAttempts: 3, fallbackEligibleFailureClasses: [...ROUTER_FAILURE_CLASSES],
+  };
+  const revisionInputs = { catalogueRevision: (authoring.catalogue as CatalogueArtifact).revision, configurationContentDigest: compiled.contentDigest,
+    modelMetadataContentDigest: composition.modelMetadata.modelMetadataContentDigest };
+  const routers = sealArtifact('installed-router-authority.v1', {
+    schemaVersion: 'installed-router-authority.v1',
+    facts: { revisionInputs, endpoints: [...new Set(compiled.deployments.map(({ endpointId }) => endpointId))].map((endpointId) => ({ endpointId, keptSourceDeleted: false })) },
+    strategies: [{ ...program, strategyDigest: compileReviewedModelGroupStrategy(program).strategyDigest }],
+    definitions: [{
+      modelGroupId: 'fixture-intelligence', publicModelId: 'aa/fixture-intelligence', enabled: true, discovery: { listed: true },
+      maxRequestNativeAttempts: 3, fallbackEligibleFailureClasses: [...ROUTER_FAILURE_CLASSES],
+      strategyRef: { modelGroupStrategyId: program.id, modelGroupStrategyVersion: program.version },
+      clientDialectIds: ROUTER_DIALECTS, capabilities: Object.fromEntries(ROUTER_DIALECTS.map((dialect) => [dialect, []])),
+    }],
+    revisionInputs,
+  } satisfies InstalledRouterAuthority & { revisionInputs: unknown });
+  const attach = (base: AdmittedCompiledGroupPlan, effective = base, rebind?: (id: string) => string) =>
+    admitInstalledRouters(base, revisionInputs.catalogueRevision, routers, routers.contentDigest, effective, rebind).plan;
+  let plan: AdmittedCompiledGroupPlan | undefined;
+  routed = composeInstalledCompiledGatewayAuthority({ authoring, compiled, composition: () => composition, routers: {
+    definitions: () => structuredClone(routers.definitions),
+    plan: () => plan ??= attach(admitCompiledGroups(compiled, composition)),
+    attach,
+  } }, true);
+  return routed;
 }
 
 let installed: InstalledCompiledGatewayAuthority | undefined;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { test } from 'vitest';
-import { observeBuiltCli } from './built-node-cli-process.js';
+import { exclusiveRelayCalls, observeBuiltCli } from './built-node-cli-process.js';
 
 test.each(['', ' (reviewed catalogue, declarative config, read-only)'])('reads the bound port from the CLI readiness line with suffix %j', async (suffix) => {
   const child = spawn(process.execPath, ['-e', `
@@ -42,4 +42,21 @@ test('reports built CLI stderr when startup never announces readiness', async ()
     child.kill();
     await closed;
   }
+});
+
+test('a shared built CLI refuses a relay call that overlaps another and names the case still running', async () => {
+  const relayCall = exclusiveRelayCalls();
+  let finishFirst: (reply: string) => void = () => undefined;
+  const running = relayCall('first-case', () => new Promise<string>((resolve) => { finishFirst = resolve; }));
+  let overlappingStarted = false;
+  await assert.rejects(
+    relayCall('second-case', async () => { overlappingStarted = true; }),
+    /still running the relay call of first-case, whose case has not finished its cleanup; second-case cannot start/u,
+  );
+  assert.equal(overlappingStarted, false);
+  finishFirst('first reply');
+  assert.equal(await running, 'first reply');
+  // A call that failed has finished too: the next one runs.
+  await assert.rejects(relayCall('second-case', async () => { throw new Error('synthetic call failure'); }), /synthetic call failure/u);
+  assert.equal(await relayCall('third-case', async () => 'third reply'), 'third reply');
 });

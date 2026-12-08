@@ -271,6 +271,22 @@ export interface UserView {
    * gateway says so.
    */
   readonly signInManageable: boolean;
+  /** The identity provider that provisions them over SCIM; null when none does. */
+  readonly managedBy: ManagedByView | null;
+}
+
+/**
+ * Who provisions a person over SCIM. `idpActive` is what the provider says;
+ * `localHold` is an administrator's Disable, which the provider's "active"
+ * does not undo; `removed` is that the provider deleted them.
+ */
+export interface ManagedByView {
+  readonly providerId: string;
+  /** The record's id, which an administrator clears once the provider deleted it. */
+  readonly recordId: string;
+  readonly idpActive: boolean;
+  readonly localHold: boolean;
+  readonly removed: boolean;
 }
 
 export interface UserListView {
@@ -384,6 +400,18 @@ export interface SsoProviderView {
   readonly allowedEmailDomains: readonly string[];
   readonly redirectUri: string | null;
   readonly discoveryState: string;
+  /** The path the provider pushes to over SCIM, and its records waiting for a person's sign-in; null when SCIM is off. */
+  /**
+   * Where the provider pushes over SCIM. `conflicts`: records whose identity
+   * another person proved, refused status changes until reconciled.
+   * `removedUnjoined`: deleted records joined to nobody, cleared here.
+   */
+  readonly scim: {
+    readonly path: string;
+    readonly waiting: number;
+    readonly conflicts: number;
+    readonly removedUnjoined: readonly { readonly id: string; readonly userName: string }[];
+  } | null;
 }
 
 export interface IdentitySettingsView {

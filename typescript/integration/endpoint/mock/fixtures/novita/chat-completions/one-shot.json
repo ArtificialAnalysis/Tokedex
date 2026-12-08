@@ -299,34 +299,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "qwen/qwen3-vl-30b-a3b-instruct": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "message": {
-              "content": "The identifier in the message is AA_MATRIX_ONE_SHOT_419.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_1e1ef483636d2ef4",
-        "model": "qwen/qwen3-vl-30b-a3b-instruct",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_1e1ef483636d2ef4",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": null,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": null,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "tencent/hy3": {
       "body": {
         "choices": [

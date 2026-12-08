@@ -1,36 +1,11 @@
-// `tokedex-gateway <verb>` reads as a real process against synthetic embedded
-// stores in throwaway homes: which backends a read opens, and that it refuses
-// when its store is absent. run-stores.test.ts covers --json and writes.
+// `tokedex-gateway <verb>` reads as a real process against a synthetic embedded
+// store in a throwaway home: which backends a read opens.
+// run-absent-store-reads.test.ts covers reads with no store, and
+// run-stores.test.ts --json and writes.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs';
 import { onTestFinished, test } from 'vitest';
-import { walkAdminCommands } from './commands.js';
-import { home, environment, storeEnv, seeded, gateway, errorCode, requiredArgs } from './run.fixtures.js';
-
-test('reads on an absent store refuse and create nothing', async (t) => {
-  const root = home();
-  onTestFinished(() => { rmSync(root, { recursive: true, force: true }); });
-  const absent = join(root, 'elsewhere', 'config.json');
-  const reads = [...walkAdminCommands()].filter((command) => command.effect === 'read');
-  for (const command of reads) {
-    for (const target of [[], ['--store', absent]]) {
-      const result = await gateway([...command.path, ...requiredArgs(command.path, root), ...target, '--json'], environment(root));
-      assert.equal(result.code, 7, `${command.path.join(' ')}\n${result.stderr}`);
-      assert.equal(errorCode(result), 'LOCAL_CONFIGURATION');
-    }
-  }
-  assert.deepEqual(readdirSync(root), [], 'an absent-store read created state');
-  const relative = await gateway(['keys', 'list', '--store', 'relative/config.json'], environment(root));
-  assert.equal(relative.code, 2);
-  const database = await gateway(['keys', 'list', '--store', absent], environment(root, { TOKEDEX_DATABASE_URL: 'postgres://synthetic:synthetic@127.0.0.1:1/synthetic' }));
-  assert.equal(database.code, 7, database.stderr);
-  assert.doesNotMatch(database.stderr, /synthetic:synthetic/u);
-  const migrate = await gateway(['migrate', '--json'], environment(root));
-  assert.equal(migrate.code, 7);
-  assert.equal(errorCode(migrate), 'LOCAL_CONFIGURATION');
-  assert.deepEqual(readdirSync(root), []);
-});
+import { home, storeEnv, seeded, gateway, errorCode } from './run.fixtures.js';
 
 test('reads open the backends without migrating, whatever the environment sets for writes', async (t) => {
   const root = home();

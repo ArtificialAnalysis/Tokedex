@@ -330,8 +330,8 @@ function chatTranslatedDialects(
 
 let matrixSlugs: Readonly<Record<string, readonly string[]>> | undefined;
 
-// Scope predicates ask once per cell. `readCatalogue` reads the file once but
-// copies it on every call, so derive the slugs once and share them frozen.
+// Scope predicates ask once per cell, so derive the slugs once and share them
+// frozen.
 function hostDirectMatrixSlugs(): Readonly<Record<string, readonly string[]>> {
   matrixSlugs ??= Object.freeze(
     Object.fromEntries(

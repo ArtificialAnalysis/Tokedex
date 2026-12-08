@@ -217,7 +217,7 @@ describe('workspaces: identity-provider groups', () => {
 
 
   it('refuses a person no org mapping and no binding matches (sso_no_role)', () => {
-    const denied = mapIdentityClaims(claims(['sales']), mapping, vs);
+    const denied = mapIdentityClaims(claims(['sales']), mapping, vs.workspaces);
     assert.deepEqual(denied.outcome === 'deny' ? denied.reason : null, 'sso_no_role');
     assert.ok(denied.explain.length > 0, 'the trace says what was tried');
   });
@@ -284,6 +284,19 @@ describe('workspaces: keys at issue time', () => {
   });
 
 
+
+  it('ends a 30-day API key sooner where policy or its holder\'s access ends sooner, and leaves it at 30 days under a longer policy', () => {
+    const thirty = NOW + 30 * DAY;
+    const short = state({
+      workspaces: { [ACME]: workspace({ slug: 'acme', name: 'Acme', guardrail: { maxKeyLifetimeDays: 7 } }) },
+      assignments: [assignment(DEV, 'workspace_developer', ACME, NOW + 3 * DAY), assignment(OWNER, 'owner')],
+    });
+    assert.equal(create(short, key({ owner: { kind: 'none', userId: null, workspaceId: ACME }, expiresAt: thirty })).record.expiresAt, NOW + 7 * DAY, 'a 7-day policy');
+    assert.equal(create(short, key({ owner: { kind: 'personal', userId: DEV, workspaceId: ACME }, expiresAt: thirty }), session(DEV)).record.expiresAt, NOW + 3 * DAY, 'access that ends in 3 days');
+    // Acme's 90-day guardrail is a ceiling, not a lifetime: the key keeps its 30 days.
+    const kept = create(vs, key({ owner: { kind: 'none', userId: null, workspaceId: ACME }, expiresAt: thirty }));
+    assert.deepEqual([kept.record.expiresAt, kept.adjustments], [thirty, []]);
+  });
 
   it('clamps selected providers, keeps All stored null and names the actual blocking layer', () => {
     const scoped = state({
@@ -572,6 +585,18 @@ describe('workspaces: policy and review', () => {
   });
 
 
+
+  it('reads only the named workspaces\' keys when a review lists them, though its scope is the whole install', () => {
+    const two = state({ workspaces: { [ACME]: workspace({ slug: 'acme', name: 'Acme' }), [GLOBEX]: workspace({ slug: 'globex', name: 'Globex' }) } });
+    const before = documentOf(two, undefined);
+    const after: PolicyDocument = { ...before, org: { ...before.org, policy: { maxKeyLifetimeDays: 30 } } };
+    const keys = [key(), key({ keyId: '01J9ZX0000000000000000KEY2', owner: { kind: 'service', userId: null, workspaceId: GLOBEX } })];
+    const flagged = (reviewWorkspaceIds?: readonly string[]) =>
+      computeReview({ kind: 'policy.apply', target: 'document', scopeWorkspaceId: null, ...(reviewWorkspaceIds === undefined ? {} : { reviewWorkspaceIds }), before, after, keys, revision: 7, now: NOW, principal: MASTER, remediation: null })
+        .nonCompliant.map((entry) => entry['workspaceId']);
+    assert.deepEqual(flagged(), [ACME, GLOBEX]);
+    assert.deepEqual(flagged([ACME]), [ACME]);
+  });
 
   it('reviews a workspace\'s per-key default against the org\'s it replaces, on each side of the change', () => {
     const month = (usd: number): BudgetSetting => ({ window: 'month', limitNanoUsd: usd * 1_000_000_000 });

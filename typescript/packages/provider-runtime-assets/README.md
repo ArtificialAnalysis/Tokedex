@@ -21,8 +21,12 @@ import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-asse
 const configuration = getCompiledProviderConfiguration();
 ```
 
-The getter validates the installed catalogue before returning its compiled
-configuration. It reads packaged assets without calling a provider.
+The getter checks each installed section against its own content digest before
+returning the compiled configuration. The package build validates that
+configuration in full and records the digest of what it proved; a process
+whose installed bytes carry that digest takes the build's validation, and any
+other validates in full on first read. It reads packaged assets without calling
+a provider.
 
 Other exported subpaths include `installed-runtime`, `worker-runtime`,
 `installed-authoring`, `model-metadata`, and `trusted-composition`. Import a

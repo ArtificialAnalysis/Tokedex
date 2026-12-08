@@ -56,7 +56,7 @@ describe('audit vocabulary', () => {
   });
 
   it('names the new actor vocabulary', () => {
-    assert.deepEqual([...USER_MANAGEMENT_VOCABULARY.actorKinds], ['management_key', 'user']);
+    assert.deepEqual([...USER_MANAGEMENT_VOCABULARY.actorKinds], ['management_key', 'user', 'identity_provider']);
     assert.deepEqual([...USER_MANAGEMENT_VOCABULARY.authMethods], ['session']);
     assert.match('ses_01J9ZX0000000000000000ABCD', CONTROL_CREDENTIAL_ID_PATTERN);
     assert.match('01J9ZX0000000000000000ABCD', CONTROL_CREDENTIAL_ID_PATTERN);

@@ -14,7 +14,7 @@ Create a model ID of your own that sends each request to one of the models you l
 2. Enter the **Model ID** clients will send, such as `<router-id>`.
 3. Under **How should it choose?**, pick a strategy, such as **In order**.
 4. Under **Models**, add at least two models whose provider has a key. With **In order**, set the order with the arrows.
-5. Check **Works with** for shared API formats, then check the pick preview. Models on the same API can still handle requests or responses differently, such as how they represent tool calls. If the preview says the models do not share a projection contract, swap or remove a model before creating the router.
+5. Check **Works with** for shared API formats, then check the pick preview. Models on the same API can still handle requests or responses differently, such as how they represent tool calls; if the preview flags incompatible models on an API, swap or remove one before creating the router.
 6. Under **If a model fails**, choose **Change** to pick which failures fall back and set **Most attempts per request**.
 7. Check **How a request flows**, then choose **Create router**.
 
@@ -43,7 +43,7 @@ curl -sS -X PUT "$TOKEDEX_URL/control/compiled/model-groups/coding-fallback" \
   }'
 ```
 
-The gateway answers `201` and saves the router without a callable ID. To check whether the draft can serve its shared APIs, send the same body to `POST /control/compiled/model-groups/preview`. If `addressProblem` says the models do not share a projection contract, their request or response handling differs on that client API. Use compatible routes on that API, or give the router an ID only on compatible APIs.
+The gateway answers `201` and saves the router without a callable ID. To check whether the draft can serve its shared APIs, send the same body to `POST /control/compiled/model-groups/preview`. If `addressProblem` reports incompatible request or response handling on a client API, use compatible routes on that API or give the router an ID only on compatible APIs.
 
 Give the router a model ID on each compatible client API:
 
@@ -99,7 +99,9 @@ The headers name the model that answered after any fallback, and the body's `mod
 
 ## Set a model's provider routing
 
-A model served by several providers sends each request to the first connected provider in its order, and the next one takes it when a provider fails. Each client API of the model has its own order. The default order is the catalogue's: cheapest list price first, then the model maker's own provider, then provider ID. In an order you set, the providers you list come first and any you leave out follow in the default order. You set or reset the order of each client API separately, and it applies in every workspace; a client API with one provider has no order to set.
+A model served by several providers tries up to the first two connected providers in its order (or two keys on one provider), moving to the next when one fails. By default, providers are ordered by cheapest list price, then the model maker's own provider, then provider ID.
+
+Each client API of the model has its own order, which applies across every workspace; providers you list come first and any you omit follow in the default order. A client API with one provider has no order to set.
 
 A request that sends its own [`x-tokedex-provider-order`](/gateway/models#prefer-providers) header tries the providers it names first, in its order, and the rest in this order, so set your order for what most of your traffic needs. A follow-up turn of a conversation, such as one carrying a tool result, tries each provider up to three times, a short wait apart, before it moves to the next: the provider keeps its prompt cache for the conversation, which makes the turn cheaper and faster.
 
@@ -303,11 +305,11 @@ A new router falls back on rate limits, timeouts, provider outages and connectio
 
 :::
 
-List models from more than one provider, so an outage or rate limit at one leaves another to answer.
+List models from more than one provider, so an outage or rate limit at one leaves another to answer. If fallback ends with a different error from an earlier model, the error message also names the last earlier model that failed and its error.
 
 The most attempts per request count the first try, from 1 to 16, so `1` turns fallback off. Start with one attempt per model; lower it when clients would rather fail fast, since each attempt adds the time the failed one took. Fallback reaches only models that support the features the request uses, such as tools, and a stream moves to the next model only before it sends any output.
 
-For a self-contained text request, the router tries providers of the same model whose context windows fit the estimated input and requested output first. It keeps the configured order within each set. If any eligible provider has an unknown window, or the request uses media, stored context, a pinned continuation or token counting, the configured order applies.
+For a self-contained text request where every provider's context window is known, the gateway tries only providers whose window fits the estimated input and requested output, in configured order. If none fits—or if a window is unknown, or the request uses media, stored context or prompts, a pinned continuation, non-function tools, provider options, or token counting—every provider is tried in order.
 
 **Prompt too long** triggers fallback when the provider returns HTTP 400 and identifies a context overflow. If the provider says that `max_tokens` is invalid, the router ends the request with that error.
 
@@ -315,14 +317,18 @@ For a self-contained text request, the router tries providers of the same model 
 
 | Model ID | Chooses |
 | --- | --- |
-| `aa/most-intelligent` | Eligible models by Intelligence Index, highest first |
-| `aa/cheapest` | Eligible models by benchmarked cost per task, cheapest first |
-| `aa/fastest` | Eligible models by benchmarked time per task, fastest first |
-| `aa/cheapest-50-intelligence` | Eligible models with an Intelligence Index of at least 50, by benchmarked cost per task, cheapest first |
+| `aa/most-intelligent` | Candidates by Intelligence Index, highest first |
+| `aa/cheapest` | Candidates by benchmarked cost per task, cheapest first |
+| `aa/fastest` | Candidates by benchmarked time per task, fastest first |
+| `aa/cheapest-50-intelligence` | Candidates with an Intelligence Index of at least 50, by benchmarked cost per task, cheapest first |
 | `aa/cheapest-40-intelligence` | The same, at an Intelligence Index of at least 40 |
 | `aa/cheapest-30-intelligence` | The same, at an Intelligence Index of at least 30 |
 
-These routes use only providers you have connected. IDs that start with `aa/` are reserved. Give an application a router of its own when it must keep the same candidate list across releases.
+Each built-in router chooses candidates separately for OpenAI Responses, OpenAI Chat Completions and Anthropic Messages from the verified, benchmarked models on that API across your connected providers.
+
+Candidates are ranked per benchmarked reasoning effort. With no effort set, the router sends each model once at its winning effort; with an effort set, it ranks the models benchmarked at that effort. If none matches, `strict` returns `422` `unsupported` listing the accepted efforts, while `best_effort` drops the effort where a candidate allows it.
+
+IDs that start with `aa/` are reserved. Give an application a router of its own when it must keep the same candidate list across releases.
 
 :::when interface=dashboard
 

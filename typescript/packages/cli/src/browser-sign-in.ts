@@ -6,6 +6,7 @@ import { commandName } from './command-name.js';
 import { canonicalOrigin, configuredHost, connection, selectedProfile, type BearerConnection, type Environment } from './connection.js';
 import { CliError, usageError } from './errors.js';
 import { invalidResponse, publicJson, requestJson } from './http.js';
+import type { OutputStreams } from './main.js';
 import { maskedOutput } from './masked-output.js';
 import { openBrowser } from './open.js';
 import type { ParsedCommand } from './parser.js';
@@ -44,17 +45,18 @@ function tokenName(parsed: ParsedCommand): string {
 }
 
 /**
- * The approval page the gateway names: its /cli-sign-in on the address
- * browsers reach it at, which need not be the one this CLI uses (single
- * sign-on comes back only to the gateway's public URL). Only an http(s)
- * page at exactly that path is opened.
+ * A page the gateway names for a person to type a code on, such as its
+ * /cli-sign-in, on the address browsers reach it at, which need not be the one
+ * this CLI uses (single sign-on comes back only to the gateway's public URL).
+ * Only an http(s) page at exactly that path, with no query or fragment that
+ * could carry a code, is opened.
  */
-function verificationUrl(raw: unknown): URL | undefined {
+export function namedPage(raw: unknown, pathname: string): URL | undefined {
   if (typeof raw !== 'string' || raw.length > 2048) return undefined;
   let url: URL;
   try { url = new URL(raw); } catch { return undefined; }
   if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username !== '' || url.password !== ''
-    || url.pathname !== '/cli-sign-in' || raw.includes('?') || raw.includes('#')) return undefined;
+    || url.pathname !== pathname || raw.includes('?') || raw.includes('#')) return undefined;
   return url;
 }
 
@@ -71,10 +73,15 @@ const portOf = (url: URL) => url.port !== '' ? url.port : url.protocol === 'http
  * localhost) is the same listener, and gets the public URL, where single
  * sign-on does come back.
  */
-function approvalPage(named: URL, origin: string): string {
+export function pageToOpen(named: URL, origin: string): string {
   const own = new URL(origin);
   const elsewhere = LOOPBACK.has(named.hostname) && LOOPBACK.has(own.hostname) && portOf(named) !== portOf(own);
-  return `${elsewhere ? own.origin : named.origin}/cli-sign-in`;
+  return `${elsewhere ? own.origin : named.origin}${named.pathname}`;
+}
+
+/** The page and the code on separate lines: the code is typed, never carried in the address. */
+export function showCode(streams: Pick<OutputStreams, 'stderr'>, url: string, userCode: string, deadline: number): void {
+  streams.stderr(`Open ${url}\nEnter this code in the browser: ${userCode}\nOnly enter a code that your own terminal shows you. The code expires in ${Math.round((deadline - Date.now()) / 60_000)} minutes.\n`);
 }
 
 /** Revoke a token this profile's browser sign-in issued, with the token itself. False when the gateway did not confirm it. */
@@ -94,7 +101,7 @@ export async function revokeBrowserToken(target: BearerConnection, keyId: string
  * for the person to approve it in the dashboard, then save the personal access
  * token the gateway issues, as token login saves one.
  */
-export async function browserLogin(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
+export async function browserLogin(parsed: ParsedCommand, env: Environment, streams: Pick<OutputStreams, 'stderr'>): Promise<Record<string, unknown>> {
   const tokenSupplied = () => usageError('Browser sign-in takes no token: it asks the gateway for one.',
     'Unset TOKEDEX_TOKEN and drop --value-file or --value-stdin, or use --method token to save the token you have.');
   if (parsed.values.has('value-file') || parsed.values.get('value-stdin') === true) throw tokenSupplied();
@@ -123,17 +130,17 @@ export async function browserLogin(parsed: ParsedCommand, env: Environment): Pro
   // The secret never leaves this process except to the gateway, which keeps a digest.
   const secret = randomBytes(32).toString('base64url');
   const started = await publicJson(host.origin, '/control/v1/cli-sign-in/start', { method: 'POST', body: { secret, name, expiresIn }, mutating: false });
-  const named = record(started) ? verificationUrl(started.verificationUri) : undefined;
+  const named = record(started) ? namedPage(started.verificationUri, '/cli-sign-in') : undefined;
   if (!record(started) || started.object !== 'cli_sign_in_start' || typeof started.userCode !== 'string' || !/^[A-Z]{4}-[A-Z]{4}$/u.test(started.userCode)
     || named === undefined || typeof started.expiresIn !== 'number' || !Number.isInteger(started.expiresIn) || started.expiresIn < 1
     || typeof started.interval !== 'number' || !Number.isInteger(started.interval) || started.interval < 1 || started.interval > 60) throw invalidResponse();
   const userCode = started.userCode;
-  const url = approvalPage(named, host.origin);
+  const url = pageToOpen(named, host.origin);
   // Timed on this machine's clock from the relative expiry: the gateway's may differ.
   const deadline = Date.now() + Math.min(WAIT_LIMIT_MS, started.expiresIn * 1000);
-  process.stderr.write(`Open ${url}\nEnter this code in the browser: ${userCode}\nOnly enter a code that your own terminal shows you. The code expires in ${Math.round((deadline - Date.now()) / 60_000)} minutes.\n`);
+  showCode(streams, url, userCode, deadline);
   const opened = await openBrowser(url, env, parsed.values.get('no-browser') === true).catch(() => false);
-  process.stderr.write(opened ? 'Opened your browser. Waiting for approval… (Ctrl-C to cancel)\n' : 'Waiting for approval… (Ctrl-C to cancel)\n');
+  streams.stderr(opened ? 'Opened your browser. Waiting for approval… (Ctrl-C to cancel)\n' : 'Waiting for approval… (Ctrl-C to cancel)\n');
 
   let issued: { token: string; keyId: string; expiresAt: string } | undefined;
   let redemptionUncertain = false;

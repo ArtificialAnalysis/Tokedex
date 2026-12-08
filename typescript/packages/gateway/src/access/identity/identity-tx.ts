@@ -135,6 +135,15 @@ export interface FoundationIdentityTx {
   bumpAuthEpoch(userId: string): number;
   putAssignment(userId: string, intent: RoleAssignmentIntent, options: { readonly source: RoleAssignmentSource; readonly providerId?: string | null }): EntityId<'rol'>;
   removeAssignment(assignmentId: string): void;
+  /**
+   * Runs a provider's own synchronisation of the assignments it gives, inside
+   * a commit another actor makes (an administrator's binding change, which
+   * moves what the provider's pushed groups give): its writes to that
+   * provider's assignments are the provider's, as a sign-in's are, and are
+   * not held to the actor's grants. The actor's authority is checked where
+   * they change the binding; every other assignment keeps every check.
+   */
+  asProvider<R>(providerId: string, run: () => R): R;
   setCredential(credential: StoredCredential): void;
   putLink(link: StoredIdentityLink): void;
   removeLink(linkId: string): void;
@@ -164,10 +173,25 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
   const roles = new Map(WORKSPACE_ROLES.map((role) => [role.id, role]));
   const touchedUsers = new Set<string>();
   let requiresFirstAccount = false;
-  // Every assignment as staged, by user, parsed once until the next
-  // assignment write: the last-admin rule reads every user's, so a scan per
-  // call would parse every assignment once for each person.
-  let assignmentIndex: ReadonlyMap<string, readonly RoleAssignment[]> | undefined;
+  // Every assignment as staged, by user, parsed once and then moved with each
+  // assignment write: the last-admin rule reads every user's, and a recompute
+  // writes one person's roles and then reads the next person's, so a rebuild
+  // per write would walk every assignment once for each person.
+  let assignmentIndex: Map<string, RoleAssignment[]> | undefined;
+
+  /** Moves one assignment's entry in the index, when there is one, from what it was to what it is now. */
+  function reindexAssignment(before: StoredEntity | undefined, after: StoredEntity | null): void {
+    if (assignmentIndex === undefined) return;
+    if (before !== undefined) {
+      const was = assignmentFromEntity(before);
+      const held = assignmentIndex.get(was.userId);
+      if (held !== undefined) assignmentIndex.set(was.userId, held.filter((assignment) => assignment.id !== was.id));
+    }
+    if (after !== null) {
+      const now = assignmentFromEntity(after);
+      assignmentIndex.set(now.userId, [...(assignmentIndex.get(now.userId) ?? []), now]);
+    }
+  }
 
   function current(kind: IdentityKind, id: string): StoredEntity | undefined {
     const key = identityRecordId(kind, id);
@@ -176,11 +200,10 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
   }
 
   function stage(kind: IdentityKind, id: string, body: StoredEntity['body'], meta: { readonly uniqueKey: string | null; readonly parentId: string | null; readonly status: string | null }): void {
-    if (kind === IDENTITY_KINDS.assignment) assignmentIndex = undefined;
     const before = current(kind, id);
     const key = identityRecordId(kind, id);
     const previous = base.entities.get(key) ?? prefetched.get(key);
-    staged.set(key, {
+    const entity: StoredEntity = {
       namespace: IDENTITY_NAMESPACE,
       kind,
       id,
@@ -190,13 +213,16 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
       updatedAt: iso(now),
       deletedAt: null,
       recordRevision: previous?.recordRevision ?? 0,
-    });
+    };
+    staged.set(key, entity);
+    if (kind === IDENTITY_KINDS.assignment) reindexAssignment(before, entity);
   }
 
   function remove(kind: IdentityKind, id: string): void {
-    if (current(kind, id) === undefined) throw new AccessApiError('not_found', `no ${kind} ${id}`);
-    if (kind === IDENTITY_KINDS.assignment) assignmentIndex = undefined;
+    const before = current(kind, id);
+    if (before === undefined) throw new AccessApiError('not_found', `no ${kind} ${id}`);
     staged.set(identityRecordId(kind, id), null);
+    if (kind === IDENTITY_KINDS.assignment) reindexAssignment(before, null);
   }
 
   /** Every live entity of a kind as this transaction began, before its own writes. */
@@ -286,10 +312,25 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
    * a provider later proves.
    */
   function assertEmailFree(email: string, verified: boolean, except: string | null): void {
-    for (const other of all(IDENTITY_KINDS.user).map(userFromEntity)) {
-      if (other.id === except || other.status === 'deprovisioned' || other.email !== email) continue;
+    const check = (other: UserRecord): void => {
+      if (other.id === except || other.status === 'deprovisioned' || other.email !== email) return;
       if (!verified || other.emailVerified) throw new AccessApiError('email_taken', 'another account holds this email address', { param: 'email' });
+    };
+    // Staged and prefetched people as this plan has them; everyone else as the
+    // model already parsed them, so a check does not parse every person again.
+    const prefix = `${IDENTITY_NAMESPACE}/${IDENTITY_KINDS.user}/`;
+    const seen = new Set<string>();
+    for (const [key, entity] of staged) {
+      if (!key.startsWith(prefix)) continue;
+      seen.add(key);
+      if (entity !== null) check(userFromEntity(entity));
     }
+    for (const [key, entity] of prefetched) {
+      if (!key.startsWith(prefix) || seen.has(key)) continue;
+      seen.add(key);
+      check(userFromEntity(entity));
+    }
+    for (const record of base.identity.users.values()) if (!seen.has(identityRecordId(IDENTITY_KINDS.user, record.id))) check(record);
   }
 
   function lastingSuperHolders(read: (userId: string) => UserRecord | undefined, assignmentsOf: (userId: string) => readonly RoleAssignment[], ids: Iterable<string>): number {
@@ -363,8 +404,10 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
    * sign-in maps no archived workspace), so archiving removes it with every
    * other role held there, and a restore clears any left behind.
    */
+  let providerWriting: string | null = null;
+  const providersOwn = (assignment: RoleAssignment) => providerWriting !== null && assignment.source === 'idp' && assignment.providerId === providerWriting;
   function assertNotIdpLocked(assignment: RoleAssignment): void {
-    if (actor.kind === 'system' || assignment.source !== 'idp' || assignment.providerId === null) return;
+    if (actor.kind === 'system' || providersOwn(assignment) || assignment.source !== 'idp' || assignment.providerId === null) return;
     const workspaceId = assignment.scope.workspaceId;
     if (workspaceId !== undefined && (vs.workspaces.get(workspaceId)?.status === 'archived' || workspaceStatus(workspaceId) === 'archived')) return;
     if (options.providerSync(assignment.providerId) === 'on_login') {
@@ -506,6 +549,14 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
       return record.id;
     },
 
+    asProvider(providerId, run) {
+      providerWriting = providerId;
+      try {
+        return run();
+      } finally {
+        providerWriting = null;
+      }
+    },
     removeAssignment(assignmentId) {
       const entity = current(IDENTITY_KINDS.assignment, assignmentId);
       if (entity === undefined) throw new AccessApiError('not_found', `no role assignment ${assignmentId}`);
@@ -513,7 +564,7 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
       assertNotIdpLocked(assignment);
       // Removing is held to the same rule as granting: nobody demotes someone
       // out of authority they could not have handed out themselves.
-      if (assignment.source !== 'idp' || actor.kind !== 'system') {
+      if ((assignment.source !== 'idp' || actor.kind !== 'system') && !providersOwn(assignment)) {
         const target = user(assignment.userId);
         if (target !== undefined) {
           assertActorCovers(grantsForIntents({ ...target, status: 'active' }, [{ role: assignment.role, scope: assignment.scope }], vs, now), assignment.userId, `removing ${assignment.role} needs every grant it confers`);
@@ -575,6 +626,13 @@ export function createIdentityTx(options: IdentityTxOptions): FoundationIdentity
       }
       if (actor.kind === 'master') return;
       const baseUsers = base.identity.users;
+      // An active lasting holder this plan did not touch holds before and after
+      // it alike, so nothing here can leave the install without one: found, the
+      // count of everyone (which reads every person) is not needed.
+      for (const [id, record] of baseUsers) {
+        if (touchedUsers.has(id) || record.status !== 'active') continue;
+        if ((base.identity.assignments.get(id) ?? []).some((assignment) => isLastingSuperAssignment(assignment, SUPER_ROLE))) return;
+      }
       const before = lastingSuperHolders((id) => baseUsers.get(id), (id) => base.identity.assignments.get(id) ?? [], baseUsers.keys());
       if (before === 0) return;
       const after = lastingSuperHolders(user, assignments, identity.users().map((record) => record.id));

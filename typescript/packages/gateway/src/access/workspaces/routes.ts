@@ -18,6 +18,7 @@
 
 import type { Context, Hono } from 'hono';
 import type { EntityRef } from '@tokedex/ports';
+import type { ControlStagedBindingEdit, ControlStagedChange } from '@tokedex/gateway-dashboard/control-events';
 import {
   AccessApiError,
   PENDING_PRINCIPAL_ID,
@@ -59,6 +60,7 @@ import {
   type ScopeFilterResult,
   type SpendReader,
 } from '../contract/index.js';
+import type { BindingWorkspaces } from './identity.js';
 import { documentOf, findWorkspace, withModelAccess, withProviderAccess, withWorkspace, writeDocument, type BudgetSetting, type PolicyDocument, type WorkspaceDocument } from './document.js';
 import { keyOutsideLimits, keyWorkspace, validateKeyWrite } from './keys.js';
 import {
@@ -79,16 +81,19 @@ import {
   parseTags,
   policyLayerView,
   slugFrom,
+  type IdpBinding,
   type KeyTemplate,
   type PolicyLayer,
   type WorkspacePurpose,
   type WorkspaceRecord,
   type WorkspaceStatus,
+  bindingView,
 } from './model.js';
 import { exportYaml, documentFile, parsePolicyFile } from './policy-file.js';
 import { assertTightensOnly, effectivePolicy, effectivePolicyView, keyBudgetCeiling, type EffectivePolicy, type PolicySource } from './policy.js';
 import { CLAMP_CHOICES, assertAcknowledged, computeReview, principalScope, reviewJson, reviewStale, type AccessReview, type Remediation, type ReviewKind } from './review.js';
 import { grantsForIntents, syntheticActiveUser } from './roles.js';
+import { assertNoStagedAdmin, bindingEdits, stagedBase } from './staged-bindings.js';
 import { parseSpendReportQuery, spendReport, spendReportCsv, spendReportFilename, spendReportJson } from './spend-report.js';
 import { deniedModelsIn, deniedProvidersIn, keyAccess, openWorkspace, peopleByWorkspace, peopleIn, policyOf, type WorkspacesSnapshot, type WorkspacesState } from './state.js';
 
@@ -134,11 +139,24 @@ export interface WorkspaceRouteContext {
   /** The ids the providers file configures, whether or not SSO runs: what a new or changed binding may name. */
   identityProviders(): readonly string[];
   /**
+   * Applies changed bindings to the people a provider provisions with their
+   * groups over SCIM, in the change's own commit, from the workspaces as it
+   * writes them: their roles and group default budgets move now, not at their
+   * next sign-in. Answers what to report once the change commits.
+   */
+  syncProvisioned?(tx: AccessTx, workspaces: BindingWorkspaces): () => void;
+  /**
+   * The group keys a provider pushed over SCIM, each with that group's
+   * current display name, when its pushed groups decide roles; undefined for
+   * any other provider, whose bindings match the groups in its tokens instead.
+   */
+  pushedGroups?(providerId: string): ReadonlyMap<string, string> | undefined;
+  /**
    * The models the gateway serves, as the mint checks a key's `allowedModels`
    * against them, what serves each (`reach`) and the providers it routes to,
    * for a workspace's availability; undefined before one loads.
    */
-  catalogue(): (ModelCatalogue & { readonly reach?: readonly ModelReach[]; readonly providers?: readonly ProviderReach[] }) | undefined;
+  catalogue(workspaceId?: string): (ModelCatalogue & { readonly reach?: readonly ModelReach[]; readonly providers?: readonly ProviderReach[] }) | undefined;
   /**
    * What each reviewed deployment costs now, by id, read once per request:
    * the price a workspace's readers see of the models they can call. Absent
@@ -408,23 +426,71 @@ interface ReviewedChange {
   readonly prefetch?: readonly EntityRef[];
   /** What serves each model, read once so the review and the one inside the commit read the same. */
   readonly providerReach?: ReadonlyMap<string, readonly string[]>;
+  /** The commit's journal nonce, for a caller that settles a lost reply with `store.committed`. */
+  readonly nonce?: string;
+  /** The staged change the commit applies, recorded on its events. */
+  readonly staged?: ControlStagedChange;
+  /**
+   * The only workspaces whose keys the review reads, when the event is
+   * install-scoped but the change touches only these (a staged batch), so a
+   * scoped approver's review names no other workspace's keys.
+   */
+  readonly reviewWorkspaceIds?: readonly string[];
+}
+
+/** Whether a reviewed change only answers its review, or commits. Each route decides; `reviewed()` never reads the request for it. */
+export type ReviewMode = 'preview' | 'commit';
+
+/** One workspace's bindings as a change leaves them, in the API's form; with `expectedBase`, the workspace as it was when the change was staged (`stagedBase`). */
+export interface BindingsEdit {
+  readonly workspaceId: string;
+  readonly bindings: unknown;
+  readonly expectedBase?: string;
+}
+
+export interface BindingsChange {
+  readonly edits: readonly BindingsEdit[];
+  readonly acknowledge: string | undefined;
+  readonly nonce?: string;
+  /** The staged change a person is approving: its review and event are the organisation's, and Admin bindings are refused again. */
+  readonly staged?: { readonly id: string; readonly stagedBy: { readonly userId: string; readonly keyId: string }; readonly stagedAt: number };
+}
+
+/** What the workspace routes lend the staged-change routes. */
+export interface WorkspaceRoutes {
+  bindings(c: Context, mode: ReviewMode, change: BindingsChange): Promise<AccessReview | undefined>;
+  /** A binding as a workspace's detail shows it: with `pushed` when its provider's pushed groups decide roles. */
+  shownBinding(binding: IdpBinding): Record<string, AccessJson>;
 }
 
 /** Registers the handlers on the `/control/v1` app, each for a pattern a row in `WORKSPACE_ROUTE_ROWS` declares. */
-export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteContext): void {
+export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteContext): WorkspaceRoutes {
   const state = (): WorkspacesState => context.snapshot().workspaces;
   const currentDocument = (): PolicyDocument => documentOf(state(), context.snapshot().limits);
   const workspaceIdOf = (c: Context): string => c.req.param('workspaceId') ?? '';
+  /** A dashboard route's mode: its own `?dryRun=true`. */
+  const modeOf = (c: Context): ReviewMode => (dryRun(c) ? 'preview' : 'commit');
+
+  function shownBinding(binding: IdpBinding): Record<string, AccessJson> {
+    const pushed = context.pushedGroups?.(binding.providerId);
+    const groupName = pushed?.get(binding.group);
+    return { ...bindingView(binding), ...(pushed === undefined ? {} : { pushed: groupName !== undefined }), ...(groupName === undefined ? {} : { groupName }) };
+  }
+
+  function pushedGroupProviders(): ReadonlySet<string> {
+    return new Set(context.identityProviders().filter((id) => context.pushedGroups?.(id) !== undefined));
+  }
 
   /** Each model the gateway serves, by id: the providers ready to serve it now. */
   function providerReachNow(): ReadonlyMap<string, readonly string[]> {
     return new Map((context.catalogue()?.reach ?? []).map((model) => [model.id, model.readyProviders]));
   }
 
-  function reviewOf(c: Context, change: Pick<ReviewedChange, 'kind' | 'target' | 'scopeWorkspaceId' | 'before' | 'after' | 'remediation' | 'details' | 'providerReach'>): AccessReview {
+  function reviewOf(c: Context, change: Pick<ReviewedChange, 'kind' | 'target' | 'scopeWorkspaceId' | 'reviewWorkspaceIds' | 'before' | 'after' | 'remediation' | 'details' | 'providerReach'>): AccessReview {
     const snapshot = context.snapshot();
     return computeReview({
       ...change,
+      pushedGroupProviders: pushedGroupProviders(),
       providerReach: change.providerReach ?? providerReachNow(),
       keys: context.keys(),
       revision: snapshot.revision,
@@ -445,8 +511,9 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
    * route checked it for. So whatever a route checked of its caller (a
    * lower-only rule, a subset rule, a policy file entry by entry) still holds
    * when the change commits, and no route repeats its checks to make it so.
-   * `?dryRun=true` is read here, not by each route, so no reviewed route can
-   * forget it: its reply is the review, which the route hands back as it is.
+   * The route passes its mode: a preview's reply is the review, which the
+   * route hands back as it is. Nothing here reads the request's query, so a
+   * route that must commit (or must only preview) cannot be turned by one.
    *
    * The commit is held to the documents `after` was built on and to its
    * caller's grants, not to the revision, so a handler awaits nothing between
@@ -455,7 +522,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
    * route that reads records outside the snapshot (the invites an archive
    * revokes) reads them first.
    */
-  async function reviewed(c: Context, requested: ReviewedChange): Promise<AccessReview | Response> {
+  async function reviewed(c: Context, mode: ReviewMode, requested: ReviewedChange): Promise<AccessReview | Response> {
     const change = { ...requested, providerReach: requested.providerReach ?? providerReachNow() };
     const checkProviders = (previous: PolicyLayer | undefined, next: PolicyLayer, param: string) => {
       const written = writtenFields(previous, next).providers;
@@ -468,9 +535,11 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
       checkProviders(previous?.rules, workspace.rules, 'rules.providers');
     }
     const review = reviewOf(c, change);
-    if (dryRun(c)) return send(c, { object: 'access_review_preview', review: reviewJson(review) });
+    if (mode === 'preview') return send(c, { object: 'access_review_preview', review: reviewJson(review) });
     assertAcknowledged(review, change.acknowledge);
     const checkedFor = context.principal(c);
+    // The last attempt's report; an attempt that retries replaces it.
+    let report = (): void => undefined;
     await context.mutate(c, {
       action: change.action,
       resource: change.resource,
@@ -478,6 +547,8 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
       scope: { workspaceId: change.scopeWorkspaceId },
       correlationId: review.digest,
       ...(change.prefetch === undefined ? {} : { prefetch: change.prefetch }),
+      ...(change.nonce === undefined ? {} : { nonce: change.nonce }),
+      ...(change.staged === undefined ? {} : { staged: change.staged }),
       plan(tx) {
         const snapshot = tx.snapshot();
         const vs = snapshot.workspaces as WorkspacesState;
@@ -488,7 +559,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
         // Config applies run outside the access serialiser and move no store
         // revision, so one that landed while this change waited is seen only
         // by reviewing it again.
-        const current = computeReview({ ...change, before, keys: tx.keys.list({ includeRevoked: true }), revision: tx.revision, now: tx.now, principal: caller });
+        const current = computeReview({ ...change, pushedGroupProviders: pushedGroupProviders(), before, keys: tx.keys.list({ includeRevoked: true }), revision: tx.revision, now: tx.now, principal: caller });
         // `after` was built on the route's documents, and checked for the
         // caller's grants as the route read them. Over documents that moved
         // since, it would undo what landed; for a caller who now holds other
@@ -497,6 +568,10 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
         if (canonicalJson(before) !== canonicalJson(change.before) || canonicalJson(principalScope(caller)) !== canonicalJson(principalScope(checkedFor))) throw reviewStale(current);
         assertAcknowledged(current, change.acknowledge);
         writeDocument(tx, before, change.after, vs);
+        const bindingsOf = (document: PolicyDocument) => canonicalJson(document.workspaces.map((workspace) => [workspace.id, workspace.status, workspace.idpBindings]));
+        if (context.syncProvisioned !== undefined && bindingsOf(before) !== bindingsOf(change.after)) {
+          report = context.syncProvisioned(tx, new Map(change.after.workspaces.map((workspace) => [workspace.id, workspace])));
+        }
         // The reviewer chose to shorten the keys the new lifetime flags.
         for (const effect of current.remediationEffects) {
           const shortened = Date.parse(String(effect['shortenedTo']));
@@ -505,6 +580,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
         change.alsoPlan?.(tx, vs);
       },
     });
+    report();
     return review;
   }
 
@@ -552,7 +628,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const admins = seesPeople
       ? people.filter((userId) => liveAssignmentsOf(vs, userId, now).some((assignment) => assignment.role === WORKSPACE_ROLE_IDS.admin && assignment.scope.workspaceId === workspaceId)).map((userId) => vs.users.get(userId)?.displayName ?? userId)
       : [];
-    const seesBindings = reads(principal, 'workspaces.manage', null) || reads(principal, 'idp_bindings.manage', workspaceId);
+    const seesBindings = reads(principal, 'workspaces.manage', null) || reads(principal, 'idp_bindings.manage', workspaceId) || reads(principal, 'idp_bindings.stage', workspaceId);
     const view: Record<string, AccessJson> = {
       object: 'workspace',
       id: workspaceId,
@@ -591,7 +667,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
       keyBudgetDefault: budgetJson(document?.keyBudgetDefault ?? null),
       // The organisation's per-key default, which keys here have while the workspace sets none of its own.
       orgKeyBudgetDefault: budgetJson(current.org.keyBudgetDefault),
-      ...(seesBindings ? { idpBindings: workspace.idpBindings.map((binding) => ({ providerId: binding.providerId, group: binding.group, role: binding.role })) } : {}),
+      ...(seesBindings ? { idpBindings: workspace.idpBindings.map(shownBinding) } : {}),
       counts: {
         ...(view['counts'] as Record<string, AccessJson>),
         nonCompliant,
@@ -690,7 +766,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const document = currentDocument();
     const after = withWorkspace(document, created);
     assertChangesTighten(document, after);
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'workspace.create', target: id, before: document, after, remediation: null, acknowledge: undefined,
       action: 'workspace.create', resource: { type: 'workspace', id }, changedFields: ['workspaceName', 'workspaceSlug', 'guardrail', 'workspaceRules', 'budgetLimit'], scopeWorkspaceId: id,
     });
@@ -737,7 +813,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
       tags: body['tags'] === undefined ? before.tags : parseTags(body['tags'], 'tags'),
     };
     if (JSON.stringify(next) !== JSON.stringify(before)) {
-      const review = await reviewed(c, {
+      const review = await reviewed(c, modeOf(c), {
         kind: 'workspace.update', target: workspaceId, before: document, after: withWorkspace(document, next), remediation: null, acknowledge: acknowledgeOf(body),
         action: 'workspace.update', resource: { type: 'workspace', id: workspaceId }, changedFields: ['workspaceName'], scopeWorkspaceId: workspaceId,
       });
@@ -760,7 +836,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     };
     const after = withWorkspace(document, next);
     assertChangesTighten(document, after);
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'workspace.guardrail', target: workspaceId, before: document, after, remediation: remediationOf(body), acknowledge: acknowledgeOf(body),
       action: 'workspace.guardrail_update', resource: { type: 'workspace', id: workspaceId }, changedFields: ['guardrail', 'budgetLimit'], scopeWorkspaceId: workspaceId,
     });
@@ -790,7 +866,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     }
     const after = withWorkspace(document, { ...before, rules, keyBudgetDefault });
     assertChangesTighten(document, after);
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'workspace.rules', target: workspaceId, before: document, after, remediation: remediationOf(body), acknowledge: acknowledgeOf(body),
       action: 'workspace_rules.update', resource: { type: 'workspace_rules', id: workspaceId }, changedFields: ['workspaceRules'], scopeWorkspaceId: workspaceId,
     });
@@ -812,7 +888,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const before = openDocumentWorkspace(document, workspaceId);
     const reason = body['reason'] === undefined || body['reason'] === null ? null : parseName(body['reason'], 'reason', 200);
     if (before.status === 'paused') return send(c, { workspace: workspaceView(c, workspaceId, state().workspaces.get(workspaceId)!, { detail: true }), review: null });
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'workspace.pause', target: workspaceId, before: document, after: withWorkspace(document, { ...before, status: 'paused', statusReason: reason }), remediation: null, acknowledge: acknowledgeOf(body),
       action: 'workspace.pause', resource: { type: 'workspace', id: workspaceId }, changedFields: ['workspaceStatus'], scopeWorkspaceId: workspaceId,
     });
@@ -827,7 +903,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const document = currentDocument();
     const before = openDocumentWorkspace(document, workspaceId);
     if (before.status === 'paused') {
-      const review = await reviewed(c, {
+      const review = await reviewed(c, modeOf(c), {
         kind: 'workspace.resume', target: workspaceId, before: document, after: withWorkspace(document, { ...before, status: 'active', statusReason: null }), remediation: null, acknowledge: acknowledgeOf(body),
         action: 'workspace.resume', resource: { type: 'workspace', id: workspaceId }, changedFields: ['workspaceStatus'], scopeWorkspaceId: workspaceId,
       });
@@ -857,7 +933,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
       adminKeysRevoked: adminKeys(context.keys()).map((key) => ({ keyId: key.keyId, name: key.name })),
       invitesRevoked: invites.map((invite) => ({ inviteId: invite.id, targetLabel: invite.targetLabel, email: seesInvitees ? invite.email : null })),
     };
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'workspace.archive', target: workspaceId, before: document, after: withWorkspace(document, { ...before, status: 'archived', idpBindings: [] }), remediation: null, acknowledge: acknowledgeOf(body), details,
       action: 'workspace.archive', resource: { type: 'workspace', id: workspaceId }, changedFields: ['workspaceStatus', 'idpBindings', ...rolesClearedFrom(workspaceId)], scopeWorkspaceId: workspaceId,
       prefetch: invites.map((invite) => invite.ref),
@@ -914,7 +990,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     // It comes back empty: no roles, no bindings, no pending invites, its
     // revoked keys revoked.
     if (before.status === 'archived') {
-      const review = await reviewed(c, {
+      const review = await reviewed(c, modeOf(c), {
         kind: 'workspace.resume', target: workspaceId, before: document, after: withWorkspace(document, { ...before, status: 'active', statusReason: null }), remediation: null, acknowledge: undefined,
         action: 'workspace.restore', resource: { type: 'workspace', id: workspaceId }, changedFields: ['workspaceStatus', ...rolesClearedFrom(workspaceId)], scopeWorkspaceId: workspaceId,
         prefetch: invites.map((invite) => invite.ref),
@@ -927,36 +1003,78 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     return send(c, workspaceView(c, workspaceId, state().workspaces.get(workspaceId)!, { detail: true }));
   });
 
+  /**
+   * Binding edits, one workspace's (the dashboard's PUT) or a staged batch's,
+   * checked and reviewed, and in `commit` mode committed, in one access
+   * commit. A staged edit names the workspace's base when it was staged: any
+   * workspace that moved since makes the batch stale before anything is
+   * reviewed, as a check inside the commit could never fire (the commit is
+   * held to the whole document). Undefined for a single edit that changes
+   * nothing.
+   */
+  async function commitBindings(c: Context, mode: ReviewMode, change: BindingsChange): Promise<AccessReview | undefined> {
+    const document = currentDocument();
+    const moved = change.edits.filter((edit) => {
+      const workspace = findWorkspace(document, edit.workspaceId);
+      return edit.expectedBase !== undefined && (workspace === undefined || stagedBase(workspace) !== edit.expectedBase);
+    });
+    if (moved.length > 0) {
+      throw new AccessApiError('staged_change_stale', 'a workspace this change edits moved after it was staged; stage it again', { extra: { workspaces: moved.map((edit) => edit.workspaceId) } });
+    }
+    const staged = change.staged;
+    const principal = context.principal(c);
+    const vs = state();
+    let after = document;
+    let unchanged = true;
+    const edits: ControlStagedBindingEdit[] = [];
+    change.edits.forEach((edit, index) => {
+      const at = staged === undefined ? 'bindings' : `edits[${index}]`;
+      const before = openDocumentWorkspace(document, edit.workspaceId);
+      const bindings = parseIdpBindings(edit.bindings, staged === undefined ? 'bindings' : `${at}.bindings`, { configured: context.identityProviders(), held: before.idpBindings });
+      // A binding hands its role to everyone in the group: nobody binds a role
+      // they could not assign themselves.
+      if (principal.kind !== 'master') {
+        for (const binding of bindings) {
+          const confers = grantsForIntents(syntheticActiveUser(context.now()), [{ role: WORKSPACE_ROLE_IDS[binding.role], scope: { workspaceId: edit.workspaceId } }], vs, context.now());
+          if (!isGrantSubset(confers, principal.grants, { targetUserId: PENDING_PRINCIPAL_ID, actorUserId: principalUserId(principal) })) {
+            throw new AccessApiError('grant_not_permitted', `binding a group to ${binding.role} of this workspace needs every grant that role confers`, { param: at });
+          }
+        }
+      }
+      if (staged !== undefined) assertNoStagedAdmin(before.idpBindings, bindings, at);
+      unchanged &&= canonicalJson(bindings) === canonicalJson(canonicalBindings(before.idpBindings));
+      edits.push(...bindingEdits(edit.workspaceId, before.idpBindings, bindings));
+      after = withWorkspace(after, { ...before, idpBindings: bindings });
+    });
+    // The bindings it holds already, in any order, change nothing: no write
+    // and no event, as pausing a paused workspace; the dry run's review says
+    // there is nothing to acknowledge.
+    if (staged === undefined && mode === 'commit' && unchanged) return undefined;
+    const workspaceIds = change.edits.map((edit) => edit.workspaceId);
+    // A staged batch is the organisation's event, as a policy file is; its review reads only its own workspaces' keys.
+    const requested: ReviewedChange = {
+      kind: 'workspace.idp_bindings', target: staged?.id ?? workspaceIds[0]!, before: document, after, remediation: null, acknowledge: change.acknowledge,
+      action: 'workspace.idp_bindings_update', changedFields: ['idpBindings'],
+      ...(staged === undefined
+        ? { resource: { type: 'workspace', id: workspaceIds[0]! }, scopeWorkspaceId: workspaceIds[0]! }
+        : {
+            resource: { type: 'staged_change', id: staged.id }, scopeWorkspaceId: null, reviewWorkspaceIds: workspaceIds,
+            staged: { id: staged.id, by: { keyId: staged.stagedBy.keyId }, workspaceIds, edits },
+          }),
+      ...(change.nonce === undefined ? {} : { nonce: change.nonce }),
+    };
+    if (mode === 'preview') return reviewOf(c, requested);
+    return await reviewed(c, 'commit', requested) as AccessReview;
+  }
+
   router.put(`${WS}/idp-bindings`, async (c) => {
     const workspaceId = workspaceIdOf(c);
     const body = await jsonBody(c);
     onlyFields(body, ['bindings', 'acknowledge']);
-    const document = currentDocument();
-    const before = openDocumentWorkspace(document, workspaceId);
-    const bindings = parseIdpBindings(body['bindings'], 'bindings', { configured: context.identityProviders(), held: before.idpBindings });
-    // A binding hands its role to everyone in the group: nobody binds a role
-    // they could not assign themselves.
-    const principal = context.principal(c);
-    if (principal.kind !== 'master') {
-      const vs = state();
-      for (const binding of bindings) {
-        const confers = grantsForIntents(syntheticActiveUser(context.now()), [{ role: WORKSPACE_ROLE_IDS[binding.role], scope: { workspaceId } }], vs, context.now());
-        if (!isGrantSubset(confers, principal.grants, { targetUserId: PENDING_PRINCIPAL_ID, actorUserId: principalUserId(principal) })) {
-          throw new AccessApiError('grant_not_permitted', `binding a group to ${binding.role} of this workspace needs every grant that role confers`, { param: 'bindings' });
-        }
-      }
-    }
-    // The bindings it holds already, in any order, change nothing: no write
-    // and no event, as pausing a paused workspace; the dry run's review says
-    // there is nothing to acknowledge.
-    if (!dryRun(c) && canonicalJson(bindings) === canonicalJson(canonicalBindings(before.idpBindings))) {
-      return send(c, { workspace: workspaceView(c, workspaceId, state().workspaces.get(workspaceId)!, { detail: true }), review: null });
-    }
-    const review = await reviewed(c, {
-      kind: 'workspace.idp_bindings', target: workspaceId, before: document, after: withWorkspace(document, { ...before, idpBindings: bindings }), remediation: null, acknowledge: acknowledgeOf(body),
-      action: 'workspace.idp_bindings_update', resource: { type: 'workspace', id: workspaceId }, changedFields: ['idpBindings'], scopeWorkspaceId: workspaceId,
-    });
-    if (review instanceof Response) return review;
+    const mode = modeOf(c);
+    const review = await commitBindings(c, mode, { edits: [{ workspaceId, bindings: body['bindings'] }], acknowledge: acknowledgeOf(body) });
+    if (review === undefined) return send(c, { workspace: workspaceView(c, workspaceId, state().workspaces.get(workspaceId)!, { detail: true }), review: null });
+    if (mode === 'preview') return send(c, { object: 'access_review_preview', review: reviewJson(review) });
     return send(c, { workspace: workspaceView(c, workspaceId, state().workspaces.get(workspaceId)!, { detail: true }), review: reviewJson(review) });
   });
 
@@ -1099,7 +1217,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     };
     const org = effectivePolicy([{ source: 'org', layer: after.org.policy }]);
     assertKeyDefaultFits(after.org.keyBudgetDefault, org, 'keyBudgetDefault');
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'policy.org', target: 'org', before: document, after, remediation: remediationOf(body), acknowledge: acknowledgeOf(body),
       action: 'policy.org_update', resource: { type: 'policy', id: 'cfg_default' }, changedFields: ['orgPolicy', 'budgetLimit'], scopeWorkspaceId: null,
     });
@@ -1152,7 +1270,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const workspaceIds = raw === 'all' ? null : parseAccessWorkspaces(raw, 'workspaces');
     assertRestrictedTo(workspaceIds, document.modelAccess.find((access) => access.modelId === modelId)?.workspaceIds);
     const after = withModelAccess(document, modelId, workspaceIds);
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'policy.model_access', target: modelId, before: document, after, remediation: null, acknowledge: acknowledgeOf(body),
       action: 'policy.org_update', resource: { type: 'policy', id: 'cfg_default' }, changedFields: ['orgPolicy'], scopeWorkspaceId: null,
     });
@@ -1193,7 +1311,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const workspaceIds = raw === 'all' ? null : parseAccessWorkspaces(raw, 'workspaces');
     assertRestrictedTo(workspaceIds, document.providerAccess.find((access) => access.providerId === providerId)?.workspaceIds);
     const after = withProviderAccess(document, providerId, workspaceIds);
-    const review = await reviewed(c, {
+    const review = await reviewed(c, modeOf(c), {
       kind: 'policy.provider_access', target: providerId, before: document, after, remediation: null, acknowledge: acknowledgeOf(body),
       action: 'policy.org_update', resource: { type: 'policy', id: 'cfg_default' }, changedFields: ['orgPolicy'], scopeWorkspaceId: null,
     });
@@ -1221,7 +1339,8 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     const listed = policy.models.value;
     const denied = new Set(deniedModelsIn(vs, workspaceId));
     const off = new Set(deniedProvidersIn(vs, workspaceId));
-    const catalogue = context.catalogue();
+    // Ready as this workspace's own keys reach it: a key pool can leave a workspace out.
+    const catalogue = context.catalogue(workspaceId);
     for (const provider of catalogue?.providers ?? []) {
       if (policy.providerLayers.some((layer) => !layer.providers.includes(provider.id))) off.add(provider.id);
     }
@@ -1322,7 +1441,7 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
     // A dry run is the review itself, so it needs no digest yet.
     if (acknowledge === undefined && !dryRun(c)) throw invalid('acknowledge', 'a policy file is applied only with the digest of its reviewed plan');
     const { before, after, review } = planOf(c, body['document']);
-    const applied = await reviewed(c, {
+    const applied = await reviewed(c, modeOf(c), {
       kind: 'policy.apply', target: 'document', before, after, remediation: null, acknowledge,
       action: 'policy.apply', resource: { type: 'policy', id: 'cfg_default' }, changedFields: ['orgPolicy', 'guardrail', 'workspaceRules', 'idpBindings', 'budgetLimit'], scopeWorkspaceId: null,
     });
@@ -1343,6 +1462,8 @@ export function registerWorkspaceRoutes(router: Hono, context: WorkspaceRouteCon
       })),
     });
   });
+
+  return { bindings: commitBindings, shownBinding };
 }
 
 function templateView(template: (typeof SEEDED_TEMPLATES)[number]): Record<string, AccessJson> {

@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "request-fields/openai-responses-on-responses-item-ids-the-router-minted-for-another-provider",
+  "source": "all SDK paths match gateway admission and provider request fields > openai.responses on responses: item ids the router minted for another provider",
+  "authority": "native",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "fixture-responses",
+        "input": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "id": "msg_0123456789abcdef0123456789abcdef",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Looking."
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "call_0123456789abcdef0123456789abcdef",
+            "call_id": "call_0123456789abcdef0123456789abcdef",
+            "name": "lookup",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_0123456789abcdef0123456789abcdef",
+            "output": "found"
+          },
+          {
+            "type": "function_call",
+            "id": "fc_fixture",
+            "call_id": "call_openai",
+            "name": "lookup",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_openai",
+            "output": "found"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-5.3-codex",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

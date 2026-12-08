@@ -10,7 +10,7 @@ import os
 import re
 import time
 import uuid
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, cast
@@ -261,7 +261,8 @@ class EmbeddedBatches:
                 or capability["operation"] != operation
             ):
                 continue
-            endpoint, slot_headers, headers, _, _ = await self.engine.deployment_connection(
+            chosen = self.engine.principal_used(deployment)
+            endpoint, slot_headers, _, _, _ = await self.engine.deployment_connection(
                 deployment, {}, cancel
             )
             transport = deployment["nativeBatchTransport"]
@@ -300,7 +301,7 @@ class EmbeddedBatches:
             return Driver(
                 self.engine.http_client,
                 origin,
-                headers,
+                self._authorizer(deployment, chosen, cancel),
                 driver,
                 transport["basePath"],
                 deployment["upstreamModelId"],
@@ -396,6 +397,21 @@ class EmbeddedBatches:
         )
         return base64.urlsafe_b64encode(nonce + sealed).rstrip(b"=").decode(), result
 
+    def _authorizer(
+        self, deployment: Json, chosen: bool, cancel: CancelToken | None
+    ) -> Callable[[], Awaitable[dict[str, str]]]:
+        # Each upstream request is authorized on its own, with the credential method the job
+        # was bound to: a principal set or removed since then refuses rather than switching.
+        async def authorize() -> dict[str, str]:
+            if self.engine.principal_used(deployment) != chosen:
+                raise GatewayError("Configuration", "Request authorization is unavailable")
+            _, _, headers, _, _ = await self.engine.deployment_connection(deployment, {}, cancel)
+            if self.engine.principal_used(deployment) != chosen:
+                raise GatewayError("Configuration", "Request authorization is unavailable")
+            return headers
+
+        return authorize
+
     async def reopen(self, identifier: str, cancel: CancelToken | None) -> tuple[Driver, str]:
         try:
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,8192}", identifier):
@@ -420,7 +436,7 @@ class Driver:
 
     client: httpx2.AsyncClient
     origin: str
-    headers: dict[str, str]
+    authorize: Callable[[], Awaitable[dict[str, str]]]
     driver_id: str
     base: str
     model: str
@@ -437,25 +453,28 @@ class Driver:
         file: bytes | None = None,
         stream: bool = False,
     ) -> httpx2.Response:
-        headers = {
-            key: value for key, value in self.headers.items() if key.lower() != "content-type"
-        }
-        request = httpx2.Request(
-            method,
-            self.origin + path,
-            headers=headers,
-            json=body,
-            files={"file": ("requests.jsonl", file, "application/jsonl")}
-            if file is not None
-            else None,
-            data={"purpose": "batch"}
-            if file is not None and self.driver_id not in ("fireworks-datasets", "xai-files")
-            else None,
-        )
         if self.cancel and self.cancel.aborted:
             raise asyncio.CancelledError("Batch request cancelled")
 
         async def send() -> httpx2.Response:
+            # Authorized right before dispatch, in the task that sends it.
+            headers = {
+                key: value
+                for key, value in (await self.authorize()).items()
+                if key.lower() != "content-type"
+            }
+            request = httpx2.Request(
+                method,
+                self.origin + path,
+                headers=headers,
+                json=body,
+                files={"file": ("requests.jsonl", file, "application/jsonl")}
+                if file is not None
+                else None,
+                data={"purpose": "batch"}
+                if file is not None and self.driver_id not in ("fireworks-datasets", "xai-files")
+                else None,
+            )
             response = await self.client.send(
                 request, stream=True, auth=None, follow_redirects=False
             )

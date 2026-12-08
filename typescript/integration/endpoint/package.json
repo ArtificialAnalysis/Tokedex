@@ -8,6 +8,7 @@
     "./mock/fixtures": "./mock/fixtures.ts",
     "./mock/providers": "./mock/providers.ts",
     "./mock/propose-recording-cover": "./mock/propose-recording-cover.ts",
+    "./mock/recording-evidence": "./mock/recording-evidence.ts",
     "./mock/scope": "./mock/scope.ts",
     "./mock/server": "./mock/server.ts",
     "./mock/spend-guard": "./mock/spend-guard.ts",

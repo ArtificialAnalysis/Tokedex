@@ -25,12 +25,18 @@ function clientHeldState(items: readonly InputItem[]): boolean {
  * span continuation domains (`signerRetried`) is the exception: a host refuses
  * state another issued, and the Group retries that refusal on a member of the
  * other domain, so the state reaches the host that signed it.
+ *
+ * A public tool handle needs its lease only where custody could hold one
+ * (`custodyHolder`). Any other target, such as a Claude Group a client
+ * switched to after Gemini made the call, never had its state and needs
+ * none, so the handle is an opaque call id there.
  */
 export function unleasedToolResultsAdmissible(
   request: CanonicalResponseRequest,
   references: readonly ContinuationLookupReference[],
   leases: readonly ProviderContinuationLease[],
   reachableCredentialCount: number,
+  custodyHolder: boolean,
   signerRetried = false,
 ): boolean {
   if (references.length === 0 || leases.length !== 0 || reachableCredentialCount < 1
@@ -38,7 +44,7 @@ export function unleasedToolResultsAdmissible(
   const items: readonly InputItem[] = Array.isArray(request.input) ? request.input : [];
   const instructions: readonly InputItem[] = Array.isArray(request.instructions) ? request.instructions : [];
   if ([...items, ...instructions].some((item) => item.type === 'item_reference')) return false;
-  if (hasPublicToolReplayHandles(request.input) || references.some((reference) => reference.key.type === 'tool_call'
-    && hasPublicToolReplayHandles([{ type: 'function_call_output', callId: reference.key.callId, output: '' }]))) return false;
+  if (custodyHolder && (hasPublicToolReplayHandles(request.input) || references.some((reference) => reference.key.type === 'tool_call'
+    && hasPublicToolReplayHandles([{ type: 'function_call_output', callId: reference.key.callId, output: '' }])))) return false;
   return reachableCredentialCount === 1 || signerRetried || (!clientHeldState(items) && !clientHeldState(instructions));
 }

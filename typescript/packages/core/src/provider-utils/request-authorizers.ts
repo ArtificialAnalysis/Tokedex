@@ -3,6 +3,7 @@ import { awsSigV4Authorizer, type AwsSigV4AuthProfile } from './aws-sigv4-auth.j
 import { createOAuth2JwtBearerExchanger, type OAuth2JwtBearerAuthProfile, type OAuth2JwtBearerExchanger } from './oauth2-jwt-bearer.js';
 import { createSnowflakeKeyPairJwtSigner, type SnowflakeKeyPairJwtAuthProfile, type SnowflakeKeyPairJwtSigner } from './snowflake-keypair-jwt.js';
 import { staticRequestAuthorizer, type RequestAuthorizer, type StaticAuthProfile } from './request-authorization.js';
+import { workloadIdentityPrincipalSet, workloadIdentityUse, type WorkloadIdentityMinter, type WorkloadIdentityProfile } from './workload-identity.js';
 
 export type { OAuth2JwtBearerAuthProfile } from './oauth2-jwt-bearer.js';
 export type { AwsSigV4AuthProfile } from './aws-sigv4-auth.js';
@@ -54,14 +55,25 @@ export interface RequestAuthorizerRegistryOptions {
   readonly fetch?: typeof fetch;
   /** Milliseconds since the epoch, for token expiry and signing time; defaults to `Date.now`. */
   readonly now?: () => number;
+  /**
+   * The process's workload identity minter. Without one, a deployment whose
+   * principal is set is never ready and never authorized here.
+   */
+  readonly workloadIdentity?: WorkloadIdentityMinter;
 }
 
 /** The request authorizers one host installs, sharing one token cache. */
 export interface RequestAuthorizerRegistry {
   /** Whether this host installs the profile's kind. Readiness asks this before any credential lookup. */
   supports(profile: { readonly type: string }): boolean;
-  /** An authorizer for one scope and candidate; an uninstalled kind is refused here, before any read. */
-  authorizer(profile: AuthProfile, scope: CredentialScope, candidate: CredentialCandidate): RequestAuthorizer;
+  /** Whether this host mints for this principal: it parses and names a source bound to its binding. Reads no token. */
+  admitsWorkloadIdentity(profile: WorkloadIdentityProfile, principal: string): boolean;
+  /**
+   * An authorizer for one scope and candidate; an uninstalled kind is refused here, before any read.
+   * A first-party static profile also takes its reviewed workload identity: a principal set in its
+   * binding is exchanged for a token and the key beside it is ignored; the key is used when no principal is set.
+   */
+  authorizer(profile: AuthProfile, scope: CredentialScope, candidate: CredentialCandidate, workloadIdentity?: WorkloadIdentityProfile): RequestAuthorizer;
 }
 
 const KINDS: readonly AuthProfileKind[] = ['static-header', 'oauth2-jwt-bearer', 'aws-sigv4', 'snowflake-keypair-jwt'];
@@ -93,9 +105,11 @@ export function createRequestAuthorizerRegistry(options: RequestAuthorizerRegist
     const kind = kindOf(profile.type);
     return kind !== undefined && installed.has(kind);
   };
+  const minter = options.workloadIdentity;
   return {
     supports,
-    authorizer(profile, scope, candidate) {
+    admitsWorkloadIdentity: (profile, principal) => minter !== undefined && minter.admits(profile, principal),
+    authorizer(profile, scope, candidate, workloadIdentity) {
       if (!supports(profile)) {
         const kind = kindOf(profile.type) ?? 'unknown';
         configuration(`request authorization kind ${kind} is not installed on this host`);
@@ -103,7 +117,41 @@ export function createRequestAuthorizerRegistry(options: RequestAuthorizerRegist
       if (profile.type === 'oauth2-jwt-bearer') return exchanger!.authorizer(profile, scope, candidate);
       if (profile.type === 'aws-sigv4') return awsSigV4Authorizer(profile, scope, candidate, now);
       if (profile.type === 'snowflake-keypair-jwt') return snowflake!.authorizer(profile, scope, candidate);
-      return staticRequestAuthorizer(profile, () => candidate.read());
+      const fixed = staticRequestAuthorizer(profile, () => candidate.read());
+      if (workloadIdentity === undefined) return fixed;
+      return workloadIdentityAuthorizer(profile, fixed, workloadIdentity, scope, candidate, minter);
     },
+  };
+}
+
+function refused(): never {
+  configuration('Request authorization is unavailable');
+}
+
+// A principal set in the binding mints a token, sent as `Authorization: Bearer`
+// in place of the profile's key header. Without a principal the key is used. A
+// key set beside a principal is ignored: a principal that fails never falls back to it.
+function workloadIdentityAuthorizer(profile: StaticAuthProfile, fixed: RequestAuthorizer, workloadIdentity: WorkloadIdentityProfile, scope: CredentialScope, candidate: CredentialCandidate, minter: WorkloadIdentityMinter | undefined): RequestAuthorizer {
+  return async (request, context) => {
+    let principal: string | undefined;
+    try { principal = await candidate.readCompanion?.(workloadIdentity.reference); } catch { refused(); }
+    // `principal === undefined` only narrows the type: the rule already says no principal is set.
+    if (!workloadIdentityUse(workloadIdentityPrincipalSet(principal)).principal || principal === undefined) return fixed(request, context);
+    if (minter === undefined) configuration('request authorization kind workload-identity is not installed on this host');
+    context.registerSensitiveValues(principal);
+    const token = await minter.token(workloadIdentity, scope, candidate.candidateId, principal, context);
+    const headers = { ...request.headers };
+    for (const name of Object.keys(headers)) {
+      const lower = name.toLowerCase();
+      if (lower === 'authorization' || lower === profile.header.toLowerCase()) delete headers[name];
+    }
+    headers['authorization'] = `Bearer ${token}`;
+    if (workloadIdentity.exchange === 'anthropic-jwt-bearer') {
+      const name = Object.keys(headers).find((key) => key.toLowerCase() === 'anthropic-beta');
+      const betas = name === undefined ? [] : headers[name]!.split(',').map((beta) => beta.trim()).filter(Boolean);
+      if (name !== undefined) delete headers[name];
+      headers['anthropic-beta'] = [...betas.filter((beta) => beta !== workloadIdentity.anthropicBeta), workloadIdentity.anthropicBeta].join(',');
+    }
+    return headers;
   };
 }

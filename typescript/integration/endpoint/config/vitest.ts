@@ -28,7 +28,8 @@ export function endpointVitestConfig({ root = INTEGRATION_ROOT } = {}) {
       exclude: ["**/node_modules/**", "**/dist/**", "**/.local/**"],
       fileParallelism: false,
       hideSkippedTests: true,
-      hookTimeout: 0,
+      // A hang ceiling, not a speed watchdog: one generous limit for every test and hook (AGENTS.md).
+      hookTimeout: 300_000,
       // An exact include keeps unit files such as unit/*.integration.test.ts
       // out of a live run.
       include: ["endpoint.integration.test.ts"],
@@ -40,7 +41,7 @@ export function endpointVitestConfig({ root = INTEGRATION_ROOT } = {}) {
         concurrent: false,
       },
       teardownTimeout: 10 * 60_000,
-      testTimeout: 0,
+      testTimeout: 300_000,
     },
     root,
   });

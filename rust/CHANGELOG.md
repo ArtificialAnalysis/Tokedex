@@ -6,6 +6,19 @@ tagged release, so changes accumulate under **Unreleased**.
 
 ## [Unreleased]
 
+- Workload identity federation for OpenAI and Anthropic. Declare an identity
+  source with `RouterBuilder::identity_source` (a name, the binding it serves
+  and an async `read` of the current identity token), and set a principal in
+  `OPENAI_WORKLOAD_IDENTITY` or `ANTHROPIC_WORKLOAD_IDENTITY` that names it. The
+  Router exchanges it for a short-lived token and sends it as
+  `Authorization: Bearer` in place of the key. A principal that is set is
+  used and the key beside it is ignored: a principal that fails never falls
+  back to the key.
+- An engine serves the bundled catalogue without re-running its
+  installed-authority validation, which the crates' tests run instead, so the
+  first `Router` in a process starts sooner. Loading still checks every seal and
+  link of the bundled assets, and an authority passed to `RouterOptions` is
+  validated as before.
 - Use `nullable_schema` to include a required field that accepts JSON null in
   typed structured output.
 - **Breaking: unlisted models use a provider list.** Pass the upstream model ID

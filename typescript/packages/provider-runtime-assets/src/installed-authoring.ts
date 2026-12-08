@@ -1,6 +1,7 @@
 import catalogueAuthoring from "../generated/authoring.v1.json" with { type: "json" };
 import predecessors from "../generated/predecessors.v1.json" with { type: "json" };
 import { readCatalogueAuthoring } from "@tokedex/provider-configuration/catalogue-file";
+import { buildValidatedFor } from "./installed-build-validated.js";
 import { getInstalledRuntime } from "./installed-runtime.js";
 
 /** Exact sealed predecessor identities, bound to the installed target closure. */
@@ -43,4 +44,15 @@ let authoring: ReturnType<typeof readInstalledAuthoring> | undefined;
 /** The gateway's initial source closure, validated against the same installed runtime. */
 export function getInstalledAuthoring(): ReturnType<typeof readInstalledAuthoring> {
   return authoring ??= readInstalledAuthoring();
+}
+
+/**
+ * Whether a full package build proved that the installed authoring compiles to
+ * exactly the installed compiled document. The record names the compiled
+ * document and the model metadata; the compiled document names the catalogue,
+ * the tenant configuration and every registry, and each is read on its seal.
+ */
+export function isInstalledAuthoringBuildValidated(): boolean {
+  getInstalledAuthoring();
+  return buildValidatedFor(getInstalledRuntime()) !== undefined;
 }

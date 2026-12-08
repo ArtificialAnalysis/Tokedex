@@ -21,7 +21,7 @@ kubectl -n tokedex get secret tokedex-keys \
 
 :::when platform=docker
 
-The gateway the [quickstart](/gateway/quickstart) starts keeps its master key in the `master-key` file of its `gateway-data` volume, and prints it in the start-up log. From the clone you started it in:
+The [quickstart](/gateway/quickstart) gateway stores its master key in the `master-key` file of its `gateway-data` volume and prints it in the start-up log. From the clone you started it in:
 
 ```bash
 docker compose exec gateway cat /home/node/.tokedex/master-key
@@ -29,7 +29,7 @@ docker compose exec gateway cat /home/node/.tokedex/master-key
 
 :::
 
-You need: access to the gateway's [[platform kubernetes=release and its Secrets | docker=clone and its volume]]. Take a [backup](/gateway/backup-restore) before you change stored state.
+You need: access to the gateway's [[platform kubernetes=release and its Secrets | docker=clone and its volume]]. Take a [backup](/gateway/backup-restore) before changing stored state.
 
 ## The dashboard refuses the address
 
@@ -37,13 +37,13 @@ The browser shows **This gateway does not answer to that address** (HTTP 421): t
 
 :::when platform=kubernetes
 
-Set `publicUrl` in `release-values.yaml` to the URL you open, such as `https://gateway.example.com`, and `ingress.host` to its hostname, then run `helm upgrade`.
+Set `publicUrl` in `release-values.yaml` to the URL you open (such as `https://gateway.example.com`) and `ingress.host` to its hostname, then run `helm upgrade`.
 
 :::
 
 :::when platform=docker
 
-Open `http://127.0.0.1:4000` on the machine that runs the gateway. If you set `TOKEDEX_PUBLIC_URL` in your shell or in `.env`, the dashboard answers only at that URL: set it to the URL you open, or remove it, then run `docker compose up -d`.
+Open `http://127.0.0.1:4000` on the machine that runs the gateway. If `TOKEDEX_PUBLIC_URL` is set in your shell or `.env`, the dashboard answers only at that URL: update or remove it, then run `docker compose up -d`.
 
 :::
 
@@ -54,10 +54,10 @@ Behind a proxy, pass the browser's `Host` header unchanged; see [HTTPS and rever
 | Problem | Fix |
 | --- | --- |
 | Forgotten password | An administrator, or the master key, opens the person in **Members** and chooses **Danger zone → Create reset link**. The link works once, for an hour. |
-| Identity provider outage | On the sign-in page, choose **Emergency sign-in with a password** if the account has emergency sign-in, or **Use the master key**. |
+| Identity provider outage | On the sign-in page, choose **Emergency sign-in with a password** (if enabled on the account), or **Use the master key**. |
 | No Owner can sign in | Sign in with the master key. In **Members**, enable a disabled Owner and create a reset link. If no one holds the Owner role, choose **Create account** in the **Using master key** banner. |
 
-Once anyone has an account, a master-key session ends after 15 minutes idle or one hour in all.
+Once anyone has an account, a master-key session ends after 15 minutes idle or one hour in total.
 
 ## The master key is lost or mismatched
 
@@ -65,7 +65,7 @@ If the master key is lost or refused, set a new one with every replica stopped: 
 
 :::when platform=kubernetes
 
-The key that signs in is the `TOKEDEX_MASTER_KEY` the gateway last started with.
+The active key is the `TOKEDEX_MASTER_KEY` the gateway last started with.
 
 ```bash
 helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
@@ -81,20 +81,20 @@ helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
 helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml --wait --timeout 10m
 ```
 
-One replica takes the new key first, then the release returns to its own replica count and disruption budget.
+One replica adopts the new key first, then the release returns to its normal replica count and disruption budget.
 
 :::
 
 :::when platform=docker
 
-Start the gateway once with a new key in `TOKEDEX_MASTER_KEY`, then read it from the volume:
+Start the gateway once with a new `TOKEDEX_MASTER_KEY`, then read it from the volume:
 
 ```bash
 TOKEDEX_MASTER_KEY="$(openssl rand -hex 32)" docker compose up -d --wait
 docker compose exec gateway cat /home/node/.tokedex/master-key
 ```
 
-The gateway saves the new key in place of the old one, and later starts use it. If `.env` sets `TOKEDEX_MASTER_KEY`, put the new key there instead and run `docker compose up -d`.
+The gateway saves the new key for later starts. If `.env` sets `TOKEDEX_MASTER_KEY`, update it there instead and run `docker compose up -d`.
 
 :::
 
@@ -104,7 +104,7 @@ The start-up log reads:
 gateway: TOKEDEX_MASTER_KEY changed, so it is now the master key. The previous key no longer signs in.
 ```
 
-The **Audit log** records the change. Store the new key wherever you keep the old one before you sign out, since the old one no longer works. A master key needs at least 32 characters, and no access-key prefix such as `tokedex_ik_`.
+The **Audit log** records the change. Store the new key before signing out, since the old one no longer works. A master key needs at least 32 characters and no access-key prefix such as `tokedex_ik_`.
 
 ## A password pepper is missing or wrong
 
@@ -112,19 +112,19 @@ The pepper keys every stored password.
 
 :::when platform=kubernetes
 
-It is `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret or, when the Secret has no such key, `auth/password-pepper.key` on the claim.
+It lives in `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret or, if unset there, `auth/password-pepper.key` on the claim.
 
 :::
 
 :::when platform=docker
 
-It is `auth/password-pepper.key` in the `gateway-data` volume.
+It lives in `auth/password-pepper.key` in the `gateway-data` volume.
 
 :::
 
-When it is missing or wrong, the gateway refuses to start with an error that names the pepper, or one replica answers password sign-ins with `503 pepper_mismatch`.
+When it is missing or wrong, the gateway refuses to start with an error naming the pepper, or a replica answers password sign-ins with `503 pepper_mismatch`.
 
-Restore it from the backup that matches the state, the same on every replica. If it is lost for good, make a new pepper under the next version, `2:` and 64 hex characters:
+Restore it from the backup matching your state, identical on every replica. If it is lost for good, create a new pepper under the next version (`2:` plus 64 hex characters):
 
 ```bash
 new_pepper="2:$(openssl rand -hex 32)"
@@ -132,7 +132,7 @@ new_pepper="2:$(openssl rand -hex 32)"
 
 :::when platform=kubernetes
 
-Write it to `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret with every replica stopped, then start them, as for the master key.
+Write it to `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret with every replica stopped, then restart them as for the master key.
 
 :::
 
@@ -149,7 +149,7 @@ docker compose start gateway
 
 :::
 
-A new value under the lost version is refused. Every password then stops working: create a reset link for each person.
+A new value under the lost version is refused. Every existing password stops working; create a reset link for each person.
 
 ## Rotate the password pepper
 
@@ -157,23 +157,23 @@ Keep the old pepper and add a new one under a higher version.
 
 :::when platform=kubernetes
 
-Set `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret to the old value and the new one, as `1:<old-hex>,2:<new-hex>`, and restart every replica:
+Set `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret to both values (`1:<old-hex>,2:<new-hex>`) and restart every replica:
 
 ```bash
 kubectl -n tokedex rollout restart deployment/tokedex
 ```
 
-Until the restart finishes, a password set on a restarted replica can fail on one that has not restarted yet.
+Until the rollout finishes, a password set on a restarted replica can fail on one that has not restarted yet.
 
 :::
 
 :::when platform=docker
 
-With the gateway stopped, rewrite `auth/password-pepper.key` in the volume as two lines, `1:<old-hex>` and `2:<new-hex>`. A file that holds one bare key holds version 1.
+With the gateway stopped, rewrite `auth/password-pepper.key` in the volume as two lines: `1:<old-hex>` and `2:<new-hex>`. A file with one bare key is version 1.
 
 :::
 
-New passwords use the highest version, and each person moves to it at their next sign-in. Remove the old entry only once nobody's password still uses it: a password under a version the gateway no longer holds stops working.
+New passwords use the highest version, and each person moves to it at their next sign-in. Remove the old entry only after no password uses it; a password under a removed version stops working.
 
 ## A verifier root or key-encryption key is lost
 
@@ -181,7 +181,7 @@ Restore both from the same backup as the state.
 
 :::when platform=kubernetes
 
-With Postgres, the verifier root is `TOKEDEX_VERIFIER_ROOT` in the gateway Secret; without, it is `auth/verifier-root.key` on the claim. The key-encryption key is `kek/credential-kek.json` on the claim, or your KMS key.
+With Postgres, the verifier root is `TOKEDEX_VERIFIER_ROOT` in the gateway Secret; without Postgres, it is `auth/verifier-root.key` on the claim. The key-encryption key is `kek/credential-kek.json` on the claim, or your KMS key.
 
 :::
 
@@ -191,12 +191,12 @@ Both are files in the `gateway-data` volume: `auth/verifier-root.key` and `auth/
 
 :::
 
-- **Verifier root lost:** a gateway whose verifier root is a file starts with a new one. Every API key and admin key then answers `401 invalid_api_key`, and the log reports that the master key changed. If it is lost for good, create the keys again.
-- **Key-encryption key lost:** the gateway refuses to start with `Failed to open the stored credential "<NAME>"`. If it is lost for good, enter that credential again while the gateway is stopped, and repeat for each name the error gives.
+- **Verifier root lost:** A gateway using a file starts with a new one. Every API key and admin key then returns `401 invalid_api_key`, and the log reports that the master key changed. If lost for good, create the keys again.
+- **Key-encryption key lost:** The gateway refuses to start with `Failed to open the stored credential "<NAME>"`. If lost for good, re-enter each named credential while the gateway is stopped.
 
 :::when platform=kubernetes
 
-With Postgres, a Secret without `TOKEDEX_VERIFIER_ROOT` leaves the Pod in `CreateContainerConfigError`; a different value acts as a new root. Enter a credential with [Run a gateway command while the gateway is stopped](#run-a-gateway-command-while-the-gateway-is-stopped), with this command in place of `catalogue status`:
+With Postgres, a missing `TOKEDEX_VERIFIER_ROOT` leaves the Pod in `CreateContainerConfigError`; a different value acts as a new root. Re-enter a credential using [Run a gateway command while the gateway is stopped](#run-a-gateway-command-while-the-gateway-is-stopped), replacing `catalogue status` with:
 
 ```bash
 kubectl -n tokedex exec -i deployment/tokedex -- \
@@ -221,14 +221,17 @@ docker compose start gateway
 | The gateway | Fix |
 | --- | --- |
 | Starts and logs a `catalogue_rebuilt` event | Nothing: it replaced a damaged model catalogue with its own and kept the damaged copy, named in `backup`. |
-| Refuses to start: the catalogues are out of sync | Keep the gateway stopped and follow the startup log's [catalogue recovery instructions](/gateway/upgrades#recover-a-failed-upgrade). If a newer release wrote the stored catalogue, upgrade to that release or restore a backup. |
+| Stops, not ready: the catalogue upgrade needs approval | The start-up log shows the review and how to approve it; see [An upgrade stops or fails](/gateway/troubleshooting#an-upgrade-stops-or-fails). |
+| Refuses to start: the catalogues are out of sync | Keep the gateway stopped and follow the start-up log. If a newer release wrote the stored catalogue, upgrade to that release or [go back to the earlier one](/gateway/troubleshooting#go-back-after-an-adopted-upgrade). |
 | Refuses to start: `invalid configuration document` | Restore the gateway's configuration from your backup. |
 
 ## Run a gateway command while the gateway is stopped
 
 :::when platform=kubernetes
 
-Swap the gateway process for `sleep`, run the command, then undo the swap and put the release back. Set `values` to the values file the release last ran.
+Use this only when the gateway log or this guide tells you to. Approving a model catalogue change does not need it: see [Approve a catalogue change](/gateway/upgrades#approve-a-catalogue-change).
+
+Swap the gateway process for `sleep`, run the command, then undo the swap and restore the release. Set `values` to the values file the release last ran.
 
 ```bash
 values=release-values.yaml
@@ -248,9 +251,7 @@ kubectl -n tokedex patch deployment tokedex --type json \
 helm upgrade tokedex ./helm/tokedex -n tokedex -f "$values" --wait --timeout 10m
 ```
 
-Scale to zero before you undo the swap, so the gateway starts only when `helm upgrade` starts it, with the image in `$values`. Undo the swap before `helm upgrade`: the chart never sets `command`, so Helm leaves it in place. If your values turn on `autoscaling`, first run `helm upgrade` with `--set autoscaling.enabled=false`, or the autoscaler starts the gateway again.
-
-Replace `catalogue status` with the command you need.
+Scale to zero before undoing the swap so the gateway only starts via `helm upgrade` with the image in `$values`. Undo the swap before `helm upgrade`: the chart does not set `command`, so Helm leaves it in place. If `autoscaling` is enabled, first run `helm upgrade` with `--set autoscaling.enabled=false` so the autoscaler does not restart the gateway.
 
 :::
 
@@ -262,16 +263,14 @@ docker compose run --rm --no-deps gateway catalogue status
 docker compose start gateway
 ```
 
-Replace `catalogue status` with the command you need.
-
 :::
 
-Commands that change state refuse while a gateway runs on the same state.
+Replace `catalogue status` with any command from [Gateway commands](/gateway/commands). Commands that change state refuse while a gateway runs on the same state.
 
 ## Recommendations
 
-- **Keep copies of the password pepper, verifier root and key-encryption key with your backups.** A restored copy keeps passwords, API keys and stored provider credentials working; a new one stops them.
-- **Keep at least two Owners, and give one emergency sign-in.** An absent Owner then needs no master key, and someone can sign in while the identity provider is down.
-- **Rotate the password pepper instead of replacing it.** A rotation keeps every password working; a replacement stops them all.
+- **Keep copies of the password pepper, verifier root and key-encryption key with your backups.** A restored copy keeps passwords, API keys and stored provider credentials working; a new one breaks them.
+- **Keep at least two Owners, and give one emergency sign-in.** An absent Owner then needs no master key, and someone can sign in during an identity provider outage. Choose one the identity provider does not provision over [SCIM](/gateway/scim-provisioning): a provisioned person cannot have emergency sign-in.
+- **Rotate the password pepper instead of replacing it.** Rotation keeps every password working; replacement invalidates them all.
 
 Next: [Troubleshooting](/gateway/troubleshooting), [Backup and restore](/gateway/backup-restore) or [Single sign-on](/gateway/single-sign-on).

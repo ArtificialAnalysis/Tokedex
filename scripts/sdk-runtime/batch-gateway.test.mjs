@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { onTestFinished, test } from 'vitest';
+import { test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createInstalledCompiledGatewayAuthority } from '../../typescript/packages/gateway/dist/compiled/installed-authority.js';
@@ -57,7 +57,9 @@ async function freshBatchProcess(language, state, command, parse = JSON.parse) {
   return parse((await run).stdout);
 }
 
-test('fresh SDK processes reopen embedded Batch receipts across languages using only provider keys', async () => {
+// The tests share no state and mostly wait on the fresh SDK processes they
+// start, so they overlap.
+test.concurrent('fresh SDK processes reopen embedded Batch receipts across languages using only provider keys', async () => {
   const { cell, authority: unlisted, credentials } = await batchFixture('anthropic', 'anthropic.messages');
   // Qualification addresses are unlisted; list them so discovery must show this cell's own Batch row.
   const { revision: _revision, contentDigest: _digest, ...base } = unlisted;
@@ -119,7 +121,7 @@ test('fresh SDK processes reopen embedded Batch receipts across languages using 
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test('Batch submissions, native metadata and inline results preserve integer digits through every client', async () => {
+test.concurrent('Batch submissions, native metadata and inline results preserve integer digits through every client', async ({ onTestFinished }) => {
   const { cell, authority, credentials } = await batchFixture('google', 'google.generate-content');
   const digits = '9007199254740993';
   // Read the actual digits before JS number conversion can hide a rounded provider, SDK or gateway value.
@@ -184,7 +186,7 @@ test('Batch submissions, native metadata and inline results preserve integer dig
   }
 });
 
-test('the gateway HTTP body limit applies to remote Batch submissions', async () => {
+test.concurrent('the gateway HTTP body limit applies to remote Batch submissions', async ({ onTestFinished }) => {
   const { cell, authority, credentials } = await batchFixture('anthropic', 'anthropic.messages');
   const input = { model: cell.alias, operation: 'messages', items: [{ customId: 'row',
     body: { messages: [{ role: 'user', content: 'a'.repeat(256) }] },

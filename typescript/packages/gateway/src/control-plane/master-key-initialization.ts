@@ -4,9 +4,9 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { durablePublishSync, restrictSecretPath, withExclusiveFileLock } from '@tokedex/credential-envelope-file';
 import { GatewayError } from '@tokedex/engine';
 import { verifyMasterKey } from '../auth/master-key.js';
-import { ensureVerifierRootIn, VERIFIER_ROOT_DIR_ENV, VERIFIER_ROOT_ENV } from '../auth/verifier-root.js';
+import { ensureVerifierRootIn, VERIFIER_ROOT_DIR_ENV, VERIFIER_ROOT_ENV, VERIFIER_ROOT_FILE } from '../auth/verifier-root.js';
 import { defaultStorePath } from '../config/store-path.js';
-import { ensureFingerprintKeyIn, FINGERPRINT_KEY_ENV } from '../fingerprint-key.js';
+import { ensureFingerprintKeyIn, FINGERPRINT_KEY_ENV, FINGERPRINT_KEY_FILE } from '../fingerprint-key.js';
 import { assertSuppliedMasterKeyShape, MASTER_KEY_ENV, resolveBootstrapMasterKey, type Env } from './master-key-provisioning.js';
 
 export const GATEWAY_STATE_DIR_ENV = 'TOKEDEX_STATE_DIR';
@@ -98,6 +98,27 @@ export function prepareGatewayStateKeys(
     if (!env[FINGERPRINT_KEY_ENV]?.trim()) env[FINGERPRINT_KEY_ENV] = ensureFingerprintKeyIn(fingerprintDirectory);
     if (!env[VERIFIER_ROOT_ENV]?.trim()) env[VERIFIER_ROOT_ENV] = ensureVerifierRootIn(verifierDirectory);
   });
+}
+
+/**
+ * The read-only counterpart of `prepareGatewayStateKeys`, for a command that writes nothing: it sets the state paths
+ * and, with a shared database, reads key files that already exist, creating no directory, file or lock. A key that
+ * neither the environment nor a file holds stays unset, and opening the database then says which one is missing.
+ */
+export function readGatewayStateKeys(env: Record<string, string | undefined>, stateDirectory = resolveGatewayStateDirectory(env)): void {
+  configureGatewayStatePaths(env, stateDirectory);
+  if (!env.TOKEDEX_DATABASE_URL?.trim()) return;
+  const existing = (path: string) => {
+    try { return readFileSync(path, 'utf8').trim() || undefined; } catch { return undefined; }
+  };
+  if (!env[FINGERPRINT_KEY_ENV]?.trim()) {
+    const key = existing(join(env.TOKEDEX_CONTROL_JOURNAL_DIR!, FINGERPRINT_KEY_FILE));
+    if (key !== undefined) env[FINGERPRINT_KEY_ENV] = key;
+  }
+  if (!env[VERIFIER_ROOT_ENV]?.trim()) {
+    const root = existing(join(env[VERIFIER_ROOT_DIR_ENV]!, VERIFIER_ROOT_FILE));
+    if (root !== undefined) env[VERIFIER_ROOT_ENV] = root;
+  }
 }
 
 export interface InitializedMasterKey {

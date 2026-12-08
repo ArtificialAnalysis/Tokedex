@@ -82,7 +82,12 @@ and deployment bindings. `canonical-ir.v1.json` contains the unchanged
 TypeScript canonical schemas and bounds. The native package includes all three.
 
 Loading verifies the hydrated compiled document, every registry, schema and
-provider-fact seals and their runtime links. Public authority overrides may
+provider-fact seals and their runtime links. An engine validates an authority
+that a caller supplies against the installed catalogue. It serves the bundled
+catalogue without that validation, which depends only on content that loading
+has verified: `tokedex-engine`'s tests run it over the bundled catalogue, so a
+bundled catalogue that is consistently sealed and still invalid is stopped
+there, not at run time. Public authority overrides may
 configure groups over installed deployments; a valid self-seal does not permit
 new upstreams, credential authority, capability bindings or native model limits.
 Custom servers declare Chat Completions, stateless Responses or conservative

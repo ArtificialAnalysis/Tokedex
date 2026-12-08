@@ -55,7 +55,9 @@ async fn compiled_tool_controls_require_reviewed_families_before_dispatch() {
         .to_owned();
     let transport = Arc::new(Recorded::default());
     let engine = CompiledEngine::new(EngineOptions {
-        credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+        })),
         transport: Some(transport.clone()),
         ..Default::default()
     })

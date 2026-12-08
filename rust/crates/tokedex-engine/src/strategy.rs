@@ -985,7 +985,9 @@ mod tests {
                     let replay = Arc::new(Replay::default());
                     let mut engine = CompiledEngine::new(EngineOptions {
                         transport: Some(replay.clone()),
-                        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+                        credentials: Some(Arc::new(|name: &str| {
+                            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                        })),
                         ..Default::default()
                     })
                     .unwrap();

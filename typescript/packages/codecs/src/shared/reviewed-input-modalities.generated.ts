@@ -307,7 +307,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['Qwen/Qwen3.8-27B', ['image']],
     ['deepseek-ai/DeepSeek-V4-Pro-0813', []],
     ['deepseek-ai/DeepSeek-V4.1-Flash-1017', ['image']],
-    ['meta-models/muse-spark-open', ['image']],
     ['moonshotai/Kimi-K3.1-Pro', ['image']],
     ['nvidia/Nemotron-3-Ultra-550b-a55b', []],
     ['nvidia/Nemotron-3.5-Super-VL', ['image']],
@@ -326,7 +325,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['moonshotai/kimi-k2-0905', []],
     ['moonshotai/kimi-k2-instruct', []],
     ['moonshotai/kimi-k2.6', ['image']],
-    ['qwen/qwen3-vl-30b-a3b-instruct', ['image']],
     ['tencent/hy3', []],
     ['zai-org/glm-4.6', []],
     ['zai-org/glm-4.7', []],
@@ -413,7 +411,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['deepseek-ai/DeepSeek-V4-Pro-0813', []],
     ['deepseek-ai/DeepSeek-V4.1-Flash-1017', []],
     ['google/gemma-4-26B-A4B-it', []],
-    ['google/gemma-4-31B-it', []],
     ['meituan-longcat/LongCat-2.0', []],
     ['moonshotai/Kimi-K3.1-Pro', ['image']],
     ['zai-org/GLM-5.3-Flash', []],
@@ -447,6 +444,10 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   ]) },
   { providerId: 'upstage', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'upstage-chat-completions', models: new Map([
     ['solar-pro4-260806', []],
+  ]) },
+  { providerId: 'verda', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'verda-chat-completions', models: new Map([
+    ['deepseek-4-1-flash-1017', ['image']],
+    ['kimi-k3-1-pro', ['image']],
   ]) },
   { providerId: 'vertex', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'vertex-chat-completions', models: new Map([
     ['openai/gpt-oss-120b-maas', []],

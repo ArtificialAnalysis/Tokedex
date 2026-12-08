@@ -21,6 +21,7 @@
 //   conformance/vectors/observability/request-opt-out.json (per-request opt-out)
 //   conformance/vectors/run/*.json                  (buffered run behavior)
 //   conformance/vectors/provider-routing/*.json     (provider order, follow-up retries)
+//   conformance/vectors/workload-identity/minting.json (workload identity minting)
 //   conformance/vectors/index.json                     (top-level manifest)
 //
 // The JSON shape is documented in `conformance/VECTORS.md`.
@@ -49,6 +50,8 @@ import { TENANT_SLOT_CASES } from '../../provider-configuration/src/tenant-slots
 import { PROVIDER_ID_LIST_CASES, PROVIDER_ID_LIST_HEADERS, PROVIDER_ORDER_CASES } from '../../engine/src/provider-order.fixtures.js';
 import { FOLLOW_UP_RETRY_CASES, FOLLOW_UP_TURN_CASES } from '../../engine/src/catalogue/follow-up-retry.fixtures.js';
 import { RETRY_AFTER_DATE_CASES, RETRY_AFTER_DELAY_CASES, RETRY_AFTER_MS_CASES, RETRY_AFTER_NOW, RETRY_AFTER_REFUSED_CASES } from '../../core/src/provider-utils/retry-after.fixtures.js';
+import { workloadIdentityBindings } from '../../provider-configuration/src/auth-profiles.js';
+import { WORKLOAD_IDENTITY_PRINCIPAL_CASES, WORKLOAD_IDENTITY_SCRIPTS, WORKLOAD_IDENTITY_VECTOR_NOTE } from '../../core/src/provider-utils/workload-identity.fixtures.js';
 import { VERTEX_HOSTS, VERTEX_SERVICE_ACCOUNT_PROFILE, VERTEX_SERVICE_ACCOUNT_PROFILE_ID } from '../../provider-configuration/src/vertex-hosts.js';
 // The strict-patcher itself (post-z.toJSONSchema + post-strict-patch).
 import { strictPatchJsonSchema, zodToRawJsonSchema, zodToStrictJsonSchema } from '../../core/src/internal/json-schema.js';
@@ -132,9 +135,11 @@ import { ERROR_FIELD_MAX_LENGTH, sanitizeErrorField } from '../../gateway-dashbo
 // OBS0 control-event contract: type-only envelope (so the golden is type-checked
 // against the shipped contract) + the canonical enum arrays (single source of
 // truth for both the generated JSON Schema and the vectors — no drift).
-import type { ControlEvent, ControlStatus } from '../../gateway-dashboard/src/control-events-dto.js';
+import type { ControlChangeCompletedData, ControlEvent, ControlStatus } from '../../gateway-dashboard/src/control-events-dto.js';
 import {
   CONTROL_ACTOR_KINDS,
+  CONTROL_APPROVAL_OPERATIONS,
+  CONTROL_APPROVAL_OUTCOMES,
   CONTROL_AUDIT_ACTIONS,
   CONTROL_AUTH_METHODS,
   CONTROL_AUTH_SUCCEEDED_METHODS,
@@ -153,8 +158,12 @@ import {
   CONTROL_ROUTE_TEMPLATE_PATTERN,
   CONTROL_SESSION_ID_PATTERN,
   CONTROL_SESSION_REVOKED_REASONS,
+  CONTROL_PROVIDER_ID_PATTERN,
+  CONTROL_STAGED_CHANGE_ID_PATTERN,
+  CONTROL_STAGED_EDIT_KINDS,
   CONTROL_TERMINAL_OUTCOMES,
   CONTROL_USER_ID_PATTERN,
+  CONTROL_WORKSPACE_ID_PATTERN,
   FORBIDDEN_DATA_KEYS,
   USER_MANAGEMENT_VOCABULARY,
 } from '../../gateway-dashboard/src/control-events-validate.js';
@@ -2123,6 +2132,41 @@ function buildControlEventSchema(): unknown {
   });
   const authSucceededData = strictObject({ method: enumOf(CONTROL_AUTH_SUCCEEDED_METHODS), providerId: str }, ['method']);
   const sessionRevokedData = strictObject({ reasonCode: enumOf(CONTROL_SESSION_REVOKED_REASONS) }, ['reasonCode']);
+  const stagedChange = { required: ['resource'], properties: { resource: { properties: { type: { const: 'staged_change' }, id: patterned(CONTROL_STAGED_CHANGE_ID_PATTERN) } } } };
+  const approvalRequestedData = strictObject({
+    stagedId: patterned(CONTROL_STAGED_CHANGE_ID_PATTERN),
+    operation: enumOf(CONTROL_APPROVAL_OPERATIONS),
+    workspaceIds: { type: 'array', minItems: 1, items: patterned(CONTROL_WORKSPACE_ID_PATTERN) },
+    editCount: { type: 'integer', minimum: 1 },
+    keyId: patterned(CONTROL_KEY_ID_PATTERN),
+  }, ['stagedId', 'operation', 'workspaceIds', 'editCount', 'keyId']);
+  const approvalResolvedData = strictObject({
+    stagedId: patterned(CONTROL_STAGED_CHANGE_ID_PATTERN),
+    operation: enumOf(CONTROL_APPROVAL_OPERATIONS),
+    outcome: enumOf(CONTROL_APPROVAL_OUTCOMES),
+    keyId: patterned(CONTROL_KEY_ID_PATTERN),
+  }, ['stagedId', 'operation', 'outcome', 'keyId']);
+  // A change that applies a staged change: its id, its token, and every binding edit.
+  const stagedRole = enumOf(['admin', 'developer', 'viewer']);
+  const stagedBudget = strictObject({ window: enumOf(['day', 'week', 'month']), limitNanoUsd: { type: 'integer', minimum: 1 } }, ['window', 'limitNanoUsd']);
+  const stagedData = strictObject({
+    id: patterned(CONTROL_STAGED_CHANGE_ID_PATTERN),
+    by: strictObject({ keyId: patterned(CONTROL_KEY_ID_PATTERN) }, ['keyId']),
+    workspaceIds: { type: 'array', minItems: 1, items: patterned(CONTROL_WORKSPACE_ID_PATTERN) },
+    edits: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        ...strictObject({
+          workspaceId: patterned(CONTROL_WORKSPACE_ID_PATTERN), change: enumOf(CONTROL_STAGED_EDIT_KINDS), providerId: patterned(CONTROL_PROVIDER_ID_PATTERN),
+          group: { type: 'string', minLength: 1 }, role: stagedRole, budget: stagedBudget, before: strictObject({ role: stagedRole, budget: stagedBudget }, ['role']),
+        }, ['workspaceId', 'change', 'providerId', 'group', 'role']),
+        if: { properties: { change: { const: 'changed' } }, required: ['change'] },
+        then: { required: ['before'] },
+        else: { not: { required: ['before'] } },
+      },
+    },
+  }, ['id', 'by', 'workspaceIds', 'edits']);
 
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -2150,6 +2194,9 @@ function buildControlEventSchema(): unknown {
           resource: { properties: { type: { const: 'session' }, id: patterned(CONTROL_SESSION_ID_PATTERN) } },
         },
       }),
+      whenEventType('control.approval.requested', { ...stagedChange, properties: { ...stagedChange.properties, data: approvalRequestedData } }),
+      whenEventType('control.approval.resolved', { ...stagedChange, properties: { ...stagedChange.properties, data: approvalResolvedData } }),
+      { if: { properties: { data: { required: ['staged'] } }, required: ['data'] }, then: stagedChange },
     ],
     properties: {
       schemaVersion: { const: 1 },
@@ -2205,13 +2252,13 @@ function buildControlEventSchema(): unknown {
       data: {
         description: 'Strict per-variant allowlist. No forbidden secret/text keys: ' + FORBIDDEN_DATA_KEYS.join(', '),
         oneOf: [
-          strictObject({ action: enumOf(CONTROL_AUDIT_ACTIONS), changedFields, idempotencyKeyHash: str, previousPlanDigest: patterned(/^sha256:[0-9a-f]{64}$/u) }, ['action']),
-          strictObject({ action: enumOf(CONTROL_AUDIT_ACTIONS), outcome: enumOf(CONTROL_TERMINAL_OUTCOMES), changedFields, reasonCode: str }, ['action', 'outcome']),
+          strictObject({ action: enumOf(CONTROL_AUDIT_ACTIONS), changedFields, idempotencyKeyHash: str, previousPlanDigest: patterned(/^sha256:[0-9a-f]{64}$/u), staged: stagedData }, ['action']),
+          strictObject({ action: enumOf(CONTROL_AUDIT_ACTIONS), outcome: enumOf(CONTROL_TERMINAL_OUTCOMES), changedFields, reasonCode: str, staged: stagedData }, ['action', 'outcome']),
           strictObject({ action: enumOf(CONTROL_AUDIT_ACTIONS), priorEventId: str, resolution: enumOf(CONTROL_RECONCILE_RESOLUTIONS), observedDurableRevision: str }, ['action', 'priorEventId', 'resolution']),
           strictObject({ routeTemplate: patterned(CONTROL_ROUTE_TEMPLATE_PATTERN), reasonCode: patterned(CONTROL_REASON_CODE_PATTERN), count: { type: 'integer' }, firstAt: str, lastAt: str }, ['routeTemplate', 'reasonCode']),
           strictObject({ resourceType: enumOf(CONTROL_RESOURCE_TYPES), outcome: enumOf(['succeeded', 'rejected']) }, ['resourceType', 'outcome']),
-          strictObject({ policyId: str, policyVersion: str, approverRole: str }, []),
-          strictObject({ decision: enumOf(['approved', 'rejected', 'expired']), actorId: str, policyVersion: str }, ['decision']),
+          approvalRequestedData,
+          approvalResolvedData,
           authSucceededData,
           // Operational data — bounded allowlist covering every operational type.
           strictObject({
@@ -2559,6 +2606,7 @@ function exportUserManagementControlEventGolden(): void {
   const masterSessionId = 'ses_01J9ZX000000000000000000S2';
   const personalTokenId = '01J9ZX000000000000000000PT';
   const workspaceId = 'ws_01J9ZX000000000000000000W1';
+  const stagedId = 'stg_q0Vb3nX9kD2mL7pR4tW8yZ';
   const managementKeyActor = { kind: 'management_key', id: managementKeyId, authMethod: 'bearer' } as const;
   const sessionUserActor = { kind: 'user', id: userId, authMethod: 'session', credentialId: sessionId } as const;
   const tokenUserActor = { kind: 'user', id: userId, authMethod: 'bearer', credentialId: personalTokenId } as const;
@@ -2631,6 +2679,30 @@ function exportUserManagementControlEventGolden(): void {
         data: { action: 'invite.accept', outcome: 'committed', changedFields: ['status'] },
       },
     },
+    // An identity provider's SCIM push, recorded by its provider id.
+    {
+      name: 'change-completed-identity-provider-scim-push',
+      event: {
+        ...envelope('e1000000-0000-4000-8000-000000000014', '2026-09-29T09:09:00.000Z'),
+        eventType: 'control.change.completed', category: 'audit', severity: 'info', source: 'control_http', scope,
+        actor: { kind: 'identity_provider', id: 'entra', authMethod: 'bearer' },
+        correlation: { operationId: 'op_um_14' },
+        resource: { type: 'scim_user', id: 'scu_01J9ZX000000000000000000P1' },
+        data: { action: 'scim_user.update', outcome: 'committed', changedFields: ['provisioning', 'status'], reasonCode: 'scim_sync' },
+      },
+    },
+    // A provider's SCIM group push, which moves its members' roles and group default budgets in the same commit.
+    {
+      name: 'change-completed-identity-provider-scim-group-push',
+      event: {
+        ...envelope('e1000000-0000-4000-8000-000000000015', '2026-09-29T09:09:30.000Z'),
+        eventType: 'control.change.completed', category: 'audit', severity: 'info', source: 'control_http', scope,
+        actor: { kind: 'identity_provider', id: 'entra', authMethod: 'bearer' },
+        correlation: { operationId: 'op_um_15' },
+        resource: { type: 'scim_group', id: 'scg_01J9ZX000000000000000000P1' },
+        data: { action: 'scim_group.update', outcome: 'committed', changedFields: ['provisioning', 'roleAssignments', 'budgetLimit'], reasonCode: 'scim_sync' },
+      },
+    },
     // A workspace action, scoped to the workspace it changed.
     {
       name: 'change-completed-workspace-create-scoped',
@@ -2685,6 +2757,51 @@ function exportUserManagementControlEventGolden(): void {
         data: { reasonCode: 'admin' },
       },
     },
+    // A person's token stages a binding change for them to approve; install-scoped, ids and a count only.
+    {
+      name: 'approval-requested-by-a-personal-token',
+      event: {
+        ...envelope('e1000000-0000-4000-8000-000000000016', '2026-09-29T09:11:30.000Z'),
+        eventType: 'control.approval.requested', category: 'audit', severity: 'info', source: 'control_http', scope,
+        actor: tokenUserActor,
+        correlation: { operationId: 'op_um_16' },
+        resource: { type: 'staged_change', id: stagedId },
+        data: { stagedId, operation: 'idp_bindings', workspaceIds: [workspaceId, 'ws_default'], editCount: 3, keyId: personalTokenId },
+      },
+    },
+    {
+      name: 'approval-resolved-denied-in-the-dashboard',
+      event: {
+        ...envelope('e1000000-0000-4000-8000-000000000017', '2026-09-29T09:12:00.000Z'),
+        eventType: 'control.approval.resolved', category: 'audit', severity: 'info', source: 'control_http', scope,
+        actor: sessionUserActor,
+        correlation: { operationId: 'op_um_17' },
+        resource: { type: 'staged_change', id: stagedId },
+        data: { stagedId, operation: 'idp_bindings', outcome: 'denied', keyId: personalTokenId },
+      },
+    },
+    // The approved batch commits as one install-scoped change, carrying the staged change and every edit.
+    {
+      name: 'change-completed-applies-a-staged-batch',
+      event: {
+        ...envelope('e1000000-0000-4000-8000-000000000018', '2026-09-29T09:12:30.000Z'),
+        eventType: 'control.change.completed', category: 'audit', severity: 'info', source: 'control_http', scope,
+        actor: sessionUserActor,
+        correlation: { operationId: 'op_um_18' },
+        resource: { type: 'staged_change', id: stagedId },
+        data: {
+          action: 'workspace.idp_bindings_update', outcome: 'committed', changedFields: ['idpBindings'],
+          staged: {
+            id: stagedId, by: { keyId: personalTokenId }, workspaceIds: [workspaceId, 'ws_default'],
+            edits: [
+              { workspaceId, change: 'added', providerId: 'okta', group: 'engineering', role: 'developer', budget: { window: 'month', limitNanoUsd: 50_000_000_000 } },
+              { workspaceId: 'ws_default', change: 'changed', providerId: 'okta', group: 'support', role: 'viewer', before: { role: 'developer' } },
+              { workspaceId: 'ws_default', change: 'removed', providerId: 'okta', group: 'contractors', role: 'viewer' },
+            ],
+          },
+        },
+      },
+    },
     {
       name: 'auth-denied-coalesced-anonymous',
       event: {
@@ -2702,12 +2819,18 @@ function exportUserManagementControlEventGolden(): void {
   const signIn = valid.find((c) => c.name === 'auth-succeeded-password-session')!.event;
   const revoked = valid.find((c) => c.name === 'session-revoked-by-an-admin')!.event;
   const denied = valid.find((c) => c.name === 'auth-denied-coalesced-anonymous')!.event;
+  const requested = valid.find((c) => c.name === 'approval-requested-by-a-personal-token')!.event;
+  const resolved = valid.find((c) => c.name === 'approval-resolved-denied-in-the-dashboard')!.event;
+  const applied = valid.find((c) => c.name === 'change-completed-applies-a-staged-batch')!.event;
+  const appliedStaged = (applied.data as ControlChangeCompletedData).staged!;
+  const withEdit = (edit: Record<string, unknown>): unknown => ({ ...applied, data: { ...applied.data, staged: { ...appliedStaged, edits: [edit] } } });
   const invalid: ReadonlyArray<{ name: string; reason: string; event: unknown }> = [
     { name: 'management-key-actor-with-a-user-id', reason: 'a management_key actor is recorded by its bare key id', event: withActor({ ...managementKeyActor, id: userId }) },
     { name: 'user-actor-with-a-bare-key-id', reason: 'a user actor is recorded by its usr_ id', event: withActor({ kind: 'user', id: managementKeyId, authMethod: 'bearer' }) },
     { name: 'user-actor-with-a-fingerprint', reason: 'a user actor is recorded by its public id, never a fingerprint', event: withActor({ kind: 'user', id: conformanceFingerprint('someone'), authMethod: 'none' }) },
     { name: 'management-key-actor-with-a-null-id', reason: 'a management_key actor always names its key', event: withActor({ ...managementKeyActor, id: null }) },
     { name: 'master-key-actor-with-a-non-fingerprint-id', reason: 'a master_key actor id is null or a fingerprint', event: withActor({ kind: 'master_key', id: 'principal_hmac_conformance', authMethod: 'bearer' }) },
+    { name: 'identity-provider-actor-with-a-user-id', reason: 'an identity_provider actor is recorded by its provider id', event: withActor({ kind: 'identity_provider', id: userId, authMethod: 'bearer' }) },
     { name: 'unknown-actor-kind', reason: 'actor.kind is a closed enum', event: withActor({ kind: 'service', id: null, authMethod: 'none' }) },
     { name: 'unknown-auth-method', reason: 'actor.authMethod is a closed enum', event: withActor({ ...managementKeyActor, authMethod: 'cookie' }) },
     { name: 'malformed-credential-id', reason: 'credentialId is a ses_ id or a bare key id', event: withActor({ ...sessionUserActor, credentialId: 'key_01J9ZX000000000000000000S1' }) },
@@ -2722,6 +2845,12 @@ function exportUserManagementControlEventGolden(): void {
     { name: 'auth-succeeded-on-the-operational-plane', reason: 'a security event is an audit event', event: { ...signIn, category: 'operational' } },
     { name: 'session-revoked-unknown-reason', reason: 'data.reasonCode is a closed enum', event: { ...revoked, data: { reasonCode: 'expired' } } },
     { name: 'session-revoked-without-its-session', reason: 'a revoked session names itself as the resource', event: { ...revoked, resource: { type: 'user', id: userId } } },
+    { name: 'approval-requested-carries-a-group-name', reason: 'a staged change\'s request names ids and a count, never the bindings', event: { ...requested, data: { ...requested.data, group: 'engineering' } } },
+    { name: 'approval-requested-without-its-staged-change', reason: 'a staged change\'s events name it as their resource', event: { ...requested, resource: { type: 'workspace', id: workspaceId } } },
+    { name: 'approval-resolved-unknown-outcome', reason: 'data.outcome is a closed enum', event: { ...resolved, data: { ...resolved.data, outcome: 'approved' } } },
+    { name: 'staged-batch-on-a-workspace-resource', reason: 'a change that applies a staged change names it as its resource', event: { ...applied, resource: { type: 'workspace', id: workspaceId } } },
+    { name: 'staged-batch-unknown-edit-kind', reason: 'a staged edit is added, changed or removed', event: withEdit({ ...appliedStaged.edits[0], change: 'renamed' }) },
+    { name: 'staged-batch-added-binding-with-a-before', reason: 'only a changed binding names what it was', event: withEdit({ ...appliedStaged.edits[0], before: { role: 'viewer' } }) },
     { name: 'auth-denied-request-path-with-an-email', reason: 'a denial names its route template, never the request path', event: { ...denied, data: { ...denied.data, routeTemplate: '/auth/v1/reset/priya@example.com' } } },
     { name: 'auth-denied-free-text-reason', reason: 'a denial reason is a snake_case code', event: { ...denied, data: { ...denied.data, reasonCode: 'Wrong password for priya' } } },
   ];
@@ -2740,6 +2869,8 @@ function exportUserManagementControlEventGolden(): void {
       auditEventTypes: [...USER_MANAGEMENT_VOCABULARY.auditEventTypes],
       authSucceededMethods: [...CONTROL_AUTH_SUCCEEDED_METHODS],
       sessionRevokedReasons: [...CONTROL_SESSION_REVOKED_REASONS],
+      approvalOperations: [...CONTROL_APPROVAL_OPERATIONS],
+      approvalOutcomes: [...CONTROL_APPROVAL_OUTCOMES],
       resourceTypes: [...USER_MANAGEMENT_VOCABULARY.resourceTypes],
       actions: [...USER_MANAGEMENT_VOCABULARY.actions],
       changedFields: [...USER_MANAGEMENT_VOCABULARY.changedFields],
@@ -2748,6 +2879,8 @@ function exportUserManagementControlEventGolden(): void {
       managementKeyId: CONTROL_KEY_ID_PATTERN.source,
       userId: CONTROL_USER_ID_PATTERN.source,
       sessionId: CONTROL_SESSION_ID_PATTERN.source,
+      workspaceId: CONTROL_WORKSPACE_ID_PATTERN.source,
+      stagedChangeId: CONTROL_STAGED_CHANGE_ID_PATTERN.source,
       credentialId: CONTROL_CREDENTIAL_ID_PATTERN.source,
       fingerprint: CONTROL_FINGERPRINT_ID_PATTERN.source,
     },
@@ -2767,6 +2900,17 @@ export const NOT_EXPORTER_OWNED: readonly string[] = [
   'verifier-root',
   'config-store',
 ];
+
+// How every SDK mints for a workload identity principal: the reviewed bindings,
+// and cases written by hand beside the minter.
+function exportWorkloadIdentityVectors(): void {
+  writeJson(join(VECTORS_DIR, 'workload-identity', 'minting.json'), {
+    note: WORKLOAD_IDENTITY_VECTOR_NOTE,
+    bindings: toJson(workloadIdentityBindings),
+    principals: WORKLOAD_IDENTITY_PRINCIPAL_CASES,
+    scripts: WORKLOAD_IDENTITY_SCRIPTS,
+  });
+}
 
 // How a request names its providers and how a follow-up turn retries one in
 // place (spec/failover.md). The cases and their expected values are written by
@@ -2825,6 +2969,7 @@ export async function conformanceVectorFiles(): Promise<ReadonlyMap<string, stri
     cases: toJson(TENANT_SLOT_CASES),
   });
   exportProviderRoutingVectors();
+  exportWorkloadIdentityVectors();
   // The reviewed Vertex rows. Python and Rust keep their own copy, checked against this one.
   writeJson(join(VECTORS_DIR, 'vertex', 'host-rows.json'), {
     note: 'Reviewed Vertex AI host rows. A deployment naming a row\'s implementation must carry its providerId, ProviderTenant and credential, one template\'s origin and slots with exactly that template\'s slot references, the row\'s native transport, the row\'s dialect on every operation, and exactly authProfile. reservedCredential is read only as these rows\' primary credential: never as another deployment\'s credential, companion or slot.',

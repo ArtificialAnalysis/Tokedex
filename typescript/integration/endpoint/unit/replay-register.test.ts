@@ -3,10 +3,10 @@ import { test } from "vitest";
 
 import {
   buildContinuationLossCells,
+  continuationLossBundle,
   CONTINUATION_LOSS_MODES,
-  continuationLossShardParts,
-  selectContinuationLossShard,
 } from "../matrix/continuation-loss-cells.ts";
+import { selectShard, type ReplayShard } from "../matrix/shards.ts";
 import { compareCell } from "../mock/cell-parity.ts";
 import {
   caseVerdict,
@@ -64,7 +64,7 @@ const GREEN: Disposition = {
   green: true,
 };
 
-test("a replay selects its scope, gate, shard and order from the environment", () => {
+test("a replay selects its scope, gate and order from the environment", () => {
   assert.deepEqual(replaySelectionFrom({ AA_ROUTER_REPLAY_SCOPE: "fault" }), {
     scope: "fault",
     cellOrder: "matrix",
@@ -73,13 +73,11 @@ test("a replay selects its scope, gate, shard and order from the environment", (
     replaySelectionFrom({
       AA_ROUTER_REPLAY_SCOPE: "continuation-loss",
       AA_ROUTER_REPLAY_GATE: "1",
-      AA_ROUTER_REPLAY_SHARD: "3/4",
       AA_ROUTER_REPLAY_ORDER: "reversed",
     }),
     {
       scope: "continuation-loss",
       gate: true,
-      shard: "3/4",
       cellOrder: "reversed",
     },
   );
@@ -87,8 +85,6 @@ test("a replay selects its scope, gate, shard and order from the environment", (
     {},
     { AA_ROUTER_REPLAY_SCOPE: " " },
     { AA_ROUTER_REPLAY_SCOPE: "all", AA_ROUTER_REPLAY_GATE: "yes" },
-    { AA_ROUTER_REPLAY_SCOPE: "all", AA_ROUTER_REPLAY_SHARD: "5/4" },
-    { AA_ROUTER_REPLAY_SCOPE: "all", AA_ROUTER_REPLAY_SHARD: "0/2" },
     { AA_ROUTER_REPLAY_SCOPE: "all", AA_ROUTER_REPLAY_ORDER: "random" },
   ]) {
     assert.throws(() => replaySelectionFrom(environment));
@@ -291,16 +287,17 @@ test("two targets that disagree on a cell fail its parity class", () => {
 
 test("continuation loss splits into any number of shards that keep bundles whole", () => {
   const inventory = buildContinuationLossCells();
-  assert.deepEqual(continuationLossShardParts("3/4"), { index: 3, total: 4 });
   for (const shard of ["0/4", "5/4", "1/0", "a/b", "1/2/3", ""]) {
-    assert.equal(continuationLossShardParts(shard), undefined, shard);
-    assert.throws(() =>
-      selectContinuationLossShard(inventory, shard as `${number}/${number}`),
+    assert.throws(
+      () =>
+        selectShard(inventory, shard as ReplayShard, continuationLossBundle),
+      /shard must be index\/total/u,
+      shard,
     );
   }
   for (const total of [4, 8]) {
     const parts = Array.from({ length: total }, (_, index) =>
-      selectContinuationLossShard(inventory, `${index + 1}/${total}`),
+      selectShard(inventory, `${index + 1}/${total}`, continuationLossBundle),
     );
     const union = parts.flatMap((part) => part.map((cell) => cell.id));
     assert.equal(new Set(union).size, union.length);

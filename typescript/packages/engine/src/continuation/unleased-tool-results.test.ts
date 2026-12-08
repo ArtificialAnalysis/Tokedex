@@ -16,9 +16,18 @@ describe('unleased tool result admission', () => {
 
   it('refuses custody handles and unresolved item references even on one deployment', () => {
     const custody = 'tokedex_public_tool_missing';
-    assert.equal(unleasedToolResultsAdmissible(request, [{ key: { type: 'tool_call', callId: custody }, path: '$.input[1]' }], [], 1), false);
-    assert.equal(unleasedToolResultsAdmissible({ ...request, input: [{ ...call, callId: custody }, result] }, references, [], 1), false);
-    assert.equal(unleasedToolResultsAdmissible(withItems({ type: 'item_reference', id: 'provider-item' }), references, [], 1), false);
+    assert.equal(unleasedToolResultsAdmissible(request, [{ key: { type: 'tool_call', callId: custody }, path: '$.input[1]' }], [], 1, true), false);
+    assert.equal(unleasedToolResultsAdmissible({ ...request, input: [{ ...call, callId: custody }, result] }, references, [], 1, true), false);
+    assert.equal(unleasedToolResultsAdmissible(withItems({ type: 'item_reference', id: 'provider-item' }), references, [], 1, true), false);
+  });
+
+  it('treats a custody handle as an opaque call id where custody holds no lease', () => {
+    const custody = 'tokedex_public_tool_00000000-0000-4000-8000-000000000000_0';
+    const handled: CanonicalResponseRequest = { ...request, input: [{ ...call, callId: custody }, { ...result, callId: custody }] };
+    const handleReferences = [{ key: { type: 'tool_call' as const, callId: custody }, path: '$.input[1]' }];
+    assert.equal(unleasedToolResultsAdmissible(handled, handleReferences, [], 1, false), true);
+    assert.equal(unleasedToolResultsAdmissible(handled, handleReferences, [], 2, false), true);
+    assert.equal(unleasedToolResultsAdmissible(handled, handleReferences, [], 1, true), false);
   });
 
   it('admits client-held state only when one credential is reachable', () => {
@@ -35,8 +44,8 @@ describe('unleased tool result admission', () => {
       { type: 'context_compaction', assistantMessageId: 'assistant', encryptedContent: 'encrypted' },
     ];
     for (const carrier of carriers) {
-      assert.equal(unleasedToolResultsAdmissible(withItems(carrier), references, [], 1), true, carrier.type);
-      assert.equal(unleasedToolResultsAdmissible(withItems(carrier), references, [], 2), false, carrier.type);
+      assert.equal(unleasedToolResultsAdmissible(withItems(carrier), references, [], 1, true), true, carrier.type);
+      assert.equal(unleasedToolResultsAdmissible(withItems(carrier), references, [], 2, true), false, carrier.type);
     }
   });
 

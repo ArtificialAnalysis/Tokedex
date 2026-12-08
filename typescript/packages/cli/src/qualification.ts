@@ -4,6 +4,7 @@ import type { QualificationFailure } from '@tokedex/gateway/http-types';
 import { configuredHost, requireMatchingOrigin, selectedProfile, type Environment } from './connection.js';
 import { CliError, usageError } from './errors.js';
 import { invalidResponse, qualificationJson } from './http.js';
+import type { OutputStreams } from './main.js';
 import { maskedOutput } from './masked-output.js';
 import { assertPublicStrings } from './keys.js';
 import type { ParsedCommand } from './parser.js';
@@ -14,7 +15,7 @@ const record = (input: unknown): input is Record<string, unknown> => input !== n
 const humanRequired = () => new CliError(3, 'HUMAN_APPROVAL_REQUIRED', 'Qualification requires a dashboard-approved human device session, never a management, inference or master key.', 'Unset TOKEDEX_TOKEN and run models custom qualify again with --host <gateway-origin>: it opens dashboard approval. Approve again after expiry or browser sign-out.');
 
 /** Establish only qualification authority, independently of any bearer profile. */
-async function qualificationLogin(parsed: ParsedCommand, env: Environment, savedOrigin?: string): Promise<Record<string, unknown>> {
+async function qualificationLogin(parsed: ParsedCommand, env: Environment, streams: Pick<OutputStreams, 'stderr'>, savedOrigin?: string): Promise<Record<string, unknown>> {
   if (env.TOKEDEX_TOKEN !== undefined || parsed.values.has('value-file') || parsed.values.get('value-stdin') === true) throw humanRequired();
   const host = configuredHost(parsed, env) ?? (savedOrigin === undefined ? undefined : { origin: savedOrigin });
   if (host === undefined) throw usageError('Device approval requires an explicit --host or TOKEDEX_HOST.');
@@ -27,7 +28,7 @@ async function qualificationLogin(parsed: ParsedCommand, env: Environment, saved
   if (!Number.isFinite(deadline) || deadline <= Date.now()) throw invalidResponse();
   // The challenge is public. The proof never appears in URLs, diagnostics or output.
   const url = new URL('/?qualification-device=1', host.origin).href;
-  process.stderr.write(`Open ${url}\nSign in as a human administrator and approve challenge: ${started.code}\nOnly approve a challenge shown by your own CLI.\n`);
+  streams.stderr(`Open ${url}\nSign in as a human administrator and approve challenge: ${started.code}\nOnly approve a challenge shown by your own CLI.\n`);
   await openBrowser(url, env, parsed.values.get('no-browser') === true).catch(() => false);
   while (Date.now() < deadline) {
     await delay(7000);
@@ -41,7 +42,7 @@ async function qualificationLogin(parsed: ParsedCommand, env: Environment, saved
   throw humanRequired();
 }
 
-async function credential(parsed: ParsedCommand, env: Environment) {
+async function credential(parsed: ParsedCommand, env: Environment, streams: Pick<OutputStreams, 'stderr'>) {
   if (env.TOKEDEX_TOKEN !== undefined) throw humanRequired();
   let saved = readQualificationProfile(env, selectedProfile(parsed, env).profile);
   if (saved !== undefined) {
@@ -55,7 +56,7 @@ async function credential(parsed: ParsedCommand, env: Environment) {
       if (!(error instanceof CliError) || !['AUTHENTICATION_FAILED', 'FORBIDDEN'].includes(error.code)) throw error;
     }
   }
-  await qualificationLogin(parsed, env, saved?.origin);
+  await qualificationLogin(parsed, env, streams, saved?.origin);
   saved = readQualificationProfile(env, selectedProfile(parsed, env).profile);
   if (saved === undefined) throw humanRequired();
   return saved;
@@ -88,7 +89,7 @@ async function readModel(origin: string, token: string, publicModelId: string, p
 }
 
 /** One start only. A lost acknowledgement never becomes a second spending attempt. */
-export async function qualify(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
+export async function qualify(parsed: ParsedCommand, env: Environment, streams: Pick<OutputStreams, 'stderr'>): Promise<Record<string, unknown>> {
   const capUsd = cap(parsed.values.get('cap-usd'));
   if (parsed.values.get('consent') !== true) throw usageError('Explicit --consent is required: at most four calls, each up to 128 output tokens, charged to a temporary model-restricted key with total budget equal to --cap-usd.');
   const publicModelId = parsed.arguments[0]!;
@@ -96,14 +97,14 @@ export async function qualify(parsed: ParsedCommand, env: Environment): Promise<
   const workspaceId = parsed.values.get('workspace');
   if (parsed.values.get('dry-run')) return { publicModelId, ...(requestedProvider === undefined ? {} : { provider: requestedProvider }),
     runId: null, status: 'not-started', failure: null, preview: { applied: false, capUsd, workspaceId, maxCalls: 4, maxOutputTokens: 128 } };
-  const saved = await credential(parsed, env);
+  const saved = await credential(parsed, env, streams);
   const model = await readModel(saved.origin, saved.token, publicModelId, requestedProvider);
   const provider = typeof model.provider === 'string' ? model.provider : undefined;
   assertPublicStrings(provider, saved.token);
   const target = provider === undefined ? {} : { provider };
   const previousRunId = record(model.qualification) ? model.qualification.runId : undefined;
   if (previousRunId !== undefined && typeof previousRunId !== 'string') throw invalidResponse();
-  process.stderr.write(`Approved fixed test: at most 4 calls, 128 output tokens per call; total budget USD ${capUsd}. Transport interruption does not cancel it.\n`);
+  streams.stderr(`Approved fixed test: at most 4 calls, 128 output tokens per call; total budget USD ${capUsd}. Transport interruption does not cancel it.\n`);
   const accepted = await qualificationJson(saved.origin, saved.token, `/control/compiled/custom-models/${encodeURIComponent(publicModelId)}/qualification${provider === undefined ? '' : `?provider=${encodeURIComponent(provider)}`}`, {
     method: 'POST', body: { revision: model.revision, ...(previousRunId === undefined ? {} : { previousRunId }), workspaceId, capUsd, consent: true },
   });
@@ -111,7 +112,7 @@ export async function qualify(parsed: ParsedCommand, env: Environment): Promise<
     throw new CliError(7, 'QUALIFICATION_ACK_UNKNOWN', 'Qualification may have started, but no safe accepted run handle was received.', 'Inspect dashboard state; never repeat this start blindly. No retry or cancellation was sent.');
   }
   const runId = accepted.runId;
-  process.stderr.write(`testing: run ${runId}. Cancel only with qualify cancel <publicModelId> --run-id ${runId}.\n`);
+  streams.stderr(`testing: run ${runId}. Cancel only with qualify cancel <publicModelId> --run-id ${runId}.\n`);
   const deadline = Date.now() + 5 * 60_000;
   while (Date.now() < deadline) {
     const current = await readModel(saved.origin, saved.token, publicModelId, provider);
@@ -129,14 +130,14 @@ export async function qualify(parsed: ParsedCommand, env: Environment): Promise<
   return { publicModelId, ...target, runId, status: 'testing', failure: null, preview: null };
 }
 
-export async function qualifyCancel(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
+export async function qualifyCancel(parsed: ParsedCommand, env: Environment, streams: Pick<OutputStreams, 'stderr'>): Promise<Record<string, unknown>> {
   const publicModelId = parsed.arguments[0]!;
   const provider = selectedProvider(parsed);
   const target = provider === undefined ? {} : { provider };
   const runId = parsed.values.get('run-id');
   if (typeof runId !== 'string' || !/^[a-f0-9-]{36}$/u.test(runId)) throw usageError('Cancellation requires the exact accepted --run-id.');
   if (parsed.values.get('dry-run')) return { publicModelId, ...target, runId, cancelled: false, preview: { applied: false } };
-  const saved = await credential(parsed, env);
+  const saved = await credential(parsed, env, streams);
   const reply = await qualificationJson(saved.origin, saved.token, `/control/compiled/custom-models/${encodeURIComponent(publicModelId)}/qualification/cancel${provider === undefined ? '' : `?provider=${encodeURIComponent(provider)}`}`, { method: 'POST', body: { runId } });
   if (!record(reply) || reply.cancelled !== true) throw invalidResponse();
   return maskedOutput({ request: { publicModelId, ...target, runId }, response: reply, output: { publicModelId, ...target, runId, cancelled: true, preview: null } }, [saved.token]);

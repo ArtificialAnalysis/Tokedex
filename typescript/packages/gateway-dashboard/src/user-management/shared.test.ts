@@ -100,6 +100,7 @@ import {
   principalLabel,
   readAuthConfigProbe,
   readSessionContext,
+  revealExpiryNote,
   saveStoredIn,
   unownedKeyReach,
   seriesChartModel,
@@ -113,6 +114,7 @@ import {
   MASTER_KEY_EXPLAINER,
   usageDimensionLabel,
   usageDimensions,
+  statusAction,
   userDrawerActions,
   userDrawerInitialTab,
   userDrawerTabs,
@@ -450,6 +452,20 @@ describe('what a reader may do with a key or a person', () => {
     // Disabled, she gets no reset link until enabled; offboarded, nothing is left to rename, disable or offboard.
     assert.deepEqual(offered(userDrawerActions(grace({ manageable: true, signInManageable: true, status: 'disabled' }), false)), ['rename', 'disable', 'endSessions', 'unlink', 'offboard']);
     assert.deepEqual(offered(userDrawerActions(grace({ manageable: true, signInManageable: true, status: 'deprovisioned' }), false)), ['endSessions', 'unlink']);
+    // A provider provisions her over SCIM: her name is changed there, until it deletes her.
+    const managedBy = { providerId: 'okta', recordId: 'scu_01J9ZX0000000000000000SCU1', idpActive: true, localHold: false, removed: false };
+    assert.deepEqual(offered(userDrawerActions(grace({ manageable: true, signInManageable: true, managedBy }), false)), everything.filter((action) => action !== 'rename'));
+    // Deleted there: renamed here again, and cleared here, even once offboarded.
+    assert.deepEqual(offered(userDrawerActions(grace({ manageable: true, signInManageable: true, managedBy: { ...managedBy, removed: true } }), false)), [...everything, 'clearProvisioning']);
+    assert.deepEqual(offered(userDrawerActions(grace({ manageable: true, signInManageable: true, status: 'deprovisioned', managedBy: { ...managedBy, removed: true } }), false)), ['endSessions', 'unlink', 'clearProvisioning']);
+  });
+
+  it('follows the administrator\'s hold on someone a provider provisions', () => {
+    const managed = (fields: Record<string, unknown>, status = 'disabled') => parseUser({ id: GRACE, status, managedBy: { providerId: 'okta', recordId: 'scu_01J9ZX0000000000000000SCU1', idpActive: false, localHold: false, removed: false, ...fields } });
+    assert.deepEqual(statusAction(managed({})), { verb: 'disable', label: 'Hold disabled' }, 'deactivated there, not yet held here');
+    assert.deepEqual(statusAction(managed({ localHold: true })), { verb: 'enable', label: 'Release hold' });
+    assert.deepEqual(statusAction(managed({ idpActive: true }, 'active')), { verb: 'disable', label: 'Disable' });
+    assert.deepEqual(statusAction(parseUser({ id: GRACE, status: 'disabled' })), { verb: 'enable', label: 'Enable' });
   });
 
   it('reads again what the gateway says the reader may do once their grants change, and offers nothing from the read before', () => {
@@ -676,6 +692,12 @@ describe('key status', () => {
     assert.deepEqual(minted.adjustments, [clamp]);
     assert.deepEqual(parseMintedKey({ ...view, token: 'tokedex_ik_x' }).adjustments, []);
     assert.throws(() => parseKey({}));
+  });
+
+  it('tells the person who made an API key when it expires, or that it never does and to revoke it when done', () => {
+    assert.equal(revealExpiryNote({ type: 'inference', expiresAt: null }), 'Never expires: revoke it under API keys when you\'re done.');
+    assert.equal(revealExpiryNote({ type: 'inference', expiresAt: '2027-01-01T00:00:00.000Z' }), 'Expires Jan 1, 2027 00:00 UTC.');
+    assert.equal(revealExpiryNote({ type: 'management', expiresAt: null }), null);
   });
 
   it('keeps where a new key was stored as its note, and says so when that is refused', async () => {
@@ -1234,6 +1256,7 @@ describe('scripts', () => {
       controlRequests.signUserOutEverywhere(USER),
       controlRequests.endUserSession(USER, 'ses_1'),
       controlRequests.unlinkIdentity(USER, 'idn_1'),
+      controlRequests.clearProvisioning('okta', 'scu_1'),
       controlRequests.pickupKey('ik_1'),
       controlRequests.mintPlaygroundKey('ws_search'),
       controlRequests.endOtherSessions(),
@@ -1357,8 +1380,15 @@ describe('the shared first key within its caller\'s bounds', () => {
     const accessEnd = new Date(NOW + 7 * DAY).toISOString();
     const draft = firstKeyDraft({ name: 'Claude Code', now: NOW, shape: { models: catalogue, latestExpiresAt: accessEnd } });
     assert.deepEqual([draft.allowedModels, draft.expiry], [catalogue, { expiresAt: accessEnd }]);
+    // Nothing ends it (no template lifetime, policy or access end): the one-click 30 days, never no expiry.
     const later = firstKeyDraft({ name: 'k', now: NOW, shape: { models: null, latestExpiresAt: null } });
-    assert.deepEqual([later.allowedModels, later.expiry], [null, { expiresIn: 'never' }]);
+    assert.deepEqual([later.allowedModels, later.expiry], [null, { expiresIn: '30d' }]);
+    assert.deepEqual(firstKeyDraft({ name: 'k', now: NOW }).expiry, { expiresIn: '30d' }, 'a key with no preview');
+  });
+
+  it('keeps a template lifetime longer than the one-click 30 days', () => {
+    const templateEnd = new Date(NOW + 90 * DAY).toISOString();
+    assert.deepEqual(firstKeyDraft({ name: 'k', now: NOW, shape: { latestExpiresAt: templateEnd } }).expiry, { expiresAt: templateEnd });
   });
 
   it('says so up front when nothing would be allowed, instead of asking to be refused', () => {

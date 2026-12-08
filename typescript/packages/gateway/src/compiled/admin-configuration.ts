@@ -213,7 +213,7 @@ export function createAdminConfiguration(
   const aliases = normalizeAdminIntent(intent);
   const { authoring, compiled } = deriveAdminAuthoring(baseline, aliases, roots);
   const baselineDigest = authoringDigest(baseline);
-  const inputsDigest = publicationInputsDigest(baseline, aliases);
+  const inputsDigest = inputsDigestOf(baselineDigest, aliases);
   const outputDigest = authoringDigest(authoring);
   const publication = {
     baselineDigest,
@@ -500,11 +500,12 @@ export function verifyAdminPublication(
   if (installed === undefined) return;
   const baseline = narrowCompiledGatewayAuthoring(installed);
   assertStoredAuthoringIntegrity(baseline);
-  if (authoringDigest(baseline) !== admin.publication.baselineDigest)
+  const baselineDigest = authoringDigest(baseline);
+  if (baselineDigest !== admin.publication.baselineDigest)
     throw invalid('installed catalogue does not match publication baseline');
   const expected = deriveAdminClosure(baseline, admin.aliases, roots).authoring;
   if (
-    publicationInputsDigest(baseline, admin.aliases) !== admin.publication.inputsDigest ||
+    inputsDigestOf(baselineDigest, admin.aliases) !== admin.publication.inputsDigest ||
     authoringDigest(expected) !== admin.publication.outputDigest
   )
     throw invalid('same reviewed inputs produced a different generated output');
@@ -522,7 +523,9 @@ export function previewAdminTransition(input: {
   readonly scopedKeys?: readonly { readonly keyId: string; readonly allowedModels: readonly string[] | null; readonly providers: readonly string[] | null }[];
   /** The built-in routers each side serves beside its inline rows, resolved as the runtime resolves them. */
   readonly detachedRouters?: { readonly before: readonly CompiledModelGroup[]; readonly after: readonly CompiledModelGroup[] };
-}): AdminTransitionPreview & { readonly scopedAccess: readonly AdminKeyAccessDelta[] } {
+  /** Also return the addresses both sides serve with the same semantics, to describe for people. */
+  readonly includeUnchanged?: boolean;
+}): AdminTransitionPreview & { readonly scopedAccess: readonly AdminKeyAccessDelta[]; readonly unchanged?: readonly { readonly before: AdminExposure; readonly after: AdminExposure }[] } {
   const beforeCompiled = compileStoredAuthoring(input.baseline, input.roots);
   const afterCompiled = compileStoredAuthoring(input.candidate, input.roots);
   const before = exposureMap(beforeCompiled);
@@ -534,6 +537,10 @@ export function previewAdminTransition(input: {
     return next !== undefined && value.semanticDigest !== next.semanticDigest && (input.includeAdditiveChanges === true || !isExposureAddition(value, next))
       ? [{ before: value, after: next }]
       : [];
+  });
+  const unchanged = input.includeUnchanged !== true ? undefined : [...before.entries()].flatMap(([address, value]) => {
+    const next = after.get(address);
+    return next !== undefined && value.semanticDigest === next.semanticDigest ? [{ before: value, after: next }] : [];
   });
   const access = input.virtualKeys.map((key) => accessDelta(key, before, after));
   const reach = (compiled: CompiledProviderConfiguration, exposures: ReadonlyMap<string, AdminExposure>, routers: readonly CompiledModelGroup[] = []) => ({
@@ -571,14 +578,16 @@ export function previewAdminTransition(input: {
     access,
     addressKeys,
     reviewDigest,
+    ...(unchanged === undefined ? {} : { unchanged }),
   };
 }
 
 export function publicationInputsDigest(installed: unknown, aliases: AdminConfiguration['aliases']): string {
-  return contentDigest('admin-configuration.v2/inputs', {
-    baselineDigest: authoringDigest(narrowCompiledGatewayAuthoring(installed)),
-    aliases,
-  } as unknown as JsonValue);
+  return inputsDigestOf(authoringDigest(narrowCompiledGatewayAuthoring(installed)), aliases);
+}
+
+function inputsDigestOf(baselineDigest: string, aliases: AdminConfiguration['aliases']): string {
+  return contentDigest('admin-configuration.v2/inputs', { baselineDigest, aliases } as unknown as JsonValue);
 }
 
 export function publicationBindingDigest(value: {
@@ -664,17 +673,39 @@ function accessDelta(
  * router's candidate counts only the providers its router limits allow, as serving applies them.
  */
 function exposureProviders(compiled: CompiledProviderConfiguration, detached: readonly CompiledModelGroup[] = []): ReadonlyMap<string, readonly string[]> {
-  const providerOf = new Map(compiled.deployments.map((deployment) => [deployment.deploymentId, deployment.providerId]));
-  const groupProviders = new Map(compiled.deploymentGroups.map((group) => [group.groupId, group.deploymentIds.map((id) => providerOf.get(id)!)]));
+  const groupProviders = deploymentGroupProviders(compiled);
   return new Map([
     ...compiled.deploymentGroups.filter((group) => group.addressable !== false)
       .map((group) => [`${group.publicModelId}\0${group.clientDialectId}`, groupProviders.get(group.groupId)!] as const),
     ...[...compiled.modelGroups ?? [], ...detached].flatMap((group) => group.clientDialects.map(({ clientDialectId, candidates }) =>
-      [`${group.publicModelId}\0${clientDialectId}`, candidates.flatMap((candidate) => {
-        const layers = modelGroupProviderLayers(group, group.models.find((member) => member.modelId === candidate.modelId));
-        return (groupProviders.get(candidate.groupId) ?? []).filter((provider) => providerAllowed(layers, provider));
-      })] as const)),
+      [`${group.publicModelId}\0${clientDialectId}`, candidateProviders(groupProviders, group, candidates)] as const)),
   ]);
+}
+
+function deploymentGroupProviders(compiled: CompiledProviderConfiguration): ReadonlyMap<string, readonly string[]> {
+  const providerOf = new Map(compiled.deployments.map((deployment) => [deployment.deploymentId, deployment.providerId]));
+  return new Map(compiled.deploymentGroups.map((group) => [group.groupId, group.deploymentIds.map((id) => providerOf.get(id)!)]));
+}
+
+function candidateProviders(groupProviders: ReadonlyMap<string, readonly string[]>, group: CompiledModelGroup,
+  candidates: CompiledModelGroup['clientDialects'][number]['candidates']): readonly string[] {
+  return candidates.flatMap((candidate) => {
+    const layers = modelGroupProviderLayers(group, group.models.find((member) => member.modelId === candidate.modelId));
+    return (groupProviders.get(candidate.groupId) ?? []).filter((provider) => providerAllowed(layers, provider));
+  });
+}
+
+/** The providers each enabled built-in router serves on each client dialect, as `exposureProviders` counts them; a dialect with none is left out. */
+export function routerDialectProviders(compiled: CompiledProviderConfiguration, routers: readonly CompiledModelGroup[]): Record<string, Record<string, readonly string[]>> {
+  const groupProviders = deploymentGroupProviders(compiled);
+  const out: Record<string, Record<string, readonly string[]>> = {};
+  for (const group of routers.filter(({ enabled }) => enabled)) {
+    for (const { clientDialectId, candidates } of group.clientDialects) {
+      const providers = [...new Set(candidateProviders(groupProviders, group, candidates))].sort();
+      if (providers.length > 0) (out[group.publicModelId] ??= {})[clientDialectId] = providers;
+    }
+  }
+  return out;
 }
 
 /** An access-store key's reach as the runtime limits it: its model scope, then its provider confinement. */

@@ -6,8 +6,8 @@ import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../pr
 import { productionCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { placeholderSlotResolver, resolveTenantEndpoint } from '@tokedex/provider-configuration/tenant-slots';
 import { createHealthTracker } from '../router/tracker.js';
-import { admitCompiledGroups, CompiledGroupEngine } from './compiled-groups.js';
-import { reviewedValidator } from './compiled-validator.fixtures.js';
+import { CompiledGroupEngine } from './compiled-groups.js';
+import { admitWithReviewedValidator } from './compiled-validator.fixtures.js';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
 
 const REASONING = 'behavior.openai.chat-completions.reasoning.v1';
@@ -29,23 +29,10 @@ const reviewedEffortDrop = (operation: Pick<Operation, 'fidelityAdmission'>) => 
 // A member on a templated host serves at its origin with each slot's placeholder value.
 const placeholders = (deployment: Pick<Deployment, 'slots' | 'slotResolverRefs'>) => placeholderSlotResolver(deployment.slots, deployment.slotResolverRefs);
 const originOf = (deployment: Deployment) => resolveTenantEndpoint(deployment.providerApiOrigin, deployment.slots, deployment.slotResolverRefs, placeholders(deployment)).origin;
-let admitted: ReturnType<typeof admitCompiledGroups> | undefined;
-
-function admittedCatalogue() {
-  if (admitted === undefined) {
-    const registries = testCatalogueRegistries(catalogue());
-    admitted = admitCompiledGroups(catalogue().compiled, {
-      adapters: Object.freeze(registries.adapters),
-      behaviors: Object.freeze(registries.behaviors),
-      projections: Object.freeze(registries.projections),
-      routingStrategies: Object.freeze(registries.routingStrategies),
-      modelGroupStrategies: Object.freeze(registries.modelGroupStrategies),
-      modelMetadata: Object.freeze(testCatalogueModelMetadata(catalogue())),
-      validator: reviewedValidator,
-    });
-  }
-  return admitted;
-}
+let admitted: ReturnType<typeof admitWithReviewedValidator> | undefined;
+const admittedCatalogue = () => (admitted ??= admitWithReviewedValidator(catalogue().compiled, {
+  ...testCatalogueRegistries(catalogue()), modelMetadata: testCatalogueModelMetadata(catalogue()),
+}));
 
 // Public Chat Groups whose members sit on different hosts and do not admit the same efforts.
 const twoHostGroups = () => catalogue().compiled.deploymentGroups

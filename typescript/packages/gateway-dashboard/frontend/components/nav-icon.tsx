@@ -9,7 +9,7 @@
 import type { IconName } from '../../src/user-management/shared.js';
 
 /** A nav entry's icon, or one of the dashboard's shared controls. */
-type FrameIconName = IconName | 'sun' | 'moon' | 'monitor' | 'sidebar' | 'external' | 'close' | 'chevron-up' | 'chevron-down' | 'chevrons-up-down' | 'all-workspaces' | 'search' | 'eye' | 'eye-off' | 'plus' | 'check' | 'copy' | 'terminal' | 'grip';
+type FrameIconName = IconName | 'sun' | 'moon' | 'monitor' | 'sidebar' | 'external' | 'close' | 'chevron-up' | 'chevron-down' | 'chevrons-up-down' | 'all-workspaces' | 'search' | 'eye' | 'eye-off' | 'plus' | 'check' | 'copy' | 'terminal' | 'grip' | 'warning';
 
 /** One path per icon, by name: a nav entry and its Home card name the same icon. */
 export const ICONS: Readonly<Record<FrameIconName, string>> = {
@@ -46,6 +46,8 @@ export const ICONS: Readonly<Record<FrameIconName, string>> = {
   'all-workspaces': 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',
   // Two columns of three dots: a handle that drags its row.
   grip: 'M10 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M16 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M10 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M16 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M10 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M16 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  // The sign-in error's triangle: something to fix.
+  warning: 'm10.3 3.8-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.2l-8-14a2 2 0 0 0-3.4 0Z M12 9v4 M12 17h.01',
   search: 'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   'eye-off': 'M3 3l18 18 M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2 M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a9.9 9.9 0 0 0 5.4-1.6 M9.9 9.9a3 3 0 0 0 4.2 4.2',
