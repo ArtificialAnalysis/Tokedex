@@ -19,6 +19,8 @@ pnpm -C typescript build:refs
 cd typescript && pnpm exec vitest run --config ../scripts/sdk-runtime/vitest.config.mts [file]
 ```
 
+After the catalogue changes, rebuild the Python and Rust consumers (`uv sync --locked --all-extras --reinstall-package tokedex` and the `cargo build` above): a stale build fails with an adapter registry link mismatch.
+
 The native-wire schema test also needs the endpoint suite's installed dependencies (it loads `ajv` from `typescript/integration/endpoint/node_modules`). The Python tests for `export-evidence.py` and the catalogue distribution run with `python3 -m unittest scripts.tests.test_sdk_export_evidence scripts.tests.test_sdk_catalogue_distribution` from the repository root.
 
 ## Committed Contracts
@@ -31,5 +33,9 @@ These tests check committed files rather than write them:
 ## Live Runs
 
 `live/providers.test.mjs` runs through `vitest.live.config.mts`. Set `TOKEDEX_LIVE=live` to call providers. The default run replays recorded answers. Local paid runs and full-matrix paid runs need separate authorization.
+
+- `TOKEDEX_LIVE_CELLS=<file>` runs only the cells it lists, a JSON array of `{ "id": <cell id> }`; a cell's id is its test title. Rerun failed cells this way, not a whole surface.
+- Compare what the SDK or gateway sent and returned with the provider exchange for the same call. Warn when evidence identifies a provider failure or model choice that prevented verification. A warning earns no verified pass. Fail on an integration defect, missing evidence or an ambiguous rejection.
+- The consumers report a provider error's own text as `upstreamMessage`, because the Rust SDK's `message` is a fixed summary. Classify on both, so the three SDKs are judged alike.
 
 Paid runs are started only by the maintainers; provider keys being present does not authorize one. `CONTRIBUTING.md`, under **Live provider tests**, describes what the suite checks.

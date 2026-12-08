@@ -9,63 +9,48 @@ import { DEFAULT_TASK_TYPE_GATEWAY_CELLS, createDefaultTaskTypeGatewayFixture } 
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, test } from "vitest";
+import { test } from "vitest";
 import {
   MASTER_KEY,
   SYNTHETIC_GATEWAY_ENV,
   SYNTHETIC_GATEWAY_SECRETS,
   assertDockerCallEvidenceV2,
-  buildDockerSuiteImageV2,
-  cleanupDockerCellStateV2,
   createDockerCellControllerV2,
   dockerCellFailureV2,
   dockerEnvFlagsV2,
   exerciseBuiltDockerUpstreamAuth,
-  prepareDockerCellStateV2,
-  removeDockerSuiteImageV2,
+  registerSharedDockerGatewayV2,
   runDockerCellTurnsV2,
   runtimeBinding,
   tagDockerSuiteImageV2,
 } from "./built-docker-image-artifact.js";
 import type { PostSdkOfflineGatewayCellV2 } from "./cohort-v2.js";
 import {
-  postSdkResourceIdV2,
   waitForDockerGatewayV2,
   assertEnvSecretsRedactedV2,
-  createBuiltDockerGatewayExecutionV2,
   runDockerCellWithDiagnosticsV2,
   runDockerCommandV2,
 } from "./built-docker-gateway-v2.js";
 import { createFinalEvidenceV2 } from "./run-controller-v2.js";
 
-beforeAll(buildDockerSuiteImageV2);
-afterAll(removeDockerSuiteImageV2);
+// The default task metadata cases share this gateway; the authentication cases
+// below each start their own, on their own preload and with no network.
+const withSharedGateway = registerSharedDockerGatewayV2();
 
-for (const row of DEFAULT_TASK_TYPE_GATEWAY_CELLS) test(`built Docker gateway admits Sonnet default task metadata for ${row.clientDialectId}`, async () => {
+for (const row of DEFAULT_TASK_TYPE_GATEWAY_CELLS) test(`built Docker gateway admits Sonnet default task metadata for ${row.clientDialectId}`, async ({ signal }) => {
   const cell = row as unknown as PostSdkOfflineGatewayCellV2;
   const fixture = await runtimeBinding(cell, 2, ['behavior.chat.history.v1']);
-  const tag = `tokedex-post-sdk-default-task-docker:${postSdkResourceIdV2()}`;
-  const network = `tokedex-post-sdk-default-task-internal-${postSdkResourceIdV2()}`;
-  const qa = await mkdtemp(join(tmpdir(), 'tokedex-post-sdk-default-task-docker-'));
-  let gateway: ReturnType<typeof createBuiltDockerGatewayExecutionV2> | undefined;
-  return await runDockerCellWithDiagnosticsV2({
-    failure: error => dockerCellFailureV2(error, gateway),
-    run: async () => {
-      const state = await prepareDockerCellStateV2({ tag, network, qa });
-      const custom = createDefaultTaskTypeGatewayFixture(row);
-      gateway = createBuiltDockerGatewayExecutionV2({ cell, tag, network, qa, state, masterKey: MASTER_KEY, failureDiagnostics: { secrets: SYNTHETIC_GATEWAY_SECRETS } }, custom.session);
-      const controller = createDockerCellControllerV2(fixture, {
-        compiled: fixture.compiled, caseBinding: fixture.caseBinding, binding: fixture.portBinding,
-        nativeStream: false, relay: { bindHost: '0.0.0.0', advertisedHost: 'post-sdk-relay' }, gateway, rawFetch: custom.rawFetch,
-      });
-      await runDockerCellTurnsV2(controller, fixture, [1, 2]);
-      custom.assertComplete();
-      const evidence = createFinalEvidenceV2(controller);
-      assertDockerCallEvidenceV2(evidence, 2);
-    },
-    cleanup: async () => {
-      await cleanupDockerCellStateV2({ gateway, tag, network, qa });
-    },
+  await withSharedGateway(async (shared) => {
+    const custom = createDefaultTaskTypeGatewayFixture(row);
+    const gateway = await shared.session(custom.session);
+    const controller = createDockerCellControllerV2(fixture, {
+      compiled: fixture.compiled, caseBinding: fixture.caseBinding, binding: fixture.portBinding,
+      nativeStream: false, relay: { bindHost: '0.0.0.0', advertisedHost: 'post-sdk-relay' }, gateway, rawFetch: custom.rawFetch,
+    });
+    await runDockerCellTurnsV2(controller, fixture, [1, 2], signal);
+    custom.assertComplete();
+    const evidence = createFinalEvidenceV2(controller);
+    assertDockerCallEvidenceV2(evidence, 2);
   });
 });
 

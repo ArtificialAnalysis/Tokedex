@@ -19,8 +19,13 @@
 //   - a file that could never take effect is refused rather than read: an
 //     `owner` mapping without `allowSuperRole`, or org roles or JIT without
 //     the groups claim trusted;
-//   - the issuer passes the SSRF policy (`network.ts`).
+//   - the issuer passes the SSRF policy (`network.ts`);
+//   - a `scim` block's tokens are `TOKEDEX_OIDC_*` variables that are set, at
+//     least 43 characters (a typo guard: the docs generate 32 random bytes),
+//     and never reused: not as each other, not at another provider and not as
+//     the provider's client secret. Only their digests are kept.
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import * as z from 'zod';
@@ -77,6 +82,34 @@ export interface OidcProvider extends EndpointPolicy {
   };
   readonly stepUp: 'require_auth_time' | 'accept_fresh_login';
   readonly idTokenAlgorithms: readonly string[];
+  /** Provisioning over SCIM at `/scim/v2/<id>`; null when the provider pushes nothing. */
+  readonly scim: ScimProviderConfig | null;
+}
+
+export interface ScimProviderConfig {
+  /**
+   * Which ID-token claim carries the value the provider sends as a SCIM
+   * `externalId`: `sub` (Okta's user id) or `oid` (Entra's object id). Only
+   * an equal claim in a signed sign-in joins a SCIM record to a person.
+   */
+  readonly linkClaim: 'sub' | 'oid';
+  /** SHA-256 of each bearer token accepted: the current one and, during a rotation, the next. */
+  readonly tokenDigests: readonly Buffer[];
+  /**
+   * When set, the groups the provider pushes decide the roles of the people it
+   * provisions, in place of their token's groups. `key` is the group attribute
+   * the workspace bindings and `roleMapping.orgRoles` name, as the token's
+   * groups claim carries it: `externalId` (Entra's object ids) or
+   * `displayName` (Okta's names).
+   */
+  readonly groups: { readonly key: 'displayName' | 'externalId' } | null;
+}
+
+/** The shortest SCIM token accepted: `openssl rand -base64 32` gives 44 characters. */
+const SCIM_TOKEN_MIN_LENGTH = 43;
+
+export function scimTokenDigest(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest();
 }
 
 /** One provider entry. docs/user-management/README.md §5.1 restates it field by field; config-reference.test.ts holds the two together. */
@@ -108,6 +141,12 @@ export const providerSchema = z.object({
   idTokenAlgorithms: z.array(z.enum(ID_TOKEN_ALGORITHMS)).min(1).default([...ID_TOKEN_ALGORITHMS]),
   allowInsecureHttp: z.boolean().default(false),
   allowPrivateNetwork: z.boolean().default(false),
+  scim: z.object({
+    tokenEnv: z.string().regex(SECRET_ENV, 'must name an TOKEDEX_OIDC_* variable'),
+    nextTokenEnv: z.string().regex(SECRET_ENV, 'must name an TOKEDEX_OIDC_* variable').optional(),
+    linkClaim: z.enum(['sub', 'oid']),
+    groups: z.object({ key: z.enum(['displayName', 'externalId']) }).strict().optional(),
+  }).strict().optional(),
 }).strict();
 
 const fileSchema = z.object({ providers: z.array(z.unknown()).max(16) }).strict();
@@ -127,6 +166,23 @@ export interface ProviderParseContext {
   readonly env: EnvSource;
   /** Where a provider that boots but may admit nobody is reported; `console.warn` when omitted. */
   readonly warn?: (message: string) => void;
+}
+
+function scimConfig(where: string, spec: z.infer<typeof providerSchema>, clientSecret: string | null, env: EnvSource): ScimProviderConfig | null {
+  if (spec.scim === undefined) return null;
+  const names = [spec.scim.tokenEnv, ...(spec.scim.nextTokenEnv === undefined ? [] : [spec.scim.nextTokenEnv])];
+  const tokens = names.map((name) => {
+    const token = env[name] ?? '';
+    if (token === '') refuse(where, `scim: ${name} is not set`);
+    if (token.length < SCIM_TOKEN_MIN_LENGTH) refuse(where, `scim: ${name} is shorter than ${SCIM_TOKEN_MIN_LENGTH} characters; generate one with openssl rand -base64 32`);
+    if (clientSecret !== null && token === clientSecret) refuse(where, `scim: ${name} is the provider's client secret; a SCIM token is its own secret`);
+    return token;
+  });
+  if (tokens.length === 2 && tokens[0] === tokens[1]) refuse(where, 'scim: tokenEnv and nextTokenEnv hold the same token');
+  if (spec.scim.linkClaim === 'oid' && !spec.scopes.includes('profile')) refuse(where, 'scim: linkClaim oid needs the profile scope, which is what puts oid in the ID token');
+  // Pushed groups keep roles current between sign-ins; an initial-only mapping would have nothing to keep current.
+  if (spec.scim.groups !== undefined && spec.roleMapping.sync === 'initial') refuse(where, 'scim: groups decide roles as they change, which roleMapping.sync initial does not; use on_login');
+  return { linkClaim: spec.scim.linkClaim, tokenDigests: tokens.map(scimTokenDigest), groups: spec.scim.groups ?? null };
 }
 
 export function parseProviders(raw: unknown, source: string, context: ProviderParseContext): readonly OidcProvider[] {
@@ -161,6 +217,11 @@ export function parseProviders(raw: unknown, source: string, context: ProviderPa
       if (Object.values(orgRoles).some((groups) => groups.length > 0)) refuse(where, 'roleMapping.orgRoles maps groups, so trustedClaims must include groups');
       if (spec.jit) refuse(where, 'jit: true gives a new account the role its groups map to, so trustedClaims must include groups');
     }
+    const scim = scimConfig(where, spec, clientSecret, context.env);
+    for (const digest of scim?.tokenDigests ?? []) {
+      const other = providers.find((provider) => provider.scim?.tokenDigests.some((held) => held.equals(digest)));
+      if (other !== undefined) refuse(where, `scim: its token is also ${other.id}'s; each provider has its own, so one leaked token reaches one provider's people`);
+    }
     if (hostedDomain !== null && issuer.origin !== GOOGLE_ISSUER) {
       warn(`[tokedex] ${OIDC_PROVIDERS_FILE_ENV} ${where}: hostedDomain is matched against the ID token's hd claim, which only Google (${GOOGLE_ISSUER}) sends; unless ${spec.id} sends a matching hd, nobody new gets in through it (no JIT account, no invite taken up at sign-in, no link)`);
     }
@@ -184,7 +245,13 @@ export function parseProviders(raw: unknown, source: string, context: ProviderPa
       idTokenAlgorithms: spec.idTokenAlgorithms,
       allowInsecureHttp: spec.allowInsecureHttp,
       allowPrivateNetwork: spec.allowPrivateNetwork,
+      scim,
     });
+  }
+  // Once every provider is read: a SCIM token that is any provider's client secret is refused too.
+  for (const provider of providers) {
+    const other = providers.find((candidate) => candidate.clientSecret !== null && provider.scim?.tokenDigests.some((held) => held.equals(scimTokenDigest(candidate.clientSecret!))));
+    if (other !== undefined) refuse(`${source} providers[${providers.indexOf(provider)}]`, `scim: its token is ${other.id}'s client secret; a SCIM token is its own secret`);
   }
   return providers;
 }

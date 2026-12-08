@@ -4,7 +4,7 @@ import type { StrategyTree, UpstreamCapabilityAuthority } from '@tokedex/provide
 import { createEngine } from '@tokedex/engine';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
 import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
-import { composeInstalledCompiledGatewayAuthority, defaultTestAuthority, reviewedSourceGroup, reviewedSourceGroupPair, reviewedSourceGroups, testCatalogueInstalledAuthority, testCatalogueInstalledSources } from './installed-authority.fixtures.js';
+import { builtInRouterTestAuthority, composeInstalledCompiledGatewayAuthority, defaultTestAuthority, reviewedSourceGroup, reviewedSourceGroupPair, reviewedSourceGroups, testCatalogueInstalledAuthority, testCatalogueInstalledSources } from './installed-authority.fixtures.js';
 import { createAdminConfiguration } from './admin-configuration.js';
 import { accessModels } from '../access/control-plane.fixtures.js';
 // Tests testCatalogueInstalledAuthority() itself against the catalogue file it composes, so names it directly.
@@ -127,15 +127,78 @@ test('private canonical receipts accept only owned snapshots and the exact immut
   installed.validate();
   assert.equal(installed.admit(admitted.input).input, admitted.input);
   assert.equal(validations, 1);
-  const caller = Object.freeze(structuredClone(sources.compiled));
+  // A copy of the installed document is compared with it in full on every admission and takes the snapshot and
+  // plan already admitted; the caller's own object is never the receipt.
+  const caller = structuredClone(sources.compiled);
   const first = installed.admit(caller);
   const second = installed.admit(caller);
-  assert.notEqual(first.input, second.input);
-  assert.equal(validations, 3, 'caller-owned inputs never become receipt identities');
+  assert.equal(first.input, admitted.input);
+  assert.equal(second.input, admitted.input);
+  assert.equal(first.composition.admittedPlan, admitted.composition.admittedPlan);
+  assert.notEqual(first.input, caller);
+  assert.equal(Object.isFrozen(caller), false);
+  assert.equal(validations, 1, 'the content proved once is not proved again');
   caller.deployments[0]!.upstreamModelId = 'fixture-tampered-after-private-proof';
   assert.throws(() => installed.admit(caller), /content digest does not match/);
+  assert.equal(validations, 2, 'the changed copy is proved, not matched by the digest it still declares');
+  // A document that is not the installed one stays its caller's: each admission proves it and takes a snapshot
+  // of its own, so a later change to the caller's object is proved too.
+  const source = reviewedSourceGroup(sources, 'openai.chat-completions');
+  const other = structuredClone(createAdminConfiguration(sources.authoring, {
+    sourceEdits: { [source.groupId]: { listed: !source.discovery.listed } }, addresses: {},
+  }).compiled);
+  assert.notEqual(other.contentDigest, sources.compiled.contentDigest);
+  const owned = [installed.admit(other).input, installed.admit(other).input] as (typeof other)[];
+  assert.notEqual(owned[0], owned[1]);
+  for (const snapshot of owned) {
+    assert.notEqual(snapshot, other);
+    assert.equal(snapshot.contentDigest, other.contentDigest);
+    assertDeepFrozen(snapshot);
+  }
+  assert.equal(Object.isFrozen(other), false);
+  assert.equal(validations, 4, 'a caller-owned document is proved on every admission');
+  other.deployments[0]!.upstreamModelId = 'fixture-tampered-between-admissions';
+  assert.throws(() => installed.admit(other), /content digest does not match/);
+  assert.equal(validations, 5);
   const foreign = Object.freeze({ ...admitted.composition.behaviors, getBehaviorContract: () => undefined });
   assert.throws(() => admitted.composition.validator.validate(admitted.input, foreign), /does not own|contract|capabilit/);
+});
+
+test('an authority with built-in routers admits its installed document once, and proves anything that differs from it', () => {
+  const installed = builtInRouterTestAuthority();
+  const admitted = installed.authority;
+  const plan = admitted.composition.admittedPlan!;
+  assert.ok(plan.installedRouters.length > 0);
+  // Its own initial compilation is the admitted snapshot, shared frozen with every reader.
+  const initial = installed.initialAdminConfiguration;
+  assert.equal(installed.initialAdminConfiguration, initial);
+  assert.equal(initial.compiled, admitted.input);
+  assertDeepFrozen(initial);
+  for (const again of [installed.admit(initial.compiled, installed.authoring), installed.admit(structuredClone(admitted.input), structuredClone(installed.authoring))]) {
+    assert.equal(again.input, admitted.input);
+    assert.equal(again.composition.admittedPlan, plan);
+  }
+
+  // The installed content is its own proof only under the capability authority it was admitted with.
+  const foreign = Object.freeze({ ...admitted.composition.behaviors, getBehaviorContract: () => undefined });
+  for (const installedContent of [admitted.input, structuredClone(admitted.input)]) {
+    assert.throws(() => admitted.composition.validator.validate(installedContent, foreign), /does not own|contract|capabilit/);
+  }
+
+  // Altered content under the installed digest is refused as any altered document is.
+  const altered = structuredClone(admitted.input) as typeof admitted.input & { deploymentGroups: { discovery: { listed: boolean } }[] };
+  altered.deploymentGroups[0]!.discovery.listed = !altered.deploymentGroups[0]!.discovery.listed;
+  assert.throws(() => installed.admit(altered, installed.authoring), /content digest does not match/);
+
+  // A different document, honestly sealed, is admitted in full: its own snapshot and plan, with the routers resolved for it.
+  const member = installed.memberRoots!.members[0]!;
+  const edited = createAdminConfiguration(installed.authoring, { sourceEdits: { [member]: { enabled: false } }, addresses: {} }, undefined, installed.memberRoots);
+  const other = installed.admit(edited.compiled, edited.compiledAuthoring);
+  assert.notEqual(other.input, admitted.input);
+  assert.equal((other.input as { contentDigest: string }).contentDigest, edited.compiled.contentDigest);
+  const otherPlan = other.composition.admittedPlan!;
+  assert.notEqual(otherPlan, plan);
+  assert.notDeepEqual(otherPlan.detachedRouterReview, plan.detachedRouterReview);
 });
 
 test('private immutable factories deeply freeze selected values even when their roots were already frozen', () => {

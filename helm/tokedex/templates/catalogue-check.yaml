@@ -1,0 +1,172 @@
+{{- /*
+Before `helm upgrade` or `helm rollback` changes anything, the check Job runs
+the new image's catalogue review against the store, read-only, while the
+running gateway keeps serving (files/catalogue-check.mjs). When the upgrade
+needs approval that catalogue.acknowledge does not give, or the store must not
+be upgraded at all, the Job fails, so Helm stops at once and the Job's log
+carries the gateway's message.
+
+tokedex.catalogueCheckSkipped says when there is no check; the gateway then
+reviews the catalogue as it starts, and NOTES.txt says so.
+*/ -}}
+{{- if not (include "tokedex.catalogueCheckSkipped" .) }}
+{{- $name := include "tokedex.fullname" . }}
+{{- $bundled := eq .Values.postgresql.mode "bundled" }}
+{{- /* A ServiceAccount this upgrade creates does not exist yet when the hook runs. */ -}}
+{{- $serviceAccount := include "tokedex.serviceAccountName" . }}
+{{- if and .Release.IsUpgrade .Values.serviceAccount.create (not (lookup "v1" "ServiceAccount" .Release.Namespace $serviceAccount)) }}
+{{- $serviceAccount = "default" }}
+{{- end }}
+{{- /* The check reads no Redis: an upgrade that adds Redis, or runs while it is down, still checks. */ -}}
+{{- $env := list }}
+{{- range include "tokedex.gatewayEnv" . | fromYamlArray }}
+{{- if not (has .name (list "TOKEDEX_REDIS_URL" "TOKEDEX_BUNDLED_REDIS_PASSWORD")) }}
+{{- $env = append $env . }}
+{{- end }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-catalogue-check
+  labels:
+    {{- include "tokedex.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migration
+  annotations:
+    # helm rollback runs the hooks of the revision it returns to, so with this
+    # chart there a rollback to an image older than the stored catalogue stops too.
+    helm.sh/hook: pre-upgrade,pre-rollback
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    # Helm 4 prints the Job's log; with Helm 3, read it with kubectl logs.
+    helm.sh/hook-output-log-policy: hook-succeeded,hook-failed
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "tokedex.selectorLabels" . | nindent 8 }}
+        # The bundled backends' network policy admits the gateway and its
+        # migration and check Jobs; the release that runs now holds that policy.
+        app.kubernetes.io/component: migration
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $serviceAccount | quote }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      enableServiceLinks: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq .Values.persistence.accessMode "ReadWriteOnce" }}
+      {{- /*
+      A ReadWriteOnce claim mounts only on the node of the gateway Pods that hold
+      it, so the check prefers their node and tolerates a cordon there. Nothing
+      here is required: when no gateway Pod is scheduled, as after scale-to-zero
+      or with its node pool gone, the check still schedules, preferring the
+      values' placement. The scheduler scores these preferences when the check
+      starts, so a rollback that replays this hook follows the gateway too.
+      */}}
+      {{- $preferences := list }}
+      {{- with .Values.nodeSelector }}
+      {{- $expressions := list }}
+      {{- range $key, $value := . }}
+      {{- $expressions = append $expressions (dict "key" $key "operator" "In" "values" (list $value)) }}
+      {{- end }}
+      {{- $preferences = append $preferences (dict "weight" 1 "preference" (dict "matchExpressions" $expressions)) }}
+      {{- end }}
+      {{- with .Values.affinity.nodeAffinity }}
+      {{- range dig "requiredDuringSchedulingIgnoredDuringExecution" "nodeSelectorTerms" (list) . }}
+      {{- $preferences = append $preferences (dict "weight" 1 "preference" .) }}
+      {{- end }}
+      {{- range dig "preferredDuringSchedulingIgnoredDuringExecution" (list) . }}
+      {{- $preferences = append $preferences . }}
+      {{- end }}
+      {{- end }}
+      tolerations:
+        {{- with .Values.tolerations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        - key: node.kubernetes.io/unschedulable
+          operator: Exists
+          effect: NoSchedule
+      affinity:
+        {{- with $preferences }}
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            {{- toYaml . | nindent 12 }}
+        {{- end }}
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "tokedex.gatewaySelector" . | nindent 20 }}
+      {{- else }}
+      {{- /* A ReadWriteMany claim mounts anywhere, so the check takes the values' placement. */}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity.nodeAffinity }}
+      affinity:
+        nodeAffinity:
+          {{- toYaml . | nindent 10 }}
+      {{- end }}
+      {{- end }}
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ include "tokedex.stateClaim" . | quote }}
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: check
+          image: {{ include "tokedex.image" .Values.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            {{- toYaml $env | nindent 12 }}
+            - name: CHECK_POSTGRES_MODE
+              value: {{ .Values.postgresql.mode | quote }}
+            - name: CHECK_POSTGRES_HOST
+              value: {{ ternary (printf "%s-postgresql" $name) "" $bundled | quote }}
+          command: ["node", "--input-type=module", "-e"]
+          args:
+            - {{ .Files.Get "files/catalogue-check.mjs" | quote }}
+          volumeMounts:
+            - name: state
+              mountPath: /home/node/.tokedex
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml (dig "check" "resources" (dict "requests" (dict "cpu" "50m" "memory" "256Mi")) (.Values.catalogue | default dict)) | nindent 12 }}
+{{- end }}

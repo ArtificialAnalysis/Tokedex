@@ -29,7 +29,11 @@ import {
   replayUnready,
 } from "../targets/compiled-route.ts";
 import { cellRequestBudget } from "../config/request-budgets.ts";
-import { buildMatrix, catalogueSlugs, manifestHash } from "../matrix/cells.ts";
+import {
+  buildMatrixCells,
+  catalogueSlugs,
+  manifestHash,
+} from "../matrix/cells.ts";
 
 import {
   FIDELITY_RULES,
@@ -62,11 +66,10 @@ import {
 } from "../report/classify.ts";
 import {
   buildContinuationLossCells,
+  continuationLossBundle,
   CONTINUATION_LOSS_STATE_MODELS,
-  continuationLossShardParts,
-  selectContinuationLossShard,
-  type ContinuationLossShard,
 } from "../matrix/continuation-loss-cells.ts";
+import { selectShard, type ReplayShard } from "../matrix/shards.ts";
 import {
   buildDirectGroupCells,
   DIRECT_GROUP_MODELS,
@@ -124,8 +127,9 @@ import {
 } from "../targets/capabilities.ts";
 import {
   compiledRoute,
+  slugBindings,
+  slugSourceFor,
   withMemberBindings,
-  targetSlugBindings,
 } from "../targets/slug-bindings.ts";
 import {
   COMPILED_PINNED_CELLS,
@@ -741,12 +745,35 @@ const PILOT_CELL_IDS = Object.freeze([
   "non-agent-transcript-replay::curl::responses::openai/gpt-6-luna::strict",
 ]);
 
-/** Scopes that partition `all`; CI replays one job per scope. */
+/** Scopes that partition `all`; CI replays each in shards, a file a shard. */
 const REPLAY_PARTITION_SCOPES: readonly string[] = Object.freeze([
   "non-agent",
   "agent-tool",
   "compaction",
 ]);
+
+/**
+ * The scopes a replay may run in shards, and what each keeps in one shard
+ * (see selectShard). A matrix scope keeps the fidelity policies of one
+ * scenario, client, protocol and slug together, so every shard runs each
+ * policy, client and protocol in equal measure.
+ */
+const SHARD_BUNDLES: Readonly<Record<string, (cell: MatrixCell) => string>> =
+  Object.freeze({
+    "continuation-loss": continuationLossBundle,
+    ...Object.fromEntries(
+      REPLAY_PARTITION_SCOPES.map((name) => [
+        name,
+        (cell: MatrixCell) =>
+          JSON.stringify([
+            cell.scenario,
+            cell.client,
+            cell.protocol,
+            cell.slug,
+          ]),
+      ]),
+    ),
+  });
 
 const SCOPE_PREDICATES: Readonly<
   Record<
@@ -1655,8 +1682,8 @@ async function resolveScope(
     fidelityRules?: readonly FidelityRule[];
     /** The `cells` scope's explicit cells, from the full matrix. */
     cellIds?: readonly string[];
-    /** A part of the continuation-loss, non-agent or agent-tool replay inventory. */
-    shard?: ContinuationLossShard;
+    /** One shard of a scope SHARD_BUNDLES names. */
+    shard?: ReplayShard;
   } = {},
 ): Promise<Scope> {
   if (HISTORICAL_RECORD_SCOPES.has(name)) {
@@ -1684,22 +1711,13 @@ async function resolveScope(
     );
   }
   const listed = name === CELLS_SCOPE;
-  const shardParts =
-    shard === undefined ? undefined : continuationLossShardParts(shard);
-  if (shard !== undefined) {
-    if (
-      (name !== "continuation-loss" &&
-        name !== "non-agent" &&
-        name !== "agent-tool") ||
-      record ||
-      gate
-    ) {
-      throw new Error(
-        "shards apply only to un-gated continuation-loss, non-agent and agent-tool replays",
-      );
-    }
-    if (shardParts === undefined)
-      throw new Error("replay shard must be index/total");
+  if (
+    shard !== undefined &&
+    (!Object.hasOwn(SHARD_BUNDLES, name) || record || gate)
+  ) {
+    throw new Error(
+      `shards apply only to un-gated replays of ${Object.keys(SHARD_BUNDLES).join(", ")}`,
+    );
   }
   if (listed !== (cellIds !== undefined)) {
     throw new Error(
@@ -1795,10 +1813,9 @@ async function resolveScope(
               ? buildDirectRecordCells()
               : providerPins
                 ? buildProviderPinCells()
-                : await buildMatrix({
-                    contract: matrixContract,
-                    cataloguePath,
-                    slugs: [
+                : buildMatrixCells(
+                    scopeAuthority,
+                    [
                       ...(slugs ?? (await catalogueSlugs(scopeAuthority))),
                       ...(environment.ENDPOINT_RECORDER_CAPTURE_PLAN ===
                       undefined
@@ -1809,7 +1826,8 @@ async function resolveScope(
                             ).slug as string,
                           ]),
                     ],
-                  });
+                    { contract: matrixContract },
+                  );
   // A pin that names no matrix cell is a silent no-op: the intended cell
   // would fail the gate with no hint a pin exists for it, and the stale
   // entry would linger against the documented ratchet.
@@ -1858,18 +1876,20 @@ async function resolveScope(
     cellIds === undefined
       ? scoped
       : listedCells(scoped, cellIds, validatedTargetKind, selectedPins);
-  const cells = Object.freeze(
-    shard === undefined || shardParts === undefined
-      ? selectedCells
-      : name === "continuation-loss"
-        ? selectContinuationLossShard(selectedCells, shard)
-        : selectedCells.filter(
-            (_, index) => index % shardParts.total === shardParts.index - 1,
-          ),
-  );
-  if (shard !== undefined && cells.length === 0) {
-    throw new Error(`the ${name} replay shard ${shard} selects no cells`);
-  }
+  // A shard deals the scope's whole inventory, static limitations included,
+  // so the shards' name filters partition the scope's as their cells do.
+  const shardCellIds =
+    shard === undefined
+      ? undefined
+      : new Set(
+          selectShard(
+            matrix.filter(predicate),
+            shard,
+            SHARD_BUNDLES[name]!,
+          ).map((cell) => cell.id),
+        );
+  const inShard = (cell: MatrixCell) => shardCellIds?.has(cell.id) ?? true;
+  const cells = Object.freeze(selectedCells.filter(inShard));
   if (zaiRecord && cells.length === 0)
     throw new Error(
       `${name} requires exposed native Chat models and recording cells; none are admitted`,
@@ -1886,12 +1906,16 @@ async function resolveScope(
   ) {
     throw new Error("a gate scope binds through compiled authority alone");
   }
-  const {
-    authority,
-    bindings: sourceBindings,
-    source,
-  } = await targetSlugBindings(
+  // The scope's routes come from the view it selected its cells on.
+  const authority = scopeAuthority;
+  const source = slugSourceFor(
     validatedTargetKind,
+    gate
+      ? { AA_ROUTER_INTEGRATION_SLUG_SOURCE: "compiled-authority" }
+      : environment,
+  );
+  const sourceBindings = slugBindings(
+    source,
     [
       ...(slugs ?? (await catalogueSlugs(scopeAuthority))),
       ...(environment.ENDPOINT_RECORDER_CAPTURE_PLAN === undefined
@@ -1909,10 +1933,7 @@ async function resolveScope(
       ...(directRecord ? DIRECT_RECORD_MODELS : []),
       ...(providerPins ? PROVIDER_PIN_MODELS : []),
     ],
-    gate
-      ? { AA_ROUTER_INTEGRATION_SLUG_SOURCE: "compiled-authority" }
-      : environment,
-    cataloguePath,
+    authority,
   );
   const liveRecord = [
     "live-record",
@@ -2149,7 +2170,8 @@ async function resolveScope(
             (cell) =>
               cell.static_limitation !== undefined &&
               predicate(cell) &&
-              !excludedSlugs.includes(cell.slug),
+              !excludedSlugs.includes(cell.slug) &&
+              inShard(cell),
           ),
         ]
       : [...included, ...reportOnly];

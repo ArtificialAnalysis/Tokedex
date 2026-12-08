@@ -1,7 +1,7 @@
 // The built Docker image's runner and readiness lifecycle: late runner output,
 // probe cancellation, suite image aliases, and a gateway that starts slowly or
-// exits while starting. The relay, call binding and extracted launcher cases are
-// in built-docker-image.relay.gateway-artifact.ts; the other built Docker image
+// exits while starting. The relay and call binding cases are in
+// built-docker-image.relay.gateway-artifact.ts; the other built Docker image
 // cases are in the sibling built-docker-image.*.gateway-artifact.ts files.
 import assert from "node:assert/strict";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -11,7 +11,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import {
   buildDockerSuiteImageV2,
   docker,
-  dockerMatrixResources,
+  dockerSuiteImageTag,
   removeDockerSuiteImageV2,
   tagDockerSuiteImageV2,
   withActualDockerRelayReadinessV2,
@@ -59,10 +59,10 @@ test("Docker gateway readiness probe receives and rejects controller cancellatio
 });
 
 test("Docker host image aliases retain the suite image after case cleanup", async () => {
-  const resources = dockerMatrixResources;
-  assert.ok(resources);
+  const suiteTag = dockerSuiteImageTag;
+  assert.ok(suiteTag);
   const tag = `tokedex-post-sdk-alias:${postSdkResourceIdV2()}`;
-  const imageId = () => runDockerCommandV2(["image", "inspect", "--format", "{{.Id}}", resources.tag]);
+  const imageId = () => runDockerCommandV2(["image", "inspect", "--format", "{{.Id}}", suiteTag]);
   const original = await imageId();
   try {
     await tagDockerSuiteImageV2(tag);

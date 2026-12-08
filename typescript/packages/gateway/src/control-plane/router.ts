@@ -106,6 +106,8 @@ export interface ControlPlaneDeps {
    * gate in front of it.
    */
   readonly env: EnvSource;
+  /** The key references the deployer's provider key pools serve, so the key list counts a pool as a key. */
+  readonly pooledReferences?: ReadonlySet<string>;
   /** Present only for the gateway; legacy controls remain unchanged. */
   readonly compiledGroups?: CompiledGroupManager;
   /** Present only where the gateway keeps admin intent. */
@@ -788,7 +790,9 @@ export function createControlPlaneApp(deps: ControlPlaneDeps) {
     });
   }
 
-  const list = app.get('/keys', (c) => c.json(listCredentialBindings(deps.controller.state(), deps.env, deps.custody.resolveBinding), 200));
+  const list = app.get('/keys', (c) => c.json(listCredentialBindings(deps.controller.state(), deps.env, {
+    unseal: deps.custody.resolveBinding, sealedReady: (state, name) => deps.custody.isBindingReady(state, name),
+    ...(deps.pooledReferences === undefined ? {} : { pooledReferences: deps.pooledReferences }) }), 200));
 
   const set = app.put('/keys/:name', async (c) => {
     const name = c.req.param('name');
@@ -830,8 +834,8 @@ export function createControlPlaneApp(deps: ControlPlaneDeps) {
         const current = deps.controller.state();
         // Checked against THIS snapshot, the one the seal and the write use: a catalogue that rebinds the
         // name between attempts is seen by the attempt that would write.
-        if ('value' in body) assertCredentialValue(current, name, body.value);
-        if ('jsonCredential' in body) assertJsonCredentialWrite(current, name, body.jsonCredential);
+        if ('value' in body) assertCredentialValue(current, name, body.value, deps.env);
+        if ('jsonCredential' in body) assertJsonCredentialWrite(current, name, body.jsonCredential, deps.env);
         const writes = 'value' in body ? new Map([[name, body.value]]) : 'jsonCredential' in body ? new Map([[name, body.jsonCredential]]) : configurationWrites(current, deps.env, name, body.configuration,
           readProviderSetting(current, deps.env, deps.custody.resolveBinding), deps.custody.isBindingReady);
         const staged = new Map<string, StagedCredential>();

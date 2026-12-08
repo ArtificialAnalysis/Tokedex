@@ -29,7 +29,7 @@ use tokedex_engine::EngineOptions as RouterOptions;
 
 use tokedex_anthropic as anthropic;
 use tokedex_anthropic::AnthropicOptions;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::canonical_execution::stream_response;
 use tokedex_core::router::create_router;
 
@@ -206,11 +206,7 @@ async fn compiled_messages_error_events_fail_responses_and_refuse_lossy_chat_pro
         .as_str()
         .unwrap()
         .to_owned();
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &["fixture-stream-errors"]);
     for chat in [false, true] {
         let transport = Arc::new(ErrorFrame {
             category: "invalid_request_error",

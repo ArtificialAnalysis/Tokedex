@@ -4,6 +4,7 @@ import { assertArtifactDigest } from "@tokedex/provider-configuration/artifact-d
 import { CATALOGUE_RUNTIME_SCHEMA_VERSION, readCatalogueRuntime, type CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import { ModelGroupStrategyRegistrySnapshotSchema, type ModelGroupStrategyRegistrySnapshot } from "@tokedex/provider-configuration/schemas";
 import type { ModelMetadataArtifact } from "@tokedex/provider-configuration/model-metadata";
+import { shippedBuildValidatedAuthority } from "./installed-build-validated.js";
 
 type InstalledCatalogueRuntime = CatalogueRuntime & {
   readonly registries: CatalogueRuntime['registries'] & { readonly modelGroupStrategy: ModelGroupStrategyRegistrySnapshot };
@@ -21,11 +22,19 @@ function freeze<Value>(value: Value): Value {
 let runtime: InstalledCatalogueRuntime | undefined;
 let modelGroupStrategies: ModelGroupStrategyRegistrySnapshot | undefined;
 
-/** Validate the complete installed authority before any production factory uses it. */
+/**
+ * Admit the complete installed authority before any production factory uses
+ * it. Every section is parsed and checked against its own seal on each first
+ * read. The compiled document's complete validation is taken from the package
+ * build when its record names this document's content digest; a document the
+ * build did not prove, or one changed since, is validated in full here.
+ */
 export function getInstalledRuntime(): InstalledCatalogueRuntime {
   if (runtime !== undefined) return runtime;
   try {
-    const reviewed = readCatalogueRuntime(catalogueRuntime);
+    const buildValidated = shippedBuildValidatedAuthority();
+    const reviewed = readCatalogueRuntime(catalogueRuntime,
+      buildValidated === undefined ? {} : { buildValidatedCompiledDigest: buildValidated.compiledContentDigest });
     const strategies = reviewed.registries.modelGroupStrategy;
     const metadata = reviewed.modelMetadata;
     if (strategies === undefined || metadata === undefined) {

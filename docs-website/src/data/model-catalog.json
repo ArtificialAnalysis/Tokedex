@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:738f0d4f329f211802c95184da3e7c80960c72362cc29db7914f46965b4c0559",
-  "metadataDigest": "sha256:0f151fd9c6e3e15189892df2792f078161545ee5770aeeb0198f4d6e160b365b",
+  "authorityDigest": "sha256:74594ab0573344d78cbb6f8bc41ecf75c0f525ad37fa71ea1e16f1d8788362ef",
+  "metadataDigest": "sha256:ed9f46897e201771a6296faf6abc964bcc27596a5e47c52a95ed7300d2f8740a",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -1053,6 +1053,7 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "verda-chat-completions--deepseek-4-1-flash-1017--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "deepseek-chat-completions--deepseek-flash--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
@@ -1070,6 +1071,7 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "verda-chat-completions--deepseek-4-1-flash-1017--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "deepseek-chat-completions--deepseek-flash--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
@@ -1087,6 +1089,7 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "verda-chat-completions--deepseek-4-1-flash-1017--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "deepseek-chat-completions--deepseek-flash--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
@@ -1535,7 +1538,6 @@
       "deploymentIds": [
         "baseten-chat-completions--meta-models/muse-spark-open--default",
         "fireworks-chat-completions--accounts/fireworks/models/muse-spark-open--default",
-        "nebius-chat-completions--meta-models/muse-spark-open--default",
         "togetherai-chat-completions--meta-models/Muse-Spark-Open-816B-A42B--default"
       ]
     },
@@ -1548,7 +1550,6 @@
       "deploymentIds": [
         "baseten-chat-completions--meta-models/muse-spark-open--default",
         "fireworks-chat-completions--accounts/fireworks/models/muse-spark-open--default",
-        "nebius-chat-completions--meta-models/muse-spark-open--default",
         "togetherai-chat-completions--meta-models/Muse-Spark-Open-816B-A42B--default"
       ]
     },
@@ -1561,7 +1562,6 @@
       "deploymentIds": [
         "baseten-chat-completions--meta-models/muse-spark-open--default",
         "fireworks-chat-completions--accounts/fireworks/models/muse-spark-open--default",
-        "nebius-chat-completions--meta-models/muse-spark-open--default",
         "togetherai-chat-completions--meta-models/Muse-Spark-Open-816B-A42B--default"
       ]
     },
@@ -2004,6 +2004,7 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
+        "verda-chat-completions--kimi-k3-1-pro--default",
         "kimi-chat-completions--kimi-k3.1-pro--default",
         "baseten-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
         "digitalocean-chat-completions--kimi-k3.1-pro--default",
@@ -2052,6 +2053,7 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
+        "verda-chat-completions--kimi-k3-1-pro--default",
         "kimi-chat-completions--kimi-k3.1-pro--default",
         "baseten-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
         "digitalocean-chat-completions--kimi-k3.1-pro--default",
@@ -2070,6 +2072,7 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
+        "verda-chat-completions--kimi-k3-1-pro--default",
         "kimi-chat-completions--kimi-k3.1-pro--default",
         "baseten-chat-completions--moonshotai/Kimi-K3.1-Pro--default",
         "digitalocean-chat-completions--kimi-k3.1-pro--default",
@@ -2838,36 +2841,6 @@
       "listed": true,
       "deploymentIds": [
         "novita-chat-completions--moonshotai/kimi-k2-instruct--default"
-      ]
-    },
-    {
-      "groupId": "novita-qwen3-vl-30b-a3b-instruct-chat-completions",
-      "publicModelId": "qwen/qwen3-vl-30b-a3b-instruct",
-      "clientDialectId": "openai.chat-completions",
-      "enabled": true,
-      "listed": true,
-      "deploymentIds": [
-        "novita-chat-completions--qwen/qwen3-vl-30b-a3b-instruct--default"
-      ]
-    },
-    {
-      "groupId": "novita-qwen3-vl-30b-a3b-instruct-messages",
-      "publicModelId": "qwen/qwen3-vl-30b-a3b-instruct",
-      "clientDialectId": "anthropic.messages",
-      "enabled": true,
-      "listed": true,
-      "deploymentIds": [
-        "novita-chat-completions--qwen/qwen3-vl-30b-a3b-instruct--default"
-      ]
-    },
-    {
-      "groupId": "novita-qwen3-vl-30b-a3b-instruct-responses",
-      "publicModelId": "qwen/qwen3-vl-30b-a3b-instruct",
-      "clientDialectId": "openai.responses",
-      "enabled": true,
-      "listed": true,
-      "deploymentIds": [
-        "novita-chat-completions--qwen/qwen3-vl-30b-a3b-instruct--default"
       ]
     },
     {
@@ -8650,24 +8623,6 @@
       }
     },
     {
-      "endpointId": "nebius-chat-completions--meta-models/muse-spark-open",
-      "prices": {
-        "input": "1.25",
-        "output": "4.25",
-        "cachedInput": "0.15",
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-30"
-        }
-      }
-    },
-    {
       "endpointId": "nebius-chat-completions--moonshotai/Kimi-K3.1-Pro",
       "prices": {
         "input": "2",
@@ -8943,24 +8898,6 @@
         "input": "0.8",
         "output": "3.4",
         "cachedInput": "0.16",
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-30"
-        }
-      }
-    },
-    {
-      "endpointId": "novita-chat-completions--qwen/qwen3-vl-30b-a3b-instruct",
-      "prices": {
-        "input": "0.2",
-        "output": "0.7",
-        "cachedInput": null,
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
@@ -10736,24 +10673,6 @@
       }
     },
     {
-      "endpointId": "siliconflow-chat-completions--google/gemma-4-31B-it",
-      "prices": {
-        "input": "0.75",
-        "output": "1",
-        "cachedInput": null,
-        "cacheWrite": null,
-        "cacheWriteLong": null,
-        "tiers": [],
-        "toolCalls": {}
-      },
-      "sources": {
-        "rates": {
-          "kind": "capture",
-          "capturedAt": "2026-11-30"
-        }
-      }
-    },
-    {
       "endpointId": "siliconflow-chat-completions--meituan-longcat/LongCat-2.0",
       "prices": {
         "input": "0.75",
@@ -11164,6 +11083,43 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-26"
+        }
+      }
+    },
+    {
+      "endpointId": "verda-chat-completions--deepseek-4-1-flash-1017",
+      "prices": {
+        "input": "0.075",
+        "output": "0.3",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://api.verda.com/v1/inference/catalog",
+          "retrievedAt": "2026-12-07"
+        }
+      }
+    },
+    {
+      "endpointId": "verda-chat-completions--kimi-k3-1-pro",
+      "prices": {
+        "input": "1.9",
+        "output": "9.5",
+        "cachedInput": "0.19",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-07"
         }
       }
     },
@@ -15842,20 +15798,6 @@
           "costPerTask": null,
           "timePerTask": null,
           "medianAnswerOutputTokensPerSecond": 149.568638721065
-        }
-      ]
-    },
-    {
-      "modelId": "aa-release:qwen3-vl-30b-a3b-instruct",
-      "variants": [
-        {
-          "variantId": "non-reasoning",
-          "effort": null,
-          "reasoning": false,
-          "intelligenceIndex": null,
-          "costPerTask": null,
-          "timePerTask": null,
-          "medianAnswerOutputTokensPerSecond": 51.1799646616167
         }
       ]
     },

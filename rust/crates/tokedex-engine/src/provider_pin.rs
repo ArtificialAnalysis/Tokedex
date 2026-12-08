@@ -524,8 +524,7 @@ impl CompiledEngine {
             continuation,
             |id| known.contains(id),
             |target| {
-                crate::routing::custom_server(target)
-                    || self.credential(&target.deployment).is_some()
+                crate::routing::custom_server(target) || self.credential_ready(&target.deployment)
             },
         )
     }

@@ -1,5 +1,5 @@
 import { readMessagesWire } from '@tokedex/provider-configuration/native-registry/anthropic-messages';
-import { staticAuthProfiles } from '@tokedex/provider-configuration';
+import { staticAuthProfiles, workloadIdentityBindings } from '@tokedex/provider-configuration';
 import { AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST, MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
 import { VERTEX_CHAT_HOST, VERTEX_HOSTS, VERTEX_SERVICE_ACCOUNT_PROFILE, VERTEX_SERVICE_ACCOUNT_PROFILE_ID } from '@tokedex/provider-configuration/vertex-hosts';
 import { BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST, BEDROCK_RUNTIME_RESPONSES_HOST } from '@tokedex/provider-configuration/bedrock-hosts';
@@ -8,7 +8,7 @@ import { createCompiledAnthropicClient } from '@tokedex/anthropic';
 import { createCompiledBedrockConverseClient } from '@tokedex/bedrock';
 import { createCompiledCohereClient } from '@tokedex/cohere';
 import type { ProviderClient } from '@tokedex/core';
-import { companionReferences } from '@tokedex/core/provider-utils';
+import { companionReferences, type WorkloadIdentityProfile } from '@tokedex/core/provider-utils';
 import { canonicalJson, type JsonValue } from '@tokedex/provider-configuration/strategy';
 import { createCompiledRequestGuard, type RawCarrierRule } from '@tokedex/codecs/internal/compiled-request-guard';
 import { anthropicBlocksHave, geminiContentHas, responsesItemsHave, responsesPromptHas, type InputModality } from '@tokedex/codecs/internal/input-modalities';
@@ -596,6 +596,23 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
   }
 }
 
+/**
+ * The reviewed workload identity of a deployment: only a first-party trusted
+ * implementation's own Provider at its reviewed origin has one.
+ */
+export function workloadIdentityOf(deployment: { readonly trustedImplementationId: string; readonly providerId: string; readonly providerApiOrigin?: string }): WorkloadIdentityProfile | undefined {
+  if (!Object.hasOwn(workloadIdentityBindings, deployment.trustedImplementationId)) return undefined;
+  const binding = workloadIdentityBindings[deployment.trustedImplementationId as keyof typeof workloadIdentityBindings];
+  if (binding.providerId !== deployment.providerId || binding.origin !== deployment.providerApiOrigin) return undefined;
+  const { providerId: _providerId, origin: _origin, ...profile } = binding;
+  return Object.freeze(profile);
+}
+
+/** Every binding that holds a workload identity principal, with its Provider. */
+export function workloadIdentityBindingCredentials(): readonly { readonly providerId: string; readonly credential: string; readonly exchange: WorkloadIdentityProfile['exchange'] }[] {
+  return Object.values(workloadIdentityBindings).map(({ providerId, reference, exchange }) => Object.freeze({ providerId, credential: reference, exchange }));
+}
+
 /** The Provider and credential name of every trusted binding, for hosts that must never hand those names to anything else. */
 export function trustedBindingCredentials(): readonly { readonly providerId: string; readonly credential: string }[] {
   const bindings = [...TRUSTED_BINDINGS.values()].flatMap(({ providerId, credential }) => {
@@ -608,7 +625,7 @@ export function trustedBindingCredentials(): readonly { readonly providerId: str
     .map((name) => Object.freeze({ providerId: row.providerId, credential: name })));
   // The Bedrock rows (Mantle, InvokeModel and Converse) share one key pair; list each name once.
   const seen = new Set<string>();
-  return [...bindings, ...companions].filter(({ providerId, credential }) => {
+  return [...bindings, ...companions, ...workloadIdentityBindingCredentials().map(({ providerId, credential }) => ({ providerId, credential }))].filter(({ providerId, credential }) => {
     const key = `${providerId}\u0000${credential}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -632,8 +649,8 @@ function signingRows(): readonly { readonly providerId: string; readonly credent
 
 /** Every credential a reviewed row exchanges for a token. None is ever a bearer key or a pool entry. */
 export function exchangeBindingCredentials(): readonly string[] {
-  // Snowflake's key signs rather than exchanges; signingBindingCredentials names it.
-  return [...new Set(VERTEX_HOSTS.map((host) => host.credential))];
+  // Snowflake's key signs rather than exchanges; signingBindingCredentials names it. A workload identity principal is exchanged.
+  return [...new Set([...VERTEX_HOSTS.map((host) => host.credential), ...workloadIdentityBindingCredentials().map(({ credential }) => credential)])];
 }
 
 /** Every name a reviewed signing row reads: its secret and its companions. None is ever a bearer key. */

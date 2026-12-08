@@ -89,12 +89,12 @@ def installation(
         source.joinpath("canonical-ir.v1.json").read_bytes()
     )
     monkeypatch.setattr(catalogue, "runtime_assets", lambda: tmp_path)
-    for name in ("_installed_runtime", "_installed_facts"):
+    for name in ("_installed_runtime_json", "_installed_facts"):
         getattr(catalogue, name).cache_clear()
     try:
         yield tmp_path, facts, sidecar
     finally:
-        for name in ("_installed_runtime", "_installed_facts"):
+        for name in ("_installed_runtime_json", "_installed_facts"):
             getattr(catalogue, name).cache_clear()
 
 

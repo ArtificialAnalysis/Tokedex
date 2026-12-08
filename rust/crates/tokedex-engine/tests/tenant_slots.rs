@@ -171,125 +171,11 @@ fn narrowed_authority() -> (Value, Value) {
                 .map(|member| member["deploymentGroups"].as_array().unwrap().len())
                 .sum::<usize>()
         })
+        .unwrap()["publicModelId"]
+        .as_str()
         .unwrap()
-        .clone();
-    let mut group_ids = BTreeSet::from(["fixture-templated-group".to_owned()]);
-    for member in witness["models"].as_array().unwrap() {
-        for reference in member["deploymentGroups"].as_array().unwrap() {
-            group_ids.insert(reference["groupId"].as_str().unwrap().to_owned());
-        }
-    }
-    loop {
-        let before = group_ids.len();
-        for group in compiled["deploymentGroups"].as_array().unwrap() {
-            if !group_ids.contains(group["groupId"].as_str().unwrap()) {
-                continue;
-            }
-            for rule in group["routing"]["fallbackRules"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
-                for id in rule["fallbackGroupIds"].as_array().into_iter().flatten() {
-                    group_ids.insert(id.as_str().unwrap().to_owned());
-                }
-            }
-            for route in group["routing"]["capabilityRoutes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
-                group_ids.insert(route["groupId"].as_str().unwrap().to_owned());
-            }
-        }
-        if group_ids.len() == before {
-            break;
-        }
-    }
-    compiled["deploymentGroups"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|group| group_ids.contains(group["groupId"].as_str().unwrap()));
-    let deployment_ids: BTreeSet<_> = compiled["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|group| group["deploymentIds"].as_array().unwrap())
-        .map(|id| id.as_str().unwrap().to_owned())
-        .collect();
-    compiled["deployments"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|candidate| deployment_ids.contains(candidate["deploymentId"].as_str().unwrap()));
-    let groups = compiled["deploymentGroups"].clone();
-    for (field, reference, id) in [
-        (
-            "projectionContracts",
-            "projectionContract",
-            "projectionContractId",
-        ),
-        ("routingStrategies", "routingStrategy", "routingStrategyId"),
-    ] {
-        compiled[field]
-            .as_array_mut()
-            .unwrap()
-            .retain(|definition| {
-                groups
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|group| group[reference][id] == definition[id])
-            });
-    }
-    compiled["modelGroupStrategies"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|strategy| {
-            strategy["modelGroupStrategyId"]
-                == witness["modelGroupStrategy"]["modelGroupStrategyId"]
-                && strategy["modelGroupStrategyVersion"]
-                    == witness["modelGroupStrategy"]["modelGroupStrategyVersion"]
-        });
-    compiled["modelGroups"] = json!([witness]);
-    fn references(value: &Value, contracts: &mut BTreeSet<String>, domains: &mut BTreeSet<String>) {
-        match value {
-            Value::Array(values) => {
-                for value in values {
-                    references(value, contracts, domains);
-                }
-            }
-            Value::Object(fields) => {
-                for (key, value) in fields {
-                    if key == "behaviorContractId" {
-                        contracts.insert(value.as_str().unwrap().to_owned());
-                    }
-                    if key == "parameterDomainId" {
-                        domains.insert(value.as_str().unwrap().to_owned());
-                    }
-                    references(value, contracts, domains);
-                }
-            }
-            _ => {}
-        }
-    }
-    let mut contracts = BTreeSet::new();
-    let mut domains = BTreeSet::new();
-    for field in [
-        "deployments",
-        "deploymentGroups",
-        "projectionContracts",
-        "routingStrategies",
-    ] {
-        references(&compiled[field], &mut contracts, &mut domains);
-    }
-    compiled["behaviorContractDefinitions"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|row| contracts.contains(row["behaviorContractId"].as_str().unwrap()));
-    compiled["parameterDomainDefinitions"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|row| domains.contains(row["parameterDomainId"].as_str().unwrap()));
+        .to_owned();
+    common::narrow_authority(&mut compiled, &["fixture-templated", &witness]);
     // Only the authored singleton is listed; discovery must not resolve unrelated
     // retained dependency witnesses when this test calls models().
     for group in compiled["deploymentGroups"].as_array_mut().unwrap() {
@@ -349,7 +235,7 @@ fn engine(
 
 #[tokio::test]
 async fn a_deployment_on_a_tenant_templated_host_serves_buffered_and_streamed() {
-    let (authority, deployment) = authority();
+    let (authority, deployment) = narrowed_authority();
     let (engine, transport, reads) =
         engine(authority, &deployment, Some("synthetic-resource"), 200);
     assert!(engine.models().contains(&"fixture-templated".to_owned()));
@@ -390,7 +276,7 @@ async fn a_deployment_on_a_tenant_templated_host_serves_buffered_and_streamed() 
 
 #[tokio::test]
 async fn readiness_and_dispatch_use_distinct_slots_and_only_dispatch_is_scrubbed() {
-    let (authority, deployment) = authority();
+    let (authority, deployment) = narrowed_authority();
     let reference = deployment["slotResolverRefs"]
         .as_object()
         .unwrap()
@@ -459,7 +345,7 @@ async fn readiness_and_dispatch_use_distinct_slots_and_only_dispatch_is_scrubbed
 
 #[tokio::test]
 async fn continuation_pins_the_deployment_not_resolved_slot_or_credential_values() {
-    let (authority, deployment) = authority();
+    let (authority, deployment) = narrowed_authority();
     let reference = deployment["slotResolverRefs"]
         .as_object()
         .unwrap()
@@ -553,7 +439,7 @@ impl HttpTransport for ToolRecorded {
 
 #[tokio::test]
 async fn tool_leases_pin_the_deployment_not_resolved_slot_or_credential_values() {
-    let (authority, deployment) = authority();
+    let (authority, deployment) = narrowed_authority();
     let reference = deployment["slotResolverRefs"]
         .as_object()
         .unwrap()
@@ -712,7 +598,7 @@ async fn a_resealed_slot_reference_remap_refuses_the_old_authority_record() {
 
 #[tokio::test]
 async fn missing_or_invalid_slots_are_unready_before_credentials_or_dispatch() {
-    let (authority, deployment) = authority();
+    let (authority, deployment) = narrowed_authority();
     for value in [
         None,
         Some(""),
@@ -1338,7 +1224,7 @@ async fn alias_slot_reference_is_unready_before_lookup_or_dispatch() {
 
 #[tokio::test]
 async fn resolved_slot_values_are_scrubbed_from_public_upstream_errors() {
-    let (authority, deployment) = authority();
+    let (authority, deployment) = narrowed_authority();
     for status in [400, 401, 403, 404, 429, 503] {
         let (engine, transport, _) = engine(
             authority.clone(),

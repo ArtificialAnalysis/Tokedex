@@ -11,6 +11,7 @@ import { COMPILED_GATEWAY_AUTHORING } from '@tokedex/provider-runtime-assets/com
 import { formatMasterKeyRotatedNotice } from '../cli-output.js';
 import { adminCommandTarget, runCatalogueCommand } from '../compiled/admin-command.js';
 import { verifyAdminState } from '../compiled/admin-lifecycle.js';
+import type { AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import type { StoreState } from '../config/store-state.js';
 import { CatalogueOutOfSync } from '../config/split-store.js';
@@ -38,6 +39,8 @@ export interface AdminContext {
   readonly terminal?: TerminalStreams;
   /** Backend warnings; never carries a credential. */
   readonly warn?: (message: string) => void;
+  /** The authority every operation runs on; the shipped one unless a test gives another. */
+  readonly installed?: AdminInstalledAuthority;
 }
 
 export type AdminInput = Readonly<Record<string, string | boolean | undefined>>;
@@ -55,7 +58,7 @@ function operation(run: (input: AdminInput, context: AdminContext) => Promise<Re
     try {
       const env = { ...context.env };
       if (env[GATEWAY_STATE_DIR_ENV]?.trim()) {
-        const options = storeOptions(input, env, context.warn, false);
+        const options = storeOptions(input, env, context, false);
         configureGatewayStatePaths(env, options.storePath === undefined ? resolveGatewayStateDirectory(env) : dirname(options.storePath));
       }
       return { ok: true, data: publicFieldNames(await run(input, { ...context, env })) as Readonly<Record<string, unknown>> };
@@ -80,12 +83,15 @@ function text(input: AdminInput, name: string): string | undefined {
  */
 const READ_MIGRATE = 'off' as const;
 
-function storeOptions(input: AdminInput, env: EnvSource, warn: AdminContext['warn'], read: boolean): BackendsOptions {
+function storeOptions(input: AdminInput, env: EnvSource, { warn, installed }: Pick<AdminContext, 'warn' | 'installed'>, read: boolean): BackendsOptions {
   const store = text(input, 'store');
   const { storePath } = store === undefined ? {} : adminCommandTarget(['--store', store], env);
   const selectedPath = storePath ?? (env[GATEWAY_STATE_DIR_ENV]?.trim() && !env.TOKEDEX_DATABASE_URL?.trim()
     ? join(resolveGatewayStateDirectory(env), 'config.json') : undefined);
-  return { ...(selectedPath === undefined ? {} : { storePath: selectedPath }), ...(warn === undefined ? {} : { warn }), ...(read ? { migrate: READ_MIGRATE, readOnly: true } : {}) };
+  return {
+    ...(selectedPath === undefined ? {} : { storePath: selectedPath }), ...(warn === undefined ? {} : { warn }),
+    ...(installed === undefined ? {} : { installed }), ...(read ? { migrate: READ_MIGRATE, readOnly: true } : {}),
+  };
 }
 
 /** Internal argument vector for `dispatchVerb`; `--flag=value` so a value starting with `-` stays a value. */
@@ -112,9 +118,9 @@ async function runVerb(
   verb: (state: StoreState | undefined, custody: CredentialCustody) => Promise<VerbResult>
 ): Promise<Readonly<Record<string, unknown>>> {
   const { env } = context;
-  const backends = await createBackendsFromEnv(env, storeOptions(input, env, context.warn, read));
+  const backends = await createBackendsFromEnv(env, storeOptions(input, env, context, read));
   try {
-    return await runVerbWith(backends, env, verb);
+    return await runVerbWith(backends, context, verb);
   } finally {
     await backends.close();
   }
@@ -122,13 +128,14 @@ async function runVerb(
 
 async function runVerbWith(
   backends: Backends,
-  env: EnvSource,
+  { env, installed }: AdminContext,
   verb: (state: StoreState | undefined, custody: CredentialCustody) => Promise<VerbResult>
 ): Promise<Readonly<Record<string, unknown>>> {
+  const authoring = installed?.authoring ?? (COMPILED_GATEWAY_AUTHORING as CompiledGatewayAuthoring);
   const store = backends.configStore;
   const state = await store.read();
   if (state !== undefined) {
-    verifyAdminState(state, { authoring: COMPILED_GATEWAY_AUTHORING as CompiledGatewayAuthoring });
+    verifyAdminState(state, { authoring });
   }
   // The SAME custody the server uses, resolved from the same env — so a local
   // credential set and `PUT /control/keys/:name` produce the same envelope
@@ -144,7 +151,7 @@ async function runVerbWith(
     try {
       // Reconcile any incomplete intent at open, before this mutation.
       await coordinator.reconcile(state);
-      verifyAdminState(result.nextState, { authoring: COMPILED_GATEWAY_AUTHORING as CompiledGatewayAuthoring });
+      verifyAdminState(result.nextState, { authoring });
       await commitOfflineMutation({
         coordinator,
         store,
@@ -170,7 +177,7 @@ async function runVerbWith(
 }
 
 const verbOperation = (path: readonly string[], flags: Readonly<Record<string, string>> = {}, effect: 'read' | 'write' = 'write'): AdminOperation =>
-  operation((input, context) => runVerb(input, context, effect === 'read', (state) => dispatchVerb(state, verbArgv(path, input, flags), undefined, context.env)));
+  operation((input, context) => runVerb(input, context, effect === 'read', (state) => dispatchVerb(state, verbArgv(path, input, flags), context.installed, context.env)));
 const verbRead = (path: readonly string[], flags: Readonly<Record<string, string>> = {}): AdminOperation => verbOperation(path, flags, 'read');
 
 /**
@@ -187,7 +194,9 @@ const migrate = operation(async (input, context) => {
   }
   // Opening the backends runs the migrations in the requested mode; `check`
   // refuses pending migrations.
-  const backends = await createBackendsFromEnv(env, { migrate: mode, ...(context.warn === undefined ? {} : { warn: context.warn }) });
+  const backends = await createBackendsFromEnv(env, {
+    migrate: mode, ...(context.warn === undefined ? {} : { warn: context.warn }), ...(context.installed === undefined ? {} : { installed: context.installed }),
+  });
   try {
     const status = await backends.migrate('off');
     return { migrations: { mode: check ? 'check' : 'apply', applied: status.applied, pending: status.pending } };
@@ -206,7 +215,7 @@ const masterKeyRotate = operation(async (input, context) => {
   const env = { ...context.env };
   // Refuse a key spelled like an access token before the store is even opened.
   assertSuppliedMasterKeyShape(env);
-  const options = storeOptions(input, env, context.warn, false);
+  const options = storeOptions(input, env, context, false);
   const stateDirectory = options.storePath === undefined ? resolveGatewayStateDirectory(env) : dirname(options.storePath);
   // Existing quick-start installations keep their verifier root beside the saved key.
   if (env[GATEWAY_STATE_DIR_ENV]?.trim()) prepareGatewayStateKeys(env, stateDirectory);
@@ -262,11 +271,11 @@ const NO_PROMPT: PromptIo = {
   askHidden: () => Promise.reject(new GatewayError('Configuration', 'no terminal to prompt on')),
 };
 
-const catalogueOperation = (command: string, field: 'review' | 'status' | 'outcome'): AdminOperation => operation(async (input, context) => {
+const catalogueOperation = (command: string, field: 'review' | 'status' | 'check' | 'outcome'): AdminOperation => operation(async (input, context) => {
   const acknowledge = text(input, 'acknowledge');
   const backup = text(input, 'backup');
   const read = field !== 'outcome';
-  const { storePath } = storeOptions(input, context.env, context.warn, read);
+  const { storePath } = storeOptions(input, context.env, context, read);
   const argv = [
     command,
     ...(acknowledge === undefined ? [] : ['--acknowledge', acknowledge]),
@@ -274,7 +283,7 @@ const catalogueOperation = (command: string, field: 'review' | 'status' | 'outco
     ...(storePath === undefined ? [] : ['--store', storePath]),
   ];
   try {
-    return { [field]: JSON.parse(await runCatalogueCommand(argv, context.env, context.warn, undefined, read ? READ_MIGRATE : undefined)) as unknown };
+    return { [field]: JSON.parse(await runCatalogueCommand(argv, context.env, context.warn, context.installed, read ? READ_MIGRATE : undefined)) as unknown };
   } catch (error) {
     if ((command !== 'preview' && command !== 'apply') || !(error instanceof CatalogueOutOfSync) || error.recovery !== 'rebuild') throw error;
     const launcher = gatewayAdminLauncher(context.env);
@@ -298,6 +307,7 @@ export const adminOperations: Readonly<Record<string, AdminOperation>> = Object.
   'master-key.rotate': masterKeyRotate,
   'catalogue.preview': catalogueOperation('preview', 'review'),
   'catalogue.status': catalogueOperation('status', 'status'),
+  'catalogue.check': catalogueOperation('check', 'check'),
   'catalogue.acknowledge': catalogueOperation('acknowledge', 'outcome'),
   'catalogue.apply': catalogueOperation('apply', 'outcome'),
   'catalogue.rebuild': catalogueOperation('rebuild', 'outcome'),

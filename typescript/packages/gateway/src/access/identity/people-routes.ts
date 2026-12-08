@@ -69,7 +69,7 @@ import {
 } from '../contract/index.js';
 import { gateDecision, type AdminGradeResolver, type GateResourceResolver, type GateResourceResolvers } from '../control-gate.js';
 import { userGrants } from '../principal-grants.js';
-import type { FoundationAccessTx } from '../service.js';
+import { actorRef, type FoundationAccessTx } from '../service.js';
 import type { AccessModel } from '../snapshot-builder.js';
 import { userReachWitness } from '../user-reach.js';
 import {
@@ -110,11 +110,15 @@ import {
   normalizeEmail,
   parseRoleIntent,
   parseRoleScope,
+  linkFromEntity,
   sameScope,
   type IdentitySettings,
   type StoredInvite,
 } from './records.js';
 import { boundAuthEpoch } from './sessions.js';
+import { effectiveActive, type ScimUserRecord } from '../scim/records.js';
+import { holdsAddress } from '../scim/ownership.js';
+import { assertNotScimManaged, scimManagement, scimRecordsIn } from '../scim/scim-tx.js';
 import { completeSignIn } from './sign-in.js';
 
 export const SHOWN_ONCE_LINK = 'This link is shown once and works once. Send it over a channel you trust.';
@@ -263,6 +267,16 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
     return stopping.sort((left, right) => (String(left['keyId']) < String(right['keyId']) ? -1 : 1));
   }
 
+  /**
+   * The provider that provisions this person over SCIM: `idpActive` is what it
+   * says, `localHold` an administrator's Disable it does not undo, and
+   * `removed` that it deleted them; null when no provider pushes them.
+   */
+  function managedByView(userId: string, model: AccessModel): Record<string, unknown> | null {
+    const record = scimManagement(model.entities, userId);
+    return record === undefined ? null : { providerId: record.providerId, recordId: record.id, idpActive: record.idpActive, localHold: record.localHold, removed: record.state === 'tombstoned' };
+  }
+
   /** `activity`, when given, is the person's sign-in activity read already, so the view reads nothing more. */
   async function userView(principal: ControlPrincipal, user: UserRecord, options: { readonly self: boolean; readonly activity?: UserActivity }): Promise<Record<string, unknown>> {
     const model = service.model();
@@ -292,6 +306,7 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
       via: user.via,
       createdAt: isoOrNull(user.createdAt),
       createdBy: user.createdBy,
+      managedBy: managedByView(user.id, model),
       ...administration(principal, user),
       assignments: shown.map((assignment) => ({
         id: assignment.id,
@@ -489,6 +504,8 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
         prefetch: [credentialRef(userId)],
         plan: (tx) => {
           tx.users.assertMayActOn(userId);
+          // Break-glass is the sign-in that works when the provider does not; it is never one the provider manages.
+          if (breakGlass) assertNotScimManaged(tx, userId, 'break-glass');
           tx.users.updateUser(userId, (user) => ({ ...user, breakGlass }));
         },
       }, mutateOptions());
@@ -504,7 +521,10 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
         tx.users.assertMayActOn(userId);
         const user = tx.users.user(userId);
         if (user?.status === 'deprovisioned') throw new AccessApiError('invalid_transition', 'a deprovisioned user is terminal');
-        if (displayName !== undefined && user?.displayName !== displayName) tx.users.updateUser(userId, (current) => ({ ...current, displayName }));
+        if (displayName !== undefined && user?.displayName !== displayName) {
+          assertNotScimManaged(tx, userId, 'their name');
+          tx.users.updateUser(userId, (current) => ({ ...current, displayName }));
+        }
       },
     }, { ...mutateOptions(), skipIfUnchanged: true });
     return send(c, await userView(principal, existingUser(userId), { self: false }));
@@ -573,14 +593,26 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
       const userId = c.req.param('userId');
       const user = existingUser(userId);
       if (user.status === 'deprovisioned') throw new AccessApiError('invalid_transition', 'a deprovisioned user is terminal');
-      if (user.status !== status) {
-        await service.mutate(principal, {
-          action: `user.${verb}`,
-          resource: { type: 'user', id: userId },
-          changedFields: ['status', 'authEpoch'],
-          plan: (tx) => tx.users.setStatus(userId, status),
-        }, mutateOptions());
-      }
+      // A person a provider provisions is held: Disable sets the hold even on
+      // someone already disabled, so the provider's later "active" leaves them
+      // disabled, and Enable lifts it, enabling them only if the provider
+      // says they are active.
+      await service.mutate(principal, {
+        action: `user.${verb}`,
+        resource: { type: 'user', id: userId },
+        changedFields: ['status', 'authEpoch'],
+        plan: (tx) => {
+          const record = tx.scim.boundTo(userId);
+          if (record === undefined) {
+            tx.users.setStatus(userId, status);
+            return;
+          }
+          tx.users.assertMayActOn(userId);
+          const held = { ...record, localHold: verb === 'disable' };
+          if (held.localHold !== record.localHold) tx.scim.put(held);
+          tx.users.setStatus(userId, effectiveActive(held) ? 'active' : 'disabled');
+        },
+      }, { ...mutateOptions(), skipIfUnchanged: true });
       return send(c, await userView(principal, existingUser(userId), { self: false }));
     });
   }
@@ -700,6 +732,10 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
           }
         }
         tx.users.clearForDeprovision(userId);
+        // As an identity link becomes a tombstone, so does the person's SCIM
+        // record: the provider cannot push them back, even before a first sign-in.
+        const record = tx.scim.boundTo(userId);
+        if (record !== undefined) tx.scim.put({ ...record, idpActive: false, state: 'tombstoned' });
         const credential = tx.users.credential(userId);
         if (credential !== undefined) tx.users.setCredential({ ...credential, password: null, reset: null });
         for (const inviteId of facts.pendingInviteIds) {
@@ -950,7 +986,7 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
     const { email, methods: { providers } } = draft;
     for (const user of service.model().identity.users.values()) {
       if (user.status === 'deprovisioned' || user.email !== email) continue;
-      if (user.emailVerified || providers.length === 0) throw new AccessApiError('email_taken', 'someone already has an account with this address: change their access instead of inviting them', { param: 'email', extra: { userId: user.id } });
+      if (providers.length === 0 || holdsAddress(user, scimManagement(service.model().entities, user.id) !== undefined)) throw new AccessApiError('email_taken', 'someone already has an account with this address: change their access instead of inviting them', { param: 'email', extra: { userId: user.id } });
     }
   }
 
@@ -1072,8 +1108,72 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
       sync: provider.roleMapping.sync,
       trustedClaims: provider.trustedClaims,
       discovery: client?.status() ?? { state: 'disabled', reason: 'TOKEDEX_PUBLIC_URL is unset' },
+      // Where the provider pushes over SCIM; how many of its records wait for a person to sign in or
+      // are in conflict; and the deleted ones joined to nobody, which no person's drawer can clear.
+      scim: provider.scim === null ? null : scimSummary(provider.id),
     };
   }
+
+  function scimSummary(providerId: string) {
+    const records = scimRecordsIn(service.model().entities, providerId);
+    return {
+      path: `/scim/v2/${providerId}`,
+      waiting: records.filter((record) => record.state === 'live' && record.userId === null).length,
+      conflicts: records.filter((record) => record.state === 'live' && record.conflictUserId !== null).length,
+      removedUnjoined: records.filter((record) => record.state === 'tombstoned' && record.userId === null).map((record) => ({ id: record.id, userName: record.userName })),
+    };
+  }
+
+  app.get('/sso-providers/:providerId/scim', (c) => {
+    const provider = ctx.providers.find((candidate) => candidate.id === c.req.param('providerId'));
+    if (provider?.scim == null) throw new AccessApiError('unknown_provider', 'no such SCIM provider');
+    const model = service.model();
+    const records = scimRecordsIn(model.entities, provider.id);
+    const managed = new Set(records.filter((record) => record.state === 'live' && record.userId !== null).map((record) => record.userId));
+    const personOf = (userId: string | null) => {
+      const user = userId === null ? undefined : model.identity.users.get(userId);
+      return user === undefined ? null : { id: user.id, displayName: user.displayName, email: user.email, status: user.status };
+    };
+    const record = (entry: ScimUserRecord) => ({ id: entry.id, userName: entry.userName, externalId: entry.externalId, person: personOf(entry.userId) });
+    const linked = [...model.identityLinks.values()].flat().map(linkFromEntity).filter((link) => link.status === 'linked' && link.providerId === provider.id);
+    return send(c, {
+      object: 'scim_inventory',
+      providerId: provider.id,
+      // Pushed, and bound to nobody yet: the person's next sign-in through the provider binds them.
+      waiting: records.filter((entry) => entry.state === 'live' && entry.userId === null).map(record),
+      // Deleted at the provider, or offboarded: each refuses its externalId until cleared.
+      removed: records.filter((entry) => entry.state === 'tombstoned').map(record),
+      // Signed in through the provider, and provisioned by no record: the provider's deactivation does not reach them.
+      unmanaged: linked.filter((link) => !managed.has(link.userId)).map((link) => personOf(link.userId)).filter((person) => person !== null && person.status !== 'deprovisioned'),
+      // Joined to one person while another proved, by signing in, that the identity is theirs: their status changes are refused until reconciled.
+      conflicts: records.filter((entry) => entry.state === 'live' && entry.conflictUserId !== null).map((entry) => ({ ...record(entry), signsInAs: personOf(entry.conflictUserId) })),
+      // At an oid provider, links whose object id no sign-in has recorded yet: a push cannot find these people until they sign in once.
+      linksWithoutDirectoryId: provider.scim.linkClaim === 'oid' ? linked.filter((link) => link.directoryId === undefined).length : 0,
+    });
+  });
+
+  app.delete('/sso-providers/:providerId/scim-users/:recordId', async (c) => {
+    const principal = principalOf(c);
+    const providerId = c.req.param('providerId');
+    const recordId = c.req.param('recordId');
+    if (!isEntityId('scu', recordId)) throw new AccessApiError('not_found', 'no such provisioned user');
+    await service.mutate(principal, {
+      action: 'scim_user.delete',
+      resource: { type: 'scim_user', id: recordId },
+      changedFields: ['provisioning'],
+      plan: (tx) => {
+        // Read and checked as this commit reads them: a tombstone of this provider, and a person this administrator may act on.
+        const record = tx.scim.user(recordId);
+        if (record === undefined || record.providerId !== providerId || record.state !== 'tombstoned') throw new AccessApiError('not_found', 'no removed provisioned user to clear');
+        const held = record.userId === null ? undefined : tx.users.user(record.userId);
+        if (held !== undefined) tx.users.assertMayActOn(held.id);
+        // A hold outlives its record: the disable is recorded as this administrator's, which the provider's next push reads as a hold (`bindRecord`).
+        if (held !== undefined && record.localHold && held.status === 'disabled' && held.statusChangedBy?.kind === 'system') tx.users.updateUser(held.id, (user) => ({ ...user, statusChangedBy: actorRef(principal) }));
+        tx.scim.remove(recordId);
+      },
+    }, mutateOptions());
+    return send(c, { object: 'scim_user', id: recordId, deleted: true });
+  });
 
   app.get('/sso-providers', (c) => send(c, { object: 'list', data: ctx.providers.map((provider) => providerView(provider.id)) }));
 
@@ -1236,6 +1336,7 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
         resource: { type: 'user', id: principal.userId },
         changedFields: ['displayName'],
         plan: (tx) => {
+          assertNotScimManaged(tx, principal.userId, 'your name');
           tx.users.updateUser(principal.userId, (user) => ({ ...user, displayName }));
         },
       }, mutateOptions());

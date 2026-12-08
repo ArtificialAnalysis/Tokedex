@@ -39,6 +39,10 @@ export interface GrantForgery {
   readonly foreignKey?: boolean;
   /** The `iss` response parameter on the redirect. */
   readonly responseIssuer?: string | null;
+  /** Send this as the token response's `id_token`, as it is: a malformed or encrypted token. */
+  readonly rawIdToken?: string;
+  /** Send this as the whole token response body, as it is. */
+  readonly rawTokenBody?: string;
 }
 
 interface Grant {
@@ -93,6 +97,13 @@ export interface MockIdpOptions {
    * asks for it with the `claims` parameter (OpenID Connect Core §5.5).
    */
   readonly authTimeOnRequest?: boolean;
+  /**
+   * As Okta does, compare the halves of a Basic header without form-decoding
+   * them, and refuse a client with a WWW-Authenticate challenge.
+   */
+  readonly undecodedBasic?: boolean;
+  /** The WWW-Authenticate challenge an `undecodedBasic` provider refuses a client with. */
+  readonly challenge?: string;
 }
 
 /** Whether a `claims` request parameter asks for `auth_time` in the ID token. */
@@ -172,9 +183,10 @@ export async function startMockIdp(options: MockIdpOptions = {}): Promise<MockId
         const authorization = request.headers.authorization ?? '';
         const decoded = authorization.startsWith('Basic ') ? Buffer.from(authorization.slice(6), 'base64').toString('utf8') : '';
         const colon = decoded.indexOf(':');
-        const formDecode = (value: string) => decodeURIComponent(value.replace(/\+/g, ' '));
+        const formDecode = options.undecodedBasic === true ? (value: string) => value : (value: string) => decodeURIComponent(value.replace(/\+/g, ' '));
         if (colon < 0 || formDecode(decoded.slice(0, colon)) !== clientId || formDecode(decoded.slice(colon + 1)) !== clientSecret) {
-          json(response, 401, { error: 'invalid_client' });
+          if (options.undecodedBasic === true) response.setHeader('www-authenticate', options.challenge ?? 'Basic realm="mock"');
+          json(response, 401, { error: 'invalid_client', error_description: 'The client secret supplied for a confidential client is invalid.' });
           return;
         }
         const grant = grants.get(form.get('code') ?? '');
@@ -185,7 +197,12 @@ export async function startMockIdp(options: MockIdpOptions = {}): Promise<MockId
           return;
         }
         grant.used = true;
-        json(response, 200, { access_token: randomBytes(16).toString('hex'), token_type: 'Bearer', expires_in: 300, id_token: idToken(grant) });
+        if (grant.forgery.rawTokenBody !== undefined) {
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.end(grant.forgery.rawTokenBody);
+          return;
+        }
+        json(response, 200, { access_token: randomBytes(16).toString('hex'), token_type: 'Bearer', expires_in: 300, id_token: grant.forgery.rawIdToken ?? idToken(grant) });
         return;
       }
       json(response, 404, { error: 'not_found' });

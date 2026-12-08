@@ -1,0 +1,6 @@
+{{- if eq .Values.persistence.accessMode "ReadWriteOncePod" }}
+Upgrades of this release run no catalogue check before the rollout:
+a ReadWriteOncePod claim mounts only in the running gateway. A new gateway
+reviews the catalogue as it starts, and stops for approval when it must.
+See "An upgrade stops or fails" in the gateway troubleshooting docs.
+{{- end }}

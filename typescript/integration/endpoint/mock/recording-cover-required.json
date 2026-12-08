@@ -1972,7 +1972,6 @@
     "agent-finish",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
-  ["nebius", "chat-completions", "agent-finish", "meta-models/muse-spark-open"],
   ["nebius", "chat-completions", "agent-finish", "moonshotai/Kimi-K3.1-Pro"],
   [
     "nebius",
@@ -1995,12 +1994,6 @@
     "chat-completions",
     "agent-post-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
-  ],
-  [
-    "nebius",
-    "chat-completions",
-    "agent-post-tool",
-    "meta-models/muse-spark-open"
   ],
   ["nebius", "chat-completions", "agent-post-tool", "moonshotai/Kimi-K3.1-Pro"],
   [
@@ -2040,7 +2033,6 @@
     "agent-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
-  ["nebius", "chat-completions", "agent-tool", "meta-models/muse-spark-open"],
   ["nebius", "chat-completions", "agent-tool", "moonshotai/Kimi-K3.1-Pro"],
   ["nebius", "chat-completions", "agent-tool", "nvidia/Nemotron-3.5-Super-VL"],
   ["nebius", "chat-completions", "agent-tool", "reflection/beam"],
@@ -2059,7 +2051,6 @@
     "one-shot",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
-  ["nebius", "chat-completions", "one-shot", "meta-models/muse-spark-open"],
   ["nebius", "chat-completions", "one-shot", "moonshotai/Kimi-K3.1-Pro"],
   ["nebius", "chat-completions", "one-shot", "nvidia/Nemotron-3.5-Super-VL"],
   ["nebius", "chat-completions", "one-shot", "openai/gpt-oss-120b"],
@@ -2078,12 +2069,6 @@
     "chat-completions",
     "transcript-replay-turn1",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
-  ],
-  [
-    "nebius",
-    "chat-completions",
-    "transcript-replay-turn1",
-    "meta-models/muse-spark-open"
   ],
   [
     "nebius",
@@ -2123,12 +2108,6 @@
     "chat-completions",
     "transcript-replay-turn2",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
-  ],
-  [
-    "nebius",
-    "chat-completions",
-    "transcript-replay-turn2",
-    "meta-models/muse-spark-open"
   ],
   [
     "nebius",
@@ -2292,7 +2271,6 @@
   ["novita", "chat-completions", "one-shot", "moonshotai/kimi-k2-0905"],
   ["novita", "chat-completions", "one-shot", "moonshotai/kimi-k2-instruct"],
   ["novita", "chat-completions", "one-shot", "moonshotai/kimi-k2.6"],
-  ["novita", "chat-completions", "one-shot", "qwen/qwen3-vl-30b-a3b-instruct"],
   ["novita", "chat-completions", "one-shot", "tencent/hy3"],
   ["novita", "chat-completions", "one-shot", "zai-org/glm-4.6"],
   ["novita", "chat-completions", "one-shot", "zai-org/glm-4.7"],
@@ -2342,12 +2320,6 @@
     "chat-completions",
     "transcript-replay-turn1",
     "moonshotai/kimi-k2.6"
-  ],
-  [
-    "novita",
-    "chat-completions",
-    "transcript-replay-turn1",
-    "qwen/qwen3-vl-30b-a3b-instruct"
   ],
   ["novita", "chat-completions", "transcript-replay-turn1", "tencent/hy3"],
   ["novita", "chat-completions", "transcript-replay-turn1", "zai-org/glm-4.6"],
@@ -2403,12 +2375,6 @@
     "chat-completions",
     "transcript-replay-turn2",
     "moonshotai/kimi-k2.6"
-  ],
-  [
-    "novita",
-    "chat-completions",
-    "transcript-replay-turn2",
-    "qwen/qwen3-vl-30b-a3b-instruct"
   ],
   ["novita", "chat-completions", "transcript-replay-turn2", "tencent/hy3"],
   ["novita", "chat-completions", "transcript-replay-turn2", "zai-org/glm-4.6"],
@@ -3289,6 +3255,30 @@
     "transcript-replay-turn2",
     "solar-pro4-260806"
   ],
+  ["verda", "chat-completions", "agent-finish", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-finish", "kimi-k3-1-pro"],
+  ["verda", "chat-completions", "agent-post-tool", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-post-tool", "kimi-k3-1-pro"],
+  ["verda", "chat-completions", "agent-seed", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-summarize", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-tool", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-tool", "kimi-k3-1-pro"],
+  ["verda", "chat-completions", "one-shot", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "one-shot", "kimi-k3-1-pro"],
+  [
+    "verda",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-4-1-flash-1017"
+  ],
+  ["verda", "chat-completions", "transcript-replay-turn1", "kimi-k3-1-pro"],
+  [
+    "verda",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "deepseek-4-1-flash-1017"
+  ],
+  ["verda", "chat-completions", "transcript-replay-turn2", "kimi-k3-1-pro"],
   ["wafer", "chat-completions", "agent-finish", "GLM-5.3"],
   ["wafer", "chat-completions", "agent-finish", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "agent-finish", "Qwen3.8-27B"],

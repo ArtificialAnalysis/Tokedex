@@ -241,7 +241,10 @@ async def _consume(
                 content = await response.aread()
                 if len(content) > 16 * 1024 * 1024:
                     raise RuntimeError("native capture exceeds byte limit")
-                captured["text"] = content.decode("utf8")
+                if "application/vnd.amazon.eventstream" in response.headers.get("content-type", ""):
+                    captured["base64"] = base64.b64encode(content).decode("ascii")
+                else:
+                    captured["text"] = content.decode("utf8")
                 captured["complete"] = True
 
     async def dispatch(request: httpx2.Request) -> httpx2.Response:
@@ -503,6 +506,12 @@ async def _consume(
                     if isinstance(upstream, dict)
                     else None
                 )
+                # The provider's own message, as every SDK keeps it, whatever str(error) says.
+                upstream_message = (
+                    cast("dict[str, Any]", upstream).get("message")
+                    if isinstance(upstream, dict)
+                    else None
+                )
                 return {
                     "ok": False,
                     "error": {
@@ -515,6 +524,11 @@ async def _consume(
                         **({"code": code} if code is not None else {}),
                         **({"status": status} if status is not None else {}),
                         "message": str(error),
+                        **(
+                            {"upstreamMessage": upstream_message}
+                            if isinstance(upstream_message, str)
+                            else {}
+                        ),
                         **(
                             {"projectionReport": plain(projection)}
                             if projection is not None

@@ -77,8 +77,8 @@ jsonschema = { version = "0.33", default-features = false }
 lto = "thin"
 
 # Tests inherit the dev profile, and nextest runs every test in its own
-# process, so each one parses and seals the bundled catalogue and compiles the
-# canonical JSON schemas afresh. Optimizing the registry dependencies and the
+# process, so each one parses the bundled catalogue, checks its seals and
+# compiles the canonical JSON schemas afresh. Optimizing the registry dependencies and the
 # catalogue crate keeps that setup off the test budget without changing any
 # debug assertion in the SDK crates themselves.
 [profile.dev.package."*"]

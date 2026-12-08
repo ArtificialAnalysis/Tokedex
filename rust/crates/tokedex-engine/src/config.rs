@@ -226,6 +226,25 @@ pub struct EngineOptions {
     /// Waits out an in-place retry's backoff, in milliseconds. Defaults to a
     /// timer; a cancelled call stops waiting whatever this does.
     pub sleep: Option<Sleep>,
+    /// Identity tokens for workload identity federation, by source name. Each
+    /// source is bound to the one credential binding whose principal may name
+    /// it, such as `OPENAI_WORKLOAD_IDENTITY`. A principal set in that binding
+    /// is then exchanged for a short-lived provider token. Without this, a
+    /// deployment whose principal is set is never ready.
+    pub identity_sources: Option<std::collections::BTreeMap<String, IdentitySource>>,
+}
+
+/// Returns an identity source's current identity token, or `None` when it has none.
+pub type IdentityTokenRead =
+    Arc<dyn Fn() -> futures::future::BoxFuture<'static, Option<String>> + Send + Sync>;
+
+/// One identity token source for [`EngineOptions::identity_sources`].
+#[derive(Clone)]
+pub struct IdentitySource {
+    /// The credential binding whose principal may name this source.
+    pub binding: String,
+    /// Returns the current identity token (a projected Kubernetes token, a CI OIDC token).
+    pub read: IdentityTokenRead,
 }
 
 /// Waits a number of milliseconds: the backoff before an in-place retry.

@@ -158,7 +158,9 @@ fn build_router(authority: Value, replay: Arc<Replay>, only_key: Option<String>)
     Router::new(RouterOptions {
         authority: Some(seal(authority)),
         credentials: Some(Arc::new(move |key| {
-            if only_key.as_ref().is_none_or(|only| only == key) {
+            if only_key.as_ref().is_none_or(|only| only == key)
+                && !key.ends_with("_WORKLOAD_IDENTITY")
+            {
                 Some("fixture-key".into())
             } else {
                 None
@@ -208,6 +210,7 @@ async fn stream_skips_fidelity_incompatible_candidates_without_native_submission
             group["maxRequestNativeAttempts"] = json!(1);
         }
     }
+    common::narrow_authority(&mut authority, &[&model]);
     for stream in [false, true] {
         let replay = Arc::new(Replay::default());
         let router = build_router(authority.clone(), replay.clone(), None);
@@ -242,13 +245,15 @@ async fn missing_credentials_do_not_consume_the_only_native_attempt() {
         .find(|group| group["publicModelId"] == model)
         .unwrap();
     group["maxRequestNativeAttempts"] = json!(1);
+    common::narrow_authority(&mut authority, &[&model]);
+    let replay = Arc::new(Replay::default());
+    let router = build_router(authority, replay.clone(), Some(key));
+    assert!(
+        router.models().contains(&model),
+        "the public model is available with the second candidate's key"
+    );
     for stream in [false, true] {
-        let replay = Arc::new(Replay::default());
-        let router = build_router(authority.clone(), replay.clone(), Some(key.clone()));
-        assert!(
-            router.models().contains(&model),
-            "the public model is available with the second candidate's key"
-        );
+        replay.calls.lock().unwrap().clear();
         execute(&router, request(&model, json!({})), stream)
             .await
             .expect("one ready candidate gets one native attempt");
@@ -308,9 +313,11 @@ async fn public_chat_selects_hidden_file_helpers_only_through_enabled_capability
             group["enabled"] = json!(false);
         }
     }
+    common::narrow_authority(&mut authority, &[model]);
+    let replay = Arc::new(Replay::default());
+    let router = build_router(authority.clone(), replay.clone(), None);
     for stream in [false, true] {
-        let replay = Arc::new(Replay::default());
-        let router = build_router(authority.clone(), replay.clone(), None);
+        replay.calls.lock().unwrap().clear();
         if stream {
             router
                 .chat_stream(chat_request(model, true))
@@ -333,8 +340,7 @@ async fn public_chat_selects_hidden_file_helpers_only_through_enabled_capability
             helper_dialect == "openai.responses"
         );
     }
-    let replay = Arc::new(Replay::default());
-    let router = build_router(authority.clone(), replay.clone(), None);
+    replay.calls.lock().unwrap().clear();
     router
         .chat_create(chat_request(model, false))
         .await
@@ -346,9 +352,9 @@ async fn public_chat_selects_hidden_file_helpers_only_through_enabled_capability
             group["enabled"] = json!(false);
         }
     }
+    let replay = Arc::new(Replay::default());
+    let router = build_router(disabled_helper, replay.clone(), None);
     for stream in [false, true] {
-        let replay = Arc::new(Replay::default());
-        let router = build_router(disabled_helper.clone(), replay.clone(), None);
         let error = if stream {
             router
                 .chat_stream(chat_request(model, true))
@@ -376,10 +382,10 @@ async fn public_chat_selects_hidden_file_helpers_only_through_enabled_capability
             group["enabled"] = json!(false);
         }
     }
+    let replay = Arc::new(Replay::default());
+    let router = build_router(authority, replay.clone(), None);
+    assert!(!router.models().iter().any(|entry| entry == model));
     for stream in [false, true] {
-        let replay = Arc::new(Replay::default());
-        let router = build_router(authority.clone(), replay.clone(), None);
-        assert!(!router.models().iter().any(|entry| entry == model));
         let error = if stream {
             router
                 .chat_stream(chat_request(model, true))
@@ -403,7 +409,7 @@ async fn public_chat_selects_hidden_file_helpers_only_through_enabled_capability
 }
 #[tokio::test]
 async fn compiled_output_ceiling_is_admitted_before_dispatch() {
-    let authority = installed();
+    let mut authority = installed();
     let selected = authority["deploymentGroups"]
         .as_array()
         .unwrap()
@@ -422,10 +428,11 @@ async fn compiled_output_ceiling_is_admitted_before_dispatch() {
                 && native["limits"]["maxOutputTokens"].as_u64().is_some()
         })
         .expect("installed finite non-Anthropic output ceiling");
-    let model = selected["publicModelId"].as_str().unwrap();
+    let model = &selected["publicModelId"].as_str().unwrap().to_owned();
     let maximum = deployment(&authority, selected)["limits"]["maxOutputTokens"]
         .as_u64()
         .unwrap();
+    common::narrow_authority(&mut authority, &[model]);
     for stream in [false, true] {
         let replay = Arc::new(Replay::default());
         let router = build_router(authority.clone(), replay.clone(), None);
@@ -504,6 +511,7 @@ async fn a_stored_response_cannot_pin_a_deployment_outside_the_members_provider_
         .find(|m| m["modelId"] == member_id)
         .unwrap();
     member["providers"] = json!([]);
+    common::narrow_authority(&mut authority, &[&model]);
     let authority = seal(authority);
     let store = Arc::new(InMemoryResponseContinuationStore::default());
     store
@@ -529,7 +537,9 @@ async fn a_stored_response_cannot_pin_a_deployment_outside_the_members_provider_
     let router = Router::new(RouterOptions {
         authority: Some(authority),
         transport: Some(replay.clone()),
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         continuation: ContinuationOptions {
             store: Some(store),
             lease_store: Some(Arc::new(
@@ -607,6 +617,7 @@ async fn an_over_limit_member_does_not_spend_the_only_native_attempt() {
         .find(|cell| cell["clientDialectId"] == "openai.responses")
         .unwrap();
     cell["candidates"].as_array_mut().unwrap().swap(0, 1);
+    common::narrow_authority(&mut authority, &[&model]);
     for stream in [false, true] {
         let replay = Arc::new(Replay::default());
         let router = build_router(authority.clone(), replay.clone(), None);
@@ -660,6 +671,7 @@ async fn a_stored_file_route_can_continue_through_its_enabled_public_source() {
             group["enabled"] = json!(false);
         }
     }
+    common::narrow_authority(&mut authority, &[model]);
     for stream in [false, true] {
         let replay = Arc::new(Replay::default());
         let router = build_router(authority.clone(), replay.clone(), None);
@@ -707,7 +719,9 @@ fn a_group_with_follow_up_retries_and_cross_group_fallback_is_refused() {
     ]);
     let refused = Router::new(RouterOptions {
         authority: Some(seal(authority)),
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         ..Default::default()
     })
     .err()
@@ -808,6 +822,7 @@ async fn shared_fallback_charges_only_dispatched_attempts_within_the_request_lim
         .as_array_mut()
         .unwrap()
         .extend([primary, helper]);
+    common::narrow_authority(&mut authority, &[&model]);
 
     for request_limit in [2, 1] {
         let mut compiled = authority.clone();

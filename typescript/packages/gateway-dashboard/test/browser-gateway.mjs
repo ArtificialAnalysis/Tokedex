@@ -1,12 +1,13 @@
 // A disposable built gateway for one browser suite, with no wizard, no live
-// credentials and its own temporary state. Playwright starts one per suite
-// through browser-gateway-server.mjs; the docs screenshots
+// credentials and its own temporary state. Playwright starts one per suite,
+// or one per worker of the dashboard suite, through
+// browser-gateway-server.mjs; the docs screenshots
 // (../scripts/docs-screenshots.mjs) start one in-process. It runs from the
 // gateway's `dist`, so build first (`pnpm build:gateway-dashboard && pnpm
 // build:refs` from typescript/).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { computeMasterKeyVerifier } from '../../gateway/dist/auth/master-key.js';
@@ -29,6 +30,8 @@ export const BROWSER_GATEWAY_SUITES = [
   'roles-snapshot',
   'workspaces-onboarding',
   'workspaces-team',
+  // The CLI stages a binding change that a person approves on /approve.
+  'staged-approval',
   // The one suite whose model calls reach an upstream: the fake one below.
   'playground',
   // Not a test: seeds a gateway and photographs its dashboard for the public docs. Its upstream is a fake of its own.
@@ -51,17 +54,20 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
   let backends;
   let server;
   const stalls = watchForStalls(stateDir);
+  // The last step of the gateway's own shutdown, so a SIGTERM, whose handler
+  // there exits the process once the shutdown ends, removes the state too.
+  const removeState = async () => {
+    try {
+      await backends?.close();
+    } finally {
+      await rm(stateDir, { recursive: true, force: true });
+    }
+  };
   const close = async () => {
     clearInterval(stalls);
-    try {
-      await server?.close();
-    } finally {
-      try {
-        await backends?.close();
-      } finally {
-        await rm(stateDir, { recursive: true, force: true });
-      }
-    }
+    // A gateway that never started has no shutdown to do it.
+    if (server === undefined) await removeState();
+    else await server.close();
   };
   try {
     // Telemetry also uses a process-wide fingerprint cache: prime it from this install.
@@ -83,6 +89,13 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
       if (suite === 'docs-screenshots' && !providers.some((provider) => QUICK_START_PROVIDERS.includes(provider))) continue;
       env[name] = 'browser-test-provider-key';
     }
+    if (suite === 'staged-approval') {
+      // A provider whose groups a workspace may bind. With no public URL its single sign-on stays off, so the sign-in card is unchanged.
+      env.TOKEDEX_OIDC_PROVIDERS_FILE = join(stateDir, 'identity-providers.json');
+      await writeFile(env.TOKEDEX_OIDC_PROVIDERS_FILE, JSON.stringify({ providers: [
+        { id: 'okta', displayName: 'Okta', issuer: 'https://idp.example.test', clientId: 'tokedex', tokenEndpointAuth: 'none' },
+      ] }));
+    }
     backends = await createBackendsFromEnv(env, { storePath: join(stateDir, 'config.json') });
     const initial = initializeAdminState({
       config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(masterKey, env) } },
@@ -94,6 +107,7 @@ export async function startBrowserGateway(suite, { masterKey = `browser-test-mas
       backends,
       compiled,
       userManagement: await accessStoresOf(backends),
+      onShutdown: removeState,
     });
     const base = `http://127.0.0.1:${server.port}`;
     const discovery = await fetch(`${base}/auth/v1/config`);

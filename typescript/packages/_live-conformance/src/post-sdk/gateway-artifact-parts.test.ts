@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { EXTERNAL_GATEWAY_EXECUTOR_IMPLEMENTATION_PATHS_V2 } from './external-gateway-contract-v2.js';
-import {
-  GATEWAY_ARTIFACT_PARTS,
-  GATEWAY_ARTIFACT_PART_FILE,
-  gatewayArtifactPartEntries,
-  gatewayArtifactPartOf,
-} from './gateway-artifact-parts.js';
+import { gatewayArtifactPartEntries, gatewayArtifactPartOf } from './gateway-artifact-parts.js';
 
 // The Node and Docker part files live here.
 const PART_DIRECTORY = fileURLToPath(new URL('.', import.meta.url));
@@ -60,24 +56,21 @@ test('a split refuses duplicate keys, an empty part and a part outside its count
     assert.throws(() => gatewayArtifactPartEntries(INVENTORY, part, (entry) => entry.id), /is not a part of its inventory/u);
 });
 
-test('a part file reads its part from its name and the declared count', () => {
-  const [prefix, count] = Object.entries(GATEWAY_ARTIFACT_PARTS)[0]!;
-  const url = (name: string) => pathToFileURL(join(PART_DIRECTORY, name)).href;
-  assert.deepEqual(gatewayArtifactPartOf(url(`${prefix}-${count}.gateway-artifact.ts`)), { index: count, count });
-  assert.throws(() => gatewayArtifactPartOf(url(`${prefix}-${count + 1}.gateway-artifact.ts`)), /has \d+ parts/u);
-  assert.throws(() => gatewayArtifactPartOf(url('undeclared.inventory-1.gateway-artifact.ts')), /declares no undeclared\.inventory inventory/u);
-  assert.throws(() => gatewayArtifactPartOf(url('toString-1.gateway-artifact.ts')), /declares no toString inventory/u);
-  for (const name of [`${prefix}.gateway-artifact.ts`, `${prefix}-0.gateway-artifact.ts`, `${prefix}-1.test.ts`])
-    assert.throws(() => gatewayArtifactPartOf(url(name)), /is not named/u);
-});
-
-test('every declared part has its part file and every part file is declared', () => {
-  const declared = Object.entries(GATEWAY_ARTIFACT_PARTS).flatMap(([prefix, count]) => {
-    assert.ok(Number.isSafeInteger(count) && count > 0, `${prefix} declares ${count} parts`);
-    return Array.from({ length: count }, (_, offset) => `${prefix}-${offset + 1}.gateway-artifact.ts`);
-  });
-  const found = readdirSync(PART_DIRECTORY).filter((name) => GATEWAY_ARTIFACT_PART_FILE.test(name));
-  assert.deepEqual(found.sort(), declared.sort());
+test('a part file reads its index from its name and its count from the part files beside it', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gateway-artifact-parts-'));
+  const part = (name: string) => gatewayArtifactPartOf(pathToFileURL(join(directory, name)).href);
+  try {
+    for (const name of ['one.inventory-1', 'one.inventory-2', 'one.inventory-3', 'one.inventory-extra-1', 'one.inventory', 'gapped.inventory-1', 'gapped.inventory-2', 'gapped.inventory-4'])
+      writeFileSync(join(directory, `${name}.gateway-artifact.ts`), '');
+    writeFileSync(join(directory, 'one.inventory-4.test.ts'), '');
+    assert.deepEqual(part('one.inventory-2.gateway-artifact.ts'), { index: 2, count: 3 });
+    assert.deepEqual(part('one.inventory-extra-1.gateway-artifact.ts'), { index: 1, count: 1 });
+    assert.throws(() => part('gapped.inventory-4.gateway-artifact.ts'), /^Error: gapped\.inventory: part file gapped\.inventory-3\.gateway-artifact\.ts is missing beside parts 1, 2, 4$/u);
+    for (const name of ['one.inventory.gateway-artifact.ts', 'one.inventory-4.test.ts'])
+      assert.throws(() => part(name), /is not named/u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('every gateway-artifact file and the modules its variant shares are sealed in its executor closure', () => {

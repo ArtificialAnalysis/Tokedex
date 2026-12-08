@@ -6,12 +6,13 @@ import { configDefaults } from 'vitest/config';
 
 import { definePackageConfig } from '../../vitest.shared.ts';
 import { CANARY_TEST, databaseTests } from './vitest.database-tests.ts';
-import { PARITY_REFERENCE_TEST } from './vitest.parity.config.ts';
+import { PARITY_REFERENCE_TESTS } from './vitest.parity.config.ts';
 
 export default definePackageConfig(import.meta.url, {
   test: {
-    exclude: [...configDefaults.exclude, ...databaseTests(), CANARY_TEST, PARITY_REFERENCE_TEST],
+    exclude: [...configDefaults.exclude, ...databaseTests(), CANARY_TEST, PARITY_REFERENCE_TESTS],
     // node:test ran after hooks in the order they were registered.
     sequence: { hooks: 'list' },
+    globalSetup: ['./vitest.seeded-stores.ts'],
   },
 });

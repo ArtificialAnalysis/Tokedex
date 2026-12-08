@@ -36,6 +36,9 @@
             "content": "Again"
           }
         ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
       }
     }
   ],

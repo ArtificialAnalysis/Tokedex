@@ -187,6 +187,9 @@ const dryRuns: Record<string, string[]> = {
   'workspaces resume': ['--id', 'ws_synthetic'],
   'workspaces archive': ['--id', 'ws_synthetic', '--acknowledge', 'sha256:00'],
   'workspaces restore': ['--id', 'ws_synthetic'],
+  'workspaces idp-bindings add': ['--id', 'ws_synthetic', '--provider', 'idp_synthetic', '--group', 'engineering', '--role', 'developer'],
+  'workspaces idp-bindings remove': ['--id', 'ws_synthetic', '--provider', 'idp_synthetic', '--group', 'engineering'],
+  'workspaces idp-bindings set': ['--id', 'ws_synthetic', '--bindings', '[]'],
 };
 
 test('every write dry-run previews locally without a request, profile, credential, stdin or file', async () => {
@@ -208,13 +211,8 @@ test('every write dry-run previews locally without a request, profile, credentia
         assert.equal(preview.applied, false); assert.equal(preview.authoritative, false);
         const request = preview.request as Body;
         assert.equal(request.action, command.replaceAll(' ', '.'));
-        assert.match(String(request.path), /^\/control\/v1\/workspaces(?:\/ws_synthetic(?:\/[a-z]+)?)?$/u);
+        assert.match(String(request.path), /^\/control\/v1\/(?:workspaces(?:\/ws_synthetic(?:\/[a-z]+)?)?|staged-changes)$/u);
         assert.equal(request.origin, server.origin);
-      }
-      for (const flags of [[], ['--dry-run'], ['--dry-run', '--json']]) {
-        const refused = await binary(['workspaces', 'idp-bindings', 'set', '--id', 'ws_synthetic', ...flags], env);
-        assert.equal(refused.code, 7); assert.equal(errorCode(refused), 'SESSION_REQUIRED');
-        assert.match(refused.stderr, /PUT \/control\/v1\/workspaces\/:workspaceId\/idp-bindings/u);
       }
     }
     // Only supplied options are previewed, under the gateway's wire names.
@@ -478,13 +476,10 @@ test('public CLI reaches an assembled disposable gateway for every workspaces ro
     assert.deepEqual(last(), { method: 'PUT', path: `/control/v1/workspaces/${budgetedId}/rules`, body: { keyBudgetDefault: keyBudget('15.00') }, status: 200 });
     assert.deepEqual((await budgeted()).keyBudgetDefault, keyBudget('15.00'));
 
-    // Session-only bindings: the CLI refuses without a request, and the gateway refuses a bearer on that route.
-    const sent = requests.length;
-    for (const flags of [[], ['--dry-run']]) {
-      const result = await cli('workspaces', 'idp-bindings', 'set', '--id', id, ...flags);
-      assert.equal(result.code, 7); assert.equal(errorCode(result), 'SESSION_REQUIRED');
-    }
-    assert.equal(requests.length, sent);
+    // Only a person's own access token stages a binding change, and only a stepped-up session applies one directly.
+    const staged = await cli('workspaces', 'idp-bindings', 'set', '--id', id, '--bindings', '[]', '--no-browser');
+    assert.equal(staged.code, 4); assert.equal(errorCode(staged), 'FORBIDDEN');
+    assert.deepEqual(last(), { method: 'POST', path: '/control/v1/staged-changes', body: { op: 'idp_bindings', edits: [{ workspaceId: id, bindings: [] }] }, status: 403 });
     const bindings = await harness.request(`/control/v1/workspaces/${id}/idp-bindings`, { method: 'PUT', headers: gatewayBearer(MASTER_TOKEN), body: JSON.stringify({ bindings: [] }) });
     assert.equal(bindings.status, 403);
     assert.equal(((await bindings.json()) as { error: { code: string } }).error.code, 'session_required');
@@ -528,7 +523,8 @@ const detailView = {
   effective: { models: { value: ['synthetic-model-a'], source: 'org' }, maxKeyLifetimeDays: { value: 12, source: 'org' }, keyRpmMax: { value: 13, source: 'org' },
     keyBudgetMax: [{ value: { window: 'week', limit: '2.25' }, source: 'org' }] },
   budget: { window: 'month', limit: '15.50' }, keyBudgetDefault: { window: 'day', limit: '1.75' },
-  idpBindings: [{ providerId: 'idp-one', group: 'Group One', role: 'developer' }],
+  idpBindings: [{ providerId: 'idp-one', group: 'Group One', role: 'developer', budget: { window: 'month', limit: '50.00' }, pushed: false },
+    { providerId: 'idp-two', group: 'Group Two', role: 'viewer' }],
   access: { manage: true, editRules: true, editBindings: true, mintKeys: false, readSpend: true, readWorkspaceSpend: true,
     mintOwnKeys: true, readKeys: true, readPeople: true, invite: false },
 };
@@ -540,7 +536,8 @@ const publicDetail = {
   guardrail: { models: ['synthetic-model-a', 'synthetic-model-b'], providers: ['synthetic-provider-a', 'synthetic-provider-b'], maxKeyLifetimeDays: 12, keyRpmMax: 13, keyBudgetMax: { window: 'week', limit: '2.25' } },
   rules: { models: null, providers: ['synthetic-provider-b'], maxKeyLifetimeDays: 14, keyRpmMax: 15, keyBudgetMax: null },
   budget: { window: 'month', limit: '15.50' }, keyBudgetDefault: { window: 'day', limit: '1.75' },
-  idpBindings: [{ providerId: 'idp-one', group: 'Group One', role: 'developer' }], spend: null,
+  idpBindings: [{ providerId: 'idp-one', group: 'Group One', role: 'developer', budget: { window: 'month', limit: '50.00' }, pushed: false },
+    { providerId: 'idp-two', group: 'Group Two', role: 'viewer', budget: null, pushed: null }], spend: null,
 };
 const workspaceSpend = { spent: '3.21', calls: 17, limit: '15.50', percent: 20 };
 const reviewReply = { object: 'access_review', kind: 'workspace.guardrail', target: 'ws_projection', baseRevision: 21, changes: [], keysLosingModels: [],

@@ -76,6 +76,64 @@ export async function ssoProvidersCheck(parsed: ParsedCommand, env: Environment)
   return { ssoProvider: publicProvider(maskedOutput({ request, response: reply, output: projected }, [connection.token], writeResponseInvalid)), preview: null };
 }
 
+// A SCIM inventory under neutral names, as providerProjection does; publicPerson and publicRecord restore the gateway's.
+function personProjection(value: unknown, secrets: readonly string[]) {
+  if (value === null) return null;
+  if (!record(value) || !text(value.id, secrets) || typeof value.displayName !== 'string' || !text(value.email, secrets) || !text(value.status, secrets) ||
+    (value.displayName !== '' && !text(value.displayName, secrets))) throw invalidResponse();
+  return { ref: value.id, label: value.displayName, mail: value.email, state: value.status };
+}
+function scimRecordProjection(value: unknown, secrets: readonly string[]) {
+  if (!record(value) || !text(value.id, secrets) || !text(value.userName, secrets) || !text(value.externalId, secrets)) throw invalidResponse();
+  return { ref: value.id, login: value.userName, external: value.externalId, person: personProjection(value.person, secrets) };
+}
+function records(value: unknown, secrets: readonly string[]) {
+  if (!Array.isArray(value)) throw invalidResponse();
+  return value.map((entry) => scimRecordProjection(entry, secrets));
+}
+type PersonProjection = ReturnType<typeof personProjection>;
+type RecordProjection = ReturnType<typeof scimRecordProjection>;
+function publicPerson(person: PersonProjection) {
+  return person === null ? null : { id: person.ref, displayName: person.label, email: person.mail, status: person.state };
+}
+function publicRecord(entry: RecordProjection) {
+  return { id: entry.ref, userName: entry.login, externalId: entry.external, person: publicPerson(entry.person) };
+}
+
+export async function ssoProvidersScimList(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
+  const id = publicInput(parsed.values.get('id'));
+  const connection = bearerConnection(parsed, env);
+  assertPublicStrings(id, connection.token);
+  const path = `/control/v1/sso-providers/${encodeURIComponent(id)}/scim`;
+  const value = await getJson(connection, path);
+  const secrets = [connection.token];
+  if (!record(value) || value.object !== 'scim_inventory' || value.providerId !== id || !Array.isArray(value.unmanaged) ||
+    !Array.isArray(value.conflicts) || !integer(value.linksWithoutDirectoryId)) throw invalidResponse();
+  const projected = {
+    waiting: records(value.waiting, secrets),
+    removed: records(value.removed, secrets),
+    unmanaged: value.unmanaged.map((entry: unknown) => {
+      const person = personProjection(entry, secrets);
+      if (person === null) throw invalidResponse();
+      return person;
+    }),
+    conflicts: value.conflicts.map((entry: unknown) => {
+      if (!record(entry)) throw invalidResponse();
+      return { ...scimRecordProjection(entry, secrets), other: personProjection(entry.signsInAs, secrets) };
+    }),
+    unlinked: value.linksWithoutDirectoryId,
+  };
+  const masked = maskedOutput({ request: { method: 'GET', path }, response: value, output: projected }, secrets);
+  return { scim: {
+    providerId: id,
+    waiting: masked.waiting.map(publicRecord),
+    removed: masked.removed.map(publicRecord),
+    unmanaged: masked.unmanaged.map(publicPerson),
+    conflicts: masked.conflicts.map((entry) => ({ ...publicRecord(entry), signsInAs: publicPerson(entry.other) })),
+    linksWithoutDirectoryId: masked.unlinked,
+  } };
+}
+
 export async function identitySettingsShow(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
   const { value, token, request } = await read(parsed, env, '/control/v1/identity-settings');
   if (!record(value) || value.object !== 'identity_settings' || typeof value.passwordLogin !== 'boolean' || typeof value.ssoRequired !== 'boolean' ||

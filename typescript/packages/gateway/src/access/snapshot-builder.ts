@@ -21,6 +21,10 @@
 // recompiles only that half, and never re-projects a key. Which keys are
 // playground keys (held to a fixed budget) follows the key deltas.
 //
+// The `scim` namespace (what identity providers pushed over SCIM) is kept for
+// the control side alone: a change to it alone re-projects nothing, and the
+// person it changes is an identity record, which does.
+//
 import { entityRecordId, type EntityRef, type StoredEntity } from '@tokedex/ports';
 import {
   NO_HOLDER_FACTS,
@@ -45,6 +49,7 @@ import {
 import { LIMITS_ENTITY_KINDS, LIMITS_NAMESPACE, compileLimits, readLimitsEntities, type LimitsEntities } from '../limits/entities.js';
 import { playgroundPoolId, type LimitsSnapshot } from '../limits/snapshot.js';
 import { IDENTITY_SNAPSHOT_KINDS } from './identity/records.js';
+import { SCIM_ENTITY_KINDS, SCIM_NAMESPACE } from './scim/records.js';
 import {
   WORKSPACE_ENTITY_KINDS,
   buildWorkspacesState,
@@ -86,8 +91,8 @@ export interface AccessModelInput {
   readonly entities: readonly StoredEntity[];
 }
 
-/** The namespaces the model is loaded from and follows: keys, identity, limits and the workspaces one. */
-export const ACCESS_NAMESPACES: readonly string[] = ['access', 'identity', LIMITS_NAMESPACE, WORKSPACES_NAMESPACE];
+/** The namespaces the model is loaded from and follows: keys, identity, limits, the workspaces one and SCIM's. */
+export const ACCESS_NAMESPACES: readonly string[] = ['access', 'identity', LIMITS_NAMESPACE, WORKSPACES_NAMESPACE, SCIM_NAMESPACE];
 
 const USER_STATUSES: readonly UserStatus[] = ['active', 'disabled', 'deprovisioned'];
 
@@ -120,6 +125,7 @@ const WORKSPACE_KINDS = new Map<string, AnyEntityKindSpec>(WORKSPACE_ENTITY_KIND
 function kept(entity: EntityRef): boolean {
   if (entity.namespace === 'identity') return IDENTITY_SNAPSHOT_KINDS.has(entity.kind);
   if (entity.namespace === LIMITS_NAMESPACE) return LIMITS_ENTITY_KINDS.has(entity.kind);
+  if (entity.namespace === SCIM_NAMESPACE) return SCIM_ENTITY_KINDS.has(entity.kind);
   return entity.namespace === WORKSPACES_NAMESPACE && WORKSPACE_KINDS.has(entity.kind);
 }
 
@@ -265,8 +271,8 @@ export function applyAccessDelta(model: AccessModel, delta: AccessDelta, now: nu
   const limits = recompiled !== undefined
     ? recompiled.limits
     : playground === previousLimits.playgroundKeys ? previousLimits : Object.freeze({ ...previousLimits, playgroundKeys: playground });
-  // A limits record binds no key's projection; only identity and workspaces records do.
-  if (touched.some((ref) => ref.namespace !== LIMITS_NAMESPACE)) {
+  // A limits or SCIM record binds no key's projection; only identity and workspaces records do.
+  if (touched.some((ref) => ref.namespace !== LIMITS_NAMESPACE && ref.namespace !== SCIM_NAMESPACE)) {
     const { identity, identityLinks } = identityView(entities);
     const vs = workspacesState(entities, identity);
     const base = { ...model, revision: delta.revision, records, entities, identity, identityLinks, limitsRecords };

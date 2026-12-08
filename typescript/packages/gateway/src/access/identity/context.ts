@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import type { EnvSource } from '@tokedex/engine';
-import type { ControlAuthSucceededMethod, ControlSessionRevokedReason } from '@tokedex/gateway-dashboard/control-events';
+import type { ControlApprovalRequestedData, ControlApprovalResolvedData, ControlAuthSucceededMethod, ControlSessionRevokedReason } from '@tokedex/gateway-dashboard/control-events';
 import { verifierRoot } from '../../auth/verifier-root.js';
 import type { MutationCoordinator } from '../../control-plane/mutation-coordinator.js';
 import {
@@ -136,6 +136,13 @@ export interface IdentityContext {
    * request.
    */
   sessionRevoked(principal: ControlPrincipal, sessionId: EntityId<'ses'>, reasonCode: ControlSessionRevokedReason): Promise<void>;
+  /**
+   * Journals a staged change's request or its end, install-scoped. Unlike a
+   * session's end, a failure reaches the caller: `local-required` refuses a
+   * stage it could not journal.
+   */
+  approvalRequested(principal: ControlPrincipal, data: ControlApprovalRequestedData): Promise<void>;
+  approvalResolved(principal: ControlPrincipal, data: ControlApprovalResolvedData): Promise<void>;
 }
 
 export interface IdentityContextOptions {
@@ -291,6 +298,12 @@ export async function createIdentityContext(options: IdentityContextOptions): Pr
     denied(routeTemplate, reasonCode, actor, plane = 'auth') {
       void options.coordinator?.recordSecurityEvent({ eventType: 'control.auth.denied', source: 'control_http', routeTemplate, reasonCode, ...(actor === undefined ? {} : { actor }) })
         .catch((error: unknown) => options.warn(`[tokedex] a ${plane === 'auth' ? 'sign-in' : 'control-plane'} refusal could not be journaled: ${describeError(error)}`));
+    },
+    async approvalRequested(principal, data) {
+      await options.coordinator?.recordSecurityEvent({ eventType: 'control.approval.requested', source: 'control_http', actor: coordinatorActorFor(principal), data, requestId: randomUUID() });
+    },
+    async approvalResolved(principal, data) {
+      await options.coordinator?.recordSecurityEvent({ eventType: 'control.approval.resolved', source: 'control_http', actor: coordinatorActorFor(principal), data, requestId: randomUUID() });
     },
     async sessionRevoked(principal, sessionId, reasonCode) {
       await options.coordinator?.recordSecurityEvent({ eventType: 'control.session.revoked', source: 'control_http', actor: coordinatorActorFor(principal), sessionId, reasonCode, requestId: randomUUID() })

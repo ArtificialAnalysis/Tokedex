@@ -4,9 +4,7 @@ import { authoringDigest, createAdminConfiguration, narrowAdminConfiguration, na
 import type { CompiledGatewayAuthoring } from './authoring.js';
 import { CompiledProviderConfigurationSchema, memberOnlyGroupId } from '@tokedex/provider-configuration';
 import { compileProviderConfiguration } from '@tokedex/provider-configuration/compiler';
-import { getInstalledRouterPlan } from '@tokedex/provider-runtime-assets/trusted-composition';
-import { createInstalledCompiledGatewayAuthority } from './installed-authority.js';
-import { testCatalogueInstalledAuthority as defaultTestAuthority } from './installed-authority.fixtures.js';
+import { builtInRouterTestAuthority, testCatalogueInstalledAuthority as defaultTestAuthority } from './installed-authority.fixtures.js';
 
 function installedAuthoring(): CompiledGatewayAuthoring {
   return structuredClone(defaultTestAuthority().authoring) as CompiledGatewayAuthoring;
@@ -70,8 +68,8 @@ describe('admin configuration', () => {
 
 
   it('releases an ordinary address retained only by an installed router member', () => {
-    const installed = createInstalledCompiledGatewayAuthority();
-    const plan = getInstalledRouterPlan();
+    const installed = builtInRouterTestAuthority();
+    const plan = installed.authority.composition.admittedPlan!;
     const memberIds = new Set(plan.modelGroups.flatMap((router) => router.models.flatMap((member) => member.deploymentGroups.map(({ groupId }) => groupId))));
     const fallbackIds = new Set(plan.input.deploymentGroups.flatMap(({ routing }) => [
       ...routing.fallbackRules.flatMap((rule) => rule.fallbackGroupIds),

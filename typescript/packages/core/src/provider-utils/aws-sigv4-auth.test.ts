@@ -148,7 +148,7 @@ test('a Bedrock API key is sent as a bearer token, with no signature, when the k
 
 test('neither the key pair nor a usable Bedrock API key is a configuration refusal', async () => {
   const context = { signal: new AbortController().signal, registerSensitiveValues: () => undefined };
-  for (const values of [{}, { FIXTURE_BEDROCK_API_KEY: '' }, { FIXTURE_BEDROCK_API_KEY: 'two words' }, { FIXTURE_BEDROCK_API_KEY: 'line\nbreak' }]) {
+  for (const values of [{}, { FIXTURE_BEDROCK_API_KEY: '' }, { FIXTURE_BEDROCK_API_KEY: 'two words' }, { FIXTURE_BEDROCK_API_KEY: 'line\nbreak' }, { FIXTURE_BEDROCK_API_KEY: '{"identityProviderId":"idp","source":"pod"}' }]) {
     await assert.rejects(registry().authorizer(DUAL, SCOPE, dualCandidate(values, undefined))(REQUEST, context), ConfigurationError, JSON.stringify(values));
   }
   // A malformed key id beside a set secret is a broken key pair, not a reason to switch.

@@ -14,6 +14,7 @@ export const SIGN_IN_ERROR_CODES = [
   'throttled',
   'sso_required',
   'user_disabled',
+  'sso_email_unverified',
   'sso_domain_not_allowed',
   'sso_no_role',
   'sso_account_exists',

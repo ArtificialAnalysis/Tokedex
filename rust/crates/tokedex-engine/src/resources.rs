@@ -105,6 +105,7 @@ impl BatchTarget {
         }
         let deadline = RequestDeadline::new(ctx);
         let mut headers = self.headers.clone();
+        let mut secrets = Vec::new();
         let origin = self.origin.origin().ascii_serialization();
         let pending = deadline
             .wait(
@@ -117,6 +118,7 @@ impl BatchTarget {
                     &origin,
                     &mut headers,
                     ctx,
+                    &mut secrets,
                 ),
             )
             .await?;
@@ -136,15 +138,12 @@ impl BatchTarget {
                 content_type.unwrap_or("application/json").into(),
             );
         }
-        let secrets: Vec<_> = headers
-            .values()
-            .cloned()
-            .chain(
-                headers
-                    .values()
-                    .filter_map(|v| v.strip_prefix("Bearer ").map(str::to_owned)),
-            )
-            .collect();
+        let secret_headers = headers
+            .iter()
+            .filter(|(name, _)| *name != "anthropic-beta")
+            .map(|(_, value)| value);
+        secrets.extend(secret_headers.clone().cloned());
+        secrets.extend(secret_headers.filter_map(|v| v.strip_prefix("Bearer ").map(str::to_owned)));
         let request = HttpRequest {
             provider: self.provider.clone(),
             model: self.upstream_model.clone(),
@@ -276,7 +275,7 @@ impl CompiledEngine {
         {
             return Some("batch-configuration-unavailable");
         }
-        if !self.auth_kind_installed(op) || self.credential(d).is_none() {
+        if !self.auth_kind_installed(op) || !self.credential_ready(d) {
             return Some("credentials-unavailable");
         }
         if self.batch_origin(d).is_none() {
@@ -391,15 +390,12 @@ impl CompiledEngine {
                 .filter_map(|id| self.catalogue().deployment(id.as_str()?))
                 .collect();
             let named = |d: &&Value| pin.iter().any(|p| d["providerId"] == p.as_str());
-            if !members
-                .iter()
-                .any(|d| named(d) && self.credential(d).is_some())
-            {
+            if !members.iter().any(|d| named(d) && self.credential_ready(d)) {
                 return Err(crate::provider_pin::not_served(
                     pin,
                     members
                         .iter()
-                        .filter(|d| self.credential(d).is_some())
+                        .filter(|d| self.credential_ready(d))
                         .filter_map(|d| d["providerId"].as_str().map(str::to_owned)),
                     if members.iter().any(named) {
                         crate::provider_pin::NotServedReason::NotReady
@@ -565,7 +561,7 @@ impl CompiledEngine {
         let mut ids: Vec<String> = self
             .with_fallback_targets(model, targets)
             .iter()
-            .filter(|target| self.credential(&target.deployment).is_some())
+            .filter(|target| self.credential_ready(&target.deployment))
             .filter_map(|target| target.deployment["providerId"].as_str().map(str::to_owned))
             .collect();
         ids.sort();
@@ -601,7 +597,7 @@ impl CompiledEngine {
                 .flatten()
                 .find(|deployment| &deployment["deploymentId"] == id)
                 .filter(|deployment| {
-                    deployment["enabled"] == true && self.credential(deployment).is_some()
+                    deployment["enabled"] == true && self.credential_ready(deployment)
                 })
                 .and_then(|deployment| deployment["providerId"].as_str());
             if let Some(provider) = provider.filter(|provider| !order.contains(provider)) {
@@ -669,7 +665,7 @@ impl CompiledEngine {
                 .flatten()
                 .filter_map(Value::as_str)
                 .filter_map(|id| self.catalogue().deployment(id))
-                .filter(|d| d["enabled"] == true && self.credential(d).is_some())
+                .filter(|d| d["enabled"] == true && self.credential_ready(d))
             {
                 by_provider
                     .entry(deployment["providerId"].as_str().unwrap_or("").to_owned())

@@ -141,7 +141,10 @@ async def test_compiled_no_host_chat_plain_replay_requires_reviewed_execution(
         )
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(transport)) as http:
-        engine = CompiledEngine(credentials=lambda _: "fixture-key", http_client=http)
+        engine = CompiledEngine(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key",
+            http_client=http,
+        )
         reviewed_ids = {
             f"{host['providerId']}.openai-compatible"
             for host in engine.facts["openAiCompatibleHosts"]
@@ -316,8 +319,8 @@ async def test_compiled_chat_replay_custody_and_text(
             },
         )
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(
@@ -329,26 +332,16 @@ async def test_compiled_chat_replay_custody_and_text(
                     await router.create(
                         request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
                     )
-                path = (
-                    "$.input[1].encryptedContent" if mismatch or carrier == "bom-top" else "$.input"
-                )
+                # Strict keeps a foreign item, so the codec refuses its encrypted
+                # history as it refuses a top-level carrier's.
+                path = "$.input[1].encryptedContent"
                 feature = (
                     "reasoning encrypted content mismatch"
                     if mismatch
                     else "encrypted reasoning history"
-                    if carrier == "bom-top"
-                    else "foreign signed reasoning item"
                 )
                 issue: Json = {"path": path, "feature": feature, "fidelity": "unsupported"}
-                if foreign:
-                    issue.update(
-                        code="provider.degradation.openai.foreign_reasoning_state_dropped",
-                        reason=(
-                            "The item carries another provider's signed reasoning state, "
-                            "which this target cannot read or replay."
-                        ),
-                    )
-                elif carrier == "bom-top":
+                if not mismatch:
                     issue["reason"] = "This route cannot replay encrypted reasoning history."
                 assert [
                     value.model_dump(by_alias=True, exclude_unset=True)
@@ -424,8 +417,8 @@ async def test_native_responses_signed_state_admission_precedes_fidelity_observa
     }
     CanonicalResponseRequest.model_validate(request)
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(credentials=credential, http_client=client) as router:
@@ -484,8 +477,8 @@ async def test_native_xai_reference_identity_precedes_public_state_kind(
             200, json={"id": "fixture-native", "status": "completed", "output": []}
         )
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(credentials=credential, http_client=client) as router:
@@ -663,13 +656,16 @@ async def test_compiled_replay_diagnostics_follow_projection_fields_and_analysis
         sent.append(request)
         raise AssertionError("diagnostic refusal must precede dispatch")
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(credentials=credential, http_client=client) as router:
+            # Strict keeps the foreign item a filtered case puts first or last, so
+            # the Group refuses the capability it lacks before the codec runs.
+            kept = case.startswith("filtered") and policy == "strict"
             with pytest.raises(
-                GatewayError if metadata or case == "background" else FidelityError
+                GatewayError if metadata or case == "background" or kept else FidelityError
             ) as caught:
                 await router.create(
                     request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
@@ -679,6 +675,12 @@ async def test_compiled_replay_diagnostics_follow_projection_fields_and_analysis
         assert caught.value.kind == "BadRequest"
         assert caught.value.code == "BadRequest"
         assert str(caught.value) == "background execution is not implemented by this release"
+    elif kept:
+        assert isinstance(caught.value, GatewayError)
+        assert caught.value.kind == "UnsupportedRequest"
+        assert str(caught.value).endswith(
+            "does not admit requested behavior reasoning.signed-state"
+        )
     elif metadata:
         assert isinstance(caught.value, GatewayError)
         assert caught.value.kind == "UnsupportedRequest"
@@ -770,8 +772,8 @@ async def test_native_responses_accumulates_independent_reference_issues(
         sent.append(request)
         raise AssertionError("independent reference issues must refuse before dispatch")
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(credentials=credential, http_client=client) as router:

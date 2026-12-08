@@ -3,10 +3,10 @@ import { describe, it } from 'vitest';
 
 import { createInMemoryContinuationLeaseStore, type CanonicalResponseRequest } from '@tokedex/core/ir';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
-import { productionArtifact, productionCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { productionCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { createHealthTracker } from '../router/tracker.js';
 import { CompiledGroupEngine, CompiledGroupError } from './compiled-groups.js';
-import { reviewedValidator } from './compiled-validator.fixtures.js';
+import { admitWithReviewedValidator } from './compiled-validator.fixtures.js';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
 
 // Codex sends reasoning.summary "auto" on every model it has no metadata for.
@@ -53,19 +53,17 @@ function upstream(providerDialectId: string, model: unknown): Response {
     usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
 }
 
+let admitted: ReturnType<typeof admitWithReviewedValidator> | undefined;
+const admittedCatalogue = () => (admitted ??= admitWithReviewedValidator(catalogue().compiled, {
+  ...testCatalogueRegistries(catalogue()), modelMetadata: testCatalogueModelMetadata(catalogue()),
+}));
+
 /** Only `ready` holds a credential, so the Group can serve through it alone. */
 async function send(publicModelId: string, ready: Deployment, fidelity: 'strict' | 'best_effort' | undefined, bodies: string[] = []) {
-  const registries = testCatalogueRegistries(catalogue());
+  const plan = admittedCatalogue();
   const providerDialectId = memberOperation(ready, responsesGroup(publicModelId).operation.operationId).providerDialectId;
-  const engine = new CompiledGroupEngine(reviewedValidator.validate(productionArtifact('compiled.v1.json')), {
-    adapters: registries.adapters,
-    behaviors: registries.behaviors,
-    projections: registries.projections,
-    routingStrategies: registries.routingStrategies,
-    modelGroupStrategies: registries.modelGroupStrategies,
-    modelMetadata: testCatalogueModelMetadata(catalogue()),
-    validator: reviewedValidator,
-  }, {
+  // Admission is immutable; every observation still owns fresh runtime ports.
+  const engine = new CompiledGroupEngine(plan.input, plan.createComposition(), {
     health: createHealthTracker(),
     authentication: testStaticAuthentication(undefined, ({ deployment }) => deployment.deploymentId === ready.deploymentId),
     continuationStore: createInMemoryContinuationLeaseStore(),

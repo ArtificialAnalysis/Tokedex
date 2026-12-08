@@ -80,6 +80,24 @@ describe('security events: sign-ins and revoked sessions', () => {
     await coord.close();
   });
 
+  it('journals a staged change\'s request and resolution install-wide, naming the change, its workspaces and its token', async () => {
+    const journal = validatingJournal();
+    const coord = createMutationCoordinator({ journal, mode: 'local-required' });
+    const stagedId = 'stg_AAAAAAAAAAAAAAAAAAAAAA';
+    const keyId = '01J9ZX000000000000000000K1';
+    const token: CoordinatorActor = { kind: 'user', publicId: USER, credentialId: keyId, authMethod: 'bearer' };
+    await coord.recordSecurityEvent({ eventType: 'control.approval.requested', source: 'control_http', actor: token, data: { stagedId, operation: 'idp_bindings', workspaceIds: ['ws_default'], editCount: 2, keyId } });
+    await coord.recordSecurityEvent({ eventType: 'control.approval.resolved', source: 'control_http', actor: SESSION_USER, data: { stagedId, operation: 'idp_bindings', outcome: 'denied', keyId } });
+    const [requested, resolved] = await records(journal);
+    assert.deepEqual(requested!.scope, { tenantId: null, workspaceId: null });
+    assert.deepEqual(requested!.resource, { type: 'staged_change', id: stagedId });
+    assert.deepEqual(requested!.data, { stagedId, operation: 'idp_bindings', workspaceIds: ['ws_default'], editCount: 2, keyId });
+    assert.deepEqual(resolved!.data, { stagedId, operation: 'idp_bindings', outcome: 'denied', keyId });
+    assert.equal(resolved!.actor.credentialId, SESSION);
+    await assert.rejects(coord.recordSecurityEvent({ eventType: 'control.approval.resolved', source: 'control_http', actor: SESSION_USER, data: { stagedId: 'usr_1.1', operation: 'idp_bindings', outcome: 'denied', keyId } }), TypeError);
+    await coord.close();
+  });
+
   it('refuses a malformed session id or actor before journaling anything', async () => {
     const journal = validatingJournal();
     const coord = createMutationCoordinator({ journal, mode: 'local-required' });

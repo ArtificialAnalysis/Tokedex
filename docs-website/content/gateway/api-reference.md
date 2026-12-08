@@ -54,9 +54,9 @@ The paths take no other query string: a `key` parameter, or a stream request wit
 
 An upload goes to Google under the gateway's own Google key, in the SDK's own chunks, each no larger than the gateway's request limit. Google keeps a file for 48 hours; each key's files count against limits the operator sets with `TOKEDEX_FILES_MAX_FILES_PER_KEY` and `TOKEDEX_FILES_MAX_BYTES_PER_KEY`, and an upload past them returns `413`. Every Files call takes a request from the key's rate limit and spends no budget. A prompt may name in `fileData.fileUri` only a file your key uploaded through the gateway: any other URI on Google's API host returns `403`, and such a prompt is served only by a model on that Google key.
 
-The gateway ties files and unfinished uploads to the Google API key that opened them. After changing that key, upload again even if both keys belong to the same Google Cloud project. If the original key is restored, its unexpired files and uploads become available again. Files and uploads recorded before the gateway started tracking the Google key also need to be uploaded again.
+The gateway ties files and unfinished uploads to the Google API key that opened them. After changing that key, upload again even if both keys belong to the same Google Cloud project. If the original key is restored, its unexpired files and uploads become available again.
 
-Use the exact public model ID from discovery in `{model}`, such as `{{models.google}}`. The slash may be literal, as Google's SDK sends it, or encoded once as uppercase `%2F`, as the Tokedex SDK sends it. The same rule applies to model lookups. The gateway decodes once and matches the installed ID exactly: it does not infer a maker, retain retired bare IDs as aliases, or change case. Double or mixed encoding, empty or extra components, and dot-segment model components are rejected. Explicitly installed custom model atoms remain addressable; these public URL rules do not rename provider-native wire models.
+Use the exact model ID from discovery in `{model}`, such as `{{models.google}}`. The slash may be literal, as Google's SDK sends it, or encoded once as uppercase `%2F`, as the Tokedex SDK sends it. The same rule applies to model lookups. The gateway decodes once and matches the ID exactly, including case, without inferring a maker. Double or mixed encoding, empty or extra segments, and dot segments are rejected. Custom model IDs added to the gateway remain addressable.
 
 :::
 
@@ -175,7 +175,7 @@ The gateway checks the key before it reads the body. A missing, unknown or revok
 
 | Header | Does |
 | --- | --- |
-| `x-tokedex-fidelity-policy` | `strict` refuses with `422` a request the model cannot take exactly; `best_effort` lets the gateway drop or approximate what the model cannot take. Left out or empty, `best_effort` applies, and each approximation is reported in `x-tokedex-fidelity-v1`. Another value returns `400`. See [Check feature support](/gateway/models#check-feature-support) |
+| `x-tokedex-fidelity-policy` | `strict` refuses unsupported fields with `422`; `best_effort` drops or approximates them where the model allows and reports changes in `x-tokedex-fidelity-v1`. Left out or empty, the model's default applies (`best_effort` for most models; many models on their maker's own API refuse even under `best_effort`, and a few approximations require sending `best_effort` explicitly). Any other value returns `400`. See [Check feature support](/gateway/models#check-feature-support) |
 | `x-tokedex-provider` | Comma-separated provider IDs allowed to serve the request; `422` `provider_not_served` when none of them can. See [Choose a provider](/gateway/models#choose-a-provider) |
 | `x-tokedex-provider-order` | Comma-separated provider IDs the request tries first, in that order; the model's other providers follow. A blank or malformed value, or an ID that names no provider, returns `400`. See [Prefer providers](/gateway/models#prefer-providers) |
 | `x-tokedex-trajectory-id`, `x-tokedex-tags`, `x-tokedex-project-name`, `x-tokedex-trace-text`, `x-tokedex-trace` | Group, label and record the request; see [Make a request easy to find](/gateway/errors-and-limits#make-a-request-easy-to-find) |
@@ -188,7 +188,7 @@ Anthropic Messages also reads these:
 | Header | Does |
 | --- | --- |
 | `anthropic-version` | Optional. `2023-06-01` is the only value accepted; another returns `400` |
-| `anthropic-beta` | Up to 16 comma-separated values of up to 64 characters each, or `400`. The gateway sends them on to a model it reaches over Anthropic's own API. Another model drops them and reports it in `x-tokedex-fidelity-v1`, or refuses with `422`, as the fidelity policy decides |
+| `anthropic-beta` | Up to 16 comma-separated values of up to 64 characters each, or `400`. Forwarded to providers that serve Anthropic Messages (such as Anthropic, Amazon Bedrock or Google Vertex AI); a provider that rejects a value is skipped, or returns `422` if pinned. Other providers drop them under `best_effort` (reported in `x-tokedex-fidelity-v1`) or return `422` under `strict` |
 
 :::
 
@@ -288,7 +288,7 @@ The gateway ignores a value of the wrong type in `temperature`, `top_p`, `seed`,
 | `stream` | `true` streams the message; a value that is not a boolean returns `400` |
 | `temperature`, `top_p` | Numbers; anything else returns `400` |
 | `stop_sequences` | An array of strings; anything else returns `400` |
-| `tools` | Client tools, with `name`, `input_schema`, `description`, `strict` and `cache_control`. A tool with a `type`, such as Anthropic's web search, returns `400` |
+| `tools` | Client tools (`name`, `input_schema`, `description`, `strict`, `cache_control`, `defer_loading`, `eager_input_streaming`). Other providers drop `defer_loading` under `best_effort` (or return `422` under `strict`) and return `422` for `eager_input_streaming`. A tool with a `type`, such as Anthropic's web search, returns `400` |
 | `system`, `tool_choice`, `thinking`, `output_config`, `metadata`, `context_management` | Sent to the model. A key inside them that the gateway does not know returns `400` |
 | Any other field, such as `top_k` or `service_tier` | Sent unchanged to a model the gateway reaches over Anthropic's own API. Another model returns `400` |
 

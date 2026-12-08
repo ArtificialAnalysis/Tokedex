@@ -41,16 +41,17 @@ export async function runCatalogueInProcess(args: readonly string[], env: EnvSou
 
 /**
  * Runs one administration operation in process against an explicit store, as
- * `tokedex-gateway <verb>` does on the shipped authority. Resolves the
- * result data or rejects with the boundary's plain error, so assertions read
- * the message the verb turns into its hint.
+ * `tokedex-gateway <verb>` does on the shipped authority, or on a test
+ * authority when given. Resolves the result data or rejects with the
+ * boundary's plain error, so assertions read the message the verb turns into
+ * its hint.
  */
 export async function runLocal(id: string, input: AdminInput & { readonly store: string }, env: EnvSource,
-  warn: (message: string) => void = () => undefined): Promise<Record<string, any>> {
+  warn: (message: string) => void = () => undefined, installed?: AdminInstalledAuthority): Promise<Record<string, any>> {
   const operation = adminOperations[id];
   if (operation === undefined) throw new Error(`no administration operation ${id}`);
   const isolated = { TOKEDEX_OBSERVABILITY_STORE_PATH: join(dirname(input.store), 'observability.sqlite'), ...env };
-  const result = await operation(input, { env: isolated, warn });
+  const result = await operation(input, { env: isolated, warn, ...(installed === undefined ? {} : { installed }) });
   if (result.ok) return result.data as Record<string, any>;
   throw Object.assign(new Error(result.error.message), { kind: result.error.kind, problems: result.error.problems });
 }

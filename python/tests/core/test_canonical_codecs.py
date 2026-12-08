@@ -1702,3 +1702,26 @@ def test_chat_host_separate_reasoning_field_is_sent_true(field: str) -> None:
     facts["openAiCompatibleHosts"] = [{"providerId": "fixture"}]
     control = encode_request({"input": "hello"}, deployment, facts)
     assert field not in control
+
+
+def test_gemini_answer_cut_off_at_the_output_limit_drops_its_continuation_token() -> None:
+    # Thinking spent a 64-token budget: one empty text part and an opaque resume token.
+    def cut_off(token: object) -> dict[str, Any]:
+        return {
+            "responseId": "native-cut-off-response",
+            "modelVersion": "upstream",
+            "candidates": [
+                {
+                    "index": 0,
+                    "content": {"role": "model", "parts": [{"text": ""}]},
+                    "finishReason": "MAX_TOKENS",
+                    "continuationToken": token,
+                }
+            ],
+        }
+
+    response = decode_response(cut_off("b3BhcXVl"), GOOGLE, "fixture", "public")
+    assert response.status == "incomplete"
+    assert "b3BhcXVl" not in response.model_dump_json()
+    with pytest.raises(Exception, match="continuationToken"):
+        decode_response(cut_off(7), GOOGLE, "fixture", "public")

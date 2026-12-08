@@ -5,7 +5,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { test } from 'vitest';
 import { connection } from './connection.js';
 import { CliError } from './errors.js';
+import { configureRequestDeadline, connectDeadline, requestDeadline, withRequestDeadlines } from './deadline.js';
 import { getJson, requestJson, requestResponse } from './http.js';
+import { run } from './main.js';
+import { parseCommand } from './parser.js';
 
 async function gateway(handler: (request: IncomingMessage, response: ServerResponse) => void) {
   const requests: { method: string | undefined; path: string | undefined; body: string; type: string | undefined; bearer: string | undefined }[] = [];
@@ -32,7 +35,8 @@ const code = (expected: string) => (error: unknown) => {
 };
 
 
-test('strict JSON consumers report explicit applied outcomes while API consumers withhold unreadable accepted bodies', async () => {
+// Each test starts its own gateway, and the slow ones wait out real request deadlines, so they overlap.
+test.concurrent('strict JSON consumers report explicit applied outcomes while API consumers withhold unreadable accepted bodies', async () => {
   const http = await gateway((_request, response) => { response.writeHead(201, { 'Content-Type': 'application/json' }); response.end('sentinel-invalid-json'); });
   try {
     assert.deepEqual(await requestResponse(http.connection, '/synthetic', { method: 'POST' }), { status: 201, body: null, bodyFormat: 'withheld' });
@@ -45,7 +49,7 @@ test('strict JSON consumers report explicit applied outcomes while API consumers
   } finally { await http.close(); }
 });
 
-test('write server errors preserve uncertainty after a recorded mutation, unlike read server errors', async () => {
+test.concurrent('write server errors preserve uncertainty after a recorded mutation, unlike read server errors', async () => {
   let mutations = 0;
   const http = await gateway((request, response) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method ?? '')) mutations++;
@@ -73,14 +77,14 @@ test('write server errors preserve uncertainty after a recorded mutation, unlike
   } finally { await http.close(); }
 });
 
-test('OPTIONS network errors and timeouts never claim an unknown write outcome, unlike POST', async () => {
+test.concurrent('OPTIONS network errors and timeouts never claim an unknown write outcome, unlike POST', async () => {
   let hold = false;
   const http = await gateway((request) => { if (!hold) request.socket.destroy(); });
   try {
     for (const held of [false, true]) {
       hold = held;
       for (const method of ['OPTIONS', 'POST']) {
-        await assert.rejects(requestJson(http.connection, '/synthetic', { method }), (error: unknown) => {
+        await assert.rejects(requestJson(http.connection, '/synthetic', { method, timeoutMs: 500 }), (error: unknown) => {
           code(held ? 'REQUEST_TIMEOUT' : 'TRANSPORT_FAILED')(error); assert.ok(error instanceof CliError);
           if (method === 'POST') assert.match(error.fix, /write outcome may be unknown/iu);
           else assert.doesNotMatch(error.hint + error.fix, /write outcome|accepted the change|changes.*applied/iu);
@@ -92,7 +96,7 @@ test('OPTIONS network errors and timeouts never claim an unknown write outcome, 
   } finally { await http.close(); }
 });
 
-test('a per-request deadline and a non-mutating POST shape timeout and server-error wording', async () => {
+test.concurrent('a per-request deadline and a non-mutating POST shape timeout and server-error wording', async () => {
   let hold = true;
   const http = await gateway((_request, response) => {
     if (!hold) { response.writeHead(500, { 'Content-Type': 'application/json' }); response.end('{"error":"sentinel-server-detail"}'); }
@@ -109,7 +113,7 @@ test('a per-request deadline and a non-mutating POST shape timeout and server-er
       hold = true;
       await assert.rejects(requestJson(http.connection, '/synthetic', options), (error: unknown) => {
         code('REQUEST_TIMEOUT')(error); assert.ok(error instanceof CliError);
-        assert.match(error.fix, /limited to 0\.3 seconds and are not retried/u); return note(error);
+        assert.match(error.fix, /limited to 0\.3 seconds and was not retried/u); return note(error);
       });
       hold = false;
       await assert.rejects(requestJson(http.connection, '/synthetic', options), (error: unknown) => code('GATEWAY_UNAVAILABLE')(error) && note(error));
@@ -118,7 +122,7 @@ test('a per-request deadline and a non-mutating POST shape timeout and server-er
   } finally { await http.close(); }
 });
 
-test('404 missing resources use fixed not-found diagnostics rather than claiming unsupported routes', async () => {
+test.concurrent('404 missing resources use fixed not-found diagnostics rather than claiming unsupported routes', async () => {
   const http = await gateway((_request, response) => {
     response.writeHead(404, { 'Content-Type': 'application/json' }); response.end('{"message":"sentinel-missing-resource"}');
   });
@@ -132,7 +136,7 @@ test('404 missing resources use fixed not-found diagnostics rather than claiming
   } finally { await http.close(); }
 });
 
-test('API transport returns bounded unknown JSON for consumer masking and withholds non-JSON with success metadata', async () => {
+test.concurrent('API transport returns bounded unknown JSON for consumer masking and withholds non-JSON with success metadata', async () => {
   let type = 'application/json'; let body: string | Buffer = '{"token":"sentinel-raw","public":true}'; let status = 201;
   const http = await gateway((_request, response) => {
     response.writeHead(status, { 'Content-Type': type, 'Set-Cookie': 'sentinel-cookie' }); response.end(body);
@@ -158,7 +162,7 @@ test('API transport returns bounded unknown JSON for consumer masking and withho
   } finally { await http.close(); }
 });
 
-test('a route reader can set its own bounded response size while generic reads retain the default', async () => {
+test.concurrent('a route reader can set its own bounded response size while generic reads retain the default', async () => {
   const path = '/synthetic-inventory';
   let data = 'x'.repeat(1024 * 1024);
   const http = await gateway((_request, response) => {
@@ -174,7 +178,7 @@ test('a route reader can set its own bounded response size while generic reads r
   } finally { await http.close(); }
 });
 
-test('all transport consumers refuse redirects, invalid methods, unsafe URLs and GET bodies without retries', async () => {
+test.concurrent('all transport consumers refuse redirects, invalid methods, unsafe URLs and GET bodies without retries', async () => {
   const target = await gateway((_request, response) => { response.end('sentinel-target'); });
   const http = await gateway((_request, response) => {
     response.writeHead(307, { Location: `${target.connection.source.origin}/target` }); response.end();
@@ -194,7 +198,7 @@ test('all transport consumers refuse redirects, invalid methods, unsafe URLs and
   } finally { await http.close(); await target.close(); }
 });
 
-test('first-account diagnostics map only a bounded parsed code and never remote messages or secret details', async () => {
+test.concurrent('first-account diagnostics map only a bounded parsed code and never remote messages or secret details', async () => {
   let reply = JSON.stringify({ error: { code: 'first_account_required', message: 'sentinel-private', url: 'https://example.test/#invite=sentinel-private' } });
   const http = await gateway((_request, response) => {
     response.writeHead(409, { 'Content-Type': 'application/json' }); response.end(reply);
@@ -213,7 +217,7 @@ test('first-account diagnostics map only a bounded parsed code and never remote 
   } finally { await http.close(); }
 });
 
-test('conflicts name a recognized gateway code with CLI text only, and fall back to CONFLICT otherwise', async () => {
+test.concurrent('conflicts name a recognized gateway code with CLI text only, and fall back to CONFLICT otherwise', async () => {
   let status = 409; let reply = '';
   const http = await gateway((_request, response) => { response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(reply); });
   const leak = { message: 'sentinel-private', review: { digest: 'sha256:sentinel' }, param: 'sentinel-param' };
@@ -241,7 +245,7 @@ test('conflicts name a recognized gateway code with CLI text only, and fall back
   } finally { await http.close(); }
 });
 
-test('public CLI preserves an observed refusal when its diagnostic JSON body stalls', async () => {
+test.concurrent('public CLI preserves an observed refusal when its diagnostic JSON body stalls', async () => {
   let status = 403;
   const http = await gateway((_request, response) => {
     response.writeHead(status, { 'Content-Type': 'application/json' }); response.write('{"error":');
@@ -252,7 +256,7 @@ test('public CLI preserves an observed refusal when its diagnostic JSON body sta
       for (const action of ['show', 'disable']) {
         const result = await new Promise<{ exit: number; stdout: string; stderr: string }>((resolve, reject) => {
           const child = spawn(process.execPath, [new URL('../bin.mjs', import.meta.url).pathname, 'users', action, '--id', 'usr_synthetic', '--json'], {
-            env: { PATH: process.env.PATH, TOKEDEX_HOST: http.connection.source.origin, TOKEDEX_TOKEN: 'synthetic-transport-token' }, stdio: 'pipe',
+            env: { PATH: process.env.PATH, TOKEDEX_HOST: http.connection.source.origin, TOKEDEX_TOKEN: 'synthetic-transport-token', TOKEDEX_TIMEOUT: '1' }, stdio: 'pipe',
           });
           let stdout = ''; let stderr = '';
           child.stdout.on('data', (chunk) => { stdout += String(chunk); }); child.stderr.on('data', (chunk) => { stderr += String(chunk); }); child.stdin.end();
@@ -267,4 +271,53 @@ test('public CLI preserves an observed refusal when its diagnostic JSON body sta
     }
     assert.equal(http.requests.length, 4, 'neither refused reads nor writes retry');
   } finally { await http.close(); }
+});
+
+test('a request waits 3 seconds for a read and 15 for a write, and --timeout or TOKEDEX_TIMEOUT sets every deadline', async () => {
+  const parse = (...argv: string[]) => parseCommand(['doctor', ...argv]);
+  await withRequestDeadlines(async () => {
+    assert.equal(requestDeadline(false), 3000);
+    assert.equal(requestDeadline(true), 15_000);
+    assert.equal(requestDeadline(true, 300), 300, 'a command deadline applies when nothing is configured');
+  });
+  await withRequestDeadlines(async () => {
+    configureRequestDeadline(parse(), { TOKEDEX_TIMEOUT: '20' });
+    assert.equal(requestDeadline(false), 20_000);
+    assert.equal(requestDeadline(true), 20_000);
+    assert.equal(requestDeadline(true, 30_000), 30_000, 'a configured timeout never shortens a command that needs longer');
+    assert.equal(connectDeadline(), 20_000);
+  });
+  await withRequestDeadlines(async () => {
+    configureRequestDeadline(parse('--timeout', '45'), { TOKEDEX_TIMEOUT: '20' });
+    assert.equal(requestDeadline(false), 45_000, 'the flag takes precedence over the environment');
+  });
+  await withRequestDeadlines(async () => { assert.equal(requestDeadline(false), 3000, 'a run never inherits another run\'s setting'); });
+
+  const http = await gateway(() => { /* never answers */ });
+  try {
+    await withRequestDeadlines(async () => {
+      configureRequestDeadline(parse('--timeout', '1'), {});
+      await assert.rejects(requestJson(http.connection, '/synthetic', { method: 'GET' }), (error: unknown) => {
+        code('REQUEST_TIMEOUT')(error); assert.ok(error instanceof CliError);
+        assert.match(error.fix, /limited to 1 seconds and was not retried\. Allow longer with --timeout <seconds> or TOKEDEX_TIMEOUT\./u);
+        return true;
+      });
+    });
+  } finally { await http.close(); }
+});
+
+test('an invalid --timeout or TOKEDEX_TIMEOUT is refused before any request, without echoing the value', async () => {
+  for (const [argv, environment] of [
+    [['doctor', '--host', 'http://127.0.0.1:9', '--timeout', '0'], {}],
+    [['doctor', '--host', 'http://127.0.0.1:9', '--timeout', '601'], {}],
+    [['doctor', '--host', 'http://127.0.0.1:9'], { TOKEDEX_TIMEOUT: 'sentinel-30s' }],
+  ] as const) {
+    let stderr = '';
+    const exit = await run(argv, { stdout: () => {}, stderr: (text) => { stderr += text; } }, environment);
+    assert.equal(exit, 2);
+    const { error } = JSON.parse(stderr) as { error: { code: string; hint: string } };
+    assert.equal(error.code, 'USAGE');
+    assert.match(error.hint, /(--timeout|TOKEDEX_TIMEOUT) is a whole number of seconds from 1 to 600\./u);
+    assert.doesNotMatch(stderr, /sentinel|601/u);
+  }
 });

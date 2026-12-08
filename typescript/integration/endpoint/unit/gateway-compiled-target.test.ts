@@ -806,7 +806,7 @@ test("the compiled gateway target logs the admission digest the budget proxy com
               ? {
                   groupId: group.groupId,
                   admitted: false,
-                  code: "unsupported_request",
+                  code: "capability-unadmitted",
                 }
               : pinsTools(group) && policy === "strict"
                 ? {

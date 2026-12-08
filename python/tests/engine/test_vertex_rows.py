@@ -659,7 +659,12 @@ def test_a_vertex_continuation_domain_drops_another_familys_signed_reasoning(
         "input": [{"type": "message", "role": "user", "content": "Find it."}, item],
     }
     projected, losses = project_request(
-        request, {"operation": {"providerDialectId": dialect}}, group, set()
+        request,
+        {"operation": {"providerDialectId": dialect}},
+        group,
+        set(),
+        "best_effort",
+        defaulted=False,
     )
     assert [entry["type"] for entry in projected["input"]] == ["message"]
     assert [loss.feature for loss in losses] == ["foreign signed reasoning item"]

@@ -383,6 +383,71 @@ def pin_forced_choice_effort(
     )
 
 
+REFUSED_STOP = "omit-refused-stop-sequences"
+
+
+def stop_requested(request: Json) -> bool:
+    """Whether the request names at least one stop sequence."""
+    stop = request.get("stop")
+    if isinstance(stop, str):
+        return stop != ""
+    return is_array(stop) and len(stop) > 0
+
+
+def omit_refused_stop(
+    request: Json, deployment: Json, group: Json, policy: str
+) -> FidelityDegradation | None:
+    """Leave out stop sequences on a member whose route refuses them.
+
+    The refusal is the route's fact, whatever the member's fidelity policy. Best effort
+    leaves them out only with the member's own reviewed omission; strict, or a member
+    without that omission, leaves the request to the Group's other members.
+    """
+    if (
+        not stop_requested(request)
+        or deployment["operation"].get("stopSequencesRefused") is not True
+    ):
+        return None
+    decision = next(
+        (
+            rule
+            for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+            if rule["degradationId"] == REFUSED_STOP and rule["action"] == "omit"
+        ),
+        None,
+    )
+    reason = (
+        "This model refuses stop sequences here, "
+        "so they are left out and the output runs on past them."
+    )
+    if decision is None or policy != "best_effort":
+        raise FidelityError(
+            [
+                FidelityIssue(
+                    path="$.stop",
+                    feature="stop sequences",
+                    code=(
+                        decision["resultContract"]["reportCode"]
+                        if decision is not None
+                        else "provider.parameter.unsupported"
+                    ),
+                    reason=reason + " Best effort sends the request without them.",
+                )
+            ],
+            "request",
+        )
+    del request["stop"]
+    return FidelityDegradation(
+        code=decision["resultContract"]["reportCode"],
+        path=decision["when"]["canonicalPath"],
+        feature="stop sequences",
+        action="omit",
+        source="stop",
+        target="provider_default",
+        reason=reason,
+    )
+
+
 def native_admission_issues(
     request: Json, provider_dialect: str, profile_id: str
 ) -> list[FidelityIssue]:

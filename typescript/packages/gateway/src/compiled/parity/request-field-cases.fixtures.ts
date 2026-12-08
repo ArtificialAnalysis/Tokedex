@@ -37,7 +37,53 @@ export function nativeRequestFieldCases({ cells }: NativeData): any[] {
       tools: [{ name: 'read', input_schema: { type: 'object' } },
         { name: 'write', input_schema: { type: 'object' }, eager_input_streaming: true }],
     }, false, undefined, 422, '$.tools[1].eager_input_streaming'],
+    ...(['best_effort', 'strict'] as const).map((policy) => [messages, 'responses', `deferred tool loading under ${policy}`, {
+      tools: [{ name: 'read', input_schema: { type: 'object' } },
+        { name: 'search', input_schema: { type: 'object' }, defer_loading: true }],
+    }, policy === 'best_effort', policy, 422, policy === 'strict' ? '$.tools[1].defer_loading' : undefined]),
     [messages, 'responses', 'empty context edits', { context_management: { edits: [] } }, true],
+    // A client that switched from Gemini echoes its signed call: dropping the
+    // signature needs the caller's permission.
+    ...([undefined, 'best_effort'] as const).map((policy) => [responses, 'messages', `Gemini-signed tool call under ${policy ?? 'the default policy'}`, {
+      tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
+      input: [{ role: 'user', content: 'Look it up.' },
+        { type: 'function_call', call_id: 'call_gemini', name: 'lookup', arguments: '{}', extra_content: { google: { thought_signature: 'U0lHLUZJWFRVUkU=' } } },
+        { type: 'function_call_output', call_id: 'call_gemini', output: 'found' }],
+    }, policy === 'best_effort', policy]),
+    // A raw Responses client keeps the signature in extra_content. OpenAI's
+    // own Responses Groups serve strict only, so best effort cannot drop it.
+    ...([undefined, 'best_effort'] as const).map((policy) => [responses, 'responses', `Gemini-signed tool call under ${policy ?? 'the default policy'}`, {
+      tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
+      input: [{ role: 'user', content: 'Look it up.' },
+        { type: 'function_call', call_id: 'call_gemini', name: 'lookup', arguments: '{}', extra_content: { google: { thought_signature: 'U0lHLUZJWFRVUkU=' } } },
+        { type: 'function_call_output', call_id: 'call_gemini', output: 'found' }],
+    }, false, policy]),
+    // A client that switched from Claude echoes its signed thinking: dropping
+    // it needs the caller's permission, whatever the Group's default.
+    ...([undefined, 'best_effort'] as const).map((policy) => [messages, 'chat', `Claude-signed thinking under ${policy ?? 'the default policy'}`, {
+      messages: [{ role: 'user', content: 'Hello' },
+        { role: 'assistant', content: [{ type: 'thinking', thinking: 'a thought', signature: 'U0lHLUZJWFRVUkU=' }, { type: 'text', text: 'Hi.' }] },
+        { role: 'user', content: 'Go on.' }],
+    }, policy === 'best_effort', policy]),
+    // A client that switched from Claude echoes the item ids the router minted
+    // for it: OpenAI refuses ids it did not issue, so only its own reach it.
+    [responses, 'responses', 'item ids the router minted for another provider', {
+      tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
+      input: [{ role: 'user', content: 'Look it up.' },
+        { type: 'message', role: 'assistant', id: 'msg_0123456789abcdef0123456789abcdef', content: [{ type: 'output_text', text: 'Looking.' }] },
+        { type: 'function_call', id: 'call_0123456789abcdef0123456789abcdef', call_id: 'call_0123456789abcdef0123456789abcdef', name: 'lookup', arguments: '{}' },
+        { type: 'function_call_output', call_id: 'call_0123456789abcdef0123456789abcdef', output: 'found' },
+        { type: 'function_call', id: 'fc_fixture', call_id: 'call_openai', name: 'lookup', arguments: '{}' },
+        { type: 'function_call_output', call_id: 'call_openai', output: 'found' }],
+    }, true],
+    // A client that switched from Gemini echoes its public tool handle to a
+    // Group that holds no custody, which reads it as a plain call id.
+    [messages, 'messages', "tool result for another Group's custody handle", {
+      tools: [{ name: 'lookup', input_schema: { type: 'object', properties: {} } }],
+      messages: [{ role: 'user', content: 'Look it up.' },
+        { role: 'assistant', content: [{ type: 'tool_use', id: 'tokedex_public_tool_00000000-0000-4000-8000-000000000000_0', name: 'lookup', input: {} }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tokedex_public_tool_00000000-0000-4000-8000-000000000000_0', content: 'found' }] }],
+    }, true],
     [responses, 'messages', 'provider metadata, service tier, verbosity and cache breakpoint', {
       user: 'caller', service_tier: 'default', text: { verbosity: 'low' }, prompt_cache_key: 'stable-prompt',
     }, true],

@@ -267,11 +267,7 @@ async fn a_custom_model_admits_no_media_input() {
 fn a_custom_id_cannot_shadow_a_model_group() {
     let mut authority = common::model_group_fixture(Catalogue::bundled().unwrap());
     authority["modelGroups"][0]["publicModelId"] = json!("fixture-model-group");
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &["fixture-model-group"]);
     let mut custom = RouterCustomModel::new("fixture-model-group", "http://127.0.0.1:9");
     custom.listed = false;
     let error = Router::new(RouterOptions {

@@ -554,10 +554,11 @@ describe('a write option left without a value before a mistyped flag never reach
   // it conflicts with. Booleans take no value. --cursor is left out: a base64url cursor may start with a dash, so it
   // takes one, and the mark-read case is proven against the gateway below. Integer options and --amount take a
   // dash-led token only when a digit follows the dash, which no flag does.
-  const global = ['host', 'profile', 'json', 'jq'];
+  const global = ['host', 'profile', 'json', 'jq', 'timeout'];
   const budget = 'bud_01K2M3N4P5Q6R7S8T9V0W1X2Y3';
   const model = 'synthetic/model';
   const revision = 'synthetic-revision';
+  const stagedId = 'stg_SYNTHETICstagedChange0';
   const cases: Record<string, { base: readonly (readonly string[])[]; options: readonly string[] }> = {
     'auth login': { base: [['--method', 'browser'], ['--name', 'synthetic-name'], ['--expires-in', '7d']], options: ['method', 'name', 'expires-in', 'value-file', ...global] },
     'auth logout': { base: [], options: global },
@@ -611,6 +612,13 @@ describe('a write option left without a value before a mistyped flag never reach
     'workspaces rules set': { base: [['--id', 'synthetic-public-id'], ['--rules', '{"keyRpmMax":60}'], ['--key-budget-default', '{"window":"month","limit":"1.00"}']],
       options: ['id', 'rules', 'key-budget-default', 'clamp-expiry-days', 'acknowledge', ...global] },
     'workspaces pause': { base: [['--id', 'synthetic-public-id']], options: ['id', 'reason', 'acknowledge', ...global] },
+    'workspaces idp-bindings add': { base: [['--id', 'synthetic-public-id'], ['--provider', 'synthetic'], ['--group', 'synthetic-group'], ['--role', 'developer'], ['--no-browser']],
+      options: ['id', 'provider', 'group', 'role', 'budget', ...global] },
+    'workspaces idp-bindings remove': { base: [['--id', 'synthetic-public-id'], ['--provider', 'synthetic'], ['--group', 'synthetic-group'], ['--no-browser']],
+      options: ['id', 'provider', 'group', ...global] },
+    'workspaces idp-bindings set': { base: [['--id', 'synthetic-public-id'], ['--bindings', '[]'], ['--no-browser']], options: ['id', 'bindings', ...global] },
+    'idp-bindings stage': { base: [['--file', join(bodies, 'staged.json')], ['--no-browser']], options: ['file', ...global] },
+    'staged-changes cancel': { base: [['--id', stagedId]], options: ['id', ...global] },
     ...Object.fromEntries(['workspaces resume', 'workspaces archive'].map((command) => [command, { base: [['--id', 'synthetic-public-id']], options: ['id', 'acknowledge', ...global] }])),
     'workspaces restore': { base: [['--id', 'synthetic-public-id']], options: ['id', ...global] },
     'sso-providers check': { base: [['--id', 'synthetic-public-id']], options: ['id', ...global] },
@@ -646,10 +654,11 @@ describe('a write option left without a value before a mistyped flag never reach
     'target-kind': 'user', 'target-id': 'usr_synthetic', 'within-workspace': 'ws_synthetic', window: 'day', limit: '12.5',
     'cap-usd': '0.10', workspace: 'ws_synthetic', 'run-id': '00000000-0000-4000-8000-000000000001',
     'unknown-price': 'allow', 'on-limit': 'alert', 'alert-threshold': '40', amount: '-2.5', 'reason-code': 'refund',
-    'window-start': '2026-09-01T00:00:00Z', 'idempotency-key': 'retry-synthetic', grace: '1h', 'provider-order': 'synthetic',
+    'window-start': '2026-09-01T00:00:00Z', 'idempotency-key': 'retry-synthetic', grace: '1h', 'provider-order': 'synthetic', timeout: '5',
+    role: 'developer', bindings: '[]', file: join(bodies, 'staged.json'),
   });
   // The edited model id must match the declaration, and budget ids have their own grammar.
-  const ids: Record<string, string> = { 'models custom edit': model, 'budgets edit': budget, 'budgets remove': budget, 'budgets adjust': budget };
+  const ids: Record<string, string> = { 'models custom edit': model, 'budgets edit': budget, 'budgets remove': budget, 'budgets adjust': budget, 'staged-changes cancel': stagedId };
   // The toggle and custom-model files have their own required shapes.
   const bodyFiles: Record<string, string> = {
     'models toggle': 'toggles.json', 'models custom create': 'custom-model.json', 'models custom edit': 'hosted-custom-model.json',
@@ -681,6 +690,7 @@ describe('a write option left without a value before a mistyped flag never reach
     await mkdir(bodies, { mode: 0o700 });
     await writeFile(join(bodies, 'body.json'), '{"name":"value"}', { mode: 0o600 });
     await writeFile(join(bodies, 'toggles.json'), '{"changes":[]}', { mode: 0o600 });
+    await writeFile(join(bodies, 'staged.json'), '{"op":"idp_bindings","edits":[{"workspaceId":"ws_synthetic","bindings":[]}]}', { mode: 0o600 });
     await writeFile(join(bodies, 'custom-model.json'), JSON.stringify({ publicModelId: 'synthetic/model', baseUrl: 'https://synthetic.example.test/v1',
       upstreamModelId: 'synthetic-upstream', protocol: 'openai.chat-completions', price: { free: true } }), { mode: 0o600 });
     await writeFile(join(bodies, 'hosted-custom-model.json'), JSON.stringify({ publicModelId: model, provider: 'synthetic',

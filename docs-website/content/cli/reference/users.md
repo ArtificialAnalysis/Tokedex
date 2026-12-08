@@ -77,7 +77,7 @@ Enable a person.
 
 **Writes**
 
-Requires install-wide users.manage. See [People and role commands](/cli/reference#people-and-role-commands).
+Requires install-wide users.manage. For a person your identity provider provisions over SCIM, enable releases your hold; they are then active only while the provider says they are. See [People and role commands](/cli/reference#people-and-role-commands).
 
 ```bash
 # POST /control/v1/users/:userId/enable
@@ -104,7 +104,7 @@ Disable a person.
 
 **Writes**
 
-Requires install-wide users.manage. See [People and role commands](/cli/reference#people-and-role-commands).
+Requires install-wide users.manage. For a person your identity provider provisions over SCIM, disable holds them disabled whatever the provider sends, even someone the provider has already deactivated. See [People and role commands](/cli/reference#people-and-role-commands).
 
 ```bash
 # POST /control/v1/users/:userId/disable

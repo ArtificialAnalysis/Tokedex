@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { nativeFixture, responseText, streamText } from './fixtures.mjs';
 import { assertParsedAnswer, generatedClockFields, normalizeGenerated } from './compare.mjs';
 import { normalizeNative } from './native-compare.mjs';
-import { singletonQualificationAuthority } from './authority.mjs';
+import { retainAuthorityClosure, singletonQualificationAuthority } from './authority.mjs';
 import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
 import { validateCompiledAuthority } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
 
@@ -117,15 +117,20 @@ function assertRunIdentity(output, command) {
   }
 }
 
-function singletonScope(source, cell) {
-  const authority = singletonQualificationAuthority(source, cell);
-  return { authority, inputAuthority: {
-    scope: 'singleton-policy-dependency-closure',
+/** What a result row records about the narrowed authority its case ran on. */
+function closureInputAuthority(scope, source, authority) {
+  return {
+    scope,
     sourceAuthorityDigest: source.contentDigest,
     authorityDigest: authority.contentDigest,
     groupIds: authority.deploymentGroups.map((group) => group.groupId),
     deploymentIds: authority.deployments.map((deployment) => deployment.deploymentId),
-  } };
+  };
+}
+
+function singletonScope(source, cell) {
+  const authority = singletonQualificationAuthority(source, cell);
+  return { authority, inputAuthority: closureInputAuthority('singleton-policy-dependency-closure', source, authority) };
 }
 
 function standaloneReviewedHostScenarios(credentials, authority) {
@@ -464,10 +469,14 @@ function scenarios({ authority, cells, credentials }) {
   const failover = authority.deploymentGroups.find((group) => group.enabled && group.clientDialectId === 'openai.chat-completions' && group.deploymentIds.length > 1
     && group.deploymentIds.every(chatMember) && group.routing.withinGroupRetryableFailureClasses?.includes('provider-unavailable'));
   assert.ok(failover, 'the installed catalogue supplies a multi-member Chat group');
+  // These cases reach only this Group, so they carry only it and what it depends on.
+  const failoverAuthority = retainAuthorityClosure(authority, [failover.groupId]);
+  const failoverInputAuthority = closureInputAuthority('group-dependency-closure', authority, failoverAuthority);
   for (const status of [401, 403, 402, 412]) cases.push({
     name: `credential-failover/${status}`,
     contract: 'router.credential-failover',
-    command: { authority, credentials, operation: 'responses.create', input: { model: failover.publicModelId, input: 'Reply ready.', store: false }, fixtures: [{ status, json: { error: { message: 'refused' } } }, nativeFixture(chatCell, false)] },
+    inputAuthority: failoverInputAuthority,
+    command: { authority: failoverAuthority, credentials, operation: 'responses.create', input: { model: failover.publicModelId, input: 'Reply ready.', store: false }, fixtures: [{ status, json: { error: { message: 'refused' } } }, nativeFixture(chatCell, false)] },
     check(output) {
       assert.equal(output.ok, true, JSON.stringify(output.error));
       assert.equal(output.requests.length, 2, 'the refused member gives way to the next');
@@ -485,7 +494,8 @@ function scenarios({ authority, cells, credentials }) {
   for (const operation of ['responses.create', 'responses.stream', 'chat.create', 'chat.stream']) cases.push({
     name: `call-timeout/spans-fallback/${operation}`,
     contract: 'router.call-timeout',
-    command: { ...budget, authority, credentials, operation, input: operation.startsWith('chat.') ? { model: failover.publicModelId, messages: [{ role: 'user', content: 'Reply ready.' }] } : { model: failover.publicModelId, input: 'Reply ready.', store: false },
+    inputAuthority: failoverInputAuthority,
+    command: { ...budget, authority: failoverAuthority, credentials, operation, input: operation.startsWith('chat.') ? { model: failover.publicModelId, messages: [{ role: 'user', content: 'Reply ready.' }] } : { model: failover.publicModelId, input: 'Reply ready.', store: false },
       fixtures: [unavailable, { ...nativeFixture(chatCell, operation.endsWith('.stream')), ...slow }, nativeFixture(chatCell, operation.endsWith('.stream'))] },
     check(output) {
       expired(output);
@@ -496,7 +506,8 @@ function scenarios({ authority, cells, credentials }) {
   for (const operation of ['responses.create', 'responses.stream']) cases.push({
     name: `call-timeout/ends-fallback/${operation}`,
     contract: 'router.call-timeout',
-    command: { timeoutMs: 500, authority, credentials, operation, input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
+    inputAuthority: failoverInputAuthority,
+    command: { timeoutMs: 500, authority: failoverAuthority, credentials, operation, input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
       fixtures: [{ ...nativeFixture(chatCell, operation.endsWith('.stream')), delayMs: 30_000 }, nativeFixture(chatCell, operation.endsWith('.stream'))] },
     check(output) {
       expired(output);
@@ -509,7 +520,8 @@ function scenarios({ authority, cells, credentials }) {
   cases.push({
     name: 'call-timeout/spans-committed-stream',
     contract: 'router.call-timeout',
-    command: { timeoutMs: 500, authority, credentials, operation: 'responses.stream', input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
+    inputAuthority: failoverInputAuthority,
+    command: { timeoutMs: 500, authority: failoverAuthority, credentials, operation: 'responses.stream', input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
       fixtures: [{ ...stalled, stallAtByte: Buffer.byteLength(stalled.text.split(/(?<=\n\n)/)[0]), stallMs: 30_000 }, nativeFixture(chatCell, true)] },
     check(output) {
       expired(output);
@@ -522,9 +534,10 @@ function scenarios({ authority, cells, credentials }) {
   cases.push({
     name: 'call-timeout/spans-run-steps/tools.run',
     contract: 'router.call-timeout',
-    warmup: { authority, credentials, operation: 'tools.run', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
+    inputAuthority: failoverInputAuthority,
+    warmup: { authority: failoverAuthority, credentials, operation: 'tools.run', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
       fixtures: [toolFixture(chatCell, false), nativeFixture(chatCell, false)] },
-    command: { ...budget, authority, credentials, operation: 'tools.run', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
+    command: { ...budget, authority: failoverAuthority, credentials, operation: 'tools.run', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
       fixtures: [{ ...toolFixture(chatCell, false), ...slow }, { ...nativeFixture(chatCell, false), ...slow }] },
     check(output) {
       expired(output);
@@ -535,9 +548,10 @@ function scenarios({ authority, cells, credentials }) {
   cases.push({
     name: 'call-timeout/spans-run-steps/tools.stream',
     contract: 'router.call-timeout', compare: 'requests',
-    warmup: { authority, credentials, operation: 'tools.stream', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
+    inputAuthority: failoverInputAuthority,
+    warmup: { authority: failoverAuthority, credentials, operation: 'tools.stream', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
       fixtures: [toolFixture(chatCell, true), nativeFixture(chatCell, true)] },
-    command: { ...budget, authority, credentials, operation: 'tools.stream', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
+    command: { ...budget, authority: failoverAuthority, credentials, operation: 'tools.stream', input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17 },
       fixtures: [{ ...toolFixture(chatCell, true), ...slow }, { ...nativeFixture(chatCell, true), ...slow }] },
     check(output) {
       assert.equal(output.ok, true, JSON.stringify(output.error));
@@ -564,10 +578,11 @@ function scenarios({ authority, cells, credentials }) {
   };
   for (const [label, count] of [['last-tool', 1], ['next-tool', 2]]) {
     // Only the fixture tool advances time; preparing its turn cannot spend the budget.
-    const lateTool = { manualClock: true, timeoutMs: 500, authority, credentials, input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17, maxSteps: 1, toolDelayMs: 1000 } };
+    const lateTool = { manualClock: true, timeoutMs: 500, authority: failoverAuthority, credentials, input: { model: failover.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 17, maxSteps: 1, toolDelayMs: 1000 } };
     cases.push({
       name: `call-timeout/ends-run-after-tool/${label}/tools.run`,
       contract: 'router.call-timeout',
+      inputAuthority: failoverInputAuthority,
       command: { ...lateTool, operation: 'tools.run', fixtures: [toolTurn(false, count)] },
       check(output) {
         expired(output);
@@ -578,6 +593,7 @@ function scenarios({ authority, cells, credentials }) {
     cases.push({
       name: `call-timeout/ends-run-after-tool/${label}/tools.stream`,
       contract: 'router.call-timeout', compare: 'requests',
+      inputAuthority: failoverInputAuthority,
       command: { ...lateTool, operation: 'tools.stream', fixtures: [toolTurn(true, count)] },
       check(output) {
         assert.equal(output.ok, true, JSON.stringify(output.error));
@@ -602,7 +618,8 @@ function scenarios({ authority, cells, credentials }) {
   cases.push({
     name: 'call-timeout/spans-preparation',
     contract: 'router.call-timeout',
-    command: { timeoutMs: 500, authority, credentials, operation: 'responses.create', admission: { mode: 'async-accept', delayMs: 30_000 }, input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
+    inputAuthority: failoverInputAuthority,
+    command: { timeoutMs: 500, authority: failoverAuthority, credentials, operation: 'responses.create', admission: { mode: 'async-accept', delayMs: 30_000 }, input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
       fixtures: [nativeFixture(chatCell, false)] },
     check(output) {
       expired(output);
@@ -612,7 +629,8 @@ function scenarios({ authority, cells, credentials }) {
   cases.push({
     name: 'call-timeout/within-budget',
     contract: 'router.call-timeout',
-    command: { timeoutMs: 30_000, authority, credentials, operation: 'responses.create', input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
+    inputAuthority: failoverInputAuthority,
+    command: { timeoutMs: 30_000, authority: failoverAuthority, credentials, operation: 'responses.create', input: { model: failover.publicModelId, input: 'Reply ready.', store: false },
       fixtures: [{ ...unavailable, delayMs: 5 }, { ...nativeFixture(chatCell, false), delayMs: 5 }] },
     check(output) {
       assert.equal(output.ok, true, JSON.stringify(output.error));
@@ -622,7 +640,8 @@ function scenarios({ authority, cells, credentials }) {
   cases.push({
     name: 'unknown-model/no-ready-credential',
     contract: 'router.unknown-model-kind',
-    command: { authority, credentials: {}, operation: 'responses.create', input: { model: failover.publicModelId, input: 'Reply ready.', store: false }, fixtures: [] },
+    inputAuthority: failoverInputAuthority,
+    command: { authority: failoverAuthority, credentials: {}, operation: 'responses.create', input: { model: failover.publicModelId, input: 'Reply ready.', store: false }, fixtures: [] },
     check(output) {
       assert.equal(output.ok, false, 'no deployment has a credential');
       assert.equal(output.error.kind, 'NotFound');
@@ -1029,7 +1048,7 @@ function scenarios({ authority, cells, credentials }) {
     && group.deploymentIds.every((id) => cells.some((cell) => cell.deploymentId === id && cell.dialect === 'openai.chat-completions'))
     && upstreamModelOf(group.deploymentIds[0]) !== upstreamModelOf(group.deploymentIds[1]));
   assert.ok(retryGroup, 'the installed authority must provide an authored bounded Chat retry policy');
-  const retryAuthority = structuredClone(authority);
+  const retryAuthority = structuredClone(retainAuthorityClosure(authority, [retryGroup.groupId]));
   const retryAlias = 'fixture-protocol-http-retry';
   retryAuthority.deploymentGroups.find((group) => group.groupId === retryGroup.groupId).publicModelId = retryAlias;
   delete retryAuthority.contentDigest;
@@ -1094,11 +1113,13 @@ function scenarios({ authority, cells, credentials }) {
     const approximation = group.operation.fidelityAdmission.degradationDecisions.find((rule) => rule.action === 'approximate' && rule.when.canonicalPath === '$.reasoning.effort');
     const policy = approximation === undefined ? 'strict' : 'best_effort';
     assert.ok(group.operation.fidelityAdmission.requestModes.includes(policy), 'the reasoning proof must use a declared request mode');
+    const scope = singletonScope(authority, cell);
     for (const operation of ['responses.create', 'responses.stream']) for (const requested of approximation === undefined ? [policy] : ['strict', policy]) {
       const streamed = operation.endsWith('.stream');
       cases.push({
         name: `messages-reasoning/${cell.deploymentId}/${operation}${approximation === undefined ? '' : `/${requested}`}`, contract: 'reasoning.installed-messages-wire', dialect: cell.dialect,
-        command: { authority, credentials, operation, fidelity: requested, observeFidelity: true, input: { model: cell.alias, input: 'Reply ready.', store: false, maxOutputTokens: maximum, reasoning: { effort, ...(adaptive ? { mode: 'adaptive' } : {}) } }, fixtures: [nativeFixture(cell, streamed)] },
+        inputAuthority: scope.inputAuthority,
+        command: { authority: scope.authority, credentials, operation, fidelity: requested, observeFidelity: true, input: { model: cell.alias, input: 'Reply ready.', store: false, maxOutputTokens: maximum, reasoning: { effort, ...(adaptive ? { mode: 'adaptive' } : {}) } }, fixtures: [nativeFixture(cell, streamed)] },
         check(output, language) {
           if (approximation !== undefined && requested === 'strict') {
             assert.equal(output.ok, false, 'a reviewed approximation requires explicit best effort');
@@ -1244,15 +1265,22 @@ function selectedScenarios(configuration) {
   return all.filter((_, position) => position % count === index);
 }
 
+const caseIds = (languages, cases) => cases.flatMap(({ name }) => languages.map((language) => `${language}/contracts/${name}`));
+
 export function contractCaseIds(configuration) {
-  return selectedScenarios(configuration).flatMap(({ name }) => configuration.languages.map((language) => `${language}/contracts/${name}`));
+  return caseIds(configuration.languages, selectedScenarios(configuration));
 }
 
-/** Prepare the catalogue-derived cases once when replaying multiple observations of the same authority. */
+/**
+ * Prepare the catalogue-derived cases once when replaying multiple observations of the same authority.
+ * The runner's `caseIds` are the prepared cases' ids, as `contractCaseIds` lists them.
+ */
 export function prepareContractRunner(configuration) {
   const cases = selectedScenarios(configuration);
-  return ({ scenarioPrefix, consume }) => measureContracts(configuration.languages,
+  const measure = ({ scenarioPrefix, consume }) => measureContracts(configuration.languages,
     scenarioPrefix === undefined ? cases : cases.filter(({ name }) => name.startsWith(scenarioPrefix)), consume);
+  measure.caseIds = caseIds(configuration.languages, cases);
+  return measure;
 }
 
 export async function runContracts(configuration) {
@@ -1261,7 +1289,7 @@ export async function runContracts(configuration) {
 
 /** Each rule checks the intended contract independently of reference equality. */
 async function measureContracts(languages, selected, consume) {
-  const expectedCaseIds = selected.flatMap(({ name }) => languages.map((language) => `${language}/contracts/${name}`));
+  const expectedCaseIds = caseIds(languages, selected);
   const results = [];
   const references = new Map();
   for (const { name, command, warmup, contract, check, inputAuthority, dialect = 'openai.chat-completions', compare = 'all' } of selected) {

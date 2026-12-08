@@ -1,11 +1,88 @@
 ---
 title: For agents
-description: "A compact guide for coding agents: the machine-readable docs, the SDK, gateway and CLI quickstarts, and how to check a setup."
+description: "A compact guide for coding agents: how to set up a gateway for a person, the machine-readable docs, the SDK, gateway and CLI quickstarts, and how to check a setup."
 ---
 
 # For agents
 
 Tokedex is a token router that calls OpenAI, Anthropic, Google, xAI and other providers through OpenAI Responses, OpenAI Chat Completions, Anthropic Messages or Gemini GenerateContent, with retries and failover. Use the SDK when you can change the application's code, or run the gateway when clients that use those APIs need shared provider access. Manage a running gateway from a shell or script with the CLI, `tdx`.
+
+## Set up a gateway for a person
+
+Follow these steps when a person asks you to run Tokedex for them. Rules:
+
+- Never read, print or ask for the master key or a provider key. The person handles them.
+- Pass a key only as a file path, never in a command's arguments.
+- Keep every secret file under `~/.config/tokedex/`, outside the project directory.
+- Add `--profile agent-setup` to every `tdx` command, so the person's own sign-in is never touched. If `ls "${XDG_CONFIG_HOME:-$HOME/.config}/tokedex"` already shows `agent-setup.json`, pick another name.
+
+1. Check `docker compose version` (or `node --version`) and `tdx --version`. Install a missing `tdx` with `npm install --global @tokedex/cli`.
+
+2. Start the gateway and wait until `/readyz` answers `{"ok":true,…}`. The first start can take a few minutes.
+
+   ```bash
+   git clone https://github.com/ArtificialAnalysis/Tokedex.git
+   cd Tokedex
+   docker compose up -d --no-build
+   curl -sS http://127.0.0.1:4000/readyz
+   ```
+
+   Without Docker, ask the person to run `npm install && npm start` in the checkout in their own terminal, since it prints the master key.
+
+3. Ask the person, in their own terminal, to read the master key (`docker compose logs gateway`, or `~/.tokedex/master-key` on Node), sign in at `http://127.0.0.1:4000` and choose **Create account** in the **Using master key** banner. Wait until they are signed in.
+
+4. Sign in as the person. Run this in the background: it prints an address and a code, and waits up to ten minutes.
+
+   ```bash
+   tdx auth login --profile agent-setup --method browser --host http://127.0.0.1:4000
+   ```
+
+   The person opens the address, enters the code and chooses **Approve**. Wait for the command to exit, then check `tdx auth status --profile agent-setup`. If the person has no browser, stop; never sign in with the master key.
+
+5. Connect a provider. The person saves their key under **Providers → Add key**, or writes it to a file in their own terminal:
+
+   ```bash
+   (umask 077; mkdir -p ~/.config/tokedex; cat > ~/.config/tokedex/openai.key)   # paste the key, press Enter, then Ctrl-D
+   ```
+
+   Save the file's key to the gateway, then ask the person to delete the file. `tdx providers keys list --profile agent-setup` names each key and shows `"source": "store"` once it is saved.
+
+   ```bash
+   tdx providers keys set --profile agent-setup --name OPENAI_API_KEY --value-file ~/.config/tokedex/openai.key
+   ```
+
+   After a `REQUEST_TIMEOUT`, check the list before you repeat a write. On a slow machine, add `--timeout <seconds>`.
+
+   On a gateway set up for [workload identity](/gateway/workload-identity), OpenAI and Anthropic take a principal file in place of a key, under `OPENAI_WORKLOAD_IDENTITY` or `ANTHROPIC_WORKLOAD_IDENTITY`. `tdx` refuses a file that is not owner-only: `chmod 600 principal.json`, then `tdx providers keys set --name OPENAI_WORKLOAD_IDENTITY --value-file principal.json`. `tdx` does not show why the gateway refuses a principal; the person sees why when they save it under **Providers → Add key**. A principal wins over a key: if `tdx providers keys list` shows a `warning` that a key is ignored, ask the person to remove it.
+
+   If the person asks how workload identity behaves: the gateway keeps an exchanged token until shortly before it expires and exchanges again after the identity token rotates, and the SDK calls its source's `read` each time it needs an identity token. Each replica's Pod gets its own identity token. A principal of only spaces is refused as not valid. Remove a key pool beside a principal only when every workspace should use the principal, because the pool still limits the provider to the workspaces it serves.
+
+6. Create an API key. It goes only to the new file:
+
+   ```bash
+   (umask 077; mkdir -p ~/.config/tokedex)
+   tdx api-keys create --profile agent-setup --name my-laptop --all-models --token-file ~/.config/tokedex/api.key
+   ```
+
+   If it fails and the file is missing or empty, find the key named `my-laptop` in `tdx api-keys list --profile agent-setup`, revoke it with `tdx api-keys revoke --profile agent-setup --id <id>`, then create one with a new name and file.
+
+7. Connect the person's app or coding agent. For an app, follow [Connect an app](/gateway/connect-your-app) with `export TOKEDEX_API_KEY="$(cat ~/.config/tokedex/api.key)"`. For a coding agent, the person uses **Connect your coding agent** on **Home** ([Connect a coding agent](/gateway/coding-agents)).
+
+8. Check the setup with `tdx doctor --profile agent-setup`. Then write a fresh header file and list the model IDs the key can call:
+
+   ```bash
+   (umask 077; rm -f ~/.config/tokedex/api.header; printf 'Authorization: Bearer %s\n' "$(cat ~/.config/tokedex/api.key)" > ~/.config/tokedex/api.header)
+   curl -sS http://127.0.0.1:4000/v1/models -H @"$HOME/.config/tokedex/api.header"
+   ```
+
+   Send one request to a model whose `client_dialect_id` is `openai.chat-completions`. It can incur charges. Then delete the header file.
+
+   ```bash
+   curl -sS http://127.0.0.1:4000/v1/chat/completions \
+     -H @"$HOME/.config/tokedex/api.header" \
+     -H "Content-Type: application/json" \
+     -d '{"model":"<model-id>","messages":[{"role":"user","content":"Reply with exactly the word \"hello\"."}]}'
+   ```
 
 ## Machine assets
 
@@ -141,7 +218,7 @@ curl -s http://127.0.0.1:4000/v1/chat/completions \
 
 ## Quickstart — CLI
 
-Manage a running gateway with the [CLI](/cli), `tdx`: API keys, budgets, people, workspaces, spend and traces. A person at a terminal signs in with `tdx auth login` and approves a code in the browser. An agent uses an admin key instead, because that sign-in waits for a person to approve it, and `tdx auth login` refuses to start it with no terminal. Create the key in the dashboard under **API keys → Admin keys** or with the master key, as [Give a script an admin key](/gateway/api-keys#give-a-script-an-admin-key) shows.
+Manage a running gateway with the [CLI](/cli), `tdx`: API keys, budgets, people, workspaces, spend and traces. A person at a terminal signs in with `tdx auth login` and approves a code in the browser. An agent signs in as a person with `tdx auth login --method browser`, as [Set up a gateway for a person](#set-up-a-gateway-for-a-person) shows. With no person to approve, it uses an admin key instead. Create the key in the dashboard under **API keys → Admin keys** or with the master key, as [Give a script an admin key](/gateway/api-keys#give-a-script-an-admin-key) shows.
 
 1. Install the CLI with `npm install --global @tokedex/cli`. See the [CLI quickstart](/cli/quickstart#install-the-cli) for requirements.
 
@@ -180,6 +257,28 @@ Per-language support: ● stable · ◐ partial · ○ stub · — n/a. Machine-
 
 ## When something breaks
 
-Look up the error ID in [`/errors.json`](/errors.json). Each error has a stable ID, such as `Provider.RateLimit` or the gateway's `RateLimited`, with its cause and fix. The SDK retries network failures, rate limits and server errors on the same route, and moves to the next route on other errors.
+Look up the error ID in [`/errors.json`](/errors.json). Each error has a stable ID, such as `Provider.RateLimit` or the gateway's `RateLimited`, with its cause and fix.
 
-When several providers serve a model, a request tries them in the model's provider order (cheapest first by default) and moves to the next on a rate limit, an outage or a timeout; a follow-up turn of a conversation retries each provider before it moves to the next. If one provider keeps failing, send `x-tokedex-provider-order` (the SDKs' `providerOrder`) to try others first, or `x-tokedex-provider` (`providers`) to allow only some; see [Choose a provider](/gateway/models#choose-a-provider).
+When several providers serve a model, a request tries them in provider order (cheapest first by default) and moves to the next on a rate limit, an outage or a timeout; follow-up turns retry each provider before moving on. To override the order or restrict providers, send `x-tokedex-provider-order` (`providerOrder` in the SDK) or `x-tokedex-provider` (`providers`); see [Choose a provider](/gateway/models#choose-a-provider). For custom routes built with the core package, see [Routes and failover](/sdk/routes-and-failover).
+
+Gateway answers agents often meet:
+
+- **`422` `unsupported` after a conversation moves to another provider's model.** The new model cannot read the earlier model's reasoning. Send `x-tokedex-fidelity-policy: best_effort` to drop that reasoning, or start a new session. An OpenAI model on OpenAI Responses or a recent Claude model on Anthropic Messages refuses it even then.
+- **`422` naming `$.headers.anthropic-beta`.** The request allows only providers that refuse one of its `anthropic-beta` values, such as Amazon Bedrock with `advanced-tool-use-2025-11-20`. Allow another provider or leave the value out.
+- **A cancelled stream's cost.** It is charged its input plus its whole output allowance, so send `max_tokens` on long-running streams you may cancel.
+
+## SCIM provisioning details
+
+These details of [SCIM provisioning](/gateway/scim-provisioning) matter when you set it up or debug it:
+
+- The gateway reads Microsoft Entra ID's requests with or without the `aadOptscim062020` flag.
+- Until the provider's `scim.groups` is set, the gateway answers its group requests with 404.
+- With `groups.key: externalId`, bindings and `roleMapping.orgRoles` name Entra ID groups by object id, the value Entra ID's tokens carry.
+- A full update of a group (`PUT`) must list its members. An empty list removes everyone.
+- Okta sends a full update (`PUT`) for every change to a user or a group, and removes a member with a `PUT` that lists the rest. It never deletes a user. It deletes a pushed group (`DELETE`) when you unlink the group and choose to delete it in the app.
+- Okta pushes a user before their Okta account is activated. The person is active in the gateway, with an unverified address.
+- A group push that names a person the provider has deleted leaves that person out and adds the rest.
+- A push that would change the groups of a record in conflict with the person it signs in as is refused until you resolve the conflict. The inventory lists it under `conflicts`.
+- After the provider's issuer changes, the groups the old issuer pushed give nobody anything. Push them again.
+- A verified address in a person's ID token that matches the pushed address becomes verified at their next sign-in.
+- A sign-in refused with `sso_account_exists`, or the person's confirmation of their sign-in, proves the conflict. From then on, the provider's changes to that user's `active` state, and its deletions of that user, get 409.

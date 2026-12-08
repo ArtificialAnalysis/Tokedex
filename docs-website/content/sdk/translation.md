@@ -339,17 +339,7 @@ The header does the same as the option, and a gateway reads it too. If either on
 
 With no policy set, a call is `best_effort`: the model applies the approximations reviewed for it on [[api-name]] and reports each one. Strict is yours to ask for. A model served natively on [[api-name]] usually has nothing to approximate, so it takes each request exactly or refuses it under either policy.
 
-:::when lang=ts
-
-A [router](/sdk/models#routers) that chooses among several models, such as `aa/fastest`, is `strict`.
-
-:::
-
-:::when lang=py,rust
-
-A [router](/sdk/models#routers) that chooses among several models, such as `aa/fastest`, uses the default of each model it tries. Set the policy on calls to such a router ID, so every attempt follows the same rule.
-
-:::
+A [router](/sdk/models#routers) that chooses among several models, such as `aa/fastest`, uses the default of each model it tries. Set the policy on calls to a router, so every attempt follows the same rule.
 
 The list of models does not show a model's default. To be certain which policy applies, set it yourself, so that moving a call to another model does not change what happens to a field.
 

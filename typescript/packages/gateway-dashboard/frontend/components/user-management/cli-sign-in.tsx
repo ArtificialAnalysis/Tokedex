@@ -38,7 +38,7 @@ export function cliSignInCodeComplete(raw: string): boolean {
   return /^[BCDFGHJKLMNPQRSTVWXZ]{8}$/u.test(raw.replace(/[\s-]/gu, '').toUpperCase());
 }
 
-function minutesAgo(iso: string, now: number): string {
+export function minutesAgo(iso: string, now: number): string {
   const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
   return minutes === 0 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`;
 }

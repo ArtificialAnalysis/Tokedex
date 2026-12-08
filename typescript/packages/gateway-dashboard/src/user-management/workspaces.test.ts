@@ -199,6 +199,7 @@ function user(id: string, assignments: UserView['assignments'], overrides: Parti
     lastSignInMethod: null,
     manageable: false,
     signInManageable: false,
+    managedBy: null,
     ...overrides,
   };
 }
@@ -383,6 +384,13 @@ describe("a workspace's Settings", () => {
     assert.equal(idpBindingsWithheld([], false, 'Acme'), null);
     assert.equal(idpBindingsWithheld(null, true, 'Acme'), 'The organisation binds groups to roles here. Ask an org Admin.');
     assert.equal(idpBindingsWithheld(null, false, 'Acme'), 'Groups in your identity provider can bring people into Acme when they sign in. Ask an org Admin or a workspace admin which ones do.');
+  });
+
+  it('keeps a group\'s default budget through an edit, and sends back none of what the gateway marks', () => {
+    const shown = parseWorkspace({ id: 'ws_support', name: 'Support', status: 'active', effective: {}, access: {}, modelAccess: EVERY_MODEL, idpBindings: [{ ...binding, budget: { window: 'month', limit: '50.00' }, pushed: false }] });
+    const saved = shown.detail!.idpBindings!;
+    assert.deepEqual(saved, [{ ...binding, budget: { window: 'month', limit: '50.00' }, pushed: false }]);
+    assert.deepEqual(JSON.parse(String(workspacesRequests.idpBindings('ws_support', saved).body)), { bindings: [{ ...binding, budget: { window: 'month', limit: '50.00' } }] });
   });
 
   it('saves a layer\'s model list with its other limits as they stand, and no list for everything the layers above allow', () => {
@@ -806,9 +814,12 @@ describe('keys in a workspace', () => {
     assert.equal(templateBudgetText({ window: 'month', limit: '50.00' }), '$50.00 a month');
     assert.equal(templateBudgetText({ window: 'total', limit: '50.00' }), '$50.00 in total');
     assert.equal(templateBudgetText(null), null);
-    assert.equal(firstKeyTermsText(codingAgent), 'All permitted models, no expiry, and the Coding agent budget of $500.00 a month');
-    assert.equal(firstKeyTermsText(productionService), 'All permitted models, no expiry');
-    assert.deepEqual(soloVocabularyViolations(firstKeyTermsText(codingAgent)), []);
+    // The expiry its preview gives, and none said before that is read.
+    assert.equal(firstKeyTermsText(codingAgent, { expiresAt: '2027-01-06T09:30:00.000Z' }), 'All permitted models, expires Jan 6, 2027 UTC, and the Coding agent budget of $500.00 a month');
+    assert.equal(firstKeyTermsText(codingAgent, undefined), 'All permitted models and the Coding agent budget of $500.00 a month');
+    assert.equal(firstKeyTermsText(productionService, { expiresIn: '30d' }), 'All permitted models, expires in 30 days');
+    assert.equal(firstKeyTermsText(undefined, { expiresIn: '30d' }), 'All permitted models, expires in 30 days');
+    assert.deepEqual(soloVocabularyViolations(firstKeyTermsText(codingAgent, { expiresIn: '30d' })), []);
     // Someone who cannot set budgets is told the mint applies it and who may change it.
     assert.equal(templateBudgetLine(contractor), 'Budget: $500.00 in total, from the Contractor template. Requests stop there; only an organization admin can change it.');
     assert.equal(templateBudgetLine(productionService), null);
@@ -1744,8 +1755,10 @@ describe('the user drawer and offboarding', () => {
     assert.deepEqual(support, { owner: { kind: 'none', userId: null, workspaceId: 'ws_support' } }, 'no template: the Coding agent one is a person\'s own');
     const mint = JSON.parse(controlRequests.createInferenceKey(firstKeyDraft({ name: 'Claude Code', now: NOW, owner: support.owner! })).body!);
     assert.deepEqual(mint.owner, { kind: 'none', userId: null, workspaceId: 'ws_support' });
-    // Nobody's own key to preview, and the gateway previews a personal key only for a person.
-    assert.equal(firstKeyPreview(support.owner!), null);
+    // Previewed as a workspace key, which the same policy holds, at the one-click 30 days.
+    const nobody = firstKeyPreview(support.owner!)!;
+    assert.equal(nobody.url, '/control/v1/workspaces/ws_support/key-preview');
+    assert.deepEqual(JSON.parse(nobody.body!), { owner: 'workspace', allowedModels: null, expiresIn: '30d' });
     // Reaching Default, or every workspace, it mints there.
     assert.deepEqual(firstKeyOwner(admin({ workspaceIds: ['ws_support', 'ws_default'] }), team, null), { kind: 'none', userId: null, workspaceId: 'ws_default' });
     assert.deepEqual(firstKeyOwner(admin({}), team, null), { kind: 'none', userId: null, workspaceId: 'ws_default' });
@@ -1758,6 +1771,8 @@ describe('the user drawer and offboarding', () => {
     assert.equal(firstKeyOwner(admin({ userIds: ['usr_dan'] }), team, null), undefined);
     // A person's first key keeps its template.
     assert.equal(firstKeyDefaultsFor(recordedMe('orgAdmin'), team, null).template?.id, TEMPLATE_IDS.codingAgent);
+    // Its preview sends no expiry, so the template's lifetime is the one the gateway ends sooner where it must.
+    assert.deepEqual(JSON.parse(firstKeyPreview({ kind: 'personal', workspaceId: 'ws_search' })!.body!), { templateId: TEMPLATE_IDS.codingAgent, owner: 'personal', allowedModels: null });
     assert.deepEqual(firstKeyDefaultsFor({ kind: 'master', id: null }, team, 'ws_search'), { owner: { kind: 'none', userId: null, workspaceId: 'ws_search' } });
   });
 });

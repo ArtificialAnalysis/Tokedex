@@ -17,8 +17,7 @@ import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
 import { compileStoredAuthoring } from '../compiled/authoring.js';
 import { authoringDigest, createAdminConfiguration } from '../compiled/admin-configuration.js';
-import { reviewedSourceGroup, reviewedSourceGroupPair, defaultTestAuthority, testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
-import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
+import { builtInRouterTestAuthority, reviewedSourceGroup, reviewedSourceGroupPair, defaultTestAuthority, testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
 import { runAdminCommand } from '../compiled/admin-command.js';
 import type { Backends } from '../runtime/backends.js';
 import { createCatalogueRecoveryApp, readCatalogueAtBoot } from '../runtime/catalogue-recovery.js';
@@ -52,7 +51,7 @@ test('catalogue replacement cannot revert a concurrent operator edit', async (t)
 });
 
 test('a crash at the replacement that publishes an approving operator save leaves a readable pair, and the retry publishes once', async (t) => {
-  const installed = createInstalledCompiledGatewayAuthority();
+  const installed = builtInRouterTestAuthority();
   const f = await fixture(t, installed);
   const before = (await f.store.read())!;
   const plan = (state: StoreState) => installed.resolve!(state).composition.admittedPlan!;
@@ -361,7 +360,7 @@ test('a supported predecessor with retired strategy fields requires exact approv
   }), null);
   const status = JSON.parse(await command('status'));
   assert.equal(status.recoveryRequired, true);
-  assert.match(status.message, /catalogue apply --acknowledge '<reviewDigest>'/);
+  assert.match(status.message, /catalogue apply --acknowledge sha256:[0-9a-f]{64}$/mu);
   const preview = JSON.parse(await command('preview'));
   assert.equal(preview.unknownSemanticChange, true);
   for (const field of ['added', 'removed', 'changed', 'addressKeys']) assert.equal(preview[field], null);

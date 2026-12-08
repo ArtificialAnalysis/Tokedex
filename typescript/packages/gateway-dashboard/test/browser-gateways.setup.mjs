@@ -1,46 +1,19 @@
 // Playwright global setup: one fresh built gateway per browser suite (each
-// Playwright project), each its own process (browser-gateway-server.mjs), all
-// started at once. Playwright's own `webServer` starts its servers one after
-// another, which costs a gateway boot per suite before the first test, and
-// starts every one of them however few projects run.
+// Playwright project) whose cases build on each other, each its own process
+// (browser-gateway-process.mjs), all started at once. Playwright's own
+// `webServer` starts its servers one after another, which costs a gateway
+// boot per suite before the first test, and starts every one of them however
+// few projects run. A suite marked `gatewayPerWorker` gets none here: each of
+// its workers starts its own (the `gateway` fixture in node-test-context.mjs).
 //
 // Each gateway's address (and the Playground's model) is set in this
 // process's environment, which the workers inherit, as
-// TOKEDEX_TEST_URL_<SUITE>. Their output is relayed here as it comes, each
-// line prefixed with its suite, so a `[gateway stall]` line shows beside the
-// test that saw it. Teardown stops them with SIGTERM, which lets each close
-// its stores and delete its state directory.
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
-
-const SERVER = fileURLToPath(new URL('./browser-gateway-server.mjs', import.meta.url));
+// TOKEDEX_TEST_URL_<SUITE>. Teardown stops them.
+import { startGatewayProcess } from './browser-gateway-process.mjs';
 
 /** The variable holding `suite`'s gateway address. */
 export function gatewayUrlVariable(suite) {
   return `TOKEDEX_TEST_URL_${suite.toUpperCase().replaceAll('-', '_')}`;
-}
-
-function startGateway(suite) {
-  const child = spawn(process.execPath, [SERVER, suite], {
-    env: process.env,
-    // The IPC channel closes when this process ends however it ends, and the
-    // server stops with it.
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-  });
-  const ready = new Promise((resolve, reject) => {
-    child.once('error', reject);
-    child.once('exit', (code, signal) => reject(new Error(`the ${suite} gateway exited before it was ready (${signal ?? `exit ${code}`})`)));
-    for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
-      createInterface({ input: stream }).on('line', (line) => {
-        out.write(`[gateway ${suite}] ${line}\n`);
-        const match = /^browser gateway \S+ ready at (\S+)(?: serving (\S+))?$/u.exec(line);
-        if (match) resolve({ url: match[1], model: match[2] });
-      });
-    }
-  });
-  return { suite, child, ready };
 }
 
 /**
@@ -60,16 +33,10 @@ export function selectedProjects(names, argv = process.argv) {
 }
 
 export default async function globalSetup(config) {
-  const gateways = selectedProjects([...new Set(config.projects.map((project) => project.name))]).map(startGateway);
+  const suites = config.projects.filter((project) => !project.metadata.gatewayPerWorker).map((project) => project.name);
+  const gateways = selectedProjects([...new Set(suites)]).map((suite) => ({ suite, ...startGatewayProcess(suite) }));
   const stop = async () => {
-    await Promise.all(gateways.map(async ({ child }) => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      const exited = once(child, 'exit');
-      child.kill('SIGTERM');
-      const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
-      await exited;
-      clearTimeout(timer);
-    }));
+    await Promise.all(gateways.map((gateway) => gateway.stop()));
   };
   try {
     for (const { suite, ready } of gateways) {

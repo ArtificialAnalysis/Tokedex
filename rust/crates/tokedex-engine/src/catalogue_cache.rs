@@ -22,10 +22,16 @@ static PLANS: OnceLock<Result<Plans, String>> = OnceLock::new();
 static BUNDLED: OnceLock<Result<Arc<Catalogue>, String>> = OnceLock::new();
 pub(super) fn admit(authority: Option<Value>) -> Result<Arc<Catalogue>, EngineError> {
     let Some(authority) = authority else {
+        // `Catalogue::bundled` has checked every seal and link of the runtime, the
+        // provider facts and the resolved routers, so those bytes are the ones the
+        // crate was built with. Validation is a function of that content alone, so
+        // this crate's
+        // `bundled_catalogue_passes_the_validation_that_serving_it_skips` test runs it
+        // instead of every process. A supplied authority is validated below.
         return BUNDLED
             .get_or_init(|| {
-                validate_catalogue(None)
-                    .map(Arc::new)
+                Catalogue::bundled()
+                    .map(|bundled| Arc::new(bundled.clone()))
                     .map_err(|e| e.to_string())
             })
             .clone()
@@ -60,7 +66,7 @@ pub(super) fn admit(authority: Option<Value>) -> Result<Arc<Catalogue>, EngineEr
     {
         return Ok(catalogue);
     }
-    let catalogue = Arc::new(validate_catalogue(Some(authority))?);
+    let catalogue = Arc::new(validate_catalogue(authority)?);
     if snapshot.len() <= MAX_SNAPSHOT_BYTES {
         let mut plans = cache.lock().expect("admitted catalogue cache");
         // A racing validation is harmless; retain only one immutable snapshot.

@@ -102,6 +102,17 @@ async fn public_instruction_state_admission() {
                         && group["clientDialectId"] == "openai.responses"
                         && group["operation"]["providerDialectId"] == dialect
                         && group["deploymentIds"].as_array().unwrap().len() == 1
+                        // Every case continues a tool call, so the route must
+                        // admit the round trip: only the state under test refuses.
+                        && ["conversation.history", "tools.function-roundtrip"].iter().all(
+                            |capability| {
+                                group["capabilities"]
+                                    .as_array()
+                                    .unwrap()
+                                    .iter()
+                                    .any(|entry| entry == capability)
+                            },
+                        )
                         && group["operation"]["fidelityAdmission"]["degradationDecisions"]
                             .as_array()
                             .unwrap()
@@ -113,7 +124,9 @@ async fn public_instruction_state_admission() {
             let decisions = Arc::new(Mutex::new(Vec::new()));
             let observed = decisions.clone();
             let router = Router::new(RouterOptions {
-                credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                })),
                 transport: Some(sent.clone()),
                 ..Default::default()
             })
@@ -151,6 +164,26 @@ async fn public_instruction_state_admission() {
                 "{}",
                 json!({"dialect":dialect,"policy":policy,"capability":capability,"instructions":instructions,"error":output.as_ref().err().map(ToString::to_string),"sent":*sent.0.lock().unwrap(),"decisions":*decisions.lock().unwrap()})
             );
+            // At best effort the call keeps its name and output, without the
+            // signature another provider made.
+            if capability == "continuation.signed-tool-state" && policy == "best_effort" {
+                assert!(output.is_ok(), "{output:?}");
+                let wire = json!(*sent.0.lock().unwrap()).to_string();
+                assert!(!wire.contains("U0lHLUZJWFRVUkU=") && wire.contains("call-fixture"));
+                let features: Vec<_> = decisions
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .flat_map(|decision| {
+                        decision
+                            .degradations
+                            .iter()
+                            .map(|loss| loss.feature.clone())
+                    })
+                    .collect();
+                assert_eq!(features, ["foreign signed tool call"]);
+                continue;
+            }
             let Some(error) = output.err() else {
                 mismatches.push(format!("{dialect}/{policy}/{capability}: dispatched"));
                 continue;
@@ -258,6 +291,13 @@ async fn public_signed_replay_boundaries() {
                             .as_array()
                             .unwrap()
                             .contains(&json!("conversation.history"))
+                        // A signed call continues a tool turn, so only the
+                        // signature may refuse.
+                        && (!case.starts_with("signed-call")
+                            || group["capabilities"]
+                                .as_array()
+                                .unwrap()
+                                .contains(&json!("tools.function-roundtrip")))
                         // An xAI Responses case replays xAI's own encrypted
                         // reasoning, so the target must both speak xAI's
                         // continuation domain and admit provider-state
@@ -298,7 +338,8 @@ async fn public_signed_replay_boundaries() {
                     if case == "foreign-part" {
                         foreign["content"][0]["providerState"] = call["providerState"].clone();
                     }
-                    expected = Some(if case == "openai-foreign" {
+                    // An explicit best effort takes the Group's permission-only drop.
+                    expected = (policy == "strict").then(|| if case == "openai-foreign" {
                         json!([{"code":"provider.fidelity.anthropic.encrypted_reasoning_replay","path":"$.input[1].providerState","relatedPaths":["$.input[1].id"],"feature":"OpenAI encrypted reasoning or compaction replay state","fidelity":"unsupported","reason":"Anthropic cannot interpret or replay OpenAI encrypted reasoning or compaction state."}])
                     } else {
                         json!([{"path":"$.input[1].providerState","feature":"foreign signed reasoning state","fidelity":"unsupported"}])
@@ -332,11 +373,6 @@ async fn public_signed_replay_boundaries() {
                     json!({"type":"reasoning","assistantMessageId":if case == "groups-same" {"assistant-own"} else {"assistant-redacted"},"content":[],"summary":[],"providerState":[{"type":"anthropic.redacted_thinking","data":"redacted-fixture"}]}),
                 ],
                 "signed-call-chat" | "signed-call-responses" | "signed-call-messages" => {
-                    if dialect == "anthropic.messages" {
-                        expected = Some(
-                            json!([{"path":"$.input[1]","feature":"function call metadata/replay state","fidelity":"unsupported"}]),
-                        );
-                    }
                     vec![call, result]
                 }
                 "result-first" | "result-named" => {
@@ -352,7 +388,7 @@ async fn public_signed_replay_boundaries() {
                 "xai-top" | "xai-compaction" | "xai-own" => {
                     if case != "xai-own" && policy == "strict" {
                         expected = Some(
-                            json!([{"code":"provider.degradation.xai.foreign_reasoning_state_dropped","path":"$.input","feature":"another provider's encrypted reasoning or compaction state","fidelity":"unsupported","reason":"xAI can read only its own encrypted reasoning, so best-effort routing omits another provider's state."}]),
+                            json!([{"code":"provider.degradation.openai.foreign_reasoning_state_dropped","path":"$.input","feature":"another provider's encrypted reasoning or compaction state","fidelity":"unsupported","reason":"xAI can read only its own encrypted reasoning, so best-effort routing omits another provider's state."}]),
                         );
                     }
                     vec![match case {
@@ -368,10 +404,13 @@ async fn public_signed_replay_boundaries() {
                     }]
                 }
                 "xai-bare-chat" | "xai-reference-google" => {
+                    // Strict keeps the item, so the codec names what the target cannot read.
                     if policy == "strict" {
-                        expected = Some(
-                            json!([{"code":format!("provider.degradation.{}.foreign_reasoning_state_dropped", if dialect == "google.generate-content" {"google"} else {"openai"}),"path":"$.input","feature":"foreign signed reasoning item","fidelity":"unsupported","reason":"The item carries another provider's signed reasoning state, which this target cannot read or replay."}]),
-                        );
+                        expected = Some(if case == "xai-bare-chat" {
+                            json!([{"path":"$.input[1]","feature":"item_reference","fidelity":"unsupported","reason":"Chat has no exact item representation"}])
+                        } else {
+                            json!([{"code":"provider.fidelity.google.encrypted_reasoning_replay","path":"$.input[1].providerState","relatedPaths":["$.input[1].id"],"feature":"OpenAI encrypted reasoning or compaction replay state","fidelity":"unsupported","reason":"Gemini cannot interpret or replay OpenAI encrypted reasoning or compaction state."}])
+                        });
                     }
                     vec![if case == "xai-bare-chat" {
                         json!({"type":"item_reference","id":"rs_xai_fixture"})
@@ -393,7 +432,9 @@ async fn public_signed_replay_boundaries() {
             }
             let sent = Arc::new(Recorded::default());
             let router = Router::new(RouterOptions {
-                credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                })),
                 transport: Some(sent.clone()),
                 ..Default::default()
             })
@@ -438,7 +479,35 @@ async fn public_signed_replay_boundaries() {
                 assert_eq!(json!(error.phase), "request");
                 assert_eq!(json!(error.issues), expected, "{case}/{policy}");
                 assert!(sent.0.lock().unwrap().is_empty());
-                assert!(decisions.lock().unwrap().is_empty());
+                // The Chat codec reports its analysis before encoding refuses an
+                // item reference, so that one refusal follows a reported decision.
+                if case != "xai-bare-chat" {
+                    assert!(decisions.lock().unwrap().is_empty(), "{case}/{policy}");
+                }
+            } else if case.starts_with("signed-call")
+                && policy == "best_effort"
+                && dialect != "openai.responses"
+            {
+                // A target outside Google's domains drops the signature when the
+                // caller permits it; an OpenAI Responses Group serves strict only.
+                output.unwrap();
+                let wire = json!(*sent.0.lock().unwrap()).to_string();
+                assert!(
+                    !wire.contains("c2ln") && wire.contains("call-fixture"),
+                    "{case}"
+                );
+                let features: Vec<_> = decisions
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .flat_map(|decision| {
+                        decision
+                            .degradations
+                            .iter()
+                            .map(|loss| loss.feature.clone())
+                    })
+                    .collect();
+                assert_eq!(features, ["foreign signed tool call"], "{case}");
             } else if case.starts_with("signed-call") {
                 let error = output.unwrap_err();
                 assert_eq!(
@@ -489,6 +558,20 @@ async fn public_signed_replay_boundaries() {
                         sent[0]["contents"][0]["parts"][1]["functionResponse"]["name"],
                         "explicit-name"
                     ),
+                    "foreign" | "foreign-part" | "foreign-openai" | "openai-foreign" => {
+                        assert_eq!(
+                            decision["degradations"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .map(|loss| loss["code"].clone())
+                                .collect::<Vec<_>>(),
+                            vec![json!(
+                                "provider.degradation.anthropic.foreign_reasoning_state_dropped"
+                            )]
+                        );
+                        assert!(!json!(*sent).to_string().contains("signature-fixture"));
+                    }
                     "xai-own" => {
                         assert_eq!(sent[0]["input"][1]["encrypted_content"], "native-cipher");
                         assert_eq!(decision["fidelity"], "native");
@@ -558,7 +641,9 @@ async fn public_messages_groups_span_instructions_and_input() {
             };
             let sent = Arc::new(Recorded::default());
             let router = Router::new(RouterOptions {
-                credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                })),
                 transport: Some(sent.clone()),
                 ..Default::default()
             })

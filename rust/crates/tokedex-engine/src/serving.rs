@@ -179,6 +179,7 @@ impl CompiledEngine {
         let options = prepared.options(options);
         let options = &options;
         let mut last = None;
+        let mut earlier: Vec<EarlierFailure> = Vec::new();
         let mut failed_route = None;
         let mut attempts = HashMap::new();
         let mut budget = AttemptBudget::new(prepared.max_attempts);
@@ -411,7 +412,7 @@ impl CompiledEngine {
                                 .is_some_and(|plan| plan.commit_started)
                             && !deadline.expired()
                     }) else {
-                        return Err(error.into());
+                        return Err(ending(prepared, index, error, &earlier).into());
                     };
                     resume_at = next;
                     if prepared.targets[resume_at].deployment["deploymentId"]
@@ -424,6 +425,7 @@ impl CompiledEngine {
                     }
                     self.wait_to_retry(wait, &options.context, &native.provider, &native.model)
                         .await?;
+                    earlier.push(EarlierFailure::of(target, &error));
                     last = Some(error.into());
                 }
             }
@@ -500,6 +502,7 @@ impl CompiledEngine {
             let prepared = engine.prepare(&request, &options, chat, invocation).await?;
             let options = prepared.options(&options);
             let mut last = None;
+            let mut earlier: Vec<EarlierFailure> = Vec::new();
             let mut failed_route = None;
             let mut attempts = HashMap::new();
             let mut budget = AttemptBudget::new(prepared.max_attempts);
@@ -606,7 +609,7 @@ impl CompiledEngine {
                         let retry = Retry { operation: RetryOperation::Stream, committed: false, deadline, context: &options.context };
                         let next = engine.retry_target(&prepared, index, &error, (&mut failed_route, &budget), retry);
                         let Some((next, wait)) = next.filter(|_| !deadline.expired()) else {
-                            Err(EngineError::from(error))?;
+                            Err(EngineError::from(ending(&prepared, index, error, &earlier)))?;
                             unreachable!();
                         };
                         resume_at = next;
@@ -614,6 +617,7 @@ impl CompiledEngine {
                             observer.emit("retry-attempt", json!({"error":error.to_data(),"backoffMs":wait}));
                         }
                         engine.wait_to_retry(wait, &options.context, &native.provider, &native.model).await?;
+                        earlier.push(EarlierFailure::of(target, &error));
                         last = Some(error.into());
                         continue;
                     }
@@ -888,7 +892,7 @@ impl CompiledEngine {
                         let next = engine.retry_target(&prepared, index, &error, (&mut failed_route, &budget), retry);
                         // A stream that sent public output is never replayed.
                         let Some((next, wait)) = next.filter(|_| !committed && !deadline.expired()) else {
-                            Err(EngineError::from(error))?;
+                            Err(EngineError::from(ending(&prepared, index, error, &earlier)))?;
                             unreachable!();
                         };
                         resume_at = next;
@@ -896,6 +900,7 @@ impl CompiledEngine {
                             observer.emit("retry-attempt", json!({"error":error.to_data(),"backoffMs":wait}));
                         }
                         engine.wait_to_retry(wait, &options.context, &native.provider, &native.model).await?;
+                        earlier.push(EarlierFailure::of(target, &error));
                         last = Some(error.into());
                         continue;
                     }
@@ -1100,6 +1105,70 @@ struct Retry<'a> {
     committed: bool,
     deadline: RequestDeadline,
     context: &'a tokedex_core::provider::RequestContext,
+}
+
+/// An earlier ModelGroup member's failure, kept beside the failure that ends the walk.
+struct EarlierFailure {
+    group: Value,
+    model: String,
+    message: String,
+    class: Option<&'static str>,
+}
+
+impl EarlierFailure {
+    fn of(target: &Target, error: &RouterError) -> Self {
+        Self {
+            group: target.group["groupId"].clone(),
+            model: target.group["publicModelId"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
+            message: error.to_string(),
+            class: model_group_failure(
+                error,
+                target.deployment["trustedImplementationId"].as_str(),
+            ),
+        }
+    }
+}
+
+/// The failure that ends a ModelGroup walk. A later member's own failure, such
+/// as a provider 400, still decides the answer; the earlier member's failure is
+/// reported beside it, not hidden. One of the same kind adds nothing, and a
+/// walk that tried every candidate on failures that move it on ends on none.
+fn ending(
+    prepared: &Prepared,
+    index: usize,
+    mut error: RouterError,
+    earlier: &[EarlierFailure],
+) -> RouterError {
+    let target = &prepared.targets[index];
+    // The earlier candidate's failure: a retry within the Group that ended the
+    // walk is that Group's own, as the answer already says.
+    let earlier = earlier
+        .iter()
+        .rev()
+        .find(|failure| failure.group != target.group["groupId"]);
+    let (Some(earlier), Some(classes)) = (earlier, &prepared.fallback_classes) else {
+        return error;
+    };
+    let class = model_group_failure(
+        &error,
+        target.deployment["trustedImplementationId"].as_str(),
+    );
+    let remaining = (index + 1..prepared.targets.len()).any(|cursor| !prepared.in_place[cursor]);
+    let moves_on = class.is_some_and(|class| classes.iter().any(|entry| entry == class));
+    if (!remaining && moves_on) || earlier.class == class {
+        return error;
+    }
+    if let RouterError::Provider { message, .. } | RouterError::Network { message, .. } = &mut error
+    {
+        *message = format!(
+            "{message}; an earlier model, {}, failed first: {}",
+            earlier.model, earlier.message
+        );
+    }
+    error
 }
 
 /// The within-Group class of a refused signature in a Group whose members span

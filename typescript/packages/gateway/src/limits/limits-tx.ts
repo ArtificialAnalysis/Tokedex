@@ -101,10 +101,10 @@ export interface LimitsTxOptions {
   readonly assertKeyBudgetTarget?: (keyId: string) => void;
   /**
    * Refuses a person no new budget may target: an id no person holds, a
-   * deprovisioned one, or a workspace that is not there or is archived.
-   * Absent, any is taken.
+   * deprovisioned one, or a workspace that is not there or is archived;
+   * with `reach`, also one out of the writer's reach. Absent, any is taken.
    */
-  readonly assertPersonBudgetTarget?: (userId: string, workspaceId: string | null) => void;
+  readonly assertPersonBudgetTarget?: (userId: string, workspaceId: string | null, reach: boolean) => void;
   /** Refuses a writer whose reach does not cover the person a budget binds, on every write of one. Absent, any is taken. */
   readonly assertPersonBudgetReach?: (userId: string) => void;
   /** Refuses a workspace no new model budget may be confined to: one that is not there, or is archived. Absent, any is taken. */
@@ -116,9 +116,13 @@ export interface LimitsBudgetOps {
   /**
    * `newId` names a created budget before the plan runs, so a route's audit
    * resource can carry it; `policy` marks a policy route's write.
+   * `provider` marks an identity provider's own write of a person's group
+   * default budget, inside a commit another actor makes (a binding change):
+   * held to the target checks, not to that actor's reach or ceiling, which
+   * the binding route checked when they set the binding's budget.
    */
-  put(draft: BudgetDraft, options?: { readonly newId?: EntityId<'bud'>; readonly policy?: boolean }): EntityId<'bud'>;
-  remove(budgetId: EntityId<'bud'>, options?: { readonly policy?: boolean }): void;
+  put(draft: BudgetDraft, options?: { readonly newId?: EntityId<'bud'>; readonly policy?: boolean; readonly provider?: boolean }): EntityId<'bud'>;
+  remove(budgetId: EntityId<'bud'>, options?: { readonly policy?: boolean; readonly provider?: boolean }): void;
   /**
    * Authorizes a signed correction to the counter a budget reads, which the
    * route applies to the ledger once this commits: whoever may write the
@@ -232,7 +236,7 @@ export function createLimitsTx(options: LimitsTxOptions): LimitsTx {
    * `authorizeBudgetWrite` and its ceiling settles whether it replaces the
    * defaults; a `new_key` write is the mint's, and always stacks.
    */
-  function stage(draft: BudgetDraft, newId: EntityId<'bud'> | undefined, authority: 'actor' | 'policy' | 'new_key'): EntityId<'bud'> {
+  function stage(draft: BudgetDraft, newId: EntityId<'bud'> | undefined, authority: 'actor' | 'policy' | 'new_key' | 'provider'): EntityId<'bud'> {
     let target: BudgetTarget;
     try {
       target = parseBudgetTarget(draft.target);
@@ -246,9 +250,9 @@ export function createLimitsTx(options: LimitsTxOptions): LimitsTx {
     const existing = draft.budgetId === undefined ? undefined : staging.current(BUDGET_KIND, draft.budgetId);
     if (target.kind === 'user') {
       // Only an actor's write is held to reach: the system's are its own.
-      if (authority !== 'new_key') options.assertPersonBudgetReach?.(target.id);
+      if (authority !== 'new_key' && authority !== 'provider') options.assertPersonBudgetReach?.(target.id);
       // A new one only: a budget already set may still be lowered or noted after its person or workspace is gone.
-      if (existing === undefined) options.assertPersonBudgetTarget?.(target.id, target.within?.id ?? null);
+      if (existing === undefined) options.assertPersonBudgetTarget?.(target.id, target.within?.id ?? null, authority !== 'provider');
     }
     // Likewise a new model budget's workspace; the model is the route's to check, against the catalogue it serves.
     if (target.kind === 'model' && target.within !== undefined && existing === undefined) options.assertBudgetWorkspace?.(target.within.id);
@@ -286,7 +290,7 @@ export function createLimitsTx(options: LimitsTxOptions): LimitsTx {
     }
     let overridesDefaults = false;
     if (authority !== 'new_key') {
-      const ceiling = authorize(target, next, before, authority);
+      const ceiling = authority === 'provider' ? null : authorize(target, next, before, authority);
       const tightens = before !== undefined && next.limitNanoUsd <= before.limitNanoUsd && !(before.unknownPrice === 'block' && next.unknownPrice === 'allow') && !(before.onLimit === 'refuse' && next.onLimit === 'alert');
       // An override the org set survives a capped write only when that write
       // tightens it: lowering a budget that already replaced a default can
@@ -302,13 +306,15 @@ export function createLimitsTx(options: LimitsTxOptions): LimitsTx {
 
   const budgets: LimitsBudgetOps = {
     get: (target, window) => find(target, window),
-    put: (draft, putOptions = {}) => stage(draft, putOptions.newId, putOptions.policy === true ? 'policy' : 'actor'),
+    put: (draft, putOptions = {}) => stage(draft, putOptions.newId, putOptions.provider === true ? 'provider' : putOptions.policy === true ? 'policy' : 'actor'),
     remove(budgetId, removeOptions = {}) {
       const existing = staging.current(BUDGET_KIND, budgetId);
       if (existing === undefined) throw new AccessApiError('not_found', `no budget ${budgetId}`);
       const before = parseBudgetBody(existing.id, existing.body);
-      if (before.target.kind === 'user') options.assertPersonBudgetReach?.(before.target.id);
-      authorize(before.target, null, before, removeOptions.policy === true ? 'policy' : 'actor');
+      if (removeOptions.provider !== true) {
+        if (before.target.kind === 'user') options.assertPersonBudgetReach?.(before.target.id);
+        authorize(before.target, null, before, removeOptions.policy === true ? 'policy' : 'actor');
+      }
       writeBudget(budgetId, null);
     },
     authorizeAdjustment(budgetId, { amountNanoUsd, countedNanoUsd }) {

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { sealArtifact, ModelGroupStrategyRegistrySnapshotSchema, TenantConfigurationSchema, type StrategyTree } from '@tokedex/provider-configuration';
 import { validateModelMetadataArtifact } from '@tokedex/provider-configuration/model-metadata';
 import { compactAdminAuthority } from './admin-authoring.fixtures.js';
-import { testAuthorityOver } from './installed-authority.fixtures.js';
+import { builtInRouterTestAuthority, testAuthorityOver } from './installed-authority.fixtures.js';
 import { createAdminConfiguration, type AdminIntent, type AdminModelGroup } from './admin-configuration.js';
 import { resolveAdminReferences, disabledKeyScopes } from './admin-references.js';
 import { disabledAdminEntries, initializeAdminState, prepareAdminUpdate, prepareAdminAliasEdit } from './admin-lifecycle.js';
@@ -17,7 +17,6 @@ import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
 import { runAdminCommand } from './admin-command.js';
 import { catalogueUpgradeReport } from './catalogue-report.js';
-import { createInstalledCompiledGatewayAuthority } from './installed-authority.js';
 import { mintVirtualKey } from '../auth/virtual-key-verifier.js';
 import { startStandaloneServer } from '../runtime/standalone.js';
 import { workspacesComposition } from '../access/access.fixtures.js';
@@ -239,7 +238,7 @@ test('catalogue activation disables an operator strategy after its metric disapp
 });
 
 test('operator read paths count a key scoped to a resolved installed router as served', async (t) => {
-  const real = createInstalledCompiledGatewayAuthority();
+  const real = builtInRouterTestAuthority();
   const plan = real.authority.composition.admittedPlan!;
   const router = plan.installedRouters.find((entry) => entry.unavailableReason === undefined
     && plan.modelGroups.some((row) => row.modelGroupId === entry.modelGroupId && row.enabled));
@@ -276,7 +275,7 @@ test('operator read paths count a key scoped to a resolved installed router as s
   const view = createAdminAddressManager(real).view(state);
   assert.ok(!view.problems.some((problem) => problem.includes(router.publicModelId)));
   assert.ok(view.problems.some((problem) => problem.includes('synthetic/unserved-model')));
-  const report = catalogueUpgradeReport(real.authoring, real.authoring, state, { id: 'synthetic-report', backup: '/synthetic/backup', timestamp: '2026-01-01T00:00:00.000Z' }, real);
+  const report = catalogueUpgradeReport(real.authoring, real.authoring, state, { id: 'synthetic-report', backup: '/synthetic/backup', timestamp: '2026-01-01T00:00:00.000Z', modelsAdded: [], modelsRemoved: [] }, real);
   assert.deepEqual(report.disabled.filter((entry) => entry.kind === 'key-scope').map((entry) => entry.id), [key.keyId]);
   assert.ok(report.disabled.every((entry) => !entry.reason.includes(router.publicModelId)));
   assert.deepEqual(scopes((await cliStatus(state)).disabled), ['synthetic/unserved-model']);

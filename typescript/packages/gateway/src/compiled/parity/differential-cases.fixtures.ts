@@ -98,6 +98,43 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     },
   },
   {
+    family: 'refused-stop', modes: ['embedded', 'gateway-client'],
+    test: 'Messages stop sequences reach a Chat member that refuses them at best effort without them, and are refused there under strict',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const omission = 'omit-refused-stop-sequences';
+      // The route's own fact says the upstream refuses stop; the member's reviewed omission lets best effort leave them out.
+      const omits = (id: string) => deployments.get(id)?.operations.some((operation: any) => operation.operationId === 'chat.completions'
+        && operation.stopSequencesRefused === true
+        && operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.degradationId === omission)) === true;
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'anthropic.messages' && row.operation.providerDialectId === 'openai.chat-completions'
+        && row.deploymentIds.length === 1 && omits(row.deploymentIds[0]));
+      assert.ok(group, 'a reviewed Messages-to-Chat Group whose member refuses stop sequences');
+      const member = deployments.get(group.deploymentIds[0]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId };
+      const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Answer inside <block></block>.' }], max_tokens: 64,
+        stop_sequences: ['</block>'] };
+      const policy = (fidelity: string) => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+      return {
+        authority: retainAuthorityClosure(source, [group.groupId]),
+        cases: [
+          // Strict refuses before any call: the member's upstream answers stop with an error.
+          { name: 'strict create', cell, operation: 'messages.create', input, ...policy('strict'), accepted: false, calls: 0, fixtures: [] },
+          ...[false, true].map((streamed) => ({
+            name: `best effort ${streamed ? 'stream' : 'create'}`, cell, operation: `messages.${streamed ? 'stream' : 'create'}`,
+            input, ...policy('best_effort'), accepted: true, fixtures: [nativeFixture(cell, streamed)],
+            checkGateway: ({ upstream }: ReferenceRun) => {
+              assert.equal(upstream.length, 1);
+              assert.equal(Object.hasOwn(upstream[0]!.body as object, 'stop'), false, 'the stop sequences are left out');
+            },
+          })),
+        ],
+      };
+    },
+  },
+  {
     family: 'stored-size', modes: ['embedded', 'gateway-client'],
     test: 'stored Responses use the same post-dispatch record size limit',
     build: ({ authority, cells }) => {

@@ -22,7 +22,8 @@ export function reasoningSignedControls() {
     return { dialect, model: group.publicModelId, group, deployment, authority };
   }
   const targets = [...primary.targets,
-    target('openai-chat', group => group.operation.providerDialectId === 'openai.chat-completions' && !drop(group)),
+    // Every Chat adapter declares the drop as permission only: strict refuses, best effort drops.
+    target('openai-chat', group => group.operation.providerDialectId === 'openai.chat-completions' && group.capabilities.includes('tools.function-roundtrip') && drop(group)),
     target('google.generate-content', group => group.operation.providerDialectId === 'google.generate-content' && drop(group)),
   ];
   const messages = targets.find(target => target.dialect === 'anthropic.messages');

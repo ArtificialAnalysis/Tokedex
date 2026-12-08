@@ -7,6 +7,7 @@ import * as constants from './compiled-runtime-authority.js';
 import { COMPILED_GATEWAY_AUTHORING } from './compiled-authoring.js';
 import { getInstalledAuthoring } from './installed-authoring.js';
 import { getInstalledModelGroupStrategies, getInstalledRuntime } from './installed-runtime.js';
+import { installedAsBuilt } from './build-validated.fixtures.js';
 
 const execFileAsync = promisify(execFile);
 const runtimeUrl = new URL('../generated/runtime.v1.json', import.meta.url).href;
@@ -14,6 +15,11 @@ const installedUrl = new URL('../dist/installed-runtime.js', import.meta.url).hr
 const factoriesUrl = new URL('../dist/trusted-composition.js', import.meta.url).href;
 const constantsUrl = new URL('../dist/compiled-runtime-authority.js', import.meta.url).href;
 const digestsUrl = new URL('../../provider-configuration/dist/artifact-digests.js', import.meta.url).href;
+const proofsUrl = new URL('../../provider-configuration/dist/proof-cache.js', import.meta.url).href;
+const authoringUrl = new URL('../dist/installed-authoring.js', import.meta.url).href;
+const recordModuleUrl = new URL('../dist/build-validated-authority.js', import.meta.url).href;
+const engineUrl = new URL('../../engine/dist/index.js', import.meta.url).href;
+const coreIrUrl = new URL('../../core/dist/ir/index.js', import.meta.url).href;
 
 async function withChangedRuntime(change: string, assertions: string): Promise<void> {
   await execFileAsync(process.execPath, ['--input-type=module', '-e', `
@@ -72,6 +78,125 @@ test('strategy facts import without serving admission, while every production fa
     const accessors = await import(${JSON.stringify(constantsUrl)});
     assert.throws(() => accessors.getCompiledProviderConfiguration(), invalid);
     assert.throws(() => accessors.getModelMetadataSnapshot(), invalid);
+  `);
+});
+
+/** Runs `assertions` in a child that loads the installed authority as `record`'s build left it, after `change`. */
+async function withBuildRecord(record: 'built' | 'placeholder', assertions: string, change = ''): Promise<void> {
+  await execFileAsync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { provenInFull as proofs } from ${JSON.stringify(proofsUrl)};
+    ${await installedAsBuilt(record, change)}
+    const installed = await import(${JSON.stringify(installedUrl)});
+    const factories = await import(${JSON.stringify(factoriesUrl)});
+    const authoring = await import(${JSON.stringify(authoringUrl)});
+    ${assertions}
+  `], { timeout: 60_000 });
+}
+
+test('a Node process takes the package build\'s proof of the installed compiled document and of its Group admission, and repeats neither', async () => {
+  await withBuildRecord('built', `
+    const runtime = installed.getInstalledRuntime();
+    assert.equal(runtime.compiled.contentDigest, built.compiledContentDigest);
+    assert.equal(factories.validateCompiledAuthority(runtime.compiled), runtime.compiled);
+    const plan = factories.getInstalledRouterPlan();
+    assert.equal(plan.input, runtime.compiled, 'the plan is restored over the loaded document, not admitted from a copy');
+    assert.equal(authoring.isInstalledAuthoringBuildValidated(), true);
+    assert.equal(proofs(), 0, 'the first read, the validator and admission ran no complete validation');
+  `);
+});
+
+test('a Node process whose build left no proof proves the installed compiled document in full once, on the first read of the installed runtime', async () => {
+  await withBuildRecord('placeholder', `
+    const runtime = installed.getInstalledRuntime();
+    assert.equal(proofs(), 1, 'the first read runs the complete compiled validation');
+    assert.equal(installed.getInstalledRuntime(), runtime);
+    assert.equal(factories.validateCompiledAuthority(runtime.compiled), runtime.compiled);
+    const plan = factories.getInstalledRouterPlan();
+    assert.notEqual(plan.input, runtime.compiled, 'the plan is admitted here');
+    assert.equal(authoring.isInstalledAuthoringBuildValidated(), false);
+    assert.equal(proofs(), 1, 'later reads, the validator and admission take the proof made at load');
+  `);
+});
+
+test('the plan restored from the build\'s Group index serves what admitting the installed document serves', async () => {
+  await withBuildRecord('built', `
+    const { admitCompiledGroups, CompiledGroupEngine } = await import(${JSON.stringify(engineUrl)});
+    const { createInMemoryContinuationLeaseStore } = await import(${JSON.stringify(coreIrUrl)});
+    const runtime = installed.getInstalledRuntime();
+    const restored = factories.getInstalledRouterPlan();
+    const admitted = factories.attachInstalledRouters(admitCompiledGroups(runtime.compiled, factories.getInstalledComposition()));
+    const engine = (plan) => new CompiledGroupEngine(plan.input, plan.createComposition(), {
+      authentication: { resolve: () => { throw new Error('no credential is resolved'); }, isReady: () => true },
+      continuationStore: createInMemoryContinuationLeaseStore(),
+    });
+    const [fromIndex, fromAdmission] = [engine(restored), engine(admitted)];
+    assert.ok(fromAdmission.listed().length > 0);
+    assert.deepEqual(fromIndex.all(), fromAdmission.all());
+    assert.deepEqual(fromIndex.modelGroups(), fromAdmission.modelGroups());
+    assert.deepEqual(fromIndex.listed(), fromAdmission.listed());
+    assert.deepEqual(restored.installedRouters, admitted.installedRouters);
+    for (const group of fromAdmission.listed()) {
+      const address = { tenantId: group.tenantId, publicModelId: group.group.publicModelId, clientDialectId: group.group.clientDialectId };
+      const request = { model: address.publicModelId, input: 'hello' };
+      assert.deepEqual(fromIndex.admittingDeploymentIds(address, request), fromAdmission.admittingDeploymentIds(address, request));
+    }
+  `);
+});
+
+test('a bundled runtime that differs from the bytes the build proved is refused on a stale seal, and proved in full when honestly resealed', async () => {
+  const listed = 'runtimeBytes.compiled.deploymentGroups[0].discovery.listed';
+  // Edited with the seal left stale: the seal check, which every read runs, refuses it.
+  await withBuildRecord('built', `
+    assert.throws(() => installed.getInstalledRuntime(), /compiled-provider-configuration\\.v1 content digest does not match/);
+    assert.throws(() => factories.getInstalledRouterPlan(), /content digest does not match/);
+    assert.equal(proofs(), 0, 'no proof is attempted on a document whose seal is stale');
+  `, `${listed} = !${listed};`);
+  // Edited and resealed: the record names other bytes, so this document gets the complete validation, which refuses it.
+  await withBuildRecord('built', `
+    assert.throws(() => installed.getInstalledRuntime(), /inconsistent canonical model identity/);
+    assert.equal(proofs(), 1);
+  `, `reseal((compiled) => { compiled.deploymentGroups[0].canonicalModelId = 'fixture-forged-model'; });`);
+  // A resealed edit that is valid on its own is read as it is from a build with no proof: proved here, with nothing
+  // restored. The installed routers, which name the document they were resolved for, then refuse to serve beside it.
+  await withBuildRecord('built', `
+    const runtime = installed.getInstalledRuntime();
+    assert.notEqual(runtime.compiled.contentDigest, built.compiledContentDigest);
+    assert.equal(proofs(), 1, 'the first read runs the complete compiled validation');
+    assert.equal(authoring.isInstalledAuthoringBuildValidated(), false, 'so a host compiles the authoring, which no longer reproduces this document');
+    assert.throws(() => factories.getInstalledRouterPlan(), /Installed routers do not match admitted authority/);
+  `, `reseal((compiled) => { compiled.deploymentGroups[0].discovery.listed = !compiled.deploymentGroups[0].discovery.listed; });`);
+});
+
+test('a build-validated record that is corrupt or names other model metadata proves nothing', async () => {
+  await withBuildRecord('built', `
+    assert.throws(() => installed.getInstalledRuntime(), /build-validated authority content digest does not match its content/);
+  `, `recordBytes.groups.groups.pop();`);
+  await withBuildRecord('built', `
+    assert.throws(() => installed.getInstalledRuntime(), /not a build-validated-authority\\.v1 record/);
+  `, `recordBytes = { schemaVersion: 'worker-catalogue.v1' };`);
+  // The compiled document's validation does not read the metadata, so it stands; the proofs that do are not taken.
+  await withBuildRecord('built', `
+    installed.getInstalledRuntime();
+    assert.equal(proofs(), 0);
+    assert.equal(authoring.isInstalledAuthoringBuildValidated(), false);
+    assert.notEqual(factories.getInstalledRouterPlan().input, installed.getInstalledRuntime().compiled, 'the plan is admitted here');
+  `, `
+    const { sealBuildValidatedAuthority } = await import(${JSON.stringify(recordModuleUrl)});
+    const { schemaVersion, contentDigest, ...body } = recordBytes;
+    recordBytes = sealBuildValidatedAuthority({ ...body, modelMetadataContentDigest: 'sha256:' + '0'.repeat(64) });
+  `);
+});
+
+test('a compiled authority a caller supplies is proved in full, whatever the build proved of the installed one', async () => {
+  await withBuildRecord('built', `
+    const runtime = installed.getInstalledRuntime();
+    assert.equal(proofs(), 0);
+    const supplied = structuredClone(runtime.compiled);
+    assert.deepEqual(factories.validateCompiledAuthority(supplied), runtime.compiled);
+    assert.equal(proofs(), 1, 'a copy of the installed document is a supplied document');
+    supplied.deploymentGroups[0].canonicalModelId = 'fixture-forged-model';
+    assert.throws(() => factories.validateCompiledAuthority(supplied), /content digest does not match/);
   `);
 });
 

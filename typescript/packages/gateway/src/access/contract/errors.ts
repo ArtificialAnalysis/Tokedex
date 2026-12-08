@@ -30,6 +30,7 @@ export const CONTROL_ERROR_CODES = {
   default_workspace_protected: { status: 400, description: 'The Default workspace is never archived.' },
   policy_widens_parent: { status: 400, description: 'A policy layer would allow more than the layer above it.' },
   policy_file_invalid: { status: 400, description: 'A policy file is malformed or invalid; carries the line, column and path.' },
+  batch_too_large: { status: 400, description: 'A staged change names more workspaces or makes more binding edits than one approval may read; carries the counts.' },
 
   invalid_credentials: { status: 401, description: 'Sign-in failed. Deliberately uniform: never says which part was wrong.' },
 
@@ -62,8 +63,11 @@ export const CONTROL_ERROR_CODES = {
   unique_conflict: { status: 409, description: 'Another live record already holds this unique value.' },
   write_conflict: { status: 409, description: 'A concurrent write won; re-read and retry.' },
   plan_stale: { status: 409, description: 'The reviewed plan no longer matches current state.' },
+  no_change: { status: 409, description: 'An edit of a staged change changes nothing: it removes a binding the workspace does not hold, adds one it holds, or replaces its list with the same list.' },
+  staged_change_stale: { status: 409, description: 'A workspace a staged change edits moved after staging; stage the change again.' },
   last_admin: { status: 409, description: 'The change would leave no active holder of the super role.' },
   role_managed_by_idp: { status: 409, description: 'The assignment is synchronised from the identity provider.' },
+  managed_by_scim: { status: 409, description: 'An identity provider provisions this person over SCIM; change it there.' },
   accounts_exist: { status: 409, description: 'The first account already exists.' },
   first_account_required: { status: 409, description: 'Invitations require a non-deprovisioned holder of a live install-scoped super role; create the first account first.' },
   email_taken: { status: 409, description: 'Another user holds this email address.' },
@@ -76,7 +80,7 @@ export const CONTROL_ERROR_CODES = {
   workspace_move_deferred: { status: 409, description: 'Moving a key between workspaces is not offered.' },
   slug_taken: { status: 409, description: 'Another workspace uses or once used this slug; slugs are never reused.' },
   managed_by_workspace_policy: { status: 409, description: 'Org and workspace budgets and per-key defaults are set through the policy routes.' },
-  review_required: { status: 409, description: 'The change reduces access and was not acknowledged; carries the review.' },
+  review_required: { status: 409, description: 'The change reduces access, or is a pause, archive, group binding or policy file, and was not acknowledged; carries the review.' },
   review_stale: { status: 409, description: 'Something the acknowledged review depended on moved; carries the fresh review.' },
   email_not_configured: { status: 409, description: 'An email alert channel needs this replica\'s SMTP server, and none is configured (TOKEDEX_SMTP_*).' },
   budget_window_ended: { status: 409, description: 'An adjustment names a budget window that has ended; nothing was adjusted.' },
@@ -94,6 +98,8 @@ export const CONTROL_ERROR_CODES = {
   misdirected_request: { status: 421, description: 'The Host is not this gateway\'s public URL or a loopback host.' },
   too_many_attempts: { status: 429, description: 'Sign-in attempts are being delayed.' },
   test_send_throttled: { status: 429, description: 'This alert channel was sent a test moments ago; try again shortly.' },
+  rate_limited: { status: 429, description: 'This person staged as many changes as an hour allows.' },
+  too_many_staged_changes: { status: 429, description: 'This person has as many staged changes waiting as they may; approve, deny or cancel one first.' },
 
   slack_install_failed: { status: 502, description: 'Slack refused the Add to Slack code exchange, or answered with something unusable; carries the reason.' },
 

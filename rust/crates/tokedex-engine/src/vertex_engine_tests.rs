@@ -224,7 +224,8 @@ fn engine_reading(
     })
     .unwrap();
     let catalogue = &engine.inner.catalogue;
-    let mut compiled = catalogue.compiled().clone();
+    let mut runtime = catalogue.runtime().clone();
+    let mut compiled = runtime["compiled"].take();
     let group = compiled["deploymentGroups"]
         .as_array_mut()
         .unwrap()
@@ -296,7 +297,6 @@ fn engine_reading(
         "compiled-provider-configuration.v1/content",
         &compiled
     ));
-    let mut runtime = catalogue.runtime().clone();
     runtime["compiled"] = compiled;
     let mut facts = catalogue.facts().clone();
     facts["providerBindings"]
@@ -731,6 +731,8 @@ fn an_installed_deployment_outside_the_reviewed_row_is_refused_before_any_read()
                 d["providerId"] = json!("vertex-fixture-other")
             })),
         ),
+    ];
+    let naming_the_reserved_key: Vec<(&str, Change)> = vec![
         (
             "another deployment's primary credential",
             other(Box::new(|d| {
@@ -762,6 +764,47 @@ fn an_installed_deployment_outside_the_reviewed_row_is_refused_before_any_read()
             )),
         ),
     ];
+    // The bundled catalogue beside each supplied authority is within the reviewed rows,
+    // so a refusal below can only come from reading the supplied deployments.
+    assert_eq!(
+        crate::vertex_hosts::assert_vertex_bindings(
+            tokedex_catalogue::Catalogue::bundled().unwrap()
+        ),
+        Ok(())
+    );
+    let assert_refused = |family: Family, label: &str, change: &Change| {
+        let (engine, recorded) = engine_with(family, change.as_ref());
+        let catalogue = &engine.inner.catalogue;
+        // An engine validates only a supplied authority, as `catalogue_cache::admit` does
+        // for one it has not cached. It serves the bundled catalogue unvalidated, on the
+        // proof of `bundled_catalogue_passes_the_validation_that_serving_it_skips`, which
+        // covers these bindings only while validating a catalogue as the bundled one
+        // refuses them too. Neither validation is given a credential source.
+        for (validated_as, result) in [
+            (
+                "a supplied authority",
+                crate::catalogue::validate_catalogue(catalogue.compiled().clone()),
+            ),
+            (
+                "the bundled catalogue",
+                crate::catalogue::validate_catalogue_with_bundled(None, catalogue),
+            ),
+        ] {
+            let error = result
+                .err()
+                .unwrap_or_else(|| panic!("{label} admitted as {validated_as}"));
+            let message = format!("{error:?}");
+            assert!(
+                message.contains("reviewed Vertex row") || message.contains("reserved to Vertex"),
+                "{label} as {validated_as}: {message}"
+            );
+        }
+        assert_eq!(
+            recorded.exchanges.lock().unwrap().len() + recorded.sent.lock().unwrap().len(),
+            0,
+            "{label}"
+        );
+    };
     for family in [Family::Gemini, Family::Claude, Family::Chat] {
         let (engine, _) = engine(family);
         assert_eq!(
@@ -769,23 +812,13 @@ fn an_installed_deployment_outside_the_reviewed_row_is_refused_before_any_read()
             Ok(())
         );
         for (label, change) in &outside {
-            let (engine, recorded) = engine_with(family, change.as_ref());
-            // The installed catalogue itself, validated as an engine validates it: no credential source is consulted.
-            let error =
-                crate::catalogue::validate_catalogue_with_bundled(None, &engine.inner.catalogue)
-                    .err()
-                    .unwrap_or_else(|| panic!("{label} admitted"));
-            let message = format!("{error:?}");
-            assert!(
-                message.contains("reviewed Vertex row") || message.contains("reserved to Vertex"),
-                "{label}: {message}"
-            );
-            assert_eq!(
-                recorded.exchanges.lock().unwrap().len() + recorded.sent.lock().unwrap().len(),
-                0,
-                "{label}"
-            );
+            assert_refused(family, label, change);
         }
+    }
+    // A deployment of another provider is refused for the names it reads itself,
+    // whichever Vertex row is installed beside it, so one family covers these.
+    for (label, change) in &naming_the_reserved_key {
+        assert_refused(Family::Gemini, label, change);
     }
 }
 
@@ -993,7 +1026,7 @@ fn a_vertex_chat_row_with_an_unset_slot_is_not_ready_before_the_key_is_read() {
             .unwrap()
             .clone();
         reads.lock().unwrap().clear();
-        let ready = engine.credential(&deployment).is_some();
+        let ready = engine.credential_ready(&deployment);
         let key_read = reads
             .lock()
             .unwrap()

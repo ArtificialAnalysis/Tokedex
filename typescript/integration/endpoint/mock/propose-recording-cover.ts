@@ -71,15 +71,22 @@ export async function protectedRecordingRetentions(resolve = resolveScope) {
     scope: Awaited<ReturnType<typeof resolveScope>>,
     targetKind: string,
   ) {
+    // A cell has a need per key and member, and deriving a wide route costs
+    // more than everything else here: derive each cell's route once.
+    const routedCells = new Map(
+      scope.cells.map((cell) => [
+        cell.id,
+        { cell, route: cellRoute(scope, cell) },
+      ]),
+    );
     for (const need of compiledCellFixtures(scope, { recording: true })) {
-      const cell = scope.cells.find((entry) => entry.id === need.cellId)!;
+      const { cell, route } = routedCells.get(need.cellId)!;
       const exception = parityException(cell.id, targetKind);
       if (
         exception &&
         exception.compiledOutcome.servedClassification === undefined
       )
         continue;
-      const route = cellRoute(scope, cell);
       if (
         !route?.deployments.some(
           (deployment) =>

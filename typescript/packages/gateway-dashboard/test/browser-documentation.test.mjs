@@ -133,7 +133,7 @@ test('a page in views shows one view at a time and remembers each choice across 
   await openGuide(page, 'budgets', 'Budgets');
   assert.equal(await using.getByRole('radio', { checked: true }).textContent(), 'HTTP API', 'the choice applies on the next visit');
   assert.equal(await page.locator('.docs-view-bar').count(), 1);
-  await openGuide(page, 'upgrades', 'Upgrades and migrations');
+  await openGuide(page, 'migrations', 'Migrations with several replicas');
   assert.equal(await page.locator('.docs-view-bar').count(), 0, 'a page with one view has no bar');
 });
 

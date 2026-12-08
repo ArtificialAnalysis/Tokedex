@@ -42,8 +42,8 @@ pnpm build:gateway-dashboard && pnpm build:refs
 pnpm -C packages/gateway-dashboard exec playwright test --project <suite>
 ```
 
-- `playwright.config.mjs` lists the nine suites. `test/browser-gateways.setup.mjs` starts one built gateway per suite; each refuses provider calls except for the playground's fake upstream. Each suite's file header says what it covers.
-- `TOKEDEX_TEST_CHROMIUM` names a Chromium binary, and `TOKEDEX_TEST_SCREENSHOTS` a directory for screenshots, which CI keeps after a failure. The config disables retries and per-test timeouts.
+- `playwright.config.mjs` lists the nine suites. `test/browser-gateways.setup.mjs` starts one built gateway per suite; each refuses provider calls except for the playground's fake upstream. The `dashboard` suite's cases are independent, so they run on every worker the run has (`--workers <n>`), and each worker starts a gateway of its own (the `gateway` fixture in `test/node-test-context.mjs`). Each suite's file header says what it covers.
+- `TOKEDEX_TEST_CHROMIUM` names a Chromium binary, and `TOKEDEX_TEST_SCREENSHOTS` a directory for screenshots, which CI keeps after a failure. The config disables retries. Each action, navigation and expectation is limited to a minute, each test to two and each run to six, inside its CI job's cap, so a stuck test fails with its name.
 - CI runs both the Vitest project and the Playwright suites.
 
 Two more suites run with their own setup:

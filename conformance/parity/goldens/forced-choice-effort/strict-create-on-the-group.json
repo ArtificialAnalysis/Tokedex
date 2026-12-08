@@ -47,10 +47,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
+          "x-tokedex-deployment": "verda-chat-completions--deepseek-4-1-flash-1017--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-          "x-tokedex-provider": "deepinfra",
+          "x-tokedex-model": "deepseek-4-1-flash-1017",
+          "x-tokedex-provider": "verda",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
@@ -91,16 +91,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "url": "https://inference.verda.com/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "model": "deepseek-4-1-flash-1017",
         "messages": [
           {
             "role": "user",
             "content": "Call lookup."
           }
         ],
-        "max_completion_tokens": 64,
+        "max_tokens": 64,
         "tools": [
           {
             "type": "function",
@@ -170,5 +170,5 @@
       }
     }
   },
-  "caseDigest": "106dfc3ec1c22c90bc858b2c08ba32cbf09ab731288db6668ea8a90426e84bf3"
+  "caseDigest": "3a289b8cea04da7a656c7270ea49bd52d3800193851f45289edeee0499980203"
 }

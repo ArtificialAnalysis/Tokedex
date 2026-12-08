@@ -1049,6 +1049,7 @@
             "customModels",
             "documentFetch",
             "fetch",
+            "identitySources",
             "now",
             "observer",
             "providerOrder",
@@ -4418,6 +4419,26 @@
     },
     {
       "surface": "sdk",
+      "typescript": "RouterIdentitySource",
+      "definition": {
+        "path": "typescript/packages/sdk/src/router.ts",
+        "name": "RouterIdentitySource",
+        "declaredProperties": [
+          "binding",
+          "read"
+        ]
+      },
+      "effectiveProperties": [
+        "binding",
+        "read"
+      ],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
       "typescript": "GeminiRequest",
       "definition": {
         "path": "typescript/packages/codecs/src/public-wire.ts",
@@ -4929,6 +4950,7 @@
           "customModels",
           "documentFetch",
           "fetch",
+          "identitySources",
           "now",
           "observer",
           "providerOrder",
@@ -4943,6 +4965,7 @@
         "customModels",
         "documentFetch",
         "fetch",
+        "identitySources",
         "now",
         "observer",
         "providerOrder",

@@ -15,7 +15,7 @@ export default function App({ Component, pageProps, router }: AppProps) {
     return <Component {...pageProps} />;
   }
   const pageTitle = FOUNDATION_NAV.find((entry) => navEntryActive(entry, router.pathname))?.label
-    ?? (router.pathname === '/account' ? 'Account' : router.pathname === '/cli-sign-in' ? 'Sign in the CLI' : 'Page not found');
+    ?? (router.pathname === '/account' ? 'Account' : router.pathname === '/cli-sign-in' ? 'Sign in the CLI' : router.pathname === '/approve' ? 'Approve a change' : 'Page not found');
   return (
     <>
       <Head>

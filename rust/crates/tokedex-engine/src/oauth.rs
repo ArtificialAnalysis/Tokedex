@@ -86,16 +86,20 @@ struct Token {
     until: u64,
 }
 #[derive(Clone, Copy)]
-enum Failure {
+pub(super) enum Failure {
     Configuration,
     Network,
     Timeout,
     Redirect,
     Malformed,
     Status(u16),
+    /// An identity source yielded no usable token.
+    SourceUnavailable,
+    /// The identity token was already exchanged where the issuer accepts each once.
+    IdentityTokenSpent,
 }
 impl Failure {
-    fn error(self) -> RouterError {
+    pub(super) fn error(self) -> RouterError {
         let message = match self {
             Self::Configuration => "Request authorization is unavailable".into(),
             Self::Network => "credential exchange failed: network".into(),
@@ -103,6 +107,12 @@ impl Failure {
             Self::Redirect => "credential exchange failed: redirect".into(),
             Self::Malformed => "credential exchange failed: malformed response".into(),
             Self::Status(status) => format!("credential exchange failed: http status {status}"),
+            Self::SourceUnavailable => {
+                "credential exchange failed: identity source unavailable".into()
+            }
+            Self::IdentityTokenSpent => {
+                "credential exchange failed: identity token already exchanged".into()
+            }
         };
         if matches!(self, Self::Configuration) {
             return RouterError::Configuration {
@@ -130,8 +140,11 @@ impl Failure {
                 source: None,
             };
         }
+        // An identity source that yields no usable token leaves this credential unusable, as a refused one does.
+        let credential_fault = matches!(self, Self::SourceUnavailable | Self::IdentityTokenSpent)
+            || matches!(status, 400 | 401 | 403);
         let subkind = match status {
-            400 | 401 | 403 => ProviderErrorSubkind::Authentication,
+            _ if credential_fault => ProviderErrorSubkind::Authentication,
             402 => ProviderErrorSubkind::BadRequest,
             429 => ProviderErrorSubkind::RateLimit,
             500..=599 => ProviderErrorSubkind::ServiceUnavailable,
@@ -143,7 +156,7 @@ impl Failure {
             model: String::new(),
             status_code: (status == 402).then_some(402),
             invalid_response: matches!(subkind, ProviderErrorSubkind::ServerError),
-            credential_fault: matches!(status, 400 | 401 | 403),
+            credential_fault,
             signed_state_rejected: false,
             client_safe_detail: None,
             upstream: None,
@@ -348,26 +361,75 @@ async fn exchange(
         .append_pair("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
         .append_pair("assertion", &assertion)
         .finish();
-    let context = RequestContext {
-        timeout: Some(Duration::from_secs(profile.exchange_timeout_seconds)),
-        ..Default::default()
-    };
-    let request = HttpRequest {
-        method: HttpMethod::Post,
-        provider: "request-authorization".into(),
-        model: String::new(),
-        url: profile.token_endpoint.clone(),
-        headers: BTreeMap::from([
+    let bytes = post_token_request(
+        transport,
+        &profile.token_endpoint,
+        BTreeMap::from([
             (
                 "content-type".into(),
                 "application/x-www-form-urlencoded".into(),
             ),
             ("accept".into(), "application/json".into()),
         ]),
-        body: Value::String(body),
+        Value::String(body),
+        Duration::from_secs(profile.exchange_timeout_seconds),
+    )
+    .await?;
+    let body: Value = serde_json::from_slice(&bytes).map_err(|_| Failure::Malformed)?;
+    let token = body["access_token"]
+        .as_str()
+        .filter(|token| {
+            !token.is_empty()
+                && token.len() <= 8192
+                && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
+        })
+        .ok_or(Failure::Malformed)?;
+    let expires = body["expires_in"]
+        .as_u64()
+        .filter(|expires| {
+            *expires <= 9_007_199_254_740_991 && *expires > profile.refresh_skew_seconds
+        })
+        .ok_or(Failure::Malformed)?;
+    if body.get("token_type").is_some_and(|kind| {
+        !kind
+            .as_str()
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("bearer"))
+    }) {
+        return Err(Failure::Malformed);
+    }
+    let until = (at + expires.min(profile.assertion_lifetime_seconds)
+        - profile.refresh_skew_seconds)
+        * 1000;
+    if now() >= until {
+        return Err(Failure::Malformed);
+    }
+    Ok(Token {
+        value: token.to_owned(),
+        until,
+    })
+}
+
+/// Posts one token request and reads its whole body within `timeout`.
+pub(super) async fn post_token_request(
+    transport: Arc<dyn HttpTransport>,
+    url: &str,
+    headers: BTreeMap<String, String>,
+    body: Value,
+    timeout: Duration,
+) -> Result<Vec<u8>, Failure> {
+    let context = RequestContext {
+        timeout: Some(timeout),
+        ..Default::default()
     };
-    let deadline =
-        tokio::time::Instant::now() + Duration::from_secs(profile.exchange_timeout_seconds);
+    let request = HttpRequest {
+        method: HttpMethod::Post,
+        provider: "request-authorization".into(),
+        model: String::new(),
+        url: url.to_owned(),
+        headers,
+        body,
+    };
+    let deadline = tokio::time::Instant::now() + timeout;
     let work = async {
         let response = transport
             .send(request, context.clone())
@@ -412,38 +474,7 @@ async fn exchange(
             }
             bytes.extend_from_slice(&chunk);
         }
-        let body: Value = serde_json::from_slice(&bytes).map_err(|_| Failure::Malformed)?;
-        let token = body["access_token"]
-            .as_str()
-            .filter(|token| {
-                !token.is_empty()
-                    && token.len() <= 8192
-                    && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
-            })
-            .ok_or(Failure::Malformed)?;
-        let expires = body["expires_in"]
-            .as_u64()
-            .filter(|expires| {
-                *expires <= 9_007_199_254_740_991 && *expires > profile.refresh_skew_seconds
-            })
-            .ok_or(Failure::Malformed)?;
-        if body.get("token_type").is_some_and(|kind| {
-            !kind
-                .as_str()
-                .is_some_and(|kind| kind.eq_ignore_ascii_case("bearer"))
-        }) {
-            return Err(Failure::Malformed);
-        }
-        let until = (at + expires.min(profile.assertion_lifetime_seconds)
-            - profile.refresh_skew_seconds)
-            * 1000;
-        if now() >= until {
-            return Err(Failure::Malformed);
-        }
-        Ok(Token {
-            value: token.to_owned(),
-            until,
-        })
+        Ok(bytes)
     };
     let result = tokio::time::timeout_at(deadline, work)
         .await

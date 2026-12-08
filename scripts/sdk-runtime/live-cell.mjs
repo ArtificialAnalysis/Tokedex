@@ -3,23 +3,22 @@
 // buffered or a streamed request. live/providers.test.mjs runs one Vitest test
 // per cell; this module holds what those tests share.
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { responseText, streamText } from './fixtures.mjs';
 import { hasInsufficientBalance } from './consumer-runner.mjs';
-import { assertLiveDispatch, classifyLiveFailure, dispatchesOf, redact } from './live-support.mjs';
+import { assertLiveDispatch, classifyLiveFailure, dispatchesOf, nativeFrames, redact } from './live-support.mjs';
+import { providerSignal } from './live-provider-errors.mjs';
 import { packageProvenance } from './provenance.mjs';
-import { agentAnswered, agentKeys, agentMaxTurns, agentPrompt, agentRequest, agentTranscript, agentTurn, agentValues, checkAgentTurn, turnCell } from './live-agent.mjs';
+import { AGENT_REMINDERS, agentDelivered, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, turnCell } from './live-agent.mjs';
 
-const HANDOFF_MIN_OUTPUT_TOKENS = 2048;
+export const HANDOFF_MIN_OUTPUT_TOKENS = 2048;
+/** A cell's retries by default: for a transient failure, and for a rate limit or stream error (`runLiveCell`). */
+export const TRANSIENT_RETRIES = 1;
+export const CAPACITY_RETRIES = 3;
 export const SURFACES = Object.freeze(['typescript', 'python', 'rust', 'gateway']);
 export const OPERATIONS = Object.freeze(['create', 'stream']);
-// A question every model answers plainly. "Reply with the single word READY"
-// drew refusals ("I won't output a demanded exact phrase") from grok-4.7.
-export const PROMPT = 'What is 2 + 2? Reply with the number only.';
-export const ANSWER = '4';
-
-const ANSWERED = /(?:^|[^\d.])4(?!\d|\.\d)|\bfour\b/iu;
-/** Whether a reply answers the prompt: 4 as a number of its own, or "four". */
-export const answersPrompt = (text) => ANSWERED.test(text);
+export const PROMPT = 'Please say hello in a short sentence.';
+export const ANSWER = 'Hello from the recorded provider.';
 
 const RESOURCES = Object.freeze({
   'openai.chat-completions': 'chat.completions',
@@ -85,60 +84,99 @@ export function nativeRequest(cell, operation, maxOutputTokens) {
 const unwrap = (events) => (Array.isArray(events) ? events : []).map((event) => event?.data !== undefined && event?.event !== undefined
   ? (typeof event.data === 'string' ? JSON.parse(event.data) : event.data) : event);
 
-// Every live call has a prompt and an answer, so a real count is positive: a zero is usage the stream dropped.
-const counted = (...values) => values.every((value) => Number.isSafeInteger(value) && value > 0);
+// Count a completed reply with zero generated tokens. A missing count is different from zero.
+function tokenCounts(inputTokens, totalTokens, outputTokens) {
+  const usage = [inputTokens, totalTokens].every((v) => Number.isSafeInteger(v) && v >= 0);
+  return { usage, inputTokens, totalTokens, outputTokens };
+}
 
-/**
- * Whether a reply reported its token usage, which cost accounting bills from, and for a
- * streamed Chat Completions reply whether it came after the finish chunk, as OpenAI sends it.
- */
-export function usageOutcome(dialect, streamed, result) {
+export function usageOutcome(dialect, streamed, result, { upstream = false } = {}) {
+  const events = streamed ? unwrap(result) : [];
   if (dialect === 'openai.responses') {
-    const response = streamed ? unwrap(result).findLast((event) => event?.type === 'response.completed')?.response : result;
-    return { usage: counted(response?.usage?.input_tokens, response?.usage?.output_tokens) };
+    const response = streamed ? events.findLast((event) => ['response.completed', 'response.incomplete'].includes(event?.type))?.response : result;
+    const usage = response?.usage;
+    return tokenCounts(usage?.input_tokens, usage?.total_tokens ?? (usage?.input_tokens + usage?.output_tokens), usage?.output_tokens);
   }
   if (dialect === 'openai.chat-completions') {
-    if (!streamed) return { usage: counted(result?.usage?.prompt_tokens, result?.usage?.completion_tokens) };
-    const events = unwrap(result);
-    const at = events.findLastIndex((event) => counted(event?.usage?.prompt_tokens, event?.usage?.completion_tokens));
-    const finished = events.findIndex((event) => event?.choices?.[0]?.finish_reason != null);
-    return { usage: at !== -1, usageAfterFinish: at !== -1 && finished !== -1 && at > finished };
+    const at = events.findLastIndex((event) => event?.usage?.prompt_tokens != null && event?.usage?.completion_tokens != null);
+    const usage = streamed ? events[at]?.usage : result?.usage;
+    let output = usage?.completion_tokens;
+    const input = usage?.prompt_tokens;
+    const total = usage?.total_tokens;
+    const reasoning = usage?.completion_tokens_details?.reasoning_tokens;
+    // Some hosts report reasoning outside completion_tokens. The reported total
+    // distinguishes that convention from a completion count that includes it.
+    if (upstream && Number.isSafeInteger(reasoning) && reasoning > 0 && Number.isSafeInteger(input) && Number.isSafeInteger(output) && total != null && total !== input + output) {
+      assert.equal(total, input + output + reasoning, 'provider token counts must reconcile with the total');
+      output += reasoning;
+    }
+    const counts = tokenCounts(input, total ?? (input + output), output);
+    const finish = events.findIndex((event) => event?.choices?.[0]?.finish_reason != null);
+    return streamed ? { ...counts, usageAfterFinish: finish !== -1 && at > finish } : counts;
   }
   if (dialect === 'anthropic.messages') {
-    // Input counts cached tokens too: a prompt read wholly from cache has no uncached input.
-    const input = (usage) => usage === undefined ? undefined
-      : (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
-    if (!streamed) return { usage: counted(input(result?.usage), result?.usage?.output_tokens) };
-    const events = unwrap(result);
-    // message_delta's usage is cumulative and may carry the input count; some hosts (MiniMax) send
-    // zero input in message_start and the real count only there.
+    const start = streamed ? events.find((event) => event?.type === 'message_start')?.message?.usage : result?.usage;
     const delta = events.findLast((event) => event?.type === 'message_delta')?.usage;
-    const start = events.find((event) => event?.type === 'message_start')?.message?.usage;
-    const deltaInput = input(delta);
-    return { usage: counted(deltaInput > 0 ? deltaInput : input(start), delta?.output_tokens) };
+    const usage = { ...start, ...delta };
+    const input = usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
+    const output = streamed ? delta?.output_tokens : usage.output_tokens;
+    return tokenCounts(input, input + output, output);
   }
   assert.equal(dialect, 'google.generate-content', `no usage reader for ${dialect}`);
-  const chunks = streamed ? unwrap(result) : [result];
-  const metadata = chunks.findLast((chunk) => chunk?.usageMetadata !== undefined)?.usageMetadata;
-  return { usage: counted(metadata?.promptTokenCount, metadata?.totalTokenCount) };
+  const metadata = streamed ? events.findLast((event) => event?.usageMetadata != null)?.usageMetadata : result?.usageMetadata;
+  const input = metadata?.promptTokenCount + (metadata?.toolUsePromptTokenCount ?? 0);
+  return tokenCounts(input, metadata?.totalTokenCount, metadata?.candidatesTokenCount);
 }
 
 /** The visible answer and how many terminal events finished it. */
-export function replyOutcome(dialect, streamed, result) {
+export function replyOutcome(dialect, streamed, result, { upstream = false } = {}) {
   if (dialect === 'openai.responses') {
-    if (!streamed) return { text: responseText(result), terminals: result?.status === 'completed' ? 1 : 0 };
+    if (!streamed) return { text: responseText(result), terminals: ['completed', 'incomplete'].includes(result?.status) ? 1 : 0 };
     const events = unwrap(result);
     const finished = events.filter((event) => ['response.completed', 'response.failed', 'response.incomplete'].includes(event?.type));
-    const completed = finished.filter((event) => event.type === 'response.completed');
+    const completed = finished.filter((event) => ['response.completed', 'response.incomplete'].includes(event.type));
     return { text: streamText(events) || (completed[0] ? responseText(completed[0].response) : ''), terminals: finished.length === completed.length ? completed.length : 0 };
   }
   if (dialect === 'openai.chat-completions') {
-    if (!streamed) return { text: result?.choices?.[0]?.message?.content ?? '', terminals: result?.choices?.[0]?.finish_reason == null ? 0 : 1 };
-    const events = unwrap(result);
-    return {
-      text: events.map((event) => event?.choices?.[0]?.delta?.content ?? '').join(''),
-      terminals: events.filter((event) => event?.choices?.[0]?.finish_reason != null).length,
-    };
+    const events = streamed ? unwrap(result) : [result];
+    let text = '', reasoning = '', terminals = 0;
+    let firstFinish;
+    for (const event of events) {
+      for (const choice of event?.choices ?? []) {
+        assert.equal(choice.index ?? 0, 0, 'expected a single chat choice');
+        const message = (streamed ? choice.delta : choice.message) ?? {};
+        if (streamed && firstFinish !== undefined) {
+          // Some providers repeat the same stop on trailing accounting frames.
+          // A changed stop or a new payload after completion is still a defect.
+          assert.ok(Object.entries(message).every(([key, value]) => (key === 'role' && value === 'assistant') || value == null || value === ''),
+            'a finished chat choice must not emit another delta');
+        }
+        if (Array.isArray(message.content)) {
+          for (const part of message.content) {
+            if (part.type === 'thinking') {
+              for (const fragment of part.thinking) {
+                assert.equal(fragment.type, 'text');
+                assert.equal(typeof fragment.text, 'string');
+                reasoning += fragment.text;
+              }
+            } else {
+              assert.equal(part.type, 'text');
+              assert.equal(typeof part.text, 'string');
+              text += part.text;
+            }
+          }
+        } else {
+          assert.ok(message.content == null || typeof message.content === 'string', 'expected chat text');
+          text += message.content ?? '';
+        }
+        reasoning += message.reasoning_content ?? '';
+        if (choice.finish_reason != null) {
+          if (!streamed || !upstream || choice.finish_reason !== firstFinish) terminals++;
+          firstFinish ??= choice.finish_reason;
+        }
+      }
+    }
+    return { text, terminals, ...(reasoning.length > 0 ? { reasoning } : {}) };
   }
   if (dialect === 'anthropic.messages') {
     if (!streamed) return { text: (result?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text).join(''), terminals: result?.stop_reason == null ? 0 : 1 };
@@ -155,11 +193,11 @@ export function replyOutcome(dialect, streamed, result) {
 }
 
 /**
- * Retry transport failures, empty replies and generations the provider could
- * not parse. A reply that reached qualification and answered wrongly fails.
+ * Retry transport failures and generations the provider could
+ * not parse. What a model says is never judged: the suite tests the router.
  */
 export function isTransient(attempt) {
-  if (attempt.disposition === 'qualification-failure') return attempt.emptyAnswer === true;
+  if (attempt.disposition === 'qualification-failure' || attempt.disposition === 'provider-unavailable') return false;
   if (['passed', 'blocked-missing-credential', 'harness-error'].includes(attempt.disposition)) return false;
   if (attempt.disposition === 'timeout' || attempt.disposition === 'network-unavailable') return true;
   if (unparsedGeneration(attempt)) return true;
@@ -182,10 +220,12 @@ const providerErrorOf = (error) => ['provider_unavailable', 'provider_timeout'].
 /**
  * The host refused what its own model generated, not the request: Groq answers
  * 400 with a `failed_generation` when a model's tool call or output does not
- * parse. Its fixed message names that field on every surface.
+ * parse. Its fixed message names that field. Every SDK keeps the provider's
+ * message as `upstreamMessage` (the Rust SDK only there, not in its own
+ * message), and the gateway's answer carries it.
  */
 const unparsedGeneration = (attempt) => attempt.disposition === 'provider-rejection' && attempt.requests?.at(-1)?.status === 400
-  && /\bfailed_generation\b/u.test(attempt.error?.message ?? '');
+  && [attempt.error?.message, attempt.error?.upstreamMessage].some((text) => /\bfailed_generation\b/u.test(text ?? ''));
 
 /**
  * A provider failing outright: a 5xx or a connection that failed before any
@@ -203,17 +243,21 @@ export function isOutage(attempt) {
 /**
  * A provider out of capacity rather than a broken call: a dispatch that passed
  * every harness check and that the provider then refused with 429 (Google's
- * RESOURCE_EXHAUSTED included), or accepted and then failed with an
- * error in its stream. A refused credential is never capacity. A capacity
+ * RESOURCE_EXHAUSTED included), 503 (too busy) or 529 (overloaded), or accepted
+ * and then failed with an error in its stream. A refused credential is never capacity. A capacity
  * failure that outlasts every retry ends the cell as `capacity`: reported,
  * never a pass, and called again by the next run.
  */
 export function isCapacity(attempt) {
   if (attempt?.refused !== true) return false;
-  const error = attempt.error ?? {};
-  if (error.isCredentialFault === true || error.credentialFault === true || ['Authentication', 'PermissionDenied'].includes(error.subkind)) return false;
-  if (attempt.disposition === 'provider-rejection') return attempt.requests?.at(-1)?.status === 429;
-  return attempt.disposition === 'response-protocol-failure' && failedInStream(error);
+  if (credentialFault(attempt.error)) return false;
+  if (attempt.disposition === 'provider-rejection') return [429, 503].includes(attempt.requests?.at(-1)?.status) || attempt.providerSignal?.disposition === 'capacity';
+  return attempt.disposition === 'response-protocol-failure' && attempt.providerSignal?.disposition === 'capacity' && failedInStream(attempt.error);
+}
+
+function credentialFault(error) {
+  const raised = error?.providerError ?? providerErrorOf(error);
+  return [raised, error].some((err) => err?.isCredentialFault || err?.credentialFault || ['Authentication', 'PermissionDenied'].includes(err?.subkind));
 }
 
 function isBillingUnavailable(attempt) {
@@ -233,7 +277,7 @@ function isBillingUnavailable(attempt) {
  * read or that ended early is never one: each has its own message.
  */
 function failedInStream(error) {
-  const raised = providerErrorOf(error);
+  const raised = error?.providerError ?? providerErrorOf(error);
   return raised?.kind === 'Provider' && / stream: upstream sent an error (?:event|payload)$/u.test(raised.message ?? '');
 }
 
@@ -289,10 +333,15 @@ export function slotPool() {
 /** One line for a test failure: the disposition first, then what explains it. */
 export function describeOutcome(record) {
   if (record.disposition === 'blocked-missing-credential') return `${record.disposition}: set ${record.missingCredentials.join(', ')}`;
-  const status = record.attempts?.at(-1)?.requests?.at(-1)?.status ?? record.error?.status;
-  const excerpt = record.attempts?.at(-1)?.outputExcerpt;
-  const reason = record.disposition === 'provider-unavailable' ? 'insufficient balance' : record.error?.message;
-  return [`${record.disposition}:`, status, reason, excerpt === undefined ? undefined : `(answered: ${JSON.stringify(excerpt)})`,
+  const attempt = record.attempts?.at(-1);
+  const request = attempt?.requests?.at(-1);
+  const status = request?.status ?? record.error?.status;
+  const upstream = record.error?.upstreamMessage;
+  const reason = record.warning ?? (upstream === undefined || (record.error?.message ?? '').includes(upstream)
+    ? record.error?.message : `${record.error?.message}: ${upstream}`);
+  const model = attempt?.upstreamModelId ?? record.upstreamModelId;
+  const route = model && URL.canParse(request?.url) && ['provider-rejection', 'response-protocol-failure', 'network-unavailable'].includes(record.disposition) ? new URL(request.url) : undefined;
+  return [`${record.disposition}:`, status, reason, route && `(${route.origin}${route.pathname}, model ${model})`,
     record.attempts?.length > 1 ? `(after ${record.attempts.length} attempts)` : undefined]
     .filter((part) => part !== undefined).join(' ');
 }
@@ -303,13 +352,13 @@ export function liveOutcome(record) {
 }
 
 /**
- * Why a cell that passed needed another attempt: an empty answer or a
+ * Why a cell that passed needed another attempt: a
  * generation its host could not parse. Its Vitest `meta` carries this, and live-ledger.mjs lists it,
  * so a change that makes answers flaky shows even when a retry passes.
  */
 export function retriedMiss(record) {
   if (record.disposition !== 'passed') return undefined;
-  const missed = record.attempts.find((attempt) => attempt.disposition === 'qualification-failure' || unparsedGeneration(attempt));
+  const missed = record.attempts.find(unparsedGeneration);
   return missed === undefined ? undefined : describeOutcome({ disposition: missed.disposition, error: missed.error, attempts: [missed] });
 }
 
@@ -321,6 +370,7 @@ const errorFields = (error, secrets) => error === undefined ? undefined : Object
   retryAfterMs: retryHint(error.retryAfterMs), retryHintMs: retryHint(error.retryHintMs),
   isCredentialFault: error.isCredentialFault === true ? true : undefined, credentialFault: error.credentialFault === true ? true : undefined,
   message: typeof error.message === 'string' ? redact(error.message, secrets).slice(0, 500) : undefined,
+  upstreamMessage: typeof error.upstreamMessage === 'string' ? redact(error.upstreamMessage, secrets).slice(0, 500) : undefined,
   // The gateway's own record of the provider error behind its public answer.
   providerError: errorFields(error.providerError, secrets),
 }).filter(([, value]) => value !== undefined));
@@ -341,6 +391,14 @@ function withTimeout(promise, timeoutMs) {
   return Promise.race([promise, new Promise((_, reject) => {
     timer = setTimeout(() => reject(Object.assign(new Error(`no answer within ${timeoutMs} ms`), { liveTimeout: true })), timeoutMs);
   })]).finally(() => clearTimeout(timer));
+}
+
+// Anthropic hands off either a signature or an opaque redacted thinking block.
+function thinkingProof(content) {
+  return (content ?? []).flatMap((block) => {
+    const value = block.type === 'thinking' ? block.signature : block.type === 'redacted_thinking' ? block.data : undefined;
+    return typeof value === 'string' && value !== '' ? [{ type: block.type, value }] : [];
+  });
 }
 
 /**
@@ -364,16 +422,27 @@ async function attemptAgent(job, context) {
   const called = new Set();
   // The calls one turn may make: one on the first, and on a follow-up as many as its Group retries a deployment in place.
   const inPlace = followUpAttempts(authority, cell);
-  let transcript = agentTranscript(dialect, agentPrompt(cell, context.attempt ?? 0));
+  let transcript = agentTranscript(dialect, agentPrompt(cell));
   let requests = [];
   let checking = false;
   // A handoff's signatures so far: each later host must receive them all.
   const signedBefore = [];
+  let unsignedHandoff = false;
+  // The host a handoff is on: the next one after each turn that calls the tool, so a reminder stays on its host.
+  let hop = 0;
+  let reminders = 0;
   try {
     for (let index = 0; ; index++) {
-      if (index >= agentMaxTurns(cell)) assert.fail(`the model did not answer within ${agentMaxTurns(cell)} turns`);
-      const served = turnCell(cell, index);
-      const command = { authority, credentials, operation: nativeOperation(cell, 'create'), input: agentRequest(cell, dialect, transcript, max), timeoutMs,
+      if (index >= agentMaxTurns(cell)) {
+        attempt.warning = 'the model continued calling tools through the turn limit';
+        attempt.disposition = 'provider-unavailable';
+        break;
+      }
+      const served = turnCell(cell, hop);
+      attempt.providerId = served.providerId;
+      attempt.deploymentId = served.deploymentId;
+      attempt.upstreamModelId = served.upstreamModelId;
+      const command = { authority, credentials, operation: nativeOperation(cell, 'create'), input: agentRequest(cell, dialect, transcript, max), timeoutMs, captureNativeResponse: true,
         ...(served.pin === undefined ? {} : { providers: served.pin.providers }),
         // A turn's recorded answer, or the answers of a turn that retried in place.
         ...(fixtures === undefined ? { live: true } : { live: false, fixtures: fixtures.slice(index, index + 1).flat() }) };
@@ -387,12 +456,30 @@ async function attemptAgent(job, context) {
       try {
         assertLiveDispatch(served, requests, index === 0 ? 1 : inPlace, false, credentials);
         assertRetriedInPlace(requests);
+        for (const { body } of requests) {
+          assertPromptSent(body, agentPrompt(cell));
+          const declarations = (body.tools ?? []).flatMap((tool) => tool.functionDeclarations ?? [tool.function ?? tool]);
+          assert.ok(declarations.some((tool) => tool.name === 'lookup' && (tool.input_schema ?? tool.parameters)?.properties?.key?.type?.toLowerCase() === 'string'),
+            'the provider request must offer the lookup tool and its key parameter');
+          if (cell.scenario === 'handoff') {
+            const thinking = body.thinking;
+            assert.ok(thinking?.type === 'adaptive' || (thinking?.type === 'enabled' && thinking.budget_tokens > 0),
+              'the provider request must enable thinking for the handoff');
+          }
+          if (called.size > 0) assert.ok(agentDelivered(cell, values, body, called), 'the router must send every tool result to the provider');
+          if (signedBefore.length > 0) {
+            const forwarded = (body.messages ?? []).filter((message) => message.role === 'assistant' && Array.isArray(message.content))
+              .flatMap((message) => thinkingProof(message.content));
+            assert.ok(signedBefore.every((block) => forwarded.some((sent) => isDeepStrictEqual(block, sent))), 'the router must forward the earlier signed thinking');
+          }
+        }
       } catch (error) { throw Object.assign(error, { dispatchMiss: true }); }
       if (!output.ok) {
         // The calls before the turn's last were refusals its Group retries in place (checked above), so its last decides.
         attempt.disposition = output.harnessError === true ? 'harness-error' : classifyLiveFailure(output.error, requests.slice(-1));
+        attempt.providerSignal = providerSignal(served.providerId, requests.at(-1), false);
         attempt.error = errorFields(output.error, secrets);
-        attempt.refused = output.harnessError !== true && (surface === 'gateway' || output.error?.kind === 'Provider');
+        attempt.refused = output.harnessError !== true && (output.error?.providerError ?? output.error)?.kind === 'Provider';
         break;
       }
       checking = true;
@@ -402,22 +489,55 @@ async function attemptAgent(job, context) {
         const providers = surface === 'gateway' ? [output.servedProvider] : (output.served ?? []).map((entry) => entry.provider);
         assert.deepEqual(providers, [served.providerId], 'the pinned provider must serve the turn and say so once');
       }
-      if (cell.scenario === 'handoff' && signedBefore.length > 0) {
-        // The host this turn went to received every earlier host's signed thinking, as it was signed.
-        const forwarded = (requests.at(-1).body?.messages ?? []).filter((message) => message.role === 'assistant').flatMap((message) => Array.isArray(message.content) ? message.content : [])
-          .filter((block) => block.type === 'thinking' && typeof block.signature === 'string').map((block) => block.signature);
-        for (const signature of signedBefore) assert.ok(forwarded.includes(signature), `turn ${index + 1} must forward the earlier signed thinking to ${served.providerId}`);
-      }
+      const sentTurn = requests.at(-1);
+      const raw = upstreamReply(sentTurn, false);
+      const native = agentTurn(served.dialect, raw, values);
       const turn = agentTurn(dialect, output.result, values);
-      checkAgentTurn(cell, turn, index, called);
-      if (cell.scenario === 'handoff' && turn.calls.length > 0) signedBefore.push(...(output.result?.content ?? []).filter((block) => block.type === 'thinking' && typeof block.signature === 'string' && block.signature !== '').map((block) => block.signature));
-      if (turn.calls.length > 0) { transcript = [...transcript, ...turn.append]; continue; }
+      assert.ok(native.text === turn.text, 'the caller must receive the provider’s text');
+      assert.equal(turn.calls.length, native.calls.length, 'the caller must receive every tool call');
+      for (const [offset, call] of native.calls.entries()) {
+        const actual = turn.calls[offset];
+        assert.ok(actual.name === call.name && isDeepStrictEqual(actual.input, call.input), 'the caller must receive the provider’s tool name and arguments');
+        if (call.id != null && (dialect === served.dialect || dialect !== 'google.generate-content' || actual.id != null)) assert.equal(actual.id, call.id, 'the caller must receive the provider’s tool call ID');
+      }
+      if (cell.scenario === 'handoff') {
+        const proof = thinkingProof(raw.content);
+        assert.ok(isDeepStrictEqual(proof, thinkingProof(output.result.content)),
+          'the caller must receive the provider’s signed thinking');
+        if (turn.calls.length > 0) {
+          if (hop < cell.hops.length - 1 && proof.length === 0) unsignedHandoff = true;
+          signedBefore.push(...proof);
+        }
+      }
+      assert.equal(replyOutcome(served.dialect, false, raw).terminals, 1, 'the provider response must finish exactly once');
+      assert.equal(replyOutcome(dialect, false, output.result).terminals, 1, 'the response must finish exactly once');
+      if (turn.calls.some((call) => call.name !== 'lookup' || !agentKeys(cell).includes(call.input?.key))) {
+        attempt.warning = 'the provider returned a tool call outside the requested lookup';
+        attempt.disposition = 'provider-unavailable';
+        break;
+      }
+      for (const call of turn.calls) called.add(call.input.key);
+      if (turn.calls.length > 0) { transcript = [...transcript, ...turn.append]; hop++; continue; }
       attempt.outputTextLength = turn.text.length;
-      attempt.outputExcerpt = redact(turn.text, secrets).slice(0, 120);
-      attempt.emptyAnswer = turn.text.trim() === '';
-      assert.deepEqual([...called].sort(), [...agentKeys(cell)].sort(), 'the model must look up every key before answering');
-      if (cell.scenario === 'handoff') assert.ok(signedBefore.length > 0, 'a host before the last must sign its thinking, so a later host receives it');
-      assert.ok(agentAnswered(cell, values, turn.text), 'the answer must carry the values the tool returned');
+      const emptyAnswer = turn.text.trim() === '';
+      // Give the model a reminder on the same host before reporting the exchange as unverified.
+      const remind = agentReminderKey(cell, hop, called);
+      if (emptyAnswer || remind !== undefined) {
+        if (reminders >= AGENT_REMINDERS) {
+          attempt.warning = 'the model did not complete the requested tool exchange';
+          attempt.disposition = 'provider-unavailable';
+          break;
+        }
+        reminders++;
+        if (!emptyAnswer) transcript = [...transcript, ...turn.reply, agentReminder(dialect, remind)];
+        continue;
+      }
+      if (reminders > 0) attempt.reminders = reminders;
+      if (unsignedHandoff) {
+        attempt.warning = 'the provider supplied no signed thinking for the handoff';
+        attempt.disposition = 'provider-unavailable';
+        break;
+      }
       attempt.disposition = 'passed';
       break;
     }
@@ -433,6 +553,22 @@ async function attemptAgent(job, context) {
   return attempt;
 }
 
+function assertPromptSent(body, prompt) {
+  const input = body.input ?? body.messages ?? body.contents;
+  const sent = input === prompt || (Array.isArray(input) && input.some((message) => {
+    if (message.role !== 'user') return false;
+    const content = message.content ?? message.parts;
+    return content === prompt || (Array.isArray(content) && content.some((part) => part.text === prompt));
+  }));
+  assert.ok(sent, 'the provider request must carry the user prompt');
+}
+
+function upstreamReply(request, streamed) {
+  assert.ok(request.nativeResponse?.complete, 'missing native response evidence');
+  const frames = nativeFrames(request.nativeResponse, streamed);
+  return streamed ? frames : frames[0];
+}
+
 async function attemptCell(job, context) {
   if (job.operation === 'agent') return attemptAgent(job, context);
   const { surface, operation, cell } = job;
@@ -442,7 +578,7 @@ async function attemptCell(job, context) {
   // `recorded` replays answers in place of providers (--replay and the tests).
   // A pinned cell calls its Group's address, pinned to the cell's provider: the SDKs take the
   // providers option, the gateway the x-tokedex-provider header (gateway-consumer.mjs).
-  const command = { authority, credentials, operation: nativeOperation(cell, operation), input: nativeRequest(cell, operation, maxOutputTokens), timeoutMs,
+  const command = { authority, credentials, operation: nativeOperation(cell, operation), input: nativeRequest(cell, operation, maxOutputTokens), timeoutMs, captureNativeResponse: true,
     ...(cell.pin === undefined ? {} : { providers: cell.pin.providers }),
     // An ordered cell in the caller's order: the SDKs take the providerOrder option, the gateway the x-tokedex-provider-order header.
     ...(cell.order?.providers === undefined ? {} : { providerOrder: cell.order.providers }),
@@ -460,13 +596,11 @@ async function attemptCell(job, context) {
     const requests = dispatchesOf(cell, sent);
     attempt.requests = sent.map((request) => ({ url: redact(request.url, secrets), status: request.status, requestId: request.requestId,
       ...(retryHint(request.retryHintMs) === undefined ? {} : { retryHintMs: retryHint(request.retryHintMs) }) }));
-    if (cell.order === undefined) assertLiveDispatch(cell, requests, 1, streamed, credentials);
-    else {
-      // Only the first call is checked: it must reach the first member in the cell's order. A first
-      // turn may fail over after it, which the Group's visit budget bounds.
-      try { assertLiveDispatch(cell, requests.slice(0, 1), 1, streamed, credentials); }
-      catch (error) { throw Object.assign(error, { orderMiss: true }); }
-    }
+    try {
+      const selected = cell.order === undefined ? requests : requests.slice(0, 1);
+      assertLiveDispatch(cell, selected, 1, streamed, credentials);
+      for (const { body } of selected) assertPromptSent(body, PROMPT);
+    } catch (error) { throw Object.assign(error, { dispatchMiss: true }); }
     if (!output.ok && output.harnessError === true) {
       attempt.disposition = 'harness-error';
       attempt.error = errorFields(output.error, secrets);
@@ -488,6 +622,7 @@ async function attemptCell(job, context) {
           ...(billing ? { code: 'insufficient_balance' } : {}),
           message: `the first member in the order answered ${head.status}, and the call moved to another`,
         }, secrets);
+        attempt.providerSignal = providerSignal(cell.providerId, head, streamed);
         attempt.refused = true;
       } else {
         // A live call records the status of any answer. A call without one gets an outage retry.
@@ -496,10 +631,11 @@ async function attemptCell(job, context) {
       }
     } else if (!output.ok) {
       attempt.disposition = classifyLiveFailure(output.error, requests);
+      attempt.providerSignal = providerSignal(cell.providerId, requests.at(-1), streamed);
       attempt.error = errorFields(output.error, secrets);
       // The provider's own refusal of a dispatch the checks above accepted, as the
       // gateway answered it or as an SDK raised it: only this can be capacity.
-      attempt.refused = surface === 'gateway' || output.error?.kind === 'Provider';
+      attempt.refused = (output.error?.providerError ?? output.error)?.kind === 'Provider';
     } else {
       checking = true;
       assert.equal(requests.length, 1, 'expected exactly one upstream call');
@@ -511,22 +647,39 @@ async function attemptCell(job, context) {
       }
       const reply = replyOutcome(clientDialectOf(cell), streamed, output.result);
       attempt.outputTextLength = reply.text.length;
-      // Model output, not a secret: what a wrong answer said.
-      attempt.outputExcerpt = redact(reply.text, secrets).slice(0, 120);
+      const raw = upstreamReply(requests[0], streamed);
+      const native = replyOutcome(cell.dialect, streamed, raw, { upstream: true });
+      assert.ok(reply.text === native.text, 'the caller must receive the provider’s text');
+      if (native.reasoning && cell.dialect === clientDialectOf(cell)) {
+        assert.ok(native.reasoning === reply.reasoning, 'the caller must receive the provider’s reasoning text');
+      }
       assert.equal(reply.terminals, 1, 'the response must finish exactly once');
-      // A stream that drops its usage would be billed as free.
+      assert.equal(native.terminals, 1, 'the provider response must finish exactly once');
+      if (streamed && cell.dialect === 'openai.responses' && clientDialectOf(cell) === cell.dialect) {
+        assert.ok(streamText(raw) === streamText(unwrap(output.result)), 'the caller must receive the provider’s text deltas');
+      }
       if (streamed) {
         const usage = usageOutcome(clientDialectOf(cell), true, output.result);
         if (usage.usageAfterFinish !== undefined) attempt.usageAfterFinish = usage.usageAfterFinish;
-        assert.ok(usage.usage, 'the stream must report its token usage');
+        const nativeUsage = usageOutcome(cell.dialect, true, raw, { upstream: true });
+        if (nativeUsage.usage) {
+          assert.ok(usage.usage, 'the stream must report its token usage');
+          assert.equal(usage.inputTokens, nativeUsage.inputTokens, 'the stream must preserve input token usage');
+          assert.equal(usage.totalTokens, nativeUsage.totalTokens, 'the stream must preserve total token usage');
+          if (cell.dialect === clientDialectOf(cell) && nativeUsage.outputTokens != null) {
+            assert.equal(usage.outputTokens, nativeUsage.outputTokens, 'the stream must preserve generated token usage');
+          }
+        } else {
+          if (cell.dialect === 'openai.chat-completions') assert.equal(requests[0].body?.stream_options?.include_usage, true, 'the provider request must ask for streamed usage');
+          attempt.warning = 'the provider stream did not supply token usage';
+        }
       }
-      attempt.emptyAnswer = reply.text.trim() === '';
-      assert.ok(answersPrompt(reply.text), 'the model did not answer 4');
-      attempt.disposition = 'passed';
+      if (!native.text.trim()) attempt.warning = 'the provider supplied no visible text';
+      attempt.disposition = attempt.warning === undefined ? 'passed' : 'provider-unavailable';
     }
   } catch (error) {
     // A first call to any member but the first in the order is the bug an ordered cell exists to catch: a hard failure.
-    attempt.disposition = error.liveTimeout ? 'timeout' : error.orderMiss ? 'qualification-failure'
+    attempt.disposition = error.liveTimeout ? 'timeout' : error.dispatchMiss ? 'qualification-failure'
       : classifyLiveFailure(error, dispatchesOf(cell, output?.requests ?? []), { successfulInvocation: checking });
     attempt.error = errorFields({ kind: error.kind ?? error.name, message: error.message }, secrets);
   }
@@ -606,7 +759,7 @@ export async function assertPackagesUnchanged(initial, surface, environment, pro
  */
 export async function runLiveCell(job, context) {
   const { surface, operation, cell } = job;
-  const record = { id: job.id, surface, operation, deploymentId: cell.deploymentId, providerId: cell.providerId, dialect: cell.dialect,
+  const record = { id: job.id, surface, operation, deploymentId: cell.deploymentId, providerId: cell.providerId, upstreamModelId: cell.upstreamModelId, dialect: cell.dialect,
     ...(cell.clientDialect === undefined ? {} : { clientDialect: cell.clientDialect }) };
   const missing = missingCredentials(cell, context.credentials);
   if (missing.length > 0) return { ...record, disposition: 'blocked-missing-credential', missingCredentials: missing, attempts: [] };
@@ -620,10 +773,12 @@ export async function runLiveCell(job, context) {
     attempts.push(await attemptCell(job, { ...context, attempt: index }));
     const latest = attempts.at(-1);
     const capacity = isCapacity(latest);
-    const budget = capacity ? context.capacityRetries ?? 3 : context.retries ?? 1;
+    const budget = capacity ? context.capacityRetries ?? CAPACITY_RETRIES : context.retries ?? TRANSIENT_RETRIES;
     if (!(capacity || isTransient(latest)) || index >= budget) break;
   }
   const last = attempts.at(-1);
-  const disposition = isBillingUnavailable(last) ? 'provider-unavailable' : isCapacity(last) ? 'capacity' : last.disposition;
-  return { ...record, disposition, ...(last.error === undefined ? {} : { error: last.error }), attempts };
+  const warning = last.warning ?? (isBillingUnavailable(last) ? 'insufficient balance' : undefined)
+    ?? (last.refused && !credentialFault(last.error) && (last.disposition === 'provider-rejection' || failedInStream(last.error)) ? last.providerSignal?.reason : undefined);
+  const disposition = isCapacity(last) ? 'capacity' : warning ? 'provider-unavailable' : last.disposition;
+  return { ...record, disposition, ...(warning === undefined ? {} : { warning }), ...(last.error === undefined ? {} : { error: last.error }), attempts };
 }

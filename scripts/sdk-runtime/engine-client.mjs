@@ -3,16 +3,23 @@ import { ConfigurationError } from '../../typescript/packages/core/dist/index.js
 import { createRequestAuthorizerRegistry, publicDocumentFetch } from '../../typescript/packages/core/dist/provider-utils/index.js';
 import { createInMemoryContinuationLeaseStore } from '../../typescript/packages/core/dist/ir/index.js';
 import { createReplayableChatSdkStreamProjector, decodeChatSdkRequest, encodeReplayableChatSdkResponse } from '../../typescript/packages/codecs/dist/openai-chat/index.js';
-import { anthropicMessagesDialectBinding, BACKGROUND_EXECUTION_REFUSAL, CompiledBindingError, createEngine, createHealthTracker, createInMemoryResponseContinuationStore, DEFAULT_CONTINUATION_TTL_MS, DialectRoutePlan, DialectRouteTable, GatewayError, googleGenerateContentDialectBinding, openAiChatDialectBinding, openAiResponsesDialectBinding, routeTarget, serveCompiled, withRequestedFidelity } from '../../typescript/packages/engine/dist/index.js';
+import { admitCompiledGroups, anthropicMessagesDialectBinding, BACKGROUND_EXECUTION_REFUSAL, CompiledBindingError, createEngine, createHealthTracker, createInMemoryResponseContinuationStore, DEFAULT_CONTINUATION_TTL_MS, DialectRoutePlan, DialectRouteTable, GatewayError, googleGenerateContentDialectBinding, openAiChatDialectBinding, openAiResponsesDialectBinding, routeTarget, serveCompiled, withRequestedFidelity } from '../../typescript/packages/engine/dist/index.js';
 import { compileOperatorAuthority, createOperatorAdapterRegistry, createOperatorProjectionRegistry, operatorCredentialPorts } from '../../typescript/packages/custom-models/dist/index.js';
 import { validateCompiledProviderConfiguration } from '../../typescript/packages/provider-configuration/dist/index.js';
 import { getAdapterRegistrySnapshot, getBehaviorContractRegistrySnapshot, getCompiledProviderConfiguration, getProjectionContractRegistrySnapshot, getRoutingStrategyRegistrySnapshot, validateCompiledAuthority } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
-import { createInstalledComposition, createTrustedGatewayRoutingStrategyRegistry, resolveAuthProfile, trustedBindingCredentials } from '../../typescript/packages/provider-runtime-assets/dist/trusted-composition.js';
+import { getInstalledComposition, createTrustedGatewayRoutingStrategyRegistry, resolveAuthProfile, trustedBindingCredentials } from '../../typescript/packages/provider-runtime-assets/dist/trusted-composition.js';
 
 const nativeBindings = [openAiResponsesDialectBinding(), openAiChatDialectBinding(), anthropicMessagesDialectBinding()];
 const bindings = new DialectRouteTable([...nativeBindings, googleGenerateContentDialectBinding()]);
 const invalid = (message) => new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message });
 const refusal = (reason) => new GatewayError(reason.kind === 'previous-response-not-found' ? 'PreviousResponseNotFound' : reason.kind === 'missing-serving-handle' ? 'ProviderInvalidResponse' : reason.kind === 'continuation-unavailable' ? 'ServiceUnavailable' : 'BadRequest', reason.kind === 'previous-response-not-found' ? 'previousResponseId is missing, expired, or belongs to another owner or model' : reason.kind === 'missing-serving-handle' ? 'the provider returned no response handle to continue from' : reason.kind);
+
+let installedPlan;
+
+/** The installed authority, admitted once per process: each client serves its compiled Groups through fresh ports. */
+function installedAuthorityPlan() {
+  return installedPlan ??= admitCompiledGroups(getCompiledProviderConfiguration(), getInstalledComposition());
+}
 
 /** Compose the engine's real serving sessions for tests of canonical internals. */
 export function createEngineClient(options = {}) {
@@ -25,11 +32,12 @@ export function createEngineClient(options = {}) {
   const transport = options.fetch ?? globalThis.fetch;
   const credentials = options.credentials ?? process.env;
   const read = typeof credentials === 'function' ? credentials : (name) => credentials[name];
-  const authority = validateCompiledAuthority(options.authority ?? getCompiledProviderConfiguration());
+  const installed = options.authority === undefined ? installedAuthorityPlan() : undefined;
+  const authority = installed?.input ?? validateCompiledAuthority(options.authority);
   const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header'] });
   const credentialNames = new Set([...authority.deployments.map((deployment) => deployment.credentialResolverRef.reference), ...trustedBindingCredentials().map((binding) => binding.credential)]);
   const health = createHealthTracker({ now });
-  const engine = createEngine({ mode: 'compiled', compiled: { input: authority, composition: createInstalledComposition(), ports: {
+  const engine = createEngine({ mode: 'compiled', compiled: { input: authority, composition: installed?.createComposition() ?? getInstalledComposition(), ports: {
     fetchImpl: transport, now, health, continuationStore: leases,
     documentFetch: publicDocumentFetch({ transport: options.documentFetch ?? (() => { throw new Error('internal fixture refuses unrecorded document fetch'); }), maxBytes: 16 * 1024 * 1024 }),
     documentLimits: { maxTotalDocumentBytes: 16 * 1024 * 1024 },

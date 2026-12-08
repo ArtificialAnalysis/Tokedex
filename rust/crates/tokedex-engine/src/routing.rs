@@ -1657,6 +1657,7 @@ fn provider_hosted_target(
         "hostDefaultReasoningEffort",
         "defaultReasoningEffort",
         "thinkingBudgetLevels",
+        "stopSequencesRefused",
     ] {
         fields.remove(name);
     }

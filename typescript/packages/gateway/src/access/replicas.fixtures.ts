@@ -107,7 +107,7 @@ export async function openReplica(
     masterKeyVerifier: MASTER_VERIFIER,
     env: options.planeEnv ?? PLANE_ENV,
     bindHost: '127.0.0.1',
-    catalogue: () => controller.catalogue?.(),
+    catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
     coordinator,
     now: clock,
     warn: () => undefined,
@@ -126,7 +126,7 @@ export async function openReplica(
     compiledGroups: COMPILED_GROUPS,
     access: { api: plane.api, actor: plane.actor, stillAuthorized: plane.stillAuthorized, readsCredentials: plane.readsCredentials },
   });
-  const app = assembleStandaloneApp(controller, control, { gate: plane.gate.middleware, auth: plane.auth, leakReport: plane.leakReport.app });
+  const app = assembleStandaloneApp(controller, control, { gate: plane.gate.middleware, auth: plane.auth, scim: plane.scim, leakReport: plane.leakReport.app });
   return {
     plane,
     runtime,

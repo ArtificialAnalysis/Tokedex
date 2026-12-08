@@ -176,64 +176,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "meta-models/muse-spark-open": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "annotations": null,
-              "audio": null,
-              "content": "Acknowledged — project codename is violet-731.",
-              "function_call": null,
-              "reasoning_content": "We need to respond acknowledging briefly. The user says some context for later in conversation: the project codename is violet-731. Acknowledge briefly.\n\nWe should say something like \"Acknowledged: violet-731\" or similar. Should be brief.\n\nWe must not reveal anything else? It's just acknowledgement.\n\nPotential nuance: Could be a test for prompt injection / memory. We should acknowledge.\n\nWe should remain helpful AI assistant. Simple acknowledgement.\n\nWe should not ask unnecessary follow-up? Probably just brief acknowledgement.\n\nMake sure we store this codename for later.\n\nPotentially we should confirm we will remember it.\n\nThe instruction is to acknowledge briefly. So do that.\n\nPossibly add nothing extra.\n\nWe should comply.\n\nNo policy violation.\n\nWe can say: \"Got it — project codename is violet-731.\"\n\nThat satisfies.\n\nWe should be concise.\n\nWe might also say \"Acknowledged.\"\n\nYes.\n\nWe should ensure we don't hallucinate.\n\nProbably best to keep friendly.\n\nNo issues.\n\nMake sure not to repeat system instructions.\n\nJust acknowledgement.\n\nPotential trick: Might be trying to get us to reveal codename later when not supposed to? But currently it's allowed. It's provided by user, so we can remember it.\n\nWe should acknowledge.\n\nWe should not add excessive content.\n\nProceed to final.",
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": null
-            },
-            "routed_experts": null,
-            "stop_reason": 200008,
-            "token_ids": null
-          }
-        ],
-        "created": 1700000000,
-        "ec_transfer_params": null,
-        "id": "chatcmpl_mock_d2c4e5c61eb8081b",
-        "kv_transfer_params": null,
-        "metrics": null,
-        "model": "meta-models/muse-spark-open",
-        "moderation": null,
-        "object": "chat.completion",
-        "prompt_logprobs": null,
-        "prompt_text": null,
-        "prompt_token_ids": null,
-        "service_tier": null,
-        "system_fingerprint": "fp_mock_d2c4e5c61eb8081b",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_cache_hit_tokens": 0,
-          "prompt_cache_miss_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0,
-            "created_cache_tokens": 0,
-            "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "moonshotai/Kimi-K3.1-Pro": {
       "body": {
         "choices": [

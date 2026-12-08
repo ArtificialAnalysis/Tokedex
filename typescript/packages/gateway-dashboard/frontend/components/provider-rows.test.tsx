@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import type { KeySource, KeyView } from '../../src/client.js';
 import type { ProviderAvailabilityView } from '../../src/user-management/workspaces.js';
-import { providerOverviewRows, providerTableRows } from './provider-rows.js';
+import { notUsed, providerOverviewRows, providerTableRows } from './provider-rows.js';
 
 const binding = (name: string, source: KeySource, providers: readonly (readonly [string, string])[]): KeyView => ({
   name,
@@ -100,5 +100,22 @@ describe('an administrator\'s Providers table', () => {
     ]);
     const off = providerTableRows(keys, ['operator'], (id) => names.get(id), [{ ...unbound[1]!, status: 'off', callableModels: 0 }]);
     assert.deepEqual(off.map((row) => [row.key, row.configured]), [['FIXTURE_STORED_B', true], ['provider:operator', false]], 'one row, whichever names it');
+  });
+});
+
+describe('a provider that is not ready in a workspace', () => {
+  const muted = { text: 'Not configured', tone: 'muted' } as const;
+  const key = binding('OPENAI_API_KEY', 'environment', [['openai', 'OpenAI']]);
+  const ignored: KeyView = { ...key, warning: 'Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.', ignored: { by: 'OPENAI_WORKLOAD_IDENTITY', what: 'key' } };
+  const unusable: KeyView = { ...key, warning: 'OPENAI_WORKLOAD_IDENTITY is not a valid workload identity principal.' };
+
+  it('reads Not used when its credential carries a notice of either tone, and not otherwise', () => {
+    // An ignored key's notice is a warning, an unusable principal's an error: both say what to do instead of adding a key.
+    assert.equal(notUsed(muted, ignored), true);
+    assert.equal(notUsed(muted, unusable), true);
+    assert.equal(notUsed(muted, key), false);
+    assert.equal(notUsed(muted, null), false);
+    assert.equal(notUsed({ text: 'Connected', tone: 'ok' }, ignored), false);
+    assert.equal(notUsed(undefined, ignored), false);
   });
 });

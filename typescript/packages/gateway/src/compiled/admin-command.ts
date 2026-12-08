@@ -1,15 +1,15 @@
 import type { EnvSource } from '@tokedex/engine';
 import { GatewayError } from '@tokedex/engine';
-import { createBackendsFromEnv, type Backends, type BackendsOptions } from '../runtime/backends.js';
+import { createBackendsFromEnv, DATABASE_MIGRATE_ENV, envMigrateMode, type Backends, type BackendsOptions } from '../runtime/backends.js';
 import { nextStoreState, type CatalogueRecovery, type StoreState } from '../config/store-state.js';
 import { acknowledgeCatalogueReport } from './catalogue-report.js';
-import { CatalogueOutOfSync, type CatalogueReplacement } from '../config/split-store.js';
+import { CATALOGUE_ACKNOWLEDGE_ENV, CATALOGUE_CHECKED_FOR_APPROVAL, CATALOGUE_STOPPED_FOR_APPROVAL, CatalogueOutOfSync, type CatalogueReplacement } from '../config/split-store.js';
 import { readCatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
-import { createControlCoordinatorFromEnv } from '../control-plane/mutation-coordinator.js';
+import { createControlCoordinatorFromEnv, type CoordinatorActor, type MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import { commitOfflineMutation } from '../control-plane/offline-audit.js';
 import { assertInstalledAuthority, createInstalledCompiledGatewayAuthority } from './installed-authority.js';
 import {
-  disabledAdminEntries,
+  adminEntryReport,
   type AdminInstalledAuthority,
 } from './admin-lifecycle.js';
 
@@ -44,17 +44,98 @@ export async function runCatalogueCommand(
 ): Promise<string> {
   if (installedOverride !== undefined) assertInstalledAuthority(installedOverride);
   const target = adminCommandTarget(argv, env);
-  const backends = await createBackendsFromEnv(env, {
+  // check opens with migrations off, but startup reads the setting: a value startup refuses refuses check too.
+  if (target.argv[0] === 'check') envMigrateMode(env);
+  let backends: Backends;
+  try { backends = await createBackendsFromEnv(env, {
     ...(target.storePath === undefined ? {} : { storePath: target.storePath }),
     ...(warn === undefined ? {} : { warn }),
     ...(installedOverride === undefined ? {} : { installed: installedOverride }),
     // restore writes only the catalogue: it never migrates, so a refused restore has changed nothing.
     ...(target.argv[0] === 'restore' ? { migrate: 'off' as const } : migrate === undefined ? {} : { migrate }),
     // preview and status only read: no audit journal is opened for them.
-    ...(target.argv[0] === 'preview' || target.argv[0] === 'status' ? { readOnly: true } : {}),
-  });
+    ...(target.argv[0] === 'preview' || target.argv[0] === 'status' || target.argv[0] === 'check' ? { readOnly: true } : {}),
+  }); }
+  catch (error) {
+    // A check runs before the new image migrates the database: it cannot review against an older schema, and never migrates.
+    if (target.argv[0] !== 'check' || !(error instanceof Error) || error.name !== 'PendingMigrationsError') throw error;
+    return JSON.stringify(pendingMigrationsCheck(env), null, 2);
+  }
   try { return await runAdminCommand(target.argv, backends, env, installedOverride); }
   finally { await backends.close(); }
+}
+
+/** Publish exactly a prepared, approved catalogue review through the audited coordinator, as `catalogue apply` does. */
+async function publishCatalogueReview(store: Backends['configStore'], coordinator: MutationCoordinator, prepared: CatalogueReplacement,
+  who: { readonly source: 'control_cli' | 'control_http'; readonly actor?: CoordinatorActor }): Promise<void> {
+  await coordinator.reconcile(prepared.beforeState);
+  await commitOfflineMutation({ coordinator, store, nextState: prepared.candidate, ...who,
+    ...(prepared.candidate.storePublicationId === undefined ? {} : { candidatePublicationId: prepared.candidate.storePublicationId }),
+    audit: { action: 'catalogue.release.apply', resource: { type: 'config', id: 'catalogue.update' }, changedFields: ['compiledAuthoring'] },
+    persistence: { kind: 'snapshot-replace', beforeState: prepared.beforeState } });
+}
+
+/**
+ * Apply the pending review a signed-in person approved in catalogue recovery: the review is computed again from the
+ * store and the access store's key scopes, and published only when its digest is exactly the one they saw.
+ */
+export async function applyApprovedCatalogueReview(backends: Pick<Backends, 'configStore' | 'openAccessForReview'>, coordinator: MutationCoordinator,
+  reviewDigest: string, actor: CoordinatorActor): Promise<void> {
+  const store = backends.configStore;
+  const readScopes = () => readCatalogueKeyScopes(() => backends.openAccessForReview());
+  const prepared = await store.prepareCatalogueReplacement(await readScopes(), undefined, reviewDigest, readScopes);
+  await publishCatalogueReview(store, coordinator, prepared, { source: 'control_http', actor });
+}
+
+/** What `catalogue check` found: what this image's startup would do with the store, decided as startup decides it. */
+export interface CatalogueStartupCheck {
+  readonly outcome: 'first-start' | 'unchanged' | 'adopts' | 'acknowledged' | 'needs-approval' | 'refused' | 'migrates-first' | 'migrations-pending';
+  /** Startup would change what is stored: a migration or a new catalogue. */
+  readonly changes: boolean;
+  readonly reviewDigest?: string;
+  /** What a person reads, as the command prints it without --json: the stop message for needs-approval or refused, and what changes for an adoption. */
+  readonly message: string;
+}
+
+/** `catalogue check` on a database behind this image: startup migrates first under `auto`, and refuses under `check` or `off`. */
+export function pendingMigrationsCheck(env: EnvSource): CatalogueStartupCheck {
+  const mode = env[DATABASE_MIGRATE_ENV]?.trim() ?? '';
+  return mode === '' || mode === 'auto'
+    ? { outcome: 'migrates-first', changes: true,
+      message: 'Cannot check the catalogue yet: the database has migrations this image applies at startup. Startup reviews the catalogue after migrating; if that review needs approval, the gateway stays stopped until it is approved, and going back to the earlier release needs a backup taken before this upgrade.' }
+    : { outcome: 'migrations-pending', changes: false,
+      message: `Cannot check the catalogue yet: the database has pending migrations, and with ${DATABASE_MIGRATE_ENV}=${mode} startup refuses them. Run the migration Job (tokedex-gateway migrate) first, then check again.` };
+}
+
+/** Startup's catalogue decision, read-only: nothing is written and no lock is taken. */
+async function checkCatalogueStartup(store: Backends['configStore'], keyScopes: () => ReturnType<typeof readCatalogueKeyScopes>): Promise<CatalogueStartupCheck> {
+  if (store.decideCatalogueStartup === undefined) throw bad('catalogue check needs the split catalogue store');
+  const decision = await store.decideCatalogueStartup(keyScopes);
+  switch (decision.kind) {
+    // A first install that migrates before its first start; startup creates the store.
+    case 'empty': return { outcome: 'first-start', changes: false, message: 'Nothing is stored yet; startup creates the store with this image\'s catalogue.' };
+    case 'serve': return decision.recordsSummary === true
+      ? { outcome: 'unchanged', changes: true, message: 'The stored catalogue is this image\'s. Startup adds what its router plan serves to the catalogue document, keeping the current one as a backup; releases before that summary was added cannot read the result.' }
+      : { outcome: 'unchanged', changes: false, message: 'The stored catalogue is this image\'s; startup changes nothing.' };
+    case 'rebuild': return { outcome: 'adopts', changes: true, message: decision.created
+      ? 'The catalogue document is missing; startup writes this image\'s catalogue beside the saved settings.'
+      : 'Startup rebuilds the stored catalogue, which this gateway cannot read, from this image\'s catalogue, keeping the unreadable one as a backup.' };
+    case 'adopt': {
+      const stale = decision.staleAcknowledgment === undefined ? ''
+        : ` ${CATALOGUE_ACKNOWLEDGE_ENV} is ${decision.staleAcknowledgment}, which approves another review; it approves nothing here.`;
+      // What changes, as a stop message lists it: an upgrade that needs no person is still described before it happens.
+      const changes = ['', 'What changes:', ...decision.changes.map((line) => `  - ${line}`)].join('\n');
+      return { outcome: decision.acknowledged ? 'acknowledged' : 'adopts', changes: true, reviewDigest: decision.reviewDigest,
+        message: decision.acknowledged ? `Startup adopts this image's catalogue: ${CATALOGUE_ACKNOWLEDGE_ENV} approves review ${decision.reviewDigest}.\n${changes}`
+          : `Startup adopts this image's catalogue: its review finds nothing that needs a person.${stale}\n${changes}` };
+    }
+    case 'refuse': {
+      const { refusal } = decision;
+      return refusal.pending === undefined ? { outcome: 'refused', changes: false, message: refusal.message }
+        : { outcome: 'needs-approval', changes: false, reviewDigest: refusal.pending.reviewDigest,
+          message: refusal.message.replace(CATALOGUE_STOPPED_FOR_APPROVAL, CATALOGUE_CHECKED_FOR_APPROVAL) };
+    }
+  }
 }
 
 /** One catalogue command over opened backends; no prompts or providers. Returns JSON text. */
@@ -66,7 +147,7 @@ export async function runAdminCommand(
 ): Promise<string> {
   const installed = installedOverride === undefined ? createInstalledCompiledGatewayAuthority() : assertInstalledAuthority(installedOverride);
   const command = argv[0];
-  if (!['preview', 'status', 'acknowledge', 'apply', 'rebuild', 'restore'].includes(command!)) throw bad('unknown catalogue command');
+  if (!['preview', 'status', 'check', 'acknowledge', 'apply', 'rebuild', 'restore'].includes(command!)) throw bad('unknown catalogue command');
   let acknowledgment: string | undefined;
   let backup: string | undefined;
   for (let i = 1; i < argv.length; i++) {
@@ -78,7 +159,7 @@ export async function runAdminCommand(
     else throw bad('unknown or duplicate catalogue option');
   }
   const preview = command === 'preview';
-  if (preview && acknowledgment !== undefined) throw bad('preview does not accept acknowledgment');
+  if ((preview || command === 'check') && acknowledgment !== undefined) throw bad(`${command} does not accept acknowledgment`);
   if (command !== 'rebuild' && command !== 'restore' && command !== 'acknowledge' && command !== 'apply' && acknowledgment !== undefined) throw bad('--acknowledge is only valid for catalogue rebuild, restore, apply and acknowledge');
   const store = backends.configStore;
   if (command === 'restore') {
@@ -130,6 +211,7 @@ export async function runAdminCommand(
         ...(prepared.detachedPlan === undefined ? {} : { detachedPlan: prepared.detachedPlan }) }, null, 2);
     } finally { await coordinator.close(); }
   }
+  if (command === 'check') return JSON.stringify(await checkCatalogueStartup(store, () => readCatalogueKeyScopes(() => backends.openAccessForReview())), null, 2);
   if (command === 'status') {
     let state: StoreState | undefined;
     try { state = await store.read(); }
@@ -145,7 +227,7 @@ export async function runAdminCommand(
       ...(inspection?.kind === 'refused' ? { recoveryRequired: true, message: inspection.refusal!.message,
         ...(inspection.refusal!.reasons.length === 0 ? {} : { reasons: inspection.refusal!.reasons }) } : {}),
       reports: state.catalogueReports ?? [],
-      disabled: disabledAdminEntries(state, { authoring: state.catalogueAuthoring ?? installed.authoring, admit: installed.admit,
+      ...adminEntryReport(state, { authoring: state.catalogueAuthoring ?? installed.authoring, admit: installed.admit,
         ...(installed.detachedRouters === undefined ? {} : { detachedRouters: installed.detachedRouters }),
         ...(installed.memberRoots === undefined ? {} : { memberRoots: installed.memberRoots }) }) }, null, 2);
   }
@@ -169,21 +251,19 @@ export async function runAdminCommand(
   // compare its key scopes as startup does, through a read-only open.
   const readScopes = () => readCatalogueKeyScopes(() => backends.openAccessForReview());
   const prepared = await store.prepareCatalogueReplacement(await readScopes(), undefined, acknowledgment, readScopes);
-  if (preview) return JSON.stringify({ ...catalogueReviewOutput(prepared.review), store: store.location, catalogue: store.catalogueLocation }, null, 2);
+  if (preview) return JSON.stringify({ ...catalogueReviewOutput(prepared.review), ...(prepared.modelChanges === undefined ? {} : { modelChanges: prepared.modelChanges }), store: store.location, catalogue: store.catalogueLocation }, null, 2);
   // An apply publishes exactly the reviewed change: the digest binds the stored catalogue, the candidate and the key scopes.
   if (acknowledgment === undefined) throw bad('catalogue apply requires --acknowledge <reviewDigest> from catalogue preview; nothing was changed');
   const coordinator = createControlCoordinatorFromEnv(env, store.location, {
     journalDir: backends.journalDir,
     ...(backends.auditJournal === undefined ? {} : { journal: backends.auditJournal }),
   });
-  try {
-    await coordinator.reconcile(prepared.beforeState);
-    await commitOfflineMutation({ coordinator, store, nextState: prepared.candidate, source: 'control_cli',
-      ...(prepared.candidate.storePublicationId === undefined ? {} : { candidatePublicationId: prepared.candidate.storePublicationId }),
-      audit: { action: 'catalogue.release.apply', resource: { type: 'config', id: 'catalogue.update' }, changedFields: ['compiledAuthoring'] },
-      persistence: { kind: 'snapshot-replace', beforeState: prepared.beforeState } });
-  } finally { await coordinator.close(); }
-  return JSON.stringify({ message: 'Catalogue document replaced. Operator configuration retained. Restart this gateway or wait for shared-store replica refresh.', disabled: prepared.review.disabled }, null, 2);
+  try { await publishCatalogueReview(store, coordinator, prepared, { source: 'control_cli' }); }
+  finally { await coordinator.close(); }
+  // The custom models the applied catalogue serves instead, whether this apply or an earlier one shadowed them.
+  const { customModelsShadowed } = adminEntryReport(prepared.candidate, installed);
+  return JSON.stringify({ message: 'Catalogue document replaced. Operator configuration retained. Restart this gateway or wait for shared-store replica refresh.',
+    disabled: prepared.review.disabled, customModelsShadowed }, null, 2);
 }
 
 type RankingOrder = { readonly order: readonly string[] };

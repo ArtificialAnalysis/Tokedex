@@ -36,8 +36,10 @@ export default {
     // A cell retries what another attempt could fix itself (live-cell.mjs); a
     // framework retry would repeat every failure, a refused request included.
     retry: 0,
-    testTimeout: 0,
-    hookTimeout: 0,
+    // A hang ceiling, not a speed watchdog. A cell waits for its provider's slot inside its test, then
+    // may take four attempts of TOKEDEX_LIVE_TIMEOUT_MS each, so it sits well above both and below the job's cap.
+    testTimeout: 45 * 60_000,
+    hookTimeout: 300_000,
     passWithNoTests: false,
     reporters: [
       'default',

@@ -57,7 +57,7 @@ function matrixSlug(select: (clients: readonly string[]) => boolean) {
 const STATE_ROUTE = matrixSlug((clients) => clients.includes("stirrup-agent"));
 
 function fixture(dialect = "openai.chat-completions") {
-  const runtime = readCatalogue(TEST_CATALOGUE_PATH);
+  const runtime = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   // A compatible host's Group is a direct route with a <maker>/<model> id,
   // which no state route carries.
   const deployment = runtime.compiled.deployments.find(
@@ -454,7 +454,7 @@ test("a basic cover atom sends only what the member's public Group admits", () =
     assert.equal(candidate.obligationIds.length, 1);
     return proposal.obligations[candidate.obligationIds[0]!]!.parameters;
   };
-  const runtime = readCatalogue(TEST_CATALOGUE_PATH);
+  const runtime = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   assert.deepEqual(basicAtom(runtime), {
     "reasoning.effort": { state: "explicit", value: "low" },
   });

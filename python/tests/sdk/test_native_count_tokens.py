@@ -56,7 +56,10 @@ async def test_native_count_sends_counter_body_without_generation_fields(
         return httpx2.Response(200, json={"input_tokens": 17, "totalTokens": 17})
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as http:
-        async with AsyncRouter(credentials=lambda _: "fixture-key", http_client=http) as router:
+        async with AsyncRouter(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key",
+            http_client=http,
+        ) as router:
             count = await router.messages.count_tokens(
                 model="fixture-count",
                 messages=[{"role": "user", "content": "hello"}],
@@ -92,7 +95,10 @@ async def test_unavailable_counter_falls_back_without_second_provider_call(
         "messages": [{"role": "user", "content": "hello"}],
     }
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as http:
-        async with AsyncRouter(credentials=lambda _: "fixture-key", http_client=http) as router:
+        async with AsyncRouter(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key",
+            http_client=http,
+        ) as router:
             result = await router.messages.count_tokens(**body)
     assert result.estimated is True
     assert result.input_tokens == estimate_input_tokens(request_dict(messages_request(body)))
@@ -108,7 +114,10 @@ async def test_counter_authentication_failure_is_not_estimated(
             lambda _: httpx2.Response(401, json={"error": {"message": "fixture denial"}})
         )
     ) as http:
-        async with AsyncRouter(credentials=lambda _: "fixture-key", http_client=http) as router:
+        async with AsyncRouter(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key",
+            http_client=http,
+        ) as router:
             with pytest.raises(ProviderError):
                 await router.messages.count_tokens(
                     model="fixture-count", messages=[{"role": "user", "content": "hello"}]
@@ -124,7 +133,10 @@ def test_sync_count_reports_estimate_without_provider_traffic(
         raise AssertionError("an estimated count must not dispatch")
 
     with httpx2.Client(transport=httpx2.MockTransport(unexpected)) as http:
-        with Router(credentials=lambda _: "fixture-key", http_client=http) as router:
+        with Router(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key",
+            http_client=http,
+        ) as router:
             result = router.messages.count_tokens(
                 model="fixture-count", messages=[{"role": "user", "content": "hello"}]
             )
@@ -135,7 +147,9 @@ async def test_counter_refuses_generation_only_fallback_before_dispatch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     authority(monkeypatch, "anthropic.messages")
-    async with AsyncRouter(credentials=lambda _: "fixture-key") as router:
+    async with AsyncRouter(
+        credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
+    ) as router:
         with pytest.raises(FidelityError, match="generation-only"):
             await router.messages.count_tokens(
                 model="fixture-count",

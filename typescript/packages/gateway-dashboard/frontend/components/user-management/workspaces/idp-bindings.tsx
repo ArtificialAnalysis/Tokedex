@@ -3,13 +3,14 @@
 // Members page, narrowed to the workspace, points here.
 
 import Link from 'next/link';
-import { useId, useState } from 'react';
-import { WORKSPACE_ROLES, bindingSignsInNobody, idpBindingsWithheld, workspacesRequests, type IdpBindingView, type WorkspaceRole, type WorkspaceView } from '../../../../src/user-management/workspaces.js';
+import { useEffect, useId, useState } from 'react';
+import { BUDGET_WINDOW_WORDS, WORKSPACE_ROLES, bindingSignsInNobody, idpBindingsWithheld, workspacesRequests, type IdpBindingView, type WorkspaceRole, type WorkspaceView } from '../../../../src/user-management/workspaces.js';
 import { ErrorMessage } from '../../common.js';
 import { CopyAsCurl } from '../copy-as-curl.js';
 import { useRequiredUserManagement } from '../features.js';
 import { displayName, type WorkspacesData } from './data.js';
 import { ROLE_WORDS } from './members.js';
+import { forgetBindingDraft, rememberBindingDraft, savedBindingDraft } from './binding-draft.js';
 import { ReviewFlow } from './review.js';
 
 /**
@@ -27,7 +28,13 @@ export function IdpBindings({ data, workspace, onChanged }: { data: WorkspacesDa
   const providerIds = providers.map((entry) => entry.id);
   const place = displayName(workspace, data.flags);
   const saved = workspace.detail?.idpBindings ?? [];
-  const [draft, setDraft] = useState<readonly IdpBindingView[]>(saved);
+  // A save that left the page to confirm it's you comes back with its edit.
+  const [draft, setDraft] = useState<readonly IdpBindingView[]>(() => savedBindingDraft(um.principal.id, workspace.id, saved) ?? saved);
+  // Read once; leaving the card in the page drops it too. A page left for the provider runs no cleanup, so the trip keeps it.
+  useEffect(() => {
+    forgetBindingDraft();
+    return () => forgetBindingDraft();
+  }, []);
   const [group, setGroup] = useState('');
   const [role, setRole] = useState<WorkspaceRole>('developer');
   const [provider, setProvider] = useState(providers[0]?.id ?? '');
@@ -57,8 +64,10 @@ export function IdpBindings({ data, workspace, onChanged }: { data: WorkspacesDa
         {draft.map((binding) => (
           <li key={`${binding.providerId}/${binding.group}`} className="row-between">
             <span>
-              People in {nameOf(binding.providerId)} group <strong className="mono">{binding.group}</strong> join {place} as {ROLE_WORDS[binding.role]}. Changes apply at their next sign-in.{' '}
+              People in {nameOf(binding.providerId)} group {binding.groupName !== undefined && binding.groupName !== binding.group ? <><strong>{binding.groupName}</strong> (<span className="mono">{binding.group}</span>)</> : <strong className="mono">{binding.group}</strong>} join {place} as {ROLE_WORDS[binding.role]}. {binding.pushed === undefined ? 'Changes apply at their next sign-in.' : `Changes apply at once for the people ${nameOf(binding.providerId)} provisions, and at the next sign-in for anyone else.`}{' '}
               {bindingSignsInNobody(binding, providerIds) && <span className="chip chip-warn">No one signs in through {binding.providerId} here: this group brings nobody in</span>}
+              {binding.budget !== undefined && <>Each member's default budget here is ${binding.budget.limit} {BUDGET_WINDOW_WORDS[binding.budget.window] ?? binding.budget.window} while {nameOf(binding.providerId)} provisions them; an administrator's budget replaces it.{' '}</>}
+              {binding.pushed === false && <span className="chip chip-warn">{nameOf(binding.providerId)} has pushed no group {binding.group} over SCIM: this binding gives nobody anything</span>}
             </span>
             <button type="button" className="btn btn-ghost" aria-label={`Remove group ${binding.group}`} onClick={() => setDraft(draft.filter((entry) => entry !== binding))}>
               Remove
@@ -97,7 +106,15 @@ export function IdpBindings({ data, workspace, onChanged }: { data: WorkspacesDa
         </button>
       </div>
       <span className="row">
-        <button type="button" className="btn btn-primary" disabled={!changed} onClick={() => setSaving(true)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!changed}
+          onClick={() => {
+            rememberBindingDraft(um.principal.id, workspace.id, saved, draft);
+            setSaving(true);
+          }}
+        >
           Save groups
         </button>
         <CopyAsCurl spec={workspacesRequests.idpBindings(workspace.id, draft, {}, true)} />
@@ -118,10 +135,12 @@ export function IdpBindings({ data, workspace, onChanged }: { data: WorkspacesDa
           }}
           words={data.words}
           onApplied={() => {
+            forgetBindingDraft();
             setSaving(false);
             onChanged();
           }}
           onClose={(problem) => {
+            forgetBindingDraft();
             setSaving(false);
             if (problem !== undefined) setError(problem);
           }}

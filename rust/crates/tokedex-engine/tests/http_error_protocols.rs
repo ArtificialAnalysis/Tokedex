@@ -6,7 +6,7 @@ use tokedex_core::ir::CanonicalResponseRequest;
 mod common;
 use common::FixtureEngine as Router;
 use futures::StreamExt;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::canonical_execution::ResponseCallOptions;
 use tokedex_core::canonical_execution::respond;
 use tokedex_core::canonical_execution::stream_response;
@@ -123,11 +123,7 @@ async fn openai_wire_http_503_retries_once_through_public_factories_and_compiled
         .find(|row| row["groupId"] == group["groupId"])
         .unwrap();
     selected["publicModelId"] = json!(model);
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[model]);
     let mut failures = vec![];
     for compiled in [false, true] {
         for streamed in [false, true] {

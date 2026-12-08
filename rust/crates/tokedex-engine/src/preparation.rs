@@ -122,9 +122,29 @@ impl CompiledEngine {
         let public_input = request["input"].as_array().cloned().unwrap_or_else(|| {
             vec![json!({"type":"message","role":"user","content":request["input"]})]
         });
-        let public_tool_record = self
-            .restore_public_tools(&mut request, options.client_dialect.as_deref())
-            .await?;
+        // A public tool handle needs its lease only where custody could hold
+        // one. Any other target, such as a Claude Group a client switched to
+        // after Gemini made the call, never had its state, so the handle is an
+        // opaque call id there. A route that plans nothing refuses later.
+        let custody_holder = || {
+            self.targets_for_dialect(
+                &model,
+                chat,
+                Some(&request),
+                None,
+                options.client_dialect.as_deref(),
+                options.messages_request.as_ref().map(|_| "high"),
+            )
+            .map_or(true, |targets| {
+                targets.iter().any(crate::tool_custody::supports)
+            })
+        };
+        let public_tool_record = if crate::tool_custody::has_handles(&request) && custody_holder() {
+            self.restore_public_tools(&mut request, options.client_dialect.as_deref())
+                .await?
+        } else {
+            None
+        };
         let has_continuation = request["previousResponseId"].is_string()
             || request["input"]
                 .as_array()
@@ -560,8 +580,7 @@ impl CompiledEngine {
             // Separate hosted members have separate reviewed fidelity envelopes.
             model_group.is_none() && hosted_routing.is_none(),
             |target| {
-                crate::routing::custom_server(target)
-                    || self.credential(&target.deployment).is_some()
+                crate::routing::custom_server(target) || self.credential_ready(&target.deployment)
             },
         );
         if targets.is_empty() {

@@ -27,6 +27,7 @@ const bindings = JSON.parse(bindingsRaw) as {
   groupId: string;
   deploymentId: string;
 }[];
+
 function callFor(binding: (typeof bindings)[number], index: number) {
   const compiled = readCatalogue().compiled;
   const group = compiled.deploymentGroups.find(

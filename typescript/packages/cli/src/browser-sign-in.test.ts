@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'vitest';
+import { describe, it } from 'vitest';
 import { MEMBER_USER, accessHarness, signIn as dashboardSignIn, type AccessHarness } from '../../gateway/src/access/control-plane.fixtures.js';
 import { run } from './main.js';
 
@@ -85,36 +85,35 @@ async function gateway() {
   };
 }
 
-/** Runs the CLI, capturing what browser sign-in prints to the terminal as well. */
-async function invoke(args: string[], env: Readonly<Record<string, string | undefined>>, onTerminal: (text: string) => void = () => {}) {
-  let stdout = ''; let stderr = ''; let terminal = '';
-  const write = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string | Uint8Array) => { terminal += String(chunk); onTerminal(terminal); return true; }) as typeof process.stderr.write;
-  try {
-    const code = await run(args, { stdout: (text) => { stdout += text; }, stderr: (text) => { stderr += text; } }, env);
-    return { code, stdout, stderr, terminal };
-  } finally { process.stderr.write = write; }
+/** Runs the CLI. `onStderr` is given everything written to stderr so far, each time more arrives. */
+async function invoke(args: string[], env: Readonly<Record<string, string | undefined>>, onStderr: (stderr: string) => void = () => {}) {
+  let stdout = ''; let stderr = '';
+  const code = await run(args, { stdout: (text) => { stdout += text; }, stderr: (text) => { stderr += text; onStderr(stderr); } }, env);
+  return { code, stdout, stderr };
 }
 
-const errorCode = (result: { stderr: string }) => (JSON.parse(result.stderr) as { error: { code: string } }).error.code;
+// The error envelope is the last line on stderr: a sign-in that got as far as showing its code printed that first.
+const errorCode = (result: { stderr: string }) => (JSON.parse(result.stderr.trimEnd().split('\n').at(-1)!) as { error: { code: string } }).error.code;
 const signIn = ['auth', 'login', '--method', 'browser', '--no-browser', '--json'];
 
-describe('auth login --method browser', () => {
-  let g: Awaited<ReturnType<typeof gateway>>;
-  let directory: string;
-  let env: Record<string, string>;
-  beforeEach(async () => {
-    g = await gateway();
-    directory = await mkdtemp(join(tmpdir(), 'tokedex-browser-sign-in-'));
-    env = { XDG_CONFIG_HOME: directory, HOME: directory, TOKEDEX_HOST: g.origin };
-  });
-  afterEach(async () => {
+// Each test signs in against its own gateway and profile directory, and waits out real poll intervals.
+const signInTest = it.extend<{ g: Awaited<ReturnType<typeof gateway>>; directory: string; env: Record<string, string>; profileFile: string }>({
+  g: async ({}, use) => {
+    const g = await gateway();
+    await use(g);
     await g.close();
+  },
+  directory: async ({}, use) => {
+    const directory = await mkdtemp(join(tmpdir(), 'tokedex-browser-sign-in-'));
+    await use(directory);
     await rm(directory, { recursive: true, force: true });
-  });
-  const profileFile = () => join(directory, 'tokedex', 'default.json');
+  },
+  env: async ({ g, directory }, use) => { await use({ XDG_CONFIG_HOME: directory, HOME: directory, TOKEDEX_HOST: g.origin }); },
+  profileFile: async ({ directory }, use) => { await use(join(directory, 'tokedex', 'default.json')); },
+});
 
-  it('shows a code, waits for approval and saves the issued token to the profile', async () => {
+describe.concurrent('auth login --method browser', () => {
+  signInTest('shows a code, waits for approval and saves the issued token to the profile', async ({ g, env, profileFile }) => {
     const result = await invoke([...signIn, '--name', 'tdx on laptop', '--expires-in', '7d'], env);
     assert.equal(result.code, 0, result.stderr);
     const data = (JSON.parse(result.stdout) as { data: Record<string, unknown> }).data;
@@ -134,14 +133,14 @@ describe('auth login --method browser', () => {
     const redeems = rest.filter((request) => request.path === '/control/v1/cli-sign-in/redeem');
     assert.equal(redeems.length, 2, 'one pending poll, then the approval');
     for (const redeem of redeems) assert.deepEqual(redeem.body, { userCode: 'WDJB-MJHT', secret });
-    assert.match(result.terminal, new RegExp(`Open ${g.origin}/cli-sign-in`, 'u'));
-    assert.match(result.terminal, /Enter this code in the browser: WDJB-MJHT/u);
-    assert.match(result.terminal, /Only enter a code that your own terminal shows you/u);
-    assert.doesNotMatch(result.terminal, new RegExp(secret, 'u'), 'the secret is never printed');
+    assert.match(result.stderr, new RegExp(`Open ${g.origin}/cli-sign-in`, 'u'));
+    assert.match(result.stderr, /Enter this code in the browser: WDJB-MJHT/u);
+    assert.match(result.stderr, /Only enter a code that your own terminal shows you/u);
+    assert.doesNotMatch(result.stdout + result.stderr, new RegExp(secret, 'u'), 'the secret is never printed');
 
-    const saved = JSON.parse(await readFile(profileFile(), 'utf8')) as Record<string, unknown>;
+    const saved = JSON.parse(await readFile(profileFile, 'utf8')) as Record<string, unknown>;
     assert.deepEqual(saved, { version: 1, kind: 'bearer', origin: g.origin, token: issued[0], browserSignIn: { keyId: 'mk_synthetic0' } });
-    assert.equal((await stat(profileFile())).mode & 0o777, 0o600);
+    assert.equal((await stat(profileFile)).mode & 0o777, 0o600);
 
     const status = await invoke(['auth', 'status', '--json'], env);
     assert.equal(status.code, 0, status.stderr);
@@ -150,7 +149,7 @@ describe('auth login --method browser', () => {
     assert.equal(statusData.source.browserSignIn, true);
   });
 
-  it('revokes the previous browser sign-in\'s token on signing in again, and on logout', async () => {
+  signInTest('revokes the previous browser sign-in\'s token on signing in again, and on logout', async ({ g, env, profileFile }) => {
     assert.equal((await invoke(signIn, env)).code, 0);
     const again = await invoke(signIn, env);
     assert.equal(again.code, 0, again.stderr);
@@ -162,10 +161,10 @@ describe('auth login --method browser', () => {
     assert.equal(logout.code, 0, logout.stderr);
     assert.deepEqual((JSON.parse(logout.stdout) as { data: unknown }).data, { profile: { name: 'default', origin: g.origin }, removed: true, remoteRevoked: true, warning: null, preview: null });
     assert.deepEqual(revokes().map((request) => request.authorization), [`Bearer ${issued[0]}`, `Bearer ${issued[1]}`]);
-    await assert.rejects(stat(profileFile()), { code: 'ENOENT' });
+    await assert.rejects(stat(profileFile), { code: 'ENOENT' });
   });
 
-  it('removes the profile and warns when the gateway does not confirm the revocation', async () => {
+  signInTest('removes the profile and warns when the gateway does not confirm the revocation', async ({ g, env, profileFile }) => {
     assert.equal((await invoke(signIn, env)).code, 0);
     g.revokeStatus(500);
     const logout = await invoke(['auth', 'logout', '--json'], env);
@@ -174,18 +173,18 @@ describe('auth login --method browser', () => {
     assert.equal(data['removed'], true);
     assert.equal(data['remoteRevoked'], false);
     assert.match(String(data['warning']), /stays valid/u);
-    await assert.rejects(stat(profileFile()), { code: 'ENOENT' });
+    await assert.rejects(stat(profileFile), { code: 'ENOENT' });
   });
 
 
-  it('revokes the issued token when it cannot be checked or saved, since the spent request cannot be redeemed again', async () => {
+  signInTest('revokes the issued token when it cannot be checked or saved, since the spent request cannot be redeemed again', async ({ g, directory, env, profileFile }) => {
     const revokes = () => g.received.filter((request) => request.path === '/control/v1/me/revoke').map((request) => request.authorization);
     g.meStatus(500);
     const unchecked = await invoke(signIn, env);
     assert.equal(unchecked.code, 7, unchecked.stderr);
     assert.match(unchecked.stderr, /The token this sign-in issued was revoked/u);
     assert.deepEqual(revokes(), [`Bearer ${issued[0]}`]);
-    await assert.rejects(stat(profileFile()), { code: 'ENOENT' });
+    await assert.rejects(stat(profileFile), { code: 'ENOENT' });
 
     g.meStatus(200);
     // A writer holding the profile's lock refuses the save before anything is published.
@@ -196,7 +195,7 @@ describe('auth login --method browser', () => {
     assert.match(unsaved.stderr, /PROFILE_LOCKED/u);
     assert.match(unsaved.stderr, /The token this sign-in issued was revoked/u);
     assert.deepEqual(revokes(), [`Bearer ${issued[0]}`, `Bearer ${issued[1]}`]);
-    await assert.rejects(stat(profileFile()), { code: 'ENOENT' });
+    await assert.rejects(stat(profileFile), { code: 'ENOENT' });
 
     g.revokeStatus(500);
     const stranded = await invoke(signIn, env);
@@ -206,7 +205,7 @@ describe('auth login --method browser', () => {
 
 
 
-  it('refuses an approval page that is not a web page at /cli-sign-in', async () => {
+  signInTest('refuses an approval page that is not a web page at /cli-sign-in', async ({ g, env }) => {
     for (const uri of [undefined, '/cli-sign-in', 'javascript:alert(1)', 'file:///cli-sign-in', 'ftp://gateway.example.com/cli-sign-in',
       'https://gateway.example.com/', 'https://gateway.example.com/cli-sign-in/../account', 'https://ada:pw@gateway.example.com/cli-sign-in',
       'https://gateway.example.com/cli-sign-in?next=/', 'https://gateway.example.com/cli-sign-in#code']) {
@@ -214,12 +213,12 @@ describe('auth login --method browser', () => {
       const result = await invoke(signIn, env);
       assert.equal(result.code, 7, `${String(uri)}: ${result.stderr}`);
       assert.equal(errorCode(result), 'INVALID_RESPONSE', String(uri));
-      assert.doesNotMatch(result.terminal, /Open /u, String(uri));
+      assert.doesNotMatch(result.stderr, /^Open /mu, String(uri));
     }
     assert.equal(g.received.filter((request) => request.path === '/control/v1/cli-sign-in/redeem').length, 0);
   });
 
-  it('refuses a supplied token, and sends nothing on a dry run', async () => {
+  signInTest('refuses a supplied token, and sends nothing on a dry run', async ({ g, directory, env }) => {
     for (const [args, extra] of [[signIn, { TOKEDEX_TOKEN: issued[0] }], [[...signIn, '--value-file', join(directory, 'token')], {}]] as const) {
       const result = await invoke([...args], { ...env, ...extra });
       assert.equal(result.code, 2, result.stderr);
@@ -231,15 +230,15 @@ describe('auth login --method browser', () => {
     assert.equal(g.received.length, 0);
   });
 
-  it('reports an expired code when the gateway refuses it after a confirmed pending poll', async () => {
+  signInTest('reports an expired code when the gateway refuses it after a confirmed pending poll', async ({ g, env, profileFile }) => {
     g.outcome('expired');
     const result = await invoke(signIn, env);
     assert.equal(result.code, 3);
     assert.equal(errorCode(result), 'SIGN_IN_EXPIRED');
-    await assert.rejects(stat(profileFile()), { code: 'ENOENT' });
+    await assert.rejects(stat(profileFile), { code: 'ENOENT' });
   });
 
-  it('starts nothing without --method when there is no terminal to show the code in', async () => {
+  signInTest('starts nothing without --method when there is no terminal to show the code in', async ({ g, env }) => {
     const result = await invoke(['auth', 'login', '--json'], env);
     assert.equal(result.code, 2, result.stderr);
     assert.match(result.stderr, /no terminal to show a sign-in code in/u);
@@ -279,7 +278,7 @@ async function loopback(h: AccessHarness, loseRedemption?: 'response' | 'body') 
   };
 }
 
-describe('browser sign-in against the assembled gateway', () => {
+describe.concurrent('browser sign-in against the assembled gateway', () => {
   it('approves the code from a dashboard session, then signs out by revoking the token', async () => {
     const h = await accessHarness({ dashboardAssets: { html: '<!doctype html>' } });
     const gateway = await loopback(h);
@@ -288,15 +287,15 @@ describe('browser sign-in against the assembled gateway', () => {
       const env = { XDG_CONFIG_HOME: directory, HOME: directory, TOKEDEX_HOST: gateway.origin };
       const page = await dashboardSignIn(h, MEMBER_USER);
       let approval: Promise<Response> | undefined;
-      const result = await invoke([...signIn, '--name', 'tdx e2e'], env, (terminal) => {
-        const code = /Enter this code in the browser: ([A-Z]{4}-[A-Z]{4})/u.exec(terminal)?.[1];
+      const result = await invoke([...signIn, '--name', 'tdx e2e'], env, (stderr) => {
+        const code = /Enter this code in the browser: ([A-Z]{4}-[A-Z]{4})/u.exec(stderr)?.[1];
         // The person types the code their terminal shows into the page.
         approval ??= code === undefined ? undefined
           : h.request('/auth/v1/cli-sign-in/decide', { method: 'POST', headers: page, body: JSON.stringify({ userCode: code, decision: 'approve' }) });
       });
-      assert.ok(approval !== undefined, `${result.stderr} ${result.terminal}`);
+      assert.ok(approval !== undefined, result.stderr);
       // Reached on loopback, the page is on the gateway's public URL, where its single sign-on returns.
-      assert.match(result.terminal, /^Open http:\/\/gateway\.test\/cli-sign-in$/mu);
+      assert.match(result.stderr, /^Open http:\/\/gateway\.test\/cli-sign-in$/mu);
       assert.equal((await approval).status, 200);
       assert.equal(result.code, 0, result.stderr);
       const data = (JSON.parse(result.stdout) as { data: { principal: { kind: string; id: string }; expiresAt: string } }).data;
@@ -328,8 +327,8 @@ describe('browser sign-in against the assembled gateway', () => {
       const env = { XDG_CONFIG_HOME: directory, HOME: directory, TOKEDEX_HOST: gateway.origin };
       const page = await dashboardSignIn(h, MEMBER_USER);
       let approval: Promise<Response> | undefined;
-      const result = await invoke([...signIn, '--name', tokenName], env, (terminal) => {
-        const code = /Enter this code in the browser: ([A-Z]{4}-[A-Z]{4})/u.exec(terminal)?.[1];
+      const result = await invoke([...signIn, '--name', tokenName], env, (stderr) => {
+        const code = /Enter this code in the browser: ([A-Z]{4}-[A-Z]{4})/u.exec(stderr)?.[1];
         approval ??= code === undefined ? undefined
           : h.request('/auth/v1/cli-sign-in/decide', { method: 'POST', headers: page, body: JSON.stringify({ userCode: code, decision: 'approve' }) });
       });

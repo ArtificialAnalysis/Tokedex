@@ -477,10 +477,14 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
     data: (options.catalogue()?.models ?? []).map((model) => ({ object: 'catalogue_model' as const, id: model.id, clientDialects: model.clientDialects, kind: model.kind, ...(model.clientProfiles === undefined ? {} : { clientProfiles: model.clientProfiles }) })),
   }));
 
-  app.get('/catalogue/providers', (c) => send(c, {
-    object: 'list',
-    data: (options.catalogue()?.providerIds ?? []).map((id) => ({ id, displayName: options.catalogue()?.providers.find((provider) => provider.id === id)?.displayName ?? id })),
-  }));
+  app.get('/catalogue/providers', (c) => {
+    // One view for every provider: each new view reads readiness again.
+    const catalogue = options.catalogue();
+    return send(c, {
+      object: 'list',
+      data: (catalogue?.providerIds ?? []).map((id) => ({ id, displayName: catalogue?.providers.find((provider) => provider.id === id)?.displayName ?? id })),
+    });
+  });
 
   app.get('/catalogue/groups', (c) => {
     const groups = options.catalogue()?.groups;
@@ -565,7 +569,7 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
       }
       if (body['scope'] !== undefined && body['preset'] === undefined) throw invalid('scope', 'scope applies to a preset');
       if (body['grants'] !== undefined || body['preset'] !== undefined) {
-        const scoped = parseManagementGrants(body);
+        const scoped = parseManagementGrants(body, current(keyId));
         patch.grants = scoped.grants;
         patch.preset = scoped.preset;
         changed.add('grants');
@@ -700,17 +704,18 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
     };
   }
 
-  function parseManagementGrants(body: Record<string, unknown>): { readonly grants: readonly GrantStatement[]; readonly preset: string | null } {
+  function parseManagementGrants(body: Record<string, unknown>, key: { readonly owner: KeyOwner }): { readonly grants: readonly GrantStatement[]; readonly preset: string | null } {
     if (body['grants'] !== undefined && body['preset'] !== undefined) throw invalid('grants', 'give grants or a preset, not both');
+    const personal = isPersonalAccessToken({ type: 'management', owner: key.owner });
     if (body['grants'] !== undefined) {
       if (body['scope'] !== undefined) throw invalid('scope', 'scope applies to a preset; grants carry their own');
-      return { grants: parseGrantStatements(body['grants'], { forKey: true }), preset: null };
+      return { grants: parseGrantStatements(body['grants'], { forKey: true, personal }), preset: null };
     }
     const preset = body['preset'];
     if (typeof preset !== 'string') throw invalid('preset', 'a management key needs grants or a preset');
     // Expanded now and stored explicitly: the name is display only, so a
     // later redefinition of the preset never widens this key.
-    return { grants: expandPreset(preset, parseScope(body['scope'])), preset };
+    return { grants: expandPreset(preset, parseScope(body['scope']), { personal }), preset };
   }
 
   const inferenceReads = registerFamily(INFERENCE);
@@ -773,7 +778,7 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
     const owner: KeyOwner = decision.caseName === 'personal'
       ? { kind: 'personal', userId: principalUserId(principal), workspaceId: null }
       : mintOwner('management', body, principal);
-    const { grants, preset } = parseManagementGrants(body);
+    const { grants, preset } = parseManagementGrants(body, { owner });
     const draft: KeyDraft = { type: 'management', name, owner, grants, preset, ...commonDraftFields(body, now) };
     const { keyId, token, adjustments } = await mintManagementKey(principal, draft, now);
     return send(c, { ...keyView(current(keyId), [], clock()), token, shownOnce: SHOWN_ONCE, ...(adjustments.length === 0 ? {} : { adjustments }) }, 201);

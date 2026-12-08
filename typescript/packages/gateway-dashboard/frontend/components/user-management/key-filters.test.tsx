@@ -26,6 +26,7 @@ function person(id: string, displayName: string): UserView {
     lastSignInMethod: null,
     manageable: false,
     signInManageable: false,
+    managedBy: null,
   };
 }
 

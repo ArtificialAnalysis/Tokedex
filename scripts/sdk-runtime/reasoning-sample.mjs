@@ -277,7 +277,15 @@ export async function runReasoningSample(directory, environment = process.env) {
       assert.equal(output.decisions[0].degradations.length, 1);
       assert.equal(output.decisions[0].degradations[0].action, 'omit');
       assert.ok(!JSON.stringify(output.requests).includes('SIG-FOREIGN-DOMAIN'));
-    } else assert.equal(output.error.issues[0].feature, 'foreign signed reasoning item');
+    } else {
+      // Strict keeps the state, so the refusal names the capability the history
+      // needs, or the target codec names the state it cannot carry.
+      const named = output.error.issues === undefined
+        ? /does not admit requested behavior (reasoning|continuation)\.[a-z-]+$/.test(output.error.message)
+        : output.error.issues[0].path.startsWith('$.input');
+      assert.ok(named, JSON.stringify(output.error));
+      assert.ok(!JSON.stringify(output.error).includes('SIG-FOREIGN-DOMAIN'));
+    }
   }
   for (const row of rows.filter(row => row.block === 'compiled-chat-envelope')) for (const output of Object.values(row.outputs)) {
     assert.equal(output.ok, true);

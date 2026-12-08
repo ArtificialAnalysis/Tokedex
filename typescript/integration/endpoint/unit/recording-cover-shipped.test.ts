@@ -1,7 +1,7 @@
 // The recording cover the shipped catalogue derives: the frozen native
 // coordinates retained public workflows keep. Compaction keys are in
 // recording-cover-shipped-compaction.test.ts, so the two catalogue-wide
-// proposals run on separate shards.
+// proposals run side by side.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "vitest";
@@ -10,7 +10,7 @@ import { readCatalogue } from "../config/catalogue.ts";
 import { recordingCoverPolicy } from "../mock/recording-cover-policy.ts";
 
 test("retained public workflows require their frozen native recording coordinates", async () => {
-  const source = readCatalogue();
+  const source = structuredClone(readCatalogue());
   const data = JSON.parse(
     await readFile(
       new URL("../mock/recording-cover-data.json", import.meta.url),

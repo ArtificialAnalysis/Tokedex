@@ -66,7 +66,7 @@ Months are calendar months in UTC. Every grouping adds up to the same total; spe
 
 A Developer's spend report and usage cover their own keys. Organisation totals, and each workspace's spend beside its budget, need a role that reads every workspace: organisation Owner, Admin or Viewer.
 
-When some costs are unknown or estimated, the report says how many calls have a known cost. A call to a model with no price counts as $0 until someone [sets one](#prices), and a call that ends without a usage report, such as a cancelled request, is charged a conservative estimate. Check that count before you rely on a total, and set a price for each model that has none, since its calls otherwise count as nothing.
+When some costs are unknown or estimated, the report says how many calls have a known cost. A call to a model with no price counts as $0 until someone [sets one](#prices). A call that ends without a usage report, such as a cancelled stream, is charged an estimate based on its input plus its maximum allowed output (the request's output limit, or the model's maximum). Check that count before you rely on a total, and set a price for each model that has none, since its calls otherwise count as nothing.
 
 :::when interface=http
 
@@ -113,6 +113,8 @@ The gateway answers `201` with the `price_override`, and the rates apply from th
 Your price replaces the whole catalogue price: a cache read or write rate you leave out is charged at the input rate (an hour-long write at the cache write rate), and tool-call rates you leave out are no longer charged. Spend already recorded keeps the price it was charged at, except calls made with no price: you can [price those](#price-calls-made-with-no-price) once their model has one. Set a price only where your rate differs from the catalogue's, such as a negotiated rate, since it drops the rates you leave out, and record its source in the note so others can check it.
 
 After an upgrade, check your prices against the new catalogue, because yours keeps winning when the catalogue's changes.
+
+Some catalogue prices vary by time of day (checked in UTC when the request finishes) or by prompt length (once input tokens, including cache reads and writes, pass the threshold, the whole request including output is charged at the higher rate). A price you set applies at all hours, and one set in the dashboard applies at every prompt length.
 
 When you add a [model from a provider](/gateway/custom-models#a-model-a-catalogue-provider-serves), set rates or mark it free. The price declared on that model takes precedence over an override for its provider model ID.
 

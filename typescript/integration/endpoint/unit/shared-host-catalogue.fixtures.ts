@@ -26,7 +26,7 @@ let path: string | undefined;
  */
 function sharedHostCatalogue(): string {
   if (path !== undefined) return path;
-  const source = readCatalogue(TEST_CATALOGUE_PATH);
+  const source = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const {
     revision: _revision,
     contentDigest: _digest,

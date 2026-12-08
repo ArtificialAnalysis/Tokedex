@@ -27,7 +27,9 @@ Shared provider key cooldowns mean a key that one replica cools, after a provide
 | `TOKEDEX_DATABASE_SCHEMA` | Schema the gateway creates and searches first | `public` |
 | `TOKEDEX_DATABASE_POOL_MAX` | Connections per replica | The driver's default |
 | `TOKEDEX_DATABASE_MIGRATE` | `auto` applies pending migrations at startup. `check` and `off` apply none and refuse to start while any are pending. | `auto` |
-| `TOKEDEX_CATALOGUE_UPGRADE` | `auto` adopts a newer image's catalogue at startup when its review finds nothing to stop on, and saves the replaced one. `review` stops on every catalogue upgrade until `catalogue apply`. See [What happens to the model catalogue](../docs-website/content/gateway/upgrades.md#what-happens-to-the-model-catalogue). | `auto` |
+| `TOKEDEX_CATALOGUE_UPGRADE` | `auto` adopts a newer image's catalogue at startup when its review finds nothing to stop on, and saves the replaced one. `review` stops on every catalogue upgrade until it is approved, with `TOKEDEX_CATALOGUE_ACKNOWLEDGE` or `catalogue apply`. See [What happens to the model catalogue](../docs-website/content/gateway/upgrades.md#what-happens-to-the-model-catalogue). | `auto` |
+| `TOKEDEX_CATALOGUE_ACKNOWLEDGE` | Approves one catalogue upgrade that stopped for review: set it to the review digest the gateway printed (`sha256:…`). Startup adopts the upgrade when its review has exactly this digest, as `catalogue apply --acknowledge` would. Any other change has another digest, so a stale value applies nothing. With Docker Compose, run `docker compose up -d` after setting it: a restart keeps the container's old environment. | Unset |
+| `TOKEDEX_CATALOGUE_RECOVERY_SIGNIN` | `on` lets an Owner sign in to the listener the gateway serves while it is stopped for a catalogue review, and approve that review in the browser. `off` keeps that listener to health and readiness only. | `on` |
 | `TOKEDEX_REDIS_URL` | Redis connection string, `redis://` or `rediss://` for TLS | Unset: memory on each replica |
 | `TOKEDEX_REDIS_KEY_PREFIX` | Prefix for every key the gateway writes. Give each gateway that shares a Redis its own. | `tokedex:` |
 
@@ -130,7 +132,7 @@ The Helm chart uses `/readyz` for its startup and readiness probes and `/healthz
 | `tokedex-gateway migrate` | Applies pending migrations to `TOKEDEX_DATABASE_URL` |
 | `tokedex-gateway migrate --check` | Exits non-zero when migrations are pending |
 
-Migrations run under a database lock, so replicas that start together apply them once. To make migrations an explicit step of each upgrade, set `TOKEDEX_DATABASE_MIGRATE=check`, or `postgresql.migrationMode: check` in the Helm chart. See [Upgrade a release with Postgres](../docs-website/content/gateway/upgrades.md).
+Migrations run under a database lock, so replicas that start together apply them once. To make migrations an explicit step of each upgrade, set `TOKEDEX_DATABASE_MIGRATE=check`, or `postgresql.migrationMode: check` in the Helm chart. See [Migrations with several replicas](../docs-website/content/gateway/migrations.md).
 
 The gateway does not copy file-based state into Postgres when you add `TOKEDEX_DATABASE_URL`. Choose the stores before the first install.
 
@@ -151,6 +153,7 @@ The Helm chart's bundled Redis uses authentication, append-only persistence and 
 | Redis | `redis.mode: external` and a Secret named in `redis.external.secretName`, with the URL in its `url` key |
 | `TOKEDEX_DATABASE_MIGRATE` | `postgresql.migrationMode` |
 | `TOKEDEX_CATALOGUE_UPGRADE` | `catalogue.upgrade` |
+| `TOKEDEX_CATALOGUE_ACKNOWLEDGE` | `catalogue.acknowledge` |
 | Verifier root, fingerprint key and password pepper | Keys of the Secret named in `secrets.existingSecret` |
 | KEK | `custody.mode: file` keeps it on the volume claim; `custody.mode: kms` with `custody.kmsKeyId` uses AWS KMS |
 | Several replicas | `replicaCount` or `autoscaling`, with Postgres and `persistence.accessMode: ReadWriteMany` |

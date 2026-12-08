@@ -30,6 +30,8 @@ const routes = [
   'alerts/slack/',
   // Where `tdx auth login` sends the browser to approve its code.
   'cli-sign-in/',
+  // Where a change a person's access token staged is approved.
+  'approve/',
   'docs/', ...DOCUMENTATION_MANIFEST.map(({ slug }) => `docs/${slug}/`),
 ];
 for (const route of routes) {

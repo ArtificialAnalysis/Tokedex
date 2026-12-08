@@ -1,4 +1,4 @@
-import { createInstalledComposition, resolveAuthProfile, trustedBindingCredentials } from '../../typescript/packages/provider-runtime-assets/dist/trusted-composition.js';
+import { getInstalledComposition, resolveAuthProfile, trustedBindingCredentials } from '../../typescript/packages/provider-runtime-assets/dist/trusted-composition.js';
 import { authorizationReady, createRequestAuthorizerRegistry } from '../../typescript/packages/core/dist/provider-utils/index.js';
 import { createInMemoryContinuationLeaseStore } from '../../typescript/packages/core/dist/ir/index.js';
 import { startCompiledNodeGateway } from '../../typescript/packages/gateway/dist/compiled/node.js';
@@ -81,7 +81,7 @@ function gatewayConfiguration(command) {
   const deps = {
     tenantId: command.authority.tenantId,
     compiled: {
-      input: command.authority, composition: createInstalledComposition(),
+      input: command.authority, composition: getInstalledComposition(),
       ports: {
         continuationStore: createInMemoryContinuationLeaseStore(),
         fetchImpl: (url, init) => dispatch(url, init, command, requests, () => fixtureIndex++),

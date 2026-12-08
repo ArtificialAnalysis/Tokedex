@@ -58,6 +58,182 @@ pub fn model_group_fixture(catalogue: &tokedex_catalogue::Catalogue) -> serde_js
     compiled
 }
 
+/// Collects the ids that members named in `keys` hold anywhere under `value`,
+/// each as one string or as a list of strings.
+pub fn collect_ids(
+    value: &serde_json::Value,
+    keys: &[&str],
+    ids: &mut std::collections::BTreeSet<String>,
+) {
+    use serde_json::Value;
+    match value {
+        Value::Array(values) => values
+            .iter()
+            .for_each(|value| collect_ids(value, keys, ids)),
+        Value::Object(members) => {
+            for (name, value) in members {
+                if keys.contains(&name.as_str()) {
+                    ids.extend(value.as_str().map(str::to_owned));
+                    ids.extend(
+                        value
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned),
+                    );
+                }
+                collect_ids(value, keys, ids);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Narrows `authority` to the dependency closure of the Groups and ModelGroups
+/// that serve `public_model_ids`, and reseals it: those rows, every Group
+/// their members, fallback rules and capability routes name, those Groups'
+/// deployments, and the definitions the retained rows reference. Each retained
+/// row is unchanged, so the named models route as they do in `authority`.
+///
+/// A test needs the whole authority when its claim reaches a row outside that
+/// closure: discovery or validation of the whole catalogue, a deployment's
+/// installed siblings, the providers a pin or order may name, the catalogue
+/// deployments a custom model is hosted on, or the targets of a
+/// provider-managed fallback, which the engine finds among every Group.
+pub fn narrow_authority(authority: &mut serde_json::Value, public_model_ids: &[&str]) {
+    use serde_json::{Value, json};
+    use std::collections::BTreeSet;
+    fn retain(authority: &mut Value, field: &str, keep: impl Fn(&Value) -> bool) {
+        // Indexing would add a member the authority lacks, as null.
+        if let Some(rows) = authority.get_mut(field).and_then(Value::as_array_mut) {
+            rows.retain(keep);
+        }
+    }
+    let serves = |row: &Value| {
+        row["publicModelId"]
+            .as_str()
+            .is_some_and(|id| public_model_ids.contains(&id))
+    };
+    retain(authority, "modelGroups", serves);
+    let mut group_ids = BTreeSet::new();
+    collect_ids(&authority["modelGroups"], &["groupId"], &mut group_ids);
+    let groups = authority["deploymentGroups"].as_array().unwrap();
+    for id in public_model_ids {
+        assert!(
+            groups
+                .iter()
+                .chain(authority["modelGroups"].as_array().into_iter().flatten())
+                .any(|row| row["publicModelId"] == *id),
+            "no Group or ModelGroup serves {id}"
+        );
+    }
+    group_ids.extend(
+        groups
+            .iter()
+            .filter(|group| serves(group))
+            .map(|group| group["groupId"].as_str().unwrap().to_owned()),
+    );
+    loop {
+        let before = group_ids.len();
+        for group in groups {
+            if group_ids.contains(group["groupId"].as_str().unwrap()) {
+                collect_ids(
+                    &group["routing"],
+                    &["groupId", "fallbackGroupIds"],
+                    &mut group_ids,
+                );
+            }
+        }
+        if group_ids.len() == before {
+            break;
+        }
+    }
+    retain(authority, "deploymentGroups", |group| {
+        group_ids.contains(group["groupId"].as_str().unwrap())
+    });
+    let mut deployment_ids = BTreeSet::new();
+    collect_ids(
+        &authority["deploymentGroups"],
+        &["deploymentIds"],
+        &mut deployment_ids,
+    );
+    retain(authority, "deployments", |deployment| {
+        deployment_ids.contains(deployment["deploymentId"].as_str().unwrap())
+    });
+    for (field, owners, nested, identity) in [
+        (
+            "projectionContracts",
+            "deploymentGroups",
+            "projectionContract",
+            ["projectionContractId", "projectionContractVersion"],
+        ),
+        (
+            "routingStrategies",
+            "deploymentGroups",
+            "routingStrategy",
+            ["routingStrategyId", "routingStrategyVersion"],
+        ),
+        (
+            "modelGroupStrategies",
+            "modelGroups",
+            "modelGroupStrategy",
+            ["modelGroupStrategyId", "modelGroupStrategyVersion"],
+        ),
+    ] {
+        let owners = authority[owners].clone();
+        retain(authority, field, |row| {
+            owners
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|owner| identity.iter().all(|key| owner[nested][key] == row[key]))
+        });
+    }
+    let mut contract_ids = BTreeSet::new();
+    let mut domain_ids = BTreeSet::new();
+    for field in [
+        "deployments",
+        "deploymentGroups",
+        "projectionContracts",
+        "routingStrategies",
+    ] {
+        collect_ids(
+            &authority[field],
+            &["behaviorContractId"],
+            &mut contract_ids,
+        );
+        collect_ids(&authority[field], &["parameterDomainId"], &mut domain_ids);
+    }
+    // A retained behavior definition brings the definitions it requires.
+    loop {
+        let before = contract_ids.len();
+        for definition in authority["behaviorContractDefinitions"].as_array().unwrap() {
+            if contract_ids.contains(definition["behaviorContractId"].as_str().unwrap()) {
+                collect_ids(
+                    definition,
+                    &["requiredBehaviorContractIds"],
+                    &mut contract_ids,
+                );
+            }
+        }
+        if contract_ids.len() == before {
+            break;
+        }
+    }
+    retain(authority, "behaviorContractDefinitions", |definition| {
+        contract_ids.contains(definition["behaviorContractId"].as_str().unwrap())
+    });
+    retain(authority, "parameterDomainDefinitions", |definition| {
+        domain_ids.contains(definition["parameterDomainId"].as_str().unwrap())
+    });
+    authority.as_object_mut().unwrap().remove("contentDigest");
+    authority["contentDigest"] = json!(tokedex_catalogue::content_digest(
+        "compiled-provider-configuration.v1/content",
+        authority
+    ));
+}
+
 #[derive(Clone)]
 pub struct FixtureEngine {
     engine: CompiledEngine,

@@ -476,7 +476,10 @@ onboardingTest('the first account lands on the Default workspace with a first-ke
   // The empty table names its message as its description, so a reader who lands on the table hears it.
   const keysTable = page.getByRole('table', { name: 'Keys in Default' });
   await keysTable.waitFor();
-  assert.match(await page.locator(`[id="${await keysTable.getAttribute('aria-describedby')}"]`).innerText(), /^No keys in Default yet\s+Keys appear here once one is created\.$/);
+  // Read once the list has loaded: the hero's own preview may still be in flight beside it.
+  const keysDescription = page.locator(`[id="${await keysTable.getAttribute('aria-describedby')}"]`);
+  await keysDescription.filter({ hasNotText: 'Loading…' }).waitFor();
+  assert.match(await keysDescription.innerText(), /^No keys in Default yet\s+Keys appear here once one is created\.$/);
   assert.equal(await page.getByRole('button', { name: 'Create key', exact: true }).count(), 1);
   assert.equal(await page.getByLabel('Paste a key to find it').count(), 0);
   await shot(page, 'self-host-01-solo-home');
@@ -571,17 +574,21 @@ onboardingTest('the shared first-key flow mints the owner\'s own key, shows it o
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   await signInWithPassword(page, base, OWNER.email, OWNER.password);
   await openAt(page, '/api-keys/');
-  // The one-click key calls every model and never expires, with the Coding agent template's budget; the hero says so beside it before it is made.
+  // The one-click key calls every model and has the Coding agent template's 30 days and budget; the hero says so beside it, from its preview, before it is made.
   const oneClick = page.getByRole('button', { name: 'Use with Claude Code' });
-  await page.getByText('All permitted models, no expiry, and the Coding agent budget of $500.00 a month').waitFor();
   const terms = page.locator(`[id="${await oneClick.getAttribute('aria-describedby')}"]`);
-  assert.equal(await terms.textContent(), 'All permitted models, no expiry, and the Coding agent budget of $500.00 a month', 'the terms describe the one-click button, not the custom path');
+  await terms.filter({ hasText: 'expires' }).waitFor();
+  const shown = /^All permitted models, expires (\w{3} \d{1,2}, \d{4}) UTC, and the Coding agent budget of \$500\.00 a month$/.exec(await terms.textContent())?.[1];
+  assert.ok(shown !== undefined, 'the terms describe the one-click button, not the custom path');
   const minting = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/control/v1/inference-keys');
   await oneClick.click();
   const reveal = page.getByRole('alertdialog', { name: 'Save your new key' });
   await reveal.waitFor();
   const sent = (await minting).postDataJSON();
-  assert.deepEqual([sent.allowedModels, sent.expiresIn], [null, 'never'], 'every model, including ones added later, and no end');
+  assert.deepEqual([sent.allowedModels, sent.expiresIn], [null, undefined], 'every model, including ones added later, and an end of its own');
+  const days = (Date.parse(sent.expiresAt) - Date.now()) / 86_400_000;
+  assert.ok(days > 29.9 && days <= 30, `the template's 30 days: ${sent.expiresAt}`);
+  assert.equal(sent.expiresAt.slice(0, 10), new Date(Date.parse(`${shown} 00:00 UTC`)).toISOString().slice(0, 10), 'on the day the button said');
   assert.match(await reveal.getByLabel('Your key').inputValue(), /^tokedex_ik_/);
   await reveal.getByRole('button', { name: 'Test key' }).click();
   await reveal.getByText(/✓ Works: \d+ models?/).waitFor();
@@ -852,7 +859,8 @@ onboardingTest('a project workspace from one form, with its first key; the nav s
   await nameError.waitFor({ state: 'hidden' });
   await drawer.getByText('Only the models I choose').click();
   const models = drawer.getByRole('group', { name: 'Models' }).getByRole('checkbox');
-  assert.ok((await models.count()) >= 2, 'the catalogue has two models to choose');
+  // The catalogue has two models to choose; the picker lists them once it has loaded them.
+  await models.nth(1).waitFor();
   await models.nth(0).check();
   await models.nth(1).check();
   await drawer.getByLabel('Monthly budget (USD, optional)').fill(ATLAS_FORM.monthlyBudget);
@@ -1651,6 +1659,32 @@ teamTest('a workspace\'s identity-provider groups are in its Settings, and its M
   await pointer.waitFor();
   assert.equal(await pointer.getAttribute('href'), `/settings/?ws=${atlasId}`);
   assert.equal(await members.getByRole('region', { name: 'Identity-provider groups' }).count(), 0, 'bound in Settings alone');
+});
+
+teamTest('a group edit that leaves the page to confirm it is you comes back staged, and nothing is saved', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  await signInWithPassword(page, base, OWNER.email, OWNER.password);
+  const atlasId = await workspaceId('Atlas');
+  await page.route((url) => url.pathname === `/control/v1/workspaces/${atlasId}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    return route.fulfill({ response, json: { ...(await response.json()), idpBindings: [{ providerId: 'fixture-idp', group: 'fixture-team', role: 'developer' }] } });
+  });
+  const sent = [];
+  await page.route((url) => url.pathname === `/control/v1/workspaces/${atlasId}/idp-bindings`, async (route) => {
+    sent.push(new URL(route.request().url()).search);
+    return route.fulfill({ status: 403, json: { error: { message: 'confirm it is you: sign in again to continue', type: 'invalid_request_error', code: 'reauthentication_required' } } });
+  });
+  const settings = await openAt(page, `/settings/?ws=${atlasId}`);
+  const groups = settings.getByRole('region', { name: 'Identity-provider groups' });
+  await groups.getByRole('button', { name: 'Remove group fixture-team' }).click();
+  await groups.getByRole('button', { name: 'Save groups' }).click();
+  await page.getByRole('dialog', { name: "Confirm it's you" }).waitFor();
+  // Confirming through an identity provider leaves the page and comes back to it: a full load.
+  await page.reload();
+  await groups.getByText('No group brings people into Atlas yet.', { exact: false }).waitFor();
+  assert.equal(await groups.getByRole('button', { name: 'Save groups' }).isEnabled(), true, 'the removal is still staged');
+  assert.deepEqual(sent, ['?dryRun=true'], 'only the preview was asked; nothing was saved');
 });
 
 teamTest('dark mode renders the workspace pages from the theme tokens', async ({ t }) => {

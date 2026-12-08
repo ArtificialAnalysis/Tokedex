@@ -61,6 +61,7 @@ describe("generated dashboard export", () => {
       "/alerts": "Alerts",
       "/alerts/slack": "Slack",
       "/api-keys": "API keys",
+      "/approve": "Approve a change",
       "/cli-sign-in": "Sign in the CLI",
       "/events": "Audit log",
       "/members": "Members",

@@ -186,17 +186,18 @@ With a bearer API key, add `?client_dialect_id=openai.responses` to read one spe
 | `client_dialect_id` | The client API: `openai.chat-completions`, `openai.responses`, `anthropic.messages` or `google.generate-content` |
 | `context_window` | The most tokens one request can hold; `max_input_tokens` is the same |
 | `native_batch` | Whether a Batch job can run the model |
+| `provider_ids` | The providers this key can reach for the model now, by ID: the values [`x-tokedex-provider`](#choose-a-provider) and `x-tokedex-provider-order` take |
 | `trust` | `unreviewed` on a model from your organisation's own model server |
 
 Send a model ID only on an API that lists it, here [[client openai=`openai.chat-completions` | anthropic=`anthropic.messages` | curl=`openai.chat-completions` | tokedex=`openai.chat-completions`]]. Some models are served on one API only.
 
 A model served from your organisation's own model server is listed only to a key that names it, and has no `context_window`.
 
+`GET /v1/models/{id}` for a catalogue model also returns `providers` (each connected provider's `id`, `client_dialect_ids`, `upstream_model_id`, `context_window`, `max_output_tokens`, `reasoning_efforts`, `native_batch` and, when known, `price`) and `routing` (`strategy`, `set_by` as `catalogue` or `operator` once someone [sets an order](/gateway/router#set-a-models-provider-routing), and the connected providers' `order`).
+
 ## Routers
 
-A router is a model ID that chooses a model for each request. You send it like any other ID, and its `context_window` is the smallest of its models'. The built-in ones start with `aa/` and choose only among connected providers:
-
-- `aa/most-intelligent` ranks eligible models by Artificial Analysis Intelligence Index, `aa/cheapest` by benchmarked cost per task, and `aa/fastest` by benchmarked time per task.
+A router is a model ID that chooses a model for each request. You send it like any other ID, and its `context_window` is the smallest of its models'. The built-in ones start with `aa/` and choose only among connected providers: `aa/most-intelligent` ranks benchmarked models on the request's client API by Intelligence Index, `aa/cheapest` by benchmarked cost per task, and `aa/fastest` by benchmarked time per task, sending each at its ranked reasoning effort. See [Built-in routers](/gateway/router#built-in-routers).
 
 Send a fixed model ID when you need the same model every time, such as for an evaluation or a prompt tuned to one model. [Routers and fallback](/gateway/router) explains fallback and how your organisation adds its own router.
 
@@ -384,8 +385,9 @@ Behind a router, the model that answers can change between requests and between 
 
 ## Choose a provider
 
-When several providers serve a model on one client API, the gateway tries them in the model's provider order: by default cheapest list price first, or the order an operator [sets](/gateway/router#set-a-models-provider-routing). A request can instead name the providers allowed to serve it in the `x-tokedex-provider` header, separated by commas. Only those are tried, in the request's provider order: the model's order, with any that [`x-tokedex-provider-order`](#prefer-providers) names moved first. The order of the IDs in `x-tokedex-provider` does not rank them. When none of them can serve the request, the gateway refuses it with `422` `provider_not_served` rather than sending it elsewhere, and the error's `providers` lists the providers that can.
+When several providers serve a model on one client API, the gateway tries up to the first two in the model's provider order: cheapest list price first by default, or the order an operator [sets](/gateway/router#set-a-models-provider-routing).
 
+To restrict a request to specific providers, list their IDs (from `provider_ids` in `GET /v1/models`) in the `x-tokedex-provider` header, separated by commas. Only those providers are tried, in the model's order (or any [`x-tokedex-provider-order`](#prefer-providers) you send); the order in `x-tokedex-provider` does not rank them. If none can serve the request, the gateway returns `422` `provider_not_served` and lists the providers that can in `providers`.
 
 :::when client=curl
 
@@ -539,7 +541,7 @@ x-tokedex-provider-order: <provider-id>, <other-provider-id>
 
 To prefer providers without excluding the others, send `x-tokedex-provider-order` instead. The providers it names are tried first, in its order, and the rest follow in the model's order; it beats an order an operator set. Use it when one provider answers your prompts better or faster, and keep `x-tokedex-provider` for a request that must never reach another provider.
 
-- **A preference.** A named provider that does not serve the model, or has no credentials, is skipped without an error.
+- **A preference.** A named provider that does not serve the model, or has no credentials, is skipped without an error. Naming more than two providers reaches at most the first two that can serve the request.
 - **Refusals.** An ID that names no provider, or a value that is not provider IDs separated by commas, gets `400` `invalid_request` naming the header.
 - **Where it applies.** The four client APIs, token counting and `POST /v1/batches`. With `x-tokedex-provider` as well, the pin chooses the providers and the order ranks them.
 - **Routers.** On a [router](/gateway/router), the order ranks the providers of each model the router tries. It never changes which models the router picks or the order it tries them in.
@@ -554,7 +556,7 @@ The Tokedex SDKs send it from a call option or from a per-model Router setting; 
 | Listed only for another API | The model is served there only |
 | `404` `model_not_found` | The ID is misspelled, not served on this API, turned off, or its provider has no credentials |
 | `403` `permission_denied` | Your key, workspace or organisation does not allow the model or its provider. A key limited to some models gets this for every other ID, misspelled ones included. |
-| `422` `unsupported` | The model or API cannot serve part of the request, such as a tool or an image |
+| `422` `unsupported` | The model or API cannot serve part of the request, such as a tool, an image, or reasoning another model wrote earlier in the conversation |
 | Not listed, yet it answers | The model is hidden from the list |
 | An empty list | No provider is connected, or your key can call no model |
 
@@ -564,11 +566,13 @@ An admin fixes these in [Model access and limits](/gateway/model-access-and-limi
 
 Support depends on the client API and the model. The model list gives each model's client API, context window and Batch support, but not the features it accepts. To find out, try the request in the dashboard's **Playground**: start with plain text, then add streaming, tools, structured output, reasoning or images one at a time, so a refusal points at one feature.
 
-When a model cannot take a request exactly as sent, the gateway approximates it where the model allows that, and reports what it changed; otherwise it refuses with `422` `unsupported`. Approximating is the default, `best_effort`. Send `x-tokedex-fidelity-policy: strict` to get the refusal instead. Send `strict` when your code depends on the feature, such as structured output it parses, so a model that cannot honour it fails with `422` instead of dropping or approximating it; use `best_effort` when an approximate answer is still useful. These response headers report what happened:
+Most models approximate unsupported fields by default (`best_effort`) and report what changed; models on their maker's own API (such as OpenAI models on OpenAI Responses, recent Claude models on Anthropic Messages and Gemini on Gemini GenerateContent) usually require exact requests and refuse with `422` `unsupported` even under `best_effort`. Send `x-tokedex-fidelity-policy: strict` when your code depends on a field, such as structured output it parses, so the gateway refuses with `422` instead of approximating; use `best_effort` when an approximate answer is still useful. These response headers report what happened:
 
 | Header | Holds |
 | --- | --- |
 | `x-tokedex-fidelity-policy` | The policy the gateway applied |
 | `x-tokedex-fidelity-v1` | Sent when you ask for `best_effort` or the gateway changed the request: a JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
+
+Four higher-impact approximations happen only when you send `x-tokedex-fidelity-policy: best_effort` explicitly, and otherwise return `422` `unsupported`: dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), dropping unsupported stop sequences, turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level. A router skips any model that would refuse and returns `422` only when no model can serve the request.
 
 Next: [Errors, limits and request IDs](/gateway/errors-and-limits) or [Routers and fallback](/gateway/router).

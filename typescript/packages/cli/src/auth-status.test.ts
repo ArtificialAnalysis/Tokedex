@@ -229,7 +229,8 @@ test('all redirects are refused, including same-origin, with zero target credent
   } finally { await http.close(); await target.close(); }
 });
 
-test('transport bounds both streamed size and whole-request time without retry', async () => {
+// The concurrent tests in this file own their servers and wait out real deadlines, so their waits overlap.
+test.concurrent('transport bounds both streamed size and whole-request time without retry', async () => {
   let mode = 'large';
   const http = await server((_request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -248,7 +249,7 @@ test('transport bounds both streamed size and whole-request time without retry',
 });
 
 
-test('owned transport still decompresses before bounding bytes and rejects invalid UTF-8', async () => {
+test.concurrent('owned transport still decompresses before bounding bytes and rejects invalid UTF-8', async () => {
   let body = gzipSync(JSON.stringify(wire));
   const http = await server((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' });
@@ -321,7 +322,7 @@ describe('emitted launcher always honors configured proxies and NO_PROXY without
   });
 });
 
-for (const mode of ['stalled TLS', 'held proxy CONNECT', 'dropped proxy CONNECT']) test(`real bin terminates all I/O for ${mode} without reconnecting`, async ({ annotate }) => {
+for (const mode of ['stalled TLS', 'held proxy CONNECT', 'dropped proxy CONNECT']) test.concurrent(`real bin terminates all I/O for ${mode} without reconnecting`, async ({ annotate }) => {
   const sockets = new Set<Socket>();
   let connects = 0;
   let received = '';

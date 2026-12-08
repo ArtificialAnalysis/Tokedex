@@ -10,6 +10,7 @@ import { canonicalJson, newEntityId, type AccessJson, type AccessTx, type Budget
 import {
   DEFAULT_ORG_POLICY,
   DEFAULT_WORKSPACE_ID,
+  bindingView,
   canonicalBindings,
   moneyText,
   policyLayerView,
@@ -192,6 +193,8 @@ function shownField(field: string, value: unknown): AccessJson {
   if (value === undefined || value === null) return null;
   if (BUDGET_FIELDS.has(field)) return budgetSettingView(value as BudgetSetting);
   if (LAYER_FIELDS.has(field)) return json(policyLayerView(value as PolicyLayer));
+  // A binding's budget in dollars, as the API and the policy file write it.
+  if (field === 'idpBindings') return (value as readonly IdpBinding[]).map(bindingView);
   return json(value);
 }
 

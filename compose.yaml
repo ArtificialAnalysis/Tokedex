@@ -2,7 +2,7 @@ name: tokedex
 
 services:
   gateway:
-    image: ${TOKEDEX_GATEWAY_IMAGE:-tokedex/gateway:0.1.1}
+    image: ${TOKEDEX_GATEWAY_IMAGE:-tokedex/gateway:latest}
     build:
       context: .
       dockerfile: docker/gateway.Dockerfile
@@ -10,6 +10,8 @@ services:
       - TOKEDEX_MASTER_KEY
       - TOKEDEX_STATE_DIR=/home/node/.tokedex
       - TOKEDEX_CATALOGUE_UPGRADE=${TOKEDEX_CATALOGUE_UPGRADE:-auto}
+      - TOKEDEX_CATALOGUE_ACKNOWLEDGE
+      - TOKEDEX_CATALOGUE_RECOVERY_SIGNIN
       - CI
       # GOOGLE_AI_API_KEY is the google descriptor's declared alias for
       # GEMINI_API_KEY, and the gateway resolves either spelling. It is listed
@@ -70,6 +72,7 @@ services:
       - REKA_API_KEY
       - SARVAM_API_KEY
       - UPSTAGE_API_KEY
+      - VERDA_API_KEY
       - CLOUDFLARE_WORKERS_AI_API_KEY
       - CLOUDFLARE_WORKERS_AI_ACCOUNT_ID
       - DATABRICKS_API_KEY

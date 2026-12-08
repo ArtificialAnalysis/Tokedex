@@ -347,7 +347,12 @@ def test_fallback_native_projection_refuses_unrepresentable_provider_evidence(
     with httpx2.Client(
         transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=response))
     ) as client:
-        with Router(credentials=lambda _: "obvious-fixture-key", http_client=client) as router:
+        with Router(
+            credentials=lambda name: (
+                None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
+            ),
+            http_client=client,
+        ) as router:
             with pytest.raises(ServerError):
                 router.messages.create(
                     model="fixture-messages",

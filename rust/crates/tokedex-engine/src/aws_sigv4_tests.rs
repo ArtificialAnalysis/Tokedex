@@ -212,7 +212,7 @@ fn a_bedrock_api_key_reference_follows_the_companion_rule() {
         bearer_token(Some("fixture-bedrock-api-key".into())).as_deref(),
         Some("fixture-bedrock-api-key")
     );
-    for refused in ["", " ", "two words", "line\nbreak"] {
+    for refused in ["", " ", "two words", "line\nbreak", "{\"source\":\"pod\"}"] {
         assert!(bearer_token(Some(refused.into())).is_none(), "{refused:?}");
     }
     assert!(bearer_token(None).is_none());

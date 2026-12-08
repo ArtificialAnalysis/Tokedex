@@ -3,11 +3,11 @@ import { describe, it } from 'vitest';
 
 import { createInMemoryContinuationLeaseStore, type CanonicalResponseRequest } from '@tokedex/core/ir';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
-import { productionArtifact, productionCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { productionCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { placeholderSlotResolver } from '@tokedex/provider-configuration/tenant-slots';
 import { createHealthTracker } from '../router/tracker.js';
 import { CompiledFidelityRefusal, CompiledGroupEngine, CompiledGroupError, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from './compiled-groups.js';
-import { reviewedValidator } from './compiled-validator.fixtures.js';
+import { admitWithReviewedValidator } from './compiled-validator.fixtures.js';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
 
 const REASONING = 'behavior.openai.chat-completions.reasoning.v1';
@@ -31,19 +31,17 @@ const chatMembers = () => catalogue().compiled.deployments.flatMap((deployment) 
   return group === undefined ? [] : [{ deployment, group }];
 });
 
+let admitted: ReturnType<typeof admitWithReviewedValidator> | undefined;
+const admittedCatalogue = () => (admitted ??= admitWithReviewedValidator(catalogue().compiled, {
+  ...testCatalogueRegistries(catalogue()), modelMetadata: testCatalogueModelMetadata(catalogue()),
+}));
+
 /** Only `ready` holds a credential, so the Group can serve through it alone. */
 async function send(publicModelId: string, ready: string, fidelity: 'strict' | 'best_effort', { tools = true, effort }: { tools?: boolean; effort?: string } = {}) {
   const bodies: Record<string, unknown>[] = [];
-  const registries = testCatalogueRegistries(catalogue());
-  const engine = new CompiledGroupEngine(reviewedValidator.validate(productionArtifact('compiled.v1.json')), {
-    adapters: registries.adapters,
-    behaviors: registries.behaviors,
-    projections: registries.projections,
-    routingStrategies: registries.routingStrategies,
-    modelGroupStrategies: registries.modelGroupStrategies,
-    modelMetadata: testCatalogueModelMetadata(catalogue()),
-    validator: reviewedValidator,
-  }, {
+  const plan = admittedCatalogue();
+  // Admission is immutable; every observation still owns fresh runtime ports.
+  const engine = new CompiledGroupEngine(plan.input, plan.createComposition(), {
     health: createHealthTracker(),
     authentication: testStaticAuthentication(undefined, ({ deployment }) => deployment.deploymentId === ready),
     // A member on a templated host serves at its origin with each slot's placeholder value.

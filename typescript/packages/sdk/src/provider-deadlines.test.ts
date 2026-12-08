@@ -82,10 +82,12 @@ describe('standalone factory transport deadlines', () => {
     server.closeAllConnections();
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   });
-  for (const family of families) describe(family, () => {
+  // Every case waits out a real 500 ms deadline. Each family keeps its own dispatch count, so the families
+  // run side by side while one family's cases stay in order.
+  for (const family of families) describe.concurrent(family, () => {
     for (const mode of ['deadline', 'caller'] as const) {
       for (const [phase, streaming] of [['before', false], ['before', true], ['json-body', false], ['headers', true], ['text', true]] as const) {
-        it(`${mode}/${phase}/${streaming ? 'stream' : 'buffered'}`, async () => {
+        it.sequential(`${mode}/${phase}/${streaming ? 'stream' : 'buffered'}`, async () => {
           const controller = new AbortController();
           const signal = mode === 'deadline' ? AbortSignal.timeout(500) : controller.signal;
           const timer = mode === 'caller' ? setTimeout(() => controller.abort(), 500) : undefined;

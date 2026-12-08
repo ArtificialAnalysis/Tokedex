@@ -179,7 +179,7 @@ Run `tdx models custom providers` to list providers and their APIs. See the [CLI
 - It serves as soon as you register it, without a qualification test.
 - Include `protocol` when the provider offers more than one API. `inputs: ["image", "file"]` lets images or files through.
 - A call to a provider’s Messages API needs an output limit. For a model without a reviewed or configured limit, set `max_tokens` on Anthropic Messages, `max_completion_tokens` (or `max_tokens`) on OpenAI Chat Completions, or `max_output_tokens` on OpenAI Responses.
-- Any key whose model scope admits the ID can call it, not only keys that name it.
+- Any key whose permissions allow the model can call it, not only keys that list it.
 - A model the catalogue already serves on that provider is refused. Bedrock, Vertex AI, Azure, Google AI Studio, Cloudflare Workers AI and Databricks use the credentials and account settings you configure for the provider. The provider picker shows which APIs are ready. [Connect provider credentials](/gateway/provider-credentials)
 - Keep a price on a priced model when you edit it. A price on the model takes precedence over a [price override](/gateway/spend-and-usage#prices) for that provider model ID.
 - Existing unpriced models continue serving where the budget permits unpriced calls. Use **Set price** or a `PUT` with `price` to price one. You can also apply that price to earlier calls. [Price calls made with no price](/gateway/spend-and-usage#price-calls-made-with-no-price)
@@ -222,7 +222,7 @@ The gateway sends at most four calls to your server, checking a conversation's h
 
 ## Keys that can call a custom model
 
-Only a key whose model list names the model can call it: [create one](/gateway/api-keys) with **Only the models I choose** and select it. A key with **All permitted models** is refused with `403` `permission_denied`.
+Only a key that lists the model can call a model on your own server: [create one](/gateway/api-keys) with **Only the models I choose** and select it. A key with **All permitted models** gets `403` `permission_denied`. A [model from a provider](#a-model-a-catalogue-provider-serves) follows normal key permissions.
 
 ```bash
 curl -sS -i "$TOKEDEX_BASE_URL/chat/completions" \

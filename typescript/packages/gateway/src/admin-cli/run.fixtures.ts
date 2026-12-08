@@ -1,18 +1,20 @@
-// Shared by the `tokedex-gateway <verb>` suites (run.test.ts, run-stores.test.ts,
-// run-operations.test.ts), one file of cases each so that no one file holds
-// every built-CLI run: synthetic embedded stores in throwaway homes, and the
-// built CLI as a real process.
+// Shared by the `tokedex-gateway <verb>` suites (run.test.ts and the run-*.test.ts
+// files), a few cases to a file so that no one file holds every built-CLI run
+// and keeps the whole test run waiting on one process: synthetic embedded
+// stores in throwaway homes, and the built CLI as a real process.
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { sealArtifact } from '@tokedex/provider-configuration';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { authoringDigest } from '../compiled/admin-configuration.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
-import { BUILT_CLI_ENTRY } from '../compiled/built-cli.fixtures.js';
+import { BUILT_CLI_CHILD_TIMEOUT_MS, BUILT_CLI_ENTRY } from '../compiled/built-cli.fixtures.js';
 import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
 import { createFileDocumentPairStore } from '../config/file-document-pair.js';
+import { seedStoreOnce } from '../config/seeded-store.fixtures.js';
 import { createSplitConfigStore } from '../config/split-store.js';
 import { ADMIN_COMMANDS, walkAdminCommands, type AdminNode } from './commands.js';
 
@@ -37,15 +39,18 @@ export function storeEnv(root: string, extra: Readonly<Record<string, string>> =
   return environment(root, { TOKEDEX_VERIFIER_ROOT: ROOT, TOKEDEX_KEK_DIR: join(root, 'kek'), ...extra });
 }
 
-/** A store seeded under ROOT's verifier root, as first-run setup leaves one. */
-export async function seeded(root: string): Promise<string> {
-  const path = join(root, '.tokedex', 'config.json');
-  mkdirSync(dirname(path), { recursive: true });
+const seedStore = seedStoreOnce('admin-cli', async (path) => {
   const env = { TOKEDEX_VERIFIER_ROOT: ROOT };
   const installed = createInstalledCompiledGatewayAuthority();
   await createSplitConfigStore(createFileDocumentPairStore(path), env, installed).createIfAbsent(initializeAdminState({
     config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(OLD_KEY, env) } },
   }, installed));
+});
+
+/** A store seeded under ROOT's verifier root, as first-run setup leaves one. */
+export async function seeded(root: string): Promise<string> {
+  const path = join(root, '.tokedex', 'config.json');
+  await seedStore(path);
   return path;
 }
 
@@ -64,6 +69,39 @@ export function retire(store: string, publicModelId: string): string {
   document.digest = authoringDigest(document.authoring as never);
   writeFileSync(path, JSON.stringify(document));
   return String(source['clientDialectId']);
+}
+
+/** Removes the router plan digest the stored catalogue records, as a store written before plans were recorded, and returns it. */
+export function dropStoredPlan(catalogue: string): string {
+  const { detachedPlanDigest, ...document } = JSON.parse(readFileSync(catalogue, 'utf8'));
+  assert.ok(detachedPlanDigest);
+  writeFileSync(catalogue, JSON.stringify(document));
+  return detachedPlanDigest;
+}
+
+/** The built gateway package at `target`, as a checkout or an install holds it: its own `dist`, the workspace's dependencies. */
+export function installGatewayPackage(target: string): void {
+  const installed = dirname(dirname(BUILT_CLI_ENTRY));
+  mkdirSync(target, { recursive: true });
+  cpSync(join(installed, 'dist'), join(target, 'dist'), { recursive: true });
+  copyFileSync(join(installed, 'package.json'), join(target, 'package.json'));
+  symlinkSync(join(installed, 'node_modules'), join(target, 'node_modules'), 'dir');
+}
+
+/** What `--quickstart` prints on stderr up to the end of its recovery guidance, where the gateway is stopped. */
+export function startupGuidance(entry: string, cwd: string, env: Record<string, string>, timeout = BUILT_CLI_CHILD_TIMEOUT_MS): Promise<string> {
+  const startup = spawn(process.execPath, [entry, '--quickstart'], {
+    cwd, env, stdio: ['ignore', 'ignore', 'pipe'], timeout,
+  });
+  return new Promise<string>((resolve, reject) => {
+    let output = '';
+    startup.stderr.on('data', (chunk: Buffer) => {
+      output += String(chunk);
+      if (output.includes('upgrade this gateway or restore a backup instead.')) startup.kill();
+    });
+    startup.once('error', reject);
+    startup.once('close', () => resolve(output));
+  });
 }
 
 /** With `open`, stdin is written but never ended, so a verb that reads it waits and then refuses. */

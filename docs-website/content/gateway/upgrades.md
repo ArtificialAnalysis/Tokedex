@@ -1,221 +1,245 @@
 ---
 title: Upgrades and migrations
-description: Move the gateway to a new release, apply its database migrations, review what its model catalogue changes, check it, and recover a failed upgrade.
+description: Move the gateway to a new release, check its model catalogue change before the running gateway stops, approve the change when it asks, and go back when an upgrade fails.
+platforms: [kubernetes, docker, npm]
 ---
 
 # Upgrades and migrations
 
-Move the gateway to a new release with its data intact, and check it before clients return.
+Move the gateway to a new release with its data intact. Take a [complete backup](/gateway/backup-restore) first: an earlier release cannot always read what a later one wrote, and going back after a database migration needs that backup.
+
+Each release ships its own model catalogue, bringing new models, prices and providers. Before replacing the running gateway, the catalogue check compares the new catalogue with your store, read-only, and reports what the new gateway will do at start-up. On Kubernetes and Docker the running gateway keeps serving during the check; with npm, stop it first because the build replaces its files.
+
+:::when platform=kubernetes
+
+Fetch and check out the new release tag from [Releases](https://github.com/ArtificialAnalysis/Tokedex/releases) so you run its chart:
+
+```bash
+git fetch https://github.com/ArtificialAnalysis/Tokedex.git tag v<new version> --no-tags
+git checkout v<new version>
+```
+
+Then run `helm upgrade` with your values and the new image:
 
 ```bash
 helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
-  --set replicaCount=0 --set autoscaling.enabled=false --wait --timeout 10m &&
-kubectl -n tokedex wait --for=delete pod --timeout=10m \
-  -l app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway
+  --set image.tag=<new version> --set image.digest=<new digest, or ""> --wait --timeout 10m
+helm test tokedex -n tokedex
 ```
 
-After both commands succeed, take a [complete backup](/gateway/backup-restore). The next commands run the migration and start the new release.
+You need: `kubectl` and Helm 3.17 or later.
+
+Before changing anything, the chart runs the new image's catalogue check. One of three things happens:
+
+- **No approval needed.** The upgrade rolls out, and the new gateway adopts the new catalogue as it starts.
+- **Approval needed.** `helm upgrade` fails immediately and the running gateway stays unchanged. Read the review and digest in the check log, then [approve the catalogue change](#approve-a-catalogue-change).
+- **Action needed first** (for example, the image is older than the stored catalogue). `helm upgrade` fails immediately; follow the instructions in the log.
+
+Helm 4 prints the check log directly. With Helm 3, run `kubectl -n tokedex logs job/tokedex-catalogue-check` (Helm 3 deletes the Job once the upgrade succeeds).
+
+Always pass `image.digest` alongside `image.tag`: a leftover digest starts the previous image. `--reuse-values` works in place of `-f release-values.yaml`. Once the upgrade succeeds, save the new `image.tag` and `image.digest` in `release-values.yaml`.
+
+With `persistence.accessMode: ReadWriteOncePod`, only the running gateway can mount the claim, so the chart skips the pre-rollout check. The new gateway reviews the catalogue at start-up instead and stops, not ready, if approval is needed.
+
+:::
+
+:::when platform=docker
+
+First note your current release and keep it with your backup:
 
 ```bash
-(
-  set -o pipefail
-  for action in apply check; do
-    migration=$(helm template tokedex ./helm/tokedex -n tokedex -f next-values.yaml \
-      --set replicaCount=0 --set autoscaling.enabled=false --set "migrationJob.action=$action" \
-      --show-only templates/migration-job.yaml | kubectl -n tokedex create -f - -o name) || exit 1
-    deadline=$((SECONDS + 600))
-    while :; do
-      conditions=$(kubectl -n tokedex get "$migration" --request-timeout=10s \
-        -o jsonpath='{range .status.conditions[?(@.status=="True")]}{.type}{" "}{end}') || exit 1
-      if [[ " $conditions " == *" Failed "* ]] || (( SECONDS >= deadline )); then
-        kubectl -n tokedex logs "$migration" || true
-        exit 1
-      fi
-      [[ " $conditions " == *" Complete "* ]] && break
-      sleep 2
-    done
-    kubectl -n tokedex logs "$migration" || exit 1
-  done
-  helm upgrade tokedex ./helm/tokedex -n tokedex -f next-values.yaml --wait --timeout 10m || exit 1
-  helm test tokedex -n tokedex
-)
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$(docker compose ps -q gateway | head -n 1)"
 ```
 
-The second Job's log ends with no migration pending:
-
-```json
-{
-  "schemaVersion": "tokedex-gateway.admin.v1",
-  "command": "migrate",
-  "data": {
-    "migrations": {
-      "mode": "check",
-      "applied": ["0001_state_tables", "…", "alerts/0003_model_budgets"],
-      "pending": []
-    },
-    "preview": null
-  }
-}
-```
-
-`release-values.yaml` holds the running release's values and `next-values.yaml` a copy with the new `image.tag`. Run the commands from the new release's chart. The script starts the new release after both Jobs succeed. It stops and prints the Job log as soon as Kubernetes marks a Job `Failed`, or after ten minutes without completion. Keep the gateway stopped after a failure. Keep the release name, namespace, Secret references and claim unchanged in `next-values.yaml`.
-
-You need: `kubectl`, Helm 3.17 or later, whose built-in Kubernetes version meets the chart's minimum, a release with Postgres and `postgresql.migrationMode: check` in `next-values.yaml`, a maintenance window, and a [complete backup](/gateway/backup-restore) taken with the release you run now.
-
-## Prepare an upgrade
-
-1. Read what the new release changes.
-2. Rehearse on a backup [restored into a clean place](/gateway/backup-restore#restore-into-a-clean-place): upgrade it, then test the client APIs and features your applications use, including a streamed response and a follow-up turn.
-3. Block new client traffic before you stop the gateway.
-
-Time the migration Job in your rehearsal, so you know how long a maintenance window to book. Pin `image.digest` in `next-values.yaml` as well as the tag, so production runs the exact build you rehearsed.
-
-## Database migrations
-
-`postgresql.migrationMode` decides what a starting gateway does with pending migrations: `auto`, the default, applies them, and `check` refuses to start while one is pending. With several replicas, use `check` and apply migrations as a step, so no replica of the earlier release runs against a migrated database. Keep `check` in your values after the upgrade, so the next one is a deliberate step too. The migration Job needs Postgres, `replicaCount: 0` and autoscaling off; the chart refuses to render it otherwise.
-
-With `auto` and one replica on a `ReadWriteOnce` claim, `helm upgrade` with `next-values.yaml` is the whole upgrade: the chart stops the old Pod, and the new one applies the migrations as it starts.
-
-A release without Postgres keeps its state on the claim and runs no migration command. Run `helm upgrade` with `next-values.yaml`, then `helm test`.
-
-## What happens to the model catalogue
-
-Each release carries its own model catalogue. When the new release starts on a store that holds an earlier catalogue, it reviews the change, the same review `catalogue preview` prints, and adopts the new catalogue if nothing in the review stops it. It saves the replaced catalogue as a backup in the same write, and records a report that the dashboard and `catalogue status` show until you acknowledge it. The report lists the models added and removed, price changes, routers whose members or ranking changed, and behaviour the release retired.
-
-The gateway stops, not ready, and asks for your review when the change would:
-
-- turn off one of your aliases, custom routers or other saved entries, including an alias whose source the new catalogue turns off;
-- turn off one of your custom models: the new catalogue now serves a model with that ID, or no longer offers the provider API and key the custom model uses;
-- take a member custom model from one of your custom routers;
-- take a model, or one of its client APIs, from an API key whose model list names that model, counting only the key's allowed providers when it has them;
-- leave a built-in router without members, or with a plan that does not resolve.
-
-It also stops when it cannot compare the stored catalogue with its own, or cannot read the API keys' model lists. A model that the new catalogue removes and that no key's model list names does not stop the upgrade; the review lists it. A key limited only to providers, with no model list, does not stop it either; the review lists each model such a key would lose. The startup log and `catalogue status` give one reason for each stop. To recover, follow [Recover a failed upgrade](#recover-a-failed-upgrade).
-
-To review every catalogue upgrade yourself, set `catalogue.upgrade: review` in the Helm chart, or `TOKEDEX_CATALOGUE_UPGRADE=review`. The gateway then stops on each upgrade, even one its review allows, until you run `catalogue apply`. It also stops on a stored catalogue it cannot read, until you run `catalogue rebuild`, instead of rebuilding it as `auto` does. The default is `auto`.
-
-In your rehearsal, and again after the upgrade, check the catalogue state. The command is read-only and calls no provider.
+Then check out the new release tag from [Releases](https://github.com/ArtificialAnalysis/Tokedex/releases) to use its Compose file, and pull, check and start the new image. With `compose.self-host.yaml`, add `-f compose.self-host.yaml` to each `docker compose` command.
 
 ```bash
-kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue status --json
+git fetch https://github.com/ArtificialAnalysis/Tokedex.git tag v<new version> --no-tags
+git checkout v<new version>
+docker compose pull gateway
+docker compose run --rm --no-deps gateway catalogue check
+docker compose up -d --no-build --wait gateway
 ```
 
-`data.status.reports` lists the upgrade reports, each with its `verdict`, `reasons` and the `backup` that holds the replaced catalogue. `data.status.disabled` lists the entries that are off, and is `[]` when there are none. Repair or remove each entry in **Models & Routing**.
+`docker compose pull` fetches `tokedex/gateway:latest` unless `.env` sets `TOKEDEX_GATEWAY_IMAGE`. For anything beyond a trial, pin `TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:<release>` in `.env` and update it before `pull`. Only `up` replaces the running gateway, and `--no-build` ensures it runs the pulled image rather than building from source.
 
-### Go back after an adopted upgrade
+With several replicas on `compose.self-host.yaml`, keep your `--scale` option on `up`. If the check reports database migrations, stop every replica (`docker compose -f compose.self-host.yaml stop gateway`) before `up` so no older replica runs against the migrated database.
 
-An adopted catalogue is written to the store, and the earlier release does not start on it. The replaced catalogue is kept next to it as `<catalogue>.replaced-<hash>`, and the upgrade report's `backup` field names it. To go back to the earlier release when the new one applied no database migration, stop the gateway, put the replaced catalogue back, and start the earlier image. If the new release applied a migration, restore the pre-upgrade backup instead.
-
-An earlier release that starts on the adopted store refuses to start. A release that adopts catalogue upgrades says in that refusal that a newer release upgraded the store, and names the kept catalogue. Releases from before automatic adoption only say the stored authority is "unrecognized or incompatible", so when you go back to one of them, this section is the guidance.
-
-`catalogue restore` puts the kept catalogue back. It takes two values from `catalogue status --json`: the report's `backup`, and `catalogueHash`, the SHA-256 of the catalogue stored now. A release that adopts catalogue upgrades prints the complete command in its refusal; with a release from before automatic adoption, run it with the new release.
-
-Stop every gateway on the store first. On a shared Postgres store that means every replica of every deployment that uses it: the command cannot detect a running gateway. Run the command with the release that is installed now, then start the earlier image.
-
-The `backup` value is a path such as `/home/node/.tokedex/catalogue.json.replaced-0123456789abcdef` on a file store, or a document name such as `gateway.catalogue.replaced-0123456789abcdef` on Postgres. The command refuses, and changes nothing, if the backup is not a file or document this store saved or its bytes do not match its name, if the stored catalogue changed since you read `catalogueHash`, or if the backup is already the stored catalogue. A backup's name holds a digest of its bytes: the command checks the bytes against the name, which shows they were not changed, not who wrote them. It restores an `unreadable-<hash>` backup only when the running release can read it. It keeps the catalogue it replaces as another `replaced-<hash>` backup, so you can undo the restore the same way.
-
-**With Helm**, keep the current chart and the values the release runs now: the earlier chart's schema may not accept `catalogue.upgrade`, and the earlier image ignores it. Only the image changes. `helm history tokedex -n tokedex` lists the revisions, and `helm get values tokedex -n tokedex --revision <previous revision>` shows the earlier `image.tag` and `image.digest`. Set both: the chart uses the digest whenever one is set, and ignores the tag. If your values turn on `autoscaling`, the autoscaler starts the gateway again during these steps, so the commands keep it off; turn it back on once the earlier release runs.
+For the `docker run` quickstart (without Compose), note the release, pull and check the new image (give the check the same `-e` settings as the gateway), then replace the container with your usual `docker run` command using `tokedex/gateway:<new version>` and the same `-e` flags (such as `TOKEDEX_CATALOGUE_UPGRADE`):
 
 ```bash
-values=release-values.yaml
-helm upgrade tokedex ./helm/tokedex -n tokedex -f "$values" --set autoscaling.enabled=false --wait --timeout 10m
-kubectl -n tokedex scale deployment/tokedex --replicas=0
-kubectl -n tokedex wait pod -l app.kubernetes.io/name=tokedex,app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway --for=delete --timeout=5m
-kubectl -n tokedex patch deployment tokedex --type json -p '[
-  {"op": "add", "path": "/spec/template/spec/containers/0/command", "value": ["sleep", "infinity"]},
-  {"op": "remove", "path": "/spec/template/spec/containers/0/startupProbe"},
-  {"op": "remove", "path": "/spec/template/spec/containers/0/readinessProbe"},
-  {"op": "remove", "path": "/spec/template/spec/containers/0/livenessProbe"}
-]'
-kubectl -n tokedex scale deployment/tokedex --replicas=1
-kubectl -n tokedex rollout status deployment/tokedex --timeout=5m
-kubectl -n tokedex exec -i deployment/tokedex -- node /app/dist/cli.js catalogue status --json
-kubectl -n tokedex exec -i deployment/tokedex -- node /app/dist/cli.js \
-  catalogue restore --backup '<backup>' --acknowledge <catalogueHash>
-kubectl -n tokedex scale deployment/tokedex --replicas=0
-kubectl -n tokedex wait pod -l app.kubernetes.io/name=tokedex,app.kubernetes.io/instance=tokedex,app.kubernetes.io/component=gateway --for=delete --timeout=5m
-kubectl -n tokedex patch deployment tokedex --type json \
-  -p '[{"op": "remove", "path": "/spec/template/spec/containers/0/command"}]'
-helm upgrade tokedex ./helm/tokedex -n tokedex -f "$values" --set autoscaling.enabled=false \
-  --set image.tag=<earlier tag> --set image.digest=<earlier digest, or ""> --wait --timeout 10m
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' tokedex-gateway
+docker pull tokedex/gateway:<new version>
+docker run --rm -v tokedex-data:/home/node/.tokedex tokedex/gateway:<new version> catalogue check
+docker stop tokedex-gateway && docker rm tokedex-gateway
 ```
 
-The gateway stays at zero Pods from the restore until `helm upgrade` starts the earlier image: removing the `sleep` command while a Pod runs would start the new release, which adopts its catalogue again. For the same reason, do not run the `helm upgrade` from [Run a gateway command while the gateway is stopped](/gateway/recover-access#run-a-gateway-command-while-the-gateway-is-stopped) unchanged: it starts the new release. Put the earlier `image.tag` and `image.digest` in your values file afterwards, so the next `helm upgrade` does not start the new release either.
+The check's messages print Compose examples; with `docker run`, pass the same environment variables with `-e`.
 
-**With Docker Compose**, run the command with the current image, then start the earlier one:
+:::
+
+:::when platform=npm
+
+Stop the gateway, check out the new release tag from [Releases](https://github.com/ArtificialAnalysis/Tokedex/releases), build it and run the catalogue check:
 
 ```bash
-docker compose stop gateway
-docker compose run --rm --no-deps gateway catalogue status --json
-docker compose run --rm --no-deps gateway catalogue restore --backup '<backup>' --acknowledge <catalogueHash>
-TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:<earlier tag> docker compose up -d gateway
+git fetch https://github.com/ArtificialAnalysis/Tokedex.git tag v<new version> --no-tags
+git checkout v<new version>
+npm install
+npm run build
+node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue check
+npm start
 ```
 
-Set `TOKEDEX_GATEWAY_IMAGE` to the earlier image wherever you keep it, so the gateway does not start the new release on its next restart.
+The check reads `.env` and `~/.tokedex`, matching `npm start`. If you set `TOKEDEX_STATE_DIR`, pass `--store <state directory>/config.json` to the check; otherwise it reads `~/.tokedex` and can report "Nothing is stored yet".
 
-Your settings, keys and users stay as they are, including changes made after the upgrade. Start the earlier image, not the new one: with `catalogue.upgrade: auto` the new release adopts its catalogue again as it starts.
+:::
+
+:::when platform=docker,npm
+
+The check's exit code tells you what to do next:
+
+| Exit code | What the new gateway would do | What to do |
+| --- | --- | --- |
+| `0` | Start. The catalogue is unchanged, needs no approval, or is approved by `TOKEDEX_CATALOGUE_ACKNOWLEDGE`. Prints model changes when the catalogue changes. | Read the list, then start the new release. |
+| `0`, starting with "Cannot check the catalogue yet" | Apply database migrations, then review the catalogue (which can still stop start-up). Scripts see `outcome: "migrates-first"` in `catalogue check --json`. | Confirm you have a backup, then start the new release. |
+| `10` | Stop, not ready: the catalogue change needs approval. Prints the model changes, review and digest. | [Approve the change](#approve-a-catalogue-change), or stay on your current release. |
+| `11` | Stop, not ready: a person must act first (for example, the image is older than the stored catalogue). | Follow the message. |
+| `12` | Refuse to start: `TOKEDEX_DATABASE_MIGRATE` is `check` or `off` and a migration is pending. | Stop the gateway, run the new image's `migrate` command, check again, then start. |
+
+If the check answers `Unknown command`, the target release predates `catalogue check`: skip it and start the new gateway, which reviews the catalogue at start-up and stops if approval is needed.
+
+:::
+
+When migrations are pending, the new gateway applies them before reviewing the catalogue. If that review stops for approval, the gateway stays stopped until you approve it, and going back requires your pre-upgrade backup. With several replicas on Kubernetes, run migrations as a separate step: see [Migrations with several replicas](/gateway/migrations).
+
+## Approve a catalogue change
+
+Read the check output for model, price and router changes, plus any entries the upgrade turns off (run `catalogue preview --json` for the full details). Approve that review using its digest:
+
+:::when platform=kubernetes
+
+```bash
+helm upgrade tokedex ./helm/tokedex -n tokedex -f release-values.yaml \
+  --set image.tag=<new version> --set image.digest=<new digest, or ""> \
+  --set catalogue.acknowledge=<review digest> --wait --timeout 10m
+```
+
+A digest never approves any other change, so `catalogue.acknowledge` is safe to leave in your values; a different change stops again with a new digest.
+
+If the pre-rollout check could not run and the new gateway stopped at start-up instead, approve it with the `helm upgrade` command above or in the browser: run the `kubectl port-forward` command printed in the gateway log (the stopped Pod is out of the Service and ingress), sign in as an Owner with a password or the master key (single sign-on is off while stopped), and choose **Approve and start** (re-entering your password or master key). If the log says recovery sign-in is unavailable, use `helm upgrade`.
+
+To decline, keep your current release. If the pre-rollout check stopped the upgrade, nothing changed; if the new gateway stopped at start-up after applying migrations, [restore your pre-upgrade backup](/gateway/backup-restore#restore-into-a-clean-place).
+
+:::
+
+:::when platform=docker,npm
+
+Add the digest to `.env`, check again, and start the new release:
+
+```bash
+TOKEDEX_CATALOGUE_ACKNOWLEDGE=<review digest>
+```
+
+The check now exits `0`. A digest never approves any other change, so the variable is safe to leave in `.env`. With `docker run`, pass it with `-e` to both the check and the gateway.
+
+If you started the new release without checking first and it stopped for approval, either set `.env` as above and restart, or (when the log offers the recovery page) open the gateway on its own machine, sign in as an Owner with a password or the master key, and choose **Approve and start**.
+
+To decline, stay on your current release. If the check stopped before start-up, nothing changed.
+
+:::
+
+:::when platform=docker
+
+Pin `TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:<release>` in `.env` and check out your previous release tag again (fetching it as above if needed) so the next `docker compose up` does not start the new image. With `docker run`, keep running your existing container.
+
+:::
+
+:::when platform=npm
+
+Check out your previous release tag (`git checkout -`), then run `npm install` and `npm start`.
+
+:::
 
 ## Check the upgraded gateway
 
+:::when platform=kubernetes
+
 ```bash
 curl -sS https://gateway.example.com/readyz
-kubectl -n tokedex logs deployment/tokedex | grep 'State backends'
-kubectl -n tokedex get deployment tokedex -o jsonpath='{.spec.template.spec.containers[0].image}'
+kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue status --json
 ```
 
-```json
-{"ok":true,"release":{"environment":"local"},"service":"tokedex"}
-```
+:::
 
-1. Check that the gateway is ready and that the `State backends` line names the storage you expect.
-2. Sign in as an Owner and check **Workspaces**, **API keys**, **Providers** and **Models & Routing**, and that **Usage** and **Observability** still show earlier activity.
-3. Send one request through each client API your applications use. It calls your provider and can incur charges.
-4. Let clients back in.
-
-Then make the new values the running values, so every later `helm upgrade` keeps the new image:
+:::when platform=docker
 
 ```bash
-mv next-values.yaml release-values.yaml
+curl -sS http://127.0.0.1:4000/readyz
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$(docker compose ps -q gateway | head -n 1)"
+docker compose exec gateway node /app/dist/cli.js catalogue status --json
 ```
+
+The second command prints the new release. If it still prints the earlier one, check `TOKEDEX_GATEWAY_IMAGE` and the checked-out tag.
+
+:::
+
+:::when platform=npm
+
+```bash
+curl -sS http://127.0.0.1:4000/readyz
+node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue status --json
+```
+
+:::
+
+1. Confirm the gateway is ready and `data.status.disabled` in the catalogue status is `[]`. Repair or remove any listed entry in **Models & Routing**.
+2. Sign in as an Owner and check **Workspaces**, **API keys**, **Providers** and **Models & Routing**.
+3. Send one request through each client API your applications use. This calls your provider and can incur charges.
 
 ## Recover a failed upgrade
 
-If the startup log says catalogue recovery is required, inference and administration are unavailable. Keep clients blocked and keep the logs of the failed run. Remove the master key and other secrets before sharing diagnostics.
+How you go back depends on how far the upgrade went:
 
-1. Check catalogue status (read-only). Set `values=next-values.yaml` and open the maintenance container. [Run a gateway command while the gateway is stopped](/gateway/recover-access#run-a-gateway-command-while-the-gateway-is-stopped)
+- **The check stopped the upgrade.** Nothing changed; keep your current release. See [An upgrade stops or fails](/gateway/troubleshooting#an-upgrade-stops-or-fails).
+- **The new release adopted its catalogue and no migration ran.** [Restore the replaced catalogue](/gateway/troubleshooting#go-back-after-an-adopted-upgrade), then start the earlier release.
+- **The new release migrated the database.** [Restore your pre-upgrade backup](/gateway/backup-restore#restore-into-a-clean-place).
 
-   ```bash
-   kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue status --json
-   ```
+:::when platform=kubernetes
 
-2. If the startup log says the upgrade needs review, read its reasons, then preview the change (read-only).
+Read [Roll back with Helm](/gateway/troubleshooting#roll-back-with-helm) before running `helm rollback`.
 
-   ```bash
-   kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue preview
-   ```
+:::
 
-3. Choose how to recover.
+:::when platform=npm
 
-   - **Apply if preview succeeds and you accept the change (writes catalogue state).** Review the proposed catalogue, router plan and entries the upgrade will disable. When a detailed comparison is unavailable, the model and key change lists are `null`. Run the write command in the maintenance container with the gateway stopped. Replace `<reviewDigest>` with the exact value from preview.
+To restore the replaced catalogue with npm, stop the gateway and run the `catalogue status` and `catalogue restore` commands from that guide using `node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js` in place of `docker compose run --rm --no-deps gateway`. Then check out the earlier release tag and run `npm install` and `npm start`.
 
-     ```bash
-     kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue apply --acknowledge '<reviewDigest>'
-     ```
+:::
 
-   - **Decline the change** by running the earlier release instead. The new release changes nothing until you apply.
+## Database migrations
 
-   - **Rebuild only when this gateway cannot read the stored catalogue (writes catalogue state).** The startup log or `catalogue status` then says the catalogue is out of sync and prints a rebuild command; a readable catalogue is replaced only through preview and apply. Run the write command in the maintenance container with the gateway stopped. Copy the full rebuild command from the startup log or from the status JSON's `data.status.message`. It already contains the SHA-256 of the stored catalogue bytes, labelled **File digest for rebuild** in Details. The catalogue revision is listed separately.
+:::when platform=kubernetes
 
-     ```bash
-     kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue rebuild --acknowledge '<stored-catalogue-digest>'
-     ```
+With one replica and the default `postgresql.migrationMode: auto`, the new gateway applies pending migrations as it starts. With several replicas, run them as a separate step: see [Migrations with several replicas](/gateway/migrations).
 
-     Rebuild keeps operator settings, keys and users. It backs up the old catalogue and its reports, then replaces the old catalogue routing, detached plan and catalogue overrides with the installed catalogue. Saved operator overrides stay in the operator store. If rebuild fails, stop and keep the status JSON and masked error for support. Remove credentials before sharing them.
+:::
 
-4. Start the repaired gateway and check it before unblocking clients. For other failures, deploy a corrected release or restore the pre-upgrade backup with the release and Secrets it was taken with.
+:::when platform=docker,npm
 
-An earlier release cannot always read state that a later one wrote, so a restore is the way back. Keep the pre-upgrade backup until you are sure you will not need to go back. Never delete the gateway's claim to clear an upgrade error: it holds keys nothing else can rebuild.
+With Postgres and the default `TOKEDEX_DATABASE_MIGRATE=auto`, the new gateway applies pending migrations as it starts.
 
-> **Warning:** `helm rollback` changes Kubernetes resources only. It leaves the database migrated and the new catalogue in the store, and an earlier release must not run against them. Restore the whole backup, or, when no migration ran, [put the replaced catalogue back](#go-back-after-an-adopted-upgrade) first.
+:::
 
-Next: [Backup and restore](/gateway/backup-restore), [Troubleshooting](/gateway/troubleshooting) or [Recover dashboard access](/gateway/recover-access).
+## What happens to the model catalogue
+
+A new release compares its catalogue against the stored one (as `catalogue preview` does), adopts it if nothing blocks it, backs up the replaced catalogue and records a change report. The review stops for approval when the update would:
+
+- turn off any saved alias, custom router, custom model or other saved entry
+- remove a model named in an API key's model list (removed models reachable only by unrestricted API keys are listed without stopping the upgrade)
+- leave a built-in router without members or a plan
+- fail to compare catalogues or read keys' model lists
+
+Set `TOKEDEX_CATALOGUE_UPGRADE=review` (or `catalogue.upgrade: review` in the chart) to require approval on every catalogue upgrade.
+
+After an adopted upgrade, the dashboard shows a **The installed catalogue was updated** banner with added, changed and removed model counts. Choose **Review catalogue changes** to inspect per-model changes, price changes, disabled entries and the backup of the replaced catalogue. An organisation Owner or Admin chooses **Acknowledge changes** to dismiss the banner; the new catalogue stays in place. You can view and dismiss the same reports with `catalogue status` and `catalogue acknowledge` in [Gateway commands](/gateway/commands).

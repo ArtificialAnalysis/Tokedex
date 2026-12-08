@@ -232,7 +232,7 @@ test("reason-bearing semantic debt preserves raw requirements and resolves only 
   );
   assert.deepEqual(
     checkRecordingEvidence(policy, present, [], new Set([id, otherId])),
-    { missing: [], extras: [] },
+    { missing: [], extras: [], known: [] },
   );
 });
 

@@ -460,7 +460,7 @@ function QuickStartKeyPanel({ quickKey, held, issuedByAdministrator, mint, enabl
   if (quickKey === null) {
     return (
       <div className="agent-key stack-tight">
-        <p>Export your existing key as <code>{KEY_VARIABLE}</code>, or create a key for this agent. The default is all permitted models with no expiry, subject to workspace policy. Save the key when it’s shown.</p>
+        <p>Export your existing key as <code>{KEY_VARIABLE}</code>, or create a key for this agent. The key gets all permitted models and expires in 30 days, or sooner if your workspace sets a shorter limit or your access ends first. Save the key when it’s shown.</p>
         <details className="agent-setup-options">
           <summary>Using custom models?</summary>
           <p>Custom models need an inherited model list that includes them or a key created with <strong>Only the models I choose</strong>.</p>
@@ -732,7 +732,7 @@ function CommandStep({ enabled, waiting, mintable, quickKey, held, servedCall, f
               <p className="notice">Keys here are issued by an administrator. Ask one for a key, then call a model with it.</p>
             ) : keyId === null && (
               <>
-                <p>Create a key for all permitted models, with no expiry, shown once. Custom models need an inherited model list that includes them or a key created with <strong>Only the models I choose</strong>.</p>
+                <p>Create a key for all permitted models that expires in 30 days, or sooner if your workspace sets a shorter limit or your access ends first. It is shown once. Custom models need an inherited model list that includes them or a key created with <strong>Only the models I choose</strong>.</p>
                 {places !== undefined && <FirstKeyWorkspacePicker choices={places} value={place} onChange={setPlace} />}
                 <span className="row">
                   <button type="button" className="btn btn-primary" disabled={!enabled || mint.pending || quickKey === undefined || (places !== undefined && place === null)} onClick={run}>

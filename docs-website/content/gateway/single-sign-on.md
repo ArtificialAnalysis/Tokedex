@@ -13,7 +13,7 @@ Describe the identity provider in a file, such as `oidc.yaml`:
 providers:
   - id: company
     displayName: Company SSO
-    issuer: https://login.example.com/oauth2/default
+    issuer: https://login.example.com
     clientId: <client-id>
     clientSecretEnv: TOKEDEX_OIDC_COMPANY_SECRET
     allowedEmailDomains: [example.com]
@@ -64,18 +64,79 @@ You need: a gateway served over [HTTPS](/gateway/https) with its public URL set,
 
 Register an OIDC application at your identity provider with the redirect URI `https://gateway.example.com/auth/v1/oidc/company/callback`. Use the `id` from your provider file in place of `company`, with up to 32 lowercase letters, digits and hyphens. Copy the issuer URL and client ID into the file. Supply the client secret through the Kubernetes Secret above and set `clientSecretEnv` to the name of the environment variable that holds it.
 
-Use the issuer exactly as the provider's tokens carry it. For Microsoft Entra ID, use your tenant's issuer: the gateway refuses the multi-tenant ones.
+Use the issuer exactly as the provider's tokens carry it.
 
 ## Provider file settings
 
 - `allowedEmailDomains` admits only those addresses. List your own domains, so only your organisation's addresses get accounts.
 - `jit: true` creates an account at a person's first sign-in. Without it, people need an invitation or a linked account.
 - `roleMapping.orgRoles` gives each organisation role to the groups listed, and a person gets the highest one: here `engineering` signs in as a Member and `tokedex-admins` as an Admin.
+- `roleMapping.sync: on_login`, the default, refuses the sign-in (`sso_no_role`) of anyone whose groups give no organisation role and no workspace binding, even if you gave them roles by hand. The last active Owner is the exception.
 - `clientSecretEnv` names the variable that holds the client secret, which must start with `TOKEDEX_OIDC_`.
+- `scim` lets the identity provider create, update and disable people, and push their groups. See [SCIM provisioning](/gateway/scim-provisioning).
 
 Mapping groups to Owner needs `allowSuperRole: true` in `roleMapping`. Leave it off and make Owners by hand, so a change to a group at the identity provider cannot hand out full control. Google's ID tokens carry no groups. With Google, invite people instead of mapping groups.
 
+A sign-in or a confirmation through the identity provider counts as recent from the ID token's `auth_time`, when the person last signed in at the provider, so one login there approves at most one staged change. A token without `auth_time` does not count, and nor does the gateway session's own start, so signing out of the gateway and in again through a live provider session confirms nothing. **Confirm it's you** asks the provider for a new login (`prompt=login`), and under either `stepUp` setting the gateway refuses an `auth_time` from more than two minutes before the round trip began. With `stepUp: accept_fresh_login`, a round trip whose token has no `auth_time` also counts, so a provider that ignores `prompt=login` can confirm with a silent redirect. The identity provider decides whether a confirmation asks for a password or for multi-factor authentication again. Approving a change that the CLI staged rests on the person reading the change on the **Approve a change** page before they approve it.
+
 Every field and sign-in rule is in the [single sign-on reference](https://github.com/ArtificialAnalysis/tokedex/blob/main/docs/user-management/README.md#5-single-sign-on).
+
+## Connect Microsoft Entra ID
+
+Use your tenant's issuer, `https://login.microsoftonline.com/<tenant-id>/v2.0`. The gateway refuses the multi-tenant ones.
+
+1. In the Microsoft Entra admin centre, register a single-tenant application with a **Web** redirect URI, such as `https://gateway.example.com/auth/v1/oidc/entra/callback` for the provider id `entra`. Its **Overview** shows the **Application (client) ID** and the **Directory (tenant) ID**. Create a client secret for it.
+2. In **Token configuration**, add the groups claim with **Group ID** and the optional ID-token claim `email`.
+3. Set **Email** for everyone who signs in. The gateway reads the address only from the `email` claim, and Entra ID sends it only for users whose **Email** is set.
+
+```yaml
+providers:
+  - id: entra
+    displayName: Microsoft Entra ID
+    issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+    clientId: <application-client-id>
+    clientSecretEnv: TOKEDEX_OIDC_ENTRA_SECRET
+    scopes: [openid, email, profile]
+    emailVerification: provider
+    allowedEmailDomains: [example.com]
+    jit: true
+    roleMapping:
+      orgRoles:
+        member: [<group-object-id>]
+```
+
+- `scopes` leaves out `groups`, which the default scopes include and Entra ID does not define. The claim from step 2 carries the groups.
+- Entra ID sends no `email_verified` claim, so `emailVerification: provider` trusts every address in `allowedEmailDomains`, which it requires. Without it, every first sign-in is refused (`sso_email_unverified`).
+- `roleMapping.orgRoles` names groups by object id, because the claim carries **Group ID**.
+
+## Connect Okta
+
+Use Okta's `default` custom authorization server, whose issuer is `https://<your-org>.okta.com/oauth2/default`. Okta's org authorization server puts no groups in the ID token.
+
+1. In the Okta Admin Console, create an app integration of the type **OIDC - OpenID Connect**, **Web Application**, with the **Authorization Code** grant and the redirect URI above. Assign the people who should sign in.
+2. Under **Security → API → Authorization Servers**, open `default`. On **Claims**, add a claim named `groups`: include it in the **ID Token**, **Always**, with the value type **Groups** and the filter **Matches regex** `.*`.
+3. On **Access Policies**, add a policy for the application with a rule that allows the Authorization Code grant. The server has no policy at first, so it refuses every token request.
+
+```yaml
+providers:
+  - id: okta
+    displayName: Okta
+    issuer: https://<your-org>.okta.com/oauth2/default
+    clientId: <client-id>
+    clientSecretEnv: TOKEDEX_OIDC_OKTA_SECRET
+    tokenEndpointAuth: client_secret_post
+    scopes: [openid, email, profile]
+    emailVerification: provider
+    allowedEmailDomains: [example.com]
+    jit: true
+    roleMapping:
+      orgRoles:
+        member: [engineering]
+```
+
+- `tokenEndpointAuth: client_secret_post` sends the client secret in the token request's body.
+- `scopes` leaves out `groups`: the `default` server has no `groups` scope and refuses a request for it. The claim from step 2 carries the groups.
+- Okta's ID token has no `email_verified` claim, so `emailVerification: provider` trusts every address in `allowedEmailDomains`, which it requires.
 
 ## Test sign-in
 
@@ -108,7 +169,13 @@ curl -sS -X POST "$TOKEDEX_URL/control/v1/sso-providers/company/check" \
 
 Select the workspace and open **Settings**. Under **Identity-provider groups**, enter a group, choose its role, then choose **Add group**. Choose **Save groups** to open **Review group changes**. Review the changes and choose **Save groups** in the dialog to apply them.
 
-The gateway applies group changes at a person's next sign-in, and never removes the last Owner. To end someone's access at once, open them in **Members** and choose **Disable**; do this as well as removing them at the identity provider, since an open session outlasts a group change.
+The gateway applies group changes at a person's next sign-in, or at once for people provisioned with [pushed groups](/gateway/scim-provisioning#push-groups), and never removes the last Owner. To end someone's access at once, open them in **Members** and choose **Disable**; do this as well as removing them at the identity provider, since an open session outlasts a group change.
+
+## Confirm it's you
+
+Some changes, such as saving group bindings or creating an admin key, ask you to confirm it's you if you signed in more than ten minutes ago. Through single sign-on, that counts from when you last signed in at your identity provider, and if the provider doesn't say when, you confirm every time. The gateway sends you to the identity provider to sign in again.
+
+Entra ID asks for your password, but by default not for MFA. Requiring MFA each time needs a Conditional Access policy, which needs Entra ID P1.
 
 ## Link an existing account
 

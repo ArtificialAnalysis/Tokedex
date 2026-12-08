@@ -128,6 +128,7 @@ export function checkRecordingEvidence(
   present: ReadonlySet<string>,
   gaps: readonly (RecordingCoordinate & { reason?: string })[] = knownGaps,
   reasoningPresent: ReadonlySet<string> = new Set(),
+  warn: (message: string) => void = console.warn,
 ) {
   const checked = policy.check(present);
   const missing = [
@@ -144,7 +145,7 @@ export function checkRecordingEvidence(
   for (const gap of gaps) {
     const id = coordinateId(gap);
     if (!policy.required.includes(id)) {
-      console.warn(
+      warn(
         `STALE NON-REQUIRED KNOWN RECORDING GAP ${id}: shrink mock/recording-known-gaps.json; not an evidence exception`,
       );
       continue;
@@ -156,7 +157,7 @@ export function checkRecordingEvidence(
     );
     if (diagnostic) {
       knownMissing.add(diagnostic);
-      console.warn(
+      warn(
         `KNOWN RECORDING GAP ${id}: ${gap.reason ?? "reviewed evidence debt"}; remains required`,
       );
     } else if (
@@ -184,7 +185,8 @@ export function checkRecordingEvidence(
       rows.length === 0 ||
       !rows.every(
         (row) =>
-          row?.model === model &&
+          row !== undefined &&
+          row.model === model &&
           row.fixtures.some((entry) => entry === `${provider}/${wire}/${key}`),
       )
     )
@@ -194,7 +196,7 @@ export function checkRecordingEvidence(
     );
     if (diagnostic) {
       knownMissing.add(diagnostic);
-      console.warn(`NOT QUALIFIED ${id}: ${rows[0]!.reason}; remains required`);
+      warn(`NOT QUALIFIED ${id}: ${rows[0]!.reason}; remains required`);
     } else
       resolved.push(
         `exact recording ${id} exists; shrink the NOT QUALIFIED list in mock/not-re-qualified.ts`,
@@ -206,5 +208,6 @@ export function checkRecordingEvidence(
       ...missing.filter((entry) => !knownMissing.has(entry)),
       ...resolved,
     ],
+    known: [...knownMissing],
   };
 }

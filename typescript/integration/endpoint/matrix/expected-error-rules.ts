@@ -222,25 +222,6 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     ]),
     status: 422,
   }),
-  // Claude Code sends its environment block as a mid-conversation system
-  // turn. MiniMax's Messages wire takes none, so best effort hoists it into
-  // the leading system prompt and reports it, and strict refuses before
-  // dispatch at exactly $.input for both M3 and M4 agent scenarios.
-  Object.freeze({
-    clients: Object.freeze(["claude-cli"]),
-    exactPaths: true,
-    fidelities: Object.freeze(["strict"]),
-    paths: Object.freeze(["$.input"]),
-    protocols: Object.freeze(["messages"]),
-    reasonFragments: Object.freeze([
-      "request cannot be represented by this deployment without losing required state:",
-    ]),
-    refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    runtimes: Object.freeze(["compiled"]),
-    scenarios: AGENT_SCENARIOS,
-    slugs: Object.freeze(["minimax/minimax-m3", "minimax/minimax-m4"]),
-    status: 422,
-  }),
   // Copilot's Responses compaction sends a prompt cache hint. gemini-3.8-flash's
   // Gemini Groups drop it only at best effort, so strict refuses the loop
   // before dispatch at exactly $.promptCache; the legacy Worker refuses it too
@@ -435,8 +416,8 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // Claude Code's Messages turns and Codex's Responses turns on the three
   // Groups that bind no tool roundtrip (meta-llama/llama-3.3-70b-instruct on
   // Messages, x-ai/grok-4.20 and x-ai/grok-4.3 on either wire): an agent turn
-  // declares tools, the Group admits none, and public admission reports only
-  // its code, so the body is the bare "request is not supported".
+  // declares tools, the Group admits none, and public admission names the
+  // missing function-tool capability.
   ...[
     { clients: ["claude-cli"], protocols: ["messages"] },
     { clients: ["codex-cli"], protocols: ["responses"] },
@@ -445,7 +426,9 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
       clients: Object.freeze(clients),
       protocols: Object.freeze(protocols),
       publicReason: "unsupported",
-      reasonFragments: Object.freeze(["request is not supported"]),
+      reasonFragments: Object.freeze([
+        "function tools and tool calls are not supported by this model",
+      ]),
       refusalOnlyTargets: Object.freeze([
         "gateway-compiled",
         "worker-compiled",
@@ -460,21 +443,29 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
       status: 422,
     }),
   ),
-  // Copilot's compaction loop on the same two Groups. Its tool turn is
-  // refused by the derived ladder instead, naming the tool, so only the
-  // compaction scenario is here.
+  // Copilot's compaction loop on llama-3.3-70b-instruct's Chat Group and
+  // grok-4.5's Responses Group. Its tool turn is refused by the derived ladder
+  // instead, naming the tool, so only the compaction scenario is here. The
+  // Chat Group refuses the loop's function tools; on Responses the summarize
+  // turn echoes the reasoning state xAI answered with, which the Group cannot
+  // take.
   ...[
     {
       protocols: ["chat-completions"],
       slugs: ["meta-llama/llama-3.3-70b-instruct"],
+      reason: "function tools and tool calls are not supported by this model",
     },
-    { protocols: ["responses"], slugs: ["x-ai/grok-4.5"] },
-  ].map(({ protocols, slugs }): Readonly<FidelityRule> =>
+    {
+      protocols: ["responses"],
+      slugs: ["x-ai/grok-4.5"],
+      reason: "provider state this model cannot take",
+    },
+  ].map(({ protocols, slugs, reason }): Readonly<FidelityRule> =>
     Object.freeze({
       clients: Object.freeze(["copilot-cli"]),
       protocols: Object.freeze(protocols),
       publicReason: "unsupported",
-      reasonFragments: Object.freeze(["request is not supported"]),
+      reasonFragments: Object.freeze([reason]),
       refusalOnlyTargets: Object.freeze([
         "gateway-compiled",
         "worker-compiled",

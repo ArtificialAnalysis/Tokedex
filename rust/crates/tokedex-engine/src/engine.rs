@@ -36,6 +36,7 @@ pub(super) struct EngineInner {
     pub(super) sleep: crate::config::Sleep,
     pub(super) tokens: crate::oauth::TokenCache,
     pub(super) jwts: crate::snowflake_keypair::Jwts,
+    pub(super) identity: Option<crate::workload_identity::Minter>,
 }
 #[derive(Clone)]
 pub struct CompiledEngine {
@@ -172,6 +173,12 @@ impl CompiledEngine {
             .continuation
             .lease_store
             .unwrap_or_else(|| Arc::new(InMemoryContinuationLeaseStore::new(now.clone())));
+        let transport = options
+            .transport
+            .unwrap_or_else(|| Arc::new(ReqwestTransport::default()));
+        let identity = options.identity_sources.map(|sources| {
+            crate::workload_identity::Minter::new(sources, transport.clone(), now.clone())
+        });
         Ok(Self {
             inner: Arc::new(EngineInner {
                 catalogue,
@@ -183,9 +190,7 @@ impl CompiledEngine {
                 custom_order,
                 fireworks_account_id: options.fireworks_account_id,
                 xiaomi_batch_origin: options.xiaomi_batch_origin,
-                transport: options
-                    .transport
-                    .unwrap_or_else(|| Arc::new(ReqwestTransport::default())),
+                transport,
                 document_transport: options
                     .document_transport
                     .unwrap_or_else(|| Arc::new(ReqwestTransport::default())),
@@ -211,6 +216,7 @@ impl CompiledEngine {
                 }),
                 tokens: crate::oauth::TokenCache::default(),
                 jwts: crate::snowflake_keypair::Jwts::default(),
+                identity,
                 lease_store: leases,
             }),
         })
@@ -307,7 +313,11 @@ impl CompiledEngine {
                         || crate::snowflake_keypair::valid_profile(self.auth_profile(operation)))
             })
     }
-    pub(super) fn credential(&self, deployment: &Value) -> Option<String> {
+    /// Whether the deployment can authorize with what is set.
+    pub(super) fn credential_ready(&self, deployment: &Value) -> bool {
+        self.credential(deployment).is_some()
+    }
+    fn credential(&self, deployment: &Value) -> Option<()> {
         if !deployment["operations"]
             .as_array()
             .into_iter()
@@ -322,6 +332,29 @@ impl CompiledEngine {
         let reference = deployment["credentialResolverRef"]["reference"].as_str()?;
         let set =
             |name: &str| (self.inner.credentials)(name).filter(|value| !value.trim().is_empty());
+        // A principal that is set decides alone: ready where this host mints for it.
+        if let Some(binding) = crate::workload_identity::binding_of(deployment)
+            && deployment["operations"]
+                .as_array()
+                .is_some_and(|operations| !operations.is_empty())
+        {
+            // The key beside a principal is not read: the principal decides alone.
+            let principal = (self.inner.credentials)(binding.reference);
+            if crate::workload_identity::workload_identity_use(
+                crate::workload_identity::principal_set(principal.as_deref()),
+                false,
+            )
+            .principal
+            {
+                let admitted = principal.is_some_and(|principal| {
+                    self.inner
+                        .identity
+                        .as_ref()
+                        .is_some_and(|minter| minter.admits(binding, &principal))
+                });
+                return admitted.then_some(());
+            }
+        }
         // A Bedrock API key stands in for an unset key pair: it alone makes a SigV4 deployment ready.
         let mut bearer_only = None;
         // A signing deployment is ready only with a checked profile, a
@@ -365,7 +398,7 @@ impl CompiledEngine {
                 bearer_only = bearer;
             }
         }
-        set(reference).or(bearer_only)
+        set(reference).or(bearer_only).map(drop)
     }
     pub(super) fn group_ready(&self, group: &Value) -> bool {
         group["deploymentIds"]
@@ -374,6 +407,6 @@ impl CompiledEngine {
             .flatten()
             .filter_map(Value::as_str)
             .filter_map(|id| self.inner.catalogue.deployment(id))
-            .any(|d| d["enabled"] == true && self.credential(d).is_some())
+            .any(|d| d["enabled"] == true && self.credential_ready(d))
     }
 }

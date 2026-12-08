@@ -97,6 +97,11 @@ async def test_public_signed_replay_boundary(
         # so the sole member must be one that needs none.
         and not _deployment(group["deploymentIds"][0]).get("slotResolverRefs")
         and "conversation.history" in group["capabilities"]
+        # A signed call continues a tool turn, so only the signature may refuse.
+        and (
+            not case.startswith("signed-call")
+            or "tools.function-roundtrip" in group["capabilities"]
+        )
         and (
             not case.startswith("xai-")
             or dialect != "openai.responses"
@@ -159,6 +164,10 @@ async def test_public_signed_replay_boundary(
             items.append(other)
         if case == "openai-foreign":
             items.insert(0, other)
+        if policy == "best_effort":
+            # An explicit best effort takes the Group's permission-only drop.
+            expected = None
+        elif case == "openai-foreign":
             expected = [
                 {
                     "code": "provider.fidelity.anthropic.encrypted_reasoning_replay",
@@ -316,14 +325,6 @@ async def test_public_signed_replay_boundary(
         ]
     elif case.startswith("signed-call"):
         items = [call, result]
-        if dialect == "anthropic.messages":
-            expected = [
-                {
-                    "path": "$.input[1]",
-                    "feature": "function call metadata/replay state",
-                    "fidelity": "unsupported",
-                }
-            ]
     elif case.startswith("result-"):
         items = [result, call]
         if case == "result-named":
@@ -367,7 +368,7 @@ async def test_public_signed_replay_boundary(
         if case != "xai-own" and policy == "strict":
             expected = [
                 {
-                    "code": "provider.degradation.xai.foreign_reasoning_state_dropped",
+                    "code": "provider.degradation.openai.foreign_reasoning_state_dropped",
                     "path": "$.input",
                     "feature": "another provider's encrypted reasoning or compaction state",
                     "fidelity": "unsupported",
@@ -391,17 +392,27 @@ async def test_public_signed_replay_boundary(
                 }
             ]
         )
-        if policy == "strict":
-            provider = "google" if dialect == "google.generate-content" else "openai"
+        # Strict keeps the item, so the codec names what the target cannot read.
+        if policy == "strict" and case == "xai-bare-chat":
             expected = [
                 {
-                    "code": f"provider.degradation.{provider}.foreign_reasoning_state_dropped",
-                    "path": "$.input",
-                    "feature": "foreign signed reasoning item",
+                    "path": "$.input[1]",
+                    "feature": "item_reference",
+                    "fidelity": "unsupported",
+                    "reason": "Chat has no exact item representation",
+                }
+            ]
+        elif policy == "strict":
+            expected = [
+                {
+                    "code": "provider.fidelity.google.encrypted_reasoning_replay",
+                    "path": "$.input[1].providerState",
+                    "relatedPaths": ["$.input[1].id"],
+                    "feature": "OpenAI encrypted reasoning or compaction replay state",
                     "fidelity": "unsupported",
                     "reason": (
-                        "The item carries another provider's signed reasoning state, "
-                        "which this target cannot read or replay."
+                        "Gemini cannot interpret or replay OpenAI encrypted reasoning "
+                        "or compaction state."
                     ),
                 }
             ]
@@ -432,8 +443,8 @@ async def test_public_signed_replay_boundary(
     sent: list[Json] = []
     decisions: list[Any] = []
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     def upstream(wire: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(wire.content))
@@ -498,7 +509,14 @@ async def test_public_signed_replay_boundary(
                 )
                 assert caught.value.phase == "request"
                 assert sent == decisions == []
-            elif case.startswith("signed-call") or capability or "-precedence-" in case:
+            # A target outside Google's domains drops the signature only when the
+            # caller permits it; an OpenAI Responses Group serves strict only.
+            elif (
+                case.startswith("signed-call")
+                and (policy == "strict" or dialect == "openai.responses")
+                or capability
+                or "-precedence-" in case
+            ):
                 with pytest.raises(GatewayError) as caught:
                     await router.create(
                         request, CallOptions(fidelity=policy, on_fidelity_decision=decisions.append)
@@ -571,6 +589,17 @@ async def test_public_signed_replay_boundary(
                         sent[0]["contents"][0]["parts"][1]["functionResponse"]["name"]
                         == "explicit-name"
                     )
+                elif case.startswith("foreign") or case == "openai-foreign":
+                    assert [loss.code for loss in decisions[0].degradations] == [
+                        "provider.degradation.anthropic.foreign_reasoning_state_dropped"
+                    ]
+                    assert "signature-fixture" not in json.dumps(sent)
+                elif case.startswith("signed-call"):
+                    assert [(loss.feature, loss.action) for loss in decisions[0].degradations] == [
+                        ("foreign signed tool call", "omit")
+                    ]
+                    assert "c2ln" not in json.dumps(sent)
+                    assert "call-fixture" in json.dumps(sent)
                 elif case == "xai-own":
                     assert sent[0]["input"][1]["encrypted_content"] == "native-cipher"
                     assert decisions[0].fidelity == "native"
@@ -645,8 +674,8 @@ async def test_public_messages_groups_span_instructions_and_input(
     sent: list[Json] = []
     decisions: list[Any] = []
 
-    def credential(_name: str) -> str:
-        return "fixture-key"
+    def credential(name: str) -> str | None:
+        return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
     def upstream(wire: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(wire.content))

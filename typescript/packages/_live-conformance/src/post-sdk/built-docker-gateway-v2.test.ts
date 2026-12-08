@@ -1,8 +1,8 @@
 import { validateCompiledAuthority as validateCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-authority';
 import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync, readdirSync } from "node:fs";
+import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
@@ -19,7 +19,7 @@ import {
   createPostSdkV2Authorization,
 } from "./binding-v2.js";
 import { createPostSdkCurrentConfigManifestV2 } from "./manifest-v2.js";
-import { buildDockerSuiteImageV2, dockerMatrixResources, removeDockerSuiteImageV2 } from "./built-docker-image-artifact.js";
+import { buildDockerSuiteImageV2, dockerSuiteImageTag, removeDockerSuiteImageV2, startSharedBuiltDockerGateway } from "./built-docker-image-artifact.js";
 import {
   createNativeTransportPortV2,
   createPreparedExecutorPortV2,
@@ -40,6 +40,7 @@ import {
   createBuiltDockerGatewayExecutionV2,
   dockerFailureDiagnosticsV2,
   dockerFailureErrorV2,
+  publishDockerCallBindingV2,
   runDockerCellWithDiagnosticsV2,
   runDockerCommandV2,
   waitForDockerGatewayV2,
@@ -159,6 +160,26 @@ test("a Docker run refuses a secret-named env value its failure diagnostics woul
     );
   }
   assert.doesNotThrow(() => assertEnvSecretsRedactedV2(["run", "--env", "OAUTH_REDIRECT_PORT=4000", "--env", "MONKEY_COUNT=3"], secrets));
+});
+
+test("each published call binding replaces the previous call's and is handed to the gateway's user in one docker exec", async () => {
+  const qa = await mkdtemp(join(tmpdir(), "docker-call-binding-"));
+  const commands: string[][] = [];
+  const dockerCommand: typeof runDockerCommandV2 = async (args) => {
+    commands.push([...args]);
+    return "";
+  };
+  try {
+    for (const binding of ["first call", "second call"]) {
+      await publishDockerCallBindingV2({ qa, container: "fixture-container", binding, signal: new AbortController().signal, dockerCommand });
+      assert.equal(await readFile(join(qa, "active-call.json"), "utf8"), binding);
+    }
+    assert.deepEqual(await readdir(qa), ["active-call.json"]);
+    const seal = ["exec", "--user", "0:0", "fixture-container", "sh", "-c", "chown node:node /qa/active-call.json && chmod 600 /qa/active-call.json"];
+    assert.deepEqual(commands, [seal, seal]);
+  } finally {
+    await rm(qa, { recursive: true, force: true });
+  }
 });
 
 function dockerControllerFixture(
@@ -451,6 +472,72 @@ test("the shared Docker gateway refuses to start a gateway whose secret env its 
   }
 });
 
+test("the shared Docker gateway starts one relay sidecar and names each call's host relay to it", async () => {
+  const steps: string[] = [];
+  const removed: string[] = [];
+  const relays: Array<Readonly<{ binding: string; upstream: string }>> = [];
+  let qa: string | undefined;
+  let sidecar: string | undefined;
+  const dockerCommand: typeof runDockerCommandV2 = async (args, input) => {
+    const [command] = args;
+    if (command === "run" && args.includes("--network-alias")) {
+      sidecar = args[args.indexOf("--name") + 1];
+      assert.equal(args[args.indexOf("--network-alias") + 1], "post-sdk-relay");
+      assert.match(readFileSync(join(qa!, "post-sdk-relay-sidecar.mjs"), "utf8"), /\/qa\/post-sdk-relay-upstream/u);
+      steps.push("run sidecar");
+    } else if (command === "run" && args.includes("--detach")) {
+      qa = /^type=bind,src=(.+),dst=\/qa$/u.exec(args.find((arg) => arg.endsWith(",dst=/qa"))!)![1];
+      steps.push("run gateway");
+    } else if (command === "run") steps.push(args.includes("--rm") && args.includes("-i") ? "reclaim state" : "prepare state");
+    else if (isInferenceKeyMint(args, input)) {
+      steps.push("mint");
+      return MINTED_KEY;
+    } else if (isPublicInvoke(args, input)) {
+      relays.push({
+        binding: (JSON.parse(readFileSync(join(qa!, "active-call.json"), "utf8")) as { proxyEndpoint: string }).proxyEndpoint,
+        upstream: readFileSync(join(qa!, "post-sdk-relay-upstream"), "utf8"),
+      });
+      steps.push("public request");
+      return invokeReport("public response");
+    } else if (isInContainerModule(args)) steps.push(input?.includes("relay listener deadline exceeded") === true ? "wait for sidecar" : "egress probe");
+    else if (command === "exec") steps.push(args.includes("dist/healthcheck.js") ? "healthcheck" : "seal binding");
+    else if (command === "rm") removed.push(args.at(-1)!);
+    else steps.push(command === "network" ? `network ${args[1]}` : command!);
+    return "";
+  };
+  const shared = await startSharedBuiltDockerGateway({ tag: "fixture-image", dockerCommand });
+  const call = (port: number) => ({
+    proxyEndpoint: `http://post-sdk-relay:${port}/post-sdk-final-fetch`,
+    relayCapability: `fixture-relay-${port}`,
+    nativeRequestPredicate: nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, POST_SDK_OFFLINE_GATEWAY_CELLS_V2[0]!.groupId, false),
+    signal: new AbortController().signal,
+    caseBinding: {} as never,
+    reservation: {} as never,
+  });
+  const publicRequest = { path: "/v1/responses", headers: {}, body: "{}" };
+  const relayCall = ["seal binding", "public request", "egress probe", "logs"];
+  try {
+    assert.deepEqual(steps.splice(0), ["prepare state", "network create", "run gateway", "healthcheck", "run sidecar", "network connect", "wait for sidecar"]);
+    await shared.gateway({ request: () => publicRequest, assertPublicWire: () => undefined }).execute(call(4321));
+    assert.deepEqual(steps.splice(0), ["mint", ...relayCall]);
+    const session = await shared.session({ nextRequest: () => publicRequest, assertResponse: () => "continue" });
+    await session.execute(call(4322));
+    await session.execute(call(4323));
+    assert.deepEqual(steps.splice(0), ["mint", ...relayCall, ...relayCall]);
+    assert.deepEqual(relays, [4321, 4322, 4323].map((port) => ({
+      binding: "http://post-sdk-relay:8080/post-sdk-final-fetch",
+      upstream: `http://host.docker.internal:${port}/post-sdk-final-fetch`,
+    })));
+    assert.deepEqual(readdirSync(qa!).sort(), ["post-sdk-docker-preload.mjs", "post-sdk-relay-sidecar.mjs", "state"], "a finished call leaves neither its binding nor its upstream");
+    assert.deepEqual(removed, [], "the sidecar outlives its calls");
+  } finally {
+    await shared.close();
+  }
+  assert.ok(sidecar !== undefined);
+  assert.deepEqual(removed, [sidecar, sidecar.replace(/-relay$/u, "")]);
+  assert.deepEqual(steps, ["network rm", "reclaim state"]);
+});
+
 test("a Docker command's output includes what reaches stdout after the CLI process has exited", async () => {
   const bin = await mkdtemp(join(tmpdir(), "post-sdk-fake-docker-"));
   const path = process.env.PATH;
@@ -481,7 +568,7 @@ test("a supplied gateway image stands in for the suite build, and teardown remov
     process.env.PATH = [bin, originalPath ?? ""].join(":");
     process.env.TOKEDEX_TEST_GATEWAY_IMAGE = "fixture-supplied:ci";
     await buildDockerSuiteImageV2();
-    const suiteTag = dockerMatrixResources?.tag;
+    const suiteTag = dockerSuiteImageTag;
     assert.ok(suiteTag !== undefined && suiteTag !== "fixture-supplied:ci");
     await removeDockerSuiteImageV2();
     const commands = readFileSync(record, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[]);

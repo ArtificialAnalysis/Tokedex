@@ -277,6 +277,18 @@ export function disabledAdminEntries(
   installed: Pick<AdminInstalledAuthority, 'authoring' | 'memberRoots' | 'admit' | 'detachedRouters'>,
   admitted?: ReturnType<AdminInstalledAuthority['admit']>,
 ) {
+  return adminEntryReport(state, installed, admitted).disabled;
+}
+
+/**
+ * The admin entries a state leaves disabled, and the custom models whose id a reviewed model, alias or built-in
+ * router serves: the gateway serves that instead and turns the custom model off.
+ */
+export function adminEntryReport(
+  state: StoreState,
+  installed: Pick<AdminInstalledAuthority, 'authoring' | 'memberRoots' | 'admit' | 'detachedRouters'>,
+  admitted?: ReturnType<AdminInstalledAuthority['admit']>,
+) {
   const admin = state.adminConfiguration!;
   const resolved = resolveAdminReferences(installed.authoring, admin.aliases);
   const compiled = (admitted?.input as CompiledProviderConfiguration | undefined) ?? compileStoredAuthoring(state.compiledAuthoring, installed.memberRoots);
@@ -296,11 +308,10 @@ export function disabledAdminEntries(
     ...routers.map((router) => router.publicModelId),
     ...Object.values(admin.aliases.addresses).flatMap((entries) => Object.keys(entries)),
   ].map(publicModelIdKey));
-  const custom = (admin.customModels ?? []).flatMap((model) => {
-    const id = storedOperatorModelId(model);
-    return id === undefined || claimed.has(publicModelIdKey(id)) ? [] : [id];
-  });
-  return [...resolved.disabled, ...disabledKeyScopes(state.config.virtualKeys ?? [], [...served, ...custom])];
+  const ids = (admin.customModels ?? []).flatMap((model) => { const id = storedOperatorModelId(model); return id === undefined ? [] : [id]; });
+  const custom = ids.filter((id) => !claimed.has(publicModelIdKey(id)));
+  return { disabled: [...resolved.disabled, ...disabledKeyScopes(state.config.virtualKeys ?? [], [...served, ...custom])],
+    customModelsShadowed: ids.filter((id) => claimed.has(publicModelIdKey(id))).sort() };
 }
 
 function reviewTransition(before: StoreState, after: StoreState, revision: string, roots: AdminInstalledAuthority['memberRoots']) {

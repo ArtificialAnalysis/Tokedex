@@ -18,6 +18,7 @@ import {
   MASTER_KEY,
   builtCliGateway,
   exerciseBuiltNodeUpstreamAuth,
+  registerSharedBuiltCli,
   runtimeBinding,
   spawnBuiltCli,
   stop,
@@ -25,7 +26,6 @@ import {
 } from './built-node-cli-artifact.js';
 import type { PostSdkOfflineGatewayCellV2 } from './cohort-v2.js';
 import { createExternalGatewayExecutorPortsV2 } from './external-gateway-executor-v2.js';
-import { createBuiltNodeGatewayExecutionV2 } from './built-node-gateway-v2.js';
 import { POST_SDK_SYNTHETIC_PROVIDER_KEYS_V2 } from './gateway-cell-fixtures-v2.js';
 import { createPrerequisitePortV2 } from './ports-v2.js';
 import { createFinalEvidenceV2, createRunControllerV2 } from './run-controller-v2.js';
@@ -82,20 +82,22 @@ test('built Node CLI refuses obsolete startup and admin commands without rewriti
   }
 });
 
-for (const row of DEFAULT_TASK_TYPE_GATEWAY_CELLS) test(`built Node CLI admits Sonnet default task metadata for ${row.clientDialectId}`, async () => {
+// The default task metadata cases run serially on one built CLI, each on a
+// fresh key; the other cases here start their own.
+const defaultTaskCli = registerSharedBuiltCli('tokedex-post-sdk-cli-default-task-');
+
+for (const row of DEFAULT_TASK_TYPE_GATEWAY_CELLS) test(`built Node CLI admits Sonnet default task metadata for ${row.clientDialectId}`, async ({ signal }) => {
   const cell = row as unknown as PostSdkOfflineGatewayCellV2;
   const fixture = await runtimeBinding({ groupId: cell.groupId, stream: false, minCalls: 2, maxCalls: 2, behaviorContractIds: ['behavior.chat.history.v1'] });
   const custom = createDefaultTaskTypeGatewayFixture(row);
-  const gateway = createBuiltNodeGatewayExecutionV2(cell, custom.session);
+  const gateway = await (await defaultTaskCli()).session(cell.id, custom.session);
   const ports = createExternalGatewayExecutorPortsV2({
     compiled: fixture.compiled, caseBinding: fixture.caseBinding, binding: fixture.portBinding,
     nativeStream: false, gateway, rawFetch: custom.rawFetch,
   });
   const prerequisite = createPrerequisitePortV2({ binding: fixture.portBinding, acquire: () => true });
   const controller = createRunControllerV2({ binding: fixture.binding, prerequisites: [prerequisite], transport: [ports.transport], executors: [ports.executor] });
-  try {
-    for (const callNumber of [1, 2]) await controller.run({ caseId: fixture.caseBinding.authority.scenario.caseId, callNumber, validateRequest: () => undefined, signal: new AbortController().signal });
-  } finally { await gateway.close(); }
+  for (const callNumber of [1, 2]) await controller.run({ caseId: fixture.caseBinding.authority.scenario.caseId, callNumber, validateRequest: () => undefined, signal });
   controller.finalize();
   custom.assertComplete();
   const evidence = createFinalEvidenceV2(controller);

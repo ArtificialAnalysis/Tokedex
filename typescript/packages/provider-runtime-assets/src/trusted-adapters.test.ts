@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { workloadIdentityBindings } from '@tokedex/provider-configuration';
 import { anthropic } from '@tokedex/anthropic';
 import { test } from 'vitest';
 import { FidelityError, type JsonValue } from '@tokedex/core/ir';
@@ -16,7 +18,7 @@ import { selectGroup, traits } from '../../provider-configuration/src/catalogue-
 import { testCatalogueRegistries } from './trusted-registries.fixtures.js';
 import { compiledCustomToolsAsStringFunctions } from '@tokedex/codecs/internal/compiled-request-guard';
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
-import { resolveAuthProfile, trustedBinding } from './trusted-adapters.js';
+import { resolveAuthProfile, trustedBinding, workloadIdentityOf } from './trusted-adapters.js';
 import { MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
 import type { MessagesNativeBlock } from '@tokedex/provider-configuration/native-registry/anthropic-messages';
 
@@ -793,4 +795,27 @@ test('Bedrock Runtime Responses host: Bedrock\'s own account and signing profile
   // Its own address, never Mantle's and never the bare Runtime host.
   assert.notEqual(host.origin, converse.origin);
   assert.ok(!host.origin.includes('bedrock-mantle'));
+});
+
+test('only a first-party implementation at its own origin has a workload identity; a host sharing its key profile never does', () => {
+  const openai = { trustedImplementationId: 'openai.direct', providerId: 'openai', providerApiOrigin: 'https://api.openai.com' };
+  assert.deepEqual(workloadIdentityOf(openai), { exchange: 'openai-token-exchange', tokenEndpoint: 'https://auth.openai.com/oauth/token', reference: 'OPENAI_WORKLOAD_IDENTITY' });
+  assert.deepEqual(workloadIdentityOf({ trustedImplementationId: 'anthropic.direct', providerId: 'anthropic', providerApiOrigin: 'https://api.anthropic.com' }), {
+    exchange: 'anthropic-jwt-bearer', tokenEndpoint: 'https://api.anthropic.com/v1/oauth/token', reference: 'ANTHROPIC_WORKLOAD_IDENTITY', anthropicBeta: 'oauth-2025-04-20',
+  });
+  assert.equal(workloadIdentityOf({ ...openai, providerApiOrigin: 'https://other.fixture.invalid' }), undefined);
+  assert.equal(workloadIdentityOf({ ...openai, providerId: 'azure' }), undefined);
+  for (const host of [...OPENAI_COMPATIBLE_HOSTS, ...MESSAGES_HOSTS] as readonly { readonly providerId: string; readonly origin: string }[]) {
+    assert.equal(workloadIdentityOf({ trustedImplementationId: `${host.providerId}.openai-compatible`, providerId: host.providerId, providerApiOrigin: host.origin }), undefined);
+    assert.equal(workloadIdentityOf({ trustedImplementationId: `${host.providerId}.messages`, providerId: host.providerId, providerApiOrigin: host.origin }), undefined);
+  }
+  // Claude on another cloud never mints, even at Anthropic's own origin.
+  for (const trustedImplementationId of ['azure.messages', 'amazon-bedrock.messages', 'anthropic.vertex']) {
+    assert.equal(workloadIdentityOf({ trustedImplementationId, providerId: 'anthropic', providerApiOrigin: 'https://api.anthropic.com' }), undefined);
+  }
+});
+
+test('the reviewed workload identity table is the one the shared minting vector gives every SDK', () => {
+  const vector = JSON.parse(readFileSync(new URL('../../../../conformance/vectors/workload-identity/minting.json', import.meta.url), 'utf8')) as { readonly bindings: unknown };
+  assert.deepEqual(vector.bindings, workloadIdentityBindings);
 });

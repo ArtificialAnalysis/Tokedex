@@ -122,7 +122,8 @@ fn engine_with(
     })
     .unwrap();
     let catalogue = &engine.inner.catalogue;
-    let mut compiled = catalogue.compiled().clone();
+    let mut runtime = catalogue.runtime().clone();
+    let mut compiled = runtime["compiled"].take();
     let group = compiled["deploymentGroups"]
         .as_array_mut()
         .unwrap()
@@ -171,7 +172,6 @@ fn engine_with(
         "compiled-provider-configuration.v1/content",
         &compiled
     ));
-    let mut runtime = catalogue.runtime().clone();
     runtime["compiled"] = compiled;
     let mut facts = catalogue.facts().clone();
     // The provider-facts row follows the deployment, as a delivery would.
@@ -536,17 +536,41 @@ fn a_deployment_outside_the_snowflake_row_is_refused_before_any_read() {
         crate::snowflake_hosts::assert_snowflake_bindings(&fixture.engine.inner.catalogue),
         Ok(())
     );
+    // The bundled catalogue beside each supplied authority is within the reviewed row,
+    // so a refusal below can only come from reading the supplied deployments.
+    assert_eq!(
+        crate::snowflake_hosts::assert_snowflake_bindings(
+            tokedex_catalogue::Catalogue::bundled().unwrap()
+        ),
+        Ok(())
+    );
     for (label, change) in &cases {
         let fixture = engine_with(environment(), Box::new(completion), change.as_ref());
-        // The installed catalogue itself, validated as an engine validates it: no credential source is consulted.
-        let error = crate::catalogue::validate_catalogue_with_bundled(
-            None,
-            &fixture.engine.inner.catalogue,
-        )
-        .err()
-        .unwrap_or_else(|| panic!("{label} admitted"));
-        let message = format!("{error:?}");
-        assert!(message.contains("Snowflake"), "{label}: {message}");
+        let catalogue = &fixture.engine.inner.catalogue;
+        // An engine validates only a supplied authority, as `catalogue_cache::admit` does
+        // for one it has not cached. It serves the bundled catalogue unvalidated, on the
+        // proof of `bundled_catalogue_passes_the_validation_that_serving_it_skips`, which
+        // covers these bindings only while validating a catalogue as the bundled one
+        // refuses them too. Neither validation is given a credential source.
+        for (validated_as, result) in [
+            (
+                "a supplied authority",
+                crate::catalogue::validate_catalogue(catalogue.compiled().clone()),
+            ),
+            (
+                "the bundled catalogue",
+                crate::catalogue::validate_catalogue_with_bundled(None, catalogue),
+            ),
+        ] {
+            let error = result
+                .err()
+                .unwrap_or_else(|| panic!("{label} admitted as {validated_as}"));
+            let message = format!("{error:?}");
+            assert!(
+                message.contains("Snowflake"),
+                "{label} as {validated_as}: {message}"
+            );
+        }
         assert!(fixture.reads.lock().unwrap().is_empty(), "{label}");
         assert_eq!(fixture.recorded.sent.lock().unwrap().len(), 0, "{label}");
     }

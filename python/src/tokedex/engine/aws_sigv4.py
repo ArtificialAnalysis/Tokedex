@@ -322,7 +322,12 @@ def aws_sigv4_signer(
 
 def _bearer_signer(token: str | None, sensitive: list[str]) -> Signer:
     """A Bedrock API key replaces the signature: no X-Amz-* header is sent with it."""
-    if not _usable(token) or re.search(r"\s", str(token)) is not None:
+    # A JSON document (a principal or a key file) is never sent as an API key.
+    if (
+        not _usable(token)
+        or re.search(r"\s", str(token)) is not None
+        or str(token).startswith(("{", "\ufeff"))
+    ):
         raise _configuration("Request authorization is unavailable")
     value = str(token)
     sensitive.append(value)

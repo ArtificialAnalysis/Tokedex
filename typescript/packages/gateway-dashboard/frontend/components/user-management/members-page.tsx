@@ -23,12 +23,13 @@ import {
   parseUserList,
   relativeTime,
   sessionOnly,
+  statusAction,
   userDrawerActions,
   userDrawerInitialTab,
   userDrawerTabs,
   valueReadFor,
 } from '../../../src/user-management/shared.js';
-import type { IdentitySettingsView, InviteView, ResetLinkView, SessionView, UserView } from '../../../src/user-management/shared-dto.js';
+import type { IdentitySettingsView, InviteView, ManagedByView, ResetLinkView, SessionView, UserView } from '../../../src/user-management/shared-dto.js';
 import { Drawer, ErrorMessage, Field, PageHead, Tabs } from '../common.js';
 import { DocumentationLink } from '../documentation-link.js';
 import { useGateway } from '../gateway.js';
@@ -286,10 +287,19 @@ function UserDrawer({ userId, onClose, onChanged }: { userId: string; onClose: (
                 ['Joined', `${formatUtc(value.createdAt)} · by ${value.via}`],
                 ['Last sign-in', `${relativeTime(value.lastSignInAt, Date.now())}${value.lastSignInMethod ? ` · ${value.lastSignInMethod}` : ''}`],
                 ['Emergency sign-in', value.breakGlass ? 'On: can sign in with a password even when single sign-on is required' : 'Off'],
+                ...(value.managedBy === null ? [] : ([['Provisioned by', provisionedBy(value.managedBy)]] as const)),
                 // The audit log is served to install-wide readers only, never to a workspace admin.
                 ...(um.canInstallWide('audit.read') ? ([['Activity', <Link key="activity" className="doc-link" href={`/events/?resourceId=${encodeURIComponent(value.id)}`}>Their changes in the audit log</Link>]] as const) : []),
               ]}
             />
+            {actions.clearProvisioning && value.managedBy !== null && (
+              <div className="row-between">
+                <span className="notice">{value.managedBy.providerId} cannot provision them, or sign them in, again until you clear its record here.</span>
+                <button type="button" className="btn btn-secondary" disabled={action.pending} onClick={() => void action.run(() => um.withStepUp(() => request(controlRequests.clearProvisioning(value.managedBy!.providerId, value.managedBy!.recordId)))).then((ok) => ok && reload())}>
+                  Allow provisioning again
+                </button>
+              </div>
+            )}
             {actions.rename && (
               <form
                 className="drawer-form"
@@ -335,9 +345,9 @@ function UserDrawer({ userId, onClose, onChanged }: { userId: string; onClose: (
           <div className="danger-zone">
             <h4>Danger zone</h4>
             <div className="row-between">
-              <span className="notice">{value.status === 'disabled' ? 'Let them sign in and use their keys again.' : 'Pause them: sessions end and their keys stop working, and enabling brings everything back.'}</span>
-              <button type="button" className="btn btn-danger" disabled={action.pending} onClick={() => setConfirm(value.status === 'disabled' ? 'enable' : 'disable')}>
-                {value.status === 'disabled' ? 'Enable' : 'Disable'}
+              <span className="notice">{disableNotice(value)}</span>
+              <button type="button" className="btn btn-danger" disabled={action.pending} onClick={() => setConfirm(statusAction(value).verb)}>
+                {statusAction(value).label}
               </button>
             </div>
             {actions.resetLink && (
@@ -573,6 +583,21 @@ function SignInTab() {
           <div className="row-between" key={provider.id}>
             <span>
               <strong>{provider.displayName}</strong> <span className="subtle">· {provider.issuerHost} · {provider.enabled ? provider.discoveryState : 'off until TOKEDEX_PUBLIC_URL is set'}</span>
+              {provider.scim !== null && (
+                <span className="subtle">
+                  {' '}· SCIM at <code>{provider.scim.path}</code>
+                  {provider.scim.waiting > 0 && ` · ${provider.scim.waiting} waiting`}
+                  {provider.scim.conflicts > 0 && ` · ${provider.scim.conflicts} joined to another account than the one they sign in to`}
+                </span>
+              )}
+              {provider.scim !== null && um.can('users.manage') && provider.scim.removedUnjoined.map((record) => (
+                <span className="row" key={record.id}>
+                  <span className="subtle">{record.userName}, deleted before anyone signed in</span>
+                  <button type="button" className="btn btn-ghost" disabled={action.pending} onClick={() => void action.run(() => um.withStepUp(() => request(controlRequests.clearProvisioning(provider.id, record.id)))).then((ok) => ok && providers.reload())}>
+                    Allow provisioning again
+                  </button>
+                </span>
+              ))}
             </span>
             <span className="row">
               <button type="button" className="btn btn-ghost" disabled={action.pending} onClick={() => void action.run(() => request(controlRequests.checkSsoProvider(provider.id))).then((ok) => ok && providers.reload())}>
@@ -676,4 +701,19 @@ function SignInTab() {
       )}
     </div>
   );
+}
+
+/** Who provisions a person over SCIM, and what their provider and an administrator say of them. */
+function provisionedBy(managedBy: ManagedByView): string {
+  if (managedBy.removed) return `${managedBy.providerId} · deleted there`;
+  const there = managedBy.idpActive ? 'active there' : 'deactivated there';
+  return managedBy.localHold ? `${managedBy.providerId} · ${there} · held disabled here` : `${managedBy.providerId} · ${there} · name and email are set there`;
+}
+
+function disableNotice(user: UserView): string {
+  const managed = user.managedBy !== null && !user.managedBy.removed ? user.managedBy : null;
+  if (managed === null) return user.status === 'disabled' ? 'Let them sign in and use their keys again.' : 'Pause them: sessions end and their keys stop working, and enabling brings everything back.';
+  if (managed.localHold) return `Release your hold. They are active again only while ${managed.providerId} says they are.`;
+  if (user.status === 'disabled') return `${managed.providerId} has deactivated them. Hold them disabled here, so its later "active" does not enable them.`;
+  return `Pause them: sessions end and their keys stop working. They stay disabled, whatever ${managed.providerId} says, until you release the hold.`;
 }

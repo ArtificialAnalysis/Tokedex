@@ -32,11 +32,7 @@ fn bounded_authority() -> (Value, String) {
         .expect("installed authority has a fallback model group");
     let model = group["publicModelId"].as_str().unwrap().to_owned();
     group["maxRequestNativeAttempts"] = json!(2);
-    compiled.as_object_mut().unwrap().remove("contentDigest");
-    compiled["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &compiled
-    ));
+    common::narrow_authority(&mut compiled, &[&model]);
     (compiled, model)
 }
 struct Recorded {
@@ -87,7 +83,9 @@ impl HttpTransport for Recorded {
 fn engine(authority: Value, transport: Arc<Recorded>) -> CompiledEngine {
     CompiledEngine::new(EngineOptions {
         authority: Some(authority),
-        credentials: Some(Arc::new(|_| Some("fixture-only-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into())
+        })),
         transport: Some(transport),
         ..Default::default()
     })
@@ -218,7 +216,9 @@ async fn typed_preservation_survives_compiled_dispatch_and_rejects_mutation_and_
         calls: Mutex::new(Vec::new()),
     });
     let engine = CompiledEngine::new(EngineOptions {
-        credentials: Some(Arc::new(|_| Some("fixture-only-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into())
+        })),
         transport: Some(transport.clone()),
         ..Default::default()
     })
@@ -268,7 +268,9 @@ async fn lifecycle_has_standard_attempt_fields_and_drop_balances_the_stream() {
     let heard = events.clone();
     let engine = CompiledEngine::new(EngineOptions {
         authority: Some(authority),
-        credentials: Some(Arc::new(|_| Some("fixture-only-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into())
+        })),
         transport: Some(transport),
         observer: Some(Arc::new(
             move |event: &tokedex_core::observers::LifecycleEvent| {
@@ -395,7 +397,9 @@ async fn text_projection_can_fall_back_after_hidden_reasoning_but_typed_chat_com
         let engine = CompiledEngine::new(EngineOptions {
             authority: Some(authority),
             transport: Some(transport.clone()),
-            credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+            })),
             ..Default::default()
         })
         .unwrap();
@@ -433,4 +437,153 @@ async fn text_projection_can_fall_back_after_hidden_reasoning_but_typed_chat_com
             assert_eq!(*transport.0.lock().unwrap(), 1);
         }
     }
+}
+
+struct UnavailableThenRefused {
+    calls: Mutex<Vec<HttpRequest>>,
+}
+#[async_trait]
+impl HttpTransport for UnavailableThenRefused {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        _: RequestContext,
+    ) -> Result<HttpResponse, RouterError> {
+        let mut calls = self.calls.lock().unwrap();
+        calls.push(request);
+        Ok(if calls.len() == 1 {
+            HttpResponse::bytes(
+                503,
+                br#"{"error":{"type":"server_error","message":"overloaded"}}"#.to_vec(),
+            )
+        } else {
+            HttpResponse::bytes(
+                400,
+                br#"{"error":{"type":"invalid_request_error","message":"bad request"}}"#.to_vec(),
+            )
+        })
+    }
+}
+#[tokio::test]
+async fn a_later_models_refusal_ends_the_walk_and_reports_the_earlier_models_failure_beside_it() {
+    let (authority, model) = bounded_authority();
+    for stream in [false, true] {
+        let transport = Arc::new(UnavailableThenRefused {
+            calls: Mutex::new(Vec::new()),
+        });
+        let engine = CompiledEngine::new(EngineOptions {
+            authority: Some(authority.clone()),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into())
+            })),
+            transport: Some(transport.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+        let request = CanonicalResponseRequest::new(model.clone(), "hello");
+        let error = if stream {
+            let mut events = engine.stream(request, CallOptions::default(), true);
+            loop {
+                match events.next().await {
+                    Some(Err(error)) => break error,
+                    Some(Ok(_)) => {}
+                    None => panic!("served"),
+                }
+            }
+        } else {
+            engine
+                .respond(request, CallOptions::default(), true)
+                .await
+                .unwrap_err()
+        };
+        assert_eq!(transport.calls.lock().unwrap().len(), 2);
+        let tokedex_engine::EngineError::Router(error) = error else {
+            panic!("{error:?}")
+        };
+        // The later refusal still decides the answer.
+        assert!(
+            matches!(
+                error.as_ref(),
+                RouterError::Provider {
+                    status_code: Some(400),
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        let message = error.to_string();
+        assert!(
+            message.starts_with("provider request failed with HTTP 400; an earlier model, "),
+            "{message}"
+        );
+        assert!(
+            message.ends_with(", failed first: provider request failed with HTTP 503"),
+            "{message}"
+        );
+    }
+}
+#[tokio::test]
+async fn a_retry_within_the_group_ending_the_walk_adds_nothing() {
+    let mut compiled = common::model_group_fixture(Catalogue::bundled().unwrap());
+    // A ModelGroup candidate that retries an unavailable host on its next one, made the only candidate.
+    let retries = |group: &Value| {
+        group["deploymentIds"].as_array().unwrap().len() >= 2
+            && group["routing"]["maxTotalNativeAttempts"].as_u64() >= Some(2)
+            && group["routing"]["withinGroupRetryableFailureClasses"]
+                .as_array()
+                .is_some_and(|classes| classes.iter().any(|class| class == "provider-unavailable"))
+    };
+    let groups = compiled["deploymentGroups"].as_array().unwrap().clone();
+    let (index, group) = compiled["modelGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .find_map(|(index, entry)| {
+            let cell = entry["clientDialects"]
+                .as_array()?
+                .iter()
+                .find(|cell| cell["clientDialectId"] == "openai.chat-completions")?;
+            cell["candidates"].as_array()?.iter().find_map(|candidate| {
+                groups
+                    .iter()
+                    .find(|group| group["groupId"] == candidate["groupId"] && retries(group))
+                    .map(|group| (index, group.clone()))
+            })
+        })
+        .expect("an installed ModelGroup has a multi-host candidate");
+    let model_group = &mut compiled["modelGroups"][index];
+    model_group["maxRequestNativeAttempts"] = json!(2);
+    for cell in model_group["clientDialects"].as_array_mut().unwrap() {
+        if cell["clientDialectId"] == "openai.chat-completions" {
+            cell["candidates"] = json!([{"groupId": group["groupId"]}]);
+        }
+    }
+    let model = model_group["publicModelId"].as_str().unwrap().to_owned();
+    compiled.as_object_mut().unwrap().remove("contentDigest");
+    compiled["contentDigest"] = json!(content_digest(
+        "compiled-provider-configuration.v1/content",
+        &compiled
+    ));
+    let transport = Arc::new(UnavailableThenRefused {
+        calls: Mutex::new(Vec::new()),
+    });
+    let error = CompiledEngine::new(EngineOptions {
+        authority: Some(compiled),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into())
+        })),
+        transport: Some(transport.clone()),
+        ..Default::default()
+    })
+    .unwrap()
+    .respond(
+        CanonicalResponseRequest::new(model, "hello"),
+        CallOptions::default(),
+        true,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(transport.calls.lock().unwrap().len(), 2);
+    assert_eq!(error.to_string(), "provider request failed with HTTP 400");
 }

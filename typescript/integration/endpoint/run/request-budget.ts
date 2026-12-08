@@ -26,8 +26,10 @@ export type TargetAnswer = {
   route: Route;
   disclosure: "missing" | "malformed" | "present";
   /**
-   * The target's whole answer ended and was delivered to the client in full:
-   * not reset, cut short, or abandoned downstream.
+   * The target's whole answer reached the client: its body ended whole and
+   * the client took all of it, or the client left only once it had been sent
+   * the answer's success terminal. Not reset, cut short, or abandoned before
+   * that.
    */
   completed: boolean;
   /**
@@ -528,11 +530,17 @@ async function openRequestBudget(
             : { reviewedChatSummary: false }),
         };
         answers.push(observed);
-        // Complete only once the upstream ended whole and the client took all of it.
+        // Complete once the upstream ended whole and the client took all of
+        // it, or once the client left on the answer's success terminal.
+        // Copilot closes a Chat stream as soon as it reads `[DONE]`, and the
+        // body's own end reaches the proxy before or after that close by
+        // chance, so the answer's evidence must not depend on which came
+        // first.
         let ended = false;
         let delivered = false;
+        let leftAtSuccessTerminal = false;
         const settle = () => {
-          observed.completed = ended && delivered;
+          observed.completed = (ended && delivered) || leftAtSuccessTerminal;
         };
         response.on("finish", () => {
           delivered = true;
@@ -559,32 +567,48 @@ async function openRequestBudget(
           bodyChunks.push(chunk);
           size += chunk.length;
         });
-        answer.on("end", () => {
-          ended = answer.complete;
-          settle();
-          const text = errorBodyText(
+        const successful = status >= 200 && status < 300;
+        const bodyText = () =>
+          errorBodyText(
             Buffer.concat(bodyChunks),
             answer.headers["content-encoding"],
           );
+        /** Reads a 2xx answer's terminal and output from the body received. */
+        const readAnswer = (text: string | undefined) => {
+          observed.terminal = truncated
+            ? "missing"
+            : answerTerminal(observed.path, text);
+          const output =
+            !truncated &&
+            text !== undefined &&
+            /\/chat\/completions$/u.test(observed.path)
+              ? chatOutput(text)
+              : undefined;
+          if (output !== undefined) observed.output = output;
+          if (summaryRequest === true) {
+            observed.reviewedChatSummary =
+              observed.terminal === "success" &&
+              text !== undefined &&
+              matchesProhibitedSummaryReply(status, text);
+          }
+        };
+        response.on("close", () => {
+          if (response.writableFinished || !successful || truncated) return;
+          // The client left before the body's end was written to it. What it
+          // had been sent is read as the answer only if that already ended
+          // on the success terminal; an answer abandoned earlier stays unread.
+          const text = bodyText();
+          if (answerTerminal(observed.path, text) !== "success") return;
+          readAnswer(text);
+          leftAtSuccessTerminal = true;
+          settle();
+        });
+        answer.on("end", () => {
+          ended = answer.complete;
+          settle();
+          const text = bodyText();
           if (status < 400) {
-            if (status >= 200 && status < 300) {
-              observed.terminal = truncated
-                ? "missing"
-                : answerTerminal(observed.path, text);
-              const output =
-                !truncated &&
-                text !== undefined &&
-                /\/chat\/completions$/u.test(observed.path)
-                  ? chatOutput(text)
-                  : undefined;
-              if (output !== undefined) observed.output = output;
-              if (summaryRequest === true) {
-                observed.reviewedChatSummary =
-                  observed.terminal === "success" &&
-                  text !== undefined &&
-                  matchesProhibitedSummaryReply(status, text);
-              }
-            }
+            if (successful) readAnswer(text);
             return;
           }
           // A body cut at the bound may hide a path, so it names none.

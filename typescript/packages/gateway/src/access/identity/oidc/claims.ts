@@ -74,6 +74,7 @@ export function normalizeClaims(provider: OidcProvider, token: IDToken): ClaimsV
   const authTime = typeof claims['auth_time'] === 'number' ? claims['auth_time'] * 1000 : undefined;
   const hd = claims['hd'];
   const hostedDomain = typeof hd === 'string' && hd.length > 0 && hd.length <= 253 ? hd.toLowerCase() : null;
+  const directoryId = provider.scim?.linkClaim === 'oid' ? shortString(claims['oid']) : undefined;
   return {
     claims: {
       providerId: provider.id,
@@ -84,6 +85,7 @@ export function normalizeClaims(provider: OidcProvider, token: IDToken): ClaimsV
       name,
       groups,
       ...(authTime === undefined ? {} : { authTime }),
+      ...(directoryId === undefined ? {} : { directoryId }),
     },
     groupsOverage,
     emailVerified,

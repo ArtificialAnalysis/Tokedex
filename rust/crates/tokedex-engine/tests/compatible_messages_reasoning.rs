@@ -17,7 +17,7 @@ use tokedex_core::transport::HttpTransport;
 use tokedex_core::types::ChatRequest;
 use tokedex_engine::EngineOptions as RouterOptions;
 
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 
 struct Recorded(Mutex<Vec<Value>>);
 
@@ -50,11 +50,7 @@ fn caller_messages_cases() -> Vec<(Value, String, String)> {
                 .iter_mut()
                 .find(|row| row["groupId"] == group["groupId"])
                 .unwrap()["publicModelId"] = json!("fixture-caller-messages");
-            authority.as_object_mut().unwrap().remove("contentDigest");
-            authority["contentDigest"] = json!(content_digest(
-                "compiled-provider-configuration.v1/content",
-                &authority
-            ));
+            common::narrow_authority(&mut authority, &["fixture-caller-messages"]);
             Some((
                 authority,
                 deployment["credentialResolverRef"]["reference"]
@@ -262,11 +258,7 @@ async fn compiled_compatible_messages_reasoning_uses_the_selected_wire_before_di
             .iter_mut()
             .find(|row| row["groupId"] == group["groupId"])
             .unwrap()["publicModelId"] = json!("fixture-compatible-messages");
-        authority.as_object_mut().unwrap().remove("contentDigest");
-        authority["contentDigest"] = json!(content_digest(
-            "compiled-provider-configuration.v1/content",
-            &authority
-        ));
+        common::narrow_authority(&mut authority, &["fixture-compatible-messages"]);
         let credential = deployment["credentialResolverRef"]["reference"]
             .as_str()
             .unwrap()

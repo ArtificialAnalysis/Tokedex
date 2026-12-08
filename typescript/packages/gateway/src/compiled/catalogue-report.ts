@@ -5,14 +5,11 @@ import type { CompiledGatewayAuthoring } from './authoring.js';
 import { authoringDigest } from './admin-configuration.js';
 import { disabledAdminEntries, type AdminInstalledAuthority } from './admin-lifecycle.js';
 import type { StoreState } from '../config/store-state.js';
-import { CatalogueArtifactSchema } from '@tokedex/provider-configuration';
 import { ModelMetadataArtifactSchema } from '@tokedex/provider-configuration/model-metadata';
 
 /** Compare sealed catalogue facts, never runtime-maintained model or price tables. */
 export function catalogueUpgradeReport(before: CompiledGatewayAuthoring, after: CompiledGatewayAuthoring, state: StoreState,
-  facts: Pick<CatalogueUpgradeReport, 'id' | 'backup' | 'timestamp'>, installed: Pick<AdminInstalledAuthority, 'memberRoots' | 'admit' | 'detachedRouters'>): CatalogueUpgradeReport {
-  const oldModels = new Set(CatalogueArtifactSchema.parse(before.catalogue).models.map((model) => model.modelId));
-  const newModels = new Set(CatalogueArtifactSchema.parse(after.catalogue).models.map((model) => model.modelId));
+  facts: Pick<CatalogueUpgradeReport, 'id' | 'backup' | 'timestamp' | 'modelsAdded' | 'modelsRemoved'>, installed: Pick<AdminInstalledAuthority, 'memberRoots' | 'admit' | 'detachedRouters'>): CatalogueUpgradeReport {
   const prices = (authoring: CompiledGatewayAuthoring) => {
     const metadata = authoring.modelMetadata === undefined ? undefined : ModelMetadataArtifactSchema.parse(authoring.modelMetadata);
     return new Map((metadata?.endpoints ?? []).map((endpoint) => [endpoint.endpointId, {
@@ -26,8 +23,6 @@ export function catalogueUpgradeReport(before: CompiledGatewayAuthoring, after: 
   const previous = prices(before);
   const next = prices(after);
   return { ...facts, source: authoringDigest(before), target: authoringDigest(after), acknowledgedAt: null,
-    modelsAdded: [...newModels].filter((id) => !oldModels.has(id)).sort(),
-    modelsRemoved: [...oldModels].filter((id) => !newModels.has(id)).sort(),
     priceChanges: [...new Set([...previous.keys(), ...next.keys()])].sort().filter((id) => !isDeepStrictEqual(previous.get(id), next.get(id)))
       .map((endpointId) => ({ endpointId, before: previous.get(endpointId) ?? null, after: next.get(endpointId) ?? null })),
     disabled: disabledAdminEntries(state, { authoring: after, admit: installed.admit,

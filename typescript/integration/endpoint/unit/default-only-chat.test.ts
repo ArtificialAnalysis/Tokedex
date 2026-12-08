@@ -28,7 +28,7 @@ import {
 
 /** Synthetic default-only trait with explicit effort-only, not tool-loss, permission. */
 function fixture(effortPermission = true) {
-  const source = readCatalogue(TEST_CATALOGUE_PATH);
+  const source = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const selected = selectGroup(
     source,
     traits.onProvider("deepinfra"),

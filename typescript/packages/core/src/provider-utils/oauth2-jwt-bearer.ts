@@ -38,13 +38,15 @@ export interface OAuth2JwtBearerExchanger {
 }
 
 /** Why an exchange with the token endpoint failed. */
-export type CredentialExchangeFailure = 'http-status' | 'network' | 'timeout' | 'redirect' | 'malformed-response';
+export type CredentialExchangeFailure = 'http-status' | 'network' | 'timeout' | 'redirect' | 'malformed-response' | 'source-unavailable' | 'identity-token-spent';
 
 const FAILURE_MESSAGES: Readonly<Record<Exclude<CredentialExchangeFailure, 'http-status'>, string>> = {
   network: 'network',
   timeout: 'timeout',
   redirect: 'redirect',
   'malformed-response': 'malformed response',
+  'source-unavailable': 'identity source unavailable',
+  'identity-token-spent': 'identity token already exchanged',
 };
 
 /** The one message invalid service-account material is refused with, as a configuration error. */
@@ -225,10 +227,12 @@ async function tokenBody(reader: ReadableStreamDefaultReader<Uint8Array>, deadli
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new CredentialExchangeError('malformed-response'); }
 }
 
-async function exchange(options: OAuth2JwtBearerExchangerOptions, profile: OAuth2JwtBearerAuthProfile, account: ServiceAccount, signingKey: CryptoKey): Promise<IssuedToken> {
-  const issuedAt = Math.floor(options.now() / 1000);
-  const assertion = await signedAssertion(profile, account, signingKey, issuedAt);
-  const timeoutMs = profile.exchangeTimeoutSeconds * 1000;
+/**
+ * Posts one token request and returns the whole response body text. Redirects,
+ * a non-2xx status, an oversized or non-UTF-8 body and the deadline each fail
+ * with a closed CredentialExchangeError; the body of a failed response is never read.
+ */
+export async function postTokenRequest(fetchImpl: typeof fetch, url: string, init: { readonly headers: Readonly<Record<string, string>>; readonly body: string }, timeoutMs: number): Promise<string> {
   const deadlineAt = Date.now() + timeoutMs;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -245,12 +249,8 @@ async function exchange(options: OAuth2JwtBearerExchangerOptions, profile: OAuth
   try {
     let response: Response;
     try {
-      response = await bounded(Promise.resolve().then(() => options.fetch(profile.tokenEndpoint, {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-        body: new URLSearchParams({ grant_type: GRANT_TYPE, assertion }).toString(),
-        redirect: 'manual',
-        signal: controller.signal,
+      response = await bounded(Promise.resolve().then(() => fetchImpl(url, {
+        method: 'POST', headers: { ...init.headers }, body: init.body, redirect: 'manual', signal: controller.signal,
       })));
     } catch (error) {
       if (isCredentialExchangeError(error)) throw error;
@@ -266,15 +266,24 @@ async function exchange(options: OAuth2JwtBearerExchangerOptions, profile: OAuth
     }
     if (response.body === null) throw new CredentialExchangeError('malformed-response');
     try { reader = response.body.getReader(); } catch { throw new CredentialExchangeError('network'); }
-    const text = await bounded(tokenBody(reader, deadlineAt));
-    const issued = issuedToken(text, profile, issuedAt * 1000);
-    // A token whose cut-off passed while it was being issued is never served.
-    if (options.now() >= issued.usableUntilMs) throw new CredentialExchangeError('malformed-response');
-    return issued;
+    return await bounded(tokenBody(reader, deadlineAt));
   } finally {
     clearTimeout(timer);
     if (reader !== undefined) void reader.cancel().catch(() => undefined);
   }
+}
+
+async function exchange(options: OAuth2JwtBearerExchangerOptions, profile: OAuth2JwtBearerAuthProfile, account: ServiceAccount, signingKey: CryptoKey): Promise<IssuedToken> {
+  const issuedAt = Math.floor(options.now() / 1000);
+  const assertion = await signedAssertion(profile, account, signingKey, issuedAt);
+  const text = await postTokenRequest(options.fetch, profile.tokenEndpoint, {
+    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    body: new URLSearchParams({ grant_type: GRANT_TYPE, assertion }).toString(),
+  }, profile.exchangeTimeoutSeconds * 1000);
+  const issued = issuedToken(text, profile, issuedAt * 1000);
+  // A token whose cut-off passed while it was being issued is never served.
+  if (options.now() >= issued.usableUntilMs) throw new CredentialExchangeError('malformed-response');
+  return issued;
 }
 
 async function materialDigest(material: string): Promise<string> {

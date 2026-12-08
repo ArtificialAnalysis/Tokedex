@@ -645,7 +645,7 @@ test("required first-turn selection excludes an unknown host and ordinary tool c
 async function assertSelectedToolContinuation(
   fidelity: "strict" | "best_effort",
 ) {
-  const source = readCatalogue(TEST_CATALOGUE_PATH);
+  const source = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const group = source.compiled.deploymentGroups.find(
     (entry) => entry.groupId === "fixture-multi-host-chat",
   )!;

@@ -631,7 +631,9 @@ test("matrix effort rules pair distinct reasoning contracts without imposing a s
 });
 
 test("heterogeneous shared public IDs derive host membership without borrowing another host's Groups", () => {
-  const authority = readCatalogue(TEST_CATALOGUE_PATH).compiled;
+  const authority = structuredClone(
+    readCatalogue(TEST_CATALOGUE_PATH).compiled,
+  );
   const template = authority.deploymentGroups.find(
     (group) => group.clientDialectId === "openai.chat-completions",
   )!;
@@ -700,7 +702,7 @@ test("heterogeneous shared public IDs derive host membership without borrowing a
 });
 
 test("matrix construction accepts a shared public ID across heterogeneous host members without inventing sibling dialects", async () => {
-  const catalogue = readCatalogue(TEST_CATALOGUE_PATH);
+  const catalogue = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const group = catalogue.compiled.deploymentGroups.find(
     (group) => group.groupId === "fixture-multi-host-chat",
   )!;
@@ -968,7 +970,7 @@ import {
 } from "../run/run.ts";
 
 test("explicit matrix subsets validate only requested direct groups while defaults audit all authority", async () => {
-  const catalogue = readCatalogue(TEST_CATALOGUE_PATH);
+  const catalogue = structuredClone(readCatalogue(TEST_CATALOGUE_PATH));
   const slug = catalogue.compiled.deploymentGroups.find(
     (group) =>
       group.groupId === "openai-fixture-openai-responses-native-responses",

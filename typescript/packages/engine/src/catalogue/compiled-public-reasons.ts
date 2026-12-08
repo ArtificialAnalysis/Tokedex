@@ -12,6 +12,26 @@ function quotedList(values: readonly string[]): string {
   return values.map((value) => JSON.stringify(value)).join(' or ');
 }
 
+/**
+ * What each requested capability a model may lack asks for, in the caller's
+ * terms. Capability ids are closed catalogue identifiers, never caller text.
+ */
+const CAPABILITY_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
+  'reasoning.signed-state': 'the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history',
+  'reasoning.redacted-state': 'the conversation history carries redacted reasoning this model cannot take, such as reasoning another model produced; remove it from the history',
+  'continuation.signed-tool-state': 'the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history',
+  'continuation.provider-state': 'the conversation history carries provider state this model cannot take, such as encrypted reasoning another model produced; remove it from the history',
+  'reasoning.per-message-effort': 'a per-message reasoning effort is not supported by this model; omit it',
+  'reasoning.include-thoughts': 'returning the model\'s thoughts is not supported by this model; omit the request for them',
+  'reasoning.control': 'reasoning controls are not supported by this model; omit them',
+  'conversation.history': 'conversation history is not supported by this model; send a single turn',
+  'conversation.explicit-cache-breakpoints': 'prompt cache breakpoints are not supported by this model; omit them',
+  'streaming.lifecycle': 'streaming is not supported by this model; send the request without streaming',
+  'tools.function-roundtrip': 'function tools and tool calls are not supported by this model',
+  'tools.custom-roundtrip': 'custom tool calls are not supported by this model',
+  'tools.namespace': 'tool namespaces are not supported by this model',
+});
+
 /** The public wording of each admission refusal reason, the same on every gateway variant. */
 export const COMPILED_GROUP_PUBLIC_REASON_MESSAGES: Readonly<Record<CompiledGroupPublicReason, (tool: string, values?: readonly string[], omitted?: boolean) => string>> = Object.freeze({
   'provider-confined': () => 'no provider permitted by the configured provider limit can serve this model',
@@ -40,6 +60,7 @@ export const COMPILED_GROUP_PUBLIC_REASON_MESSAGES: Readonly<Record<CompiledGrou
   'continuation-state-unavailable': () => 'this tool result continues a turn whose router-held state is missing or incomplete (it expired, its deployment or configuration changed, or the history carries provider reasoning state this route could send to another credential); resend the conversation without provider reasoning state, or start a new turn',
   'file-reference-incompatible-route': () => 'an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there',
   'file-reference-ambiguous-owner': () => 'an uploaded file ID names no account, and this model is served through more than one account that could hold it, so the router sends it to none; send the file inline or by URL, or address a model served through one account',
+  'capability-unadmitted': (_tool, values = []) => CAPABILITY_REFUSALS[values[0] ?? ''] ?? `this request needs ${values[0] === undefined ? 'a capability' : `the capability "${values[0]}"`}, which this model does not support`,
   'replayed-tool-signature-requires-best-effort': () => 'a replayed tool call\'s signature cannot be restored, because the conversation before it changed since this router returned it (for example, the client compacted its history); this model then serves the call only at best effort, with the provider\'s placeholder signature, and reported; send x-tokedex-fidelity-policy: best_effort',
 });
 

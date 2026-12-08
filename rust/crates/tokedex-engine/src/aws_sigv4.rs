@@ -312,7 +312,16 @@ pub(crate) fn bearer_reference(profile: &Value) -> Option<&str> {
 
 /// A Bedrock API key as sent: usable, and a single token.
 pub(crate) fn bearer_token(value: Option<String>) -> Option<String> {
-    value.filter(|token| usable(token) && !token.chars().any(char::is_whitespace))
+    value.filter(|token| {
+        usable(token) && !token.chars().any(char::is_whitespace) && !json_document(token)
+    })
+}
+
+/// A JSON document (a workload-identity principal, a service-account key) is never sent as a key.
+pub(crate) fn json_document(value: &str) -> bool {
+    value
+        .trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+        .starts_with('{')
 }
 
 /// The region is the second DNS label of every reviewed AWS endpoint.

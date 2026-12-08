@@ -42,6 +42,7 @@ import {
   MASTER_KEY,
   PROVIDER_SECRET,
   SENTINELS,
+  writeScimProvider,
   USER_MANAGEMENT_REVEAL_ROUTES,
   VIRTUAL_KEY,
   WORKSPACES_REVEAL_ROUTES,
@@ -175,7 +176,7 @@ describe('sentinel canary: no secret reaches any surface, and each is revealed o
     // probe would fail authentication and make the success-path scan vacuous.
     const gateway = await bootGateway(
       laneHome,
-      { TOKEDEX_VERIFIER_ROOT: V2_VERIFIER_ROOT, TOKEDEX_PASSWORD_PEPPER: CANARY_PASSWORD_PEPPER },
+      { TOKEDEX_VERIFIER_ROOT: V2_VERIFIER_ROOT, TOKEDEX_PASSWORD_PEPPER: CANARY_PASSWORD_PEPPER, ...(await writeScimProvider(laneRoot)) },
       laneUpstream,
     );
     try {
@@ -193,6 +194,11 @@ describe('sentinel canary: no secret reaches any surface, and each is revealed o
   afterAll(async () => {
     await laneUpstream?.close();
     await rm(laneRoot, { recursive: true, force: true });
+  });
+
+  it('pushed through SCIM with the provider\'s token, and refused the token as an id before journaling it', () => {
+    assert.deepEqual(surfaces.scim, { create: 201, list: 200, 'token as id': 404, 'master key': 401, delete: 204 });
+    assert.ok(laneFiles.some((file) => file.text.includes('scim_sync')), 'the pushes were journaled, so the journal was scanned');
   });
 
   it('drove every registered reveal, and each revealed a token no cache may keep', () => {

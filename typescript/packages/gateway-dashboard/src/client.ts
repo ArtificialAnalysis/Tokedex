@@ -12,8 +12,8 @@
 
 import { JSON_HEADERS, get, num, numOrNull, queryString, str, strOrNull, strings } from './client-kit.js';
 import { CLIENT_DIALECTS, type ModelCandidate } from './model-choice.js';
-export type { CatalogueRouterChange, CatalogueRouterRow, CatalogueUpgradeReport } from './catalogue-report.js';
-export { parseCatalogueReports } from './catalogue-report.js';
+export type { CatalogueModelChange, CatalogueRouterChange, CatalogueRouterRow, CatalogueUpgradeReport } from './catalogue-report.js';
+export { CATALOGUE_REQUEST_HANDLING_ONLY, catalogueChangeCounts, catalogueChangeLine, foldCatalogueChanges, parseCatalogueModelChanges, parseCatalogueReports } from './catalogue-report.js';
 
 // Type-only import of the frozen DASH0 observability read contracts (erased by
 // tsc under verbatimModuleSyntax, so the served client.js carries no runtime
@@ -955,6 +955,10 @@ export interface KeyView {
   readonly configuration?: readonly ProviderConfigurationMethod[];
   readonly fieldOnly?: true;
   readonly setting?: { readonly label: string; readonly value: string | null };
+  /** What is wrong with how this Provider's credentials are set, and what to do: the gateway's words, as it logs them. */
+  readonly warning?: string;
+  /** This key, or its key pool, is set but not used, because the principal `by` takes precedence. */
+  readonly ignored?: { readonly by: string; readonly what: 'key' | 'key pool' | 'key and key pool' };
 }
 
 export interface ProviderConfigurationMethod {
@@ -989,6 +993,16 @@ export function credentialStatus(key: Pick<KeyView, 'source'>): { readonly confi
   if (key.source === 'store') return { configured: true, label: 'Stored in the gateway', tone: 'ok' };
   if (key.source === 'environment') return { configured: true, label: 'From the environment', tone: 'ok' };
   return { configured: false, label: 'Not configured', tone: 'err' };
+}
+
+/**
+ * What a credential's row warns about, in the gateway's words, or null: a key
+ * ignored beside a workload identity principal (`tone: 'warn'`), or a
+ * credential the gateway cannot use (`tone: 'err'`).
+ */
+export function credentialNotice(key: Pick<KeyView, 'warning' | 'ignored'>): { readonly tone: 'warn' | 'err'; readonly text: string } | null {
+  if (key.warning === undefined) return null;
+  return { tone: key.ignored === undefined ? 'err' : 'warn', text: key.warning };
 }
 
 /** The providers a credential feeds, by their display names, or null for a key no binding claims. */
@@ -1032,6 +1046,10 @@ export function parseKeys(json: unknown): ReadonlyArray<KeyView> {
       ...(value.fieldOnly === true ? { fieldOnly: true } : {}),
       ...(isObject(setting) && typeof setting.label === 'string' && (setting.value === null || typeof setting.value === 'string')
         ? { setting: { label: setting.label, value: setting.value } } : {}),
+      ...(typeof value.warning === 'string' && value.warning !== '' ? { warning: value.warning } : {}),
+      ...(isObject(value.ignored) && typeof value.ignored.by === 'string' && value.ignored.by !== ''
+        && (value.ignored.what === 'key' || value.ignored.what === 'key pool' || value.ignored.what === 'key and key pool')
+        ? { ignored: { by: value.ignored.by, what: value.ignored.what } } : {}),
     };
   });
 }
@@ -2419,6 +2437,8 @@ export interface CustomModelRow {
   readonly listed: boolean;
   readonly status: CustomModelStatus;
   readonly reason?: string;
+  /** The catalogue serves this id: the gateway routes it to the catalogue model and turned this one off. */
+  readonly shadowed?: true;
 }
 
 /** Joins the admin declarations with the data plane's serving status. */
@@ -2510,6 +2530,7 @@ export function parseCustomModels(declarations: unknown, status: unknown): Reado
       listed: value.listed !== false,
       status,
       ...(typeof report?.problem?.message === 'string' ? { reason: report.problem.message } : {}),
+      ...(report?.problem?.code === 'reviewed_address_collision' ? { shadowed: true as const } : {}),
     };
   });
 }

@@ -21,7 +21,9 @@ fn admitted_authority_snapshot_cannot_mask_tampering_or_share_credentials() {
     let authority = Catalogue::bundled().unwrap().compiled().clone();
     let ready = Router::new(RouterOptions {
         authority: Some(authority.clone()),
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         ..Default::default()
     })
     .unwrap();
@@ -45,7 +47,9 @@ fn admitted_authority_snapshot_cannot_mask_tampering_or_share_credentials() {
     );
     let accepted = Router::new(RouterOptions {
         authority: Some(authority.clone()),
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         ..Default::default()
     })
     .unwrap();
@@ -110,7 +114,9 @@ fn narrowed_batch_transport_changes_discovery_and_planning_without_rebinding_end
         }
         CompiledEngine::new(RouterOptions {
             authority: Some(seal(authority)),
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             ..Default::default()
         })
     };
@@ -182,7 +188,9 @@ fn regional_batch_target_uses_only_the_installed_host_template() {
     let engine = |origin: &str, authority: Option<Value>| {
         CompiledEngine::new(RouterOptions {
             authority,
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             xiaomi_batch_origin: Some(origin.to_owned()),
             ..Default::default()
         })
@@ -224,27 +232,19 @@ fn regional_batch_target_uses_only_the_installed_host_template() {
     );
 }
 
-fn collect_ids(value: &Value, key: &str, ids: &mut BTreeSet<String>) {
-    match value {
-        Value::Array(values) => {
-            for value in values {
-                collect_ids(value, key, ids);
-            }
-        }
-        Value::Object(members) => {
-            for (name, value) in members {
-                if name == key {
-                    if let Some(id) = value.as_str() {
-                        ids.insert(id.into());
-                    } else if let Some(values) = value.as_array() {
-                        ids.extend(values.iter().filter_map(Value::as_str).map(str::to_owned));
-                    }
-                }
-                collect_ids(value, key, ids);
-            }
-        }
-        _ => {}
-    }
+fn is_standalone_chat_group(group: &Value) -> bool {
+    group["enabled"] == true
+        && group["addressable"] != false
+        && group["clientDialectId"] == "openai.chat-completions"
+        && group["operation"]["providerDialectId"] == "openai.chat-completions"
+        && group["deploymentIds"].as_array().unwrap().len() == 1
+        && group["routing"]["fallbackRules"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+        && group["routing"]["capabilityRoutes"]
+            .as_array()
+            .is_none_or(Vec::is_empty)
 }
 
 fn selected_authority() -> (Value, Value) {
@@ -253,128 +253,36 @@ fn selected_authority() -> (Value, Value) {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|group| {
-            group["enabled"] == true
-                && group["addressable"] != false
-                && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
-                && group["deploymentIds"].as_array().unwrap().len() == 1
-                && group["routing"]["fallbackRules"]
-                    .as_array()
-                    .unwrap()
-                    .is_empty()
-                && group["routing"]["capabilityRoutes"]
-                    .as_array()
-                    .is_none_or(Vec::is_empty)
-        })
+        .find(|group| is_standalone_chat_group(group))
         .expect("installed standalone Chat Group");
     selected["publicModelId"] = json!("fixture-subset-authority");
-    let mut group_ids = BTreeSet::from([selected["groupId"].as_str().unwrap().to_owned()]);
 
     // Keep one complete authored ModelGroup for each installed strategy so all
-    // registry identities remain present, then close its Group references.
-    let model_groups = source["modelGroupStrategies"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|strategy| {
-            source["modelGroups"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|group| group["modelGroupStrategy"] == *strategy)
-                .min_by_key(|group| {
-                    let mut ids = BTreeSet::new();
-                    collect_ids(&group["models"], "groupId", &mut ids);
-                    (ids.len(), group["modelGroupId"].as_str().unwrap())
-                })
-                .expect("authored Group for every installed strategy")
-                .clone()
-        })
-        .collect::<Vec<_>>();
-    collect_ids(&json!(model_groups), "groupId", &mut group_ids);
-    loop {
-        let before = group_ids.len();
-        for group in source["deploymentGroups"]
+    // registry identities remain present.
+    let mut models = vec!["fixture-subset-authority"];
+    models.extend(
+        source["modelGroupStrategies"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|group| group_ids.contains(group["groupId"].as_str().unwrap()))
-            .cloned()
-            .collect::<Vec<_>>()
-        {
-            collect_ids(&group["routing"], "groupId", &mut group_ids);
-            collect_ids(&group["routing"], "fallbackGroupIds", &mut group_ids);
-        }
-        if before == group_ids.len() {
-            break;
-        }
-    }
-    let groups = source["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|group| group_ids.contains(group["groupId"].as_str().unwrap()))
-        .cloned()
-        .collect::<Vec<_>>();
-    let deployment_ids = groups
-        .iter()
-        .flat_map(|group| group["deploymentIds"].as_array().unwrap())
-        .filter_map(Value::as_str)
-        .collect::<BTreeSet<_>>();
-    let deployments = source["deployments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|deployment| deployment_ids.contains(deployment["deploymentId"].as_str().unwrap()))
-        .cloned()
-        .collect::<Vec<_>>();
+            .map(|strategy| {
+                source["modelGroups"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|group| group["modelGroupStrategy"] == *strategy)
+                    .min_by_key(|group| {
+                        let mut ids = BTreeSet::new();
+                        common::collect_ids(&group["models"], &["groupId"], &mut ids);
+                        (ids.len(), group["modelGroupId"].as_str().unwrap())
+                    })
+                    .expect("authored Group for every installed strategy")["publicModelId"]
+                    .as_str()
+                    .unwrap()
+            }),
+    );
     let mut subset = source.clone();
-    subset["deploymentGroups"] = json!(groups);
-    subset["deployments"] = json!(deployments);
-    subset["modelGroups"] = json!(model_groups);
-    for (field, nested) in [
-        ("projectionContracts", "projectionContract"),
-        ("routingStrategies", "routingStrategy"),
-    ] {
-        subset[field] = json!(
-            source[field]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|row| groups.iter().any(|group| group[nested] == **row))
-                .cloned()
-                .collect::<Vec<_>>()
-        );
-    }
-    let mut contracts = BTreeSet::new();
-    let mut domains = BTreeSet::new();
-    let bindings = json!([
-        groups,
-        deployments,
-        subset["projectionContracts"],
-        subset["routingStrategies"]
-    ]);
-    collect_ids(&bindings, "behaviorContractId", &mut contracts);
-    collect_ids(&bindings, "parameterDomainId", &mut domains);
-    for (field, id, selected) in [
-        (
-            "behaviorContractDefinitions",
-            "behaviorContractId",
-            contracts,
-        ),
-        ("parameterDomainDefinitions", "parameterDomainId", domains),
-    ] {
-        subset[field] = json!(
-            source[field]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|row| selected.contains(row[id].as_str().unwrap()))
-                .cloned()
-                .collect::<Vec<_>>()
-        );
-    }
+    common::narrow_authority(&mut subset, &models);
     assert_eq!(subset["revisionInputs"], source["revisionInputs"]);
     assert!(
         subset["parameterDomainDefinitions"]
@@ -390,8 +298,48 @@ fn selected_authority() -> (Value, Value) {
     (seal(source), seal(subset))
 }
 
+// The installed authority carries no ModelGroups, so narrowing it must add
+// none. One standalone Chat Group is authored to fall back to another.
+fn fallback_authority() -> (Value, Value) {
+    let mut source = Catalogue::bundled().unwrap().compiled().clone();
+    let mut standalone = source["deploymentGroups"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .filter(|group| is_standalone_chat_group(group));
+    let root = standalone.next().expect("installed standalone Chat Group");
+    let fallback = standalone.next().expect("a second standalone Chat Group");
+    let group_ids = [&*root, &*fallback].map(|group| group["groupId"].as_str().unwrap().to_owned());
+    root["publicModelId"] = json!("fixture-fallback-authority");
+    root["routing"]["fallbackRules"] = json!([
+        {"failureClassId":"provider-unavailable","fallbackGroupIds":[fallback["groupId"]]}
+    ]);
+    root["routing"]["maxRequestNativeAttempts"] = json!(2);
+    let mut subset = source.clone();
+    common::narrow_authority(&mut subset, &["fixture-fallback-authority"]);
+    let members = |authority: &Value| -> BTreeSet<String> {
+        authority.as_object().unwrap().keys().cloned().collect()
+    };
+    assert_eq!(
+        members(&subset),
+        members(&source),
+        "narrowing leaves a member the authority lacks absent"
+    );
+    let retained: BTreeSet<_> = subset["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| group["groupId"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(retained, BTreeSet::from(group_ids));
+    (seal(source), subset)
+}
+
 #[derive(Default)]
-struct Recorded(Mutex<Vec<Value>>);
+struct Recorded {
+    requests: Mutex<Vec<Value>>,
+    unavailable_attempts: usize,
+}
 #[async_trait]
 impl HttpTransport for Recorded {
     async fn send(
@@ -400,7 +348,11 @@ impl HttpTransport for Recorded {
         _: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
         let streaming = request.body["stream"] == true;
-        self.0.lock().unwrap().push(request.body);
+        let mut requests = self.requests.lock().unwrap();
+        requests.push(request.body);
+        if requests.len() <= self.unavailable_attempts {
+            return Ok(HttpResponse::bytes(503, "{}"));
+        }
         Ok(HttpResponse::bytes(
             200,
             if streaming {
@@ -415,50 +367,77 @@ impl HttpTransport for Recorded {
     }
 }
 
+/// The wire requests one answered Chat call to `model` sends under `authority`,
+/// when the provider is unavailable for the first `unavailable_attempts`.
+async fn chat_wire_requests(
+    authority: &Value,
+    model: &str,
+    stream: bool,
+    unavailable_attempts: usize,
+) -> Vec<Value> {
+    let recorded = Arc::new(Recorded {
+        unavailable_attempts,
+        ..Default::default()
+    });
+    let router = Router::new(RouterOptions {
+        authority: Some(authority.clone()),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
+        transport: Some(recorded.clone()),
+        ..Default::default()
+    })
+    .expect("a sealed installed dependency subset is valid public authority");
+    let request = ChatRequest::builder()
+        .model(model)
+        .messages(vec![Message::User {
+            content: MessageContent::Text("hello".into()),
+        }])
+        .build();
+    if stream {
+        let deltas = router
+            .chat_stream(request)
+            .collect::<Vec<_>>()
+            .await
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(
+            deltas
+                .iter()
+                .filter_map(|delta| delta.text.as_deref())
+                .collect::<String>(),
+            "ready"
+        );
+    } else {
+        assert_eq!(router.chat_create(request).await.unwrap().text, "ready");
+    }
+    recorded.requests.lock().unwrap().clone()
+}
+
 #[tokio::test]
 async fn sealed_compiled_subsets_preserve_public_buffered_and_streamed_execution() {
     let (full, subset) = selected_authority();
     for stream in [false, true] {
-        let mut requests = vec![];
-        for authority in [&full, &subset] {
-            let recorded = Arc::new(Recorded::default());
-            let router = Router::new(RouterOptions {
-                authority: Some(authority.clone()),
-                credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
-                transport: Some(recorded.clone()),
-                ..Default::default()
-            })
-            .expect("a sealed installed dependency subset is valid public authority");
-            let request = ChatRequest::builder()
-                .model("fixture-subset-authority")
-                .messages(vec![Message::User {
-                    content: MessageContent::Text("hello".into()),
-                }])
-                .build();
-            if stream {
-                let deltas = router
-                    .chat_stream(request)
-                    .collect::<Vec<_>>()
-                    .await
-                    .into_iter()
-                    .collect::<Result<Vec<_>, _>>()
-                    .unwrap();
-                assert_eq!(
-                    deltas
-                        .iter()
-                        .filter_map(|delta| delta.text.as_deref())
-                        .collect::<String>(),
-                    "ready"
-                );
-            } else {
-                assert_eq!(router.chat_create(request).await.unwrap().text, "ready");
-            }
-            let calls = recorded.0.lock().unwrap();
-            assert_eq!(calls.len(), 1);
-            requests.push(calls[0].clone());
-        }
+        let whole = chat_wire_requests(&full, "fixture-subset-authority", stream, 0).await;
+        let narrowed = chat_wire_requests(&subset, "fixture-subset-authority", stream, 0).await;
+        assert_eq!(whole.len(), 1);
         assert_eq!(
-            requests[0], requests[1],
+            whole, narrowed,
+            "narrowing authority changes no wire behavior"
+        );
+    }
+}
+
+#[tokio::test]
+async fn narrowed_authority_keeps_the_groups_a_fallback_rule_names() {
+    let (full, subset) = fallback_authority();
+    for stream in [false, true] {
+        let whole = chat_wire_requests(&full, "fixture-fallback-authority", stream, 1).await;
+        let narrowed = chat_wire_requests(&subset, "fixture-fallback-authority", stream, 1).await;
+        assert_eq!(whole.len(), 2, "the fallback Group answers");
+        assert_eq!(
+            whole, narrowed,
             "narrowing authority changes no wire behavior"
         );
     }

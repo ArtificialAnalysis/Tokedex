@@ -7,6 +7,7 @@
 // outside an interactive terminal. Everything here is a pure function of its
 // arguments, so the layout can be tested without a terminal.
 
+import { catalogueChangeCounts, catalogueChangeLine, foldCatalogueChanges, parseCatalogueModelChanges } from '@tokedex/gateway-dashboard/client';
 import type { KekCustodyResolution } from './control-plane/kek-custody.js';
 import { KEK_CUSTODY_ENV } from './control-plane/kek-custody.js';
 import type { RequestLogEntry } from './logging/logger.js';
@@ -144,7 +145,7 @@ export function formatCatalogueRecovery(style: TerminalStyle, message: string): 
     const text = printable(line.trim());
     if (line === 'Details') return [heading(style, text)];
     const indent = INDENT + (line.startsWith(' ') ? INDENT : '');
-    if (/^ {3}(?:node|docker compose|tokedex-gateway) /u.test(line)) return [indent + text];
+    if (/^ {2,3}(?:node|docker compose|tokedex-gateway|kubectl|ssh) /u.test(line)) return [indent + text];
     const step = /^\d+[a-z]?\. /u.test(line);
     return wrap(tilde(style, text), style.width - indent.length).map((part) => indent + paint(style, part, ...(step ? ['bold' as const] : [])));
   });
@@ -181,6 +182,21 @@ export function formatCatalogueResult(style: TerminalStyle, command: string, dat
       return typeof message === 'string' ? wrap(printable(message), style.width - 4).map((line, index) => `  ${index === 0 ? '·' : ' '} ${line}`) : [];
     }),
   ];
+  const shadowed = (value: unknown): string[] => !Array.isArray(value) || value.length === 0 ? [] : [
+    '', heading(style, 'Custom models the catalogue serves instead', String(value.length)),
+    ...value.filter((id): id is string => typeof id === 'string').map((id) => `  · ${printable(id)}`),
+    ...prose('Requests for these IDs reach the catalogue model. Delete each custom model, or declare it under another ID.'),
+  ];
+  // Each model's change in words, when the review described it; parsed as a report field so a malformed one shows nothing.
+  const describe = (value: unknown): string[] => {
+    const changes = parseCatalogueModelChanges(value);
+    if (changes === undefined) return [];
+    const { listed, requestHandlingOnly } = foldCatalogueChanges(changes);
+    const item = (text: string) => wrap(printable(text), style.width - 4).map((line, index) => `  ${index === 0 ? '·' : ' '} ${line}`);
+    return ['', heading(style, 'What changes for each model', String(listed.length)), ...listed.flatMap((change) => item(catalogueChangeLine(change))),
+      ...(requestHandlingOnly.length === 0 ? [] : ['', heading(style, 'Changed only in request handling, not in hosts, prices, limits or capabilities', String(requestHandlingOnly.length)),
+        ...item(requestHandlingOnly.join(', '))])];
+  };
   switch (command) {
     case 'catalogue.status':
       return [
@@ -188,15 +204,21 @@ export function formatCatalogueResult(style: TerminalStyle, command: string, dat
         ...section('State', fieldRows(status, [['Store', 'store'], ['Catalogue', 'catalogue'], ['Catalogue SHA-256', 'catalogueHash'], ['Reports', 'reports']])),
         ...section('Last recovery', fieldRows(object(status['recovery']), [['Reason', 'reason'], ['Backup', 'backup']])),
         ...disabled(status['disabled']),
+        ...shadowed(status['customModelsShadowed']),
       ].join('\n');
     case 'catalogue.preview': {
       const review = object(data['review']);
       const plan = object(review['detachedPlan']);
       const digest = review['reviewDigest'];
+      // The model counts the check, the banner and the adoption log give; without a description, the review's address counts, named as such.
+      const described = parseCatalogueModelChanges(review['modelChanges']);
+      const counts = described === undefined ? undefined : catalogueChangeCounts(described);
       return [
         '', banner(style, '◆', 'Catalogue preview', 'cyan'), heading(style, 'Read-only'),
         ...(previewSummary === undefined ? [] : ['', formatWarning(style, previewSummary)]),
-        ...section('Model changes', fieldRows(review, [['Added', 'added'], ['Removed', 'removed'], ['Changed', 'changed']])),
+        ...(counts === undefined ? section('Address changes (model on a protocol)', fieldRows(review, [['Added', 'added'], ['Removed', 'removed'], ['Changed', 'changed']]))
+          : section('Model changes', [['Added', String(counts.added)], ['Changed', String(counts.changed)], ['Removed', String(counts.removed)]])),
+        ...describe(review['modelChanges']),
         ...section('Router plan', typeof plan['candidateDigest'] !== 'string' ? [] :
           [['Detached plan', plan['previousDigest'] === plan['candidateDigest'] ? 'unchanged' : 'changed']]),
         ...disabled(review['disabled']),
@@ -219,6 +241,7 @@ export function formatCatalogueResult(style: TerminalStyle, command: string, dat
         '', banner(style, '●', 'Catalogue applied', 'green'), heading(style, 'Catalogue state written'),
         ...(typeof outcome['message'] === 'string' ? ['', ...prose(outcome['message'])] : []),
         ...disabled(outcome['disabled']),
+        ...shadowed(outcome['customModelsShadowed']),
       ].join('\n');
     }
     case 'catalogue.rebuild': {

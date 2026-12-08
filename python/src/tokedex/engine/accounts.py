@@ -12,6 +12,11 @@ from pydantic import SecretStr
 
 from tokedex.engine.endpoint import resolve_endpoint
 from tokedex.engine.errors import GatewayError
+from tokedex.engine.workload_identity import (
+    principal_set,
+    workload_identity_of,
+    workload_identity_use,
+)
 
 Account = tuple[str | None, str]
 AccountCache = dict[str, Account]
@@ -105,11 +110,17 @@ class DeploymentAccounts:
             # Compiled state belongs to a sealed deployment declaration. Rotating
             # the live credential does not change that declaration.
             identity = [*self._authority, identifier]
-        digest = (
-            "sha256:" + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-        )
-        accounts[identifier] = (value, digest)
+        accounts[identifier] = (value, _digest(identity))
         return accounts[identifier]
+
+    def declared_digest(self, deployment: Mapping[str, Any]) -> str:
+        """A compiled deployment's account digest, read without its credential.
+
+        A principal authorizes in place of the key, so the key is never read.
+        """
+        if deployment["credentialResolverRef"]["kind"] == "custom":
+            raise GatewayError("Configuration", "a custom server's account is its key")
+        return _digest([*self._authority, deployment["deploymentId"]])
 
     async def continuation(self, deployment: Mapping[str, Any], accounts: AccountCache) -> Account:
         try:
@@ -118,4 +129,19 @@ class DeploymentAccounts:
             raise GatewayError(
                 "NotFound", "no enabled deployment has its required credentials"
             ) from None
+        # A principal that is set authorizes alone, so the key beside it is never read.
+        if self.principal_used(deployment):
+            return None, self.declared_digest(deployment)
         return await self.resolve(deployment, accounts)
+
+    def principal_used(self, deployment: Mapping[str, Any]) -> bool:
+        """Whether a workload identity principal is set for this deployment, and so used."""
+        identity = workload_identity_of(deployment)
+        return (
+            identity is not None
+            and workload_identity_use(principal_set(self._credential(identity.reference))).principal
+        )
+
+
+def _digest(identity: Any) -> str:
+    return "sha256:" + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()

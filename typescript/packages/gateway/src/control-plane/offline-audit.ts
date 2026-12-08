@@ -25,8 +25,10 @@ interface OfflineMutationBase {
   readonly coordinator: MutationCoordinator;
   readonly store: StateStore;
   readonly nextState: StoreState;
-  // `control_cli` for the CLI verbs, `wizard` for first-run init.
-  readonly source: Extract<ControlEventSource, 'control_cli' | 'wizard'>;
+  // `control_cli` for the CLI verbs, `wizard` for first-run init, `control_http` for an approval signed in to catalogue recovery.
+  readonly source: Extract<ControlEventSource, 'control_cli' | 'wizard' | 'control_http'>;
+  /** Who made the change; a local operator running the binary when absent. */
+  readonly actor?: MutationDescriptor['actor'];
   readonly audit: VerbAudit;
   /** Optional caller-selected opaque candidate identity for a pre-staged, exact recovery receipt. */
   readonly candidatePublicationId?: string;
@@ -66,8 +68,8 @@ export async function commitOfflineMutation(params: OfflineMutationParams): Prom
     action: audit.action,
     source: params.source,
     // A local operator running the binary (or the wizard) — not a bearer master
-    // key; no principal to fingerprint.
-    actor: { kind: 'operator', authMethod: 'none' },
+    // key; no principal to fingerprint — unless a signed-in person made it.
+    actor: params.actor ?? { kind: 'operator', authMethod: 'none' },
     ...(resource !== undefined ? { resource } : {}),
     ...(audit.changedFields !== undefined ? { changedFields: audit.changedFields } : {}),
     ...(params.persistence.kind === 'snapshot-replace' ? { beforeRevision: storeRevisionIdentity(params.persistence.beforeState) } : {}),

@@ -147,7 +147,7 @@ autoscaling:
 
 A rollout replaces Pods one at a time. Keep `podDisruptionBudget.minAvailable` below the smallest replica count, and spread replicas across nodes with `topologySpreadConstraints`, as the [Helm chart guide](https://github.com/ArtificialAnalysis/tokedex/blob/main/helm/tokedex/README.md) shows, so a rollout or a lost node leaves one serving. Without the `ReadWriteMany` claim and Postgres, the chart runs one replica and stops the old Pod before it starts the new one, so a rollout briefly stops serving.
 
-Once the first install has created the schema, set `postgresql.migrationMode: check`, so an upgrade never migrates the database under a replica of the earlier release; see [Upgrades and migrations](/gateway/upgrades#database-migrations).
+Once the first install has created the schema, set `postgresql.migrationMode: check`, so an upgrade never migrates the database under a replica of the earlier release; see [Migrations with several replicas](/gateway/migrations).
 
 ## Serve the gateway over HTTPS
 

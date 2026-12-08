@@ -47,3 +47,20 @@ export function observeBuiltCli(child: ChildProcess) {
   }
   return { child, output: () => output, waitForListening };
 }
+
+/**
+ * Runs the relay calls of a shared built CLI, whose call binding holds one
+ * call at a time. A case that outlives its test would otherwise remove the
+ * next case's binding in its own cleanup, and the next case would fail in its
+ * place. A call that overlaps another fails at once and names the case still
+ * running.
+ */
+export function exclusiveRelayCalls(): <Result>(id: string, call: () => Promise<Result>) => Promise<Result> {
+  let runningId: string | undefined;
+  return async (id, call) => {
+    if (runningId !== undefined) throw new Error(`the shared built CLI is still running the relay call of ${runningId}, whose case has not finished its cleanup; ${id} cannot start`);
+    runningId = id;
+    try { return await call(); }
+    finally { runningId = undefined; }
+  };
+}

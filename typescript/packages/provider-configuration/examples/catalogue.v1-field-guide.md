@@ -133,6 +133,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].routes[].thinkingBudgetLevels` | On a route that takes named thinking levels but no token budget, the budget each level stands for, in strictly increasing order. With the route's reviewed approximation, best effort sends a requested budget as the nearest level; a tie goes to the lower level. |
 | `endpoints[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `endpoints[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
+| `endpoints[].routes[].stopSequencesRefused` | Present, always `true`, when the upstream answers an error to stop sequences on this route. A member whose route refuses them never receives them: best effort leaves them out only with the operation's own reviewed omission, and otherwise the member is skipped. |
 | `endpoints[].routes[].behaviorBindings` | Exactly what this route supports; absence means unsupported, and capability booleans are never a second planning authority. |
 | `endpoints[].routes[].behaviorBindings[].behaviorContractId` | Names the behavior definition this binding selects from the behavior registry. |
 | `endpoints[].routes[].behaviorBindings[].parameterBindings` | Selects the reviewed domain for each parameter the behavior definition declares; empty when it declares none. |
@@ -410,6 +411,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].operations[].thinkingBudgetLevels` | The exact route's budget for each named thinking level, carried from Endpoint authority; the engine reads it only with the operation's own reviewed budget-as-level approximation. |
 | `deployments[].operations[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `deployments[].operations[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
+| `deployments[].operations[].stopSequencesRefused` | Carried from Endpoint authority: the upstream refuses stop sequences on this route. The engine reads it whatever the fidelity policy, so a strict policy skips the member for a request that names stop sequences rather than forward them. |
 | `deployments[].operations[].providerDialectId` | The provider wire protocol the call uses. |
 | `deployments[].operations[].nativeOperationId` | The exact provider operation the call invokes. |
 | `deployments[].operations[].authProfileId` | How the credential is presented on the wire. |
@@ -789,6 +791,7 @@ rejection unless a reviewed degradation names it. The closed vocabulary:
 | `operational.provider-preference` | A provider-routing preference the target cannot honour. |
 | `advisory.public-dialect-beta` | An `anthropic-beta` value the target has no native counterpart for. |
 | `advisory.prompt-cache-breakpoint` | A `cache_control` breakpoint the target cannot place. |
+| `advisory.tool-deferral` | A tool's `defer_loading`: the target cannot defer a tool, so it loads every declared tool with the request. |
 | `advisory.request-metadata` | Anthropic's `metadata` block. |
 | `advisory.reasoning-control` | An adaptive reasoning mode with no bound domain on this Group. |
 | `advisory.reasoning-effort` | A named reasoning effort with no bound domain on this Group. |
@@ -965,6 +968,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels` | The reviewed host's budget for each named thinking level; compiled routes must preserve this fact exactly, including absence. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
+| `upstreamCapabilities[].routes[].stopSequencesRefused` | Whether the reviewed host refuses stop sequences on this route; compiled routes must preserve this fact exactly, including absence. |
 | `upstreamCapabilities[].routes[].operationId` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].upstreamModelId` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 

@@ -42,6 +42,8 @@ export type LimitDecision =
 export interface AuthLimiter {
   /** Counts one attempt at `routeTemplate` from this request's client. */
   admit(c: Context, routeTemplate: string): LimitDecision;
+  /** Whether this client's window at `routeTemplate` is spent, counting nothing. */
+  blocked(c: Context, routeTemplate: string): LimitDecision;
 }
 
 export interface AuthLimiterOptions {
@@ -98,8 +100,7 @@ export function createAuthLimiter(options: AuthLimiterOptions): AuthLimiter {
     return { windows: shared, key: routeTemplate };
   }
 
-  return {
-    admit(c, routeTemplate) {
+  function decide(c: Context, routeTemplate: string, count: boolean): LimitDecision {
       const peer = peerOf(c);
       const address = clientAddress(peer, c.req.header('x-forwarded-for'), options.trusted);
       if (address === undefined || (options.trusted.empty && isPrivateOrLoopback(address))) {
@@ -121,8 +122,12 @@ export function createAuthLimiter(options: AuthLimiterOptions): AuthLimiter {
       if (window.count >= limit) {
         return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((window.startedAt + windowMs - now) / 1000)) };
       }
-      window.count += 1;
+      if (count) window.count += 1;
       return { allowed: true, tier: 'ip' };
-    },
+  }
+
+  return {
+    admit: (c, routeTemplate) => decide(c, routeTemplate, true),
+    blocked: (c, routeTemplate) => decide(c, routeTemplate, false),
   };
 }

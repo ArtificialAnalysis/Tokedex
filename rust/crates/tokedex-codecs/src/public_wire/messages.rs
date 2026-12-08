@@ -524,8 +524,15 @@ fn decode_native_messages_with_references(
                     "strict",
                     "cache_control",
                     "eager_input_streaming",
+                    "defer_loading",
                 ],
             )?;
+            if tool
+                .get("defer_loading")
+                .is_some_and(|value| !value.is_boolean())
+            {
+                return Err(bad("$.tools.defer_loading", "expected a boolean"));
+            }
             if tool["input_schema"]["type"] != "object" {
                 return Err(bad("$.tools.input_schema", "expected object schema"));
             }
@@ -536,7 +543,7 @@ fn decode_native_messages_with_references(
                 &mut mapped,
                 &[("description", "description"), ("strict", "strict")],
             );
-            for key in ["cache_control", "eager_input_streaming"] {
+            for key in ["cache_control", "eager_input_streaming", "defer_loading"] {
                 if let Some(v) = tool.get(key) {
                     mapped["extensions"][DIALECT][key] = v.clone();
                 }

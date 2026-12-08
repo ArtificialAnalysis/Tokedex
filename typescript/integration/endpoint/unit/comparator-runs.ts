@@ -5,7 +5,9 @@ import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { format } from "node:util";
 
+import { compareRuns } from "../mock/compare-runs.ts";
 import { resolveScope } from "../mock/scope.ts";
 
 const COMPARATOR = resolve(
@@ -48,7 +50,22 @@ export async function writeRun(root: string, name: string, rows: string[]) {
   return directory;
 }
 
+/**
+ * The comparator in this process, with what it prints. A child process would
+ * read and validate the shipped catalogue afresh on every comparison;
+ * runComparatorCommand covers the command itself.
+ */
 export async function runComparator(...argumentsList: string[]) {
+  let output = "";
+  const print = (...values: unknown[]) => {
+    output += `${format(...values)}\n`;
+  };
+  const code = await compareRuns(argumentsList, { log: print, error: print });
+  return { code, output };
+}
+
+/** The comparator command in a child process: its exit code and output. */
+export async function runComparatorCommand(...argumentsList: string[]) {
   const child = spawn(process.execPath, [COMPARATOR, ...argumentsList], {
     stdio: ["ignore", "pipe", "pipe"],
   });

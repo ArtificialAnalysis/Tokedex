@@ -29,7 +29,7 @@
 // unaudited.
 
 import { randomUUID } from 'node:crypto';
-import type { ControlAuditAction, ControlChangedField, ControlEventResource, ControlEventSource } from '@tokedex/gateway-dashboard/control-events';
+import type { ControlAuditAction, ControlChangedField, ControlEventResource, ControlEventSource, ControlStagedChange } from '@tokedex/gateway-dashboard/control-events';
 import { GatewayError, type EnvSource } from '@tokedex/engine';
 import {
   AccessRecordConflictError,
@@ -114,6 +114,7 @@ import {
 } from './snapshot-builder.js';
 import { AuditDisabledError, accessBeforeRevision, accessCandidateRevision, type MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import { userReachWitness } from './user-reach.js';
+import { createScimTx, type ScimTx } from './scim/scim-tx.js';
 import { createMutationSerialiser, type MutationSerialiser } from '../control-plane/mutation-serialiser.js';
 import {
   KEY_EXTENSION_FIELDS,
@@ -237,6 +238,8 @@ export interface FoundationAccessTx extends AccessTx {
    * `identity` is a view over the same writes.
    */
   readonly users: FoundationIdentityTx;
+  /** What identity providers pushed over SCIM, in the `scim` namespace. */
+  readonly scim: ScimTx;
 }
 
 export interface AccessMutation<R> {
@@ -254,6 +257,8 @@ export interface AccessMutation<R> {
   readonly correlationId?: string;
   /** Why a change no principal asked for was made, recorded on its committed event. */
   readonly reasonCode?: ChangeReasonCode;
+  /** The staged change this commit applies, recorded on its events. */
+  readonly staged?: ControlStagedChange;
   /**
    * Records the snapshot does not hold (invites, credentials) the plan reads
    * or rewrites. They are read from the store before every attempt, so a
@@ -290,6 +295,12 @@ export interface MutateOptions {
    * so a refused escalation leaves its record.
    */
   readonly skipIfUnchanged?: boolean;
+  /**
+   * The commit's journal nonce, so the caller can ask `store.committed` whether
+   * it landed after a lost reply. Kept across conflict retries, which insert
+   * nothing; a nonce that already landed refuses the commit.
+   */
+  readonly nonce?: string;
 }
 
 export interface AccessService {
@@ -676,9 +687,9 @@ export function createAccessService(options: AccessServiceOptions): AccessServic
      * archived. A person out of the writer's reach is answered as no one,
      * before anything about their account is said.
      */
-    function assertPersonBudgetTarget(userId: string, workspaceId: string | null): void {
+    function assertPersonBudgetTarget(userId: string, workspaceId: string | null, reach: boolean): void {
       const user = users.user(userId);
-      if (user === undefined || !reachesPerson(userId)) throw new AccessApiError('not_found', `no person ${userId}`, { param: 'target.id' });
+      if (user === undefined || (reach && !reachesPerson(userId))) throw new AccessApiError('not_found', `no person ${userId}`, { param: 'target.id' });
       if (user.status === 'deprovisioned') throw new AccessApiError('validation_failed', 'this person is deprovisioned, so a budget would bind nothing', { param: 'target.id' });
       if (workspaceId !== null) assertBudgetWorkspace(workspaceId);
     }
@@ -745,9 +756,12 @@ export function createAccessService(options: AccessServiceOptions): AccessServic
       providerSync: (providerId) => providerSync(providerId),
     });
 
+    const scim = createScimTx({ base: base.entities, staged: stagedEntities, now });
+
     const tx: FoundationAccessTx = {
       now,
       actor,
+      scim,
       pricing: limits.pricing,
       revision: base.revision,
       snapshot: () => base.snapshot,
@@ -797,7 +811,7 @@ export function createAccessService(options: AccessServiceOptions): AccessServic
             ? draft.grants !== undefined && draft.grants !== null
               ? canonicalGrants(draft.grants)
               : draft.preset !== undefined && draft.preset !== null
-                ? expandPreset(draft.preset)
+                ? expandPreset(draft.preset, {}, { personal: draft.owner.kind === 'personal' })
                 : null
             : null;
           const proposed: AccessKeyRecord = {
@@ -994,7 +1008,7 @@ export function createAccessService(options: AccessServiceOptions): AccessServic
 
   async function attempt<R>(actor: ControlPrincipal | SystemActor, mutation: AccessMutation<R>, mutateOptions: MutateOptions): Promise<R> {
     const base = model;
-    const nonce = randomUUID();
+    const nonce = mutateOptions.nonce ?? randomUUID();
     const now = clock();
     const prefetched = await prefetch(mutation.prefetch);
     let staged: StagedTx<R> | undefined;
@@ -1066,6 +1080,7 @@ export function createAccessService(options: AccessServiceOptions): AccessServic
           ...(mutateOptions.requestId === undefined ? {} : { requestId: mutateOptions.requestId }),
           ...(mutation.correlationId === undefined ? {} : { correlationId: mutation.correlationId }),
           ...(mutation.reasonCode === undefined ? {} : { reasonCode: mutation.reasonCode }),
+          ...(mutation.staged === undefined ? {} : { staged: mutation.staged }),
         },
         { prepare, persist, activate },
       );

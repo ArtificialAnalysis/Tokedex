@@ -291,27 +291,37 @@ for (const lane of instructionLanes) test(`compiled raw carrier enforcement: ${l
   // Built once, as a gateway builds them once for every engine it composes.
   const registries = testCatalogueRegistries(catalogue);
   const adapters = registries.adapters;
+  const calls: Record<string, unknown>[] = [];
+  let credentials = 0;
+  let ready = 0;
+  let factories = 0;
+  type Authority = 'text-only' | 'image' | 'text-only-unguarded';
+  const buildEngine = (authority: Authority) => createEngine({ mode: 'compiled', compiled: { input: authority === 'image' ? selectCompiledFixture(catalogue.compiled, { groupIds: [view.group.groupId] }) : sealed, composition: { ...registries, validator: reviewedValidator,
+    adapters: { ...adapters, get(id) {
+      const adapter = adapters.get(id);
+      return adapter === undefined ? undefined : { ...adapter,
+        // Synthetic outbound baseline with only the raw guard disabled; no
+        // provider acceptance is implied by reaching our fake 503 transport.
+        ...(authority === 'text-only-unguarded' ? { resolveRequestGuard: () => () => {} } : {}),
+        createProvider(input) { factories++; return adapter.createProvider(input); } };
+    } },
+  }, ports: {
+    authentication: testStaticAuthentication(() => { credentials++; return () => 'OBVIOUS_FAKE_OFFLINE_KEY'; }, () => { ready++; return true; }),
+    continuationStore: createInMemoryContinuationLeaseStore(),
+    fetchImpl: async (_url, init) => { calls.push(JSON.parse(String(init?.body)) as Record<string, unknown>); return Response.json({ error: { message: 'synthetic offline 503', type: 'unavailable' } }, { status: 503 }); },
+  } } });
+  // One engine per authority serves every scenario: with no health port it keeps nothing from one request to the
+  // next, and it builds each request's route anew, so the counts below start from zero as they would on a new engine.
+  const engines = new Map<Authority, ReturnType<typeof buildEngine>>();
   for (const policy of ['strict', 'best_effort'] as const) for (const mode of ['buffered', 'stream', 'count'] as const) for (const control of controls) {
-    const calls: Record<string, unknown>[] = [];
-    let credentials = 0;
-    let ready = 0;
-    let factories = 0;
+    calls.length = 0;
+    credentials = 0;
+    ready = 0;
+    factories = 0;
     let effectivePolicy: string | undefined;
     const binary = binaryControls.get(control);
-    const engine = createEngine({ mode: 'compiled', compiled: { input: binary?.imageAuthority ? selectCompiledFixture(catalogue.compiled, { groupIds: [view.group.groupId] }) : sealed, composition: { ...registries, validator: reviewedValidator,
-      adapters: { ...adapters, get(id) {
-        const adapter = adapters.get(id);
-        return adapter === undefined ? undefined : { ...adapter,
-          // Synthetic outbound baseline with only the raw guard disabled; no
-          // provider acceptance is implied by reaching our fake 503 transport.
-          ...(control === 'baseline-alternative' ? { resolveRequestGuard: () => () => {} } : {}),
-          createProvider(input) { factories++; return adapter.createProvider(input); } };
-      } },
-    }, ports: {
-      authentication: testStaticAuthentication(() => { credentials++; return () => 'OBVIOUS_FAKE_OFFLINE_KEY'; }, () => { ready++; return true; }),
-      continuationStore: createInMemoryContinuationLeaseStore(),
-      fetchImpl: async (_url, init) => { calls.push(JSON.parse(String(init?.body)) as Record<string, unknown>); return Response.json({ error: { message: 'synthetic offline 503', type: 'unavailable' } }, { status: 503 }); },
-    } } });
+    const authority: Authority = binary?.imageAuthority ? 'image' : control === 'baseline-alternative' ? 'text-only-unguarded' : 'text-only';
+    const engine = engines.get(authority) ?? engines.set(authority, buildEngine(authority)).get(authority)!;
     const aggregate = control === 'both' || binary?.aggregate === true;
     const media = ['media', 'alternative', 'both', 'camel'].includes(control) || control.endsWith('wins-image') || binary?.refuses === true;
     const spellings: Record<string, JsonValue> = {

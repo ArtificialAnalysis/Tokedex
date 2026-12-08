@@ -37,6 +37,7 @@ id = "generic-api-key"
     '''^conformance/fixtures/.*''',
     '''^conformance/vectors/access-token/.*''',
     '''^conformance/vectors/aws-sigv4/.*''',
+    '''^conformance/vectors/workload-identity/minting\.json$''',
     '''^docs/.*\.md$''',
     '''^typescript/packages/gateway/src/access/identity/password-policy\.ts$''',
   ]

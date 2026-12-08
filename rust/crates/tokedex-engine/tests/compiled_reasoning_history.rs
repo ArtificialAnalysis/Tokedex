@@ -355,15 +355,11 @@ async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
                 );
             } else {
                 let error = result.unwrap_err();
-                let foreign = carrier == "bom-state";
-                let path = if foreign {
-                    "$.input"
-                } else {
-                    "$.input[1].encryptedContent"
-                };
-                let feature = if foreign {
-                    "foreign signed reasoning item"
-                } else if bom {
+                // Strict keeps a foreign item, so the codec refuses its encrypted
+                // history as it refuses a top-level carrier's.
+                let history = bom || carrier == "bom-state";
+                let path = "$.input[1].encryptedContent";
+                let feature = if history {
                     "encrypted reasoning history"
                 } else {
                     "reasoning encrypted content mismatch"
@@ -379,13 +375,7 @@ async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
                     panic!("expected fidelity error")
                 };
                 let mut issue = json!({"path":path,"feature":feature,"fidelity":"unsupported"});
-                if foreign {
-                    issue["code"] =
-                        json!("provider.degradation.openai.foreign_reasoning_state_dropped");
-                    issue["reason"] = json!(
-                        "The item carries another provider's signed reasoning state, which this target cannot read or replay."
-                    );
-                } else if bom {
+                if history {
                     issue["reason"] =
                         json!("This route cannot replay encrypted reasoning history.");
                 }
@@ -580,7 +570,38 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                 let foreign = matches!(carrier, "xai" | "openai" | "signed" | "dual")
                     || matches!(carrier, "plain" | "mismatch") && !include;
                 let mismatch = carrier == "mismatch" && include;
-                if carrier == "top" || mismatch || foreign && policy == "strict" {
+                if foreign && policy == "strict" {
+                    // Strict keeps the foreign item, as a Group without the omission
+                    // does: the Group refuses signed state it does not bind, and the
+                    // codec refuses the state it cannot carry.
+                    let error = result.unwrap_err();
+                    if carrier == "signed" {
+                        assert!(
+                            error.to_string().ends_with(
+                                "does not admit requested behavior reasoning.signed-state"
+                            ),
+                            "{error}"
+                        );
+                    } else {
+                        let Error::Router(error) = error else {
+                            panic!("expected router error")
+                        };
+                        let RouterError::FidelityError(error) = *error else {
+                            panic!("expected fidelity error")
+                        };
+                        assert_eq!(
+                            json!(error.issues),
+                            if matches!(carrier, "xai" | "openai") {
+                                json!([{"path":"$.input[1].providerState","feature":"signed reasoning state","fidelity":"unsupported"}])
+                            } else {
+                                json!([{"path":"$.input[1].encryptedContent","feature":"encrypted reasoning history","fidelity":"unsupported","reason":"This route cannot replay encrypted reasoning history."}])
+                            },
+                            "{carrier}"
+                        );
+                    }
+                    assert_eq!(replay.0.lock().unwrap().len(), before);
+                    assert!(decisions.lock().unwrap().is_empty());
+                } else if carrier == "top" || mismatch {
                     let error = result.unwrap_err();
                     let (path, feature, reason) = if carrier == "top" {
                         (
@@ -595,7 +616,7 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                             "",
                         )
                     } else {
-                        ("$.input", "foreign signed reasoning item", reason)
+                        unreachable!("only a top-level carrier or a mismatch reaches here")
                     };
                     assert_eq!(
                         error.to_string(),
@@ -614,9 +635,6 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                     let mut issue = json!({"path":path,"feature":feature,"fidelity":"unsupported","reason":reason});
                     if mismatch {
                         issue.as_object_mut().unwrap().remove("reason");
-                    }
-                    if foreign {
-                        issue["code"] = rule["resultContract"]["reportCode"].clone();
                     }
                     assert_eq!(json!(error.phase), "request");
                     assert_eq!(json!(error.issues), json!([issue]));
@@ -834,6 +852,22 @@ async fn compiled_replay_diagnostics_preserve_projection_and_analysis_phase_orde
                 };
                 assert_eq!(error.kind, tokedex_engine::GatewayErrorKind::BadRequest);
                 assert_eq!(error.code.as_deref(), Some("BadRequest"));
+            } else if case.starts_with("filtered") && policy == "strict" {
+                // Strict keeps the foreign item a filtered case puts first or last, so
+                // the Group refuses the capability it lacks before the codec runs.
+                assert!(
+                    error
+                        .to_string()
+                        .ends_with("does not admit requested behavior reasoning.signed-state"),
+                    "{case}/{policy}: {error}"
+                );
+                let Error::Gateway(error) = error else {
+                    panic!("expected compiled admission refusal")
+                };
+                assert_eq!(
+                    error.kind,
+                    tokedex_engine::GatewayErrorKind::UnsupportedRequest
+                );
             } else if metadata {
                 assert_eq!(
                     error.to_string(),

@@ -39,10 +39,21 @@ pnpm exec vitest run --update --project parity:gateway
 
 | Driver | Where | Seam |
 |---|---|---|
-| Gateway reference (curl) | `typescript/packages/gateway/src/compiled/parity.reference.test.ts`, project `parity:gateway` | `startCompiledNodeGateway(deps, { port: 0 })` on loopback; upstream through `ports.fetchImpl` |
-| TypeScript SDK | `typescript/packages/sdk/src/parity.test.ts`, project `parity:typescript` | `RouterOptions.fetch` |
+| Gateway reference (curl) | `typescript/packages/gateway/src/compiled/parity.reference*.test.ts`, project `parity:gateway` | `startCompiledNodeGateway(deps, { port: 0 })` on loopback; upstream through `ports.fetchImpl` |
+| TypeScript SDK | `typescript/packages/sdk/src/parity*.test.ts`, project `parity:typescript` | `RouterOptions.fetch` |
 | Python SDK | `python/tests/parity/test_parity.py` | `http_client` with an httpx `MockTransport` |
 | Rust SDK | `rust/crates/tokedex/tests/parity.rs` | `RouterBuilder::transport` |
+
+The gateway reference and the TypeScript driver are each several test files,
+so that Vitest runs a driver on every core. A case runs in the driver file of
+its first step's operation: `responses.create`, `responses.stream`,
+`chat.completions.create`, `chat.completions.stream`, `messages.create` and
+`messages.stream` have a file each, and the cases that start with any other
+operation share one. `parity.reference.test.ts` and `parity.test.ts` hold what
+spans the corpus; the reference's alone writes `authorities.v1.json` and
+`manifest.v1.json` and removes the files of cases that no longer exist, so
+running one driver file with `--update` rewrites only its own cases and
+goldens.
 
 A failing reference case prints the curl commands that reproduce it;
 `TOKEDEX_PARITY_SERVE=<case id>` keeps that case's gateway on `127.0.0.1:4590`

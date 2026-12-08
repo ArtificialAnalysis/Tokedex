@@ -2,7 +2,7 @@ import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
 import { admitCompiledGroups, createEngine, createInMemoryResponseContinuationStore } from '@tokedex/engine';
 import { admitInstalledRouters, type InstalledRouterAuthority } from '@tokedex/engine/internal/build-validated-groups';
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
-import { createInstalledComposition, resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { getInstalledComposition, resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { compileProviderConfiguration, contentDigest, sealArtifact, type CompiledProviderConfiguration, type JsonValue } from '@tokedex/provider-configuration';
 import { getInstalledAuthoring } from '@tokedex/provider-runtime-assets/installed-authoring';
 import { placeholderSlotResolver } from '@tokedex/provider-configuration/tenant-slots';
@@ -659,7 +659,7 @@ function anthropicMessagesModel(): LifecycleModel | undefined {
 function installedRouters() {
   const artifact = JSON.parse(readFileSync(new URL('../generated/router-authority.v1.json',
     import.meta.resolve('@tokedex/provider-runtime-assets/installed-runtime')), 'utf8')) as InstalledRouterAuthority & { readonly contentDigest: string };
-  const composition = createInstalledComposition();
+  const composition = getInstalledComposition();
   Object.values(composition).forEach(Object.freeze);
   const base = admitCompiledGroups(COMPILED_PROVIDER_CONFIGURATION, composition);
   const { plan, resolutions } = admitInstalledRouters(base, artifact.facts.revisionInputs.catalogueRevision, artifact, artifact.contentDigest);

@@ -8,7 +8,8 @@
         "path": "/v1/responses",
         "headers": {
           "content-type": "application/json",
-          "authorization": "Bearer $api-key"
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
           "model": "fixture-google",
@@ -210,5 +211,5 @@
       }
     }
   },
-  "caseDigest": "ce3fd5ca6355d1ba8fd7918c90ac7d956e9891651fdf41aa987a5c32503a8436"
+  "caseDigest": "513a785d79cafaa49f67bafe0d941db789396b37efa789d3fdedaa5cd27ebfcd"
 }

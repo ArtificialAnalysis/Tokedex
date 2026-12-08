@@ -5,6 +5,7 @@ import { assertArtifactDigest } from './artifact-digests.js';
 import { canonicalJson, type JsonValue } from './canonical-json.js';
 import { validateCompiledProviderConfiguration, type CompiledValidationOptions } from './compiler.js';
 import { validateRuntimeCompiledConfiguration } from '#runtime-compiled-validation';
+import { readSealedCompiledConfiguration } from './sealed-compiled-configuration.js';
 import { reviewedModelGroupStrategyIdentity } from './strategy.js';
 import { validateModelMetadataArtifact, type ModelMetadataArtifact } from './model-metadata.js';
 import {
@@ -446,14 +447,17 @@ function assertCompiledNamesRegistries(compiled: CompiledProviderConfiguration, 
   }
 }
 
+const capabilityAuthority = (registries: CatalogueRegistries) =>
+  createUpstreamCapabilityAuthority(registries.behaviorContract, { adapterRegistry: registries.adapter });
+
 function readRuntimeSections(
   compiledSection: unknown,
   registrySections: z.infer<typeof RegistriesSchema>,
   metadataSection: unknown,
-  validateCompiled = validateRuntimeCompiledConfiguration,
+  readCompiled: (hydrated: unknown, registries: CatalogueRegistries) => CompiledProviderConfiguration,
 ): CatalogueRuntime {
   const registries = readRegistries(registrySections);
-  const compiled = validateCompiled(hydrateCompiledSection(compiledSection, registries), createUpstreamCapabilityAuthority(registries.behaviorContract, { adapterRegistry: registries.adapter }));
+  const compiled = readCompiled(hydrateCompiledSection(compiledSection, registries), registries);
   assertCompiledNamesRegistries(compiled, registries);
   if (metadataSection === undefined) return { compiled, registries };
   const modelMetadata = validateModelMetadataArtifact(metadataSection);
@@ -461,15 +465,34 @@ function readRuntimeSections(
   return { compiled, registries, modelMetadata };
 }
 
+export interface CatalogueRuntimeOptions {
+  /**
+   * The content digest of the compiled document a package build validated in
+   * full against the registries it names. Validation is a pure function of
+   * those bytes, so a document that carries this digest is read on its
+   * verified seal alone. Any other document takes the host's own validation.
+   */
+  readonly buildValidatedCompiledDigest?: string;
+}
+
 /**
  * The runtime boundary: the sections the package build extracts for hosts.
  * Every sealed section is parsed and digest-checked, the compiled section is
- * hydrated (Workers omit the build-time semantic rebuild), its revision inputs must name the
- * registries it ships with, and any model metadata must name its selector.
+ * hydrated and validated (Workers, and a host reading the document its build
+ * validated, check its seal and omit the semantic rebuild), its revision inputs
+ * must name the registries it ships with, and any model metadata must name its
+ * selector.
  */
-export function readCatalogueRuntime(input: unknown): CatalogueRuntime {
+export function readCatalogueRuntime(input: unknown, options: CatalogueRuntimeOptions = {}): CatalogueRuntime {
   const envelope = CatalogueRuntimeEnvelopeSchema.parse(input);
-  return readRuntimeSections(envelope.compiled, envelope.registries, envelope.modelMetadata);
+  const buildValidated = options.buildValidatedCompiledDigest;
+  return readRuntimeSections(envelope.compiled, envelope.registries, envelope.modelMetadata, (hydrated, registries) => {
+    // The declared digest only chooses the reader: the sealed read recomputes it from the content.
+    const declared = typeof hydrated === 'object' && hydrated !== null ? (hydrated as { readonly contentDigest?: unknown }).contentDigest : undefined;
+    return buildValidated !== undefined && declared === buildValidated
+      ? readSealedCompiledConfiguration(hydrated)
+      : validateRuntimeCompiledConfiguration(hydrated, capabilityAuthority(registries));
+  });
 }
 
 /** The authoring half the package build extracts: the two sealed source documents. */
@@ -489,7 +512,7 @@ export function readCatalogueAuthoring(input: unknown): CatalogueAuthoring {
 export function validateCatalogueFile(input: unknown, options: CompiledValidationOptions = {}): CatalogueContents {
   const envelope = CatalogueFileEnvelopeSchema.parse(input);
   const runtime = readRuntimeSections(envelope.compiled, envelope.registries, envelope.modelMetadata,
-    (compiled, authority) => validateCompiledProviderConfiguration(compiled, authority, undefined, options));
+    (compiled, registries) => validateCompiledProviderConfiguration(compiled, capabilityAuthority(registries), undefined, options));
   const authoring = readCatalogueAuthoring({ schemaVersion: CATALOGUE_AUTHORING_SCHEMA_VERSION, ...envelope.authoring });
   const { compiled } = runtime;
   mustEqual(compiled.revisionInputs.catalogueDigest, authoring.catalogue.contentDigest, 'compiled catalogue digest');

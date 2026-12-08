@@ -12,6 +12,7 @@ import {
   type CompiledProviderConfiguration,
 } from '@tokedex/provider-configuration/schemas';
 import { GatewayError } from '@tokedex/engine';
+import { isDeepStrictEqual } from 'node:util';
 import { isObject } from '../config/parse.js';
 
 /**
@@ -58,9 +59,32 @@ export interface InstalledMemberRoots {
   readonly copies: ReadonlySet<string>;
 }
 
-/** Parse the durable source closure, then prove it by compiling it from scratch. */
+interface BuildCompiledAuthoring {
+  readonly authoring: CompiledGatewayAuthoring;
+  readonly compiled: CompiledProviderConfiguration;
+}
+
+let buildCompiled: BuildCompiledAuthoring | undefined;
+
+/**
+ * Take the package build's proof that `authoring` compiles to exactly
+ * `compiled`. Only the installed authority calls this, for the installed
+ * authoring and document, and only when the build recorded that proof.
+ */
+export function takeBuildCompiledAuthoring(proved: BuildCompiledAuthoring): void {
+  buildCompiled = Object.freeze({ ...proved });
+}
+
+/**
+ * Parse the durable source closure, then prove it by compiling it from
+ * scratch. A closure whose whole content is the one the package build
+ * compiled is that closure, so it takes the build's result: compiling is a
+ * pure function of the closure, and member-only roots only lift a refusal, so
+ * a closure that compiles without them compiles to the same document with them.
+ */
 export function compileStoredAuthoring(value: unknown, roots?: InstalledMemberRoots): CompiledProviderConfiguration {
   const authoring = narrowCompiledGatewayAuthoring(value);
+  if (buildCompiled !== undefined && isDeepStrictEqual(authoring, buildCompiled.authoring)) return structuredClone(buildCompiled.compiled);
   // The compiler is the schema authority for every nested source document;
   // this boundary intentionally receives JSON-shaped unknown values from disk.
   return compileProviderConfiguration(authoring as Parameters<typeof compileProviderConfiguration>[0], undefined,

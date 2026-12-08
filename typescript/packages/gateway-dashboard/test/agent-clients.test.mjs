@@ -99,7 +99,9 @@ async function fixture(agent) {
       assert.equal(request.headers['x-tokedex-tags'], `agent:${agent}`);
       assert.equal(body.stream, true);
       const serialized = JSON.stringify(body);
-      assert.ok(!serialized.includes('cache_control'), 'generated request disables prompt caching');
+      // Claude Code marks its cache breakpoints only while prompt caching is on; Responses has no such marker.
+      if (agent === 'codex') assert.ok(!serialized.includes('cache_control'), 'a Responses request carries no cache_control');
+      else assert.ok(serialized.includes('"cache_control"'), 'generated request keeps prompt caching on');
       let completed;
       let events;
       if (agent === 'codex') {

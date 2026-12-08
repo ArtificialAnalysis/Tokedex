@@ -376,21 +376,17 @@ fn routed_authority() -> (Value, String) {
             group["publicModelId"] = json!(model);
         }
     }
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(tokedex_catalogue::content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[&model]);
     (authority, model)
 }
 #[tokio::test]
 async fn capability_routes_read_tool_and_prompt_files_but_keep_images_and_text_on_chat() {
+    let (authority, model) = routed_authority();
     for stream in [false, true] {
         for carrier in ["tool-pdf", "prompt-pdf", "image-file", "text-file"] {
-            let (authority, model) = routed_authority();
             let transport = Arc::new(Replay::default());
             let router = Router::new(RouterOptions {
-                authority: Some(authority),
+                authority: Some(authority.clone()),
                 credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
                 transport: Some(transport.clone()),
                 ..Default::default()

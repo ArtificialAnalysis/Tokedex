@@ -163,6 +163,51 @@ test("the typed sidecar relays HTTP bytes and sealed headers without forwarding 
   }
 });
 
+test("a sidecar given an upstream file forwards each request to the upstream the file names then, and none while it is absent", async () => {
+  const root = await mkdtemp(join(tmpdir(), "container-relay-upstream-"));
+  const file = join(root, "upstream");
+  const reply = (text: string) => createServer((_request, response) => { response.end(text); });
+  const [first, second] = [reply("first call"), reply("second call")];
+  const lines: string[] = [];
+  const sidecar = await relaySidecar({ upstream: { file }, port: 0, host: "127.0.0.1" }, (line) => { lines.push(line); });
+  const relayed = async () => {
+    const response = await fetch(`http://127.0.0.1:${(sidecar.address() as AddressInfo).port}`, { method: "POST", body: "{}" });
+    return [response.status, await response.text()];
+  };
+  try {
+    assert.deepEqual(await relayed(), [502, "relay upstream unavailable"]);
+    await writeFile(file, await listen(first));
+    assert.deepEqual(await relayed(), [200, "first call"]);
+    await writeFile(file, await listen(second));
+    assert.deepEqual(await relayed(), [200, "second call"]);
+    await rm(file);
+    assert.deepEqual(await relayed(), [502, "relay upstream unavailable"]);
+    assert.equal(lines.length, 2, "one line for each request the absent file refused");
+    for (const line of lines) assert.match(line, /^relay sidecar: reading the upstream file failed: ENOENT: .*upstream'\n$/u);
+  } finally {
+    await close(sidecar);
+    await close(first);
+    await close(second);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the sidecar's log tells an upstream that refuses from a missing upstream file", async () => {
+  const refusing = createServer();
+  const upstream = await listen(refusing);
+  await close(refusing);
+  const lines: string[] = [];
+  const sidecar = await relaySidecar({ upstream, port: 0, host: "127.0.0.1" }, (line) => { lines.push(line); });
+  try {
+    const response = await fetch(`http://127.0.0.1:${(sidecar.address() as AddressInfo).port}`, { method: "POST", body: "{}" });
+    assert.deepEqual([response.status, await response.text()], [502, "relay upstream unavailable"]);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0]!, /^relay sidecar: forwarding to the upstream failed: .*ECONNREFUSED.*\n$/u);
+  } finally {
+    await close(sidecar);
+  }
+});
+
 test("container module source and secret inputs travel only through stdin", async () => {
   const calls: { args: readonly string[]; source: string | undefined }[] = [];
   await runInContainerModuleV2({

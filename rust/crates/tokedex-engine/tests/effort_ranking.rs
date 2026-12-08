@@ -18,7 +18,7 @@ use tokedex_core::types::Message;
 use tokedex_core::types::MessageContent;
 use tokedex_engine::CallOptions as RequestOptions;
 
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 
 struct Recorded(Mutex<Vec<Value>>);
 #[async_trait]
@@ -52,6 +52,14 @@ impl HttpTransport for Recorded {
 // strategy tests use invented scores; this integration test derives its witness
 // from installed measured metadata and domains without hard-coded model IDs.
 fn witness() -> (Value, String, String, String, String) {
+    let (mut authority, model, best, lower, contract) = unnarrowed_witness();
+    common::narrow_authority(&mut authority, &[&model]);
+    (authority, model, best, lower, contract)
+}
+
+/// As `witness`, with every other installed Group and ModelGroup retained and
+/// no seal: a test that restores the witness's other members narrows it itself.
+fn unnarrowed_witness() -> (Value, String, String, String, String) {
     let catalogue = Catalogue::bundled().unwrap();
     let compiled = common::model_group_fixture(catalogue);
     let model_group = compiled["modelGroups"]
@@ -152,11 +160,6 @@ fn witness() -> (Value, String, String, String, String) {
             .retain(|entry| entry["modelId"] == candidate["modelId"]);
     }
     let model = selected["publicModelId"].as_str().unwrap().to_owned();
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
     (
         authority,
         model,
@@ -171,7 +174,9 @@ fn witness() -> (Value, String, String, String, String) {
 fn router(authority: Value, http: Arc<dyn HttpTransport>) -> Router {
     Router::new(tokedex_engine::EngineOptions {
         authority: Some(authority),
-        credentials: Some(Arc::new(|_| Some("obvious-fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-fixture-key".into())
+        })),
         transport: Some(http),
         ..Default::default()
     })
@@ -255,7 +260,7 @@ async fn same_model_fallback_sends_and_discloses_the_original_ranked_effort() {
         }
     }
 
-    let (mut authority, model, best, _, _) = witness();
+    let (mut authority, model, best, _, _) = unnarrowed_witness();
     let mg = authority["modelGroups"]
         .as_array_mut()
         .unwrap()
@@ -297,11 +302,7 @@ async fn same_model_fallback_sends_and_discloses_the_original_ranked_effort() {
     root["routing"]["fallbackRules"] =
         json!([{"failureClassId":"provider-unavailable","fallbackGroupIds":[fallback["groupId"]]}]);
     groups.push(fallback);
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[&model]);
     for stream in [false, true] {
         let calls = Arc::new(Recorded(Mutex::new(vec![])));
         let decisions = Arc::new(Mutex::new(Vec::new()));
@@ -476,11 +477,7 @@ async fn discovery_includes_a_model_group_callable_on_another_ready_dialect() {
             .unwrap()
             .retain(|candidate| candidate["modelId"] == *model);
     }
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &["fixture/dialect-discovery"]);
     let http = Arc::new(Recorded(Mutex::new(vec![])));
     let client = Router::new(tokedex_engine::EngineOptions {
         authority: Some(authority),

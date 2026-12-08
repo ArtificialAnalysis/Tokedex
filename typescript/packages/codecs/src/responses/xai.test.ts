@@ -123,12 +123,12 @@ describe('xAI Responses reasoning state', () => {
       const request = toolTurn(reasoning as InputItem);
       assert.throws(() => encodeXaiResponsesRequest(request, egress('strict')), (error: unknown) => {
         assert.ok(error instanceof FidelityError);
-        assert.equal(error.issues[0]?.code, 'provider.degradation.xai.foreign_reasoning_state_dropped');
+        assert.equal(error.issues[0]?.code, 'provider.degradation.openai.foreign_reasoning_state_dropped');
         return true;
       });
       const report = analyzeXaiResponsesRequest(request, XAI_RESPONSES_PROFILE, 'best_effort');
       assert.notEqual(report.fidelity, 'unsupported');
-      assert.ok(report.degradations.some((entry) => entry.code === 'provider.degradation.xai.foreign_reasoning_state_dropped'));
+      assert.ok(report.degradations.some((entry) => entry.code === 'provider.degradation.openai.foreign_reasoning_state_dropped'));
       const body = encodeXaiResponsesRequest(request, egress('best_effort'));
       assert.deepEqual(wireInput(body).map((item) => item['type']), ['message', 'function_call', 'function_call_output']);
       assert.ok(!JSON.stringify(body).includes('openai-blob') && !JSON.stringify(body).includes('sig') && !JSON.stringify(body).includes('rs_0a1b2c'));

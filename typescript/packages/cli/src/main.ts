@@ -21,9 +21,11 @@ import { apiKeysCreate, apiKeysEdit, apiKeysList, apiKeysRevoke, apiKeysRotate, 
 import { budgetsAdjust, budgetsCreate, budgetsEdit, budgetsList, budgetsMembers, budgetsRemove, budgetsView, limits, spendSeries, spendSettlements, spendSubject, usageReport, usageSeries } from './spend.js';
 import { people } from './people.js';
 import * as workspaces from './workspaces.js';
+import { idpBindingsStage, stagedChangesCancel, stagedChangesWait, workspacesIdpBindings } from './staged-changes.js';
 import { configAuth, configObservability, configShow, profileIdentities, profileShow, statusControl, statusObservability } from './gateway-info.js';
-import { identitySettingsShow, ssoProvidersCheck, ssoProvidersList } from './identity.js';
+import { identitySettingsShow, ssoProvidersCheck, ssoProvidersList, ssoProvidersScimList } from './identity.js';
 import { callsList, eventsList, eventsShow, eventsStream, tracesList, tracesShow } from './observability.js';
+import { configureRequestDeadline, withRequestDeadlines } from './deadline.js';
 
 export interface OutputStreams {
   stdout: (text: string) => void;
@@ -35,7 +37,9 @@ export interface OutputStreams {
 type Data = Record<string, unknown>;
 // A streaming operation returns its records one by one, each printed as one line, until `stopped` aborts.
 type RecordStream = AsyncIterable<Data> & { readonly stopped: AbortSignal };
-type Operation = (parsed: ParsedCommand, environment: Readonly<Record<string, string | undefined>>) => Data | RecordStream | Promise<Data | RecordStream>;
+// Stdout carries only what the run prints from an operation's result, so an operation is given stderr alone,
+// for text a person at the terminal has to read while it waits.
+type Operation = (parsed: ParsedCommand, environment: Readonly<Record<string, string | undefined>>, streams: Pick<OutputStreams, 'stderr'>) => Data | RecordStream | Promise<Data | RecordStream>;
 const notImplemented: Operation = (parsed) => {
   if (parsed.node.operation?.id === 'api-keys.pickup') throw new CliError(7, 'SESSION_REQUIRED',
     'Key pickup requires the holder\'s interactive dashboard session; this CLI is bearer-only.',
@@ -91,6 +95,7 @@ operations.set('profile.show', profileShow);
 operations.set('profile.identities', profileIdentities);
 operations.set('sso-providers.list', ssoProvidersList);
 operations.set('sso-providers.check', ssoProvidersCheck);
+operations.set('sso-providers.scim.list', ssoProvidersScimList);
 operations.set('identity-settings.show', identitySettingsShow);
 operations.set('budgets.list', budgetsList);
 operations.set('budgets.view', budgetsView);
@@ -143,6 +148,9 @@ for (const [id, operation] of Object.entries({
   'workspaces.restore': workspaces.workspacesStatus, 'workspaces.key-preview': workspaces.workspacesKeyPreview,
   'workspaces.keys.provenance': workspaces.workspacesKeyProvenance, 'workspaces.availability': workspaces.workspacesAvailability,
   'workspaces.spend-report': workspaces.workspacesSpendReport, 'workspaces.templates': workspaces.workspacesTemplates,
+  'workspaces.idp-bindings.add': workspacesIdpBindings, 'workspaces.idp-bindings.remove': workspacesIdpBindings,
+  'workspaces.idp-bindings.set': workspacesIdpBindings, 'idp-bindings.stage': idpBindingsStage,
+  'staged-changes.wait': stagedChangesWait, 'staged-changes.cancel': stagedChangesCancel,
 })) operations.set(id, operation);
 
 function validateSchema(): void {
@@ -242,9 +250,16 @@ export function outputAbandoned(): boolean {
 export async function run(argv: readonly string[], streams: OutputStreams = {
   stdout: stdoutText, stderr: (text) => { handleOutputErrors(); process.stderr.write(text); }, stdoutLine,
 }, environment: Readonly<Record<string, string | undefined>> = process.env): Promise<ExitCode> {
+  return withRequestDeadlines(() => runCommand(argv, streams, environment));
+}
+
+async function runCommand(argv: readonly string[], streams: OutputStreams,
+  environment: Readonly<Record<string, string | undefined>>): Promise<ExitCode> {
   try {
     validateSchema();
     const parsed = parseCommand(argv);
+    // Before any connection; help and --version send no request.
+    if (!parsed.help && parsed.values.get('version') !== true) configureRequestDeadline(parsed, environment);
     const json = parsed.values.has('json');
     const version = parsed.values.get('version') === true;
     const fields = version ? commandSchema.versionOutput.fields : parsed.help ? commandSchema.helpOutput.fields : parsed.node.output.fields;
@@ -261,7 +276,7 @@ export async function run(argv: readonly string[], streams: OutputStreams = {
     // Session-only commands refuse before anything else, so they skip it.
     if (nonRead && typeof filter === 'string' && parsed.node.operation?.availability !== 'session-only') await jqOutput('', filter);
     const result = version ? { version: cliVersion } : parsed.help ? machineHelp(parsed.node, parsed.path)
-      : await operations.get(parsed.node.operation!.id)!(parsed, environment);
+      : await operations.get(parsed.node.operation!.id)!(parsed, environment, streams);
     if (Symbol.asyncIterator in result) {
       const write = streams.stdoutLine ?? ((text: string) => { streams.stdout(text); return Promise.resolve(); });
       const { stopped } = result;

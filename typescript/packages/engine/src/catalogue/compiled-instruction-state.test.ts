@@ -6,12 +6,16 @@ import { getCompiledProviderConfiguration } from '../../../provider-runtime-asse
 import { createEngineClient } from '../serving/client.fixtures.js';
 
 const authority = getCompiledProviderConfiguration();
-const groupFor = (dialect: string, drop = true) => {
+// Each case reads its target's own continuation domain, so a Messages host
+// with its own signatures (MiniMax, xAI) is never the native Anthropic target.
+const NATIVE_DOMAIN: Readonly<Record<string, string>> = { 'anthropic.messages': 'anthropic.messages.conversation' };
+const groupFor = (dialect: string) => {
   const group = authority.deploymentGroups.find((candidate) => candidate.enabled && candidate.addressable !== false
     && candidate.clientDialectId === 'openai.responses' && candidate.operation.providerDialectId === dialect
+    && (NATIVE_DOMAIN[dialect] === undefined || candidate.operation.continuationDomainId === NATIVE_DOMAIN[dialect])
     // Every case continues a tool call, so the route must admit the function round trip: only the state under test refuses.
     && candidate.deploymentIds.length === 1 && candidate.capabilities.includes('conversation.history') && candidate.capabilities.includes('tools.function-roundtrip')
-    && candidate.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-foreign-reasoning-replay') === drop);
+    && candidate.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-foreign-reasoning-replay'));
   assert.ok(group, `a reviewed ${dialect} route with foreign reasoning admission`);
   return group;
 };
@@ -31,8 +35,8 @@ const result: InputItem = { type: 'function_call_output', callId: 'call-fixture'
 const { providerState: _signature, ...unsignedCall } = signedCall;
 const tools: CanonicalResponseRequest['tools'] = [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }];
 
-async function observe(dialect: string, request: Omit<CanonicalResponseRequest, 'model'>, drop = true) {
-  const group = groupFor(dialect, drop);
+async function observe(dialect: string, request: Omit<CanonicalResponseRequest, 'model'>) {
+  const group = groupFor(dialect);
   const sent: unknown[] = [];
   const decisions: FidelityDecision[] = [];
   const router = createEngineClient({ credentials: () => 'fixture-key', fetch: async (input, init) => {
@@ -54,15 +58,22 @@ async function observe(dialect: string, request: Omit<CanonicalResponseRequest, 
 }
 
 for (const fidelity of ['strict', 'best_effort'] as const) {
-  for (const drop of [true, false]) {
-    test(`foreign Google signed function call in instructions refuses before Chat dispatch (${fidelity}, drop=${drop})`, async (t) => {
-      const observed = await observe('openai.chat-completions', { fidelity, input: [again], instructions: [user, signedCall, result], tools }, drop);
-      await t.annotate(JSON.stringify({ error: String(observed.error), sent: observed.sent, decisions: observed.decisions }));
+  test(`foreign Google signed function call in instructions keeps the call without its signature for Chat at best effort, and refuses under strict (${fidelity})`, async (t) => {
+    const observed = await observe('openai.chat-completions', { fidelity, input: [again], instructions: [user, signedCall, result], tools });
+    await t.annotate(JSON.stringify({ error: String(observed.error), sent: observed.sent, decisions: observed.decisions }));
+    if (fidelity === 'strict') {
       assert.match(String(observed.error), /does not admit requested behavior continuation\.signed-tool-state/);
       assert.deepEqual(observed.sent, []);
       assert.deepEqual(observed.decisions, []);
-    });
-  }
+      return;
+    }
+    assert.equal(observed.error, undefined);
+    assert.equal(observed.sent.length, 1);
+    const wire = JSON.stringify(observed.sent);
+    assert.doesNotMatch(wire, /U0lHLUZJWFRVUkU=/);
+    assert.match(wire, /"call-fixture"/);
+    assert.deepEqual(observed.decisions.flatMap((decision) => decision.degradations.map(({ feature, action }) => [feature, action])), [['foreign signed tool call', 'omit']]);
+  });
 }
 
 
@@ -105,7 +116,14 @@ for (const [kind, item] of Object.entries(replayItems)) {
         // Only input has an authored whole-item omission. Do not accidentally
         // extend that projection to instructions or mark an omission native.
         const omitted = field === 'input' && fidelity === 'best_effort' && item.type === 'reasoning';
-        if (omitted) {
+        // A foreign Google signature is stripped from its call in either
+        // field at best effort; the call itself is kept.
+        if (fidelity === 'best_effort' && kind === 'google.thought_signature') {
+          assert.equal(observed.error, undefined, field);
+          assert.equal(observed.sent.length, 1);
+          assert.doesNotMatch(JSON.stringify(observed.sent), /U0lHLUZJWFRVUkU=/);
+          assert.deepEqual(observed.decisions[0]?.degradations.map(({ feature, path }) => [feature, path]), [['foreign signed tool call', '$.input']]);
+        } else if (omitted) {
           assert.equal(observed.error, undefined);
           assert.equal(observed.sent.length, 1);
           assert.equal(observed.decisions.length, 1);
@@ -159,7 +177,7 @@ for (const fidelity of ['strict', 'best_effort'] as const) {
       { type: 'anthropic.redacted_thinking', data: 'REDACTED-FIXTURE' },
     ] as const) {
       const item: InputItem = { type: 'reasoning', assistantMessageId: 'empty-native', content: [], summary: [], providerState: [state] };
-      const observed = await observe('anthropic.messages', { fidelity, input: [again], instructions: [user, item] }, false);
+      const observed = await observe('anthropic.messages', { fidelity, input: [again], instructions: [user, item] });
       assert.equal(observed.error, undefined);
       assert.equal(observed.sent.length, 1);
       assert.match(JSON.stringify(observed.sent), state.type === 'anthropic.thinking' ? /"thinking":"","signature":"EMPTY-THOUGHT-SIG"/ : /"data":"REDACTED-FIXTURE"/);
@@ -179,7 +197,7 @@ for (const fidelity of ['strict', 'best_effort'] as const) {
       [[a], [again, b, a], true],
       [[a, b], [again, a], true],
     ] as const) {
-      const observed = await observe('anthropic.messages', { fidelity, input, instructions }, false);
+      const observed = await observe('anthropic.messages', { fidelity, input, instructions });
       if (split) {
         assert.ok(observed.error instanceof FidelityError);
         assert.match(observed.error.message, /split assistantMessageId group/);

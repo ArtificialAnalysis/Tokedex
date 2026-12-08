@@ -1,4 +1,4 @@
-import { canonicalJson, contentDigest, indexModelMetadata, type JsonValue, type CompiledOperationContract } from '@tokedex/provider-configuration';
+import { canonicalJson, canonicalJsonOfMembers, contentDigestOfCanonicalJson, indexModelMetadata, type JsonValue, type CompiledOperationContract } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { consumedPriceFields, memberIntelligenceInputs, memberTaskMetricInputs } from '@tokedex/provider-configuration/strategy';
 import { capabilityObligations, intentForDialect, intents, parameterCellRequest, toolControlScenarios, type CellFidelity, type Intent } from './capability-obligations.ts';
@@ -11,6 +11,7 @@ type ObjectValue = { [key: string]: JsonValue };
 const compareId = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as JsonValue;
 const canonical = (value: unknown): string => canonicalJson(json(value));
+const canonicalMembers = (value: ObjectValue): Record<string, string> => Object.fromEntries(Object.entries(value).map(([key, member]) => [key, canonicalJson(member)]));
 const sets = new Set(['effectiveBehaviorBindings', 'parameterBindings', 'parameterRequirements', 'behaviorCeiling', 'behaviorContractDefinitions', 'parameterDomainDefinitions', 'values', 'requiredBehaviorContractIds', 'capabilities', 'deploymentIds']);
 function canonicalSort<T>(values: T[]): T[] {
   return values.map((value) => ({ value, key: canonical(value) }))
@@ -60,13 +61,17 @@ export interface Inventory {
   implementationIdentity: 'UNKNOWN';
 }
 
-// A single-entry cohort: identities and actual JSON authority must both match.
-// Advertised digests alone do not detect mutable test/runtime authority.
-type CachedInventory = { runtime: CatalogueRuntime; definitions: Readonly<Record<string, Intent>>; bytes: string; plan: Inventory };
+// A single-entry cohort keyed on the authority's actual JSON, never on its
+// advertised digests, which do not detect a mutated test or runtime authority.
+// Callers read the runtime afresh, so equal bytes, not the same object, hit.
+type CachedInventory = { bytes: string; plan: Inventory };
 let cached: CachedInventory | undefined;
 let cachedMembers: CachedInventory | undefined;
+// Cells share their Group's closure, so a value can be reached again once
+// frozen. Nothing in a plan is frozen except by this function, which freezes a
+// value's children before the value: a frozen value's children are frozen.
 function freezePlan(value: unknown): void {
-  if (value !== null && typeof value === 'object') {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.values(value).forEach(freezePlan);
     Object.freeze(value);
   }
@@ -82,7 +87,7 @@ export function memberInventory(runtime: CatalogueRuntime, definitions: Readonly
 function plannedInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<string, Intent>>, nativeOperation: ((target: Target, operation: CompiledOperationContract) => void) | undefined, membersOnly: boolean): Inventory {
   const bytes = JSON.stringify([runtime, definitions]);
   const cohort = membersOnly ? cachedMembers : cached;
-  if (cohort?.runtime === runtime && cohort.definitions === definitions && cohort.bytes === bytes) {
+  if (cohort?.bytes === bytes) {
     const plan = cohort.plan;
     for (const deployment of runtime.compiled.deployments) {
       if (!deployment.enabled) continue;
@@ -90,11 +95,10 @@ function plannedInventory(runtime: CatalogueRuntime, definitions: Readonly<Recor
     }
     return plan;
   }
-  // Detach before freezing: cells can contain references into caller-owned data.
-  const built = buildInventory(runtime, definitions, nativeOperation, membersOnly);
-  const plan: Inventory = { ...built, cells: built.cells.map((cell) => json(cell) as unknown as Cell), gaps: built.gaps.map((entry) => json(entry) as unknown as Inventory['gaps'][number]) };
+  // buildInventory detaches every cell and gap from caller-owned data, so freezing reaches only the plan's own values.
+  const plan = buildInventory(runtime, definitions, nativeOperation, membersOnly);
   freezePlan(plan);
-  const next = { runtime, definitions, bytes, plan };
+  const next = { bytes, plan };
   if (membersOnly) cachedMembers = next;
   else cached = next;
   return plan;
@@ -128,9 +132,11 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
   const gap = (target: unknown, reason: string): void => { gaps.push({ target: json(target), reason }); };
   const obligations = capabilityObligations(runtime, definitions);
   const { contracts, domains } = obligations;
-  function resolve(value: JsonValue): { registry: ObjectValue; resolved: boolean } {
+  function resolve(value: JsonValue): { registry: ObjectValue; resolved: boolean; gaps: Inventory['gaps'] } {
     const registry: ObjectValue = {};
     let resolved = true;
+    const found: Inventory['gaps'] = [];
+    const unresolved = (path: string, reason: string): void => { resolved = false; found.push({ target: path, reason }); };
     const visiting = new Set<string>();
     const owners = upstreamsIn(value);
     function visit(value: JsonValue): void {
@@ -140,10 +146,10 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
         const ids = field === 'behaviorContractId' || field === 'parameterDomainId' ? [entry] : field === 'requiredBehaviorContractIds' && Array.isArray(entry) ? entry : [];
         for (const id of ids) {
           const path = `${field === 'parameterDomainId' ? 'domain' : 'behavior'}/${String(id)}`;
-          if (visiting.has(path)) { resolved = false; gap(path, 'Dependency cycle'); continue; }
+          if (visiting.has(path)) { unresolved(path, 'Dependency cycle'); continue; }
           if (Object.hasOwn(registry, path)) continue;
           const definition = field === 'parameterDomainId' ? domains.get(String(id)) : contracts.get(String(id));
-          if (!definition) { registry[path] = null; resolved = false; gap(path, 'Unresolved registry dependency'); continue; }
+          if (!definition) { registry[path] = null; unresolved(path, 'Unresolved registry dependency'); continue; }
           registry[path] = ownScope(json(definition), owners);
           visiting.add(path);
           const body = { ...json(definition) as ObjectValue };
@@ -155,13 +161,34 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
       }
     }
     visit(value);
-    return { registry, resolved };
+    return { registry, resolved, gaps: found };
+  }
+  // The closure members a cell takes from its authority, with the canonical JSON of each.
+  type CellAuthority = { closure: { authority: JsonValue; registry: JsonValue }; closureJson: Record<string, string>; resolved: boolean; gaps: Inventory['gaps'] };
+  function normalizedAuthority(target: Target, kind: string, parameters: ObjectValue, dependencies: unknown, fidelity?: CellFidelity): CellAuthority {
+    const scoped = cellAuthority(runtime, obligations, target, kind, parameters, dependencies, fidelity);
+    const registry = resolve(scoped.input);
+    const closure = { authority: normalize(scoped.input, 'authority'), registry: normalize(registry.registry, 'registry') };
+    return { closure, closureJson: canonicalMembers(closure), resolved: registry.resolved && scoped.resolved, gaps: registry.gaps };
+  }
+  // cellAuthority keeps an aggregate cell's whole closure, whatever its kind, so
+  // every cell of one Group or ModelGroup resolves, normalizes and canonicalizes
+  // the same value: do it once and share it, keyed on the one dependencies object
+  // its cells pass. The gaps found resolving it are repeated for each cell.
+  const aggregateAuthorities = new WeakMap<object, CellAuthority>();
+  function authorityOf(target: Target, kind: string, parameters: ObjectValue, dependencies: unknown, fidelity?: CellFidelity): CellAuthority {
+    if (target.scope === 'deployment' || dependencies === null || typeof dependencies !== 'object') return normalizedAuthority(target, kind, parameters, dependencies, fidelity);
+    let shared = aggregateAuthorities.get(dependencies);
+    if (shared === undefined) {
+      shared = normalizedAuthority(target, kind, parameters, dependencies, fidelity);
+      aggregateAuthorities.set(dependencies, shared);
+    }
+    return shared;
   }
   function add(target: Target, kind: string, parameters: ObjectValue, dependencies: unknown, mapped = false, graphResolved = true, fidelity?: CellFidelity): void {
-    const scoped = cellAuthority(runtime, obligations, target, kind, parameters, dependencies, fidelity);
-    const input = scoped.input;
-    const registry = resolve(input);
-    const resolved = registry.resolved && graphResolved && scoped.resolved;
+    const authority = authorityOf(target, kind, parameters, dependencies, fidelity);
+    gaps.push(...authority.gaps);
+    const resolved = authority.resolved && graphResolved;
     const intent = intentForDialect(definitions[kind], target.dialect);
     const usable = mapped && resolved && usableIntent(intent);
     const requiredIntents: Record<string, Intent> = {};
@@ -172,9 +199,19 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
       contracts.get(id)?.requiredBehaviorContractIds.forEach(includeIntent);
     }
     if (usable) includeIntent(kind);
-    const closure = normalize(json({ authority: input, registry: registry.registry, resolved, mapped: usable, intent: usable ? { definitions: requiredIntents, parameterAssignments: parameters } : null, revision: 'marginal-obligations.v1', implementationIdentity: 'UNKNOWN' }));
+    const own = { resolved, mapped: usable, intent: usable ? normalize(json({ definitions: requiredIntents, parameterAssignments: parameters }), 'intent') : null, revision: 'marginal-obligations.v1', implementationIdentity: 'UNKNOWN' };
+    const closure: JsonValue = { ...authority.closure, ...own };
     const selector = canonical({ target, kind, parameters, ...fidelity });
-    cells.push({ selector, target, kind, parameters, ...fidelity, resolved, mapping: usable ? 'mapped-plan-only' : 'gap', key: contentDigest('offline-cell-validity.v2', json({ selector, closure })), dependencies: closure });
+    // The content digest of { selector, closure }. Its canonical JSON is composed
+    // from the members', so an aggregate's authority and registry are encoded once
+    // for all of its cells rather than once in each.
+    const key = contentDigestOfCanonicalJson('offline-cell-validity.v3', canonicalJsonOfMembers({
+      selector: canonicalJson(selector),
+      closure: canonicalJsonOfMembers({ ...authority.closureJson, ...canonicalMembers(own) }),
+    }));
+    // The closure is built here; only the cell's own fields can still refer to caller-owned data.
+    const detached = json({ selector, target, kind, parameters, ...fidelity, resolved, mapping: usable ? 'mapped-plan-only' : 'gap', key }) as unknown as Omit<Cell, 'dependencies'>;
+    cells.push({ ...detached, dependencies: closure });
     if (!usable) gap({ target, kind, parameters }, 'Unmapped obligation; no executable plan or evidence claim');
   }
   function behaviors(target: Target, operation: Pick<CompiledOperationContract, 'effectiveBehaviorBindings' | 'fidelityAdmission'>, dependencies: unknown, native = false, graphResolved = true, accepts: (intent: Intent | undefined) => boolean = () => false): void {
@@ -206,7 +243,8 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
     for (const operation of operations) {
       const adapterOperation = manifest?.operations.find((entry) => entry.operationId === operation.operationId);
       const dependencies = json({ route, operation, adapter: manifest ? { adapterId: manifest.adapterId, adapterVersion: manifest.adapterVersion, trustedImplementationId: manifest.trustedImplementationId, operation: adapterOperation ?? null } : null });
-      const registry = resolve(dependencies);
+      const { gaps: registryGaps, ...registry } = resolve(dependencies);
+      gaps.push(...registryGaps);
       const operationResolved = !!adapterOperation && registry.resolved;
       resolved = resolved && operationResolved;
       parts.push(json({ authority: dependencies, ...registry, resolved: operationResolved }));
@@ -290,9 +328,10 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
       ...(facts['cost-per-task'] ? { costPerTask: group.models.map((model) => ({ modelId: model.modelId, costPerTask: memberTaskMetricInputs('cost-per-task', model, metadata) })).sort((a, b) => compareId(a.modelId, b.modelId)) } : {}),
       ...(facts['time-per-task'] ? { timePerTask: group.models.map((model) => ({ modelId: model.modelId, timePerTask: memberTaskMetricInputs('time-per-task', model, metadata) })).sort((a, b) => compareId(a.modelId, b.modelId)) } : {}),
     };
+    const dependencies = { group: authority, members, routingMetadata };
     for (const dialect of group.clientDialects) {
       const target: Target = { scope: 'modelGroup', id: group.modelGroupId, publicId: group.publicModelId, dialect: dialect.clientDialectId };
-      for (const kind of ['routing-aggregation', ...dialect.capabilities.map((capability) => `capability/${capability}`)]) add(target, kind, {}, { group: authority, members, routingMetadata }, false, members.every((member) => member.closure?.resolved));
+      for (const kind of ['routing-aggregation', ...dialect.capabilities.map((capability) => `capability/${capability}`)]) add(target, kind, {}, dependencies, false, members.every((member) => member.closure?.resolved));
     }
   }
   return finish();

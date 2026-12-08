@@ -71,7 +71,7 @@ export {
   compiledDiscoveryRows, compiledModelDetail, compiledModelRouting, type CompiledModelProvider, type CompiledModelRouting, compiledGoogleModels, type CompiledGoogleModel, autoCompactTokenLimit, CompiledTargetPermissionError, CompiledProviderExcludedError, CompiledProviderConfinementError, CompiledProviderNotServedError, type CompiledProviderNotServedReason, type CompiledDeploymentProfile, CompiledPublicGroup, CompiledPublicModelGroup,
   compiledModelGroupCandidates, modelGroupProviderLayers, COMPILED_GROUP_PUBLIC_REASONS, CompiledFidelityRefusal, CompiledGroupError,
   admitCompiledGroups, CompiledInputModalityRefusal, compiledRequestBehaviorBindings,
-  compiledRequestDecisionRelevant, admittedFidelityPolicy, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+  compiledRequestDecisionRelevant, compiledGroupDefaultEffortRequest, admittedFidelityPolicy, TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
   CompiledGroupConfiguration, CompiledGroupEngine, isCompiledGroupError,
   type TrustedProjectionImplementation, type TrustedPreparedRequest, type TrustedStreamProjection,
   type CompiledProjectedStreamEvent, type TrustedProjectionRegistry, type TrustedRoutingStrategyRegistry,

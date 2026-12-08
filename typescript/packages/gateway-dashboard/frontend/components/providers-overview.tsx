@@ -10,7 +10,8 @@ import * as client from '../../src/client.js';
 import { valueReadFor } from '../../src/user-management/shared.js';
 import { ALL_WORKSPACES, CUSTOM_ENDPOINTS_PROVIDER, parseWorkspaceAvailability, workspacesRequests, type ProviderAvailabilityView } from '../../src/user-management/workspaces.js';
 import { Empty, ErrorMessage, Loading, PageHead } from './common.js';
-import { providerOverviewRow, providerOverviewRows, providerTableRows, type ProviderTableRow } from './provider-rows.js';
+import { CredentialNotice } from './credential-notice.js';
+import { notUsed, providerOverviewRow, providerOverviewRows, providerTableRows, type ProviderTableRow } from './provider-rows.js';
 import { useUserManagement } from './user-management/features.js';
 import { useProvidersAccess, type ProvidersAccess } from './user-management/model-access.js';
 import { useLoaded } from './user-management/use-loaded.js';
@@ -172,7 +173,9 @@ export function ProvidersTable({ keys, aliases, busy, canAdd, onAdd, onRemove }:
               </tr>
             )}
             {rows.map((row) => {
-              const status = row.binding === null ? null : client.credentialStatus(row.binding);
+              const notice = row.binding === null ? null : client.credentialNotice(row.binding);
+              // A credential the gateway cannot use reads as an error, in the chip's own words.
+              const status = row.binding === null ? null : notice?.tone === 'err' ? { configured: true, label: 'Cannot be used', tone: 'err' as const } : client.credentialStatus(row.binding);
               const alias = row.binding === null ? '' : aliases[row.binding.name] ?? '';
               const setting = row.binding?.setting;
               const canEdit = row.binding?.configuration?.some(({ fields }) => fields.some((field) => field.configured)) === true;
@@ -189,17 +192,20 @@ export function ProvidersTable({ keys, aliases, busy, canAdd, onAdd, onRemove }:
                   )}
                   <td data-label={valueHeader}>
                     {setting && <div className="mono wrap-anywhere">{setting.value ?? 'Invalid value'}</div>}
-                    {status === null ? (
-                      <span className="chip chip-err">
-                        <span className="status-dot err" aria-hidden="true" />
-                        No key
-                      </span>
-                    ) : (
-                      <span className={`chip chip-${status.tone}`}>
-                        <span className={`status-dot ${status.tone}`} aria-hidden="true" />
-                        {status.label}
-                      </span>
-                    )}
+                    <span className="provider-status">
+                      {status === null ? (
+                        <span className="chip chip-err">
+                          <span className="status-dot err" aria-hidden="true" />
+                          No key
+                        </span>
+                      ) : (
+                        <span className={`chip chip-${status.tone}`}>
+                          <span className={`status-dot ${status.tone}`} aria-hidden="true" />
+                          {status.label}
+                        </span>
+                      )}
+                      {row.binding !== null && <CredentialNotice binding={row.binding} />}
+                    </span>
                   </td>
                   {inPlace !== null && (
                     <td data-label={`In ${inPlace.name}`}>
@@ -264,6 +270,8 @@ function PlaceCell({ row, place }: { row: ProviderTableRow; place: { readonly id
       {row.providers.map((provider) => {
         const view = place.providers.get(provider.id);
         const shown = view === undefined ? null : providerOverviewRow(view, place.name, place.id);
+        // The tip beside the credential says what to do about a provider that is not ready: adding a key is not it.
+        const blocked = notUsed(shown?.status, row.binding);
         return (
           <span key={provider.id} className="provider-place" data-provider={provider.id}>
             {several && <span className="provider-place-name">{provider.name}</span>}
@@ -273,11 +281,12 @@ function PlaceCell({ row, place }: { row: ProviderTableRow; place: { readonly id
               <>
                 <span className={`avail avail-${shown.status.tone}`}>
                   <span className="adot" aria-hidden="true" />
-                  {shown.status.text}
+                  {blocked ? 'Not used' : shown.status.text}
                 </span>
                 {shown.status.tone === 'muted' ? (
                   // A row with no binding has no key to add: it is kept only so the provider can be turned back on.
-                  <span className="muted models-row-note">{row.binding !== null ? 'Add a key to use it in any workspace' : provider.id === CUSTOM_ENDPOINTS_PROVIDER ? 'No custom model is serving' : 'No credential names it any more'}</span>
+                  // A credential that cannot be used says why in its own tip.
+                  !blocked && <span className="muted models-row-note">{row.binding !== null ? 'Add a key to use it in any workspace' : provider.id === CUSTOM_ENDPOINTS_PROVIDER ? 'No custom model is serving' : 'No credential names it any more'}</span>
                 ) : (
                   shown.modelsHref !== null && (
                     <Link

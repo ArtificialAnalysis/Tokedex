@@ -82,6 +82,7 @@ import type {
   UserListView,
   UserStatus,
   UserView,
+  ManagedByView,
 } from './shared-dto.js';
 
 // ── Narrowing helpers (`workspaces.ts` reads its replies with these too) ─────
@@ -516,6 +517,7 @@ export const controlRequests = {
   signUserOutEverywhere: (userId: string): RequestSpec => sessionOnly(send('DELETE', `${V1}/users/${segment(userId)}/sessions`)),
   endUserSession: (userId: string, sessionId: string): RequestSpec => sessionOnly(send('DELETE', `${V1}/users/${segment(userId)}/sessions/${segment(sessionId)}`)),
   unlinkIdentity: (userId: string, identityId: string): RequestSpec => sessionOnly(send('DELETE', `${V1}/users/${segment(userId)}/identities/${segment(identityId)}`)),
+  clearProvisioning: (providerId: string, recordId: string): RequestSpec => sessionOnly(send('DELETE', `${V1}/sso-providers/${segment(providerId)}/scim-users/${segment(recordId)}`)),
 
   invites: (status?: InviteState, workspaceId?: string): RequestSpec => get(`${V1}/invites${queryString({ status, workspaceId })}`),
   inviteTargets: (): RequestSpec => get(`${V1}/invites/targets`),
@@ -661,6 +663,7 @@ const SIGN_IN_COPY: { readonly [code in SignInErrorCode | SignInReplyCode]: stri
   too_many_attempts: tooManyAttempts,
   sso_required: 'Sign in through your identity provider instead.',
   user_disabled: 'This account is disabled. Ask an administrator to enable it.',
+  sso_email_unverified: ({ provider }) => `${provider} did not send a verified email address for the account you used, so it cannot sign in here. Ask an administrator to check what ${provider} sends here.`,
   sso_domain_not_allowed: ({ provider }) => `The organisation or email domain of the account you used at ${provider} is not allowed to sign in here.`,
   sso_no_role: ({ provider }) => `You signed in with ${provider}, but none of your groups grant access to this gateway. Ask an administrator to add you.`,
   sso_account_exists: ({ provider }) => `Sign in with your password, then connect ${provider} from Account → Profile & sign-in.`,
@@ -1327,7 +1330,18 @@ export function parseUser(value: unknown): UserView {
     lastSignInMethod: strOrNull(o['lastSignInMethod']),
     manageable: o['manageable'] === true,
     signInManageable: o['signInManageable'] === true,
+    managedBy: parseManagedBy(o['managedBy']),
   };
+}
+
+function parseManagedBy(value: unknown): ManagedByView | null {
+  if (!isObject(value) || typeof value['providerId'] !== 'string') return null;
+  return { providerId: value['providerId'], recordId: str(value['recordId']), idpActive: value['idpActive'] === true, localHold: value['localHold'] === true, removed: value['removed'] === true };
+}
+
+/** Whether a provider provisions this person over SCIM now: their name and address are changed there. */
+export function provisioned(user: Pick<UserView, 'managedBy'>): boolean {
+  return user.managedBy !== null && !user.managedBy.removed;
 }
 
 export function parseUserList(json: unknown): UserListView {
@@ -1487,7 +1501,14 @@ export function parseSsoProviders(json: unknown): readonly SsoProviderView[] {
     allowedEmailDomains: strings(o['allowedEmailDomains']),
     redirectUri: strOrNull(o['redirectUri']),
     discoveryState: str(obj(o['discovery'])['state'], 'unknown'),
+    scim: parseProviderScim(o['scim']),
   }));
+}
+
+function parseProviderScim(value: unknown): SsoProviderView['scim'] {
+  if (!isObject(value)) return null;
+  const removed = Array.isArray(value['removedUnjoined']) ? value['removedUnjoined'].filter(isObject).map((entry) => ({ id: str(entry['id']), userName: str(entry['userName']) })) : [];
+  return { path: str(value['path']), waiting: num(value['waiting'], 0), conflicts: num(value['conflicts'], 0), removedUnjoined: removed };
 }
 
 export function parseIdentitySettings(json: unknown): IdentitySettingsView {
@@ -2177,6 +2198,19 @@ const PRESET_DAYS: readonly (readonly [ExpiresInPreset, string, number | null])[
 export const API_KEY_DEFAULT_EXPIRY: ExpiresInPreset = 'never';
 /** An admin key or access token manages the gateway, so it ends by default. */
 export const ADMIN_KEY_DEFAULT_EXPIRY: ExpiresInPreset = '30d';
+/**
+ * A key made in one click, where nobody chooses its expiry, and no template
+ * gives it a lifetime. The gateway still ends it sooner where workspace
+ * policy or its holder's access ends sooner.
+ */
+export const ONE_CLICK_KEY_EXPIRY: ExpiresInPreset = '30d';
+
+/** "expires in 30 days", "expires Jan 6, 2027" or "no expiry": a one-click key's expiry, as its button says it. */
+export function expiryTermText(expiry: ExpiryChoice): string {
+  if ('expiresAt' in expiry) return `expires ${shortUtcDate(new Date(expiry.expiresAt))} UTC`;
+  const label = PRESET_DAYS.find(([id]) => id === expiry.expiresIn)?.[1];
+  return expiry.expiresIn === 'never' || label === undefined ? 'no expiry' : `expires in ${label}`;
+}
 
 /** The expiry choices, with those past a policy's maximum lifetime disabled. */
 export function expiryPresets(now: number, maxLifetimeDays: number | null = null): readonly ExpiryPreset[] {
@@ -2332,6 +2366,12 @@ export async function saveStoredIn(
   } catch (error) {
     return `The note was not saved (${error instanceof Error ? error.message : String(error)}). Try again, or clear it to close without one.`;
   }
+}
+
+/** The new-key dialog's line for an API key: when it expires, or that it never does and keeps working until revoked. */
+export function revealExpiryNote(key: Pick<KeyView, 'type' | 'expiresAt'>): string | null {
+  if (key.type !== 'inference') return null;
+  return key.expiresAt === null ? 'Never expires: revoke it under API keys when you\'re done.' : `Expires ${formatUtc(key.expiresAt)}.`;
 }
 
 /**
@@ -2983,9 +3023,9 @@ export function ownKeyReach(me: Pick<MeView, 'kind' | 'id' | 'grants'> | null): 
  * What a workspace's key preview says of the bounds its caller mints within,
  * so the first key asks for no more than they may have and is never refused
  * (a contractor whose access ends in a week, a person held to three models):
- * the most the key may name (null: no bound of the workspace's own), and the
- * latest it may expire (null: none known here; the gateway clamps lifetimes
- * it sets itself).
+ * the most the key may name (null: no bound of the workspace's own), and
+ * when it would expire: its template's lifetime, ended sooner by the
+ * workspace's policy or the holder's access (null: never).
  */
 export interface FirstKeyShape {
   readonly models?: readonly string[] | null;
@@ -2996,10 +3036,20 @@ export interface FirstKeyShape {
 export class FirstKeyUnavailable extends Error {}
 
 /**
- * The first key's mint body: every model (including ones added later) and no
- * end, unless the caller's shape bounds either. A model bound is the list the
- * workspace allows them; an end bound is sent as that instant, which is never
- * past it, whichever clock is ahead.
+ * When the first key ends: the instant its preview gives (its template's
+ * lifetime, or a bound of the caller's), sent as that instant, which is never
+ * past it, whichever clock is ahead; else the one-click default.
+ */
+export function firstKeyExpiry(shape: FirstKeyShape | undefined): ExpiryChoice {
+  const latest = shape?.latestExpiresAt ?? null;
+  const latestMs = latest === null ? NaN : Date.parse(latest);
+  return Number.isFinite(latestMs) ? { expiresAt: new Date(latestMs).toISOString() } : { expiresIn: ONE_CLICK_KEY_EXPIRY };
+}
+
+/**
+ * The first key's mint body: every model (including ones added later) unless
+ * the caller's shape bounds them to the list the workspace allows, and the
+ * end `firstKeyExpiry` gives.
  */
 export function firstKeyDraft(input: {
   readonly name: string;
@@ -3010,10 +3060,8 @@ export function firstKeyDraft(input: {
 }): InferenceKeyDraft {
   const models = input.shape?.models ?? null;
   if (models !== null && models.length === 0) throw new FirstKeyUnavailable('No model this gateway serves is open to you yet. Ask an administrator for one.');
-  const latest = input.shape?.latestExpiresAt ?? null;
-  const latestMs = latest === null ? NaN : Date.parse(latest);
-  if (Number.isFinite(latestMs) && latestMs <= input.now) throw new FirstKeyUnavailable('Your access here has ended, so no new key can be made. Ask an administrator.');
-  const expiry: ExpiryChoice = Number.isFinite(latestMs) ? { expiresAt: new Date(latestMs).toISOString() } : { expiresIn: API_KEY_DEFAULT_EXPIRY };
+  const expiry = firstKeyExpiry(input.shape);
+  if ('expiresAt' in expiry && Date.parse(expiry.expiresAt) <= input.now) throw new FirstKeyUnavailable('Your access here has ended, so no new key can be made. Ask an administrator.');
   return {
     name: input.name,
     allowedModels: models === null ? null : [...models],
@@ -3075,6 +3123,21 @@ export interface UserDrawerActions {
   /** Each linked identity's Unlink. */
   readonly unlink: boolean;
   readonly offboard: boolean;
+  /** Allow provisioning again, after the provider deleted them or they were offboarded: shown on the Profile tab, which an offboarded person keeps. */
+  readonly clearProvisioning: boolean;
+}
+
+/**
+ * What the Danger zone's status button does. For someone a provider
+ * provisions, it follows the administrator's hold, not their status: a person
+ * the provider deactivated can still be held, so its later "active" does not
+ * enable them, and a hold is released rather than the person enabled.
+ */
+export function statusAction(user: Pick<UserView, 'status' | 'managedBy'>): { readonly verb: 'disable' | 'enable'; readonly label: string } {
+  const managed = user.managedBy !== null && !user.managedBy.removed ? user.managedBy : null;
+  if (managed === null) return user.status === 'disabled' ? { verb: 'enable', label: 'Enable' } : { verb: 'disable', label: 'Disable' };
+  if (managed.localHold) return { verb: 'enable', label: 'Release hold' };
+  return user.status === 'disabled' ? { verb: 'disable', label: 'Hold disabled' } : { verb: 'disable', label: 'Disable' };
 }
 
 /**
@@ -3083,16 +3146,18 @@ export interface UserDrawerActions {
  * offboarded. A person unlinks their own identities whoever else may (the
  * gateway still refuses an authoritative provider's).
  */
-export function userDrawerActions(user: Pick<UserView, 'manageable' | 'signInManageable' | 'status'>, self: boolean): UserDrawerActions {
+export function userDrawerActions(user: Pick<UserView, 'manageable' | 'signInManageable' | 'status' | 'managedBy'>, self: boolean): UserDrawerActions {
   const open = user.status !== 'deprovisioned';
   const signIn = user.signInManageable;
   return {
-    rename: user.manageable && open,
+    // A provider that provisions them over SCIM owns their name.
+    rename: user.manageable && open && !provisioned(user),
     disable: user.manageable && open,
     resetLink: signIn && user.status === 'active',
     endSessions: signIn,
     unlink: signIn || self,
     offboard: signIn && open,
+    clearProvisioning: signIn && user.managedBy?.removed === true,
   };
 }
 

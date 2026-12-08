@@ -10,6 +10,7 @@
 // actually uses.
 
 import { PROVIDER_DESCRIPTORS, type EnvSource, type ProviderDescriptor } from '@tokedex/engine';
+import { workloadIdentityPrincipalSet } from '@tokedex/core/provider-utils';
 import type { StoreState } from './store-state.js';
 
 /**
@@ -38,4 +39,24 @@ export function environmentSpelling(env: EnvSource, names: readonly string[]): s
     const value = env[name];
     return typeof value === 'string' && value.length > 0;
   });
+}
+
+/**
+ * Whether a credential is set as execution reads it: a stored spelling that custody
+ * has ready, or, when none is stored, a non-empty environment value. A stored
+ * value that is not ready never falls back to the environment.
+ */
+export function credentialReady(state: StoreState, env: EnvSource, names: readonly string[], sealedReady?: (state: StoreState, name: string) => boolean): boolean {
+  const sealed = sealedSpelling(state, names);
+  return sealed !== undefined ? sealedReady?.(state, sealed) ?? false : environmentSpelling(env, names) !== undefined;
+}
+
+/**
+ * Whether a workload identity principal is set: stored, even where custody
+ * cannot read it, or else a non-empty environment value
+ * (`workloadIdentityPrincipalSet`). A stored principal custody cannot read
+ * still wins over the key, and its Provider fails.
+ */
+export function principalSet(state: StoreState, env: EnvSource, name: string): boolean {
+  return sealedSpelling(state, [name]) !== undefined || workloadIdentityPrincipalSet(env[name]);
 }

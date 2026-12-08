@@ -1,10 +1,11 @@
 // What the built Docker image gateway-artifact files share: the suite image
-// every file builds once, the Docker runner, the per-cell state and controller
-// helpers, and the matrix cells the text and rich parts run. The cases are
-// split across built-docker-image.*.gateway-artifact.ts so that each file fits
-// one CI job; each file builds the image in its own beforeAll.
+// every file prepares once, the Docker runner, the per-cell state and controller
+// helpers, the gateway each matrix part shares, and the matrix cells the text
+// and rich parts run. The cases are split across
+// built-docker-image.*.gateway-artifact.ts because a file's cases run in turn
+// and files run side by side; each file's beforeAll builds the image, or tags
+// the already-built one TOKEDEX_TEST_GATEWAY_IMAGE names.
 import { createPostSdkArtifactRichRepresentativesV2, createPostSdkArtifactTextStreamRepresentativesV2 } from './artifact-representatives-v2.js';
-import { bundleInContainerModuleV2, inContainerModuleV2, runInContainerModuleV2 } from "./in-container-module-v2.js";
 import { upstreamAuthCalledModels, upstreamAuthPreloadSource } from './upstream-auth-gateway-fixture.js';
 import type { NATIVE_RESPONSES_DEFAULT_GATEWAY_CELL } from './namespaced-custom-tool-gateway-fixture.js';
 import assert from "node:assert/strict";
@@ -20,15 +21,14 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, type TestContext } from "vitest";
-import { artifactCellTest } from "./artifact-cell-test.js";
+import { afterAll, beforeAll, describe, test, type TestContext } from "vitest";
 import { getCompiledProviderConfiguration } from "@tokedex/provider-runtime-assets/compiled-runtime-authority";
 const COMPILED_PROVIDER_CONFIGURATION = getCompiledProviderConfiguration();
 import { POST_SDK_OFFLINE_GATEWAY_CELLS_V2, type PostSdkOfflineGatewayCellV2 } from "./cohort-v2.js";
 import type { PostSdkOfflinePublicTextStreamCellV2 } from "./offline-public-text-stream-inventory-v2.js";
 import { createPublicRichSessionV2, keyedPublicToolCustodyV2 } from "./offline-public-rich-gateway-v2.js";
-import { createExternalGatewayExecutorPortsV2 } from "./external-gateway-executor-v2.js";
-import { createExternalGatewayPreloadV2 } from "./external-gateway-preload-v2.js";
+import { createExternalGatewayExecutorPortsV2, type ExternalGatewayExecutionV2 } from "./external-gateway-executor-v2.js";
+import { createPerCallExternalGatewayPreloadV2, perCallBindingV2 } from "./external-gateway-preload-v2.js";
 import {
   assertPublicTextStreamNativeRequestV2,
   nativeFixtureForPublicTextStreamCellV2,
@@ -39,6 +39,8 @@ import {
   publicFixtureForPublicTextStreamCellV2,
   publicRequestForGatewayCellV2,
   assertGatewayCellNativeOutputCapV2,
+  type GatewayRequestV2,
+  type GatewaySessionV2,
 } from "./gateway-cell-fixtures-v2.js";
 import {
   postSdkResourceIdV2,
@@ -46,10 +48,8 @@ import {
   waitForDockerGatewayV2,
   invokeDockerPublicRequestV2,
   assertBuiltDockerPublicWireV2,
-  cleanupDockerChildrenV2,
   assertEnvSecretsRedactedV2,
   dockerRelayEndpointV2,
-  POST_SDK_RELAY_LISTEN_PORT_V2,
   createBuiltDockerGatewayExecutionV2,
   dockerFailureErrorV2,
   runDockerCellWithDiagnosticsV2,
@@ -57,6 +57,12 @@ import {
   prepareDockerStateV2,
   runDockerCommandV2,
   mintDockerInferenceKeyV2,
+  publishDockerCallBindingV2,
+  publishDockerRelayUpstreamV2,
+  removeDockerCallBindingV2,
+  removeDockerRelayUpstreamV2,
+  startRelaySidecarV2,
+  assertDockerGatewaySealedV2,
 } from "./built-docker-gateway-v2.js";
 import { createPrerequisitePortV2 } from "./ports-v2.js";
 import {
@@ -91,13 +97,25 @@ export function dockerEnvFlagsV2(env: Readonly<Record<string, string>>): string[
 export function dockerCellFailureV2(error: unknown, gateway?: ReturnType<typeof createBuiltDockerGatewayExecutionV2>, children: Readonly<Record<string, string | undefined>> = {}): Promise<Error> {
   return gateway?.failure(error) ?? dockerFailureErrorV2({ error, children, secrets: SYNTHETIC_GATEWAY_SECRETS, dockerCommand: docker });
 }
+
+/**
+ * One error for a failure and the cleanup failures that followed it, or for the
+ * cleanup failures alone, so that none hides another. Its message names each.
+ */
+function failureWithCleanupV2(failure: unknown, cleanupFailures: readonly unknown[]): Error {
+  const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+  // A cleanup step that reported several failures contributes each of them.
+  const cleanup = cleanupFailures.flatMap((error): unknown[] => error instanceof AggregateError ? error.errors : [error]);
+  return new AggregateError(
+    failure === undefined ? cleanup : [failure, ...cleanup],
+    [...(failure === undefined ? [] : [message(failure)]), ...cleanup.map((error) => `Docker cleanup failed: ${message(error)}`)].join("\n"),
+    failure === undefined ? undefined : { cause: failure },
+  );
+}
 export const PUBLIC_TEXT_STREAM_REPRESENTATIVES_V2 = createPostSdkArtifactTextStreamRepresentativesV2(COMPILED_PROVIDER_CONFIGURATION);
 export const PUBLIC_RICH_REPRESENTATIVES_V2 = createPostSdkArtifactRichRepresentativesV2(COMPILED_PROVIDER_CONFIGURATION);
 export const NATIVE_GOOGLE_BASELINE_CELLS_V2 = POST_SDK_OFFLINE_GATEWAY_CELLS_V2.filter((cell) => cell.providerDialectId === "google.generate-content");
 export type DockerMatrixCellV2 = typeof NATIVE_RESPONSES_DEFAULT_GATEWAY_CELL | PostSdkOfflineGatewayCellV2 | PostSdkOfflinePublicTextStreamCellV2;
-// The image is all the matrix shares now: every cell builds its own network,
-// so concurrent cells cannot collide on the relay sidecar's alias.
-export type DockerSuiteResourcesV2 = { readonly tag: string; usable: boolean };
 
 function isPublicTextStreamCellV2(cell: DockerMatrixCellV2): cell is PostSdkOfflinePublicTextStreamCellV2 {
   return "upstreamModelId" in cell;
@@ -191,12 +209,14 @@ export async function runDockerCellTurnsV2(
   controller: ReturnType<typeof createRunControllerV2>,
   fixture: Awaited<ReturnType<typeof runtimeBinding>>,
   calls: readonly number[],
+  /** The case's own signal, so that a case Vitest gives up on stops its calls and cleans up. */
+  signal: AbortSignal,
 ): Promise<void> {
   for (const callNumber of calls) await controller.run({
     caseId: fixture.caseBinding.authority.scenario.caseId,
     callNumber,
     validateRequest: () => undefined,
-    signal: new AbortController().signal,
+    signal,
   });
   controller.finalize();
 }
@@ -225,201 +245,50 @@ export function runtimeBinding(
   });
 }
 
-export async function runDockerGatewayCell(cell: DockerMatrixCellV2, shared: DockerSuiteResourcesV2): Promise<void> {
-  if (!shared.usable) throw new Error("Docker matrix stopped after child cleanup failed");
+export async function runDockerGatewayCell(cell: DockerMatrixCellV2, shared: SharedBuiltDockerGateway, signal: AbortSignal): Promise<void> {
   const fixture = await runtimeBinding(cell);
-  const tag = shared.tag;
-  // This cell's own network, even when the image is shared. The relay sidecar
-  // publishes itself under the fixed `post-sdk-relay` alias, which the gateway
-  // resolves to reach its proxy — on a network shared with a concurrently
-  // running cell, two sidecars would claim one alias and the gateway could
-  // reach the wrong cell's relay. An internal network costs ~50ms to create.
-  const network = `tokedex-post-sdk-internal-${postSdkResourceIdV2()}`;
   const nativeFixture = nativeFixtureCellV2(cell);
   const publicFixture = publicFixtureCellV2(cell);
-  const qa = await mkdtemp(join(tmpdir(), "tokedex-post-sdk-docker-"));
-  let container: string | undefined;
-  let sidecar: string | undefined;
-  return await runDockerCellWithDiagnosticsV2({
-    failure: error => dockerCellFailureV2(error, undefined, { gateway: container, sidecar }),
-    run: async () => {
-      await docker(["network", "create", "--internal", network]);
-      await chmod(qa, 0o755);
-      const state = join(qa, "state");
-      await mkdir(state);
-      await prepareDockerStateV2({ tag, state, dockerCommand: docker });
-      const controller = createDockerCellControllerV2(fixture, {
-        compiled: fixture.compiled,
-        caseBinding: fixture.caseBinding,
-        binding: fixture.portBinding,
-        nativeStream: cell.stream,
-        relay: { bindHost: "0.0.0.0", advertisedHost: "post-sdk-relay" },
-        rawFetch: async (input, init) => {
-          const request =
-            input instanceof Request ? input : new Request(input, init);
-          const sealed = nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, cell.groupId, cell.stream);
-          assert.equal(request.url, sealed.url);
-          assert.equal(request.headers.get(sealed.authorizationHeader), null, "Docker child credential must not reach parent transport");
-          if (cell.providerDialectId === "anthropic.messages")
-            assert.equal(request.headers.get("anthropic-version"), "2023-06-01");
-          if (isPublicTextStreamCellV2(cell)) await assertPublicTextStreamNativeRequestV2(cell, request);
-          await assertGatewayCellNativeOutputCapV2(nativeFixture, request);
-          return nativeResponseForGatewayCellV2(nativeFixture);
-        },
-        gateway: {
-          execute: async ({
-            proxyEndpoint,
-            nativeRequestPredicate,
-            relayCapability,
-            signal,
-          }) => {
-            let cancelled = signal.aborted;
-            const abort = () => {
-              cancelled = true;
-            };
-            const assertRunning = () => {
-              if (cancelled)
-                throw new Error("built Docker gateway startup cancelled");
-            };
-            signal.addEventListener("abort", abort, { once: true });
-            try {
-              const dockerForHost = (args: readonly string[], input?: string) =>
-                docker(args, input, signal);
-              assertRunning();
-              const preloadPath = join(qa, "post-sdk-docker-preload.mjs");
-              const preloadSource = createExternalGatewayPreloadV2({
-                proxyEndpoint: dockerRelayEndpointV2(proxyEndpoint),
-                relayCapability,
-                predicate: nativeRequestPredicate,
-                expectedCredentialSha256: syntheticCredentialDigestForPredicateV2(
-                  nativeRequestPredicate,
-                ),
-              });
-              assert.doesNotMatch(
-                preloadSource,
-                /post-sdk-synthetic-openai-key/u,
-              );
-              await writeFile(preloadPath, preloadSource);
-              await writeFile(
-                join(qa, "post-sdk-relay-sidecar.mjs"),
-                await bundleInContainerModuleV2(inContainerModuleV2("relay-sidecar"), { upstream: proxyEndpoint.replace("post-sdk-relay", "host.docker.internal"), port: POST_SDK_RELAY_LISTEN_PORT_V2 }),
-              );
-              assertRunning();
-              container = `tokedex-post-sdk-docker-${postSdkResourceIdV2()}`;
-              sidecar = `${container}-relay`;
-              const sidecarArgs = [
-                "run",
-                "--detach",
-                "--no-healthcheck",
-                "--name",
-                sidecar,
-                "--network",
-                network,
-                "--network-alias",
-                "post-sdk-relay",
-                "--add-host",
-                "host.docker.internal:host-gateway",
-                "--mount",
-                `type=bind,src=${qa},dst=/qa,readonly`,
-                "--entrypoint",
-                "node",
-                tag,
-                "/qa/post-sdk-relay-sidecar.mjs",
-              ];
-              assertEnvSecretsRedactedV2(sidecarArgs, SYNTHETIC_GATEWAY_SECRETS);
-              await dockerForHost(sidecarArgs);
-              assertRunning();
-              await dockerForHost(["network", "connect", "bridge", sidecar]);
-              assertRunning();
-              const gatewayArgs = [
-                "run",
-                "--detach",
-                "--no-healthcheck",
-                "--name",
-                container,
-                "--network",
-                network,
-                "--mount",
-                `type=bind,src=${state},dst=/home/node/.tokedex`,
-                "--mount",
-                `type=bind,src=${qa},dst=/qa,readonly`,
-                ...dockerEnvFlagsV2(SYNTHETIC_GATEWAY_ENV),
-                "--env",
-                "NODE_OPTIONS=--import=file:///qa/post-sdk-docker-preload.mjs",
-                tag,
-              ];
-              assertEnvSecretsRedactedV2(gatewayArgs, SYNTHETIC_GATEWAY_SECRETS);
-              await dockerForHost(gatewayArgs);
-              assertRunning();
-              await waitForDockerGatewayV2({ container, signal, dockerCommand: docker });
-              const publicKey = await mintDockerInferenceKeyV2({ container, masterKey: MASTER_KEY, signal, dockerCommand: docker });
-              const publicRequest = publicRequestForGatewayCellV2(publicFixture, publicKey);
-              const publicWire = await invokeDockerPublicRequestV2({ container, publicRequest, signal, dockerCommand: docker });
-              assertBuiltDockerPublicWireV2(publicFixture, publicWire, isPublicTextStreamCellV2(cell) ? "offline" : undefined);
-              await runInContainerModuleV2({ container, module: inContainerModuleV2("refuse-egress"), input: { url: "https://example.com", timeoutMs: 1_000 }, signal, dockerCommand: docker });
-              const logs = await dockerForHost(["logs", container]);
-              assert.ok(
-                !logs.includes("post-sdk-synthetic-openai-key"),
-                "synthetic provider credential appeared in Docker logs",
-              );
-              return "passed";
-            } finally {
-              signal.removeEventListener("abort", abort);
-            }
-          },
-        },
-      });
-      await controller.run({
-        caseId: fixture.caseBinding.authority.scenario.caseId,
-        callNumber: 1,
-        validateRequest: () => undefined,
-        signal: new AbortController().signal,
-      });
-      controller.finalize();
-      const evidence = createFinalEvidenceV2(controller);
-      assertDockerCallEvidenceV2(evidence, 1);
+  const controller = createDockerCellControllerV2(fixture, {
+    compiled: fixture.compiled,
+    caseBinding: fixture.caseBinding,
+    binding: fixture.portBinding,
+    nativeStream: cell.stream,
+    relay: { bindHost: "0.0.0.0", advertisedHost: "post-sdk-relay" },
+    rawFetch: async (input, init) => {
+      const request =
+        input instanceof Request ? input : new Request(input, init);
+      const sealed = nativeRequestPredicateForGroupV2(COMPILED_PROVIDER_CONFIGURATION, cell.groupId, cell.stream);
+      assert.equal(request.url, sealed.url);
+      assert.equal(request.headers.get(sealed.authorizationHeader), null, "Docker child credential must not reach parent transport");
+      if (cell.providerDialectId === "anthropic.messages")
+        assert.equal(request.headers.get("anthropic-version"), "2023-06-01");
+      if (isPublicTextStreamCellV2(cell)) await assertPublicTextStreamNativeRequestV2(cell, request);
+      await assertGatewayCellNativeOutputCapV2(nativeFixture, request);
+      return nativeResponseForGatewayCellV2(nativeFixture);
     },
-    cleanup: async () => {
-      const cleanupErrors: unknown[] = [];
-      const cleanup = async (operation: () => Promise<unknown>) => {
-        try { await operation(); }
-        catch (error) { cleanupErrors.push(error); }
-      };
-      await cleanup(() => cleanupDockerChildrenV2({
-        container,
-        sidecar,
-        onFailure: () => { shared.usable = false; },
-        dockerCommand: docker,
-      }));
-      await cleanup(() => docker(["network", "rm", network]));
-      await cleanup(() => reclaimDockerStateV2({ tag, state: join(qa, "state"), dockerCommand: docker }));
-      await cleanup(() => rm(qa, { recursive: true, force: true }));
-      if (cleanupErrors.length > 0) {
-        shared.usable = false;
-        throw cleanupErrors[0];
-      }
-    },
+    gateway: shared.gateway({
+      request: (publicKey) => publicRequestForGatewayCellV2(publicFixture, publicKey),
+      assertPublicWire: (publicWire) => assertBuiltDockerPublicWireV2(publicFixture, publicWire, isPublicTextStreamCellV2(cell) ? "offline" : undefined),
+    }),
   });
+  await runDockerCellTurnsV2(controller, fixture, [1], signal);
+  assertDockerCallEvidenceV2(createFinalEvidenceV2(controller), 1);
 }
 
-// How many matrix cells run at once is AA_ARTIFACT_CELL_CONCURRENCY
-// (artifact-cell-test.ts). Serial by default: on the 2-vCPU runner this
-// repository gets by default, concurrency 4 made the lane SLOWER (665s -> 802s)
-// and starved one cell into a timeout, since there was no idle CPU to overlap.
-// Each concurrent cell holds a gateway container, a relay sidecar and its own
-// network.
+/** The suite image's tag, from the calling file's beforeAll to its afterAll. */
+export let dockerSuiteImageTag: string | undefined;
 
-export let dockerMatrixResources: DockerSuiteResourcesV2 | undefined;
+function requireDockerSuiteImageTagV2(): string {
+  if (dockerSuiteImageTag === undefined) throw new Error("the Docker suite image is unavailable");
+  return dockerSuiteImageTag;
+}
 
 export async function tagDockerSuiteImageV2(tag: string): Promise<void> {
-  const resources = dockerMatrixResources;
-  if (resources === undefined) throw new Error("Docker suite resources are unavailable");
   // Only image bytes are shared. Each host case owns its tag, containers,
   // mounts and state, and can remove its tag without deleting the suite image.
-  await runDockerCommandV2(["tag", resources.tag, tag]);
+  await runDockerCommandV2(["tag", requireDockerSuiteImageTagV2(), tag]);
 }
-
-/** The suite image build's budget: a cold build with no layer cache takes minutes. */
 
 /**
  * Builds the suite image: each Docker file's beforeAll. With
@@ -428,25 +297,18 @@ export async function tagDockerSuiteImageV2(tag: string): Promise<void> {
  * only the suite's tag, never the supplied image.
  */
 export async function buildDockerSuiteImageV2(): Promise<void> {
-  const resources: DockerSuiteResourcesV2 = {
-    tag: `tokedex-post-sdk-docker-public-matrix:${postSdkResourceIdV2()}`,
-    usable: true,
-  };
+  const tag = `tokedex-post-sdk-docker-public-matrix:${postSdkResourceIdV2()}`;
   const supplied = process.env.TOKEDEX_TEST_GATEWAY_IMAGE;
-  if (supplied) await runDockerCommandV2(["tag", supplied, resources.tag]);
-  else await buildDockerGatewayImageV2(resources.tag);
-  dockerMatrixResources = resources;
+  if (supplied) await runDockerCommandV2(["tag", supplied, tag]);
+  else await buildDockerGatewayImageV2(tag);
+  dockerSuiteImageTag = tag;
 }
 
 /** Removes the suite image: each Docker file's afterAll. */
 export async function removeDockerSuiteImageV2(): Promise<void> {
-  const resources = dockerMatrixResources;
-  dockerMatrixResources = undefined;
-  if (resources === undefined) return;
-  const cleanupErrors: unknown[] = [];
-  try { await docker(["image", "rm", "--force", resources.tag]); }
-  catch (error) { cleanupErrors.push(error); }
-  if (cleanupErrors.length > 0) throw cleanupErrors[0];
+  const tag = dockerSuiteImageTag;
+  dockerSuiteImageTag = undefined;
+  if (tag !== undefined) await docker(["image", "rm", "--force", tag]);
 }
 
 /**
@@ -473,88 +335,170 @@ export function dockerTextMatrixPartV2(part: GatewayArtifactPart): Readonly<{
 }
 
 /** The body of each rich part's `built Docker gateway verifies <cell> across three public turns` case. */
-export async function verifyDockerRichCellV2(cell: (typeof PUBLIC_RICH_REPRESENTATIVES_V2)[number]): Promise<void> {
-  const resources = dockerMatrixResources;
-  if (resources === undefined)
-    throw new Error("Docker matrix suite resources are unavailable");
-  if (!resources.usable)
-    throw new Error("Docker matrix stopped after child cleanup failed");
-  const gatewayCell = { ...cell, model: cell.publicModelId, stream: false } as const;
+export async function verifyDockerRichCellV2(cell: (typeof PUBLIC_RICH_REPRESENTATIVES_V2)[number], shared: SharedBuiltDockerGateway, signal: AbortSignal): Promise<void> {
   const fixture = await runtimeBinding(
-    gatewayCell,
+    { ...cell, stream: false },
     3,
     cell.behaviorContractIds,
     cell.parameterValues,
   );
-  const qa = await mkdtemp(
-    join(tmpdir(), "tokedex-post-sdk-rich-docker-"),
-  );
-  const state = join(qa, "state");
-  // Per cell, not suite-wide: concurrent cells each publish a relay sidecar
-  // under the fixed `post-sdk-relay` alias and would otherwise collide.
-  const network = `tokedex-post-sdk-rich-internal-${postSdkResourceIdV2()}`;
-  let gateway: ReturnType<typeof createBuiltDockerGatewayExecutionV2> | undefined;
-  return await runDockerCellWithDiagnosticsV2({
-    failure: error => dockerCellFailureV2(error, gateway),
-    run: async () => {
-      await chmod(qa, 0o755);
-      await mkdir(state);
-      await prepareDockerStateV2({ tag: resources.tag, state, dockerCommand: docker });
-      await docker(["network", "create", "--internal", network]);
-      const session = createPublicRichSessionV2(cell, keyedPublicToolCustodyV2(fixture.compiled, cell.groupId));
-      gateway = createBuiltDockerGatewayExecutionV2(
-        {
-          cell: gatewayCell,
-          tag: resources.tag,
-          network,
-          qa,
-          state,
-          masterKey: MASTER_KEY, failureDiagnostics: { secrets: SYNTHETIC_GATEWAY_SECRETS },
-          onCleanupFailure: () => { resources.usable = false; },
-        },
-        session,
-      );
-      const controller = createDockerCellControllerV2(fixture, {
-        compiled: fixture.compiled,
-        caseBinding: fixture.caseBinding,
-        binding: fixture.portBinding,
-        nativeStream: false,
-        relay: { bindHost: "0.0.0.0", advertisedHost: "post-sdk-relay" },
-        gateway,
-        rawFetch: (input, init) =>
-          session.nativeResponse(
-            input instanceof Request ? input : new Request(input, init),
-          ),
-      });
-      await runDockerCellTurnsV2(controller, fixture, [1, 2, 3]);
-      session.assertComplete();
-      const evidence = createFinalEvidenceV2(controller);
-      assertDockerCallEvidenceV2(evidence, 3);
-    },
-    cleanup: async () => {
-      const cleanupErrors: unknown[] = [];
-      const cleanup = async (operation: () => Promise<unknown>) => {
-        try {
-          await operation();
-        } catch (error) {
-          cleanupErrors.push(error);
-        }
-      };
-      const retainedGateway = gateway;
-      if (retainedGateway !== undefined) await cleanup(() => retainedGateway.close());
-      await cleanup(() => docker(["network", "rm", network]));
-      await cleanup(() => reclaimDockerStateV2({
-        tag: resources.tag,
-        state,
-        dockerCommand: docker,
-      }));
-      await cleanup(() => rm(qa, { recursive: true, force: true }));
-      if (cleanupErrors.length > 0) {
-        resources.usable = false;
-        throw cleanupErrors[0];
-      }
-    },
+  const session = createPublicRichSessionV2(cell, keyedPublicToolCustodyV2(fixture.compiled, cell.groupId));
+  const controller = createDockerCellControllerV2(fixture, {
+    compiled: fixture.compiled,
+    caseBinding: fixture.caseBinding,
+    binding: fixture.portBinding,
+    nativeStream: false,
+    relay: { bindHost: "0.0.0.0", advertisedHost: "post-sdk-relay" },
+    gateway: await shared.session(session),
+    rawFetch: (input, init) =>
+      session.nativeResponse(
+        input instanceof Request ? input : new Request(input, init),
+      ),
   });
+  await runDockerCellTurnsV2(controller, fixture, [1, 2, 3], signal);
+  session.assertComplete();
+  assertDockerCallEvidenceV2(createFinalEvidenceV2(controller), 3);
+}
+
+/** Runs a case on the calling file's shared gateway; a failure carries the gateway's state and logs, redacted. */
+export type WithSharedDockerGatewayV2 = <T>(runCase: (shared: SharedBuiltDockerGateway) => Promise<T>) => Promise<T>;
+
+export type SharedBuiltDockerGateway = Readonly<{
+  /** One public request on its own inference key, asserted by `assertPublicWire`. */
+  gateway: (input: Readonly<{ request: (publicKey: string) => GatewayRequestV2; assertPublicWire: (publicWire: string) => void }>) => ExternalGatewayExecutionV2;
+  /** A multi-turn session on one inference key minted for it. */
+  session: (session: GatewaySessionV2) => Promise<ExternalGatewayExecutionV2>;
+  /** A cell's failure with the gateway's state and logs, redacted. */
+  failure: (error: unknown) => Promise<Error>;
+  close: () => Promise<void>;
+}>;
+
+/**
+ * The built Docker counterpart of startSharedBuiltCli: one gateway container
+ * from the suite image behind the per-call relay preload, and one relay sidecar
+ * under the `post-sdk-relay` alias, serving its cells one at a time. Each cell
+ * or session gets its own inference key, and each call binds its own sealed
+ * predicate and names its own host relay to the sidecar, both withdrawn when
+ * the call ends. Every call checks its binding names no provider key, egress
+ * stays refused and the gateway's logs never show a provider key.
+ */
+export async function startSharedBuiltDockerGateway(input: Readonly<{ tag: string; dockerCommand?: typeof docker }>): Promise<SharedBuiltDockerGateway> {
+  const { tag } = input;
+  const dockerCommand = input.dockerCommand ?? docker;
+  const qa = await mkdtemp(join(tmpdir(), "tokedex-post-sdk-docker-"));
+  const state = join(qa, "state");
+  const network = `tokedex-post-sdk-internal-${postSdkResourceIdV2()}`;
+  const container = `tokedex-post-sdk-docker-${postSdkResourceIdV2()}`;
+  // Named once its start is attempted, so that diagnostics and cleanup also cover one that failed to start.
+  let sidecar: string | undefined;
+  const secrets: string[] = [...SYNTHETIC_GATEWAY_SECRETS];
+  // The call binding and the sidecar's upstream hold one call at a time.
+  let relayCallRunning = false;
+  const failure = (error: unknown) =>
+    dockerFailureErrorV2({ error, children: { gateway: container, sidecar }, secrets, dockerCommand });
+  const close = async () => {
+    const cleanupErrors: unknown[] = [];
+    const cleanup = async (operation: () => Promise<unknown>) => {
+      try { await operation(); } catch (error) { cleanupErrors.push(error); }
+    };
+    const startedSidecar = sidecar;
+    if (startedSidecar !== undefined) await cleanup(() => dockerCommand(["rm", "--force", startedSidecar]));
+    await cleanup(() => dockerCommand(["rm", "--force", container]));
+    await cleanup(() => dockerCommand(["network", "rm", network]));
+    await cleanup(() => reclaimDockerStateV2({ tag, state, dockerCommand }));
+    await cleanup(() => rm(qa, { recursive: true, force: true }));
+    if (cleanupErrors.length > 0) throw failureWithCleanupV2(undefined, cleanupErrors);
+  };
+  try {
+    // Linux bind mounts preserve mkdtemp's 0700; the image runs as non-root.
+    await chmod(qa, 0o755);
+    await mkdir(state);
+    await prepareDockerStateV2({ tag, state, dockerCommand });
+    await dockerCommand(["network", "create", "--internal", network]);
+    await writeFile(join(qa, "post-sdk-docker-preload.mjs"), createPerCallExternalGatewayPreloadV2({ callBindingFile: "/qa/active-call.json" }));
+    const gatewayArgs = [
+      "run", "--detach", "--no-healthcheck", "--name", container, "--network", network,
+      "--mount", `type=bind,src=${state},dst=/home/node/.tokedex`,
+      // Writable so each call's binding can be handed to the gateway's user.
+      "--mount", `type=bind,src=${qa},dst=/qa`,
+      ...dockerEnvFlagsV2(SYNTHETIC_GATEWAY_ENV),
+      "--env", "NODE_OPTIONS=--import=file:///qa/post-sdk-docker-preload.mjs",
+      tag,
+    ];
+    assertEnvSecretsRedactedV2(gatewayArgs, secrets);
+    await dockerCommand(gatewayArgs);
+    const signal = new AbortController().signal;
+    await waitForDockerGatewayV2({ container, signal, dockerCommand });
+    sidecar = `${container}-relay`;
+    await startRelaySidecarV2({ sidecar, container, tag, network, qa, secrets, signal, dockerCommand });
+  } catch (error) {
+    const decorated = await failure(error);
+    try { await close(); }
+    catch (cleanupError) { throw failureWithCleanupV2(decorated, [cleanupError]); }
+    throw decorated;
+  }
+  const mint = async (signal?: AbortSignal) => {
+    const publicKey = await mintDockerInferenceKeyV2({ container, masterKey: MASTER_KEY, ...(signal === undefined ? {} : { signal }), dockerCommand });
+    secrets.push(publicKey);
+    return publicKey;
+  };
+  const exclusiveRelayCall = async (
+    call: Parameters<ExternalGatewayExecutionV2["execute"]>[0],
+    publicRequest: GatewayRequestV2,
+  ): Promise<string> => {
+    const { proxyEndpoint, nativeRequestPredicate, relayCapability, signal } = call;
+    let executionError: unknown;
+    try {
+      const binding = perCallBindingV2({
+        proxyEndpoint: dockerRelayEndpointV2(proxyEndpoint),
+        relayCapability,
+        predicate: nativeRequestPredicate,
+        expectedCredentialSha256: syntheticCredentialDigestForPredicateV2(nativeRequestPredicate),
+      });
+      assert.doesNotMatch(binding, /post-sdk-synthetic-/u);
+      await publishDockerCallBindingV2({ qa, container, binding, signal, dockerCommand });
+      await publishDockerRelayUpstreamV2(qa, proxyEndpoint);
+      const publicWire = await invokeDockerPublicRequestV2({ container, publicRequest, signal, dockerCommand });
+      await assertDockerGatewaySealedV2(container, signal, dockerCommand);
+      return publicWire;
+    } catch (error) {
+      executionError = error;
+      throw await failure(error);
+    } finally {
+      const cleanupErrors = await removeDockerCallBindingV2(qa);
+      await removeDockerRelayUpstreamV2(qa).catch((error: unknown) => cleanupErrors.push(error));
+      if (cleanupErrors.length > 0) throw await failure(failureWithCleanupV2(executionError, cleanupErrors));
+    }
+  };
+  const relayCall: typeof exclusiveRelayCall = async (call, publicRequest) => {
+    if (relayCallRunning) throw new Error("the shared Docker gateway is still running a previous relay call, whose case has not finished its cleanup");
+    relayCallRunning = true;
+    try { return await exclusiveRelayCall(call, publicRequest); }
+    finally { relayCallRunning = false; }
+  };
+  return {
+    gateway: (input) => ({
+      execute: async (call) => {
+        const publicWire = await relayCall(call, input.request(await mint(call.signal)));
+        input.assertPublicWire(publicWire);
+        return "passed";
+      },
+    }),
+    session: async (session) => {
+      const publicKey = await mint();
+      let previousPublicWire: string | undefined;
+      return {
+        execute: async (call) => {
+          const publicWire = await relayCall(call, session.nextRequest(previousPublicWire, publicKey));
+          const result = session.assertResponse(publicWire);
+          previousPublicWire = publicWire;
+          return result;
+        },
+      };
+    },
+    failure: (error) => failure(error),
+    close,
+  };
 }
 
 export async function withActualDockerRelayReadinessV2(
@@ -565,8 +509,7 @@ export async function withActualDockerRelayReadinessV2(
     nativeCalls: () => number;
   }>) => Promise<void>,
 ): Promise<void> {
-  const resources = dockerMatrixResources;
-  if (resources === undefined) throw new Error("Docker matrix suite resources are unavailable");
+  const tag = requireDockerSuiteImageTagV2();
   const cell = POST_SDK_OFFLINE_GATEWAY_CELLS_V2.find((item) => item.groupId === "openai-gpt-5-6-luna-chat" && !item.stream);
   if (cell === undefined) throw new Error("missing reviewed Docker readiness gateway cell");
   const fixture = await runtimeBinding(cell);
@@ -580,11 +523,11 @@ export async function withActualDockerRelayReadinessV2(
     run: async () => {
       await chmod(qa, 0o755);
       await mkdir(state);
-      await prepareDockerStateV2({ tag: resources.tag, state, dockerCommand: docker });
+      await prepareDockerStateV2({ tag, state, dockerCommand: docker });
       await docker(["network", "create", "--internal", network]);
       gateway = createBuiltDockerGatewayExecutionV2({
         cell,
-        tag: resources.tag,
+        tag,
         network,
         qa,
         state,
@@ -618,7 +561,7 @@ export async function withActualDockerRelayReadinessV2(
       };
       if (gateway !== undefined) await cleanup(() => gateway!.close());
       await cleanup(() => docker(["network", "rm", network]));
-      await cleanup(() => reclaimDockerStateV2({ tag: resources.tag, state, dockerCommand: docker }));
+      await cleanup(() => reclaimDockerStateV2({ tag, state, dockerCommand: docker }));
       await cleanup(() => rm(qa, { recursive: true, force: true }));
       if (cleanupErrors.length > 0) throw cleanupErrors[0];
     },
@@ -657,10 +600,35 @@ export async function exerciseBuiltDockerUpstreamAuth(t: TestContext, exercise: 
   });
 }
 
-/** The suite image every matrix part builds before its cells and removes after them. */
-function registerDockerSuiteImageV2(): void {
-  beforeAll(buildDockerSuiteImageV2);
-  afterAll(removeDockerSuiteImageV2);
+/**
+ * The suite image and the one gateway, with its relay sidecar, that every case
+ * of the calling file shares, started before its cases and removed after them.
+ * The cases run one at a time: they share the gateway's call binding and the
+ * sidecar's upstream. Each case runs through the returned function, which
+ * decorates its failure once.
+ */
+export function registerSharedDockerGatewayV2(): WithSharedDockerGatewayV2 {
+  let shared: SharedBuiltDockerGateway | undefined;
+  beforeAll(async () => {
+    await buildDockerSuiteImageV2();
+    shared = await startSharedBuiltDockerGateway({ tag: requireDockerSuiteImageTagV2() });
+  });
+  afterAll(async () => {
+    const cleanupErrors: unknown[] = [];
+    try { await shared?.close(); } catch (error) { cleanupErrors.push(error); }
+    shared = undefined;
+    try { await removeDockerSuiteImageV2(); } catch (error) { cleanupErrors.push(error); }
+    if (cleanupErrors.length > 0) throw failureWithCleanupV2(undefined, cleanupErrors);
+  });
+  return async (runCase) => {
+    if (shared === undefined) throw new Error("the shared built Docker gateway did not start");
+    const gateway = shared;
+    try {
+      return await runCase(gateway);
+    } catch (error) {
+      throw await gateway.failure(error);
+    }
+  };
 }
 
 /**
@@ -669,18 +637,15 @@ function registerDockerSuiteImageV2(): void {
  * (gateway-artifact-parts.ts).
  */
 export function registerDockerTextMatrixPartV2(partFileUrl: string): void {
-  registerDockerSuiteImageV2();
+  const withSharedGateway = registerSharedDockerGatewayV2();
   const { nativeGoogleBaseline, publicTextStream } = dockerTextMatrixPartV2(gatewayArtifactPartOf(partFileUrl));
   for (const [suite, cells] of [["native Google baseline matrix", nativeGoogleBaseline], ["public text-stream matrix", publicTextStream]] as const) {
     if (cells.length === 0) continue;
     describe(suite, () => {
       for (const cell of cells) {
-        artifactCellTest(
+        test(
           `built Docker gateway executes ${cell.id} through its one sealed final SDK fetch`,
-          async () => {
-            if (dockerMatrixResources === undefined) throw new Error("Docker matrix suite resources are unavailable");
-            return runDockerGatewayCell(cell, dockerMatrixResources);
-          },
+          ({ signal }) => withSharedGateway((shared) => runDockerGatewayCell(cell, shared, signal)),
         );
       }
     });
@@ -689,12 +654,12 @@ export function registerDockerTextMatrixPartV2(partFileUrl: string): void {
 
 /** Registers, in the calling part file, its share of the public rich matrix. */
 export function registerDockerRichMatrixPartV2(partFileUrl: string): void {
-  registerDockerSuiteImageV2();
+  const withSharedGateway = registerSharedDockerGatewayV2();
   describe("public rich matrix", () => {
     for (const cell of gatewayArtifactPartEntries(PUBLIC_RICH_REPRESENTATIVES_V2, gatewayArtifactPartOf(partFileUrl), (entry) => entry.id)) {
-      artifactCellTest(
+      test(
         `built Docker gateway verifies ${cell.id} across three public turns`,
-        () => verifyDockerRichCellV2(cell),
+        ({ signal }) => withSharedGateway((shared) => verifyDockerRichCellV2(cell, shared, signal)),
       );
     }
   });

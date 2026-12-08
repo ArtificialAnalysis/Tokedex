@@ -352,6 +352,13 @@ impl CanonicalClient {
                         .unwrap_or("provider key resolved to an empty string"),
                 ));
             }
+            // A JSON document (a workload-identity principal, a service-account key) is never a key.
+            if key
+                .trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+                .starts_with('{')
+            {
+                return Err(invalid("provider key resolved to a JSON document"));
+            }
             headers.insert(
                 header.clone(),
                 if self.bearer {

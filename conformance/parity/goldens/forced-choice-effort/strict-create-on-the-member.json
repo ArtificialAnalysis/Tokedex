@@ -52,7 +52,7 @@
         "body": {
           "error": {
             "code": "provider_not_served",
-            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, deepinfra, digitalocean, fireworks, nebius, novita.",
+            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, deepinfra, digitalocean, fireworks, nebius, novita, verda.",
             "type": "invalid_request_error",
             "param": "x-tokedex-provider",
             "providers": [
@@ -61,7 +61,8 @@
               "digitalocean",
               "fireworks",
               "nebius",
-              "novita"
+              "novita",
+              "verda"
             ]
           }
         }
@@ -74,7 +75,7 @@
     "status": 422,
     "error": {
       "code": "provider_not_served",
-      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, deepinfra, digitalocean, fireworks, nebius, novita.",
+      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, deepinfra, digitalocean, fireworks, nebius, novita, verda.",
       "type": "invalid_request_error",
       "param": "x-tokedex-provider",
       "providers": [
@@ -83,9 +84,10 @@
         "digitalocean",
         "fireworks",
         "nebius",
-        "novita"
+        "novita",
+        "verda"
       ]
     }
   },
-  "caseDigest": "d19649ab07ef334f0055a63ea5db37582b3f6e6e00181466d4ac495b34b930d6"
+  "caseDigest": "8f7c4f96dbc36b53a71d1cebde816c6fa2f9b0e85acc6fac1cf513c8851ea5df"
 }

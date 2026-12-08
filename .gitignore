@@ -11,6 +11,8 @@ typescript/packages/provider-runtime-assets/generated/authoring.v1.json
 typescript/packages/provider-runtime-assets/generated/predecessors.v1.json
 typescript/packages/provider-runtime-assets/generated/worker.v1.json
 typescript/packages/provider-runtime-assets/generated/worker.v1.d.json.ts
+typescript/packages/provider-runtime-assets/generated/build-validated.v1.json
+typescript/packages/provider-runtime-assets/generated/build-validated.v1.d.json.ts
 typescript/packages/provider-runtime-assets/generated/router-authority.v1.json
 .next/
 next-env.d.ts

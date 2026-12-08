@@ -112,8 +112,6 @@ export const CONTINUATION_LOSS_MODES = Object.freeze([
 ] as const);
 
 export type ContinuationLossMode = (typeof CONTINUATION_LOSS_MODES)[number];
-/** One of `total` continuation-loss shards, as `index/total` (1-based). */
-export type ContinuationLossShard = `${number}/${number}`;
 export type ContinuationLossCell = MatrixCell & {
   loss: ContinuationLossMode;
   state?: "thinking";
@@ -178,67 +176,11 @@ export function buildContinuationLossCells(
   return Object.freeze([...plain, ...state]);
 }
 
-/** A shard's 1-based index and total, or undefined when it is not `index/total`. */
-export function continuationLossShardParts(shard: string) {
-  const match = /^([1-9]\d{0,2})\/([1-9]\d{0,2})$/u.exec(shard);
-  if (match === null) return undefined;
-  const [index, total] = [Number(match[1]), Number(match[2])];
-  return index <= total ? { index, total } : undefined;
-}
-
 /**
- * Split the complete lifecycle inventory while preserving each shard's matrix
- * order. Cells sharing a protocol, slug, fidelity and state stay together, and
- * those bundles are dealt to the shards in turn.
+ * What stays in one shard of the scope (see selectShard): the lifecycle modes
+ * of one protocol, slug, fidelity and state, so every shard runs each mode
+ * in equal measure.
  */
-export function selectContinuationLossShard(
-  cells: readonly MatrixCell[],
-  shard: ContinuationLossShard,
-): readonly MatrixCell[] {
-  const parts = continuationLossShardParts(shard);
-  if (parts === undefined) {
-    throw new Error(
-      "continuation-loss shard must be index/total, with 1 <= index <= total",
-    );
-  }
-  const inventory = buildContinuationLossCells();
-  const expected = new Set(inventory.map((cell) => cell.id));
-  const actual = new Set(cells.map((cell) => cell.id));
-  if (
-    actual.size !== cells.length ||
-    actual.size !== expected.size ||
-    [...actual].some((id) => !expected.has(id))
-  ) {
-    throw new Error(
-      "continuation-loss shards require the complete unique cell inventory",
-    );
-  }
-  const bundles = new Map<string, number>();
-  const assignments = new Map(
-    inventory.map((cell) => {
-      const bundle = JSON.stringify([
-        cell.protocol,
-        cell.slug,
-        cell.fidelity,
-        cell.state,
-      ]);
-      if (!bundles.has(bundle)) bundles.set(bundle, bundles.size % parts.total);
-      return [cell.id, bundles.get(bundle)!];
-    }),
-  );
-  const partitions = Array.from({ length: parts.total }, (_, index) =>
-    cells.filter((cell) => assignments.get(cell.id) === index),
-  );
-  const selected = partitions.flat().map((cell) => cell.id);
-  if (
-    partitions.some((partition) => partition.length === 0) ||
-    selected.length !== expected.size ||
-    new Set(selected).size !== expected.size ||
-    selected.some((id) => !expected.has(id))
-  ) {
-    throw new Error(
-      "continuation-loss shards must select every cell exactly once",
-    );
-  }
-  return parts.total === 1 ? cells : partitions[parts.index - 1]!;
+export function continuationLossBundle(cell: MatrixCell) {
+  return JSON.stringify([cell.protocol, cell.slug, cell.fidelity, cell.state]);
 }

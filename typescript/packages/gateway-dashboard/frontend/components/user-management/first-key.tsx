@@ -1,13 +1,14 @@
 // The first-key flow: one click from "I have a gateway" to a key in Claude
 // Code. The key calls reviewed models, including ones added later; custom
-// models need an explicit key or inherited policy list. It never expires
-// unless the caller's workspace bounds it: its key preview says
-// so before the mint (`firstKeyDefaults` decides where), so a contractor is
+// models need an explicit key or inherited policy list. It expires as its
+// template says, else in 30 days, sooner where the caller's workspace or
+// access ends sooner. Its key preview says when, beside the button and again
+// before the mint (`firstKeyDefaults` decides where), so a contractor is
 // never refused. A person who mints keys of their own in several workspaces,
 // none of them theirs by default, picks one first.
 
-import { useId, useState } from 'react';
-import { controlRequests, firstKeyDraft, firstKeyMode, parseMintedKey, type SnippetId } from '../../../src/user-management/shared.js';
+import { useEffect, useId, useState } from 'react';
+import { controlRequests, firstKeyDraft, firstKeyExpiry, firstKeyMode, parseMintedKey, type ExpiryChoice, type SnippetId } from '../../../src/user-management/shared.js';
 import type { MintedKeyView } from '../../../src/user-management/shared-dto.js';
 import { firstKeyPreview, firstKeyShapeFromPreview, firstKeyTermsText, mayCreateKey, parseKeyPreview } from '../../../src/user-management/workspaces.js';
 import { useGateway } from '../gateway.js';
@@ -44,6 +45,29 @@ export function FirstKeyFlow({
   // Asked of the defaults alone, so the choice stays offered once made.
   const unchosen = firstKeyDefaults(um.me, um.features, null, workspaceId);
   const places = unchosen?.choose;
+  // When the key would expire, read from the preview its mint asks, for its owner as it stands.
+  const keyOwner = firstKeyDefaults(um.me, um.features, chosen, workspaceId)?.owner;
+  const ownerKind = keyOwner?.kind;
+  const ownerWorkspace = keyOwner?.workspaceId ?? null;
+  const ownerOf = ownerKind === undefined ? null : `${ownerKind}:${ownerWorkspace ?? ''}`;
+  const [previewed, setPreviewed] = useState<{ readonly of: string; readonly expiry: ExpiryChoice } | null>(null);
+  useEffect(() => {
+    if (ownerKind === undefined || ownerOf === null) return;
+    const spec = firstKeyPreview({ kind: ownerKind, workspaceId: ownerWorkspace });
+    if (spec === null) {
+      setPreviewed({ of: ownerOf, expiry: firstKeyExpiry(undefined) });
+      return;
+    }
+    const abort = new AbortController();
+    // A refusal says nothing here: the mint asks again and says why.
+    request(spec, abort.signal)
+      .then((json) => {
+        if (!abort.signal.aborted) setPreviewed({ of: ownerOf, expiry: firstKeyExpiry(firstKeyShapeFromPreview(parseKeyPreview(json))) });
+      })
+      .catch(() => undefined);
+    return () => abort.abort();
+  }, [ownerKind, ownerWorkspace, ownerOf, request]);
+  const expiry = previewed !== null && previewed.of === ownerOf ? previewed.expiry : undefined;
   if (mode === 'none' || places?.length === 0) {
     return <p className="notice">Keys here are issued by an administrator. Ask one for a key, and it will be waiting for you under Account.</p>;
   }
@@ -92,21 +116,19 @@ export function FirstKeyFlow({
     <>
       {places !== undefined && <FirstKeyWorkspacePicker choices={places} value={chosen} onChange={setChosen} />}
       <span className="row">
-        {/* The one-click key alone carries its template's budget; say so beside it, before it is made. */}
+        {/* Say what the one-click key is given beside it, before it is made: its expiry once previewed, and any template's budget. */}
         <button
           type="button"
           className={primary ? 'btn btn-primary' : 'btn btn-secondary'}
           disabled={pending || mode === null || (places !== undefined && chosen === null)}
-          aria-describedby={template === undefined ? undefined : termsId}
+          aria-describedby={termsId}
           onClick={() => void mint()}
         >
           {pending ? 'Creating…' : label}
         </button>
-        {template !== undefined && (
-          <span className="field-hint" id={termsId}>
-            {firstKeyTermsText(template)}
-          </span>
-        )}
+        <span className="field-hint" id={termsId}>
+          {firstKeyTermsText(template, expiry)}
+        </span>
         <button type="button" className="btn btn-ghost" onClick={() => setCustom(true)}>
           Choose models and expiry
         </button>

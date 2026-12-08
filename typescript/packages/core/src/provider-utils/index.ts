@@ -35,6 +35,8 @@ export { promptCacheAffinity } from './prompt-cache.js';
 export { assertFinalProviderRequestUrl, requestAuthorization, staticRequestAuthorizer } from './request-authorization.js';
 export type { FinalProviderRequest, RequestAuthorizationContext, RequestAuthorizer, RequestAuthorization, StaticAuthProfile } from './request-authorization.js';
 export { createRequestAuthorizerRegistry } from './request-authorizers.js';
+export { createWorkloadIdentityMinter, parseWorkloadIdentityPrincipal, workloadIdentityPrincipalSet, workloadIdentityRefusal, workloadIdentityUse } from './workload-identity.js';
+export type { AnthropicWorkloadIdentityProfile, IdentitySources, OpenAiWorkloadIdentityProfile, ParsedWorkloadIdentityPrincipal, WorkloadIdentityExchange, WorkloadIdentityMinter, WorkloadIdentityMinterOptions, WorkloadIdentityPrincipal, WorkloadIdentityProfile, WorkloadIdentityProfileBase, WorkloadIdentityUse } from './workload-identity.js';
 export { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences } from './aws-sigv4-auth.js';
 export { AwsEventStreamDecoder, AwsEventStreamError, awsEventStreamString, decodeAwsEventStream } from './aws-event-stream.js';
 export type { AwsEventStreamHeaderValue, AwsEventStreamMessage } from './aws-event-stream.js';

@@ -24,3 +24,17 @@ test('catalogue banner shows durable details, precise prices and admin acknowled
   assert.deepEqual(parseCatalogueReports([syntheticCatalogueReport]), [syntheticCatalogueReport]);
   assert.throws(() => parseCatalogueReports([{ ...syntheticCatalogueReport, modelsRemoved: 'not-a-list' }]), /invalid catalogue report/);
 });
+
+test('catalogue banner counts and lists each model change, with request-handling-only models folded into one list', () => {
+  const modelChanges = [
+    { publicModelId: 'acme/widget', clientDialectIds: ['openai-chat'], change: 'changed' as const, details: ['host-a price: input 2 → 50 USD per million tokens'] },
+    { publicModelId: 'acme/quiet-a', clientDialectIds: ['openai-chat'], change: 'changed' as const, details: ['request handling only'] },
+    { publicModelId: 'acme/quiet-b', clientDialectIds: ['openai-chat'], change: 'changed' as const, details: ['request handling only'] },
+  ];
+  const html = renderToStaticMarkup(<CatalogueReportBannerView reports={[{ ...syntheticCatalogueReport, modelChanges }]} error="" busy={false} canManage={true} onAcknowledge={() => {}} />)
+    .replaceAll('<!-- -->', '');
+  for (const text of ['Models added: 0; changed: 3; removed: 0;', 'endpoint price changes: 1;', 'What changes for each model',
+    '<li>acme/widget (openai-chat): changed: host-a price: input 2 → 50 USD per million tokens</li>',
+    '2 models changed only in request handling, not in hosts, prices, limits or capabilities', 'acme/quiet-a, acme/quiet-b']) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('<li>acme/quiet-a'), 'request-handling-only models are not listed one by one');
+});

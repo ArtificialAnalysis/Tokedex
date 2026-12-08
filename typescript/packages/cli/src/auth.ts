@@ -3,6 +3,7 @@ import { bearerToken, canonicalOrigin, configuredHost, connection, environmentBe
 import { commandName } from './command-name.js';
 import type { Environment } from './connection.js';
 import { CliError, usageError } from './errors.js';
+import type { OutputStreams } from './main.js';
 import { maskedOutput } from './masked-output.js';
 import type { ParsedCommand } from './parser.js';
 import { readProfile, readTokenFile, removeProfile, saveProfile } from './profiles.js';
@@ -72,8 +73,8 @@ function loginMethod(parsed: ParsedCommand, env: Environment): 'browser' | 'toke
   return 'browser';
 }
 
-export async function authLogin(parsed: ParsedCommand, env: Environment): Promise<Record<string, unknown>> {
-  if (loginMethod(parsed, env) === 'browser') return browserLogin(parsed, env);
+export async function authLogin(parsed: ParsedCommand, env: Environment, streams: Pick<OutputStreams, 'stderr'>): Promise<Record<string, unknown>> {
+  if (loginMethod(parsed, env) === 'browser') return browserLogin(parsed, env, streams);
   const profile = selectedProfile(parsed, env);
   const requested = configuredHost(parsed, env);
   if (parsed.values.get('dry-run') === true) {

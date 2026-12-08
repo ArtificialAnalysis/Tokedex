@@ -78,13 +78,23 @@ describe('the provider step', () => {
     ]);
   });
 
+  it('still takes a pasted key for a provider whose own key is one way to configure it among others', () => {
+    const providers = quickStartProviders(parseKeys([
+      { name: 'FIXTURE_KEY', source: 'unset', providers: ['fixture-provider'], configuration: [
+        { id: 'fixture:1', label: 'API key', binding: 'FIXTURE_KEY', fields: [{ name: 'FIXTURE_KEY', label: 'API key', kind: 'secret', required: true, configured: false }] },
+        { id: 'fixture:2', label: 'Workload identity', binding: 'FIXTURE_IDENTITY', fields: [{ name: 'FIXTURE_IDENTITY', label: 'Principal JSON', kind: 'secret-json', required: true, configured: false }] },
+      ] },
+    ]));
+    assert.deepEqual(providers.map(({ variable, needsConfiguration }) => ({ variable, needsConfiguration })), [{ variable: 'FIXTURE_KEY', needsConfiguration: undefined }]);
+  });
+
 });
 
 describe('the first command', () => {
-  it('makes a key for every model that never expires, tagged so the next visit finds it', () => {
+  it('makes a key for every model that expires in 30 days, tagged so the next visit finds it', () => {
     const owner = { kind: 'personal' as const, userId: 'usr_fixture', workspaceId: 'ws_fixture' };
     const spec = controlRequests.createInferenceKey(quickStartKeyDraft(owner));
-    assert.deepEqual(JSON.parse(spec.body!), { name: 'Quick start', allowedModels: null, expiresIn: 'never', tags: [QUICK_START_TAG], owner: { kind: 'personal', userId: 'usr_fixture', workspaceId: 'ws_fixture' } });
+    assert.deepEqual(JSON.parse(spec.body!), { name: 'Quick start', allowedModels: null, expiresIn: '30d', tags: [QUICK_START_TAG], owner: { kind: 'personal', userId: 'usr_fixture', workspaceId: 'ws_fixture' } });
     assert.equal('owner' in JSON.parse(controlRequests.createInferenceKey(quickStartKeyDraft()).body!), false, 'the master key makes one nobody holds');
     assert.equal(controlRequests.keys('inference', { tag: QUICK_START_TAG, limit: 1 }).url, `/control/v1/inference-keys?tag=${QUICK_START_TAG}&limit=1`);
   });

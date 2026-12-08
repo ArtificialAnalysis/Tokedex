@@ -18,6 +18,7 @@ PRIMARY = {
     "RouterMessagesConfig",
     "RouterContinuationOptions",
     "RouterCredentials",
+    "RouterIdentitySource",
     "SyncStream",
     "AsyncStream",
     "__version__",

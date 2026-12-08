@@ -80,7 +80,7 @@ It holds the totals, every request in `calls`, with its tokens, cost, finish rea
 
 :::
 
-The failed attempts before a router's fallback are not listed; the request shows the model that answered.
+The request shows the model that answered. If fallback ends with a different error from an earlier model, the error message also names the last earlier model that failed and its error.
 
 ## Failed requests
 
@@ -100,7 +100,7 @@ For what each error code means to a caller, see [Errors, limits and request IDs]
 
 ## Follow a whole session
 
-A session groups the requests of one run, such as a coding agent's task. Claude Code, Codex, OpenCode and goose send a session ID themselves. So does any client that sends LiteLLM's `x-litellm-session-id`, Helicone's `helicone-session-id` or a plain `x-session-id` header, and any client can send the `x-tokedex-trajectory-id` header. Have your own agents and batch jobs send it, so a failed request is found with the run it belongs to. A session belongs to the key that sent it.
+A session groups the requests of one run, such as a coding agent's task. Claude Code, Codex, OpenCode and goose send a session ID themselves. The gateway also reads `x-tokedex-trajectory-id`, LiteLLM's `x-litellm-session-id`, Helicone's `helicone-session-id` and `x-session-id`; when a request sends more than one, `x-tokedex-trajectory-id` wins. Have your own agents and batch jobs send it, so a failed request is found with the run it belongs to. A session belongs to the key that sent it.
 
 :::when interface=dashboard
 

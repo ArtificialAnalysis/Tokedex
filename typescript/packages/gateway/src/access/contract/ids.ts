@@ -24,6 +24,10 @@ export const ENTITY_PREFIXES = {
   usr: { entity: 'user', singleton: false },
   rol: { entity: 'role assignment', singleton: false },
   idn: { entity: 'identity-provider link', singleton: false },
+  // What an identity provider pushed over SCIM about one of its people: a `scim` entity.
+  scu: { entity: 'provisioned user', singleton: false },
+  // A group an identity provider pushed over SCIM: a `scim` entity.
+  scg: { entity: 'provisioned group', singleton: false },
   inv: { entity: 'invite', singleton: false },
   ses: { entity: 'session', singleton: false },
   bud: { entity: 'budget', singleton: false },

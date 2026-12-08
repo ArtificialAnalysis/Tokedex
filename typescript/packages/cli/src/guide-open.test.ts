@@ -51,6 +51,11 @@ for (const [label, host, expected] of [
   }
 });
 
+test('the root help leads with tdx guide, which the docs home page tells agents to run', () => {
+  const help = spawnSync(process.execPath, [bin, '--help'], { encoding: 'utf8' }).stdout;
+  assert.match(help, /^Examples:\n {2}tokedex guide\n/mu);
+});
+
 test('public open masks returned data without changing authenticated browser navigation', async () => {
   const fixture = mkdtempSync(join(tmpdir(), 'cli-open-navigation-'));
   const origin = 'https://tokedex_future_synthetic.example.test';

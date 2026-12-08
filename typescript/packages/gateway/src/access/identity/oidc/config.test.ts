@@ -62,6 +62,29 @@ describe('the providers file', () => {
     assert.match(refusal([{ ...OKTA, clientSecretEnv: 'TOKEDEX_OIDC_MISSING' }]), /TOKEDEX_OIDC_MISSING is not set/);
   });
 
+  it('refuses a SCIM token that could be guessed, mistyped or reused', () => {
+    const token = (fill: string) => `scim-${fill}`.padEnd(44, fill);
+    const env = { ...CONTEXT.env, TOKEDEX_OIDC_OKTA_SCIM: token('a'), TOKEDEX_OIDC_OKTA_NEXT: token('b'), TOKEDEX_OIDC_SHORT: 'scim-short', TOKEDEX_OIDC_GOOGLE_SCIM: token('a') };
+    const okta = (scim: Record<string, unknown>) => ({ ...OKTA, scim: { tokenEnv: 'TOKEDEX_OIDC_OKTA_SCIM', linkClaim: 'sub', ...scim } });
+    for (const [label, providers, context, refused] of [
+      ['outside TOKEDEX_OIDC_*', [okta({ tokenEnv: 'TOKEDEX_MASTER_KEY' })], CONTEXT, /TOKEDEX_OIDC_/],
+      ['unset', [okta({})], CONTEXT, /TOKEDEX_OIDC_OKTA_SCIM is not set/],
+      ['too short', [okta({ tokenEnv: 'TOKEDEX_OIDC_SHORT' })], { env }, /shorter than 43/],
+      ['the next token is the current one', [okta({ nextTokenEnv: 'TOKEDEX_OIDC_OKTA_SCIM' })], { env }, /the same token/],
+      ['the client secret', [okta({})], { env: { ...env, TOKEDEX_OIDC_OKTA_SECRET: token('a') } }, /client secret/],
+      ['another provider\'s client secret', [okta({}), GOOGLE], { env: { ...env, TOKEDEX_OIDC_GOOGLE_SECRET: token('a') } }, /google's client secret/],
+      ['another provider\'s', [okta({}), { ...GOOGLE, scim: { tokenEnv: 'TOKEDEX_OIDC_GOOGLE_SCIM', linkClaim: 'sub' } }], { env }, /also okta's/],
+      ['oid without the profile scope', [{ ...okta({ linkClaim: 'oid' }), scopes: ['openid', 'email'] }], { env }, /needs the profile scope/],
+      ['a link claim that is not sub or oid', [okta({ linkClaim: 'email' })], { env }, /linkClaim/],
+      ['pushed groups with an initial-only mapping', [{ ...okta({ groups: { key: 'displayName' } }), roleMapping: { sync: 'initial' } }], { env }, /sync initial/],
+    ] as const) {
+      assert.match(refusal([...providers], context), refused, label);
+    }
+    const [parsed] = parseProviders({ providers: [okta({ nextTokenEnv: 'TOKEDEX_OIDC_OKTA_NEXT' })] }, 'providers.yaml', { env });
+    assert.equal(parsed?.scim?.tokenDigests.length, 2);
+    assert.ok(!JSON.stringify(parsed).includes(token('a')), 'only digests are kept');
+  });
+
   it('refuses multi-tenant Entra issuers', () => {
     for (const tenant of ['common', 'organizations', 'consumers']) {
       assert.match(refusal([{ ...OKTA, issuer: `https://login.microsoftonline.com/${tenant}/v2.0` }]), /multi-tenant/);

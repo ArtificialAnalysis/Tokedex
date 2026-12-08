@@ -307,7 +307,7 @@ export interface MessageRequest {
   /** Native stop sequences. */
   readonly stop_sequences?: readonly string[];
   /** Client-side function declarations. */
-  readonly tools?: readonly { readonly name: string; readonly description?: string; readonly input_schema: Schema; readonly strict?: boolean; readonly cache_control?: CacheControl; readonly eager_input_streaming?: boolean }[];
+  readonly tools?: readonly { readonly name: string; readonly description?: string; readonly input_schema: Schema; readonly strict?: boolean; readonly cache_control?: CacheControl; readonly eager_input_streaming?: boolean; readonly defer_loading?: boolean }[];
   /** Remote MCP connectors. Authorization strings remain private to one invocation. */
   readonly mcp_servers?: readonly { readonly type: 'url'; readonly name: string; readonly url: string; readonly authorization_token?: string; readonly tool_configuration?: JsonObject | null }[];
   /** Native tool-selection controls. */

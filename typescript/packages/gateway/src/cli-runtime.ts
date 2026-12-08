@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { accessStoresOf, coordinatorBackendOf as coordinatorBackend, createBackendsFromEnv } from './runtime/backends.js';
 import { readCatalogueKeyScopes } from './config/catalogue-key-scopes.js';
 import { startStandaloneServer } from './runtime/standalone.js';
-import { readCatalogueAtBoot, startCatalogueRecoveryServer } from './runtime/catalogue-recovery.js';
+import { readCatalogueAtBoot } from './runtime/catalogue-recovery.js';
+import { serveCatalogueRecovery, withRecoverySignIn } from './runtime/catalogue-approval.js';
 import { commitOfflineMutation } from './control-plane/offline-audit.js';
 import { createControlCoordinatorFromEnv } from './control-plane/mutation-coordinator.js';
 import { createTerminalPromptIo } from './control-plane/terminal-prompt.js';
@@ -60,12 +61,22 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
   const backends = await createBackendsFromEnv(process.env, quickstart && !process.env.TOKEDEX_DATABASE_URL?.trim()
     ? { storePath: join(stateDirectory, 'config.json') } : {});
   const store = backends.configStore;
-  let state = await readCatalogueAtBoot(store, async (port, error) => {
+  let state = await readCatalogueAtBoot(store, async (port, error, masterKeyVerifier) => {
     const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: process.env }, homedir()) : undefined;
-    console.error(style === undefined ? error.message : formatCatalogueRecovery(style, error.message));
-    await startCatalogueRecoveryServer(port, error.recovery, () => backends.close());
+    const show = (text: string) => console.error(style === undefined ? text : formatCatalogueRecovery(style, text));
+    // A listener that cannot start still leaves the review in the log.
+    const { listener, restart } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: process.env,
+      openCoordinator: () => createControlCoordinatorFromEnv(process.env, store.location, coordinatorBackend(backends)), warn: (line) => console.warn(line) }).catch((failure: unknown) => { show(error.message); throw failure; });
+    // The browser path only once the listener serves it: a schema the sign-in would migrate turns it off.
+    show(restart === undefined ? error.message : withRecoverySignIn(error.message, port, process.env));
     const notice = '[tokedex] catalogue recovery listener is live; readiness and inference remain unavailable. Repair the catalogue using the command above, then restart.';
     console.warn(style === undefined ? notice : formatWarning(style, notice));
+    if (restart === undefined) return;
+    // Approved in the browser: this local run carries on into startup, which adopts the approved catalogue.
+    const outcome = await restart;
+    await listener.closeListener();
+    console.warn(outcome === 'approved' ? '[tokedex] the catalogue review was approved; starting the gateway.' : '[tokedex] the store changed during catalogue recovery; reviewing it again.');
+    return 'restart';
   }, () => createControlCoordinatorFromEnv(process.env, store.location, coordinatorBackend(backends)), () => readCatalogueKeyScopes(() => backends.openAccessForReview()));
   if (state === null) return;
   const compiled = createInstalledCompiledGatewayAuthority();

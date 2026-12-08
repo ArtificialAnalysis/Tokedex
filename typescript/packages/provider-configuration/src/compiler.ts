@@ -171,6 +171,9 @@ const DEGRADABLE_SEMANTIC_FEATURES: Readonly<Record<string, {
   readonly canonicalPath: string;
   readonly semanticClass: 'advisory' | 'operational';
   readonly reportCode?: string;
+  // A control some upstreams refuse with an error may also be left out, on
+  // Chat Completions only, under its own report code.
+  readonly omitReportCode?: string;
 }>> = {
   'operational.named-tool-choice': {
     canonicalPath: '$.toolChoice', semanticClass: 'operational',
@@ -195,6 +198,7 @@ const DEGRADABLE_SEMANTIC_FEATURES: Readonly<Record<string, {
   'operational.stop-sequences': {
     canonicalPath: '$.stop', semanticClass: 'operational',
     reportCode: 'provider.degradation.output.stop_sequences_unhonoured',
+    omitReportCode: 'provider.degradation.output.stop_sequences_omitted',
   },
   'advisory.provider-hint': {
     canonicalPath: '$.request.advisoryHint',
@@ -210,6 +214,10 @@ const DEGRADABLE_SEMANTIC_FEATURES: Readonly<Record<string, {
   },
   'advisory.prompt-cache-breakpoint': {
     canonicalPath: '$.promptCacheBreakpoint',
+    semanticClass: 'advisory',
+  },
+  'advisory.tool-deferral': {
+    canonicalPath: '$.publicDialect.anthropicToolDeferral',
     semanticClass: 'advisory',
   },
   'advisory.request-metadata': {
@@ -306,10 +314,12 @@ function assertDegradationRuleValid(
   if (rule.semanticClass !== authority.semanticClass) {
     throw new Error(`Degradation ${rule.degradationId} semantic class conflicts with its feature authority`);
   }
-  if (authority.reportCode === undefined ? rule.action === 'forward_unhonoured' : (
+  const omitted = authority.omitReportCode !== undefined && rule.action === 'omit'
+    && rule.operationId === 'chat.completions' && rule.resultContract.reportCode === authority.omitReportCode;
+  if (!omitted && (authority.reportCode === undefined ? rule.action === 'forward_unhonoured' : (
     rule.action !== 'forward_unhonoured' || rule.operationId !== 'chat.completions'
     || rule.resultContract.reportCode !== authority.reportCode
-  )) {
+  ))) {
     throw new Error(`Degradation ${rule.degradationId} exceeds closed unchanged-forward authority`);
   }
 }
@@ -1499,6 +1509,7 @@ function compileProviderConfigurationInFull(input: {
         nativeOperationId: route.nativeOperationId,
         ...(route.hostDefaultReasoningEffort === undefined ? {} : { hostDefaultReasoningEffort: route.hostDefaultReasoningEffort }),
         ...(route.thinkingBudgetLevels === undefined ? {} : { thinkingBudgetLevels: route.thinkingBudgetLevels }),
+        ...(route.stopSequencesRefused === undefined ? {} : { stopSequencesRefused: route.stopSequencesRefused }),
         authProfileId: manifestOperation.authProfileId,
         ...(timing === undefined ? {} : { streamCancellation: { stopBoundMs: timing.stopBoundMs,
           ...(timing.relayLagBoundMs === undefined ? {} : { relayLagBoundMs: timing.relayLagBoundMs }) } }),

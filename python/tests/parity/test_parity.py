@@ -16,7 +16,6 @@ import base64
 import hashlib
 import inspect
 import json
-import os
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -91,20 +90,6 @@ def stale_corpus() -> list[str]:
     if sha256((CORPUS / "authorities.v1.json").read_bytes()) != manifest["authorities"]:
         stale.append("authorities.v1.json")
     return stale
-
-
-def shard_of(ids: list[str]) -> list[str]:
-    """``PARITY_SHARD=<k>/<n>`` runs the k-th of n slices of the sorted ids, as all drivers do."""
-    value = os.environ.get("PARITY_SHARD", "")
-    if value == "":
-        return ids
-    match = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", value)
-    if match is None or int(match[1]) > int(match[2]):
-        raise ValueError("PARITY_SHARD must be <k>/<n> with 1 <= k <= n")
-    index, count = int(match[1]), int(match[2])
-    return [
-        case_id for position, case_id in enumerate(sorted(ids)) if position % count == index - 1
-    ]
 
 
 _AUTHORITIES: dict[str, Json] = {}
@@ -1025,14 +1010,11 @@ def run_modes(case: JsonObject) -> list[str]:
 
 
 CORPUS_CASES = [case_id for case_id, case in CASES.items() if run_modes(case)]
-PLANNED = shard_of(CORPUS_CASES)
-SKIPPED = shard_of(
-    [
-        case_id
-        for case_id, case in CASES.items()
-        if case["modes"] and len(run_modes(case)) < len(case["modes"])
-    ]
-)
+SKIPPED = [
+    case_id
+    for case_id, case in CASES.items()
+    if case["modes"] and len(run_modes(case)) < len(case["modes"])
+]
 
 
 def test_the_corpus_is_current() -> None:
@@ -1098,7 +1080,7 @@ def test_the_planned_cases_are_the_manifest_less_curl_only_cases_and_skips() -> 
 
 @pytest.mark.parametrize(
     ("case_id", "mode"),
-    [(case_id, mode) for case_id in PLANNED for mode in run_modes(CASES[case_id])],
+    [(case_id, mode) for case_id in CORPUS_CASES for mode in run_modes(CASES[case_id])],
     ids=lambda value: str(value),
 )
 async def test_python_reproduces_curl_against_the_gateway(case_id: str, mode: str) -> None:

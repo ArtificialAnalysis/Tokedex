@@ -1,0 +1,114 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "deepseek-4-1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user asks me to run a shell command exactly once. Note the environment says available tools: git, curl, but I have bash. Let me run it.\n\nWait — there's a subtlety: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\" I'll do that. Then reply with AA_MATRIX_TOOL_731 and state 97 is prime.\n\nNote: in the tool description it says proactive tool calls may be flagged depending on system prompt — but the user explicitly authorized this one exactly once. Fine.\n\nOne caveat: AA_MATRIX_TOOL_731 without newline. Run it.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print test marker string\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_194403719df5c6e9_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_194403719df5c6e9",
+        "model": "deepseek-4-1-flash-1017",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "kimi-k3-1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "I need follow instructions exactly. I'll use exec_command once with printf. Then read output then finish tool reason includes AA_MATRIX_TOOL_731 and empty paths. I have 5 steps. Straightforward. Should have no response text perhaps finish is last step. Must call the tool. I execute call the tool exactly.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_a8b14aaae1154cd7_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a8b14aaae1154cd7",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 113,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "kimi-k3-1-pro",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

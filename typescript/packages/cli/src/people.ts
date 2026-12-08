@@ -62,7 +62,7 @@ const sessionMethods = ['password', 'oidc', 'master_key', 'management_key', 'inv
 export function user(value: unknown): asserts value is Record<string, unknown> {
   if (!record(value) || value.object !== 'user' || !publicId(value.id) || !nonempty(value.displayName) || !nonempty(value.email) ||
     typeof value.emailVerified !== 'boolean' || !oneOf(value.status, ['active', 'disabled', 'deprovisioned']) ||
-    !nullableTime(value.statusChangedAt) || typeof value.breakGlass !== 'boolean' || !oneOf(value.via, ['bootstrap', 'invite', 'jit']) ||
+    !nullableTime(value.statusChangedAt) || typeof value.breakGlass !== 'boolean' || !oneOf(value.via, ['bootstrap', 'invite', 'jit', 'scim']) ||
     !timestamp(value.createdAt) || !actor(value.createdBy) || typeof value.manageable !== 'boolean' || typeof value.signInManageable !== 'boolean' ||
     !Array.isArray(value.assignments) || value.assignments.some((entry) => !record(entry) || !publicId(entry.id) || !publicId(entry.role) ||
       !scope(entry.scope) || !oneOf(entry.source, ['manual', 'idp', 'invite', 'bootstrap']) || !nullableText(entry.providerId) ||

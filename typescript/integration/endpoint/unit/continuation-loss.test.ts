@@ -19,7 +19,10 @@ import {
   continuationSeedBody,
 } from "../scenarios/continuation-loss.ts";
 import { seedContinuationToolTurn } from "../scenarios/continuation-loss-seed.ts";
-import { revisedContinuationAuthority } from "../targets/continuation-loss-authority.ts";
+import {
+  revisedContinuationAuthority,
+  revisedContinuationTenantConfiguration,
+} from "../targets/continuation-loss-authority.ts";
 import { continuationSeedDeployment } from "../targets/compiled-route.ts";
 import {
   compiledRoute,
@@ -191,6 +194,16 @@ test("continuation revision changes pass the installed compiler and preserve exe
   );
   const next = revised.input as typeof prior;
   assert.notEqual(next.revision, prior.revision);
+  // The Worker target hands its fixture this digest without compiling.
+  assert.equal(
+    next.revisionInputs.tenantConfigurationDigest,
+    (
+      await revisedContinuationTenantConfiguration(
+        installed.authoring,
+        "continuation-fixture-replacement",
+      )
+    ).contentDigest,
+  );
   assert.deepEqual(next.deploymentGroups, prior.deploymentGroups);
   assert.deepEqual(next.deployments, prior.deployments);
   assert.equal(revised.tenantId, installed.authority.tenantId);

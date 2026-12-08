@@ -23,6 +23,7 @@ import {
 import type { AuthConfigView, InviteInspectView, ResetInspectView, SessionEstablished } from '../../../src/user-management/shared-dto.js';
 import { classifyAccessToken } from '../../../src/access-token-grammar.js';
 import { DocumentationLink } from '../documentation-link.js';
+import { Tip } from '../tip.js';
 import { authFetch, startSso, type AuthReply } from './auth-fetch.js';
 import { NewPasswordField, PasswordInput, sentence } from './password-field.js';
 
@@ -51,85 +52,31 @@ function CardHead({ title, children }: { title: string; children?: ReactNode }) 
 
 /**
  * "Where do I find it?": a tooltip beside the first run's Master key label,
- * naming where each way of installing keeps the key. It shows while the
- * pointer rests on it or keyboard focus reaches it, and a tap opens it on a
- * touch screen; moving away, Escape, or a tap elsewhere closes it. Its text
- * also describes the button, for a screen reader.
+ * naming where each way of installing keeps the key.
  */
 function MasterKeyTip({ id }: { id: string }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const wrapper = useRef<HTMLDivElement>(null);
-  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const open = hovered || focused;
-  useEffect(() => () => clearTimeout(leaving.current), []);
-  useEffect(() => {
-    if (!open) return;
-    function close() {
-      clearTimeout(leaving.current);
-      setHovered(false);
-      setFocused(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') close();
-    }
-    function onPointer(event: PointerEvent) {
-      if (!wrapper.current?.contains(event.target as Node)) close();
-    }
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
   return (
-    <div
-      ref={wrapper}
-      className="login-key-tip-wrap"
-      onMouseEnter={() => {
-        clearTimeout(leaving.current);
-        setHovered(true);
-      }}
-      // A moment's grace, so the pointer can cross from the button into the tip.
-      onMouseLeave={() => {
-        leaving.current = setTimeout(() => setHovered(false), 150);
-      }}
-      onFocus={(event) => {
-        if ((event.target as Element).matches(':focus-visible')) setFocused(true);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-      }}
-    >
-      <button type="button" className="login-key-tip-toggle" aria-describedby={id} onClick={() => setHovered(true)}>
-        <span className="info-icon" aria-hidden="true">
-          i
-        </span>
-        Where do I find it?
-      </button>
-      <div id={id} role="tooltip" className="login-key-tip" hidden={!open}>
-        <ul>
-          <li>
-            <strong>Quick start</strong> (Docker with <code>docker compose up --no-build</code> or Node with <code>pnpm start</code>):
-            <ul>
-              <li>Printed in the terminal you ran it in, once the gateway is up.</li>
-              <li>For Node, it is also copied to your clipboard when a clipboard tool is available.</li>
-              <li>
-                For Docker, run <code>docker compose logs gateway</code> to see the startup notice again.
-              </li>
-              <li>
-                The saved key is the <code>master-key</code> file in the gateway state directory, normally <code>~/.tokedex</code> for Node. A supplied <code>TOKEDEX_MASTER_KEY</code> takes precedence.
-              </li>
-            </ul>
-          </li>
-          <li>
-            <strong>Your own Docker, Compose or Kubernetes setup</strong>: the <code>TOKEDEX_MASTER_KEY</code> value you gave the gateway. The gateway never prints it in its logs.
-          </li>
-        </ul>
-        <DocumentationLink slug="quickstart">Setup guide</DocumentationLink>
-      </div>
-    </div>
+    <Tip id={id} toggle={<><span className="info-icon" aria-hidden="true">i</span>Where do I find it?</>}>
+      <ul>
+        <li>
+          <strong>Quick start</strong> (Docker with <code>docker compose up --no-build</code> or Node with <code>pnpm start</code>):
+          <ul>
+            <li>Printed in the terminal you ran it in, once the gateway is up.</li>
+            <li>For Node, it is also copied to your clipboard when a clipboard tool is available.</li>
+            <li>
+              For Docker, run <code>docker compose logs gateway</code> to see the startup notice again.
+            </li>
+            <li>
+              The saved key is the <code>master-key</code> file in the gateway state directory, normally <code>~/.tokedex</code> for Node. A supplied <code>TOKEDEX_MASTER_KEY</code> takes precedence.
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>Your own Docker, Compose or Kubernetes setup</strong>: the <code>TOKEDEX_MASTER_KEY</code> value you gave the gateway. The gateway never prints it in its logs.
+        </li>
+      </ul>
+      <DocumentationLink slug="quickstart">Setup guide</DocumentationLink>
+    </Tip>
   );
 }
 

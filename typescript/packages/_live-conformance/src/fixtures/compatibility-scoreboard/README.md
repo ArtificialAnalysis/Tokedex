@@ -33,10 +33,7 @@ report with the capture's own command, from `typescript/`:
 pnpm exec vitest run --project self-host:post-sdk built-node-cli. --reporter=json --outputFile=<report.json>
 ```
 
-The self-host workflow also saves the JSON report of each passing Node shard
-for one day. Download the artifacts named `post-sdk-node-report-*` from one
-run. Startup and transcript reports each come from two jobs with complementary
-test filters. Combine their assertions by filename, omitting a filtered-out
-assertion only when it passed in the other report. Check that every Node part
-appears and every test passed exactly once. Sum the passing test counts,
-combine the parts in filename order, and retain the fields listed above.
+The self-host workflow also saves the JSON report of its passing Node artifact
+job for one day, as the artifact named `post-sdk-node-report`. It is the report
+the command above writes: check that every Node part appears and every test
+passed, and retain the fields listed above.

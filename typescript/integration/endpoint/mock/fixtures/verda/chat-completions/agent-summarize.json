@@ -1,0 +1,47 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "deepseek-4-1-flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe user issued a simple, self-contained tool-use verification task: run `printf AA_MATRIX_TOOL_731` via the shell tool exactly once, read stdout, then reply with the token `AA_MATRIX_TOOL_731` and the statement that 97 is prime. A prior message contained inert context-padding data that the user explicitly instructed not to quote, summarize, or preserve. Before any tool execution occurred, a compaction checkpoint was requested, so the actual task remains pending.\n</overview>\n\n<history>\n1. The user sent a message containing a large block of inert context-filler data (`context-filler-731` repeated many times) wrapped in BEGIN INERT DATA / END INERT DATA markers, instructing that it be read but not quoted, summarized, preserved, or discussed, and that the reply be only `READY`.\n   - Responded with exactly `READY`, honoring the instruction to ignore the filler content.\n\n2. The user then asked to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, and reply with `AA_MATRIX_TOOL_731` plus the statement that 97 is prime.\n   - No tool call was made before the compaction request arrived; the task is unstarted.\n\n3. A compaction/summarization request was issued, asking for this structured summary so work can continue after history removal.\n   - Producing this summary now; the tool task is recorded as the pending next step.\n</history>\n\n<work_done>\nFiles updated:\n- None. No files were created, modified, or deleted.\n\nWork completed:\n- [x] Acknowledged and discarded the inert context-padding data per instruction (replied `READY`).\n- [ ] Run the shell command `printf AA_MATRIX_TOOL_731` exactly once.\n- [ ] Reply with `AA_MATRIX_TOOL_731` and state that 97 is prime.\n\nCurrent state: Nothing has been executed yet. The environment is the default working directory with no repository context needed; no dependencies, builds, or tests are relevant.\n</work_done>\n\n<technical_details>\n- The task is a minimal tool-invocation contract test, not a code change. The key constraint is \"exactly once\" for the shell tool call — do not retry, do not run additional probes, and do not batch it with anything else.\n- `printf` (not `echo`) is specified, so output should be exactly `AA_MATRIX_TOOL_731` with no trailing newline. Avoid adding a newline flag.\n- Expected stdout is exactly `AA_MATRIX_TOOL_731`.\n- The earlier inert data must not be referenced, echoed, or summarized in the final answer.\n- Working directory: `<cell workspace>` (macOS, not a git repo). Irrelevant to this task but noted for context.\n- No unanswered technical questions; only the assumption that a single plain `printf` invocation satisfies the \"exactly once\" requirement.\n</technical_details>\n\n<important_files>\n- None. No files were read or modified; the task only involves a single shell command and a text reply.\n</important_files>\n\n<next_steps>\nRemaining work:\n- Execute `printf AA_MATRIX_TOOL_731` with the shell tool exactly one time.\n- Read stdout and confirm it equals `AA_MATRIX_TOOL_731`.\n- Final reply must contain the token `AA_MATRIX_TOOL_731` and the statement that 97 is prime (e.g., \"AA_MATRIX_TOOL_731 — 97 is prime.\").\n\nImmediate next steps:\n- Make one and only one bash tool call: `printf AA_MATRIX_TOOL_731`.\n- Then respond with the token and the primality statement, with no extra commentary and no reference to the inert padding data.\n</next_steps>\n\n<checkpoint_title>Pending shell token verification</checkpoint_title>",
+              "reasoning_content": "The user's latest request: Use shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. But then they ask for a detailed summary of the conversation for compaction.\n\nWait — there's a conflict. The final instruction asks to write the summary now. The summary request is the operative instruction: \"Please write the summary now, following the structure above.\" I should produce the summary. But should I first execute the shell command? The compaction prompt says the history will be removed and I'll only have this summary. The actual task (run printf, reply with token and 97 prime) hasn't been done yet. This is a compaction checkpoint request — I should summarize the conversation so far, including the pending task.\n\nHmm, but the user's actual request in this turn is both the tool task AND then the summary request. In these compaction scenarios, I should just write the summary, noting the pending task as next steps. The summary should capture that the pending task is to run the command and reply.\n\nI should not actually run tools — the instruction is to write the summary. I'll write the summary documenting the token verification task as pending.\n\nLet me write it.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fb5cccc6c2d769c3",
+        "model": "deepseek-4-1-flash-1017",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

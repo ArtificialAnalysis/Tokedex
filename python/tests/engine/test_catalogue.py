@@ -30,7 +30,7 @@ def _reseal(document: Json) -> None:
 
 
 def _clear_loader_caches() -> None:
-    getattr(catalogue, "_installed_runtime").cache_clear()
+    getattr(catalogue, "_installed_runtime_json").cache_clear()
     getattr(catalogue, "_installed_facts").cache_clear()
 
 
@@ -110,6 +110,19 @@ def test_provider_facts_reject_a_resealed_link_to_another_runtime(
 
     with pytest.raises(ValueError, match="provider facts runtime digest"):
         load_provider_facts()
+
+
+def test_a_swapped_runtime_is_loaded_once_the_loader_caches_are_cleared(
+    packaged_assets: tuple[Json, Json, Path],
+) -> None:
+    raw, _, generated = packaged_assets
+    assert "modelMetadata" in load_runtime()
+    del raw["modelMetadata"]
+    (generated / "runtime.v1.json").write_text(json.dumps(raw))
+
+    _clear_loader_caches()
+
+    assert "modelMetadata" not in load_runtime()
 
 
 def test_packaged_facts_bind_raw_runtime_and_loaders_cache_independent_copies(

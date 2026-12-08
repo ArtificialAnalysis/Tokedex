@@ -25,7 +25,7 @@
         "body": {
           "error": {
             "code": "unsupported",
-            "message": "request is not supported",
+            "message": "streaming is not supported by this model; send the request without streaming",
             "type": "invalid_request_error"
           }
         }
@@ -38,7 +38,7 @@
     "status": 422,
     "error": {
       "code": "unsupported",
-      "message": "request is not supported",
+      "message": "streaming is not supported by this model; send the request without streaming",
       "type": "invalid_request_error"
     }
   },

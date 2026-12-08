@@ -30,6 +30,14 @@
 // Deprovisioning leaves a tombstone on the identity, so JIT cannot quietly
 // bring the person back.
 //
+// At a provider that pushes its people over SCIM, a signed token joins a
+// SCIM record to a person only through the provider's link claim (`sub`, or
+// Entra's `oid`) equal to the record's `externalId`, never through an
+// address. An unlinked identity whose claim names a record already bound to
+// someone with no link at this provider is linked to them, before the address
+// is looked at; a linked person whose claim names a record still waiting for
+// its person binds it, in the same commit as their sign-in's sync.
+//
 // What `login` will do is decided by one pure function over the model, which
 // the Test sign-in inspector asks too, so the answer an administrator sees is
 // the one a real sign-in gets.
@@ -56,9 +64,29 @@ import { coordinatorActorFor } from '../../coordinator-actor.js';
 import { SUPER_ROLE, mapIdentityClaims, providerMapsGroups } from '../../workspaces/index.js';
 import { inviteRef, credentialRef, type IdentityContext } from '../context.js';
 import { isLastingSuperAssignment } from '../identity-tx.js';
+import { allowedIntents, syncAssignments } from './role-sync.js';
 import { assertInviteUsable, inviteWorkspacesOpen, inviterMayStillIssue } from '../invites.js';
-import { identityLinkUniqueKey, linkFromEntity, normalizeDisplayName, sameScope, type StoredIdentityLink, type StoredInvite } from '../records.js';
+import { identityLinkUniqueKey, linkFromEntity, normalizeDisplayName, type StoredIdentityLink, type StoredInvite } from '../records.js';
 import { completeSignIn } from '../sign-in.js';
+import { SCIM_KINDS, SCIM_NAMESPACE, effectiveActive, scimGroupFromEntity, type ScimUserRecord } from '../../scim/records.js';
+import { scimManagement, scimRecordByExternalId, scimRecordById } from '../../scim/scim-tx.js';
+import { bindingWorkspaces, governingRecord, pushedGroupKeys, syncProvisionedPeople } from '../../scim/groups.js';
+import {
+  assertProvisionedAddressFree,
+  assertScimOwnership,
+  holdsAddress,
+  linkedOwnership,
+  ownershipRefusalOf,
+  scimOwnershipRefusal,
+  scimRecordFor,
+  soleOwner,
+  throwOwnershipRefusal,
+  type LinkedOwnership,
+  type OwnerLookup,
+  type ScimConflict,
+  type ScimRecordLookup,
+} from '../../scim/ownership.js';
+import { bindable, bindRecord, followRecord, type ScimProvider } from '../../scim/users.js';
 import { emailDomainAllowed, type ClaimsView } from './claims.js';
 import type { OidcProvider } from './config.js';
 import { stepUpConfirmedTarget } from './hop-page.js';
@@ -123,16 +151,111 @@ function standingRefusal(provider: OidcProvider, view: ClaimsView, model: Access
   const unread = groupsRefusal(provider, view, model, userId);
   if (unread !== undefined) return unread;
   if (view.claims.groups === null || provider.roleMapping.sync !== 'on_login') return undefined;
-  return mapIdentityClaims(view.claims, provider.roleMapping.orgRoles, model.snapshot.workspaces).outcome === 'deny' ? 'sso_no_role' : undefined;
+  if (mapIdentityClaims(view.claims, provider.roleMapping.orgRoles, model.snapshot.workspaces.workspaces).outcome !== 'deny') return undefined;
+  // Provider data alone never locks the last active Owner out.
+  return soleOwner(modelOwners(model), userId) ? undefined : 'sso_no_role';
 }
 
-/** What a sign-in's mapping may assign: never the super role unless the provider allows it. */
-function allowedIntents(provider: OidcProvider, intents: readonly RoleAssignmentIntent[]): readonly RoleAssignmentIntent[] {
-  return provider.roleMapping.allowSuperRole ? intents : intents.filter((intent) => intent.role !== SUPER_ROLE);
-}
 
 function linkFor(claims: NormalizedClaims, userId: UserId, now: number): StoredIdentityLink {
-  return { id: newEntityId('idn', now), userId, providerId: claims.providerId, issuer: claims.issuer, subject: claims.subject, linkedAt: now, status: 'linked' };
+  return {
+    id: newEntityId('idn', now),
+    userId,
+    providerId: claims.providerId,
+    issuer: claims.issuer,
+    subject: claims.subject,
+    linkedAt: now,
+    status: 'linked',
+    ...(claims.directoryId === undefined ? {} : { directoryId: claims.directoryId }),
+  };
+}
+
+function modelLookup(model: AccessModel): ScimRecordLookup {
+  return (providerId, externalId) => scimRecordByExternalId(model.entities, providerId, externalId);
+}
+
+function txLookup(tx: FoundationAccessTx): ScimRecordLookup {
+  return (providerId, externalId) => tx.scim.byExternalId(providerId, externalId);
+}
+
+/**
+ * A provisioned person's address, proven: once a verified ID token carries the
+ * address the provider pushed, it counts as verified, so nobody else can take it
+ * proven. Left unproven when someone else already holds it proven.
+ */
+function proveProvisionedEmail(tx: FoundationAccessTx, userId: string, view: ClaimsView): void {
+  const email = view.claims.email;
+  if (!view.emailVerified || email === null || tx.scim.boundTo(userId) === undefined) return;
+  const user = tx.users.user(userId);
+  if (user === undefined || user.emailVerified || user.email !== email) return;
+  if (tx.users.users().some((other) => other.id !== userId && other.status !== 'deprovisioned' && other.email === email && other.emailVerified)) return;
+  tx.users.updateUser(userId, (current) => ({ ...current, emailVerified: true }));
+}
+
+/**
+ * The person's view with the groups the provider pushed over SCIM in place of
+ * the token's, when the record that binds them takes its roles from those
+ * groups (`governingRecord`). Chosen by the person, once the sign-in knows who
+ * it is, never by the token's claim: a person no record binds yet keeps their
+ * token's groups, and a bound person's token without the claim never switches
+ * back to them. Sign-in, a link, re-authentication and the inspector all read
+ * groups through here.
+ */
+function withPushedGroups(provider: OidcProvider, view: ClaimsView, model: AccessModel, userId: string): ClaimsView {
+  if (provider.scim === null) return view;
+  const scim = provider as ScimProvider;
+  const record = governingRecord(scim, scimManagement(model.entities, userId));
+  if (record === undefined) return view;
+  const groups = pushedGroupKeys(scim, record, (id) => {
+    const entity = model.entities.get(`${SCIM_NAMESPACE}/${SCIM_KINDS.group}/${id}`);
+    return entity === undefined ? undefined : scimGroupFromEntity(entity);
+  });
+  return { ...view, claims: { ...view.claims, groups: [...groups] }, groupsOverage: false };
+}
+
+/**
+ * A commit's sync for a person whose pushed groups govern them, as it reads
+ * them (so a record this commit bound counts): their roles and budgets, and
+ * whether those groups now map them to no role. Undefined for anyone else.
+ */
+function syncPushedGroups(tx: FoundationAccessTx, provider: OidcProvider, userId: string): { readonly kept: boolean; readonly denies: boolean } | undefined {
+  if (provider.scim === null) return undefined;
+  const scim = provider as ScimProvider;
+  const record = governingRecord(scim, tx.scim.boundTo(userId));
+  if (record === undefined) return undefined;
+  const workspaces = bindingWorkspaces(tx);
+  const denies = mapIdentityClaims({ providerId: provider.id, groups: pushedGroupKeys(scim, record, (id) => tx.scim.group(id)) }, provider.roleMapping.orgRoles, workspaces).outcome === 'deny';
+  return { kept: syncProvisionedPeople(tx, scim, [record.id], workspaces).length > 0, denies };
+}
+
+function modelOwners(model: AccessModel): OwnerLookup {
+  return { users: () => model.identity.users.values(), assignments: (id) => model.identity.assignments.get(id) ?? [] };
+}
+
+function txOwners(tx: FoundationAccessTx): OwnerLookup {
+  return { users: () => tx.users.users(), assignments: (id) => tx.users.assignments(id) };
+}
+
+/**
+ * The SCIM record this unlinked identity proves to be its person's: a live
+ * record keyed by its claim, bound to someone who has no link, live or a
+ * tombstone, at this provider. Anyone who does is joined to an identity only
+ * as today, so a record can never move a person to another identity.
+ */
+function scimLinkTarget(provider: OidcProvider, claims: NormalizedClaims, model: AccessModel): { readonly user: UserRecord; readonly record: ScimUserRecord } | undefined {
+  const record = scimRecordFor(provider, claims, modelLookup(model));
+  if (record === undefined || record.state !== 'live' || record.userId === null) return undefined;
+  const user = model.identity.users.get(record.userId);
+  if (user === undefined || user.status === 'deprovisioned') return undefined;
+  const links = model.identityLinks.get(user.id) ?? [];
+  if (links.some((entity) => linkFromEntity(entity).providerId === provider.id)) return undefined;
+  return { user, record };
+}
+
+/** A record of this provider still waiting for its person, which this linked person's token proves is theirs. */
+function scimWaitingRecord(provider: OidcProvider, claims: NormalizedClaims, model: AccessModel): ScimUserRecord | undefined {
+  const record = scimRecordFor(provider, claims, modelLookup(model));
+  return record !== undefined && record.state === 'live' && record.userId === null ? record : undefined;
 }
 
 function displayNameOf(claims: NormalizedClaims): string {
@@ -144,43 +267,6 @@ function displayNameOf(claims: NormalizedClaims): string {
   }
 }
 
-/**
- * Stage this provider's assignments to match `intents`: add what is new,
- * update what changed, remove what the provider no longer grants, and leave
- * every other source alone. A removal that would leave nobody holding the
- * super role is skipped. Returns whether one was skipped.
- */
-function syncAssignments(tx: FoundationAccessTx, provider: OidcProvider, userId: UserId, intents: readonly RoleAssignmentIntent[]): boolean {
-  const current = tx.users.assignments(userId).filter((assignment) => assignment.source === 'idp' && assignment.providerId === provider.id);
-  for (const intent of intents) {
-    const same = current.find((assignment) => assignment.role === intent.role && sameScope(assignment.scope, intent.scope));
-    if (same !== undefined && (same.expiresAt ?? null) === (intent.expiresAt ?? null)) continue;
-    tx.users.putAssignment(userId, intent, { source: 'idp', providerId: provider.id });
-  }
-  const superRole = SUPER_ROLE;
-  let kept = false;
-  for (const assignment of current) {
-    if (intents.some((intent) => intent.role === assignment.role && sameScope(intent.scope, assignment.scope))) continue;
-    // Counted as the last-admin rule counts, so a removal is never staged
-    // that the rule would then refuse, failing the whole sign-in.
-    if (isLastingSuperAssignment(assignment, superRole)) {
-      const others = tx.users.users().some((user) => user.status === 'active' && tx.users.assignments(user.id).some((held) => held.id !== assignment.id && isLastingSuperAssignment(held, superRole)));
-      if (!others) {
-        kept = true;
-        continue;
-      }
-    }
-    tx.users.removeAssignment(assignment.id);
-  }
-  // Break-glass is only for holders of the super role: when the provider
-  // takes that away, break-glass goes with it rather than blocking the
-  // withdrawal the provider made.
-  const user = tx.users.user(userId);
-  if (user?.breakGlass === true && !tx.users.assignments(userId).some((held) => isLastingSuperAssignment(held, superRole))) {
-    tx.users.updateUser(userId, (record) => ({ ...record, breakGlass: false }));
-  }
-  return kept;
-}
 
 async function pendingInviteFor(ctx: IdentityContext, provider: OidcProvider, view: ClaimsView, model: AccessModel): Promise<StoredInvite | undefined> {
   // An invite is taken up by SSO without its link only when the provider's
@@ -224,10 +310,22 @@ async function noteSsoSignIn(ctx: IdentityContext, userId: UserId, provider: Oid
   }
 }
 
+/**
+ * When the person last proved who they are, as a session's step-up counts it
+ * (`authenticatedAt`). A sign-in asks for no new login, so the provider may
+ * answer from a session it already holds: only its `auth_time` says when the
+ * person really signed in. Without one the session starts with no step-up (0),
+ * and a re-authentication, which asks for a new login, gives it one.
+ */
+function provenAt(view: ClaimsView, now: number): number {
+  const authTime = view.claims.authTime;
+  return authTime === undefined ? 0 : Math.max(0, Math.min(Math.floor(authTime), now));
+}
+
 /** Sign `user` in, as the commit that made them, or synchronised their roles, left them. */
 async function signIn(input: ProvisionInput, user: Pick<UserRecord, 'id' | 'authEpoch'>, method: 'oidc' | 'bootstrap'): Promise<ProvisionOutcome> {
   const { ctx, c, provider, transaction } = input;
-  const done = await completeSignIn(ctx, c, user, method, { providerId: provider.id, authoritativeSso: provider.authoritative, identity: identityOf(input.view) });
+  const done = await completeSignIn(ctx, c, user, method, { providerId: provider.id, authoritativeSso: provider.authoritative, identity: identityOf(input.view), authenticatedAt: provenAt(input.view, ctx.now()) });
   return { kind: 'signed_in', setCookie: done.issued.setCookie, target: transaction.returnTo };
 }
 
@@ -241,16 +339,29 @@ async function signIn(input: ProvisionInput, user: Pick<UserRecord, 'id' | 'auth
  */
 function admissionRefusal(provider: OidcProvider, view: ClaimsView): SignInErrorCode | undefined {
   const restricted = provider.allowedEmailDomains.length > 0 || provider.hostedDomain !== null;
-  if (restricted && !emailDomainAllowed(provider, view)) return 'sso_domain_not_allowed';
+  if (restricted) {
+    const refusal = addressRefusal(provider, view);
+    if (refusal !== undefined) return refusal;
+  }
   if (view.groupsOverage) return 'sso_groups_overage';
   return undefined;
+}
+
+/**
+ * Why an address does not admit an identity: none was sent or proven
+ * (`sso_email_unverified`), or the domain rules refuse it, which they do for
+ * every address when the provider has none.
+ */
+function addressRefusal(provider: OidcProvider, view: ClaimsView): SignInErrorCode | undefined {
+  if (view.claims.email === null || !view.emailVerified) return 'sso_email_unverified';
+  return emailDomainAllowed(provider, view) ? undefined : 'sso_domain_not_allowed';
 }
 
 /** Accept an invite as this identity: a new user, the invite's roles, and the link, in one commit. */
 async function acceptInvite(input: ProvisionInput, inviteId: string): Promise<ProvisionOutcome> {
   const { ctx, provider, view } = input;
   const claims = view.claims;
-  if (!view.emailVerified || claims.email === null) return refused('sso_domain_not_allowed');
+  if (!view.emailVerified || claims.email === null) return refused('sso_email_unverified');
   const userId = newEntityId('usr', ctx.now());
   let accepted: UserRecord;
   try {
@@ -267,6 +378,8 @@ async function acceptInvite(input: ProvisionInput, inviteId: string): Promise<Pr
         if (invite.email !== null && invite.email !== claims.email) throw new AccessApiError('invalid_link', 'this invite is for another address');
         if (!inviterMayStillIssue(ctx.service.model(), invite, userId, tx.now)) throw new AccessApiError('invite_revoked', 'whoever sent this invite can no longer grant it');
         if (tx.users.linkBySubject(claims.issuer, claims.subject) !== undefined) throw new AccessApiError('sso_identity_in_use', 'this identity already signs in to an account');
+        assertScimOwnership(provider, claims, txLookup(tx), userId);
+        assertProvisionedAddressFree(tx, claims.email!);
         const user = tx.users.createUser({ id: userId, email: claims.email!, emailVerified: true, displayName: displayNameOf(claims), via: 'invite' });
         for (const intent of invite.assignments) tx.users.putAssignment(user.id, intent, { source: 'invite' });
         tx.users.putLink(linkFor(claims, user.id, tx.now));
@@ -275,8 +388,10 @@ async function acceptInvite(input: ProvisionInput, inviteId: string): Promise<Pr
       },
     }, { auditActor: { kind: 'user', publicId: userId, authMethod: 'none' } });
   } catch (error) {
+    const owned = ownershipRefusalOf(error);
+    if (owned !== undefined) return refused(owned);
     if (error instanceof AccessApiError) {
-      if (error.code === 'sso_identity_in_use' || error.code === 'email_taken') return refused('sso_account_exists');
+      if (error.code === 'email_taken') return refused('sso_account_exists');
       if (error.code === 'invalid_link' || error.code === 'invite_revoked' || error.code === 'link_expired' || error.code === 'first_account_required') return refused('invalid_link');
     }
     throw error;
@@ -286,9 +401,16 @@ async function acceptInvite(input: ProvisionInput, inviteId: string): Promise<Pr
 
 /** What a `login` round trip leads to, decided before anything is written. */
 type LoginDecision =
-  | { readonly kind: 'refused'; readonly code: SignInErrorCode }
-  /** A linked person signs in, after this provider's assignments are synchronised. */
-  | { readonly kind: 'linked'; readonly user: UserRecord; readonly mapped: ClaimMappingResult | undefined }
+  /** `conflict`: a record bound to someone else names this linked person's identity, which the refusal records. */
+  | { readonly kind: 'refused'; readonly code: SignInErrorCode; readonly conflict?: ScimConflict }
+  /**
+   * A linked person signs in, after this provider's assignments are
+   * synchronised; `binds` is a SCIM record waiting for them, bound in the same commit.
+   */
+  /** `ownership`: what the provider's records refused, waived because `user` is the sole Owner (`kept`). */
+  | { readonly kind: 'linked'; readonly user: UserRecord; readonly mapped: ClaimMappingResult | undefined; readonly binds?: ScimUserRecord; readonly ownership?: LinkedOwnership }
+  /** An identity is linked to the person its provider provisioned over SCIM, then signs in as `linked` does. */
+  | { readonly kind: 'scim_link'; readonly user: UserRecord; readonly record: ScimUserRecord; readonly mapped: ClaimMappingResult | undefined; readonly syncs: boolean }
   /** The provider now maps a linked person to no role: that is committed, then the sign-in refused. */
   | { readonly kind: 'withdrawn'; readonly user: UserRecord }
   | { readonly kind: 'invite'; readonly invite: StoredInvite }
@@ -328,27 +450,102 @@ function decideLogin(provider: OidcProvider, view: ClaimsView, model: AccessMode
   if (linked !== undefined) {
     const user = model.identity.users.get(linked.userId);
     if (user === undefined || user.status !== 'active') return refuse('user_disabled');
-    const unread = groupsRefusal(provider, view, model, user.id);
+    // The provider's records say whose identity this is: someone else's, or deleted, refuses it.
+    const ownership = linkedOwnership(provider, claims, linked, user.id, modelLookup(model), modelOwners(model), true);
+    if (ownership.refusal !== undefined && !ownership.kept) return { kind: 'refused', code: ownership.refusal, ...(ownership.conflict === undefined ? {} : { conflict: ownership.conflict }) };
+    const grouped = withPushedGroups(provider, view, model, user.id);
+    const unread = groupsRefusal(provider, grouped, model, user.id);
     if (unread !== undefined) return refuse(unread);
     // Groups the token did not carry are unknown, not empty.
-    const mapped = claims.groups === null ? undefined : mapIdentityClaims(claims, provider.roleMapping.orgRoles, vs);
-    if (mapped?.outcome === 'deny' && provider.roleMapping.sync === 'on_login') return { kind: 'withdrawn', user };
-    return { kind: 'linked', user, mapped };
+    const mapped = grouped.claims.groups === null ? undefined : mapIdentityClaims(grouped.claims, provider.roleMapping.orgRoles, vs.workspaces);
+    const binds = scimWaitingRecord(provider, claims, model);
+    // A waiting record this identity proves may bind in the commit, whose pushed groups then govern: the commit decides.
+    const governsOnBind = binds !== undefined && provider.scim !== null && provider.scim.groups !== null;
+    // Provider data alone never locks the last active Owner out: they sign in, and the commit judges it again.
+    if (mapped?.outcome === 'deny' && provider.roleMapping.sync === 'on_login' && !governsOnBind && !soleOwner(modelOwners(model), user.id)) return { kind: 'withdrawn', user };
+    return { kind: 'linked', user, mapped, ...(binds === undefined ? {} : { binds }), ...(ownership.refusal === undefined ? {} : { ownership }) };
   }
+  // Before the address: a person a provider provisioned is found by its claim, never by an address.
+  const provisioned = scimLinkTarget(provider, claims, model);
+  if (provisioned !== undefined) {
+    const { user, record } = provisioned;
+    if (user.status !== 'active' || !effectiveActive(record)) return refuse('user_disabled');
+    // A first link, held to what any first link through this provider is; the groups are those that govern this person.
+    const grouped = withPushedGroups(provider, view, model, user.id);
+    const admission = admissionRefusal(provider, grouped);
+    if (admission !== undefined) return refuse(admission);
+    const unread = groupsRefusal(provider, grouped, model, user.id);
+    if (unread !== undefined) return refuse(unread);
+    if (provider.roleMapping.sync === 'initial') {
+      // A person the provider made gets the initial mapping at this first sign-in, as JIT's
+      // creation would have given it; a person who existed before keeps what they hold.
+      if (user.via !== 'scim') return { kind: 'scim_link', user, record, mapped: undefined, syncs: false };
+      const mapped = mapIdentityClaims(grouped.claims, provider.roleMapping.orgRoles, vs.workspaces);
+      if (mapped.outcome === 'deny') return refuse('sso_no_role');
+      return { kind: 'scim_link', user, record, mapped, syncs: true };
+    }
+    const mapped = grouped.claims.groups === null ? undefined : mapIdentityClaims(grouped.claims, provider.roleMapping.orgRoles, vs.workspaces);
+    return { kind: 'scim_link', user, record, mapped, syncs: true };
+  }
+  // An identity the provider provisions for someone else, or deleted, is never joined to anyone else.
+  const owned = scimOwnershipRefusal(provider, claims, modelLookup(model), null);
+  if (owned !== undefined) return refuse(owned);
   if (claims.email !== null && view.emailVerified) {
-    const holder = [...model.identity.users.values()].find((user) => user.status !== 'deprovisioned' && user.email === claims.email && user.emailVerified);
+    // A person a provider provisions holds their address before a sign-in proves it.
+    const holder = [...model.identity.users.values()].find((user) => user.email === claims.email && holdsAddress(user, scimManagement(model.entities, user.id) !== undefined));
     if (holder !== undefined) return refuse('sso_account_exists');
     if (invite !== undefined) return { kind: 'invite', invite };
   }
   if (!provider.jit) return refuse('sso_no_account');
   // JIT admits only a proven address the domain rules admit, and nobody
   // through a provider that has none.
-  if (!emailDomainAllowed(provider, view)) return refuse('sso_domain_not_allowed');
+  const unadmitted = addressRefusal(provider, view);
+  if (unadmitted !== undefined) return refuse(unadmitted);
   const refusal = admissionRefusal(provider, view);
   if (refusal !== undefined) return refuse(refusal);
-  const mapped = mapIdentityClaims(claims, provider.roleMapping.orgRoles, vs);
+  const mapped = mapIdentityClaims(claims, provider.roleMapping.orgRoles, vs.workspaces);
   if (mapped.outcome === 'deny') return refuse('sso_no_role');
   return { kind: 'jit', mapped, intents: allowedIntents(provider, mapped.assignments) };
+}
+
+/**
+ * Marks a record whose identity a sign-in proved is another person's, so the
+ * provider's later status changes fail where it shows them, rather than act on
+ * the wrong account (`assertNoConflict`), and the inventory lists it. Says
+ * whether the mark is in the store: only then are those changes refused.
+ */
+async function recordConflict(ctx: IdentityContext, provider: OidcProvider, conflict: ScimConflict): Promise<boolean> {
+  try {
+    await ctx.service.mutate({ kind: 'system' }, {
+      action: 'scim_user.update',
+      resource: { type: 'scim_user', id: conflict.recordId },
+      changedFields: ['provisioning'],
+      reasonCode: 'idp_sync',
+      plan: (tx) => {
+        const record = tx.scim.user(conflict.recordId);
+        if (record === undefined || record.state !== 'live' || record.userId === conflict.userId || record.conflictUserId !== null) return;
+        tx.scim.put({ ...record, conflictUserId: conflict.userId });
+      },
+    }, { skipIfUnchanged: true });
+  } catch {
+    // Answered below from what the store holds.
+  }
+  const marked = scimRecordById(ctx.service.model().entities, conflict.recordId)?.conflictUserId != null;
+  if (marked) ctx.warn(`[tokedex] ${provider.id} provisions an identity for one person that ${conflict.userId} signs in with; its status changes are refused until an administrator reconciles them (scim_conflict)`);
+  else ctx.warn(`[tokedex] ${provider.id} provisions an identity for one person that ${conflict.userId} signs in with, but the conflict could not be recorded, so its status changes still act on that person; the next sign-in retries (scim_conflict_unrecorded)`);
+  return marked;
+}
+
+/**
+ * Acts on a `linkedOwnership` answer: records its conflict, notes a waived
+ * refusal, and returns the refusal that stands, if any.
+ */
+async function settleOwnership(ctx: IdentityContext, provider: OidcProvider, ownership: LinkedOwnership, userId: string, what: string): Promise<SignInErrorCode | undefined> {
+  if (ownership.conflict !== undefined) await recordConflict(ctx, provider, ownership.conflict);
+  if (ownership.refusal === undefined) return undefined;
+  if (!ownership.kept) return ownership.refusal;
+  ctx.warn(`[tokedex] ${provider.id}'s records refuse ${userId}'s identity (${ownership.refusal}), but they are the last active ${SUPER_ROLE} holder, so the ${what} completes (last_admin_kept)`);
+  return undefined;
 }
 
 async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
@@ -357,6 +554,7 @@ async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
   const { decision } = await decideLoginNow(ctx, provider, view);
   switch (decision.kind) {
     case 'refused':
+      if (decision.conflict !== undefined) await recordConflict(ctx, provider, decision.conflict);
       return refused(decision.code);
     case 'invite':
       return acceptInvite(input, decision.invite.id);
@@ -374,15 +572,62 @@ async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
       }, { skipIfUnchanged: true });
       return refused('sso_no_role');
     }
-    case 'linked': {
-      const { user, mapped } = decision;
+    case 'scim_link': {
+      const { user, mapped, syncs } = decision;
       let keptLastAdmin = false;
+      let denied = false;
+      let current: UserRecord | undefined;
+      try {
+        current = await ctx.service.mutate({ kind: 'system' }, {
+          action: 'user.identity_link',
+          resource: { type: 'user', id: user.id },
+          changedFields: ['identities', 'roleAssignments'],
+          reasonCode: 'scim_sync',
+          plan: (tx) => {
+            // As the commit reads them: still this provider's live record, still bound to an active person with no link here.
+            const record = tx.scim.byExternalId(provider.id, decision.record.externalId);
+            const live = tx.users.user(user.id);
+            if (record?.state !== 'live' || record.userId !== user.id || !effectiveActive(record) || live?.status !== 'active') return undefined;
+            if (tx.users.links(user.id).some((held) => held.providerId === provider.id)) return undefined;
+            assertScimOwnership(provider, claims, txLookup(tx), user.id);
+            tx.users.putLink(linkFor(claims, user.id, tx.now));
+            proveProvisionedEmail(tx, user.id, view);
+            const pushed = syncPushedGroups(tx, provider, user.id);
+            if (pushed !== undefined) {
+              keptLastAdmin = pushed.kept;
+              denied = pushed.denies && !soleOwner(txOwners(tx), user.id);
+            } else if (mapped !== undefined && syncs) {
+              denied = mapped.outcome === 'deny';
+              keptLastAdmin = syncAssignments(tx, provider, user.id, mapped.outcome === 'assign' ? allowedIntents(provider, mapped.assignments) : []);
+            }
+            return tx.users.user(user.id);
+          },
+        });
+      } catch (error) {
+        const owned = ownershipRefusalOf(error);
+        if (owned !== undefined) return refused(owned);
+        if (error instanceof AccessApiError && error.code === 'unique_conflict') return refused('sso_account_exists');
+        throw error;
+      }
+      if (current === undefined) return refused('user_disabled');
+      if (keptLastAdmin) ctx.warn(`[tokedex] ${provider.id} no longer maps ${user.id} to the ${SUPER_ROLE} role, but they are its last active holder, so it was kept (last_admin_kept)`);
+      if (denied) return refused('sso_no_role');
+      return signIn(input, current, 'oidc');
+    }
+    case 'linked': {
+      const { user, mapped, binds, ownership } = decision;
+      let keptLastAdmin = false;
+      let denied = false;
+      let excepted = false;
+      if (ownership !== undefined) await settleOwnership(ctx, provider, ownership, user.id, 'sign-in');
       // Signed in as this commit reads them, which can be newer than the
       // model the decision read: on a replica a poll behind, the commit
       // first reads what another replica committed. A sign-out everywhere
       // there still lets this fresh proof in; a person no longer active is
       // refused, as the decision would have refused them.
-      const current = await ctx.service.mutate({ kind: 'system' }, {
+      let current: UserRecord | undefined;
+      try {
+      const commit = (bind: boolean) => ctx.service.mutate({ kind: 'system' }, {
         action: 'user.roles_set',
         resource: { type: 'user', id: user.id },
         changedFields: ['roleAssignments'],
@@ -390,14 +635,52 @@ async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
         plan: (tx) => {
           const live = tx.users.user(user.id);
           if (live === undefined || live.status !== 'active') return undefined;
-          if (mapped !== undefined && mapped.outcome === 'assign' && provider.roleMapping.sync === 'on_login') {
-            keptLastAdmin = syncAssignments(tx, provider, user.id, allowedIntents(provider, mapped.assignments));
+          if (provider.scim !== null) {
+            const scim = provider as ScimProvider;
+            // Judged again on what this commit reads, the last-Owner waiver included: an Owner handed over meanwhile ends it.
+            const link = tx.users.linkBySubject(claims.issuer, claims.subject);
+            const held = linkedOwnership(provider, claims, link ?? {}, user.id, txLookup(tx), txOwners(tx), true);
+            if (!held.kept) throwOwnershipRefusal(held.refusal);
+            // Entra's object id, recorded on a link that has none, is how a later SCIM push finds this person.
+            if (link !== undefined && link.providerId === provider.id && link.directoryId === undefined && claims.directoryId !== undefined) tx.users.putLink({ ...link, directoryId: claims.directoryId });
+            proveProvisionedEmail(tx, user.id, view);
+            // A record waiting for its person: this signed token is the proof that it is them.
+            const waiting = binds === undefined ? undefined : tx.scim.user(binds.id);
+            if (bind && waiting !== undefined && waiting.state === 'live' && waiting.userId === null && bindable(tx, scim, waiting, live)) {
+              const bound = bindRecord(waiting, live);
+              tx.scim.put(bound);
+              followRecord(tx, scim, bound);
+              if (tx.users.user(user.id)?.status !== 'active') return undefined;
+            }
           }
+          // A person their pushed groups govern (bound in this commit included) takes their roles from them, never from the token.
+          const pushed = syncPushedGroups(tx, provider, user.id);
+          const denies = pushed !== undefined ? pushed.denies : mapped?.outcome === 'deny' && provider.roleMapping.sync === 'on_login';
+          if (pushed !== undefined) keptLastAdmin = pushed.kept;
+          else if (mapped !== undefined && provider.roleMapping.sync === 'on_login') keptLastAdmin = syncAssignments(tx, provider, user.id, mapped.outcome === 'assign' ? allowedIntents(provider, mapped.assignments) : []);
+          // Mapped to no role, they sign in only as the last active Owner, judged on what this commit reads.
+          excepted = denies && soleOwner(txOwners(tx), user.id);
+          denied = denies && !excepted;
           return tx.users.user(user.id);
         },
       }, { skipIfUnchanged: true });
+      try {
+        current = await commit(true);
+      } catch (error) {
+        // A waiting record that says inactive would disable the last Owner: it keeps waiting, and the sign-in completes.
+        if (!(error instanceof AccessApiError && error.code === 'last_admin') || binds === undefined) throw error;
+        ctx.warn(`[tokedex] ${provider.id}'s record for ${user.id} says inactive, but they are the last active ${SUPER_ROLE} holder, so it was left waiting (last_admin_kept)`);
+        current = await commit(false);
+      }
+      } catch (error) {
+        const owned = ownershipRefusalOf(error);
+        if (owned !== undefined) return refused(owned);
+        throw error;
+      }
       if (current === undefined) return refused('user_disabled');
       if (keptLastAdmin) ctx.warn(`[tokedex] ${provider.id} no longer maps ${user.id} to the ${SUPER_ROLE} role, but they are its last active holder, so it was kept (last_admin_kept)`);
+      if (denied) return refused('sso_no_role');
+      if (excepted && !keptLastAdmin) ctx.warn(`[tokedex] ${provider.id} maps ${user.id} to no role, but they are the last active ${SUPER_ROLE} holder, so the sign-in completes (last_admin_kept)`);
       return signIn(input, current, 'oidc');
     }
     case 'jit': {
@@ -412,6 +695,8 @@ async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
           reasonCode: 'idp_sync',
           plan: (tx) => {
             if (tx.users.linkBySubject(claims.issuer, claims.subject) !== undefined) throw new AccessApiError('sso_identity_in_use', 'this identity is linked elsewhere');
+            assertScimOwnership(provider, claims, txLookup(tx), userId);
+            assertProvisionedAddressFree(tx, claims.email!);
             const user = tx.users.createUser({ id: userId, email: claims.email!, emailVerified: true, displayName: displayNameOf(claims), via: 'jit' });
             for (const intent of intents) tx.users.putAssignment(user.id, intent, { source: 'idp', providerId: provider.id });
             tx.users.putLink(linkFor(claims, user.id, tx.now));
@@ -419,7 +704,9 @@ async function login(input: ProvisionInput): Promise<ProvisionOutcome> {
           },
         });
       } catch (error) {
-        if (error instanceof AccessApiError && (error.code === 'sso_identity_in_use' || error.code === 'email_taken' || error.code === 'unique_conflict')) return refused('sso_account_exists');
+        const owned = ownershipRefusalOf(error);
+        if (owned !== undefined) return refused(owned);
+        if (error instanceof AccessApiError && (error.code === 'email_taken' || error.code === 'unique_conflict')) return refused('sso_account_exists');
         throw error;
       }
       return signIn(input, created, 'oidc');
@@ -451,7 +738,7 @@ async function bootstrap(input: ProvisionInput): Promise<ProvisionOutcome> {
   const claims = view.claims;
   const session = await boundSession(ctx, transaction, 'master');
   if (session === undefined) return refused('sso_failed');
-  if (claims.email === null) return refused('sso_domain_not_allowed');
+  if (claims.email === null) return refused('sso_email_unverified');
   const model = ctx.service.model();
   const linked = findLink(model, claims);
   if (linked?.status === 'deprovisioned') return refused('sso_deprovisioned');
@@ -465,6 +752,7 @@ async function bootstrap(input: ProvisionInput): Promise<ProvisionOutcome> {
       changedFields: ['status', 'roleAssignments', 'identities'],
       plan: (tx) => {
         if (firstAccountExists(tx.users.users(), tx.users.assignments, SUPER_ROLE, tx.now)) throw new AccessApiError('accounts_exist', 'the first account already exists');
+        assertScimOwnership(provider, claims, txLookup(tx), userId);
         const user = tx.users.createUser({ id: userId, email: claims.email!, emailVerified: view.emailVerified, displayName: displayNameOf(claims), via: 'bootstrap' });
         const intents = [{ role: SUPER_ROLE, scope: {} }];
         for (const intent of intents) tx.users.putAssignment(user.id, intent, { source: 'bootstrap' });
@@ -473,6 +761,8 @@ async function bootstrap(input: ProvisionInput): Promise<ProvisionOutcome> {
       },
     });
   } catch (error) {
+    const owned = ownershipRefusalOf(error);
+    if (owned !== undefined) return refused(owned);
     if (error instanceof AccessApiError && error.code === 'accounts_exist') return refused('sso_account_exists');
     if (error instanceof AccessApiError && (error.code === 'email_taken' || error.code === 'unique_conflict')) return refused('sso_account_exists');
     throw error;
@@ -492,7 +782,12 @@ async function link(input: ProvisionInput): Promise<ProvisionOutcome> {
   const linked = findLink(model, claims);
   if (linked?.status === 'deprovisioned') return refused('sso_deprovisioned');
   if (linked !== undefined && linked.userId !== principal.userId) return refused('sso_account_exists');
-  const refusal = (linked === undefined ? admissionRefusal(provider, view) : undefined) ?? standingRefusal(provider, view, model, principal.userId);
+  // Confirming a link they hold proves it as a sign-in does; a first link proves nothing yet, so it marks nothing.
+  const owned = linked !== undefined
+    ? await settleOwnership(ctx, provider, linkedOwnership(provider, claims, linked, principal.userId, modelLookup(model), modelOwners(model), false), principal.userId, 'link')
+    : scimOwnershipRefusal(provider, claims, modelLookup(model), principal.userId);
+  const grouped = withPushedGroups(provider, view, model, principal.userId);
+  const refusal = owned ?? (linked === undefined ? admissionRefusal(provider, grouped) : undefined) ?? standingRefusal(provider, grouped, model, principal.userId);
   if (refusal !== undefined) return refused(refusal);
   if (linked === undefined) {
     try {
@@ -502,6 +797,7 @@ async function link(input: ProvisionInput): Promise<ProvisionOutcome> {
         changedFields: ['identities'],
         prefetch: [credentialRef(principal.userId)],
         plan: (tx) => {
+          assertScimOwnership(provider, claims, txLookup(tx), principal.userId);
           tx.users.putLink(linkFor(claims, principal.userId, tx.now));
           // Once linked, a local password survives only as break-glass or by setting.
           const user = tx.users.user(principal.userId);
@@ -513,7 +809,9 @@ async function link(input: ProvisionInput): Promise<ProvisionOutcome> {
         },
       });
     } catch (error) {
-      if (error instanceof AccessApiError && (error.code === 'unique_conflict' || error.code === 'sso_identity_in_use')) return refused('sso_account_exists');
+      const owned = ownershipRefusalOf(error);
+      if (owned !== undefined) return refused(owned);
+      if (error instanceof AccessApiError && error.code === 'unique_conflict') return refused('sso_account_exists');
       throw error;
     }
   }
@@ -535,18 +833,25 @@ async function reauth(input: ProvisionInput): Promise<ProvisionOutcome> {
   // The identity that came back must be one of this person's.
   const linked = findLink(ctx.service.model(), claims);
   if (linked === undefined || linked.status !== 'linked' || linked.userId !== userId || linked.providerId !== provider.id) return refuse('reauth_identity_mismatch', 'the identity that came back is not one linked to the person confirming');
-  if (provider.stepUp === 'require_auth_time') {
-    if (claims.authTime === undefined) {
+  // An auth_time is held to the window under either setting; accept_fresh_login waives only a missing one.
+  if (claims.authTime === undefined) {
+    if (provider.stepUp === 'require_auth_time') {
       return refuse('reauth_auth_time_missing', 'the ID token carried no auth_time, so the re-authentication cannot be shown to be recent; configure the provider to issue auth_time when the claims parameter asks for it; or, to accept a completed round trip as proof without knowing when the person signed in, set its stepUp to accept_fresh_login');
     }
-    if (claims.authTime < transaction.startedAt - REAUTH_AUTH_TIME_SKEW_MS) {
-      const age = Math.ceil((transaction.startedAt - claims.authTime) / 1000);
-      return refuse('reauth_auth_time_stale', `the ID token's auth_time is ${age} s before the re-authentication began, and at most ${REAUTH_AUTH_TIME_SKEW_MS / 1000} s is accepted; the person must sign in at the provider again`);
-    }
+  } else if (claims.authTime < transaction.startedAt - REAUTH_AUTH_TIME_SKEW_MS) {
+    const age = Math.ceil((transaction.startedAt - claims.authTime) / 1000);
+    return refuse('reauth_auth_time_stale', `the ID token's auth_time is ${age} s before the re-authentication began, and at most ${REAUTH_AUTH_TIME_SKEW_MS / 1000} s is accepted; the person must sign in at the provider again`);
   }
-  const refusal = standingRefusal(provider, view, ctx.service.model(), userId);
+  const model = ctx.service.model();
+  // Held to what a sign-in is: the same check, its conflict recorded, its last-Owner waiver.
+  const owned = await settleOwnership(ctx, provider, linkedOwnership(provider, claims, linked, userId, modelLookup(model), modelOwners(model), true), userId, 're-authentication');
+  if (owned !== undefined) return refuse(owned);
+  const refusal = standingRefusal(provider, withPushedGroups(provider, view, model, userId), model, userId);
   if (refusal !== undefined) return refuse(refusal);
-  if (!(await ctx.sessions.restamp(session.sessionId, ctx.now()))) return refuse('sso_failed');
+  // Stamped as a sign-in through the same provider login is, from its auth_time: one login is one confirmation,
+  // whichever way it reaches a session. A completed round trip without one (accept_fresh_login) counts from now.
+  const authenticatedAt = claims.authTime === undefined ? ctx.now() : provenAt(view, ctx.now());
+  if (!(await ctx.sessions.restamp(session.sessionId, authenticatedAt))) return refuse('sso_failed');
   await noteSsoSignIn(ctx, userId, provider, view, 'reauth');
   return { kind: 'hop', target: stepUpConfirmedTarget(transaction.returnTo) };
 }
@@ -554,6 +859,7 @@ async function reauth(input: ProvisionInput): Promise<ProvisionOutcome> {
 /** The inspector's word for each decision `login` could reach. */
 const PREDICTED: Readonly<Record<Exclude<LoginDecision['kind'], 'refused'>, string>> = {
   linked: 'signs_in_linked_user',
+  scim_link: 'links_provisioned_user',
   withdrawn: 'sso_no_role',
   invite: 'accepts_invite',
   jit: 'creates_user',
@@ -566,7 +872,10 @@ async function test(input: ProvisionInput): Promise<ProvisionOutcome> {
   if (session === undefined || !principalAllows(session.principal, 'identity.read', {})) return refused('sso_failed');
   // Exactly what a sign-in as this identity would do now.
   const { model, decision } = await decideLoginNow(ctx, provider, view);
-  const mapped = claims.groups === null && view.groupsOverage ? undefined : mapIdentityClaims(claims, provider.roleMapping.orgRoles, model.snapshot.workspaces);
+  // The groups a sign-in would map: the pushed ones, where they decide.
+  const person = decision.kind === 'linked' || decision.kind === 'scim_link' || decision.kind === 'withdrawn' ? decision.user.id : null;
+  const shown = person === null ? view : withPushedGroups(provider, view, model, person);
+  const mapped = shown.claims.groups === null && shown.groupsOverage ? undefined : mapIdentityClaims(shown.claims, provider.roleMapping.orgRoles, model.snapshot.workspaces.workspaces);
   const outcome = decision.kind === 'refused' ? decision.code : PREDICTED[decision.kind];
   const resultId = randomBytes(16).toString('base64url');
   await ctx.service.store.ephemeral.put({
@@ -581,7 +890,7 @@ async function test(input: ProvisionInput): Promise<ProvisionOutcome> {
         email: claims.email,
         emailVerified: view.emailVerified,
         hostedDomain: view.hostedDomain,
-        groups: claims.groups === null ? null : [...claims.groups],
+        groups: shown.claims.groups === null ? null : [...shown.claims.groups],
         groupsOverage: view.groupsOverage,
       },
       explain: (mapped?.explain ?? []).map((trace) => ({ ...trace })),

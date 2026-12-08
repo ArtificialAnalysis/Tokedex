@@ -263,6 +263,7 @@ def test_the_key_pair_signs_as_before_when_a_bedrock_api_key_is_set_too() -> Non
         {"FIXTURE_BEDROCK_API_KEY": ""},
         {"FIXTURE_BEDROCK_API_KEY": "two words"},
         {"FIXTURE_BEDROCK_API_KEY": "line\nbreak"},
+        {"FIXTURE_BEDROCK_API_KEY": '{"identityProviderId":"idp","source":"pod"}'},
     ],
 )
 def test_neither_the_key_pair_nor_a_usable_bedrock_api_key_is_refused(

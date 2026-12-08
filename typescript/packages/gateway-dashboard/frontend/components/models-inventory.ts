@@ -147,6 +147,10 @@ const CUSTOM_ENDPOINT = 'Custom endpoint';
 const PROVIDER_MODEL = 'From a provider';
 
 function customStatus(model: client.CustomModelRow, providerName: string): InventoryStatus {
+  if (model.shadowed === true) return {
+    status: 'needs-attention', statusLabel: 'Replaced by the catalogue',
+    statusDetail: `The catalogue now serves ${model.publicModelId}: requests reach the catalogue model, and this custom model is off. Delete it, or declare it under another ID.`,
+  };
   switch (model.status) {
     case 'pending': return {
       status: 'disabled', statusLabel: 'Pending qualification', statusDetail: 'Saved only. Not discoverable or callable until all four native checks pass and an administrator enables this exact revision.',
@@ -177,8 +181,10 @@ function rowStatus(routes: readonly ModelInventoryRoute[]): InventoryStatus {
   if (routes.some((route) => route.pending)) return {
     status: 'unknown', statusLabel: 'Pending changes', statusDetail: 'Save or discard the staged settings to update this model.',
   };
-  if (routes.length === 1) {
-    const { status, statusLabel, statusDetail } = routes[0]!;
+  // A custom model the catalogue now serves instead is named on the row, not folded into a route count.
+  const shadowed = routes.find((route) => route.customModel?.shadowed === true);
+  if (routes.length === 1 || shadowed !== undefined) {
+    const { status, statusLabel, statusDetail } = shadowed ?? routes[0]!;
     return { status, statusLabel, statusDetail };
   }
   if (routes.every((route) => route.status === 'disabled')) return {

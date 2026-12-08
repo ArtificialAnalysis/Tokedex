@@ -90,6 +90,8 @@ export const EndpointRouteFactSchema = z.strictObject({
   nativeOperationId: RegistryIdSchema,
   hostDefaultReasoningEffort: ReasoningEffortSchema.optional(),
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
+  /** The upstream answers an error to stop sequences on this route. */
+  stopSequencesRefused: z.literal(true).optional(),
   behaviorBindings: BehaviorContractBindingsSchema,
   degradationIds: z.array(RegistryIdSchema),
 });
@@ -820,6 +822,7 @@ export const DegradationRuleSchema = z.strictObject({
       'operational.provider-preference',
       'advisory.public-dialect-beta',
       'advisory.prompt-cache-breakpoint',
+      'advisory.tool-deferral',
       'advisory.request-metadata',
       'advisory.reasoning-control',
       'operational.context-management-edit',
@@ -931,6 +934,7 @@ export const CompiledOperationContractSchema = z.strictObject({
   nativeOperationId: RegistryIdSchema,
   hostDefaultReasoningEffort: ReasoningEffortSchema.optional(),
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
+  stopSequencesRefused: z.literal(true).optional(),
   authProfileId: RegistryIdSchema,
   authProfile: AuthProfileDefinitionSchema.optional(),
   streamCancellation: StreamCancellationTimingSchema.optional(),

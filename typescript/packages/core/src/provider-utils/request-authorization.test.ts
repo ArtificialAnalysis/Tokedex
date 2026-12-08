@@ -49,3 +49,11 @@ test('an authorizer refusing the request for its content stays a request fidelit
   await assert.rejects(requestAuthorization(async () => { throw responsePhase; }, 'https://trusted.fixture.invalid').headers(request, new AbortController().signal), ConfigurationError);
   await assert.rejects(requestAuthorization(async () => { throw new Error('fixture failure'); }, 'https://trusted.fixture.invalid').headers(request, new AbortController().signal), ConfigurationError);
 });
+
+test('a JSON document in a static key slot is refused before it becomes a header', async () => {
+  for (const value of ['{"identityProviderId":"idp-fixture","serviceAccountId":"sa-fixture","source":"pod"}', ' \n{"type":"service_account"}']) {
+    const scope = requestAuthorization(staticRequestAuthorizer({ type: 'api-key', header: 'x-api-key' }, () => value), 'https://trusted.fixture.invalid');
+    await assert.rejects(scope.headers({ method: 'POST', url: 'https://trusted.fixture.invalid/v1', headers: {}, body: '{}' }, new AbortController().signal),
+      (error) => error instanceof ConfigurationError && !error.message.includes('fixture') && !error.message.includes('service_account'));
+  }
+});

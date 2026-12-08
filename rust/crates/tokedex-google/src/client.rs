@@ -363,6 +363,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn json_resolver_result_is_never_sent_as_a_key() {
+        for material in [
+            "{\"identityProviderId\":\"x\"}",
+            " \t{\"identityProviderId\":\"x\"}",
+        ] {
+            let server = MockServer::start().await;
+            let mut opts = GoogleOptions::new("placeholder");
+            opts.api_key = ApiKey::resolver(move || async move { material.to_owned() });
+            opts.base_url = Some(server.uri());
+            let provider = google(opts).unwrap();
+            let err = provider
+                .chat(user_request("m", "Hi"), RequestContext::new())
+                .await
+                .unwrap_err();
+            assert!(matches!(
+                &err,
+                RouterError::Configuration {
+                    subkind: ConfigurationErrorSubkind::InvalidConfig,
+                    ..
+                }
+            ));
+            assert!(!format!("{err} {err:?}").contains("identityProviderId"));
+            assert!(server.received_requests().await.unwrap().is_empty());
+        }
+    }
+
+    #[tokio::test]
     async fn rotating_resolver_chat_error_redacts_the_credential_sent() {
         assert_rotating_resolver_error_redaction(&rotating_resolver_fixtures(), false).await;
     }

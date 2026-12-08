@@ -1643,6 +1643,13 @@ pub struct MessagesFunctionTool {
         deserialize_with = "present"
     )]
     pub eager_input_streaming: Option<bool>,
+    /// Native `defer_loading` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub defer_loading: Option<bool>,
     /// Additional native fields, validated by the selected dialect.
     #[serde(flatten)]
     pub fields: Extra,

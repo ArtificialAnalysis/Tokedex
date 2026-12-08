@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 mod common;
 use common::FixtureEngine as Router;
-use tokedex_catalogue::{Catalogue, content_digest};
+use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::CanonicalResponseRequest;
 use tokedex_core::provider::RequestContext;
@@ -94,11 +94,7 @@ fn unstreamed_authority() -> (Value, String, String) {
         .as_array_mut()
         .unwrap()
         .retain(|binding| !streaming.contains(&binding["behaviorContractId"]));
-    authority.as_object_mut().unwrap().remove("contentDigest");
-    authority["contentDigest"] = json!(content_digest(
-        "compiled-provider-configuration.v1/content",
-        &authority
-    ));
+    common::narrow_authority(&mut authority, &[MODEL]);
     (authority, credential, group_id)
 }
 

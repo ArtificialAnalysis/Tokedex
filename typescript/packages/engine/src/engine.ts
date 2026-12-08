@@ -71,9 +71,10 @@ export interface CompiledEngine {
   /**
    * Sorted, distinct deployment ids of every admitted Group's members whose
    * endpoint configuration and credentials are ready now, by the predicate
-   * routing uses, with no caller exclusion. Dispatches nothing.
+   * routing uses, with no caller exclusion. With a credential scope (a
+   * workspace), only the keys that scope may use count. Dispatches nothing.
    */
-  readyDeploymentIds(): readonly string[];
+  readyDeploymentIds(credentialScope?: string): readonly string[];
   /** Immutable root authority for this admitted configuration, including empty inventories. */
   configurationIdentity(): CompiledConfigurationIdentity;
   listed(): readonly CompiledPublicGroup[];
@@ -110,7 +111,7 @@ export function createEngine(options: CompiledEngineOptions): CompiledEngine {
     unavailableRouter: (address) => compiled.unavailableRouter(address),
     unplacedForeignMembers: () => compiled.unplacedForeignMembers(),
     inspectModelGroup: (input) => compiled.inspectModelGroup(input),
-    readyDeploymentIds: () => compiled.readyDeploymentIds(),
+    readyDeploymentIds: (credentialScope) => compiled.readyDeploymentIds(credentialScope),
     configurationIdentity: () => compiled.configurationIdentity(),
     listed: () => compiled.listed(),
     respond: (address, request, context) => compiled.respond(address, request, context),

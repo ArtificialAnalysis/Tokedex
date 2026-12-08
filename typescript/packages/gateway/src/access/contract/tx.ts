@@ -4,6 +4,7 @@
 // control event, after the foundation has held it to every invariant.
 
 import type { AccessJson, EntityRef } from '@tokedex/ports';
+import type { ControlStagedChange } from '@tokedex/gateway-dashboard/control-events';
 import type { AccessSnapshot, GrantStatement, KeyOwner, KeyType } from '../../auth/access-types.js';
 import type { ChangeReasonCode } from './audit.js';
 import type { BudgetDefinition, BudgetDraft, BudgetTarget, BudgetWindow } from './budgets.js';
@@ -225,5 +226,9 @@ export interface Mutation<R> {
    * the revision it read.
    */
   readonly prefetch?: readonly EntityRef[];
+  /** The commit's journal nonce, when the caller must ask `committed(nonce)` later; otherwise the service makes one. */
+  readonly nonce?: string;
+  /** The staged change this commit applies, recorded on its events. */
+  readonly staged?: ControlStagedChange;
   plan(tx: AccessTx): R;
 }

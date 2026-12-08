@@ -34,7 +34,9 @@ import {
   assertNoForbiddenDataKeys,
   CONTROL_KEY_ID_PATTERN,
   CONTROL_SESSION_ID_PATTERN,
+  CONTROL_STAGED_CHANGE_ID_PATTERN,
   CONTROL_USER_ID_PATTERN,
+  CONTROL_PROVIDER_ID_PATTERN,
   controlActorProblems,
   validateControlEvent,
   type ControlActorKind,
@@ -47,6 +49,9 @@ import {
   type ControlEventResource,
   type ControlEventSource,
   type ControlSessionRevokedReason,
+  type ControlApprovalRequestedData,
+  type ControlApprovalResolvedData,
+  type ControlStagedChange,
   type ControlStatus,
   type ControlTerminalOutcome,
   type ControlWriterStatus,
@@ -141,6 +146,8 @@ export interface MutationDescriptor {
   // recorded on its committed terminal. A refused or failed attempt records
   // its failure's reason there instead.
   readonly reasonCode?: ChangeReasonCode;
+  // The staged change this commit applies, on its intent and its terminal.
+  readonly staged?: ControlStagedChange;
 }
 
 // The seam callbacks the coordinator drives (controller.prepare / store.write /
@@ -206,6 +213,22 @@ export type SecurityEvent =
       readonly actor: CoordinatorActor;
       readonly sessionId: string;
       readonly reasonCode: ControlSessionRevokedReason;
+      readonly requestId?: string;
+    }
+  | {
+      // A token staged a change for its person to approve; install-scoped.
+      readonly eventType: 'control.approval.requested';
+      readonly source: ControlEventSource;
+      readonly actor: CoordinatorActor;
+      readonly data: ControlApprovalRequestedData;
+      readonly requestId?: string;
+    }
+  | {
+      readonly eventType: 'control.approval.resolved';
+      readonly source: ControlEventSource;
+      // Who ended it: its approver, its person denying it, or its token cancelling it.
+      readonly actor: CoordinatorActor;
+      readonly data: ControlApprovalResolvedData;
       readonly requestId?: string;
     };
 
@@ -360,6 +383,7 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
       action: descriptor.action,
       ...(descriptor.changedFields !== undefined ? { changedFields: [...descriptor.changedFields] } : {}),
       ...(descriptor.previousPlanDigest !== undefined ? { previousPlanDigest: descriptor.previousPlanDigest } : {}),
+      ...(descriptor.staged !== undefined ? { staged: descriptor.staged } : {}),
     });
     try {
       await journal.append(event); // durable before we mutate
@@ -379,6 +403,7 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
       outcome,
       ...(descriptor.changedFields !== undefined ? { changedFields: [...descriptor.changedFields] } : {}),
       ...(reasonCode !== undefined ? { reasonCode } : outcome === 'committed' && descriptor.reasonCode !== undefined ? { reasonCode: descriptor.reasonCode } : {}),
+      ...(descriptor.staged !== undefined ? { staged: descriptor.staged } : {}),
     });
     try {
       await journal.append(event);
@@ -580,6 +605,9 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
     if (event.eventType === 'control.session.revoked' && !CONTROL_SESSION_ID_PATTERN.test(event.sessionId)) {
       throw new TypeError('control.session.revoked needs the ses_ id of the session it ended');
     }
+    if ((event.eventType === 'control.approval.requested' || event.eventType === 'control.approval.resolved') && !CONTROL_STAGED_CHANGE_ID_PATTERN.test(event.data.stagedId)) {
+      throw new TypeError(`${event.eventType} needs the stg_ id of its staged change`);
+    }
     if (journal === undefined) return; // off mode journals nothing
     switch (event.eventType) {
       case 'control.auth.denied':
@@ -597,6 +625,14 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
           event.eventType, 'info', event.source, actorOf(event.actor), now().toISOString(),
           { reasonCode: event.reasonCode },
           { resource: { type: 'session', id: event.sessionId }, ...(event.requestId !== undefined ? { requestId: event.requestId } : {}) },
+        ));
+        return;
+      case 'control.approval.requested':
+      case 'control.approval.resolved':
+        await appendSecurityRecord(securityRecord(
+          event.eventType, 'info', event.source, actorOf(event.actor), now().toISOString(),
+          { ...event.data },
+          { resource: { type: 'staged_change', id: event.data.stagedId }, ...(event.requestId !== undefined ? { requestId: event.requestId } : {}) },
         ));
         return;
     }
@@ -971,12 +1007,14 @@ async function reconcileAccessRevision(
 }
 
 // A public id is recorded verbatim, so its shape is asserted before anything is
-// journaled: a management key by its key id, a user by its `usr_` id. No other
-// kind takes one. The rest of the actor is held to the journal validator's own
+// journaled: a management key by its key id, a user by its `usr_` id, an
+// identity provider by its provider id. No other kind takes one. The rest of the actor is held to the journal validator's own
 // rule, whatever journal is open: the database journal does not validate its
 // appends, so this is the only check an actor meets there.
 function assertCoordinatorActor(actor: CoordinatorActor): void {
-  const publicIdPattern = actor.kind === 'management_key' ? CONTROL_KEY_ID_PATTERN : actor.kind === 'user' ? CONTROL_USER_ID_PATTERN : undefined;
+  const publicIdPattern = actor.kind === 'management_key'
+    ? CONTROL_KEY_ID_PATTERN
+    : actor.kind === 'user' ? CONTROL_USER_ID_PATTERN : actor.kind === 'identity_provider' ? CONTROL_PROVIDER_ID_PATTERN : undefined;
   if (publicIdPattern === undefined) {
     if (actor.publicId !== undefined) throw new TypeError(`a ${actor.kind} actor takes no publicId`);
   } else if (actor.publicId === undefined || !publicIdPattern.test(actor.publicId) || actor.principal !== undefined) {

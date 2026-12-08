@@ -17,6 +17,7 @@ import {
   deferredRow,
   passRow,
   runComparator,
+  runComparatorCommand,
   writeRun,
 } from "./comparator-runs.ts";
 
@@ -195,7 +196,8 @@ test("the comparator refuses mismatched scopes unless intersecting", async () =>
     );
     await stampRunKind(replay, "mocked", scopeStamp(PILOT));
 
-    const refused = await runComparator(record, replay);
+    // The command itself, whose exit code 2 says the runs cannot be compared.
+    const refused = await runComparatorCommand(record, replay);
     assert.equal(refused.code, 2, refused.output);
     assert.match(refused.output, /different scopes/u);
 

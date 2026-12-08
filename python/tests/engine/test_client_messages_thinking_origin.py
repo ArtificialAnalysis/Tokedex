@@ -14,6 +14,7 @@ from tokedex.catalogue import content_digest, load_runtime
 from tokedex.core.ir import CanonicalResponse, FidelityError
 from tokedex.core.types import ChatRequest
 from tokedex.engine.chat_lane import helper_lane
+from tokedex.engine.errors import GatewayError
 from tokedex.engine.runtime import CallDeadline, CallOptions
 from tokedex.sdk import RouterCustomModel
 
@@ -35,8 +36,8 @@ def _inventory() -> list[tuple[Json, Json]]:
 INVENTORY = _inventory()
 
 
-def _credential(_name: str) -> str:
-    return "obvious-fixture-key"
+def _credential(name: str) -> str | None:
+    return None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
 
 
 @pytest.mark.parametrize(
@@ -270,6 +271,18 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
                     "which this target cannot read or replay."
                 ),
             }
+
+            async def send_foreign(policy: Literal["strict", "best_effort"] | None) -> object:
+                request = ChatRequest.model_validate(
+                    {"model": "fixture-origin", "messages": [foreign_flat]}
+                )
+                return await helper_lane(
+                    router,
+                    request.model,
+                    CallOptions(fidelity=policy),
+                    deadline=CallDeadline(None, None),
+                ).chat(request, None)
+
             for policy in policies:
                 count = len(sent)
                 # A member's omission that is not default-eligible refuses a request naming no
@@ -280,25 +293,16 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
                     or policy is None
                     and foreign_rule.get("defaultEligible") is False
                 ):
-                    with pytest.raises(FidelityError) as caught:
-                        await helper_lane(
-                            router,
-                            ChatRequest.model_validate(
-                                {"model": "fixture-origin", "messages": [foreign_flat]}
-                            ).model,
-                            CallOptions(fidelity=policy),
-                            deadline=CallDeadline(None, None),
-                        ).chat(
-                            ChatRequest.model_validate(
-                                {"model": "fixture-origin", "messages": [foreign_flat]}
-                            ),
-                            None,
+                    # Strict, or a default under a permission-only omission, keeps the
+                    # item, as a Group without the omission does: the Group refuses the
+                    # capability it lacks, or the codec the state it cannot carry.
+                    with pytest.raises((GatewayError, FidelityError)) as caught:
+                        await send_foreign(policy)
+                    if isinstance(caught.value, GatewayError):
+                        assert foreign_rule is not None
+                        assert "does not admit requested behavior reasoning.signed-state" in str(
+                            caught.value
                         )
-                    if foreign_rule is not None:
-                        assert caught.value.issues[0].code == (
-                            "provider.degradation.anthropic.foreign_reasoning_state_dropped"
-                        )
-                        assert caught.value.issues[0].path == "$.input"
                     else:
                         assert [
                             issue.model_dump(by_alias=True, exclude_unset=True)
@@ -311,10 +315,6 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
                             }
                         ]
                         assert caught.value.phase == "request"
-                        assert str(caught.value) == (
-                            "Canonical mapping is unsupported "
-                            "($.input[0].providerState: foreign signed reasoning state)"
-                        )
                     assert len(sent) == count
                 else:
                     foreign_response = await helper_lane(
@@ -375,7 +375,9 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
                         and foreign_rule is not None
                         and foreign_rule.get("defaultEligible") is False
                     ):
-                        with pytest.raises(FidelityError) as caught:
+                        # The item is kept, so the refusal is the one a Group without
+                        # the omission gives: the capability, or the state the codec refuses.
+                        with pytest.raises((GatewayError, FidelityError)) as caught:
                             await helper_lane(
                                 router,
                                 ChatRequest.model_validate(
@@ -389,10 +391,17 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
                                 ),
                                 None,
                             )
-                        assert caught.value.issues[0].code == (
-                            "provider.degradation.anthropic.foreign_reasoning_state_dropped"
-                        )
-                        assert caught.value.issues[0].path == "$.input"
+                        if isinstance(caught.value, GatewayError):
+                            assert "does not admit requested behavior reasoning.signed-state" in (
+                                str(caught.value)
+                            )
+                        else:
+                            assert [
+                                (issue.path, issue.feature, issue.code)
+                                for issue in caught.value.issues
+                            ] == [
+                                ("$.input[0].providerState", "foreign signed reasoning state", None)
+                            ]
                         assert len(sent) == count
                     else:
                         authored_response = await helper_lane(

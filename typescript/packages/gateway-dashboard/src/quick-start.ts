@@ -11,7 +11,7 @@
 import { MODEL_PLACEHOLDER, maskKey } from './agent-configs.js';
 import { credentialStatus, formatCost, type KeyView as CredentialView } from './client.js';
 import type { CallSummary } from './observability-dto.js';
-import type { InferenceKeyDraft } from './user-management/shared.js';
+import { ONE_CLICK_KEY_EXPIRY, type InferenceKeyDraft } from './user-management/shared.js';
 import type { KeyOwnerView } from './user-management/shared-dto.js';
 
 /** The tag on keys the quick start makes, so a later visit finds the one it made. */
@@ -56,7 +56,7 @@ export function quickStartProviders(bindings: readonly CredentialView[]): readon
       displayName: binding.providerInfo.find((provider) => provider.id === id)?.displayName ?? id,
       variable: binding.name,
       configured: bindingConfigured(binding),
-      ...(binding.configuration === undefined ? {} : { needsConfiguration: true }),
+      ...(takesPastedKey(binding) ? {} : { needsConfiguration: true }),
       featured: QUICK_START_PROVIDERS.includes(id),
     }];
   });
@@ -90,6 +90,11 @@ function bindingConfigured(binding: CredentialView): boolean {
     ?? credentialStatus(binding).configured;
 }
 
+// A binding takes a pasted key unless every way to configure it needs more than its own key alone (a workload identity principal, AWS keys and a region).
+function takesPastedKey(binding: CredentialView): boolean {
+  return binding.configuration?.some((method) => method.binding === binding.name && method.fields.length === 1 && method.fields[0]?.kind === 'secret') ?? true;
+}
+
 /** The first step as this reader can tell it: `reading` until what it is told by has been read. */
 export type ProviderState = 'connected' | 'none' | 'unknown' | 'reading';
 
@@ -118,12 +123,13 @@ export function callableModelsText(callableModels: number | null | undefined): s
 }
 
 /**
- * The key the first command uses: every model, no expiry, in the Default
- * workspace unless `owner` says otherwise, tagged so a later visit finds it.
- * Workspace policy still clamps it, and the gateway reports what it changed.
+ * The key the first command uses: every model, the one-click lifetime, in the
+ * Default workspace unless `owner` says otherwise, tagged so a later visit
+ * finds it. Workspace policy and the holder's access may end it sooner, and
+ * the gateway reports what it changed.
  */
 export function quickStartKeyDraft(owner?: KeyOwnerView): InferenceKeyDraft & { readonly tags: readonly string[] } {
-  return { name: QUICK_START_KEY_NAME, allowedModels: null, expiry: { expiresIn: 'never' }, tags: [QUICK_START_TAG], ...(owner === undefined ? {} : { owner }) };
+  return { name: QUICK_START_KEY_NAME, allowedModels: null, expiry: { expiresIn: ONE_CLICK_KEY_EXPIRY }, tags: [QUICK_START_TAG], ...(owner === undefined ? {} : { owner }) };
 }
 
 export interface QuickStartCommand {

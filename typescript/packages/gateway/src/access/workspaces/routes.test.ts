@@ -203,6 +203,7 @@ describe('workspaces routes', () => {
       const unacknowledged = await refusal(await nw.priya.put(path, { guardrail: { models: [servedModel().model] } }));
       assert.deepEqual([unacknowledged.status, unacknowledged.code], [409, 'review_required']);
       assert.equal(((unacknowledged.body['error'] as Body)['review'] as Body)['digest'], review['digest']);
+      assert.match(String((unacknowledged.body['error'] as Body)['message']), /^this change reduces access:/u);
       const wrong = await refusal(await nw.priya.put(path, { guardrail: { models: [servedModel().model] }, acknowledge: `sha256:${'0'.repeat(64)}` }));
       assert.deepEqual([wrong.status, wrong.code], [409, 'review_stale']);
       assert.equal(harness.runtime.service.model().revision, revision, 'nothing was written');
@@ -517,6 +518,14 @@ describe('workspaces routes', () => {
       assert.equal((await refusal(await master(harness).put(`/control/v1/workspaces/${nw.support}/idp-bindings`, bindings('admin')))).code, 'session_required');
       const stale = api(harness, await signIn(harness, PRIYA, harness.now - STEP_UP_WINDOW_MS - 1));
       assert.equal((await refusal(await stale.put(`/control/v1/workspaces/${nw.support}/idp-bindings`, bindings('admin')))).code, 'reauthentication_required');
+    });
+
+    it('asks for an acknowledgement of a binding that only widens access without saying it reduces access', async () => {
+      const preview = (await ok(await nw.priya.put(`/control/v1/workspaces/${nw.support}/idp-bindings?dryRun=true`, bindings('viewer'))))['review'] as Body;
+      assert.deepEqual([(preview['widening'] as Body[]).length > 0, preview['bindingsNarrowed'], preview['requiresAcknowledgment']], [true, [], true]);
+      const refused = await refusal(await nw.priya.put(`/control/v1/workspaces/${nw.support}/idp-bindings`, bindings('viewer')));
+      assert.deepEqual([refused.status, refused.code, (refused.body['error'] as Body)['message']],
+        [409, 'review_required', 'this kind of change is always reviewed: review it, then send its digest as acknowledge']);
     });
 
 

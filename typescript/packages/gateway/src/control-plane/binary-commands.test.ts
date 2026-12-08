@@ -243,7 +243,7 @@ describe('shipped gateway binary: a command never falls through to the server', 
       assert.match(result.stdout, /never the key itself/);
       // The help re-wraps the guidance rather than printing it, so the doc it
       // cites can drift from the refusal's.
-      const cited = /see (docs\/[\w./-]+\.md)/.exec(MASTER_KEY_VERIFIER_GUIDANCE);
+      const cited = /see (https:\/\/\S+\/docs\/[\w./-]+\.md)/.exec(MASTER_KEY_VERIFIER_GUIDANCE);
       assert.ok(cited?.[1] && result.stdout.includes(cited[1]), `--help cites a different doc than the refusal`);
     });
   });

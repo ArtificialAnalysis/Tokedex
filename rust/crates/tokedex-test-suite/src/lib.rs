@@ -23,4 +23,4 @@ pub mod run_vision;
 
 mod consumer;
 #[doc(hidden)]
-pub use consumer::{RETRY_HINT_MAX_MS, fixture_response_bytes, retry_info_ms};
+pub use consumer::{RETRY_HINT_MAX_MS, captured_body, fixture_response_bytes, retry_info_ms};

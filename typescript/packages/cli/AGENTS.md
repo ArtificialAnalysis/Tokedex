@@ -19,8 +19,8 @@ Regenerate these rather than editing them; their tests fail on drift. From `type
 
 | Output | Source | Regenerate |
 |---|---|---|
-| `docs-website/content/cli/reference/` and `docs-website/src/lib/cli-reference-nav.mjs` | the schema, through `scripts/reference.ts` and `scripts/reference-markdown.ts` | `pnpm exec vitest run -u packages/cli/src/reference-docs.test.ts` or `pnpm --filter @tokedex/cli docs:generate` |
-| `generated/guide.json`, shipped in the package and printed by `tdx guide` | `docs-website/content/for-agents.md` and the site navigation, through `scripts/bundle-guide.mjs` | `pnpm exec vitest run -u packages/cli/src/bundled-guide.test.ts` or `pnpm --filter @tokedex/cli guide:generate` |
+| `docs-website/content/cli/reference/` and `docs-website/src/lib/cli-reference-nav.mjs` | the schema, through `scripts/reference.ts` and `scripts/reference-markdown.ts` | `pnpm exec vitest run packages/cli/src/reference-docs.test.ts -u` or `pnpm --filter @tokedex/cli docs:generate` |
+| `generated/guide.json`, shipped in the package and printed by `tdx guide` | `docs-website/content/for-agents.md` and the site navigation, through `scripts/bundle-guide.mjs` | `pnpm exec vitest run packages/cli/src/bundled-guide.test.ts -u` or `pnpm --filter @tokedex/cli guide:generate` |
 
 Any change to a command's summary, description, options, examples or environment moves the reference. `scripts/gitleaks.toml` is gitleaks 8.30.1's default configuration with the two changes its header records; replace it from upstream rather than editing it.
 

@@ -21,7 +21,9 @@ You need: the agent, and an API key that can call the model or a role that can c
 
 Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline. **Model** lists the compatible models your key can call with the selected agent. If the panel says there is no supported setup, choose another agent, such as Pi or OpenCode. For Claude Code, choose a model Anthropic serves. An OpenAI model can stop Claude Code when it [compacts its context](#claude-code-compaction-on-openai-models).
 
-A key made on **Home** is your Quick start key: it calls every model you may use and never expires. Keep it for your own computer. For an agent anywhere else, such as a shared machine, create a key from the **Coding agent** template under **API keys**: it expires after 30 days and has a $50 monthly budget, so a key left behind stops on its own and its spend is capped.
+A key made on **Home** is your Quick start key: it calls every model you may use and expires after 30 days. Keep it for your own computer. For an agent anywhere else, such as a shared machine, create a key from the **Coding agent** template under **API keys**: it defaults to 30 days and a $500 monthly budget. Workspace policy or the end of your access can make either key expire sooner.
+
+The budget stops new requests once it is spent, but requests already running can take spend past it ([when a budget is used up](/gateway/budgets#when-a-budget-is-used-up)).
 
 For another API key, open the key in **API keys** and choose its **Connect** tab, where the last five agents are under **More tools**. Export your saved copy of that key as `TOKEDEX_API_KEY`.
 
@@ -61,6 +63,7 @@ When its context fills during a tool loop, Claude Code asks the model for a text
 ## Troubleshoot Codex
 
 - **An earlier configuration.** In `config.toml` and any active profile, replace the whole `[model_providers.tokedex]` table and its child tables, and remove `model_catalog_json` and `model_instructions_file` overrides. Restart Codex.
+- **"This chat uses model provider "tokedex", which is no longer configured".** The Codex CLI keeps a background server that read `config.toml` before the provider was added. Quit Codex, run `codex app-server daemon restart`, then start Codex again.
 - **No key.** Start the CLI where `TOKEDEX_API_KEY` is set. For the desktop app, fully quit it; on macOS run `launchctl setenv TOKEDEX_API_KEY "$TOKEDEX_API_KEY"` and `open -a Codex`, again after each macOS sign-out; on Windows, add the variable in **Edit environment variables for your account**.
 - **The app's picker lacks the model.** Codex uses the one in `config.toml`.
 
@@ -69,6 +72,16 @@ When its context fills during a tool loop, Claude Code asks the model for a text
 For **Codex**, apply the generated setup for the new model before you resume. On a best-effort route, the gateway replays compatible namespaced tool calls and their results using prefixed names. The current tool list determines which tools the new model can call.
 
 When you switch **Kimi Code** from OpenAI Responses to Anthropic Messages, start a new session on the new model. Carry forward a text summary of your work and any results the new session needs. A resumed session can send the old provider's signed thinking as Anthropic thinking, which Anthropic rejects with `Invalid signature`.
+
+## Switch models mid-session
+
+The first turn after you change model costs more. The new model has no prompt cache for the conversation, so that turn pays full price for the whole history and takes longer to start. A model from another provider also cannot read the earlier model's reasoning. The generated Claude Code and Codex setups drop that reasoning where the new model offers best effort; other agents—and OpenAI models on OpenAI Responses or recent Claude models on Anthropic Messages—refuse the request, so start a new session when switching providers.
+
+The cost comes once for each new model, because each model keeps its own cache. Later turns read the new model's cache. On Claude models, switching back within the cache lifetime reads the earlier model's cache again.
+
+Changing the effort keeps the cache on Claude 5.5 models, and loses it on GPT and Gemini models. Turning thinking on or off loses it. Claude Code always keeps thinking on for Claude 5.x models, so its users lose the cache when they change model, not when they change thinking.
+
+Before you switch, finish the current step or run `/compact`, so the new model starts from a short history.
 
 ## Troubleshoot other agents
 

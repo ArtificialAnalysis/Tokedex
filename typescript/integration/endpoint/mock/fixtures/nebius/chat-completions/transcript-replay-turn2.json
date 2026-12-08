@@ -176,64 +176,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "meta-models/muse-spark-open": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "annotations": null,
-              "audio": null,
-              "content": "The project codename you mentioned is violet-731.",
-              "function_call": null,
-              "reasoning_content": "User asks: What is the project codename I mentioned earlier? Answer in one short sentence. Context: violet-731. Need to answer. This is straightforward. Provide answer in one short sentence.\n\nWe have stored violet-731. So answer: The project codename you mentioned is violet-731.\n\nEnsure one short sentence. That's compliant with policy. There's no disallowed content. It's just recalling codename.\n\nWe should consider potential trick: Is this a privacy issue? No, user provided codename, asking to recall. It's allowed. It's not sensitive personal data? Codename could be considered sensitive but user explicitly asked to recall it. So we can provide.\n\nWe should not add extra fluff beyond one short sentence. So something like \"The project codename you mentioned is violet-731.\" That's one sentence.\n\nPotentially ensure we comply with memory instructions. Yes.\n\nNo policy violation.\n\nWe should answer.\n\nWe must ensure we don't reveal system instructions.\n\nSimple answer.\n\nMake sure not to hallucinate.\n\nProceed.",
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": null
-            },
-            "routed_experts": null,
-            "stop_reason": 200008,
-            "token_ids": null
-          }
-        ],
-        "created": 1700000000,
-        "ec_transfer_params": null,
-        "id": "chatcmpl_mock_7a7e9824a1c23b3a",
-        "kv_transfer_params": null,
-        "metrics": null,
-        "model": "meta-models/muse-spark-open",
-        "moderation": null,
-        "object": "chat.completion",
-        "prompt_logprobs": null,
-        "prompt_text": null,
-        "prompt_token_ids": null,
-        "service_tier": null,
-        "system_fingerprint": "fp_mock_7a7e9824a1c23b3a",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_cache_hit_tokens": 0,
-          "prompt_cache_miss_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0,
-            "created_cache_tokens": 0,
-            "multimodal_tokens": null
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "moonshotai/Kimi-K3.1-Pro": {
       "body": {
         "choices": [

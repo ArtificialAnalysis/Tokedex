@@ -7,8 +7,9 @@ let authority: UpstreamCapabilityAuthority | undefined;
 /** Exact standalone compiled-authority validation shared by every host entry. */
 export function validateCompiledAuthority(input: unknown) {
   const runtime = getInstalledRuntime();
-  // Build-time validation proved this authority against its installed registries;
-  // runtime admission checks its sealed bytes before publishing this frozen object.
+  // The installed document was proved against its installed registries before this
+  // frozen object was published: by the package build when its record names these
+  // bytes, whose seal the first read verified, and by that first read otherwise.
   if (input === runtime.compiled) return runtime.compiled;
   return validateCompiledProviderConfiguration(
     input,

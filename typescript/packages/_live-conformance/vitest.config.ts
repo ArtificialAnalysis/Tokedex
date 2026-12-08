@@ -1,6 +1,7 @@
 // The live-conformance framework's credential-free unit tests. `src/post-sdk/`
-// is the `self-host:post-sdk` project (src/post-sdk/vitest.config.ts), run by
-// gateway-image.yml; parity.yml runs this one.
+// is the `self-host:post-sdk` project (src/post-sdk/vitest.config.ts), which
+// CI runs with the self-host distribution's tests; this one runs with the
+// parity tooling's.
 import { configDefaults } from 'vitest/config';
 
 import { definePackageConfig } from '../../vitest.shared.ts';

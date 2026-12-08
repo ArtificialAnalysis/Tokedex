@@ -8,7 +8,13 @@ import { expandExampleModels, readExampleModels } from '../../../../docs-website
 
 const source = expandExampleModels(await readFile(new URL('../../../../docs-website/content/for-agents.md', import.meta.url), 'utf8'),
   readExampleModels(fileURLToPath(new URL('../../../../docs-website/', import.meta.url))), 'docs-website/content/for-agents.md');
-const content = stripTabMeta(source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '')).trim() + '\n';
+// A terminal has no site to resolve a link against, and no site-only block renders
+// there: links become absolute, and the language-support table its data's address.
+const content = stripTabMeta(source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, ''))
+  .replace(/\]\(\//gu, `](${CANONICAL_URL}/`)
+  .replace(/^```support-matrix\n[\s\S]*?^```\n/gmu, `Per-language support: ${CANONICAL_URL}/language-support.json\n`)
+  .trim() + '\n';
+if (/\]\(\/|^```support-matrix/mu.test(content)) throw new Error('The agent guide keeps a site-relative link or a site-only block');
 function section(title) {
   const start = content.indexOf(`## ${title}\n`);
   if (start < 0) throw new Error(`Missing agent guide section: ${title}`);

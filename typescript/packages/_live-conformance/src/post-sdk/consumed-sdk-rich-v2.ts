@@ -16,7 +16,7 @@ import {
   snapshotToChatResponse,
   createRequestAuthorizerRegistry,
 } from "@tokedex/core/provider-utils";
-import { CompiledGroupEngine, compileCatalogueAdapterBindings, createCompiledRoute } from "@tokedex/engine";
+import { CompiledGroupEngine, compileCatalogueAdapterBindings, createCompiledRoute, type CompiledAdapterBinding } from "@tokedex/engine";
 import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 import {
   type CompiledDeployment,
@@ -887,6 +887,26 @@ async function invokeAdaptiveDiagnostic(
   return "passed";
 }
 
+// A run builds an execution for each case over the one authority it admitted,
+// which is deep-frozen, so its bindings are approved once per authority rather
+// than once per case.
+const bindingsByAuthority = new WeakMap<CompiledProviderConfiguration, readonly CompiledAdapterBinding[]>();
+
+function approvedBindings(input: CompiledProviderConfiguration): readonly CompiledAdapterBinding[] {
+  const compiled = admitCompiledAuthorityV2(input);
+  let bindings = bindingsByAuthority.get(compiled);
+  if (bindings === undefined) {
+    bindings = compileCatalogueAdapterBindings(
+      compiled,
+      createTrustedDirectAdapterRegistry(ADAPTER_REGISTRY_SNAPSHOT),
+      { validate: (authority: unknown) => admitCompiledAuthorityV2(authority) },
+      createTrustedGatewayBehaviorRegistry(BEHAVIOR_CONTRACT_REGISTRY_SNAPSHOT),
+    );
+    bindingsByAuthority.set(compiled, bindings);
+  }
+  return bindings;
+}
+
 export function createConsumedSdkRichExecutionV2(input: {
   readonly compiled: CompiledProviderConfiguration;
   readonly resolveSlot?: (reference: SlotReference) => string | undefined;
@@ -948,13 +968,7 @@ export function createConsumedSdkRichExecutionV2(input: {
         }
       },
     });
-  const bindings = compileCatalogueAdapterBindings(
-    compiled,
-    createTrustedDirectAdapterRegistry(ADAPTER_REGISTRY_SNAPSHOT),
-    { validate: (input: unknown) => admitCompiledAuthorityV2(input) },
-    createTrustedGatewayBehaviorRegistry(BEHAVIOR_CONTRACT_REGISTRY_SNAPSHOT),
-  );
-  const binding = bindings.find((candidate) => candidate.deployment.deploymentId === deployment.deploymentId);
+  const binding = approvedBindings(compiled).find((candidate) => candidate.deployment.deploymentId === deployment.deploymentId);
   assert.ok(binding, "consumed SDK deployment requires an approved binding");
   assert.deepEqual(binding.deployment, deployment);
   let nativeReasoningPresent: boolean | "not-observed" = "not-observed";

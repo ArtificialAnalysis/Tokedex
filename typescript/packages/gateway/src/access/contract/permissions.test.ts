@@ -96,6 +96,14 @@ describe('permission registry', () => {
     assert.equal(flags('identity.manage')?.sessionOnly, true);
     assert.equal(flags('invites.create')?.scopable, true);
     assert.equal(flags('traces.read')?.contentBearing, true);
+    const personalOnly = [...PERMISSION_REGISTRY.permissions.values()].filter((spec) => spec.personalOnly).map((spec) => spec.name);
+    assert.deepEqual(personalOnly, ['idp_bindings.stage']);
+    assert.equal(flags('idp_bindings.stage')?.adminGrade, false);
+    assert.equal(flags('idp_bindings.stage')?.sessionOnly, false);
+    assert.ok(!(expandPreset('admin')[0]?.permissions ?? []).includes('idp_bindings.stage'), 'a shared key\'s every_storable skips it');
+    assert.ok((expandPreset('admin', {}, { personal: true })[0]?.permissions ?? []).includes('idp_bindings.stage'), 'a personal token\'s includes it');
+    assert.throws(() => parseGrantStatements([{ permissions: ['idp_bindings.stage'], scope: {} }], { forKey: true }), (error: unknown) => error instanceof AccessApiError && error.code === 'invalid_capability');
+    assert.doesNotThrow(() => parseGrantStatements([{ permissions: ['idp_bindings.stage'], scope: {} }], { forKey: true, personal: true }));
     const adminGrade = [...PERMISSION_REGISTRY.permissions.values()].filter((spec) => spec.adminGrade).map((spec) => spec.name).sort();
     assert.deepEqual(adminGrade, ['credentials.manage', 'identity.manage', 'idp_bindings.manage', 'management_keys.manage', 'policy.apply', 'users.manage']);
   });

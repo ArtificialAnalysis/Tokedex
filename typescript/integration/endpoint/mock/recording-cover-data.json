@@ -3465,45 +3465,6 @@
     {
       "witness": {
         "dialect": "openai.chat-completions",
-        "model": "qwen/qwen3-vl-30b-a3b-instruct",
-        "provider": "novita"
-      },
-      "atoms": [
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "behavior.chat.image-input.v1",
-          {}
-        ],
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "chat.output.json-object",
-          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
-        ],
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "chat.tools.parallel-calls-disabled",
-          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
-        ],
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "basic-response",
-          {}
-        ],
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "image-recognition-with-text-negative-control",
-          {}
-        ]
-      ]
-    },
-    {
-      "witness": {
-        "dialect": "openai.chat-completions",
         "model": "accounts/fireworks/models/nemotron-3-ultra-nvfp4",
         "provider": "fireworks"
       },
@@ -3573,6 +3534,33 @@
           "openai.chat-completions.create",
           "basic-response",
           { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "moonshotai/kimi-k2-0905",
+        "provider": "novita"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.output.json-object",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "chat.tools.parallel-calls-disabled",
+          { "control.honoring": { "state": "explicit", "value": "EXACT" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          {}
         ]
       ]
     },

@@ -75,7 +75,9 @@ async fn buffered_and_streamed_attempt_diagnostics_scrub_only_their_resolved_sec
             requests: Mutex::new(vec![]),
         });
         let engine = CompiledEngine::new(EngineOptions {
-            credentials: Some(Arc::new(|_| Some("obvious-provider-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-provider-key".into())
+            })),
             transport: Some(transport.clone()),
             ..Default::default()
         })

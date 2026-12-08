@@ -373,8 +373,8 @@ export const ALERT_ADDRESS_PATTERN = /^[^\s@<>()",;:\\[\]]{1,64}@[a-z0-9-]+(\.[a
 
 // Visible text only: a control, format or line-separator character could make
 // a subject line, a log line or a bidi-rendered list read as something else.
-const VISIBLE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u;
-const ACTOR_KINDS = ['master_key', 'management_key', 'user', 'system', 'operator'] as const satisfies readonly ActorRef['kind'][];
+export const VISIBLE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u;
+const ACTOR_KINDS = ['master_key', 'management_key', 'user', 'system', 'operator', 'identity_provider'] as const satisfies readonly ActorRef['kind'][];
 
 export interface AlertChannelFilter {
   /** An alert goes out when its threshold is at least this, 1 to 100. */

@@ -193,6 +193,9 @@ export const CODING_AGENT_DOCS: Readonly<Record<CodingAgentId, readonly { readon
     { label: 'Cline OpenAI-compatible providers', url: 'https://docs.cline.bot/provider-config/openai-compatible' }],
 };
 
+// The Codex CLI's background server reads config.toml once, so a provider added later is unknown to it.
+const CODEX_SERVER_RESTART = 'codex app-server daemon restart';
+
 /** Group setup steps by client and show Codex's shared config once. */
 export function agentSetupPresentation(setup: AgentSetup, token: string | null): {
   readonly sharedConfig?: SetupMethod;
@@ -217,7 +220,7 @@ export function agentSetupPresentation(setup: AgentSetup, token: string | null):
   let cliMethods: SetupMethod[] = [];
   let desktopMethods: SetupMethod[] = desktop === undefined ? [] : [desktop];
   if (setup.id === 'codex') {
-    cliMethods = [withKey(plain('command', 'After saving the shared config, run in your terminal.', 'shell', 'codex'))];
+    cliMethods = [withKey(plain('command', 'After saving the shared config, quit Codex and run in your terminal. The first command makes the Codex CLI\'s background server read the new provider.', 'shell', `${CODEX_SERVER_RESTART}\ncodex`))];
     desktopMethods = [{
       ...withKey(plain('command', 'macOS — save the shared config and fully quit Codex, then run in Terminal.', 'shell',
         `launchctl setenv ${KEY_VARIABLE} "$${KEY_VARIABLE}"\nopen -a Codex`)),
@@ -482,6 +485,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
   }
   switch (id) {
     case 'claude-code': {
+      // True for native Claude and MiniMax: Claude Code ignores false for the Claude models it knows, and on 2.1.280 false sends thinking disabled, which Opus 5.5 refuses. Translated Groups need false, or strict refuses adaptive thinking.
       const alwaysThinkingEnabled = effort !== undefined && profile?.reasoningModes.includes('adaptive') === true;
       const env = (authToken: string) => ({
         ANTHROPIC_BASE_URL: base,
@@ -495,7 +499,8 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         ANTHROPIC_CUSTOM_HEADERS: Object.entries(headers).map(([name, value]) => `${name}: ${value}`).join('\n'),
         // Claude Code's beta request fields (deferred tools) are refused here, which costs it a failed request a session.
         CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1',
-        DISABLE_PROMPT_CACHING: '1',
+        // Prompt caching stays on: Claude models take its cache breakpoints and bill
+        // cached reads, and other models drop them at best effort and cache on their own.
         // Omitting this lets Claude send its default effort even when thinking is disabled.
         CLAUDE_CODE_EFFORT_LEVEL: effort ?? 'auto',
         ...(profile?.maxOutputTokens === undefined ? {} : { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(profile.maxOutputTokens) }),
@@ -602,7 +607,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             language: 'toml',
             snippet: toml,
           }],
-          finish: `For a selected CLI setup, tell me to restart Codex from a shell where ${KEY_VARIABLE} is set. Ask it to run a command that prints gateway-ok, then confirm its request appears in the gateway's Observability with the selected model and agent:codex tag. The models check only verifies the key. For the desktop app, follow the desktop setup above to supply its credential. ${thinking}${effort === undefined ? '' : ' Change model_reasoning_effort in this file to another supported level.'}`,
+          finish: `For a selected CLI setup, tell me to quit Codex, run ${CODEX_SERVER_RESTART}, then start Codex from a shell where ${KEY_VARIABLE} is set. The Codex CLI's background server keeps the providers it read at startup, so without that command Codex reports that the tokedex provider is no longer configured. Leave the command to me, since it restarts the server a Codex session runs on. Ask it to run a command that prints gateway-ok, then confirm its request appears in the gateway's Observability with the selected model and agent:codex tag. The models check only verifies the key. For the desktop app, follow the desktop setup above to supply its credential. ${thinking}${effort === undefined ? '' : ' Change model_reasoning_effort in this file to another supported level.'}`,
         })),
         { ...keyed('command', token === null
           ? `Set ${KEY_VARIABLE} to your gateway key, then run this in the same terminal.`

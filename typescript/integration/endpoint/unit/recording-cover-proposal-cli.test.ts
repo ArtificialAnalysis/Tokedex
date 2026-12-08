@@ -25,7 +25,7 @@ test("proposal CLI entrypoint rejects unknown flags", () => {
 });
 
 // The write path, which also makes two catalogue-wide proposals, is in
-// recording-cover-proposal-cli-write.test.ts so the two run on separate shards.
+// recording-cover-proposal-cli-write.test.ts so the two run side by side.
 test("proposal CLI preserves a stale baseline without a write flag", async () => {
   const root = await mkdtemp(join(tmpdir(), "cover-cli-"));
   try {

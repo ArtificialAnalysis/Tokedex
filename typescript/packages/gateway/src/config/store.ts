@@ -4,7 +4,7 @@ import type { ConfigStore as PortConfigStore, ConfigStoreWriteGuard, ConfigStore
 import { GatewayError } from '@tokedex/engine';
 import type { StoreState } from './store-state.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
-import type { PreparedCatalogueRebuild, PreparedCatalogueRestore, CatalogueReplacement, PreparedCatalogueUpgrade, CatalogueStartupInspection } from './split-store.js';
+import type { PreparedCatalogueRebuild, PreparedCatalogueRestore, CatalogueReplacement, PreparedCatalogueUpgrade, CatalogueStartupInspection, CatalogueStartupDecision } from './split-store.js';
 
 export { CredentialVersionRegressionError, StoreGenerationConflictError, createStoreDocumentCodec } from './store-document.js';
 
@@ -51,8 +51,10 @@ export interface StateStore extends PortConfigStore<StoreState> {
   /** Read-only installed-lineage classification, shared by boot and catalogue status. */
   /** With key scopes, a known predecessor is reviewed as startup reviews it and refused when its verdict is not automatic. */
   inspectCatalogueStartup?(keyScopes?: CatalogueKeyScopes): Promise<CatalogueStartupInspection | undefined>;
-  /** Independently validated operator bind setting, without loading catalogue or credentials. */
-  readStartupPort?(): Promise<number>;
+  /** What startup would do with the stored documents, decided as `readAtStartup` decides it, writing nothing. */
+  decideCatalogueStartup?(keyScopes: () => Promise<CatalogueKeyScopes>): Promise<CatalogueStartupDecision>;
+  /** Independently validated operator bind setting and master key verifier, without loading catalogue or credentials. */
+  readStartupServer?(): Promise<{ readonly port: number; readonly masterKeyVerifier: string }>;
 }
 
 /** Catalogue commands require a store that prepares document replacement. */

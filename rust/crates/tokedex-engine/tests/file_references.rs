@@ -109,7 +109,9 @@ async fn unowned_file_reference_refuses_an_ambiguous_model_before_dispatch() {
     for stream in [false, true] {
         let recorded = Arc::new(Recorded::default());
         let router = Router::new(RouterOptions {
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             transport: Some(recorded.clone()),
             ..Default::default()
         })
@@ -145,7 +147,9 @@ async fn a_provider_pin_leaves_only_its_accounts_to_own_an_unowned_file() {
     for stream in [false, true] {
         let recorded = Arc::new(Recorded::default());
         let router = Router::new(RouterOptions {
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             transport: Some(recorded.clone()),
             ..Default::default()
         })
@@ -187,7 +191,9 @@ async fn explicit_file_owner_selects_only_that_provider_without_changing_input()
     for stream in [false, true] {
         let transport = Arc::new(Recorded::default());
         let router = Router::new(RouterOptions {
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             transport: Some(transport.clone()),
             ..Default::default()
         })
@@ -309,7 +315,9 @@ async fn file_owner_cannot_move_stored_or_tool_lease_continuations_to_another_ac
         });
         let router = Router::new(RouterOptions {
             transport: Some(transport.clone()),
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             ..Default::default()
         })
         .unwrap();

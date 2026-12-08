@@ -8,6 +8,8 @@ The shared tests in `conformance/` use TypeScript as the behavior reference. Rec
 
 `crates/tokedex-catalogue/build.rs` copies `runtime.v1.json`, `provider-facts.v1.json`, `canonical-ir.v1.json` and, when present, `resolved-routers.v1.json` from `../typescript/catalogue/sdk-runtime/` into `OUT_DIR`. A packaged crate has no repository beside it, so `scripts/stage_catalogue.py` copies them into the git-ignored `crates/tokedex-catalogue/packaged/` before `cargo package`; a checkout build always uses the repository's copies. The catalogue itself is never edited here (root `AGENTS.md`, **The Model Catalogue**).
 
+Loading the bundled assets checks everything that detects changed bytes: each section's seal, the links between the runtime, the provider facts and the canonical schema, and the router sidecar's admission. An asset edited without resealing is refused at first use. An engine then serves the bundled catalogue without running its own validation, which is a function of that checked content alone: `tokedex-engine`'s `bundled_catalogue_passes_the_validation_that_serving_it_skips` runs it instead. Keep that test: nothing at run time refuses a consistently sealed bundled catalogue that fails it. An authority that a caller supplies is still validated in full when it is admitted.
+
 `crates/tokedex-codecs/src/public_wire/request_types.rs` and `event_kind.rs` are generated from `conformance/native-wire.v1.json`. Regeneration and drift checks run upstream; never edit them by hand.
 
 ## Toolchain
@@ -24,7 +26,7 @@ Tests run under [cargo-nextest](https://nexte.st) (CI pins 0.9.152), one process
 - `cargo test --doc --workspace --all-features` runs the doctests; `RUSTDOCFLAGS='-D warnings' cargo doc --workspace --all-features --no-deps` must stay clean.
 - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` must stay clean.
 - `RUSTUP_TOOLCHAIN=1.88.0 cargo nextest run --workspace --all-features` checks the minimum supported version.
-- `cargo test -p tokedex --test parity` replays `conformance/parity`; nextest's default filter leaves it out, because it is the parity corpus's Rust leg. `PARITY_SHARD=<k>/<n>` runs one slice.
+- `cargo test -p tokedex --test parity` replays `conformance/parity`; nextest's default filter leaves it out, because it is the parity corpus's Rust leg.
 
 The `ci` profile defaults to zero retries. nextest reports slow tests and leaves them running. A reviewed flaky test can get one retry through an exact filter in `.config/nextest.toml`. CI lists tests that pass on retry.
 

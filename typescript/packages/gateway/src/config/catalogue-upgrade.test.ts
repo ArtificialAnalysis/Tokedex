@@ -91,7 +91,7 @@ for (const incompatible of [false, true]) test(`${incompatible ? 'incompatible' 
   assert.equal(report.source, authoringDigest(f.old.authoring));
   assert.equal(report.target, authoringDigest(f.current.authoring));
   assert.equal(report.acknowledgedAt, null);
-  assert.ok(report.modelsRemoved.includes('synthetic-retired-model'));
+  assert.deepEqual([report.modelsAdded, report.modelsRemoved], [[], ['synthetic-retired-target']], 'public model ids, never catalogue Model ids');
   assert.deepEqual(state.adminConfiguration!.aliases, f.aliases, 'the original alias declaration remains saved');
   assert.deepEqual([report.verdict, report.disabled], ['automatic', []]);
   assert.deepEqual((await f.journal.readAll()).map((entry) => (entry.record as { eventType: string }).eventType), ['control.change.requested', 'control.change.completed']);

@@ -16,16 +16,17 @@ import type { RequestSpec } from '../client.js';
 import { get, num, numOrNull, queryString, str, strOrNull, strings } from '../client-kit.js';
 import { ROUTER_PREFIX } from '../model-choice.js';
 import {
-  API_KEY_DEFAULT_EXPIRY,
   BUDGET_WINDOWS,
   FirstKeyUnavailable,
   GROUP_OTHER,
   UserManagementShapeError,
   MONTH_NAMES,
+  ONE_CLICK_KEY_EXPIRY,
   V1,
   assignmentsAdminGrade,
   budgetAdjective,
   controlRequests,
+  expiryTermText,
   expectObject,
   formatLocal,
   expiryPresets,
@@ -417,7 +418,20 @@ export interface IdpBindingView {
   readonly providerId: string;
   readonly group: string;
   readonly role: WorkspaceRole;
+  /** Each member's default budget here while the provider pushes the group over SCIM, in USD. */
+  readonly budget?: { readonly window: string; readonly limit: string };
+  /**
+   * Whether the provider pushed a group this binding names, when its pushed
+   * groups decide roles; absent otherwise. False marks a binding that gives
+   * nobody anything, as after a rename at the provider.
+   */
+  readonly pushed?: boolean;
+  /** The pushed group's current name, when the provider pushed it; for an id-keyed binding, what people know it by. */
+  readonly groupName?: string;
 }
+
+/** A binding budget's window as a sentence ends it: "$50.00 a month". */
+export const BUDGET_WINDOW_WORDS: Readonly<Record<string, string>> = { day: 'a day', week: 'a week', month: 'a month', total: 'in total' };
 
 export interface WorkspaceDetailView {
   readonly guardrail: PolicyLayerView;
@@ -495,11 +509,21 @@ function parseModelAccessSummary(value: unknown): WorkspaceModelAccessSummary {
   throw new UserManagementShapeError('workspace model access');
 }
 
-function parseBindings(value: unknown): readonly IdpBindingView[] {
+export function parseBindings(value: unknown): readonly IdpBindingView[] {
   return list(value)
     .map(obj)
     .filter((binding) => typeof binding['group'] === 'string')
-    .map((binding) => ({ providerId: str(binding['providerId']), group: str(binding['group']), role: oneOf(binding['role'], WORKSPACE_ROLES, 'viewer') }));
+    .map((binding) => {
+      const budget = obj(binding['budget']);
+      return {
+        providerId: str(binding['providerId']),
+        group: str(binding['group']),
+        role: oneOf(binding['role'], WORKSPACE_ROLES, 'viewer'),
+        ...(typeof budget['window'] === 'string' && typeof budget['limit'] === 'string' ? { budget: { window: budget['window'], limit: budget['limit'] } } : {}),
+        ...(typeof binding['pushed'] === 'boolean' ? { pushed: binding['pushed'] } : {}),
+        ...(typeof binding['groupName'] === 'string' ? { groupName: binding['groupName'] } : {}),
+      };
+    });
 }
 
 /** One workspace, from the list (a summary) or `GET /workspaces/:id` (with its policy and what the reader may do). */
@@ -813,7 +837,7 @@ export function reviewSections(review: AccessReviewView, words: Pick<WorkspaceWo
     }),
     ...review.bindingsNarrowed.map((entry) => ({
       text: typeof entry['group'] === 'string'
-        ? `Group ${entry['group']}: ${str(entry['before'])} → ${strOrNull(entry['after']) ?? 'nothing'}, at their next sign-in`
+        ? `Group ${entry['group']}: ${str(entry['before'])} → ${strOrNull(entry['after']) ?? 'nothing'}, ${str(entry['takesEffect'], 'next sign-in') === 'next sign-in' ? 'at their next sign-in' : `takes effect ${str(entry['takesEffect'])}`}`
         : `${changePathText(str(entry['path']), words)} takes effect ${str(entry['takesEffect'], 'now')}`,
     })),
   ];
@@ -1059,10 +1083,16 @@ export function templateBudgetText(budget: TemplateView['budget']): string | nul
   return budget === null ? null : `${formatUsd(budget.limit)} ${WINDOW_TEXT[budget.window] ?? budget.window}`;
 }
 
-/** "All permitted models, no expiry, and the Coding agent budget of $500.00 a month": what the one-click first key is given. */
-export function firstKeyTermsText(template: Pick<TemplateView, 'name' | 'budget'>): string {
-  const budget = templateBudgetText(template.budget);
-  return `All permitted models, no expiry${budget === null ? '' : `, and the ${template.name} budget of ${budget}`}`;
+/**
+ * "All permitted models, expires Jan 6, 2027, and the Coding agent budget of
+ * $500.00 a month": what the one-click first key is given, its expiry as its
+ * preview gives it (`firstKeyExpiry`), and none said until that is read.
+ */
+export function firstKeyTermsText(template: Pick<TemplateView, 'name' | 'budget'> | undefined, expiry: ExpiryChoice | undefined): string {
+  const budget = template === undefined ? null : templateBudgetText(template.budget);
+  const terms = `All permitted models${expiry === undefined ? '' : `, ${expiryTermText(expiry)},`}`;
+  if (template === undefined || budget === null) return terms.replace(/,$/, '');
+  return `${terms} and the ${template.name} budget of ${budget}`;
 }
 
 /** The Advanced line while it is closed: "Advanced · never expires · no request limit · no budget". */
@@ -2948,7 +2978,7 @@ export const workspacesRequests = {
   archive: (workspaceId: string, review: ReviewedBody = {}, dryRun = false): RequestSpec => send('POST', `${ws(workspaceId)}/archive${dry(dryRun)}`, reviewed({}, review)),
   restore: (workspaceId: string): RequestSpec => send('POST', `${ws(workspaceId)}/restore`, {}),
   idpBindings: (workspaceId: string, bindings: readonly IdpBindingView[], review: ReviewedBody = {}, dryRun = false): RequestSpec =>
-    sessionOnly(send('PUT', `${ws(workspaceId)}/idp-bindings${dry(dryRun)}`, reviewed({ bindings: bindings.map((binding) => ({ providerId: binding.providerId, group: binding.group, role: binding.role })) }, review))),
+    sessionOnly(send('PUT', `${ws(workspaceId)}/idp-bindings${dry(dryRun)}`, reviewed({ bindings: bindings.map((binding) => ({ providerId: binding.providerId, group: binding.group, role: binding.role, ...(binding.budget === undefined ? {} : { budget: binding.budget }) })) }, review))),
   keyPreview: (workspaceId: string, body: Fields): RequestSpec => send('POST', `${ws(workspaceId)}/key-preview`, body),
   provenance: (workspaceId: string, keyId: string): RequestSpec => get(`${ws(workspaceId)}/keys/${segment(keyId)}/provenance`),
   spendReport: (query: { readonly period?: string; readonly groupBy?: SpendGroup; readonly keyId?: string | null; readonly format?: 'json' | 'csv' }, workspaceId?: string): RequestSpec =>
@@ -3626,15 +3656,17 @@ export function mayCreateKey(me: Pick<MeView, 'kind' | 'id' | 'grants'> | null, 
 }
 
 /**
- * The shared first key's preview: a Coding agent key of the caller's own,
- * asked of the workspace its mint names, so the preview is refused exactly
- * where the mint would be and its clamps are the ones the mint makes. Null
- * for a key nobody holds: there is no one's own key to preview, and the
- * gateway refuses a personal preview to anyone but a person.
+ * The shared first key's preview, asked of the workspace its mint names, so
+ * the preview is refused exactly where the mint would be and its clamps are
+ * the ones the mint makes. A person's is a Coding agent key of their own,
+ * with the template's lifetime. A key nobody holds is previewed as a
+ * workspace key, which the gateway holds to the same policy, with the
+ * one-click lifetime. Null for any other owner.
  */
 export function firstKeyPreview(owner: Pick<KeyOwnerView, 'kind' | 'workspaceId'>): RequestSpec | null {
-  if (owner.kind !== 'personal') return null;
-  return workspacesRequests.keyPreview(keyWorkspaceId(owner), { templateId: TEMPLATE_IDS.codingAgent, owner: 'personal', allowedModels: null, expiresIn: API_KEY_DEFAULT_EXPIRY });
+  if (owner.kind === 'personal') return workspacesRequests.keyPreview(keyWorkspaceId(owner), { templateId: TEMPLATE_IDS.codingAgent, owner: 'personal', allowedModels: null });
+  if (owner.kind === 'none') return workspacesRequests.keyPreview(keyWorkspaceId(owner), { owner: 'workspace', allowedModels: null, expiresIn: ONE_CLICK_KEY_EXPIRY });
+  return null;
 }
 
 /** "Admin of Support (manual)", "Developer of Search (dex group)", "Org member (invite)". */
@@ -3642,3 +3674,264 @@ export function offboardingRoleText(role: OffboardingRoleView): string {
   const from = role.source === 'idp' ? `${role.providerId ?? 'identity provider'} group` : role.source;
   return role.workspaceName === null ? `Org ${role.role} (${from})` : `${capital(role.role)} of ${role.workspaceName} (${from})`;
 }
+
+// ── Staged changes ───────────────────────────────────────────────────────────
+
+// Staged changes as the `/approve` page reads them: a person's own access
+// token stages identity-provider binding edits, and the person approves or
+// denies them here. The list never carries a code; the preview needs the code
+// the person types from their terminal.
+
+const STAGED = `${V1}/staged-changes`;
+
+export const stagedChangeRequests = {
+  list: (): RequestSpec => sessionOnly(get(STAGED)),
+  preview: (id: string, userCode: string): RequestSpec => sessionOnly(send('POST', `${STAGED}/${segment(id)}/preview`, { userCode })),
+  approve: (id: string, userCode: string, reviewDigest: string): RequestSpec => sessionOnly(send('POST', `${STAGED}/${segment(id)}/approve`, { userCode, reviewDigest })),
+  deny: (id: string): RequestSpec => sessionOnly(send('DELETE', `${STAGED}/${segment(id)}`)),
+} as const;
+
+/** One waiting change, as the list shows it. */
+export interface StagedChangeSummary {
+  readonly id: string;
+  readonly editCount: number;
+  readonly workspaces: readonly { readonly id: string; readonly name: string }[];
+  readonly tokenId: string;
+  readonly tokenName: string | null;
+  readonly stagedAt: string;
+  /** The network it was staged from (a /24 or /48), when the gateway could tell. */
+  readonly startedFrom: string | null;
+  /** Whether that is this browser's network; null when either is unknown. */
+  readonly sameNetwork: boolean | null;
+  readonly expiresAt: string;
+}
+
+function parseToken(value: unknown): { readonly tokenId: string; readonly tokenName: string | null } {
+  const token = obj(value);
+  return { tokenId: str(token['id']), tokenName: strOrNull(token['name']) };
+}
+
+export function parseStagedChangeList(json: unknown): readonly StagedChangeSummary[] {
+  return list(expectObject(json, 'staged change list')['data']).map(obj).map((entry) => ({
+    id: str(entry['id']),
+    editCount: num(entry['editCount']),
+    workspaces: list(entry['workspaces']).map(obj).map((workspace) => ({ id: str(workspace['id']), name: str(workspace['name'], str(workspace['id'])) })),
+    ...parseToken(entry['token']),
+    stagedAt: str(entry['stagedAt']),
+    startedFrom: strOrNull(entry['startedFrom']),
+    sameNetwork: typeof entry['sameNetwork'] === 'boolean' ? entry['sameNetwork'] : null,
+    expiresAt: str(entry['expiresAt']),
+  }));
+}
+
+/** One workspace of a previewed batch: what it holds now (null when the person may not read it) and what it would hold. */
+export interface StagedWorkspaceEdit {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly slug: string | null;
+  readonly before: readonly IdpBindingView[] | null;
+  readonly after: readonly IdpBindingView[];
+}
+
+export interface StagedChangePreview {
+  readonly id: string;
+  readonly editCount: number;
+  readonly edits: readonly StagedWorkspaceEdit[];
+  readonly tokenId: string;
+  readonly tokenName: string | null;
+  readonly stagedAt: string;
+  readonly expiresAt: string;
+  /** The gateway's review of the whole batch for this session; null with a refusal. */
+  readonly review: AccessReviewView | null;
+  /** Why it cannot be approved, in the gateway's words; approve stays off while there is one. */
+  readonly refusal: { readonly code: string; readonly message: string; readonly workspaces: readonly string[] } | null;
+}
+
+export function parseStagedChangePreview(json: unknown): StagedChangePreview {
+  const raw = expectObject(json, 'staged change preview');
+  const refusal = raw['refusal'];
+  return {
+    id: str(raw['id']),
+    editCount: num(raw['editCount']),
+    edits: list(raw['edits']).map(obj).map((edit) => ({
+      workspaceId: str(edit['workspaceId']),
+      name: str(edit['name'], str(edit['workspaceId'])),
+      slug: strOrNull(edit['slug']),
+      before: Array.isArray(edit['before']) ? parseBindings(edit['before']) : null,
+      after: parseBindings(edit['bindings']),
+    })),
+    ...parseToken(raw['token']),
+    stagedAt: str(raw['stagedAt']),
+    expiresAt: str(raw['expiresAt']),
+    review: isObject(raw['review']) ? parseAccessReview(raw['review']) : null,
+    refusal: isObject(refusal) ? { code: str(refusal['code']), message: str(refusal['message'], 'This change cannot be approved.'), workspaces: strings(refusal['workspaces']) } : null,
+  };
+}
+
+// ── The batch as the page lays it out ───────────────────────────────────────
+
+/** A binding row: `unknown` when the person may not read what the workspace holds now, so only the list it would hold is shown. */
+export type BindingRowKind = 'added' | 'changed' | 'removed' | 'unchanged' | 'unknown';
+
+export interface BindingRow {
+  readonly kind: BindingRowKind;
+  readonly providerId: string;
+  readonly group: string;
+  readonly before: IdpBindingView | null;
+  readonly after: IdpBindingView | null;
+}
+
+export interface WorkspaceSection {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly slug: string | null;
+  /** Added, then changed, then removed, then unchanged, each by group. */
+  readonly rows: readonly BindingRow[];
+  readonly counts: { readonly added: number; readonly changed: number; readonly removed: number };
+  readonly lastBindingRemoved: boolean;
+  readonly widening: number;
+  readonly flagged: boolean;
+}
+
+export type BatchWarningKind = 'last_binding' | 'widening' | 'not_pushed' | 'flagged_name';
+
+export interface BatchWarning {
+  readonly kind: BatchWarningKind;
+  readonly workspaceId: string;
+  readonly text: string;
+}
+
+export interface BatchView {
+  readonly sections: readonly WorkspaceSection[];
+  readonly counts: { readonly changes: number; readonly workspaces: number; readonly added: number; readonly changed: number; readonly removed: number; readonly widening: number };
+  readonly warnings: readonly BatchWarning[];
+}
+
+/** A group name with anything outside printable ASCII, which can hide a look-alike. */
+export function flaggedGroupName(group: string): boolean {
+  return /[^\x20-\x7e]/u.test(group);
+}
+
+/** A group name with every character outside printable ASCII written as `\u{…}`. */
+export function escapedGroupName(group: string): string {
+  return [...group].map((char) => (/[\x20-\x7e]/u.test(char) ? char : `\\u{${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}}`)).join('');
+}
+
+const ROLE_NAMES: Readonly<Record<string, string>> = { admin: 'Admin', developer: 'Developer', viewer: 'Viewer' };
+
+export function roleName(role: string): string {
+  return ROLE_NAMES[role] ?? role;
+}
+
+/** "$50.00 a month", or "no budget". */
+export function bindingBudgetText(binding: Pick<IdpBindingView, 'budget'> | null): string {
+  if (binding?.budget === undefined) return 'no budget';
+  return `$${binding.budget.limit} ${BUDGET_WINDOW_WORDS[binding.budget.window] ?? binding.budget.window}`;
+}
+
+const keyOf = (binding: Pick<IdpBindingView, 'providerId' | 'group'>) => `${binding.providerId}\u0000${binding.group}`;
+const same = (left: IdpBindingView, right: IdpBindingView) => left.role === right.role && bindingBudgetText(left) === bindingBudgetText(right);
+const KIND_ORDER: Readonly<Record<BindingRowKind, number>> = { added: 0, changed: 1, removed: 2, unknown: 3, unchanged: 4 };
+
+function rowsOf(edit: StagedWorkspaceEdit): readonly BindingRow[] {
+  const row = (kind: BindingRowKind, before: IdpBindingView | null, after: IdpBindingView | null): BindingRow => ({ kind, providerId: (after ?? before)!.providerId, group: (after ?? before)!.group, before, after });
+  if (edit.before === null) return edit.after.map((binding) => row('unknown', null, binding));
+  const held = new Map(edit.before.map((binding) => [keyOf(binding), binding]));
+  const rows: BindingRow[] = [];
+  for (const binding of edit.after) {
+    const previous = held.get(keyOf(binding));
+    held.delete(keyOf(binding));
+    rows.push(previous === undefined ? row('added', null, binding) : row(same(previous, binding) ? 'unchanged' : 'changed', previous, binding));
+  }
+  for (const removed of held.values()) rows.push(row('removed', removed, null));
+  return rows.sort((left, right) => KIND_ORDER[left.kind] - KIND_ORDER[right.kind] || left.group.localeCompare(right.group));
+}
+
+/** The review's widening entries for one workspace's bindings: a group bound, a role raised, a member budget raised or removed. */
+function wideningIn(review: AccessReviewView | null, slug: string | null): readonly Record<string, unknown>[] {
+  if (review === null || slug === null) return [];
+  const at = `workspaces.${slug}.idpBindings`;
+  return review.widening.filter((entry) => {
+    const path = str(entry['path']);
+    return path === at || path.startsWith(`${at}.`);
+  });
+}
+
+function wideningText(entry: Record<string, unknown>, slug: string, name: string): string {
+  const reason = str(entry['reason']);
+  const path = str(entry['path']);
+  const budgetOf = path.slice(`workspaces.${slug}.idpBindings.`.length, -'.budget'.length);
+  const group = escapedGroupName(typeof entry['group'] === 'string' ? entry['group'] : budgetOf.slice(budgetOf.indexOf('/') + 1));
+  if (reason === 'group bound to a role') return `Group ${group} gives ${roleName(str(entry['role']))} in ${name}.`;
+  if (reason === 'group bound to a higher role') return `Group ${group} gives a higher role, ${roleName(str(entry['role']))}, in ${name}.`;
+  if (reason === 'budget raised') return `Group ${group} raises its members' budget in ${name}.`;
+  if (reason === 'budget removed') return `Group ${group} removes its members' budget in ${name}.`;
+  return `${name}: ${reason}.`;
+}
+
+/**
+ * The batch as the page shows it: counts for the summary, warnings for the
+ * whole batch, and one section per workspace. A workspace with a widening, a
+ * last-binding removal or a flagged group name comes first; the rest follow
+ * by name.
+ */
+export function stagedBatchView(preview: StagedChangePreview, providerName: (providerId: string) => string): BatchView {
+  const warnings: BatchWarning[] = [];
+  const sections = preview.edits.map((edit): WorkspaceSection => {
+    const rows = rowsOf(edit);
+    const changed = rows.filter((row) => row.kind !== 'unchanged');
+    const widening = wideningIn(preview.review, edit.slug);
+    const lastBindingRemoved = edit.before !== null && edit.before.length > 0 && edit.after.length === 0;
+    const flagged = changed.some((row) => flaggedGroupName(row.group));
+    if (lastBindingRemoved) warnings.push({ kind: 'last_binding', workspaceId: edit.workspaceId, text: `${edit.name} loses its last group. After this, no group brings anyone into ${edit.name} at sign-in.` });
+    for (const entry of widening) warnings.push({ kind: 'widening', workspaceId: edit.workspaceId, text: wideningText(entry, edit.slug!, edit.name) });
+    for (const row of changed) {
+      if (row.after?.pushed === false) {
+        warnings.push({ kind: 'not_pushed', workspaceId: edit.workspaceId, text: `${providerName(row.providerId)} has pushed no group ${escapedGroupName(row.group)}, so this binding in ${edit.name} gives nobody anything yet.` });
+      }
+      if (flaggedGroupName(row.group)) {
+        warnings.push({ kind: 'flagged_name', workspaceId: edit.workspaceId, text: `Group ${escapedGroupName(row.group)} in ${edit.name} has characters outside ASCII. Check that it is the group you expect.` });
+      }
+    }
+    return {
+      workspaceId: edit.workspaceId,
+      name: edit.name,
+      slug: edit.slug,
+      rows,
+      counts: {
+        added: rows.filter((row) => row.kind === 'added').length,
+        changed: rows.filter((row) => row.kind === 'changed').length,
+        removed: rows.filter((row) => row.kind === 'removed').length,
+      },
+      lastBindingRemoved,
+      widening: widening.length,
+      flagged,
+    };
+  });
+  const loud = (section: WorkspaceSection) => section.widening > 0 || section.lastBindingRemoved || section.flagged;
+  const ordered = [...sections].sort((left, right) => Number(loud(right)) - Number(loud(left)) || left.name.localeCompare(right.name));
+  const order = new Map(ordered.map((section, index) => [section.workspaceId, index]));
+  const total = (field: 'added' | 'changed' | 'removed') => sections.reduce((sum, section) => sum + section.counts[field], 0);
+  return {
+    sections: ordered,
+    counts: { changes: preview.editCount, workspaces: sections.length, added: total('added'), changed: total('changed'), removed: total('removed'), widening: sections.reduce((sum, section) => sum + section.widening, 0) },
+    warnings: warnings.sort((left, right) => order.get(left.workspaceId)! - order.get(right.workspaceId)!),
+  };
+}
+
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** "14 changes in 3 workspaces". */
+export function batchSize(counts: Pick<BatchView['counts'], 'changes' | 'workspaces'>): string {
+  return `${plural(counts.changes, 'change')} in ${plural(counts.workspaces, 'workspace')}`;
+}
+
+/** "14 changes in 3 workspaces: 9 added, 3 changed, 2 removed. 4 give access." */
+export function batchSummary(counts: BatchView['counts']): string {
+  const parts = [`${counts.added} added`, `${counts.changed} changed`, `${counts.removed} removed`].filter((part) => !part.startsWith('0 '));
+  const widening = counts.widening === 0 ? '' : ` ${counts.widening} ${counts.widening === 1 ? 'gives' : 'give'} access.`;
+  return `${batchSize(counts)}${parts.length === 0 ? '' : `: ${parts.join(', ')}`}.${widening}`;
+}
+
+/** What a binding's budget is, said once above the sections. */
+export const BINDING_BUDGET_LABEL = "Budgets are each member's own default, USD per month (or day, or week); the most generous wins; an administrator's budget replaces it.";

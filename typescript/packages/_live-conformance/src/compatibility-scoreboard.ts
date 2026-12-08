@@ -274,13 +274,13 @@ export function parseDerivedRichGatewayTitles(results: readonly GatewayRunnerRes
   return parseTopLevelRunnerResults(results, prefix, ' across three public turns', ids, true);
 }
 
-// The gateway-artifact runners are Vitest files, split into parts so CI can
-// spread them across machines (gateway-image.yml). A capture runs every part
-// of its variant, as it once ran the variant's single node:test file.
+// The gateway-artifact runners are Vitest files, split into parts because a
+// file's cases run in turn and files run side by side. A capture runs every
+// part of its variant.
 const POST_SDK = 'typescript/packages/_live-conformance/src/post-sdk';
 export const NODE_GATEWAY_ARTIFACT_FILES = Object.freeze(['sealed', 'rich-1', 'rich-2', 'rich-3', 'rich-4', 'rich-5', 'rich-6', 'launcher-1', 'launcher-2', 'relay', 'startup', 'transcripts']
   .map((part) => `${POST_SDK}/built-node-cli.${part}.gateway-artifact.ts`));
-export const DOCKER_GATEWAY_ARTIFACT_FILES = Object.freeze(['readiness', 'relay', 'startup', 'store-migration', 'transcripts', 'custom-grammar', 'text-1', 'text-2', 'text-3', 'text-4', 'text-5', 'text-6', 'text-7', 'text-8', 'rich-1', 'rich-2', 'rich-3', 'rich-4', 'rich-5']
+export const DOCKER_GATEWAY_ARTIFACT_FILES = Object.freeze(['readiness', 'relay', 'launcher', 'startup', 'store-migration', 'transcripts', 'custom-grammar', 'text-1', 'text-2', 'text-3', 'text-4', 'text-5', 'text-6', 'text-7', 'text-8', 'rich-1', 'rich-2', 'rich-3', 'rich-4', 'rich-5', 'rich-6', 'rich-7', 'rich-8']
   .map((part) => `${POST_SDK}/built-docker-image.${part}.gateway-artifact.ts`));
 
 /**

@@ -5,11 +5,8 @@ import { enforceClientPinsForRun } from "../clients/pins.ts";
 import { orderedCells, type CellOrder } from "../config/cell-order.ts";
 import { REQUEST_BUDGETS_ENV } from "../config/request-budgets.ts";
 import { DIRECT_GROUP_DELAY_SCENARIO } from "../matrix/direct-group-cells.ts";
-import {
-  continuationLossShardParts,
-  type ContinuationLossCell,
-  type ContinuationLossShard,
-} from "../matrix/continuation-loss-cells.ts";
+import type { ContinuationLossCell } from "../matrix/continuation-loss-cells.ts";
+import type { ReplayShard } from "../matrix/shards.ts";
 import { compareCell, servedDeployments } from "../mock/cell-parity.ts";
 import type { ParityCell } from "../mock/cell-parity.ts";
 import { describeDisposition, scopeCellFailure } from "../mock/run-shared.ts";
@@ -32,8 +29,8 @@ export type ReplaySelection = {
   scope: string;
   /** Bind through compiled authority alone (removal evidence). */
   gate?: boolean;
-  /** One replay shard, as `index/total`. */
-  shard?: ContinuationLossShard;
+  /** One shard of the scope, as `index/total`, for the scopes that take them. */
+  shard?: ReplayShard;
   cellOrder?: CellOrder;
 };
 
@@ -55,13 +52,11 @@ export type ReplayBindings = {
 const PARITY_SCHEMA = "aa-router.endpoint-mock-parity/v3";
 const SCOPE_ENV = "AA_ROUTER_REPLAY_SCOPE";
 const GATE_ENV = "AA_ROUTER_REPLAY_GATE";
-const SHARD_ENV = "AA_ROUTER_REPLAY_SHARD";
 const ORDER_ENV = "AA_ROUTER_REPLAY_ORDER";
 
 /**
  * The replay an environment selects, for the scope entry files:
- * AA_ROUTER_REPLAY_SCOPE (required), AA_ROUTER_REPLAY_GATE=1,
- * AA_ROUTER_REPLAY_SHARD=index/total (continuation-loss, non-agent or agent-tool) and
+ * AA_ROUTER_REPLAY_SCOPE (required), AA_ROUTER_REPLAY_GATE=1 and
  * AA_ROUTER_REPLAY_ORDER=matrix|reversed. A test name filter (`-t`) selects
  * cells within the scope.
  */
@@ -76,10 +71,6 @@ function replaySelectionFrom(environment: NodeJS.ProcessEnv): ReplaySelection {
   if (gate !== undefined && gate !== "" && gate !== "1") {
     throw new Error(`${GATE_ENV} is 1 or unset`);
   }
-  const shard = environment[SHARD_ENV]?.trim();
-  if (shard && continuationLossShardParts(shard) === undefined) {
-    throw new Error(`${SHARD_ENV} is index/total, such as 1/2`);
-  }
   const order = environment[ORDER_ENV]?.trim() || "matrix";
   if (order !== "matrix" && order !== "reversed") {
     throw new Error(`${ORDER_ENV} is matrix or reversed`);
@@ -87,7 +78,6 @@ function replaySelectionFrom(environment: NodeJS.ProcessEnv): ReplaySelection {
   return {
     scope,
     ...(gate === "1" ? { gate: true } : {}),
-    ...(shard ? { shard: shard as ContinuationLossShard } : {}),
     cellOrder: order,
   };
 }
@@ -484,6 +474,7 @@ async function writeParity(
         route_counts: routeCounts,
         schema: PARITY_SCHEMA,
         scope: left.scope.name,
+        ...(left.scope.shard === undefined ? {} : { shard: left.scope.shard }),
         stand_in_cells: bindingCells.standIn,
         unbound_cells: bindingCells.unbound,
       },

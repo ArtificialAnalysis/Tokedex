@@ -14,11 +14,41 @@ use std::sync::Arc;
 use tokedex_catalogue::Catalogue;
 use tokedex_core::errors::{ProviderErrorSubkind, RouterError};
 
+/// The bundled catalogue with other reserved credentials, its provider facts resealed.
+fn bundled_with_reserved_credentials(reserved: Option<Value>) -> Catalogue {
+    let bundled = Catalogue::bundled().unwrap();
+    let runtime = bundled.runtime().clone();
+    let mut facts = bundled.facts().clone();
+    if let Some(reserved) = reserved {
+        facts["reservedCredentials"] = reserved;
+    } else {
+        facts.as_object_mut().unwrap().remove("reservedCredentials");
+    }
+    facts["revisionInputs"]["runtimeDigest"] = json!(tokedex_catalogue::content_digest(
+        "compiled-catalogue-runtime.v1",
+        &runtime
+    ));
+    facts["revisionInputs"]["reservedCredentialsDigest"] =
+        json!(tokedex_catalogue::content_digest(
+            "sdk-provider-facts/reserved-credentials.v1",
+            &facts["reservedCredentials"]
+        ));
+    facts["revision"] = json!(tokedex_catalogue::content_digest(
+        "sdk-provider-facts.v1/revision",
+        &facts["revisionInputs"]
+    ));
+    facts.as_object_mut().unwrap().remove("contentDigest");
+    facts["contentDigest"] = json!(tokedex_catalogue::content_digest(
+        "sdk-provider-facts.v1/content",
+        &facts
+    ));
+    Catalogue::parse(runtime, facts).expect("facts have valid seals and a matching runtime link")
+}
+
 #[test]
 fn bundled_reserved_credentials_must_be_a_nonempty_array() {
     let bundled = Catalogue::bundled().unwrap();
     assert!(validate_catalogue_with_bundled(None, bundled).is_ok());
-    let runtime = bundled.runtime().clone();
     let mut admitted = Vec::new();
     for (label, value) in [
         ("missing", None),
@@ -29,32 +59,7 @@ fn bundled_reserved_credentials_must_be_a_nonempty_array() {
         ("boolean", Some(json!(false))),
         ("number", Some(json!(1))),
     ] {
-        let mut facts = bundled.facts().clone();
-        if let Some(value) = value {
-            facts["reservedCredentials"] = value;
-        } else {
-            facts.as_object_mut().unwrap().remove("reservedCredentials");
-        }
-        facts["revisionInputs"]["runtimeDigest"] = json!(tokedex_catalogue::content_digest(
-            "compiled-catalogue-runtime.v1",
-            &runtime
-        ));
-        facts["revisionInputs"]["reservedCredentialsDigest"] =
-            json!(tokedex_catalogue::content_digest(
-                "sdk-provider-facts/reserved-credentials.v1",
-                &facts["reservedCredentials"]
-            ));
-        facts["revision"] = json!(tokedex_catalogue::content_digest(
-            "sdk-provider-facts.v1/revision",
-            &facts["revisionInputs"]
-        ));
-        facts.as_object_mut().unwrap().remove("contentDigest");
-        facts["contentDigest"] = json!(tokedex_catalogue::content_digest(
-            "sdk-provider-facts.v1/content",
-            &facts
-        ));
-        let fixture = Catalogue::parse(runtime.clone(), facts)
-            .expect("facts have valid seals and a matching runtime link");
+        let fixture = bundled_with_reserved_credentials(value);
         for supplied in [false, true] {
             let authority = supplied.then(|| bundled.compiled().clone());
             let result = validate_catalogue_with_bundled(authority, &fixture);
@@ -68,6 +73,58 @@ fn bundled_reserved_credentials_must_be_a_nonempty_array() {
     assert!(
         admitted.is_empty(),
         "invalid bundled reservations admitted: {admitted:?}"
+    );
+}
+
+#[test]
+fn bundled_catalogue_passes_the_validation_that_serving_it_skips() {
+    let bundled = Catalogue::bundled().unwrap();
+    let validated = validate_catalogue_with_bundled(None, bundled)
+        .expect("the bundled catalogue is valid installed authority");
+    let served = crate::catalogue_cache::admit(None).unwrap();
+    assert!(
+        served.runtime() == validated.runtime()
+            && served.facts() == validated.facts()
+            && served.model_groups() == validated.model_groups(),
+        "an engine must serve exactly the catalogue that validation admits"
+    );
+}
+
+#[test]
+fn a_resealed_bundled_catalogue_is_refused_only_by_the_validation_that_serving_it_skips() {
+    // Its seals and links hold, so `Catalogue::bundled` would load it and an engine
+    // would serve it. Only `bundled_catalogue_passes_the_validation_that_serving_it_skips`
+    // refuses a catalogue like it.
+    let resealed = bundled_with_reserved_credentials(Some(json!([])));
+    assert!(
+        matches!(validate_catalogue_with_bundled(None, &resealed), Err(EngineError::Gateway(e))
+            if e.kind == GatewayErrorKind::Configuration
+                && e.message == "bundled provider facts lack reserved credentials")
+    );
+}
+
+#[test]
+fn supplied_authority_that_differs_from_the_bundled_catalogue_is_still_validated() {
+    let bundled = Catalogue::bundled().unwrap();
+    crate::catalogue_cache::admit(Some(bundled.compiled().clone()))
+        .expect("the bundled authority passes validation when it is supplied");
+    let mut changed = bundled.compiled().clone();
+    changed["deployments"][0]["limits"]["maxOutputTokens"] = json!(1);
+    changed["revision"] = json!(tokedex_catalogue::content_digest(
+        "compiled-provider-configuration.v1/revision",
+        &changed["revisionInputs"]
+    ));
+    changed.as_object_mut().unwrap().remove("contentDigest");
+    changed["contentDigest"] = json!(tokedex_catalogue::content_digest(
+        "compiled-provider-configuration.v1/content",
+        &changed
+    ));
+    let refused = crate::catalogue_cache::admit(Some(changed));
+    assert!(
+        matches!(&refused, Err(EngineError::Gateway(e)) if e.kind == GatewayErrorKind::Configuration
+            && e.message == "compiled deployment changes installed native capability facts"),
+        "a sealed authority that changes an installed fact was admitted: {:?}",
+        refused.err()
     );
 }
 
@@ -480,10 +537,10 @@ fn a_templated_origin_has_no_credential_even_without_slots() {
         "providerApiOrigin": "https://fixed.example",
         "credentialResolverRef": {"reference": "FIXTURE_KEY"},
     });
-    assert_eq!(engine.credential(&fixed).as_deref(), Some("fixture-key"));
+    assert!(engine.credential_ready(&fixed));
     let mut templated = fixed.clone();
     templated["providerApiOrigin"] = serde_json::json!("https://{tenant}.templated.example");
-    assert_eq!(engine.credential(&templated), None);
+    assert!(!engine.credential_ready(&templated));
     templated["slots"] = serde_json::json!({});
-    assert_eq!(engine.credential(&templated), None);
+    assert!(!engine.credential_ready(&templated));
 }

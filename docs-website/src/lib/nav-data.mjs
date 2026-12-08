@@ -15,8 +15,8 @@ import { CLI_REFERENCE_PAGES } from "./cli-reference-nav.mjs";
 export const CANONICAL_URL = "https://tokedex.artificialanalysis.ai";
 
 export const SITE_NAME = "Tokedex";
-/** The latest stable release tag, read from git at build time (next.config.mjs), or null for no badge. */
-export const SITE_VERSION = process.env.TOKEDEX_SITE_VERSION || null;
+/** The latest stable release, shown in the header. Update it with the other release version pins in content/. */
+export const SITE_VERSION = "v0.1.1";
 
 /** One-line site summary — the llms.txt blockquote and layout meta description. */
 export const SITE_DESCRIPTION =
@@ -107,10 +107,14 @@ export const SECTIONS = [
           { title: "Deploy to production", href: "/gateway/deploy" },
           { title: "HTTPS and reverse proxies", href: "/gateway/https" },
           { title: "Single sign-on", href: "/gateway/single-sign-on" },
+          { title: "SCIM provisioning", href: "/gateway/scim-provisioning" },
+          { title: "Workload identity", href: "/gateway/workload-identity" },
           { title: "Backup and restore", href: "/gateway/backup-restore" },
           { title: "Upgrades and migrations", href: "/gateway/upgrades" },
+          { title: "Migrations with several replicas", href: "/gateway/migrations" },
           { title: "Recover dashboard access", href: "/gateway/recover-access" },
           { title: "Troubleshooting", href: "/gateway/troubleshooting" },
+          { title: "Gateway commands", href: "/gateway/commands" },
         ],
       },
     ],
@@ -147,6 +151,7 @@ export const SECTIONS = [
           { title: "Translation between APIs", href: "/sdk/translation" },
           { title: "Custom models", href: "/sdk/custom-models" },
           { title: "Provider keys", href: "/sdk/provider-keys" },
+          { title: "Workload identity", href: "/sdk/workload-identity" },
         ],
       },
       {

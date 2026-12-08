@@ -51,6 +51,7 @@ import {
 import { gateDecision, type GateResourceResolvers } from '../access/control-gate.js';
 import type { AccessModel } from '../access/snapshot-builder.js';
 import type { AccessService } from '../access/service.js';
+import type { AccessTx } from '../access/contract/tx.js';
 import { budgetReadResource, budgetResource, deniedModelsIn, keyWorkspace, personalKeyHolder, redactMoney, workspaceRolesOf, type DeploymentPrice } from '../access/workspaces/index.js';
 import type { ControllerCatalogue } from '../control-plane/controller.js';
 import { FREE_PRICE, compilePriceCard, isFreeCard, parsePriceCardInput, type PriceCardInput } from '@tokedex/provider-configuration/pricing';
@@ -93,6 +94,12 @@ export interface LimitsControlOptions {
   /** Where calls priced after the fact get their trace cost; absent without an observability store. */
   readonly traces?: () => Pick<ObservabilityWriteStore, 'fillCosts'> | undefined;
   readonly warn?: (message: string) => void;
+  /**
+   * Runs in the commit that deletes a person's budget: the group default
+   * budget their pushed groups give them there is written again at once,
+   * so deleting a budget never leaves them uncapped until the next push.
+   */
+  readonly afterPersonBudgetRemoved?: (tx: AccessTx, userId: string) => void;
 }
 
 export interface LimitsControlApi {
@@ -229,8 +236,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
   const warn = options.warn ?? ((message: string) => console.warn(message));
 
   /** What calls are priced by now: the sources a live request reads, overrides included. */
-  function repriceSources(): RepriceSources {
-    const catalogue = options.catalogue();
+  function repriceSources(catalogue: ControllerCatalogue | undefined): RepriceSources {
     const pricer = limits.gate.pricerFor(limits.gate.priceSnapshot({ deploymentPrices: catalogue?.deploymentPrices, catalogue: catalogue?.prices }));
     const deployments = new Map((catalogue?.deployments ?? []).map((deployment) => [deployment.deploymentId, deployment]));
     // A historical model-only id may now name several members; its recorded provider and upstream model disambiguate.
@@ -576,7 +582,10 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       if (before === undefined) throw new AccessApiError('not_found', 'not found');
       await service.mutate(principal, {
         ...budgetAudit('delete', before, ['budgetLimit']),
-        plan: (tx) => tx.budgets.remove(before.budgetId),
+        plan: (tx) => {
+          tx.budgets.remove(before.budgetId);
+          if (before.target.kind === 'user') options.afterPersonBudgetRemoved?.(tx, before.target.id);
+        },
       }, mutateOptions());
       // Counters are facts: the spend the budget watched stays, and a new budget on the scope sees it.
       return send(c, { object: 'budget', id: before.budgetId, deleted: true });
@@ -814,7 +823,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       if (since !== undefined && !Number.isFinite(since)) throw invalid('since', 'since is an ISO time');
       const groups = await spend.unpricedUsage(since === undefined ? {} : { since: Math.max(0, Math.trunc(since)) });
       const catalogue = options.catalogue();
-      const sources = repriceSources();
+      const sources = repriceSources(catalogue);
       const byModel = new Map<string, typeof groups[number][]>();
       for (const group of groups) byModel.set(priceOverrideId(group.provider, group.model), [...(byModel.get(priceOverrideId(group.provider, group.model)) ?? []), group]);
       const data = [...byModel.values()].map((held) => {
@@ -858,7 +867,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       // Calls this replica settled a moment ago may still be queued: write them
       // first, waiting at most a couple of seconds, so they are found and priced.
       await settleQueued();
-      const sources = repriceSources();
+      const sources = repriceSources(options.catalogue());
       const run = () => repriceUnpriced({ store: spend, ledger, sources, provider, model, dryRun, onRepriced: fillTraceCosts });
       // Nothing to price is no change, and a model no price covers yet is refused before one is journaled.
       const groups = await spend.unpricedUsage({ provider, model });

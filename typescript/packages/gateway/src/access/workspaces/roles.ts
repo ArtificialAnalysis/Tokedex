@@ -91,7 +91,7 @@ function workspaceGrants(role: WorkspaceRoleName, workspaceId: string, vs: Works
     case 'admin': {
       const grants: GrantStatement[] = [{ permissions: WORKSPACE_ADMIN_PERMISSIONS, scope: inWorkspace(workspaceId) }, PLAYGROUND];
       // The organisation may keep identity-provider bindings to itself.
-      if (!vs.org.lockIdpBindings) grants.push({ permissions: ['idp_bindings.manage'], scope: inWorkspace(workspaceId) });
+      if (!vs.org.lockIdpBindings) grants.push({ permissions: ['idp_bindings.manage', 'idp_bindings.stage'], scope: inWorkspace(workspaceId) });
       return grants;
     }
     case 'developer': {

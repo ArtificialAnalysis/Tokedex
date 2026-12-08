@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { agenticCells, orderedCells, orderedQualificationAuthority, pinnedCells, recordedOrderAuthority, singletonQualificationAuthority, qualificationAuthority } from './authority.mjs';
 import { cellId } from './live-cell.mjs';
-import { cellDeployment } from './live-known-failures.mjs';
 import { consume } from './parity.mjs';
 import { nativeFixture, responseText, streamText } from './fixtures.mjs';
 const subprocessEnv = { ...process.env };
@@ -40,7 +39,7 @@ test('a model several providers serve gets one pinned cell per provider on each 
     const group = groupOf(cell.pin.groupId);
     assert.deepEqual([cell.alias, cell.clientDialect, cell.pin.providers], [group.publicModelId, group.clientDialectId, [cell.providerId]]);
     assert.ok(group.deploymentIds.includes(cell.deploymentId));
-    assert.equal(cellDeployment(cellId('typescript', 'create', cell.key)), cell.deploymentId);
+    assert.equal(cellId('typescript', 'create', cell.key), `typescript/create/pinned/${cell.providerId}/${cell.clientDialect}/${cell.deploymentId}`);
   }
   // A provider pinned on one API format of a model is pinned on every format its deployment serves the model on.
   const eligible = (group, cell) => group.enabled && group.addressable !== false && group.publicModelId === cell.alias && group.deploymentIds.includes(cell.deploymentId)

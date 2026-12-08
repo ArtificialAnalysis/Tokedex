@@ -7,13 +7,13 @@
 // engine. Gateway configuration does not define provider authority.
 
 import { createInMemoryContinuationLeaseStore, type ContinuationLeaseStore } from '@tokedex/core/ir';
-import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
+import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, workloadIdentityUse, type RequestAuthorizer, type WorkloadIdentityMinter } from '@tokedex/core/provider-utils';
 import type { CompiledDeployment } from '@tokedex/provider-configuration';
-import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
-import { DEFAULT_CONTINUATION_TTL_MS, GatewayError, type CompiledAuthenticationResolver, type CompiledEngineOptions, type CompiledSlotResolver, type EnvSource, type HealthTracker, type ReservableResponseContinuationStore } from '@tokedex/engine';
+import { resolveAuthProfile, workloadIdentityOf } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { DEFAULT_CONTINUATION_TTL_MS, GatewayError, type CompiledAuthenticationResolver, type CompiledCredentialCandidates, type CompiledEngineOptions, type CompiledSlotResolver, type EnvSource, type HealthTracker, type ReservableResponseContinuationStore } from '@tokedex/engine';
 import type { ProviderFileStore } from '@tokedex/ports';
 import { parsePublicUrl, PUBLIC_URL_ENV } from '../access/identity/http-guards.js';
-import { credentialSpellings, environmentSpelling, sealedSpelling } from '../config/credential-spellings.js';
+import { credentialReady, credentialSpellings, environmentSpelling, principalSet, sealedSpelling } from '../config/credential-spellings.js';
 import { bindPoolEnvironmentKey, createProviderKeyPoolResolver, narrowProviderKeyPools, type ProviderKeyPools } from '../config/provider-key-pools.js';
 import { largestDeclaredOutputCeiling, type CompiledGatewayDeps } from './app.js';
 import type { StoreState } from '../config/store-state.js';
@@ -87,6 +87,8 @@ export interface CompiledGatewayFromStoreOptions {
   readonly maxRequestBytes?: number;
   readonly now?: () => number;
   readonly fetchImpl?: typeof fetch;
+  /** The process's workload identity minter, one across configuration swaps; absent when the deployer declared no identity source. */
+  readonly workloadIdentity?: WorkloadIdentityMinter;
   /** The guarded fetch for document URLs callers send; see `createCompiledDocumentServices`. */
   readonly documentFetch?: typeof fetch;
   readonly observability?: GatewayObservability;
@@ -368,7 +370,8 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
   const slotNames = new Set(admittedList<{ readonly slotResolverRefs?: Record<string, { readonly reference: string }> }>(authority.input, 'deployments')
     .flatMap((deployment) => Object.values(deployment.slotResolverRefs ?? {}).map((ref) => ref.reference)));
   const reserved = reviewedCredentialNamesOf(authority);
-  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer', 'aws-sigv4', 'snowflake-keypair-jwt'], fetch: options.fetchImpl ?? fetch, now: options.now ?? Date.now });
+  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer', 'aws-sigv4', 'snowflake-keypair-jwt'], fetch: options.fetchImpl ?? fetch, now: options.now ?? Date.now,
+    ...(options.workloadIdentity === undefined ? {} : { workloadIdentity: options.workloadIdentity }) });
   // A companion is read as its credential is, sealed before ambient, and only by a name a reviewed profile declares.
   const companionValue = (name: string): string | undefined => {
     if (name.startsWith('TOKEDEX_')) return undefined;
@@ -381,10 +384,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
     return environmentSpelling(baseEnv, [name]) === undefined ? undefined : baseEnv[name];
   };
   const companionReady = (name: string): boolean => {
-    if (name.startsWith('TOKEDEX_')) return false;
-    const sealed = sealedSpelling(state, [name]);
-    if (sealed !== undefined) return options.isSealedKeyReady?.(state, sealed) ?? false;
-    return environmentSpelling(baseEnv, [name]) !== undefined;
+    return !name.startsWith('TOKEDEX_') && credentialReady(state, baseEnv, [name], options.isSealedKeyReady);
   };
   const hasSealedCompanion = ({ required, optional }: ReturnType<typeof companionReferences>) =>
     sealedSpelling(state, [...required, ...optional]) !== undefined;
@@ -392,9 +392,28 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
   const installed = (operation: Parameters<typeof resolveAuthProfile>[0]) => {
     try { return authorizers.supports(resolveAuthProfile(operation)); } catch { return false; }
   };
-  // Authorizable with what is set: the credential and its required companions, or a profile's Bedrock API key.
-  const authorizable = (operation: Parameters<typeof resolveAuthProfile>[0], credentialSet: boolean) => {
-    try { return authorizationReady(resolveAuthProfile(operation), credentialSet, companionReady); } catch { return false; }
+  // Authorizable with what is set: the credential and its required companions, a profile's Bedrock API key,
+  // or a first-party principal alone where this gateway mints.
+  const authorizable = (operation: Parameters<typeof resolveAuthProfile>[0], credentialSet: boolean, deployment?: Parameters<typeof workloadIdentityOf>[0]) => {
+    const identity = deployment === undefined ? undefined : workloadIdentityOf(deployment);
+    try {
+      return authorizationReady(resolveAuthProfile(operation), credentialSet, companionReady,
+        identity === undefined ? undefined : { principalSet: principalStored(identity.reference), admits: () => principalAdmitted(identity) });
+    } catch { return false; }
+  };
+  // The principal parses and names a source the deployer bound, read as execution reads it.
+  const principalAdmitted = (identity: NonNullable<ReturnType<typeof workloadIdentityOf>>) => {
+    try {
+      const principal = companionValue(identity.reference);
+      return principal !== undefined && authorizers.admitsWorkloadIdentity(identity, principal);
+    } catch { return false; }
+  };
+  // Set even while custody cannot read it: that principal still wins, and its Provider is not ready.
+  const principalStored = (name: string) => !name.startsWith('TOKEDEX_') && principalSet(state, baseEnv, name);
+  // A principal set for a pooled slot's deployment wins: the pool is ignored, as a key beside it is.
+  const principalUsed = (deployment: Parameters<typeof workloadIdentityOf>[0]) => {
+    const identity = workloadIdentityOf(deployment);
+    return identity !== undefined && workloadIdentityUse(principalStored(identity.reference)).principal;
   };
   // A signing profile never reads an ambient AWS name (the host's own identity, as KMS custody reads it), under any spelling.
   const ambientSigning = (deployment: { readonly providerId: string; readonly credentialResolverRef: { readonly reference: string }; readonly operations: readonly Parameters<typeof resolveAuthProfile>[0][] }) =>
@@ -443,7 +462,9 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             if (profile.type === 'aws-sigv4' && names.some((name) => AMBIENT_AWS_CREDENTIAL_NAMES.includes(name))) {
               throw new GatewayError('Configuration', `compiled credential binding "${reference.reference}" is an ambient AWS name, which a signing profile never reads`);
             }
-            const companions = companionReferences(profile);
+            const identity = workloadIdentityOf(deployment);
+            const signed = companionReferences(profile);
+            const companions = identity === undefined ? signed : { required: signed.required, optional: [...signed.optional, identity.reference] };
             const { required, optional } = companions;
             const sealed = sealedSpelling(state, names);
             // Undefined only when neither stored nor in the environment; a stored key that will not resolve is a custody fault.
@@ -472,7 +493,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
                 throw new GatewayError('Configuration', `compiled credential binding "${reference.reference}" is unavailable${names.length > 1 ? ` (nor ${names.slice(1).join(', ')})` : ''}`);
               }
               return value;
-            }, readIfSet });
+            }, readIfSet }, identity);
             if (onCredentialSigned === undefined) return authorize;
             return async (request, signing) => {
               const headers = await authorize(request, signing);
@@ -493,9 +514,8 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             const names = credentialSpellings(deployment.providerId, reference.reference);
             // A sealed binding takes precedence over the ambient environment.
             // An unprimed or stale seal must never make discovery fall back.
-            const sealed = sealedSpelling(state, names);
-            const credentialSet = sealed !== undefined ? options.isSealedKeyReady?.(state, sealed) ?? false : environmentSpelling(baseEnv, names) !== undefined;
-            return deployment.operations.length === 0 ? credentialSet : deployment.operations.every((operation) => authorizable(operation, credentialSet));
+            const credentialSet = credentialReady(state, baseEnv, names, options.isSealedKeyReady);
+            return deployment.operations.length === 0 ? credentialSet : deployment.operations.every((operation) => authorizable(operation, credentialSet, deployment));
           },
         },
         continuationStore: options.continuationStore ?? createInMemoryContinuationLeaseStore(
@@ -572,6 +592,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
   }
   const legacy = deps.compiled.ports.authentication;
   const pooledSlots = new Map(manifest.slots.map((pool) => [pool.slot, pool]));
+  const poolOf = (deployment: { readonly credentialResolverRef: { readonly reference: string } }) => pooledSlots.get(deployment.credentialResolverRef.reference);
   // Keep credential versions and signing values in the same gateway snapshot.
   const ambientCredentials = new Map(deployments.filter((deployment) => pooledSlots.has(deployment.credentialResolverRef.reference)).flatMap((deployment) => {
     const name = environmentSpelling(baseEnv, credentialSpellings(deployment.providerId, deployment.credentialResolverRef.reference));
@@ -582,33 +603,53 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
     ...deps,
     compiled: { ...deps.compiled, ports: { ...deps.compiled.ports, authentication: {
       resolve: (identity, operation, onCredentialSigned) => {
-        if (pooledSlots.has(identity.deployment.credentialResolverRef.reference)) throw new GatewayError('Configuration', 'provider key pools require authenticated workspace selection');
+        if (poolOf(identity.deployment) !== undefined) throw new GatewayError('Configuration', 'provider key pools require authenticated workspace selection');
         return legacy.resolve(identity, operation, onCredentialSigned);
       },
       isReady: (identity) => {
-        const pool = pooledSlots.get(identity.deployment.credentialResolverRef.reference);
-        return pool === undefined ? legacy.isReady(identity) : identity.deployment.operations.every((operation) => installed(operation) && authorizable(operation, true))
-          && (pool.entries.some((entry) => entry.enabled) || (!pool.entries.some((entry) => entry.availability === 'global')
-            && ambientCredentials.has(identity.deployment.deploymentId)));
+        const pool = poolOf(identity.deployment);
+        if (pool === undefined) return legacy.isReady(identity);
+        // The pool serves some workspace. Beside a principal, the principal must be ready too: it is used there in the pool's place.
+        const serves = pool.entries.some((entry) => entry.enabled) || (!pool.entries.some((entry) => entry.availability === 'global')
+          && ambientCredentials.has(identity.deployment.deploymentId));
+        return serves && (principalUsed(identity.deployment) ? legacy.isReady(identity)
+          : identity.deployment.operations.every((operation) => installed(operation) && authorizable(operation, true)));
       },
       candidates: (identity, workspaceId) => {
         const { deployment, tenantId } = identity;
         const reference = deployment.credentialResolverRef.reference;
-        if (!pooledSlots.has(reference)) return {
+        // Whether a principal is used is decided once, here. A principal that is set or removed before
+        // the candidate signs refuses the request: a candidate never signs by a method it was not chosen for.
+        const chosen = principalUsed(deployment);
+        const unchanged = () => {
+          if (principalUsed(deployment) !== chosen) throw new GatewayError('Configuration', 'Request authorization is unavailable');
+        };
+        const bound = <Operation>(authorize: (operation: Operation) => RequestAuthorizer) => (operation: Operation): RequestAuthorizer => {
+          unchanged();
+          const inner = authorize(operation);
+          return async (request, context) => {
+            unchanged();
+            return inner(request, context);
+          };
+        };
+        // The deployment's one credential: its key, or the principal that takes precedence over it.
+        const single = (): CompiledCredentialCandidates => ({
           strategy: 'fill-first', pooled: false,
           candidates: legacy.isReady(identity) ? [{ candidateId: reference, healthGeneration: 0,
             origin: sealedSpelling(state, credentialSpellings(deployment.providerId, reference)) !== undefined
-              || deployment.operations.some((operation) => hasSealedCompanion(companionReferences(resolveAuthProfile(operation)))) ? 'global' : 'environment', enabled: true,
-            authorizer: (operation) => legacy.resolve(identity, operation) }] : [],
-        };
+              || deployment.operations.some((operation) => hasSealedCompanion(companionReferences(resolveAuthProfile(operation))))
+              || sealedSpelling(state, [workloadIdentityOf(deployment)?.reference ?? '']) !== undefined ? 'global' : 'environment', enabled: true,
+            authorizer: bound((operation: Parameters<typeof legacy.resolve>[1]) => legacy.resolve(identity, operation)) }] : [],
+        });
+        if (poolOf(deployment) === undefined) return single();
         if (!manifest.workspaces.some((workspace) => workspace.id === workspaceId)) throw new GatewayError('Forbidden', 'provider key pools require an admitted declared workspace');
-        const authorizer = (read: () => string, candidateId: string) => (operation: Parameters<typeof resolveAuthProfile>[0]) =>
+        const authorizer = (read: () => string, candidateId: string) => bound((operation: Parameters<typeof resolveAuthProfile>[0]) =>
           authorizers.authorizer(resolveAuthProfile(operation), { tenantId, providerTenantId: deployment.providerTenantId, reference }, {
             candidateId,
             read,
-          });
+          }));
         const ambient = ambientCredentials.get(deployment.deploymentId);
-        return select({ slot: reference, workspaceId,
+        const pooled = select({ slot: reference, workspaceId,
           authorizer: (name, id) => authorizer(poolCredentials.get(name)!.read, id), credentialVersion: (name) => poolCredentials.get(name)!.version,
           ...(ambient === undefined ? {} : { environmentCandidate: {
             candidateId: `${reference}:environment`, healthGeneration: 0, origin: 'environment' as const, enabled: true as const,
@@ -616,6 +657,9 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             authorizer: authorizer(ambient.read, `${reference}:environment`),
           } }),
         });
+        // A principal takes the pool's place only in the workspaces the pool serves: it never gives the Provider to another workspace.
+        if (!chosen) return pooled;
+        return pooled.candidates.some((candidate) => candidate.enabled) ? single() : { strategy: 'fill-first', pooled: false, candidates: [] };
       },
     } } },
   };

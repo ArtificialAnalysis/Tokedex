@@ -1,8 +1,7 @@
-// Each cold store read validates the shipped catalogue and the edited router plan.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { createSplitConfigStore } from './split-store.js';
+import { createSplitConfigStore, exposureSummaryOf } from './split-store.js';
 import { nextStoreState } from './store-state.js';
 import { installedRouterMemberEdit } from './split-store.fixtures.js';
 
@@ -27,7 +26,8 @@ test('an operator source edit that changes installed router membership publishes
   assert.equal(await readFile(f.cataloguePath, 'utf8'), catalogueBytes, 'the catalogue publication is untouched');
   const savedOperator = JSON.parse(await readFile(f.path, 'utf8')) as Record<string, unknown>;
   const catalogueBeforePublication = catalogueBefore.storePublicationId;
-  assert.deepEqual(savedOperator['detachedPlanApproval'], { cataloguePublicationId: catalogueBeforePublication, planDigest: candidateDigest });
+  assert.deepEqual(savedOperator['detachedPlanApproval'], { cataloguePublicationId: catalogueBeforePublication, planDigest: candidateDigest,
+    exposureSummary: exposureSummaryOf(installed.resolve!(edit), installed.detachedRouters!) });
 
   // A fresh gateway adopts the settings and the approved plan at startup and on reload.
   const restarted = createSplitConfigStore(f.raw, f.env, installed);

@@ -11,6 +11,20 @@ Tokedex is an open-source token router by [Artificial Analysis](https://artifici
 - **Observability, spend and budgets.** For one person, a team or an enterprise.
 - **Open source.** Run the gateway as a container in your cloud, or use the SDK in your code.
 
+## Start with your agent
+
+Install the [CLI](/cli), then paste this prompt into your coding agent, such as Claude Code or Codex:
+
+```bash
+npm install --global @tokedex/cli
+```
+
+```text
+Help me run Tokedex with the tdx CLI. Run "tdx guide" first and follow it.
+```
+
+The agent starts the gateway and sets it up. You read the master key, sign in to the dashboard and approve the agent's sign-in in your browser yourself, so the agent never sees the master key or your provider key. [Set up a gateway for a person](/for-agents#set-up-a-gateway-for-a-person) lists every step it takes.
+
 ## Gateway
 
 A self-hosted server between your applications and the providers. It holds the provider credentials, and clients call it with API keys you issue.

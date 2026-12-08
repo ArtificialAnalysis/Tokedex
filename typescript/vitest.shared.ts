@@ -12,21 +12,12 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig, mergeConfig, type ViteUserConfig } from 'vitest/config';
 
+import { testConcurrency } from './vitest.concurrency.mjs';
 import { manualVitestOptions } from './vitest.manual.mjs';
 
 export const TYPESCRIPT_ROOT = dirname(fileURLToPath(import.meta.url));
 
 const truthy = (value: string | undefined): boolean => value !== undefined && value !== '' && value !== '0' && value !== 'false';
-
-/** The `AA_TEST_CONCURRENCY` worker cap: unset is Vitest's default; anything but a positive integer is refused. */
-export function testConcurrency(env: NodeJS.ProcessEnv = process.env): number | undefined {
-  const configured = env.AA_TEST_CONCURRENCY;
-  if (configured === undefined) return undefined;
-  if (!/^[1-9]\d*$/u.test(configured) || !Number.isSafeInteger(Number(configured))) {
-    throw new Error('AA_TEST_CONCURRENCY must be a positive integer');
-  }
-  return Number(configured);
-}
 
 // Built workspace packages (`packages/*/dist`, `packages/providers/*/dist`) run
 // natively, as under node:test. The ports conformance entry stays with Vitest,
@@ -60,8 +51,9 @@ export const sharedConfig: ViteUserConfig = defineConfig({
     // One process per file, as node:test ran them.
     pool: 'forks',
     isolate: true,
-    testTimeout: 0,
-    hookTimeout: 0,
+    // A hang ceiling, not a speed watchdog: one generous limit for every test and hook (AGENTS.md).
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
     includeTaskLocation: true,
     setupFiles: [join(TYPESCRIPT_ROOT, 'packages/gateway/src/test-setup.fixtures.ts')],
     server: { deps: { external: [WORKSPACE_DIST] } },

@@ -587,10 +587,10 @@ export class CompiledGatewayRuntime {
   cataloguePrices(): CataloguePrices | undefined { return snapshotFor(this).prices; }
   /** Each deployment's own price in the installed snapshot, if any has one. */
   deploymentPrices(): DeploymentPriceIndex | undefined { return snapshotFor(this).deploymentPrices; }
-  /** The deployments, reviewed and operator-declared, whose credentials and endpoint are ready now. */
-  readyDeploymentIds(): readonly string[] {
+  /** The deployments, reviewed and operator-declared, whose credentials and endpoint are ready now, for one workspace's keys when given. */
+  readyDeploymentIds(workspaceId?: string): readonly string[] {
     const snapshot = snapshotFor(this);
-    return [...snapshot.engine.readyDeploymentIds(), ...(snapshot.operator?.engine.readyDeploymentIds() ?? [])];
+    return [...snapshot.engine.readyDeploymentIds(workspaceId), ...(snapshot.operator?.engine.readyDeploymentIds(workspaceId) ?? [])];
   }
   /** Operator-declared models' Groups; never merged into the reviewed inventory. */
   unreviewedInventory() { return operatorPublicInventory(snapshotFor(this).operator); }

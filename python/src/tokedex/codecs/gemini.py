@@ -35,6 +35,9 @@ CANDIDATE_METADATA_FIELDS = (
     "tokenCount",
     "safetyRatings",
 )
+# An answer cut off at the output limit carries an opaque token that resumes it through a
+# request field the gateway never sends, so no caller can use it: it is read and left out.
+UNUSABLE_CANDIDATE_FIELDS = ("continuationToken",)
 
 
 def _json(value: Any) -> str:
@@ -505,8 +508,18 @@ def validate_metadata(frame: Json) -> None:
 
 def candidate_parts(candidate: Json) -> list[Json]:
     """Admit exactly one reviewed native payload and its permitted sidecars per part."""
-    if candidate.keys() - {"index", "content", "finishReason", *CANDIDATE_METADATA_FIELDS}:
+    if candidate.keys() - {
+        "index",
+        "content",
+        "finishReason",
+        *CANDIDATE_METADATA_FIELDS,
+        *UNUSABLE_CANDIDATE_FIELDS,
+    }:
         raise ValueError("unsupported Gemini candidate field")
+    if candidate.get("continuationToken") is not None and not isinstance(
+        candidate["continuationToken"], str
+    ):
+        raise ValueError("Gemini candidate continuationToken must be a string")
     metadata = {key: candidate[key] for key in CANDIDATE_METADATA_FIELDS if key in candidate}
     if metadata:
         validate_wire("GeminiResponse", {"candidates": [{"index": 0, **metadata}]})

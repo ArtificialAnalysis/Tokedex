@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/openai-responses-on-messages-gemini-signed-tool-call-under-the-default-policy",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-messages",
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "call_id": "call_gemini",
+              "name": "lookup",
+              "arguments": "{}",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "U0lHLUZJWFRVUkU="
+                }
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_gemini",
+              "output": "found"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "5879fa81df7120767b6fc214fd7b9346734234e7497e3ce4bb03a7a85c2f09fd"
+}

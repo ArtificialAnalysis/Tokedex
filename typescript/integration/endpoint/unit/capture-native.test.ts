@@ -61,7 +61,7 @@ const budget = (provider = "openai"): CaptureBudget => ({
 });
 
 function synthetic(dialect: string) {
-  const compiled = readCatalogue(TEST_CATALOGUE_PATH).compiled;
+  const compiled = structuredClone(readCatalogue(TEST_CATALOGUE_PATH).compiled);
   const source = compiled.deploymentGroups.find(
     (entry) =>
       entry.clientDialectId === dialect &&

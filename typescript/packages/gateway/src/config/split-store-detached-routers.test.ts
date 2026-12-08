@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { memberOnlyGroupId, ModelGroupStrategyRegistrySnapshotSchema, sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
-import { getInstalledRouterPlan } from '@tokedex/provider-runtime-assets/trusted-composition';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
-import { CatalogueOutOfSync, createSplitConfigStore } from './split-store.js';
+import { CatalogueOutOfSync, createSplitConfigStore, detachedRouterPlanDigest } from './split-store.js';
 import { storeRevisionIdentity, type StoreState } from './store-state.js';
 import { testEnv } from '../test-env.fixtures.js';
 import { compileStoredAuthoring } from '../compiled/authoring.js';
 import { authoringDigest } from '../compiled/admin-configuration.js';
-import { testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
-import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
+import { builtInRouterTestAuthority, testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
 import { runAdminCommand } from '../compiled/admin-command.js';
 import type { Backends } from '../runtime/backends.js';
 import { fixture } from './split-store.fixtures.js';
 
 describe('saved ordinary address release remains readable in catalogue status and predecessor adoption', () => {
-  const installed = createInstalledCompiledGatewayAuthority();
-  const plan = getInstalledRouterPlan();
+  const installed = builtInRouterTestAuthority();
+  const plan = installed.authority.composition.admittedPlan!;
   const memberIds = new Set(installed.memberRoots!.members);
   const fallbackIds = new Set(plan.input.deploymentGroups.flatMap(({ routing }) => [
     ...routing.fallbackRules.flatMap((rule) => rule.fallbackGroupIds),
@@ -69,8 +67,47 @@ describe('saved ordinary address release remains readable in catalogue status an
   });
 });
 
+test('an unchanged stored catalogue reads as the installed admission, and one altered under the installed digest is refused', async (t) => {
+  const installed = builtInRouterTestAuthority();
+  const f = await fixture(t, installed);
+  // A cold store, as each command's own process opens one.
+  const read = () => createSplitConfigStore(f.raw, f.env, installed).read();
+  const bytes = await readFile(f.cataloguePath, 'utf8');
+  const stored = JSON.parse(bytes) as { digest: string; detachedPlanDigest: string; authoring: { tenantConfiguration: Record<string, unknown> & { deploymentGroups: { discovery: { listed: boolean } }[] } } };
+  assert.equal(stored.digest, authoringDigest(installed.authoring));
+
+  const unchanged = (await read())!;
+  assert.deepEqual(unchanged, await f.store.read(), 'a cold read gives what the writing store reads');
+  assert.deepEqual(unchanged.compiledAuthoring, installed.initialAdminConfiguration.compiledAuthoring);
+  assert.deepEqual(unchanged.adminConfiguration, installed.initialAdminConfiguration.adminConfiguration);
+  assert.equal(installed.resolve!(unchanged), installed.authority);
+  assert.equal(stored.detachedPlanDigest, detachedRouterPlanDigest(installed.authority.composition.admittedPlan!.detachedRouterReview!));
+
+  // Content altered while the document still advertises the installed digest, with and without its own seal repaired.
+  const altered = structuredClone(stored);
+  const group = altered.authoring.tenantConfiguration.deploymentGroups[0]!;
+  group.discovery.listed = !group.discovery.listed;
+  await writeFile(f.cataloguePath, JSON.stringify(altered));
+  await assert.rejects(read(), /seal mismatch/);
+  const { revision: _revision, contentDigest: _digest, ...tenant } = altered.authoring.tenantConfiguration;
+  altered.authoring.tenantConfiguration = sealArtifact('tenant-configuration.v1', tenant as never) as never;
+  await writeFile(f.cataloguePath, JSON.stringify(altered));
+  await assert.rejects(read(), /seal mismatch/);
+
+  // Under its own digest it is another catalogue, derived and admitted in full rather than taken for the installed one.
+  altered.digest = authoringDigest(altered.authoring as never);
+  await writeFile(f.cataloguePath, JSON.stringify(altered));
+  const other = (await read())!;
+  assert.deepEqual(other.catalogueAuthoring, altered.authoring);
+  assert.notDeepEqual(other.compiledAuthoring, installed.initialAdminConfiguration.compiledAuthoring);
+  assert.notEqual(installed.resolve!(other), installed.authority);
+
+  await writeFile(f.cataloguePath, bytes);
+  assert.deepEqual(await read(), unchanged);
+});
+
 test('an operator HTTP save that drops an installed router member is audited, answered, saved and served', async (t) => {
-  const installed = createInstalledCompiledGatewayAuthority();
+  const installed = builtInRouterTestAuthority();
   const f = await fixture(t, installed);
   const env = testEnv({ ANTHROPIC_API_KEY: 'synthetic-anthropic-placeholder', TOKEDEX_OBSERVABILITY: '0' });
   const initial = (await f.store.read())!;
@@ -82,7 +119,7 @@ test('an operator HTTP save that drops an installed router member is audited, an
   const initialRouters = routerRows(initialPlan);
   // A reviewed Anthropic Messages source shared by every installed router. This environment
   // carries only Anthropic's key, so it serves the Group's Anthropic members; another host's
-  // member (Bedrock InvokeModel) has no credential here and stays unready.
+  // member has no credential here and stays unready.
   const member = installed.memberRoots!.members.find((id) => {
     const group = compiled.deploymentGroups.find(({ groupId }) => groupId === id);
     const members = group?.deploymentIds.map((deploymentId) => compiled.deployments.find((deployment) => deployment.deploymentId === deploymentId)!) ?? [];

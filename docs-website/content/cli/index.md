@@ -60,13 +60,15 @@ The install also provides `tokedex` as a second command name.
 | [`workspaces`](/cli/reference/workspaces), [`users`](/cli/reference/users), [`invites`](/cli/reference/invites) | Manage workspaces and their policy, people's roles, and invitations | [People and workspaces](/gateway/people-and-workspaces) |
 | [`providers`](/cli/reference/providers) | Set and remove provider credentials | [Provider credentials](/gateway/provider-credentials) |
 | [`models`](/cli/reference/models), [`pricing`](/cli/reference/pricing) | Turn models on and off, manage routers and aliases, and override prices | [Find a model](/gateway/models), [Routers and fallback](/gateway/router) |
+| [`limits`](/cli/reference/limits) | Read the calling API key's budgets and rate limits | [Model access and limits](/gateway/model-access-and-limits) |
 | [`observability`](/cli/reference/observability) | Read traces and calls | [Find and inspect a request](/gateway/requests-and-sessions) |
 | [`audit`](/cli/reference/audit) | Read and follow the audit log | [Audit log](/gateway/recording-and-retention#audit-log) |
 | [`alerts`](/cli/reference/alerts) | Read and mark spend alerts | [Budget alerts](/gateway/budget-alerts) |
 | [`auth`](/cli/reference/auth), [`doctor`](/cli/reference/doctor) | Sign in, sign out and check the connection | [CLI quickstart](/cli/quickstart) |
 | [`api`](/cli/reference/api) | Send any management request, with secrets masked in the reply | [Scripts and agents](/cli/scripts-and-agents) |
+| [`guide`](/cli/reference/guide), [`schema`](/cli/reference/schema) | Print the agent guide or the full command schema | [For agents](/for-agents), [Scripts and agents](/cli/scripts-and-agents) |
 
-Every command prints its own help, as in `tdx api-keys create --help`. The [Command reference](/cli/reference) has a page for each group, with every command's flags, output fields and examples.
+Every command prints its own help, as in `tdx api-keys create --help`. The [Command reference](/cli/reference) lists every command group, with its flags, output fields and examples.
 
 ## How the CLI connects
 

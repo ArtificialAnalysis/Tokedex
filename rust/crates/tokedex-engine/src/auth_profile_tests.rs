@@ -41,6 +41,13 @@ impl HttpTransport for Recorded {
     }
 }
 
+// Every name but a workload identity principal's: a principal set would make a first-party deployment mint.
+fn not_a_principal(name: &str) -> bool {
+    !crate::workload_identity::BINDINGS
+        .iter()
+        .any(|(_, binding)| binding.reference == name)
+}
+
 #[tokio::test]
 async fn inline_auth_profiles_override_static_profiles_in_buffered_and_streamed_requests() {
     for profile in [
@@ -63,7 +70,9 @@ async fn inline_auth_profiles_override_static_profiles_in_buffered_and_streamed_
             "fixture-native-key".into()
         };
         let mut engine = CompiledEngine::new(EngineOptions {
-            credentials: Some(Arc::new(move |_| Some(credential.clone()))),
+            credentials: Some(Arc::new(move |name: &str| {
+                not_a_principal(name).then(|| credential.clone())
+            })),
             transport: Some(recorded.clone()),
             ..Default::default()
         })
@@ -165,6 +174,76 @@ async fn inline_auth_profiles_override_static_profiles_in_buffered_and_streamed_
 }
 
 #[tokio::test]
+async fn a_static_profile_never_sends_a_json_credential() {
+    for profile in [
+        json!({"type":"bearer","header":"authorization"}),
+        json!({"type":"api-key","header":"x-api-key"}),
+    ] {
+        for material in [
+            "{\"identityProviderId\":\"x\"}",
+            " \t{\"identityProviderId\":\"x\"}",
+            "\u{feff}{\"identityProviderId\":\"x\"}",
+        ] {
+            let recorded = Arc::new(Recorded::default());
+            let mut engine = CompiledEngine::new(EngineOptions {
+                credentials: Some(Arc::new(move |name: &str| {
+                    not_a_principal(name).then(|| material.to_owned())
+                })),
+                transport: Some(recorded.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+            let catalogue = &engine.inner.catalogue;
+            let mut compiled = catalogue.compiled().clone();
+            let group = compiled["deploymentGroups"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|group| {
+                    group["enabled"] == true
+                        && group["clientDialectId"] == "anthropic.messages"
+                        && group["operation"]["providerDialectId"] == "anthropic.messages"
+                        && group["deploymentIds"].as_array().unwrap().len() == 1
+                        && catalogue
+                            .deployment(group["deploymentIds"][0].as_str().unwrap())
+                            .is_some_and(|deployment| deployment.get("slots").is_none())
+                })
+                .unwrap();
+            group["publicModelId"] = json!("fixture-json-credential");
+            let id = group["deploymentIds"][0].clone();
+            let deployment = compiled["deployments"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|deployment| deployment["deploymentId"] == id)
+                .unwrap();
+            for operation in deployment["operations"].as_array_mut().unwrap() {
+                operation["authProfile"] = profile.clone();
+            }
+            compiled.as_object_mut().unwrap().remove("contentDigest");
+            compiled["contentDigest"] = json!(tokedex_catalogue::content_digest(
+                "compiled-provider-configuration.v1/content",
+                &compiled
+            ));
+            let fixture = catalogue.with_compiled(compiled).unwrap();
+            Arc::get_mut(&mut engine.inner).unwrap().catalogue = Arc::new(fixture);
+            let request = CanonicalResponseRequest::new("fixture-json-credential", "hello");
+            let error = engine
+                .respond(request, CallOptions::default(), false)
+                .await
+                .expect_err("a JSON credential is refused");
+            let text = format!("{error} {error:?}");
+            assert!(
+                text.contains("did not return a valid string"),
+                "{profile} {text}"
+            );
+            assert!(!text.contains("identityProviderId"), "{text}");
+            assert!(recorded.0.lock().unwrap().is_empty());
+        }
+    }
+}
+
+#[tokio::test]
 async fn an_uninstalled_auth_kind_is_not_ready_and_never_reads_or_sends_its_credential() {
     for profile in [
         json!({"type":"request-signing","header":"authorization"}),
@@ -236,7 +315,7 @@ async fn an_uninstalled_auth_kind_is_not_ready_and_never_reads_or_sends_its_cred
             .deployment(id.as_str().unwrap())
             .unwrap()
             .clone();
-        assert!(engine.credential(&deployment).is_none());
+        assert!(!engine.credential_ready(&deployment));
         let request = CanonicalResponseRequest::new("fixture-uninstalled-auth", "hello");
         assert!(
             engine
@@ -255,7 +334,9 @@ async fn an_uninstalled_auth_kind_is_not_ready_and_never_reads_or_sends_its_cred
 #[test]
 fn every_committed_deployment_keeps_its_readiness() {
     let engine = CompiledEngine::new(EngineOptions {
-        credentials: Some(Arc::new(|_| Some("fixture-credential".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            not_a_principal(name).then(|| "fixture-credential".into())
+        })),
         ..Default::default()
     })
     .unwrap();
@@ -270,8 +351,73 @@ fn every_committed_deployment_keeps_its_readiness() {
             .map(|deployment| deployment["deploymentId"].clone())
             .collect::<Vec<_>>()
     };
-    let now = ready(&|deployment| engine.credential(deployment).is_some());
+    let now = ready(&|deployment| engine.credential_ready(deployment));
     let without_kind_check = ready(&|deployment| engine.endpoint(deployment).is_some());
     assert!(!now.is_empty());
     assert_eq!(now, without_kind_check);
+}
+
+#[tokio::test]
+async fn a_static_key_is_registered_as_sensitive_where_its_header_is_set() {
+    const KEY: &str = "fixture-static-key-666666666666";
+    let engine = CompiledEngine::new(EngineOptions {
+        credentials: Some(Arc::new(|name: &str| {
+            not_a_principal(name).then(|| KEY.to_owned())
+        })),
+        transport: Some(Arc::new(Recorded::default())),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut headers_seen = std::collections::BTreeSet::new();
+    for deployment in engine.inner.catalogue.compiled()["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|deployment| deployment["enabled"] == true && deployment.get("slots").is_none())
+    {
+        let Some(endpoint) = engine.endpoint(deployment) else {
+            continue;
+        };
+        for operation in deployment["operations"].as_array().unwrap() {
+            let profile = engine.auth_profile(operation);
+            if !matches!(profile["type"].as_str(), Some("bearer" | "api-key")) {
+                continue;
+            }
+            let mut headers = std::collections::BTreeMap::new();
+            let mut sensitive = Vec::new();
+            let pending = engine
+                .authorize(
+                    deployment,
+                    operation,
+                    &endpoint.origin,
+                    &mut headers,
+                    &RequestContext::default(),
+                    &mut sensitive,
+                )
+                .await;
+            assert!(
+                matches!(pending, Ok(None)),
+                "{}",
+                deployment["deploymentId"]
+            );
+            let header = profile["header"].as_str().unwrap().to_lowercase();
+            assert!(
+                headers
+                    .get(&header)
+                    .is_some_and(|value| value.ends_with(KEY)),
+                "{}: {headers:?}",
+                deployment["deploymentId"]
+            );
+            assert!(
+                sensitive.iter().any(|value| value == KEY),
+                "{}: the key is not registered",
+                deployment["deploymentId"]
+            );
+            headers_seen.insert(header);
+        }
+    }
+    assert!(
+        headers_seen.contains("authorization") && headers_seen.contains("x-api-key"),
+        "{headers_seen:?}"
+    );
 }

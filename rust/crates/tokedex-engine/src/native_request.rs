@@ -36,6 +36,7 @@ impl CompiledEngine {
         origin: &str,
         headers: &mut BTreeMap<String, String>,
         context: &tokedex_core::provider::RequestContext,
+        sensitive: &mut Vec<String>,
     ) -> Result<Option<PendingSignature>, EngineError> {
         if !self.auth_kind_installed(operation) || !self.signing_pinned(deployment, operation) {
             return Err(config(
@@ -138,6 +139,39 @@ impl CompiledEngine {
                 },
             )));
         }
+        if matches!(profile["type"].as_str(), Some("bearer" | "api-key"))
+            && let Some(binding) = crate::workload_identity::binding_of(deployment)
+        {
+            let reference = deployment["credentialResolverRef"]["reference"]
+                .as_str()
+                .unwrap_or("");
+            let authorization = crate::workload_identity::Authorization {
+                binding,
+                scope: [
+                    self.inner.catalogue.compiled()["tenantId"]
+                        .as_str()
+                        .unwrap_or(""),
+                    deployment["providerTenantId"].as_str().unwrap_or(""),
+                    reference,
+                    reference,
+                ],
+                principal: (self.inner.credentials)(binding.reference),
+                profile_header: profile["header"]
+                    .as_str()
+                    .ok_or_else(|| config("uninstalled request auth profile"))?,
+            };
+            if crate::workload_identity::authorize(
+                self.inner.identity.as_ref(),
+                authorization,
+                headers,
+                context,
+                sensitive,
+            )
+            .await?
+            {
+                return Ok(None);
+            }
+        }
         let key = deployment["credentialResolverRef"]["reference"]
             .as_str()
             .and_then(|reference| (self.inner.credentials)(reference))
@@ -152,38 +186,47 @@ impl CompiledEngine {
         let header = profile["header"]
             .as_str()
             .ok_or_else(|| config("uninstalled request auth profile"))?;
-        headers.insert(
-            header.to_lowercase(),
-            if profile["type"] == "oauth2-jwt-bearer" {
-                let scope = [
-                    self.inner.catalogue.compiled()["tenantId"]
-                        .as_str()
-                        .unwrap_or(""),
-                    deployment["providerTenantId"].as_str().unwrap_or(""),
-                    deployment["credentialResolverRef"]["reference"]
-                        .as_str()
-                        .unwrap_or(""),
-                    "default",
-                ];
-                let token = self
-                    .inner
-                    .tokens
-                    .token(
-                        profile,
-                        scope,
-                        key,
-                        self.inner.transport.clone(),
-                        self.inner.now.clone(),
-                        context,
-                    )
-                    .await?;
-                format!("Bearer {token}")
-            } else if profile["type"] == "bearer" {
-                format!("Bearer {key}")
-            } else {
-                key
-            },
-        );
+        // A JSON document (a workload-identity principal, a service-account key) is never a key.
+        if matches!(profile["type"].as_str(), Some("bearer" | "api-key"))
+            && crate::aws_sigv4::json_document(&key)
+        {
+            return Err(config(
+                "provider credential resolver did not return a valid string",
+            ));
+        }
+        let value = if profile["type"] == "oauth2-jwt-bearer" {
+            let scope = [
+                self.inner.catalogue.compiled()["tenantId"]
+                    .as_str()
+                    .unwrap_or(""),
+                deployment["providerTenantId"].as_str().unwrap_or(""),
+                deployment["credentialResolverRef"]["reference"]
+                    .as_str()
+                    .unwrap_or(""),
+                "default",
+            ];
+            let token = self
+                .inner
+                .tokens
+                .token(
+                    profile,
+                    scope,
+                    key,
+                    self.inner.transport.clone(),
+                    self.inner.now.clone(),
+                    context,
+                )
+                .await?;
+            format!("Bearer {token}")
+        } else if profile["type"] == "bearer" {
+            format!("Bearer {key}")
+        } else {
+            key
+        };
+        // Registered where it is set, so its redaction never rests on the header's name.
+        sensitive.extend(value.strip_prefix("Bearer ").map(str::to_owned));
+        sensitive.push(value.clone());
+        headers.insert(header.to_lowercase(), value);
         Ok(None)
     }
     pub(super) async fn native_request(
@@ -619,6 +662,9 @@ impl CompiledEngine {
             if key.trim().is_empty() {
                 return Err(config("custom credential is empty"));
             }
+            if crate::aws_sigv4::json_document(&key) {
+                return Err(config("custom credential is not a valid key"));
+            }
             if matches!(custom.native_protocol(), CustomProtocol::Messages { .. }) {
                 headers.insert("x-api-key".into(), key);
             } else {
@@ -645,6 +691,7 @@ impl CompiledEngine {
                     origin,
                     &mut headers,
                     &options.context,
+                    &mut sensitive_values,
                 )
                 .await?;
         }
@@ -655,8 +702,8 @@ impl CompiledEngine {
                     let in_body = envelope["betas"] == "body";
                     body =
                         enveloped_messages_body(body, envelope, if in_body { &betas } else { &[] });
-                    if !in_body && !betas.is_empty() {
-                        headers.insert("anthropic-beta".into(), betas.join(","));
+                    if !in_body {
+                        set_betas(&mut headers, &betas);
                     }
                     if stream && envelope["streamFraming"] == "aws-event-stream" {
                         // As Bedrock's published raw stream request does.
@@ -666,9 +713,7 @@ impl CompiledEngine {
                 }
                 None => {
                     headers.insert("anthropic-version".into(), "2023-06-01".into());
-                    if !betas.is_empty() {
-                        headers.insert("anthropic-beta".into(), betas.join(","));
-                    }
+                    set_betas(&mut headers, &betas);
                 }
             }
         }
@@ -684,11 +729,14 @@ impl CompiledEngine {
                 .into(),
             );
         }
-        sensitive_values.extend(headers.values().cloned());
+        // A beta name is not a secret, and an operator needs it when the provider refuses it.
+        let secret_headers = headers
+            .iter()
+            .filter(|(name, _)| *name != "anthropic-beta")
+            .map(|(_, value)| value);
+        sensitive_values.extend(secret_headers.clone().cloned());
         sensitive_values.extend(
-            headers
-                .values()
-                .filter_map(|value| value.strip_prefix("Bearer ").map(str::to_owned)),
+            secret_headers.filter_map(|value| value.strip_prefix("Bearer ").map(str::to_owned)),
         );
         let url = if deployment.get("nativeTransport").is_some() {
             crate::tenant_slots::native_url(deployment, origin, stream)
@@ -878,6 +926,24 @@ fn resolve_sensitive(
 }
 
 /// A Messages deployment's reviewed envelope: the model in the path, the version in the body.
+// The request's own betas, then any its authorization added (a minted token's).
+fn set_betas(headers: &mut BTreeMap<String, String>, betas: &[String]) {
+    let mut all = betas.to_vec();
+    if let Some(authorized) = headers.remove("anthropic-beta") {
+        for beta in authorized
+            .split(',')
+            .map(str::trim)
+            .filter(|beta| !beta.is_empty())
+        {
+            all.retain(|existing| existing != beta);
+            all.push(beta.to_owned());
+        }
+    }
+    if !all.is_empty() {
+        headers.insert("anthropic-beta".into(), all.join(","));
+    }
+}
+
 pub(crate) fn messages_envelope(deployment: &Value) -> Option<&Value> {
     deployment
         .pointer("/nativeTransport/messagesEnvelope")

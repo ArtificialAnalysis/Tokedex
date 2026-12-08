@@ -51,7 +51,8 @@ export function staticRequestAuthorizer(profile: StaticAuthProfile, read: () => 
   return async (request, context) => {
     let value: string;
     try { value = await read(); } catch { refused(); }
-    if (typeof value !== 'string' || value.trim() === '' || /[\r\n\u0000]/u.test(value)) refused();
+    // A JSON document (a workload-identity principal, a service-account key) is never sent as a key.
+    if (typeof value !== 'string' || value.trim() === '' || value.trimStart().startsWith('{') || /[\r\n\u0000]/u.test(value)) refused();
     context.registerSensitiveValues(value);
     const headers = { ...request.headers };
     for (const name of Object.keys(headers)) if (name.toLowerCase() === profile.header.toLowerCase()) delete headers[name];
@@ -71,7 +72,8 @@ function exchangeFailure(error: CredentialExchangeError): RouterError {
   let data: RouterErrorData;
   if (error.reason === 'timeout' || status === 408) data = { kind: 'Network', subkind: 'Timeout', ...base };
   else if (error.reason === 'network') data = { kind: 'Network', subkind: 'Other', ...base };
-  else if (status === 400 || status === 401 || status === 403) data = { kind: 'Provider', subkind: 'Authentication', ...base, credentialFault: true };
+  // An identity source that yields no usable token leaves this credential unusable, as a refused one does.
+  else if (error.reason === 'source-unavailable' || error.reason === 'identity-token-spent' || status === 400 || status === 401 || status === 403) data = { kind: 'Provider', subkind: 'Authentication', ...base, credentialFault: true };
   else if (status === 402) data = { kind: 'Provider', subkind: 'BadRequest', ...base, statusCode: 402 };
   else if (status === 429) data = { kind: 'Provider', subkind: 'RateLimit', ...base };
   else if (status >= 500 && status <= 599) data = { kind: 'Provider', subkind: 'ServiceUnavailable', ...base };
@@ -96,7 +98,8 @@ export function requestAuthorization(authorize: RequestAuthorizer, trustedBaseUr
         headers = Object.freeze({ ...headers });
         const authorizedHeaders = new Headers(headers);
         for (const [name, value] of authorizedHeaders) {
-          if (originalHeaders.get(name) !== value) registerSensitiveValues(value);
+          // A beta name is not a secret, and an operator needs it when the provider refuses it.
+          if (name !== 'anthropic-beta' && originalHeaders.get(name) !== value) registerSensitiveValues(value);
         }
       } catch (error) {
         if (signal.aborted) throw new DOMException('Request aborted', 'AbortError');

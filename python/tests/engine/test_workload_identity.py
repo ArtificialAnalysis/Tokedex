@@ -1,0 +1,525 @@
+"""Workload identity federation reproduces the shared minting vector and TypeScript's minter."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack
+from dataclasses import replace
+from typing import Any
+
+import httpx2
+import pytest
+
+from tokedex.catalogue import load_runtime
+from tokedex.conformance import vectors_root
+from tokedex.core.errors import NetworkError, ProviderError, RouterError
+from tokedex.engine import workload_identity
+from tokedex.engine.errors import GatewayError
+from tokedex.engine.workload_identity import (
+    WORKLOAD_IDENTITY_BINDINGS,
+    IdentitySource,
+    PrincipalRefusal,
+    WorkloadIdentityMinter,
+    WorkloadIdentityPrincipal,
+    authorize,
+    parse_workload_identity_principal,
+    workload_identity_of,
+    workload_identity_profile,
+)
+
+VECTOR: dict[str, Any] = json.loads(
+    (vectors_root() / "workload-identity" / "minting.json").read_text(encoding="utf-8")
+)
+# Headers the HTTP client adds on its own; the vector lists only what the exchange sends.
+TRANSPORT_HEADERS = {"host", "content-length", "accept-encoding", "connection", "user-agent"}
+
+
+def sent_headers(request: httpx2.Request) -> dict[str, str]:
+    return {name: value for name, value in request.headers.items() if name not in TRANSPORT_HEADERS}
+
+
+def test_the_reviewed_bindings_are_the_vectors() -> None:
+    bindings = {name: dict(row) for name, row in WORKLOAD_IDENTITY_BINDINGS.items()}
+    assert bindings == VECTOR["bindings"]
+
+
+def test_a_binding_with_an_unknown_exchange_is_refused() -> None:
+    binding = {**VECTOR["bindings"]["openai.direct"], "exchange": "future-exchange"}
+    with pytest.raises(ValueError, match="unknown workload identity exchange 'future-exchange'"):
+        workload_identity_profile(binding)
+
+
+def test_only_a_first_party_implementation_of_its_own_provider_at_its_reviewed_origin_mints() -> (
+    None
+):
+    deployments: list[dict[str, Any]] = load_runtime()["compiled"]["deployments"]
+    minting = {
+        (
+            deployment.get("trustedImplementationId"),
+            deployment.get("providerId"),
+            deployment.get("providerApiOrigin"),
+        )
+        for deployment in deployments
+        if workload_identity_of(deployment) is not None
+    }
+    reviewed = {
+        (implementation, row["providerId"], row["origin"])
+        for implementation, row in WORKLOAD_IDENTITY_BINDINGS.items()
+    }
+    assert minting == reviewed
+    first_party = {
+        "trustedImplementationId": "openai.direct",
+        "providerId": "openai",
+        "providerApiOrigin": "https://api.openai.com",
+    }
+    assert workload_identity_of(first_party) is not None
+    for field, other in (
+        ("trustedImplementationId", "openai.compatible"),
+        ("providerId", "minimax"),
+        ("providerApiOrigin", "https://api.openai.com.example"),
+    ):
+        assert workload_identity_of({**first_party, field: other}) is None, field
+
+
+@pytest.mark.parametrize("case", VECTOR["principals"], ids=lambda case: case["name"])
+def test_workload_identity_principal(case: dict[str, Any]) -> None:
+    parsed = parse_workload_identity_principal(case["exchange"], case["text"])
+    expected = case["expected"]
+    if "refused" in expected:
+        assert parsed == PrincipalRefusal(expected["refused"])
+    else:
+        assert parsed == WorkloadIdentityPrincipal(
+            case["exchange"], expected["source"], expected["ids"]
+        )
+
+
+@pytest.mark.parametrize("script", VECTOR["scripts"], ids=lambda script: script["name"])
+async def test_workload_identity_script(script: dict[str, Any]) -> None:
+    binding = VECTOR["bindings"][script["binding"]]
+    profile = workload_identity_profile(binding)
+    clock = [float(script["startMs"])]
+    state: dict[str, Any] = {"token": "", "step": script["steps"][0], "count": 0, "exchanged": None}
+    accepted: set[str] = set()
+
+    def issuer(request: httpx2.Request) -> httpx2.Response:
+        assert str(request.url) == binding["tokenEndpoint"]
+        state["count"] += 1
+        body = json.loads(request.content)
+        assert state["exchanged"] is None, "one exchange per step"
+        state["exchanged"] = {"headers": sent_headers(request), "body": body}
+        assertion = body.get("subject_token", body.get("assertion"))
+        step = state["step"]
+        failure = step.get("issuerFailure")
+        assert failure in (None, "network"), f"unknown issuerFailure {failure}"
+        if failure == "network":
+            raise httpx2.ConnectError("connection reset")
+        if "issuerStatus" in step:
+            return httpx2.Response(step["issuerStatus"], json={"error": "fixture"})
+        if script["singleUse"] and assertion in accepted:
+            return httpx2.Response(401, json={"error": "fixture"})
+        accepted.add(assertion)
+        answer: dict[str, Any] = {
+            "access_token": f"{script['tokenPrefix']}{state['count']}",
+            "token_type": "Bearer",
+            "expires_in": script["expiresIn"],
+        }
+        if binding["exchange"] == "openai-token-exchange":
+            answer["expires_at"] = int(clock[0] // 1000) + script["expiresIn"]
+        return httpx2.Response(200, json=answer)
+
+    def read() -> str:
+        clock[0] += state["step"].get("readMs", 0)
+        return state["token"]
+
+    sources = {"pod": IdentitySource(binding=binding["reference"], read=read)}
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(issuer)) as client:
+
+        def start() -> WorkloadIdentityMinter:
+            return WorkloadIdentityMinter(client, sources, lambda: clock[0] / 1000)
+
+        minter = start()
+        for index, step in enumerate(script["steps"]):
+            state["step"] = step
+            clock[0] += step["advanceMs"]
+            if "token" in step:
+                state["token"] = step["token"]
+            if step.get("restart"):
+                minter = start()
+            state["exchanged"] = None
+            result = authorize(
+                script["requestHeaders"],
+                static_header=script["profile"]["header"],
+                identity=profile,
+                principal=script["principal"],
+                minter=minter,
+                scope=("tenant", "default", "KEY"),
+                candidate_id="KEY",
+                sensitive=[],
+            )
+            if "refused" not in step:
+                assert await result == step["sent"], f"step {index}"
+            else:
+                with pytest.raises(ProviderError) as fault:
+                    await result
+                assert fault.value.data.subkind == "Authentication", f"step {index}"
+                assert fault.value.data.credential_fault is True, f"step {index}"
+                for secret in (script["principal"], script["tokenPrefix"], "eyJ"):
+                    assert secret not in str(fault.value)
+            await minter.settled()
+            assert state["exchanged"] == step["exchange"], f"step {index} exchange"
+
+
+PROFILE = workload_identity_profile(VECTOR["bindings"]["openai.direct"])
+SCOPE = ("tenant", "openai-default", "OPENAI_API_KEY")
+START_MS = 1_000_000_000_000.0
+
+
+def principal_of(service_account_id: str = "sa-fixture", **extra: str) -> str:
+    return json.dumps(
+        {
+            "identityProviderId": "idp-fixture",
+            "serviceAccountId": service_account_id,
+            "source": "pod",
+            **extra,
+        }
+    )
+
+
+PRINCIPAL = principal_of()
+
+
+def jwt(n: int) -> str:
+    """A synthetic JWT-shaped identity token."""
+    return f"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.sig-{n}"
+
+
+def hour(n: int, now_ms: float) -> httpx2.Response:
+    """A one-hour token, with OpenAI's absolute `expires_at` in seconds."""
+    return httpx2.Response(
+        200,
+        json={
+            "access_token": f"minted-{n}",
+            "token_type": "Bearer",
+            "expires_in": 3600,
+            "expires_at": int(now_ms // 1000) + 3600,
+        },
+    )
+
+
+class Harness:
+    """One minter over one identity source named ``pod``, with a mock token endpoint."""
+
+    def __init__(self, client_of: Callable[[httpx2.MockTransport], httpx2.AsyncClient]) -> None:
+        self.clock = START_MS
+        self.exchanges: list[dict[str, Any]] = []
+        self.reports: list[str] = []
+        self.assertion = jwt(1)
+        self.principal = PRINCIPAL
+        self.bound = PROFILE.reference
+        self.mints = True
+        self.secrets: list[str] = []
+        self.respond: Callable[[int], httpx2.Response] = lambda n: hour(n, self.clock)
+        self.read: Callable[[], str | Awaitable[str]] = lambda: self.assertion
+
+        def issuer(request: httpx2.Request) -> httpx2.Response:
+            self.exchanges.append(
+                {
+                    "url": str(request.url),
+                    "headers": sent_headers(request),
+                    "body": json.loads(request.content),
+                }
+            )
+            return self.respond(len(self.exchanges))
+
+        self._client = client_of(httpx2.MockTransport(issuer))
+        self._minter: WorkloadIdentityMinter | None = None
+
+    @property
+    def minter(self) -> WorkloadIdentityMinter:
+        if self._minter is None:
+            sources = {"pod": IdentitySource(binding=self.bound, read=lambda: self.read())}
+            self._minter = WorkloadIdentityMinter(
+                self._client, sources, lambda: self.clock / 1000, self.reports.append
+            )
+        return self._minter
+
+    async def headers(self) -> dict[str, str]:
+        self.secrets = []
+        headers = await authorize(
+            {"authorization": "caller", "content-type": "application/json"},
+            static_header="authorization",
+            identity=PROFILE,
+            principal=self.principal,
+            minter=self.minter if self.mints else None,
+            scope=SCOPE,
+            candidate_id="OPENAI_API_KEY",
+            sensitive=self.secrets,
+        )
+        assert headers is not None
+        return headers
+
+    async def bearer(self) -> str:
+        return (await self.headers())["authorization"]
+
+
+@pytest.fixture
+async def harness() -> AsyncIterator[Callable[[], Harness]]:
+    async with AsyncExitStack() as stack:
+
+        def client_of(transport: httpx2.MockTransport) -> httpx2.AsyncClient:
+            client = httpx2.AsyncClient(transport=transport)
+            stack.push_async_callback(client.aclose)
+            return client
+
+        yield lambda: Harness(client_of)
+
+
+def assert_fails(error: BaseException, kind: type[RouterError], subkind: str) -> None:
+    assert isinstance(error, kind)
+    data: Any = error.data
+    assert data.subkind == subkind
+    for secret in ("minted", "eyJ", "idp-fixture"):
+        assert secret not in str(error)
+
+
+async def test_a_principal_is_exchanged_once_and_every_secret_it_touches_is_registered(
+    harness: Callable[[], Harness],
+) -> None:
+    h = harness()
+    assert await h.headers() == {
+        "content-type": "application/json",
+        "authorization": "Bearer minted-1",
+    }
+    assert [exchange["url"] for exchange in h.exchanges] == [PROFILE.token_endpoint]
+    for secret in ("minted-1", PRINCIPAL, jwt(1)):
+        assert secret in h.secrets
+    await h.headers()
+    assert len(h.exchanges) == 1
+
+
+async def test_a_failed_exchange_is_retried_ten_seconds_after_it_was_sent_however_long_it_took(
+    harness: Callable[[], Harness],
+) -> None:
+    h = harness()
+
+    # The source read takes 12 s and the failed exchange 5 s: it was sent at 12 s.
+    def slow() -> str:
+        h.clock += 12_000
+        return h.assertion
+
+    def unavailable() -> httpx2.Response:
+        h.clock += 5_000
+        return httpx2.Response(503, json={})
+
+    h.read = slow
+    h.respond = lambda n: unavailable() if n == 1 else hour(n, h.clock)
+    for _ in range(2):
+        with pytest.raises(RouterError) as failed:
+            await h.headers()
+        assert_fails(failed.value, ProviderError, "ServiceUnavailable")
+    assert len(h.exchanges) == 1
+    h.clock += 5_000
+    assert await h.bearer() == "Bearer minted-2"
+    assert h.reports == [
+        "workload identity for OPENAI_WORKLOAD_IDENTITY: source pod: "
+        "credential exchange failed: http status 503",
+        "workload identity for OPENAI_WORKLOAD_IDENTITY: minted",
+    ]
+
+
+async def test_one_deadline_bounds_the_source_read_and_the_exchange(
+    harness: Callable[[], Harness], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = harness()
+
+    # A source that answers at the deadline on the minter's clock is never exchanged.
+    def late() -> str:
+        h.clock += 30_000
+        return h.assertion
+
+    h.read = late
+    with pytest.raises(RouterError) as late_failure:
+        await h.headers()
+    assert_fails(late_failure.value, NetworkError, "Timeout")
+
+    # A source that never answers is cut off by the same deadline.
+    monkeypatch.setattr(workload_identity, "_MINT_TIMEOUT_MS", 50)
+    never = asyncio.Event()
+
+    async def stalled() -> str:
+        await never.wait()
+        return h.assertion
+
+    h.read = stalled
+    h.clock += 10_000
+    with pytest.raises(RouterError) as stalled_failure:
+        await h.headers()
+    assert_fails(stalled_failure.value, NetworkError, "Timeout")
+    assert h.exchanges == []
+
+
+@pytest.mark.parametrize(
+    ("expires_in", "expires_at_s", "served_ms"),
+    [(7200, 600, 570_000), (600, 7200, 570_000), (7200, 36_000, 3_570_000)],
+    ids=["expires_at first", "expires_in first", "the OpenAI hour"],
+)
+async def test_a_token_lives_until_the_earliest_of_its_expiries_and_an_openai_hour(
+    harness: Callable[[], Harness], expires_in: int, expires_at_s: int, served_ms: int
+) -> None:
+    h = harness()
+    h.respond = lambda n: httpx2.Response(
+        200,
+        json={
+            "access_token": f"minted-{n}",
+            "token_type": "Bearer",
+            "expires_in": expires_in,
+            "expires_at": int(h.clock // 1000) + expires_at_s,
+        },
+    )
+    await h.headers()
+    # Served until 30 s before the earliest expiry; the unchanged source is not exchanged.
+    h.clock += served_ms - 1
+    assert await h.bearer() == "Bearer minted-1"
+    await h.minter.settled()
+    h.clock += 1
+    assert await h.bearer() == "Bearer minted-2"
+    assert len(h.exchanges) == 2
+
+
+async def test_concurrent_requests_share_one_exchange(harness: Callable[[], Harness]) -> None:
+    h = harness()
+    bearers = await asyncio.gather(h.bearer(), h.bearer(), h.bearer())
+    assert bearers == ["Bearer minted-1"] * 3
+    assert len(h.exchanges) == 1
+
+
+async def test_an_unbound_source_and_a_host_that_does_not_mint_refuse(
+    harness: Callable[[], Harness],
+) -> None:
+    plain = harness()
+
+    async def with_principal(principal: str | None) -> dict[str, str] | None:
+        return await authorize(
+            {},
+            static_header="authorization",
+            identity=PROFILE,
+            principal=principal,
+            minter=plain.minter,
+            scope=SCOPE,
+            candidate_id="OPENAI_API_KEY",
+            sensitive=[],
+        )
+
+    # Without a principal the key is used.
+    assert await with_principal(None) is None
+    assert await with_principal("") is None
+    # Whitespace is a principal that is set, refused as invalid: it never makes way for the key.
+    with pytest.raises(GatewayError, match="not one JSON object"):
+        await with_principal(" ")
+    unbound = harness()
+    unbound.bound = "ANOTHER_BINDING"
+    not_minting = harness()
+    not_minting.mints = False
+    refusals = [
+        (unbound, "workload identity source pod is not bound to OPENAI_WORKLOAD_IDENTITY"),
+        (not_minting, "workload-identity is not installed on this host"),
+    ]
+    for h, message in refusals:
+        with pytest.raises(GatewayError, match=message) as refused:
+            await h.headers()
+        assert refused.value.kind == "Configuration"
+        assert h.exchanges == []
+
+
+async def test_readiness_admits_a_principal_only_when_it_parses_and_names_a_bound_source(
+    harness: Callable[[], Harness],
+) -> None:
+    minter = harness().minter
+    assert minter.admits(PROFILE, PRINCIPAL)
+    assert not minter.admits(PROFILE, PRINCIPAL.replace('"pod"', '"other"'))
+    assert not minter.admits(PROFILE, '{"source":"pod"}')
+    assert not minter.admits(
+        replace(PROFILE, reference="ANOTHER_BINDING"),
+        PRINCIPAL,
+    )
+
+
+async def test_a_principals_client_id_is_sent_as_client_id(
+    harness: Callable[[], Harness],
+) -> None:
+    h = harness()
+    h.principal = principal_of(clientId="client-fixture")
+    await h.headers()
+    assert h.exchanges[0]["body"]["client_id"] == "client-fixture"
+
+
+async def test_anthropic_spent_identity_tokens_are_kept_until_they_expire_and_fail_closed_past_64(
+    harness: Callable[[], Harness],
+) -> None:
+    anthropic = workload_identity_profile(VECTOR["bindings"]["anthropic.direct"])
+    h = harness()
+    h.bound = anthropic.reference
+    h.respond = lambda n: httpx2.Response(
+        200, json={"access_token": f"sk-ant-oat01-minted-{n}", "expires_in": 1200}
+    )
+
+    def expiring(n: int) -> str:
+        claims = json.dumps({"sub": f"pod-{n}", "exp": int(h.clock // 1000) + 600})
+        payload = base64.urlsafe_b64encode(claims.encode()).decode().rstrip("=")
+        return f"eyJhbGciOiJSUzI1NiJ9.{payload}.sig-{n}"
+
+    async def send(organization: str) -> None:
+        h.principal = json.dumps(
+            {"organizationId": organization, "federationRuleId": "fdrl_fixture", "source": "pod"}
+        )
+        await authorize(
+            {"x-api-key": "caller"},
+            static_header="x-api-key",
+            identity=anthropic,
+            principal=h.principal,
+            minter=h.minter,
+            scope=("tenant", "anthropic-default", "ANTHROPIC_API_KEY"),
+            candidate_id="ANTHROPIC_API_KEY",
+            sensitive=[],
+        )
+
+    # Each principal is its own cache entry, so each exchanges the source's current token.
+    for n in range(1, 65):
+        h.assertion = expiring(n)
+        await send(f"org-{n}")
+    h.assertion = expiring(65)
+    with pytest.raises(GatewayError, match="too many unexpired exchanged tokens"):
+        await send("org-65")
+    assert len(h.exchanges) == 64
+    # Once the spent tokens expire, with five minutes for the issuer's clock, they are forgotten.
+    h.clock += 900_001
+    h.assertion = expiring(66)
+    await send("org-66")
+    assert len(h.exchanges) == 65
+
+
+async def test_a_request_holding_a_valid_token_is_answered_with_it_while_its_refresh_runs(
+    harness: Callable[[], Harness],
+) -> None:
+    h = harness()
+    assert await h.bearer() == "Bearer minted-1"
+    # Past the soft deadline (2370 s), the source has rotated, and its read waits to be released.
+    h.clock += 2_400_000
+    started, released = asyncio.Event(), asyncio.Event()
+
+    async def rotated() -> str:
+        started.set()
+        await released.wait()
+        return jwt(2)
+
+    h.read = rotated
+    request = asyncio.ensure_future(h.bearer())
+    await started.wait()
+    released.set()
+    # A request that waited for the refresh would carry its token, minted-2.
+    assert await request == "Bearer minted-1"
+    await h.minter.settled()
+    assert await h.bearer() == "Bearer minted-2"

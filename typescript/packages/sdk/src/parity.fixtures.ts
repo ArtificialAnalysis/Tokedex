@@ -6,7 +6,7 @@
 // contract (README.md there) and pass the same normalisation vectors.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -331,23 +331,43 @@ export function checkWire(operationId: string, result: unknown): void {
   }
 }
 
-// ── Sharding ─────────────────────────────────────────────────────────────────
+// ── Driver files ─────────────────────────────────────────────────────────────
 
 /**
- * `PARITY_SHARD=<k>/<n>` (CI legs) runs the k-th of n slices of the sorted
- * case ids; unset runs them all. Every driver slices the same way.
+ * The operations whose cases have a test file of their own in the gateway
+ * reference and in the TypeScript driver, so that Vitest runs each driver on
+ * every core. They are the operations most cases start with.
  */
-export function parityShard(env: NodeJS.ProcessEnv = process.env): { readonly index: number; readonly count: number } {
-  const value = env.PARITY_SHARD;
-  if (value === undefined || value === '') return { index: 1, count: 1 };
-  const match = /^([1-9]\d*)\/([1-9]\d*)$/u.exec(value);
-  if (match === null || Number(match[1]) > Number(match[2])) throw new Error('PARITY_SHARD must be <k>/<n> with 1 <= k <= n');
-  return { index: Number(match[1]), count: Number(match[2]) };
+export const OWN_FILE_OPERATIONS = [
+  'responses.create', 'responses.stream', 'chat.completions.create', 'chat.completions.stream', 'messages.create', 'messages.stream',
+] as const;
+/** The file of every case that starts with any other operation. */
+export const OTHER_OPERATIONS = 'other-operations';
+export type DriverFile = (typeof OWN_FILE_OPERATIONS)[number] | typeof OTHER_OPERATIONS;
+export const DRIVER_FILES: readonly DriverFile[] = [...OWN_FILE_OPERATIONS, OTHER_OPERATIONS];
+
+/** The driver file a case runs in: that of its first step's operation. */
+export function driverFile(kase: Pick<ParityCase, 'steps'>): DriverFile {
+  const first = kase.steps[0]!.operation;
+  return OWN_FILE_OPERATIONS.find((operationId) => operationId === first) ?? OTHER_OPERATIONS;
 }
 
-/** The ids, in code-point order, this shard runs. */
-export function shardOf<T extends { readonly id: string }>(cases: readonly T[], shard = parityShard()): T[] {
-  return [...cases].sort((left, right) => codePointOrder(left.id, right.id)).filter((_kase, position) => position % shard.count === shard.index - 1);
+/** A driver file's test file in a driver whose test files start with `prefix`: `responses.create` is `<prefix>responses-create.test.ts`. */
+const driverTestFileName = (prefix: string, file: DriverFile): string => `${prefix}${file.replaceAll('.', '-')}.test.ts`;
+
+/** The names of a driver's test files, one for each driver file. */
+export const driverTestFileNames = (prefix: string): string[] => DRIVER_FILES.map((file) => driverTestFileName(prefix, file));
+
+/**
+ * The driver file a test file runs, which only the test file's own name says.
+ * A test file that named its driver file itself could name another's, run that
+ * one's cases twice and leave its own unrun.
+ */
+export function driverFileOfTestFile(testFileUrl: string, prefix: string): DriverFile {
+  const name = basename(fileURLToPath(testFileUrl));
+  const file = DRIVER_FILES.find((candidate) => driverTestFileName(prefix, candidate) === name);
+  if (file === undefined) throw new Error(`${name} runs no driver file: a driver's test files are ${driverTestFileNames(prefix).join(', ')}`);
+  return file;
 }
 
 // ── Corpus files ─────────────────────────────────────────────────────────────

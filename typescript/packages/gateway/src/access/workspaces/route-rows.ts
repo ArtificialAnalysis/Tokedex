@@ -22,8 +22,9 @@ export const WORKSPACE_ROUTE_ROWS: readonly RouteRow[] = [
   row('POST', `${WS}/resume`, 'workspaces.manage', 'workspace'),
   row('POST', `${WS}/archive`, 'workspaces.manage', 'workspace'),
   row('POST', `${WS}/restore`, 'workspaces.manage', 'workspace'),
-  // Binding a group hands a role to everyone the provider puts in it: a
-  // person's stepped-up session only, never a key.
+  // Binding a group hands a role to everyone the provider puts in it. A
+  // token may stage the change (POST /staged-changes); only a person applies
+  // it, in a stepped-up session, here or on the dashboard's /approve page.
   row('PUT', `${WS}/idp-bindings`, 'idp_bindings.manage', 'workspace', { sessionOnly: true, stepUp: 'always' }),
   // A dry run of POST /control/v1/inference-keys, authorized as that mint
   // is: where its key would land, the caller's own here or the workspace's,

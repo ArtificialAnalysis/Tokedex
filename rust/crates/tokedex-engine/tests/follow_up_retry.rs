@@ -370,7 +370,9 @@ impl Fixture {
 }
 
 fn every_key() -> CredentialLookup {
-    Arc::new(|_| Some("obvious-offline-fixture-key".into()))
+    Arc::new(|name: &str| {
+        (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "obvious-offline-fixture-key".into())
+    })
 }
 
 fn first_turn(model: &str) -> Value {

@@ -86,7 +86,10 @@ async def _smoke_router_discovery(expected: list[str]) -> None:
         raise AssertionError("local SDK discovery must not send a request")
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(no_egress)) as client:
-        async with AsyncRouter(credentials=lambda _: "fixture-key", http_client=client) as router:
+        async with AsyncRouter(
+            credentials=lambda name: None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key",
+            http_client=client,
+        ) as router:
             models = await router.models.list()
         actual = list(dict.fromkeys(row.id for row in models if row.id.startswith("aa/")))
         assert actual == expected

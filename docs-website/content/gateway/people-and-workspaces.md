@@ -155,7 +155,7 @@ A route about one workspace names it, in its path or as `workspaceId`; without o
 
 A Workspace admin chooses their workspace above the list instead, opens the person and changes their role there.
 
-To stop someone for now, open **Danger zone** and choose **Disable**: their sessions end and their keys stop working until you choose **Enable**. **Offboard…** removes their access for good after you review their keys. Disable first when you are unsure, because **Enable** undoes it.
+To stop someone for now, open **Danger zone** and choose **Disable**: their sessions end and their keys stop working until you choose **Enable**. **Offboard…** removes their access for good after you review their keys. Disable first when you are unsure, because **Enable** undoes it. For someone your identity provider provisions, see [People your identity provider provisions](#people-your-identity-provider-provisions).
 
 :::
 
@@ -192,6 +192,26 @@ Giving or changing an Owner, Admin or Workspace admin role, and disabling a pers
 :::
 
 When a workspace role ends, the person's personal keys in that workspace stop with it. Workspace keys keep working, so run applications on workspace keys and a person's departure never stops one. Disabling or offboarding a person needs an organisation Owner or Admin.
+
+## People your identity provider provisions
+
+With [SCIM provisioning](/gateway/scim-provisioning), the identity provider sets a provisioned person's name and address, and whether they are active.
+
+:::when interface=dashboard
+
+**Members** names the provider that provisions them. Under **Danger zone**, **Disable** holds them disabled, whatever the identity provider sends, until you choose **Release hold**. **Hold disabled** does the same for someone the provider has already deactivated. After you release the hold, they are active only while the identity provider says they are.
+
+:::
+
+:::when interface=http
+
+`POST /control/v1/users/<user-id>/disable` holds them disabled, whatever the identity provider sends, and also holds someone the provider has already deactivated. `…/enable` releases the hold, and they are active only while the identity provider says they are. `GET /control/v1/users/<user-id>` shows the provider and the hold under `managedBy`.
+
+:::
+
+- Their name and address change at the identity provider. A rename in the gateway is refused with `409` `managed_by_scim`.
+- An invite from an organisation Owner or Admin to an address the provider provisioned is refused with `409` `email_taken`, even before that person first signs in. A Workspace admin's invite is refused when the person accepts it. Change their access instead.
+- They cannot have emergency sign-in (`409` `managed_by_scim`), so give it to an Owner the identity provider does not provision.
 
 ## Pause or archive a workspace
 

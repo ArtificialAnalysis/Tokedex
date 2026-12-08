@@ -1,10 +1,10 @@
 // The post-SDK gateway-artifact harness, part of the self-host distribution's
-// tests (gateway-image.yml): its unit tests (`*.test.ts`) and the offline
-// artifact runs that drive the built Node CLI and the built Docker image
-// through it (`*.gateway-artifact.ts`). A CI job selects files with a path
-// filter, from typescript/:
+// tests: its unit tests (`*.test.ts`) and the offline artifact runs that drive
+// the built Node CLI and the built Docker image through it
+// (`*.gateway-artifact.ts`). A CI job selects files with a path filter, from
+// typescript/:
 //   pnpm exec vitest run --project self-host:post-sdk .test.ts
-//   pnpm exec vitest run --project self-host:post-sdk built-node-cli. --shard=1/N
+//   pnpm exec vitest run --project self-host:post-sdk built-node-cli.
 //
 // Why it lives here: these files import @tokedex/provider-runtime-assets,
 // @tokedex/codecs and esbuild, which resolve only through this package's
@@ -26,7 +26,7 @@ export default defineTestProject('self-host:post-sdk', HERE, ['*.test.ts', '*.ga
     dir: HERE,
     // node:test ran after hooks in the order they were registered.
     sequence: { hooks: 'list' },
-    // The gateway-artifact part files run their cells concurrently when
+    // The built Node launcher's part files run their cells concurrently when
     // AA_ARTIFACT_CELL_CONCURRENCY is above 1, at most that many at once
     // (artifact-cell-test.ts). They are this project's only concurrent cases.
     ...(process.env.AA_ARTIFACT_CELL_CONCURRENCY === undefined ? {} : { maxConcurrency: Number(process.env.AA_ARTIFACT_CELL_CONCURRENCY) }),

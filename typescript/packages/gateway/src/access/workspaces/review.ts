@@ -83,6 +83,8 @@ export interface ReviewInput {
    * re-applying its rules with a remediation shortens them too.
    */
   readonly scopeWorkspaceId: string | null;
+  /** When set, the review reads only these workspaces' keys, whatever its scope. */
+  readonly reviewWorkspaceIds?: readonly string[];
   readonly before: PolicyDocument;
   readonly after: PolicyDocument;
   readonly keys: readonly AccessKeyRecord[];
@@ -100,6 +102,12 @@ export interface ReviewInput {
    * no model.
    */
   readonly providerReach?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The identity providers whose pushed SCIM groups decide roles: a binding
+   * change reaches the people they provision in its own commit, and everyone
+   * else at their next sign-in.
+   */
+  readonly pushedGroupProviders?: ReadonlySet<string>;
 }
 
 type Json = Record<string, AccessJson>;
@@ -283,6 +291,7 @@ export function computeReview(input: ReviewInput): AccessReview {
     if (key.expiresAt !== null && key.expiresAt <= day) continue;
     const workspaceId = keyWorkspace(key);
     if (workspaceId === null || (input.scopeWorkspaceId !== null && workspaceId !== input.scopeWorkspaceId)) continue;
+    if (input.reviewWorkspaceIds !== undefined && !input.reviewWorkspaceIds.includes(workspaceId)) continue;
     const workspace = reviewedWorkspace(workspaceId);
     const policyBefore = workspace.policyBefore.policy;
     const policyAfter = workspace.policyAfter.policy;
@@ -367,11 +376,18 @@ export function computeReview(input: ReviewInput): AccessReview {
         widening.push({ path: `${at}.idpBindings`, reason: was === undefined ? 'group bound to a role' : 'group bound to a higher role', providerId: binding.providerId, group: binding.group, role: binding.role });
       }
     }
+    // A binding's budget is each member's budget there: raising or removing it widens, lowering it is reviewed as any budget lowered.
+    for (const key of new Set([...held.keys(), ...next.idpBindings.map(bindingKey)])) {
+      const was = held.get(key);
+      const now = next.idpBindings.find((binding) => bindingKey(binding) === key);
+      const binding = now ?? was!;
+      compareBudget(`${at}.idpBindings.${binding.providerId}/${binding.group}.budget`, was?.budget ?? null, now?.budget ?? null, was === undefined);
+    }
     const bound = new Map(next.idpBindings.map((binding) => [bindingKey(binding), binding]));
     for (const binding of previous?.idpBindings ?? []) {
       const becomes = bound.get(bindingKey(binding));
       if (becomes === undefined || WORKSPACE_ROLE_RANK[becomes.role] < WORKSPACE_ROLE_RANK[binding.role]) {
-        bindingsNarrowed.push({ path: `${at}.idpBindings`, providerId: binding.providerId, group: binding.group, before: binding.role, after: becomes?.role ?? null, takesEffect: 'next sign-in' });
+        bindingsNarrowed.push({ path: `${at}.idpBindings`, providerId: binding.providerId, group: binding.group, before: binding.role, after: becomes?.role ?? null, takesEffect: input.pushedGroupProviders?.has(binding.providerId) === true ? 'now for people the provider provisions, next sign-in for others' : 'next sign-in' });
       }
     }
   }
@@ -428,7 +444,7 @@ export function computeReview(input: ReviewInput): AccessReview {
     details: input.details ?? null,
     principal: principalScope(input.principal),
   };
-  const reduces = sorted.keysLosingModels.length + sorted.keysSuspended.length + sorted.limitsLowered.length + budgetsLowered.length + newlyNonCompliant.length + bindingsNarrowed.length + providersNarrowed.length + sorted.remediationEffects.length > 0;
+  const reduces = reducesAccess({ ...sorted, budgetsLowered, newlyNonCompliant: content.newlyNonCompliant, bindingsNarrowed, providersNarrowed });
   return {
     object: 'access_review',
     kind: input.kind,
@@ -464,9 +480,21 @@ export function reviewJson(review: AccessReview): AccessJson {
   return JSON.parse(JSON.stringify(review)) as AccessJson;
 }
 
-/** 409 `review_required`: the change reduces access, and nobody acknowledged it. */
+type Narrowing = Pick<AccessReview, 'keysLosingModels' | 'keysSuspended' | 'limitsLowered' | 'budgetsLowered' | 'newlyNonCompliant' | 'bindingsNarrowed' | 'providersNarrowed' | 'remediationEffects'>;
+
+function reducesAccess(review: Narrowing): boolean {
+  return review.keysLosingModels.length + review.keysSuspended.length + review.limitsLowered.length + review.budgetsLowered.length
+    + review.newlyNonCompliant.length + review.bindingsNarrowed.length + review.providersNarrowed.length + review.remediationEffects.length > 0;
+}
+
+/**
+ * 409 `review_required`: nobody acknowledged a change that reduces access, or
+ * one of the kinds always reviewed (a pause, an archive, a binding change, a
+ * policy file) that may only widen it.
+ */
 export function reviewRequired(review: AccessReview): AccessApiError {
-  return new AccessApiError('review_required', 'this change reduces access: review it, then send its digest as acknowledge', { extra: { review: reviewJson(review) } });
+  const why = reducesAccess(review) ? 'this change reduces access' : 'this kind of change is always reviewed';
+  return new AccessApiError('review_required', `${why}: review it, then send its digest as acknowledge`, { extra: { review: reviewJson(review) } });
 }
 
 /** 409 `review_stale`: something the review depended on moved; here is the fresh one. */

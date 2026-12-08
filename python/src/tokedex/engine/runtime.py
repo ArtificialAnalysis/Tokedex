@@ -81,7 +81,7 @@ from tokedex.codecs.public import (
     native_messages_snapshot,
 )
 from tokedex.codecs.xai import normalized_xai_error_body
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.json import is_array, is_json_object_text, is_object
 from tokedex.core._internal.runner_shared import BackoffAborted, admitted_error, default_sleep
 from tokedex.core._internal.sensitive import resolve_sensitive_values
 from tokedex.core._internal.streams import closing_stream
@@ -177,6 +177,7 @@ from tokedex.engine.request_admission import (
     admit_provider_state,
     admit_replay_capabilities,
     native_admission_issues,
+    omit_refused_stop,
     pin_forced_choice_effort,
     pin_tools_effort,
     required_input_capabilities,
@@ -210,6 +211,14 @@ from tokedex.engine.tool_custody import has_handles as has_public_tool_handles
 from tokedex.engine.tool_custody import restore as restore_tool_custody
 from tokedex.engine.tool_custody import supports as supports_tool_custody
 from tokedex.engine.vertex_hosts import assert_vertex_bindings, mixes_continuation_domains
+from tokedex.engine.workload_identity import (
+    IdentitySource,
+    WorkloadIdentityMinter,
+    principal_set,
+    workload_identity_of,
+    workload_identity_use,
+)
+from tokedex.engine.workload_identity import authorize as workload_identity_authorize
 from tokedex.providers import bedrock_converse as converse_host
 from tokedex.providers.canonical import (
     NativeDecoder,
@@ -266,6 +275,14 @@ class _RouteAttempts:
     retry_in_place: bool = True
     # The number, from zero, of the visit's native call the pending wait comes before.
     pending_attempt: int = 0
+    # Each dispatched attempt's failure, its route and the model it was for, oldest first.
+    dispatched_failures: list[tuple[_RouteKey, str, Exception]] = dataclass_field(
+        default_factory=list[tuple[_RouteKey, str, Exception]]
+    )
+    # The failure classes that move a walk on to the next model.
+    fallback_classes: set[str] = dataclass_field(default_factory=set[str])
+    # The walk tried every candidate and the last failure would have moved it on.
+    walk_exhausted: bool = False
 
     def begin(self, path: _RouteKey) -> None:
         self.native_calls += 1
@@ -1028,6 +1045,7 @@ class CompiledEngine:
         sleep: EngineSleep | None = None,
         provider_order: Mapping[str, Sequence[str]] | None = None,
         providers: Sequence[str] | None = None,
+        identity_sources: Mapping[str, IdentitySource] | None = None,
     ) -> None:
         # Immutable cached bytes become fresh objects before serving state is added.
         self._sleep: EngineSleep = sleep or _engine_sleep
@@ -1115,6 +1133,11 @@ class CompiledEngine:
         self._owns_client = http_client is None
         self._client = http_client or httpx2.AsyncClient(follow_redirects=False, timeout=120.0)
         self._oauth = OAuthTokens(self._client, now)
+        self._workload_identity = (
+            None
+            if identity_sources is None
+            else WorkloadIdentityMinter(self._client, identity_sources, now)
+        )
         self._snowflake = snowflake_keypair.SnowflakeJwts(now)
         self._fetch_document = fetch_document
         self._analyses: dict[tuple[str, str], RequestAnalysis] = {}
@@ -1404,6 +1427,8 @@ class CompiledEngine:
 
     async def close(self) -> None:
         await self._oauth.close()
+        if self._workload_identity is not None:
+            await self._workload_identity.close()
         if self._owns_client:
             await self._client.aclose()
 
@@ -1950,6 +1975,7 @@ class CompiledEngine:
             "effectiveBehaviorBindings",
             "fidelityAdmission",
             "reviewedDegradationApprovals",
+            "stopSequencesRefused",
         }
         if protocol in _NATIVE_REASONING_PARAMETERS:
             excluded_facts.update(("hostDefaultReasoningEffort", "thinkingBudgetLevels"))
@@ -2305,6 +2331,18 @@ class CompiledEngine:
             )
         return True
 
+    def _key_ready(self, deployment: Json, reference: str) -> bool:
+        """A principal that is set decides alone: ready where this host mints for it."""
+        identity = workload_identity_of(deployment)
+        principal = None if identity is None else self.credential(identity.reference)
+        if identity is not None and workload_identity_use(principal_set(principal)).principal:
+            return (
+                self._workload_identity is not None
+                and principal is not None
+                and self._workload_identity.admits(identity, principal)
+            )
+        return self.credential(reference) is not None
+
     def deployment_ready(self, deployment: Json) -> bool:
         if not deployment.get("enabled", False):
             return False
@@ -2330,7 +2368,7 @@ class CompiledEngine:
                 and (
                     self._dual_ready(deployment, reference["reference"])
                     if self._dual(deployment)
-                    else self.credential(reference["reference"]) is not None
+                    else self._key_ready(deployment, reference["reference"])
                 )
             )
         except Exception:
@@ -3139,7 +3177,9 @@ class CompiledEngine:
             if deployment.get("_custom")
             else self._member_capabilities(group, deployment)
         )
-        request, losses = project_request(request, deployment, own, caps)
+        request, losses = project_request(
+            request, deployment, own, caps, policy, defaulted=defaulted, preserved=preserved
+        )
         admit_replay_capabilities(
             request, deployment["operation"]["providerDialectId"], group["groupId"], caps
         )
@@ -3168,6 +3208,9 @@ class CompiledEngine:
         forced_loss = pin_forced_choice_effort(request, deployment, own, policy)
         if forced_loss is not None:
             losses.append(forced_loss)
+        stop_loss = omit_refused_stop(request, deployment, own, policy)
+        if stop_loss is not None:
+            losses.append(stop_loss)
         fmt = request.get("text", {}).get("format", {}) if request.get("text") else Json()
         if deployment["operation"]["providerDialectId"] == CHAT and fmt.get("type") in {
             "json_object",
@@ -3860,6 +3903,7 @@ class CompiledEngine:
         eligible = set(model_group["fallbackEligibleFailureClasses"]) if model_group else set[str]()
         if self._passthrough:
             eligible.update(_PASSTHROUGH_FALLBACK)
+        attempts.fallback_classes = eligible
         if not model_group and len(roots) > 1:
             for group in self._reachable_groups(roots):
                 routing = group.get("routing", {})
@@ -3954,6 +3998,7 @@ class CompiledEngine:
                         # A member that refused another domain's signature refuses it again.
                         if attempts.signer_refusals.get(path) == member["deploymentId"]:
                             break
+            attempts.walk_exhausted = True
 
         return candidates()
 
@@ -4832,6 +4877,18 @@ class CompiledEngine:
                 assert isinstance(output, ModelInvocationResult | ModelStreamEvent)
                 yield output
 
+    def _custody_holder(self, request: Json, dialects: tuple[str, ...]) -> bool:
+        """Whether custody could hold this request's tool calls. A public tool
+        handle needs its lease only there: any other Group, such as a Claude
+        Group a client switched to after Gemini made the call, never had its
+        state, so the handle is an opaque call id."""
+        try:
+            groups, _ = self._plan(request["model"], dialects, request=request)
+        except (GatewayError, FidelityError):
+            # The route's own refusal follows when candidates are planned.
+            return True
+        return any(supports_tool_custody(group) for group in groups)
+
     async def _open_tool_custody(
         self,
         public_input: list[Json],
@@ -4910,7 +4967,12 @@ class CompiledEngine:
         request, resume, reservation = await self._resume(original, token, accounts, options.cancel)
         public_input = items(request)
         tool_resume: StoredContinuation | None = None
-        if len(dialects) == 1 and dialects[0] in {CHAT, MESSAGES}:
+        if (
+            len(dialects) == 1
+            and dialects[0] in {CHAT, MESSAGES}
+            and has_public_tool_handles(public_input)
+            and self._custody_holder(request, dialects)
+        ):
             request, tool_resume = await restore_tool_custody(
                 request,
                 dialects[0],
@@ -5546,6 +5608,7 @@ class CompiledEngine:
                         await self._attempt_error(error, deployment, group, token, started)
                     last = error
                     attempts.last_error = error
+                    attempts.dispatched_failures.append((route, group["publicModelId"], error))
                     # A provider running its own fallback chain is not retried in place.
                     attempts.retry_in_place = attempt.native_fallback is None
                     classification = self._failure(error, deployment if provider_boundary else None)
@@ -5596,7 +5659,7 @@ class CompiledEngine:
                         )
                     return
             if last:
-                raise last
+                raise self._with_earlier_failure(last, attempts) if model_group else last
             if refused_storage:
                 raise ResponseContinuationInputTooLargeError()
             if refusal:
@@ -5605,6 +5668,31 @@ class CompiledEngine:
         finally:
             if isinstance(reservation, ResponseReservation):
                 await reservation.release()
+
+    def _with_earlier_failure(self, error: Exception, attempts: _RouteAttempts) -> Exception:
+        """A later ModelGroup member's own failure, such as a provider 400, still decides
+        the answer when it ends the walk; the earlier member's failure is reported beside
+        it, not hidden. One of the same kind adds nothing the answer does not say."""
+        # The earlier candidate's failure: a retry within the Group that ended the walk is
+        # that Group's own, as the answer already says.
+        earlier = next(
+            (
+                (model, cause)
+                for route, model, cause in reversed(attempts.dispatched_failures)
+                if route != attempts.last_failure
+            ),
+            None,
+        )
+        ended = (
+            not attempts.walk_exhausted
+            or attempts.last_failure is None
+            or attempts.failures.get(attempts.last_failure) not in attempts.fallback_classes
+        )
+        if not ended or earlier is None or self._failure(earlier[1]) == self._failure(error):
+            return error
+        model, cause = earlier
+        error.args = (f"{error}; an earlier model, {model}, failed first: {cause}", *error.args[1:])
+        return error
 
     @staticmethod
     def _refuse_background(request: Json) -> None:
@@ -5854,7 +5942,11 @@ class CompiledEngine:
         attempt.sensitive_values.extend(sensitive)
         attempt.account_digest = digest
         if attempt.request_betas and deployment["operation"]["providerDialectId"] == MESSAGES:
-            headers["anthropic-beta"] = ",".join(attempt.request_betas)
+            # A beta the authorization set (a minted token's) stays last, after the request's own.
+            own = [beta for beta in headers.pop("anthropic-beta", "").split(",") if beta]
+            headers["anthropic-beta"] = ",".join(
+                [*(beta for beta in attempt.request_betas if beta not in own), *own]
+            )
         return {**attempt.cache_headers, **headers}
 
     @property
@@ -5867,6 +5959,13 @@ class CompiledEngine:
             self.credential,
             self._binding_credentials,
         )
+
+    def principal_used(self, deployment: Json) -> bool:
+        """Whether a workload identity principal authorizes this deployment in place of its key."""
+        try:
+            return self._accounts.principal_used(deployment)
+        except Exception:
+            raise GatewayError("Configuration", "Request authorization is unavailable") from None
 
     async def deployment_connection(
         self,
@@ -5897,6 +5996,45 @@ class CompiledEngine:
             snowflake_user = snowflake_keypair.checked_user(
                 self.credential(profile["userReference"])
             )
+        identity = (
+            workload_identity_of(deployment) if profile["type"] in STATIC_AUTH_KINDS else None
+        )
+        principal = None
+        if identity is not None:
+            try:
+                principal = self.credential(identity.reference)
+            except Exception:
+                raise GatewayError(
+                    "Configuration", "Request authorization is unavailable"
+                ) from None
+        # A principal that is set authorizes alone: the key beside it is never read.
+        if identity is not None and workload_identity_use(principal_set(principal)).principal:
+            reference = deployment["credentialResolverRef"]["reference"]
+            sensitive = list(slot_values)
+            minted = await workload_identity_authorize(
+                {"content-type": "application/json", **slot_headers},
+                static_header=profile["header"],
+                identity=identity,
+                principal=principal,
+                minter=self._workload_identity,
+                scope=(self.authority["tenantId"], deployment["providerTenantId"], reference),
+                candidate_id=reference,
+                sensitive=sensitive,
+                cancel=cancel,
+            )
+            if minted is not None:
+                if (
+                    deployment["operation"]["providerDialectId"] == MESSAGES
+                    and messages_envelope(deployment) is None
+                ):
+                    minted["anthropic-version"] = "2023-06-01"
+                return (
+                    endpoint,
+                    slot_headers,
+                    minted,
+                    sensitive,
+                    self._accounts.declared_digest(deployment),
+                )
         credential, digest = await self._accounts.resolve(deployment, accounts)
         # A SigV4 profile's Bedrock API key stands in for an incomplete key pair:
         # its secret is read only once the key id is set, and a read that fails refuses.
@@ -5916,10 +6054,14 @@ class CompiledEngine:
             and bearer is None
         ):
             raise GatewayError("Configuration", "provider credential is unavailable")
+        # A JSON document (a workload-identity principal, a service-account key) is never a key.
         if (
             credential
             and profile["type"] in STATIC_AUTH_KINDS
-            and any(character in credential for character in "\r\n\0")
+            and (
+                any(character in credential for character in "\r\n\0")
+                or is_json_object_text(credential)
+            )
         ):
             raise GatewayError(
                 "Configuration", "provider credential resolver did not return a valid string"

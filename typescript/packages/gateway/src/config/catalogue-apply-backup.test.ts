@@ -7,8 +7,7 @@ import { predecessorStore } from './predecessor-store.fixtures.js';
 import { leastBusyAuthoring } from './retired-catalogue-shapes.fixtures.js';
 import { authoringDigest } from '../compiled/admin-configuration.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
-import { defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
-import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
+import { builtInRouterTestAuthority, defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
 import { disabledAdminEntries } from '../compiled/admin-lifecycle.js';
 import { runAdminCommand } from '../compiled/admin-command.js';
 import type { Backends } from '../runtime/backends.js';
@@ -39,7 +38,7 @@ test('catalogue apply saves the replaced catalogue document and its report names
   const current = defaultTestAuthority();
   const old = withCatalogue(current, (catalogue) => { catalogue.models.push({ modelId: 'synthetic-retired-model', displayName: 'Synthetic retired model' }); });
   const { report } = await apply(old, current);
-  assert.deepEqual(report.modelsRemoved, ['synthetic-retired-model']);
+  assert.deepEqual(report.modelsRemoved, [], 'a catalogue Model no public id serves is no model removed');
   assert.equal(report.comparisonUnavailable, undefined);
 });
 
@@ -61,7 +60,7 @@ test('catalogue apply over a catalogue this build cannot read still names the ba
 });
 
 test('a minimal report counts detached routers in its disabled entries, as a full report does', async () => {
-  const current = createInstalledCompiledGatewayAuthority();
+  const current = builtInRouterTestAuthority();
   const old = withCatalogue(current, (catalogue) => { catalogue.models[0] = { ...catalogue.models[0], retiredField: true }; });
   const f = await predecessorStore(old, { current });
   const backends = { configStore: f.open(), auditJournal: createInMemoryAuditJournal() } as unknown as Backends;

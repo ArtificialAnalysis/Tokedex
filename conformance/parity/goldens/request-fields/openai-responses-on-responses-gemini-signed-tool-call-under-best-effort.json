@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "request-fields/openai-responses-on-responses-gemini-signed-tool-call-under-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture-responses",
+          "input": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "type": "function_call",
+              "call_id": "call_gemini",
+              "name": "lookup",
+              "arguments": "{}",
+              "extra_content": {
+                "google": {
+                  "thought_signature": "U0lHLUZJWFRVUkU="
+                }
+              }
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_gemini",
+              "output": "found"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "4d857ec6ee5cce35f8fb53a556027224ff327ad0b250a52401956155de6bc5a8"
+}

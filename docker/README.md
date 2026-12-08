@@ -15,7 +15,7 @@ docker run -d \
   -p 127.0.0.1:4000:4000 \
   -e TOKEDEX_MASTER_KEY=example-master-key-replace-before-use \
   -v tokedex-data:/home/node/.tokedex \
-  tokedex/gateway:0.1.1
+  tokedex/gateway:latest
 ```
 
 Open the [dashboard](http://127.0.0.1:4000) and sign in with the master key you passed to `docker run`. Save that key for subsequent starts.
@@ -40,7 +40,7 @@ For access from other machines, configure HTTPS and the gateway's public URL. [H
 | --- | --- |
 | `0.1.1` | A specific published release |
 | `next` | The most recently published prerelease |
-| `latest` | The most recently published stable release, available after the first stable publication |
+| `latest` | The most recently published stable release |
 | `amd64-<version>` / `arm64-<version>` | Architecture-specific images |
 
 Use a specific version or image digest to choose exactly which release runs. Release tags follow the GitHub version with the leading `v` removed. [Releases](https://github.com/ArtificialAnalysis/tokedex/releases)
@@ -54,7 +54,7 @@ docker stop tokedex-gateway
 docker start tokedex-gateway
 ```
 
-To upgrade, review the target release and back up your state, pull its image, then recreate the container with the same volume and master key. Changing `TOKEDEX_MASTER_KEY` changes the key used to sign in at the next start. For the volume backup and restore commands, choose **Docker** under **Run with**. [Backup and restore](https://tokedex.artificialanalysis.ai/gateway/backup-restore)
+To upgrade, back up your state, pull the new image, run its read-only catalogue check against the volume, then recreate the container with the same volume and master key. [Upgrades](https://tokedex.artificialanalysis.ai/gateway/upgrades) gives the commands. Changing `TOKEDEX_MASTER_KEY` changes the key used to sign in at the next start. For the volume backup and restore commands, choose **Docker** under **Run with**. [Backup and restore](https://tokedex.artificialanalysis.ai/gateway/backup-restore)
 
 The quick start uses embedded storage for one gateway. Shared Postgres and Redis backends and a Helm chart are available for larger deployments. [Shared-state deployment](https://github.com/ArtificialAnalysis/tokedex/blob/main/docs/self-host.md) · [Kubernetes installation](https://github.com/ArtificialAnalysis/tokedex/blob/main/helm/tokedex/README.md)
 
