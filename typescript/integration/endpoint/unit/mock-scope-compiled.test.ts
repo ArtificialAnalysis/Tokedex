@@ -72,7 +72,7 @@ test("unadvertised compaction retains every cell but requires only executable re
       route.contextWindowTokens === undefined
     );
   });
-  assert.ok(expectedLimited.length > 0);
+  assert.ok(expectedCells.some((cell) => isCompactionScenario(cell.scenario)));
   const limited = scope.cells.filter((cell) =>
     scope.families.get(cell.id)?.has("expected_target_limitation"),
   );
@@ -173,17 +173,13 @@ describe("compiled targets resolve every scope; the coding-review target is refu
     );
   });
   test("replay exposure gates tool keys by each exact mixed-route candidate capability", async () => {
+    // OpenAI serves no native Chat Group, so any host's native Chat Group is
+    // the template; its fixture members are OpenAI's.
     const source = base.authority!.deploymentGroups.find(
       (group) =>
         group.clientDialectId === "openai.chat-completions" &&
         group.operation.providerDialectId === "openai.chat-completions" &&
-        group.deploymentIds.some((id) =>
-          base.authority!.deployments.some(
-            (deployment) =>
-              deployment.deploymentId === id &&
-              deployment.providerId === "openai",
-          ),
-        ),
+        group.capabilities?.includes("tools.function-roundtrip") === true,
     )!;
     const deployment = base.authority!.deployments.find((entry) =>
       source.deploymentIds.includes(entry.deploymentId),
@@ -208,6 +204,7 @@ describe("compiled targets resolve every scope; the coding-review target is refu
       deployments: groups.map((group) => ({
         ...deployment,
         deploymentId: group.deploymentIds[0]!,
+        providerId: "openai",
         enabled: true,
         // Same upstream, different exact candidates/native wires: route-wide
         // capability aggregation would wrongly predict Chat tool recordings.
@@ -396,6 +393,23 @@ test("compiled targets use only their own pins and exact refusal rules", async (
       assert.equal(pinnedCell(cellId, targetKind), ownPin(cellId), cellId);
     }
     assert.ok(new RegExp(scope.nameFilter, "u").test(runnable), targetKind);
+    const implicitChoice = scope.cells.filter((cell) => {
+      if (
+        cell.protocol !== "chat-completions" ||
+        !["copilot-cli", "stirrup-agent"].includes(cell.client) ||
+        !(
+          cell.scenario === "agent-tool-turn" ||
+          isCompactionScenario(cell.scenario)
+        )
+      )
+        return false;
+      const members = cellRoute(scope, cell)?.deployments;
+      return (
+        members !== undefined &&
+        members.length > 0 &&
+        members.every((member) => member.requiresExplicitToolChoice)
+      );
+    });
     // Only a rule drawn from compiled evidence expects a compiled refusal.
     assert.deepEqual(
       scope.cells
@@ -407,31 +421,15 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         .map((cell) => cell.id)
         .sort(),
       [
-        "agent-native-compaction::stirrup-agent::chat-completions::openai/gpt-6-luna::strict",
-        "agent-tool-turn::stirrup-agent::chat-completions::openai/gpt-6-luna::strict",
-        // Copilot's strict Chat turns on gpt-6-luna, refused at $.reasoning.effort as main's own Group refuses them.
-        "agent-native-compaction::copilot-cli::chat-completions::openai/gpt-6-luna::strict",
-        "agent-tool-turn::copilot-cli::chat-completions::openai/gpt-6-luna::strict",
+        ...implicitChoice.map((cell) => cell.id),
         "agent-native-compaction::copilot-cli::responses::google/gemini-3.8-flash::strict",
         "agent-native-compaction::codex-cli::responses::x-ai/grok-4.7::strict",
         "agent-tool-turn::codex-cli::responses::x-ai/grok-4.7::strict",
-        // The string-function bridge cannot enforce Copilot's custom grammar.
-        // Batch 4's grok-4.5 Responses Group is the same bridge: its member
-        // binds tools.function-roundtrip and takes a custom tool only through
-        // the custom-tool-as-string-function degradation, so admissionRefusals
-        // draws the same refusal from the compiled evidence. grok-4.20 and
-        // grok-4.3 bind no function roundtrip at all and so are refused a rung
-        // earlier, with the tool-roundtrip reason, which this cell list has
-        // never carried.
-        "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.5::best_effort",
-        "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::best_effort",
       ].sort(),
       targetKind,
     );
     // Only these served compaction cells expect their client to report no
-    // native compaction, each as main's own Group of the model does (gemini-3.8-flash, with
-    // none on main, as gpt-6-luna does), and
-    // nothing else may pass in their place.
+    // native compaction. Each must report precisely the client limitation.
     const limited = scope.cells.filter((cell) =>
       fixtureValue(scope.families.get(cell.id)).has(
         "expected_client_limitation",
@@ -442,16 +440,16 @@ test("compiled targets use only their own pins and exact refusal rules", async (
       [
         "agent-native-compaction::copilot-cli::messages::google/gemini-3.8-flash::best_effort",
         "agent-native-compaction::copilot-cli::messages::openai/gpt-6-luna::best_effort",
-        "agent-native-compaction::copilot-cli::messages::x-ai/grok-4.5::best_effort",
       ],
       targetKind,
     );
     for (const fidelity of ["strict", "best_effort"]) {
       for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
         const cellId = `${scenario}::copilot-cli::messages::minimax/minimax-m4::${fidelity}`;
-        assert.deepEqual(
-          [...fixtureValue(scope.families.get(cellId))],
-          ["expected_public_contract_rejection"],
+        // The Chat-native model has no pinned Copilot Messages cell.
+        assert.equal(
+          scope.cellIds.includes(cellId),
+          false,
           `${cellId} ${targetKind}`,
         );
       }

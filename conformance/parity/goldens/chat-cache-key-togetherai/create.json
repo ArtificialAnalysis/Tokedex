@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "chat-cache-key-togetherai/create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017-fast",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "prompt_cache_key": "fixture-session"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017-fast--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+          "x-tokedex-provider": "togetherai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "deepseek/deepseek-v4.1-flash-1017-fast",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.together.ai/v1/chat/completions",
+      "body": {
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "prompt_cache_key": "b2086496a1ff6c1c04dc0b4973828592c203dcf6d30144c7bee54b5352998676",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "deepseek/deepseek-v4.1-flash-1017-fast",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "0dfe02c2122df06e6ad3ed8aaa088606723793a556597c9e3bfc310e1438c225"
+}

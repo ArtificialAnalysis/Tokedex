@@ -38,9 +38,7 @@ Json = dict[str, Any]
             },
             [
                 "$.background",
-                "$.providerOptions.openai.moderation",
-                "$.providerOptions.openai.prediction",
-                "$.providerOptions.openai.safetyIdentifier",
+                "$.providerOptions.openai",
                 "$.reasoning.budgetTokens",
                 "$.reasoning.summary",
                 "$.reasoning.context",

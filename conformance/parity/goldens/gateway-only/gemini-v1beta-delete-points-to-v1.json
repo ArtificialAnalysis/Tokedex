@@ -36,5 +36,5 @@
       "message": "this gateway serves the Gemini API under /v1, not /v1beta: set the Google SDK's apiVersion to 'v1'"
     }
   },
-  "caseDigest": "924621eb27c039208562a25fa1e1257bcbbf890ed1bffe6eed806f6e3cfc5d3a"
+  "caseDigest": "a0c3c3ec0a4d52aeaef00fbdeda73388d7085cd6755ebaaf7079db67be345201"
 }

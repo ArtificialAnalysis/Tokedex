@@ -1711,6 +1711,14 @@ describe("Anthropic canonical codec", () => {
       assert.equal(unnamed["output_config"], undefined);
     });
 
+    it("gives an effort above the ladder the top budget where the record carries output_config.effort, which sends the effort itself", () => {
+      for (const effort of ["xhigh", "max"] as const) {
+        const wire = bestEffort(adaptive(MANUAL_BUDGET_MODEL, effort), MANUAL_BUDGET_AND_EFFORT);
+        assert.deepEqual(wire["thinking"], { type: "enabled", budget_tokens: 16_384 }, effort);
+        assert.deepEqual(wire["output_config"], { effort }, effort);
+      }
+    });
+
     it("leaves adaptive thinking byte-for-byte unchanged on ids that carry it", () => {
       for (const model of ["claude-opus-5", "claude-sonnet-5", "claude-fable-5-1"]) {
         for (const effort of [undefined, "low", "max"] as const) {

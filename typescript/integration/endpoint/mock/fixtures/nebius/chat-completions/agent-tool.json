@@ -3,6 +3,73 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "nebius",
   "responses": {
+    "MiniMaxAI/MiniMax-M3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. After reading the output, call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nLet me execute the command first.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_1a18d9300665cbdd_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_1a18d9300665cbdd",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "MiniMaxAI/MiniMax-M3",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_1a18d9300665cbdd",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.8-27B": {
       "body": {
         "choices": [
@@ -38,13 +105,7 @@
         "id": "chatcmpl_mock_7822c5b31f1613ac",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 34,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 34, "start": 0, "version": "default" }]
         },
         "model": "Qwen/Qwen3.8-27B",
         "moderation": null,
@@ -62,10 +123,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -107,13 +165,7 @@
         "id": "chatcmpl_mock_b68b2be581de4313",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 96,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 96, "start": 0, "version": "default" }]
         },
         "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "moderation": null,
@@ -272,6 +324,71 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3-Ultra-550b-a55b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning_content": "The user is asking me to use the exec_command tool exactly once with `printf AA_MATRIX_TOOL_731`, then call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array. Let me do that.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_1e039804f7137a90_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1e039804f7137a90",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/Nemotron-3-Ultra-550b-a55b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_1e039804f7137a90",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "nvidia/Nemotron-3.5-Super-VL": {
       "body": {
         "choices": [
@@ -337,6 +454,119 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3_5-Lightning": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning": "We need to run printf \"AA_MATRIX_TOOL_731\". Use bash tool with command \"printf AA_MATRIX_TOOL_731\". Then read stdout, and reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The output should include the string and the statement. Probably like: \"AA_MATRIX_TOOL_731 97 is prime\". But they say \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So final answer should contain both. We'll run the tool.",
+              "reasoning_content": "We need to run printf \"AA_MATRIX_TOOL_731\". Use bash tool with command \"printf AA_MATRIX_TOOL_731\". Then read stdout, and reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The output should include the string and the statement. Probably like: \"AA_MATRIX_TOOL_731 97 is prime\". But they say \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So final answer should contain both. We'll run the tool.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_025853c55cf88923_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_025853c55cf88923",
+        "kv_transfer_params": null,
+        "model": "nvidia/Nemotron-3_5-Lightning",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning": "We need to execute command \"printf AA_MATRIX_TOOL_731\". Then read its output. Then call finish with reason \"AA_MATRIX_TOOL_731\" and paths [].\n\nWe must use exec_command exactly once. We'll do that.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_466c6915820b17fe_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": 200012,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_466c6915820b17fe",
+        "kv_transfer_params": null,
+        "model": "openai/gpt-oss-120b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_466c6915820b17fe",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "reflection/beam": {
       "body": {
         "choices": [
@@ -372,13 +602,7 @@
         "id": "chatcmpl_mock_ff527147926a7abb",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 70,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 70, "start": 0, "version": "default" }]
         },
         "model": "reflection/beam",
         "moderation": null,
@@ -396,10 +620,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -441,13 +662,7 @@
         "id": "chatcmpl_mock_7ac9306abaab9577",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 102,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 102, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3",
         "moderation": null,
@@ -465,10 +680,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -507,22 +719,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     }
   },

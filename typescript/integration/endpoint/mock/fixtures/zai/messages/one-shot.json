@@ -1,0 +1,41 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "zai",
+  "responses": {
+    "glm-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:a0af8c3469611baf0",
+            "thinking": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n\nThis is a simple extraction task. The identifier is AA_MATRIX_ONE_SHOT_419.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier in the message is AA_MATRIX_ONE_SHOT_419.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_a0af8c3469611baf",
+        "model": "glm-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

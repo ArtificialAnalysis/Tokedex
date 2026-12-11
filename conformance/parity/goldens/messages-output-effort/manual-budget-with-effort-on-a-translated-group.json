@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-output-effort/manual-budget-with-effort-on-a-translated-group",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "google/gemini-3.1-pro-preview",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 8192,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 4096
+          },
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "invalid_request",
+            "type": "invalid_request_error",
+            "message": "invalid request"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 400,
+    "error": {
+      "code": "invalid_request",
+      "type": "invalid_request_error",
+      "message": "invalid request"
+    }
+  },
+  "caseDigest": "4b19560d3f9040efab5bbd2c1d8b32b7f12ef78a67f10db7b2679d3f47266259"
+}

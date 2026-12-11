@@ -80,44 +80,127 @@ function tagsFromHeader(value: string | undefined): ReadonlyArray<string> | unde
 // The client headers a session is grouped by, in order; the first present wins:
 // - the gateway's own;
 // - those the recorded coding clients send on every request
-//   (conformance/fixtures/cli_protocol_turns.json);
+//   (conformance/fixtures/cli_protocol_turns.json, request-session.fixtures.json);
 // - those other clients send by default: OpenCode 2 to every provider (a
 //   subagent's request carries its parent session's id, so it joins that session),
 //   goose, and LiteLLM's and Helicone's session headers, which OpenHands and
 //   other agent SDKs send;
 // - last, the generic `x-session-id`, which OpenCode also sends: OpenCode 1
 //   sends only that to providers other than its own.
-// Nothing else a client sends names a session; the body's `metadata.user_id`
-// never does.
 const SESSION_HEADERS: ReadonlyArray<readonly [string, RequestSession['source']]> = [
   ['x-tokedex-trajectory-id', 'header'],
   ['x-claude-code-session-id', 'claude-code'],
   ['session-id', 'codex'],
   ['thread-id', 'codex'],
   ['x-opencode-session', 'opencode'],
+  // Grok Build's session id is empty on the request that titles a new session.
+  ['x-grok-session-id', 'grok-build'],
+  ['x-vibe-session-id', 'mistral-vibe'],
+  // Mirror names its session in a header on Chat Completions only.
+  ['x-mirror-session-id', 'mirror'],
   ['agent-session-id', 'goose'],
   ['x-litellm-session-id', 'litellm'],
   ['helicone-session-id', 'helicone'],
   ['x-session-id', 'session-header'],
 ];
+
+// Recorded clients that name their session only in the request body, known by
+// the user agent they send. A body field names a session for these clients
+// alone: other clients put an account in `metadata.user_id`, or one prompt
+// cache key on every conversation.
+const SESSION_BODY_IDS: ReadonlyArray<readonly [userAgentPrefix: string, RequestSession['source'], read: (body: Readonly<Record<string, unknown>>) => unknown]> = [
+  // On Responses, Mirror's prompt cache key is the session's id.
+  ['mirror-cli', 'mirror', (body) => body['prompt_cache_key']],
+  // Kimi Code sends its session id as the Responses prompt cache key, or as Messages' metadata.user_id.
+  ['kimi-code-cli/', 'kimi-code', (body) => body['prompt_cache_key'] ?? kimiMetadataSession(body['metadata'])],
+];
+
+function kimiMetadataSession(metadata: unknown): string | undefined {
+  if (metadata === null || typeof metadata !== 'object') return undefined;
+  const user = (metadata as Record<string, unknown>)['user_id'];
+  return typeof user === 'string' && user.startsWith('session_') ? user : undefined;
+}
+
 // The client's id is kept for search up to this length; the session id hashes all of it.
 const MAX_CLIENT_SESSION_ID_LENGTH = 256;
+
+/** The tag a request carries when a connected coding agent sent it. */
+const AGENT_TAG_PREFIX = 'agent:';
 
 /**
  * The session a request belongs to: the id its client gave the session,
  * namespaced by who authenticated it, so two keys naming one id never share a
  * session and no caller can add to another's. Without a namespace (a caller
  * that did not authenticate) there is none.
+ *
+ * A coding agent that names no session (its request carries an `agent:` tag and
+ * no session header) is grouped by its conversation's opening instead: the system
+ * prompt and first user message every later request of the task repeats. Only
+ * requests that offer tools are a task's turns; a side request such as a title
+ * carries none, and joins no session rather than starting one of its own.
  */
-export function requestSessionOf(header: (name: string) => string | undefined, namespace: string | undefined): RequestSession | undefined {
+export function requestSessionOf(header: (name: string) => string | undefined, namespace: string | undefined, body?: unknown): RequestSession | undefined {
   if (namespace === undefined) return undefined;
-  for (const [name, source] of SESSION_HEADERS) {
-    const clientTrajectoryId = optionalHeader(header(name));
-    if (clientTrajectoryId === undefined) continue;
+  const session = (source: RequestSession['source'], clientTrajectoryId: string): RequestSession => {
     const digest = createHash('sha256').update(namespace).update('\0').update(source).update('\0').update(clientTrajectoryId).digest('hex');
     return { id: `ses_${digest.slice(0, 32)}`, source, clientTrajectoryId: clientTrajectoryId.slice(0, MAX_CLIENT_SESSION_ID_LENGTH) };
+  };
+  let namesSessions = false;
+  for (const [name, source] of SESSION_HEADERS) {
+    const value = header(name);
+    namesSessions ||= value !== undefined;
+    const clientTrajectoryId = optionalHeader(value);
+    if (clientTrajectoryId !== undefined) return session(source, clientTrajectoryId);
+  }
+  const fields = body !== null && typeof body === 'object' && !Array.isArray(body) ? body as Readonly<Record<string, unknown>> : undefined;
+  if (fields === undefined) return undefined;
+  const userAgent = header('user-agent') ?? '';
+  for (const [prefix, source, read] of SESSION_BODY_IDS) {
+    if (!userAgent.startsWith(prefix)) continue;
+    const value = read(fields);
+    const clientTrajectoryId = typeof value === 'string' ? optionalHeader(value) : undefined;
+    if (clientTrajectoryId !== undefined) return session(source, clientTrajectoryId);
+  }
+  // A client that sends a session header but leaves it empty is between sessions.
+  if (namesSessions || !Array.isArray(fields['tools']) || fields['tools'].length === 0) return undefined;
+  const agent = tagsFromHeader(header('x-tokedex-tags'))?.find((tag) => tag.startsWith(AGENT_TAG_PREFIX));
+  const opening = agent === undefined ? undefined : conversationOpening(fields);
+  if (agent === undefined || opening === undefined) return undefined;
+  const fingerprint = createHash('sha256').update(agent).update('\0').update(opening.system).update('\0').update(opening.user).digest('hex');
+  return session('fingerprint', `fp_${fingerprint.slice(0, 32)}`);
+}
+
+/**
+ * The system prompt and first user message of a Chat Completions, Responses or
+ * Messages request, or none without a user message to start from.
+ */
+function conversationOpening(body: Readonly<Record<string, unknown>>): { readonly system: string; readonly user: string } | undefined {
+  const system: string[] = [];
+  if (typeof body['instructions'] === 'string') system.push(body['instructions']);
+  if (body['system'] !== undefined) system.push(contentText(body['system']));
+  const turns = Array.isArray(body['messages']) ? body['messages'] : Array.isArray(body['input']) ? body['input'] : undefined;
+  if (turns === undefined) return typeof body['input'] === 'string' && body['input'] !== '' ? { system: system.join('\n'), user: body['input'] } : undefined;
+  for (const turn of turns) {
+    if (turn === null || typeof turn !== 'object') continue;
+    const { role, content } = turn as Record<string, unknown>;
+    if (role === 'system' || role === 'developer') system.push(contentText(content));
+    else if (role === 'user') {
+      const user = contentText(content);
+      return user === '' ? undefined : { system: system.join('\n'), user };
+    }
   }
   return undefined;
+}
+
+/** The text of a message's content: a string, or its text parts in order. */
+function contentText(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.flatMap((part) => {
+    if (part === null || typeof part !== 'object') return [];
+    const text = (part as Record<string, unknown>)['text'];
+    return typeof text === 'string' ? [text] : [];
+  }).join('\n');
 }
 
 /**
@@ -187,6 +270,8 @@ export async function observabilityContextForRequest(
   // authenticated, normalized to `Bearer <token>`.
   authorization = req.header('authorization'),
   caller: ObservabilityCaller = VERIFIER_CALLER,
+  // The request's JSON body as the client sent it, for clients that name a session only there.
+  body?: unknown,
 ): Promise<ObservabilityBase> {
   const trajectoryId = optionalHeader(req.header('x-tokedex-trajectory-id'));
   const traceId = optionalHeader(req.header('x-tokedex-trace-id'));
@@ -214,7 +299,7 @@ export async function observabilityContextForRequest(
     keyLabel = caller.key.keyId;
     attribution = otelAttributionOf(caller.key);
   }
-  const session = requestSessionOf((name) => req.header(name), caller.kind === 'verifier' ? keyHash : sessionNamespaceOf(attribution, undefined));
+  const session = requestSessionOf((name) => req.header(name), caller.kind === 'verifier' ? keyHash : sessionNamespaceOf(attribution, undefined), body);
   const trace = resolveRequestTrace(
     {
       trace: req.header('x-tokedex-trace'),

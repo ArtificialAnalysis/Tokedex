@@ -79,5 +79,15 @@ export function createCompiledOpenAiCompatibleClient(opts: CompiledOpenAiCompati
     // A host's media part reaches only a deployment reviewed to read that medium.
     ...(host?.mediaInput?.audio !== undefined && binds('behavior.chat.audio-input.v1') ? { audioInput: host.mediaInput.audio } : {}),
     ...(host?.mediaInput?.video !== undefined && binds('behavior.chat.video-input.v1') ? { videoInput: host.mediaInput.video } : {}),
+    ...(binds('behavior.chat.omit-blank-tool-reasoning.v1') ? { omitBlankToolReasoning: true as const } : {}),
+    ...(binds('behavior.chat.explicit-function-strict-default.v1') ? { explicitFunctionStrictDefault: true as const } : {}),
+    ...(binds('behavior.chat.kimi-tool-call-ids.v1') ? { kimiToolCallIds: true as const } : {}),
+    ...(binds('behavior.chat.tool-call-format-instruction.v1') ? { toolCallFormatInstruction: true as const } : {}),
+    ...(binds('behavior.chat.unfenced-tool-calls.v1') ? { unfencedToolCalls: true as const } : {}),
+    ...(binds('behavior.chat.tool-message-text.v1') ? { toolMessageText: true as const } : {}),
+    ...(binds('behavior.chat.json-tool-call-format-instruction.v1') ? { jsonToolCallFormatInstruction: true as const } : {}),
+    ...(binds('behavior.chat.disable-thinking-switch.v1') ? { disableThinkingSwitch: true as const } : {}),
+    ...(binds('behavior.chat.single-call-turns.v1') ? { singleCallTurns: true as const } : {}),
+    ...(binds('behavior.chat.leading-system-message.v1') ? { systemMessages: 'leading-only' as const } : {}),
   }, opts.requestGuard);
 }

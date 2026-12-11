@@ -140,7 +140,7 @@ if (validating && validation !== 'none') {
     fail('supported predecessor target does not match installed authoring; regenerate the reviewed catalogue and its supported predecessors together');
   }
   const { buildValidatedAuthority, buildValidatedWorkerArtifact } = await import('../dist/build-worker-artifact.js');
-  workerArtifact = buildValidatedWorkerArtifact(contents);
+  workerArtifact = buildValidatedWorkerArtifact(contents, routerAuthority ?? undefined);
   if (validation === 'full') buildValidated = buildValidatedAuthority(contents, workerArtifact);
 }
 

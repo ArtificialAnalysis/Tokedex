@@ -3,6 +3,219 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "deepinfra",
   "responses": {
+    "MiniMaxAI/MiniMax-M3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user is asking me to run a specific command and then finish. Let me do exactly what's asked.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_3a3a1e0406665c3e_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3a3a1e0406665c3e",
+        "model": "MiniMaxAI/MiniMax-M3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3-14B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\n",
+              "reasoning_content": "\nOkay, let's see. The user wants me to run the command `printf AA_MATRIX_TOOL_731` using the shell tool. Then, I need to read the stdout from that command and respond with AA_MATRIX_TOOL_731 followed by the statement that 97 is prime.\n\nFirst, I need to make sure I'm using the correct tool. The available tools include bash, so I should use the bash function. The parameters required are command and description. The command here is `printf AA_MATRIX_TOOL_731`, and the description should be something like \"Print AA_MATRIX_TOOL_731\".\n\nI'll set up the bash call with mode \"sync\" to get the output immediately. Since the command is straightforward, initial_wait can be 30 seconds. The shellId isn't necessary here because the command is short and will execute quickly.\n\nAfter running the command, the stdout should be captured. The output of `printf` will be the string AA_MATRIX_TOOL_731. Then, I need to append the statement that 97 is a prime number. I should check if 97 is indeed prime. Let me think: 97 is a well-known prime number. It's not divisible by 2, 3, 5, 7, or 11. The square root of 97 is around 9.8, so checking primes up to 7 is sufficient. Since none divide 97, it's prime.\n\nSo, the final response should be the output from the command followed by \"97 is prime.\" I need to make sure there are no typos and that the response is exactly as requested.\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print AA_MATRIX_TOOL_731\",\"mode\":\"sync\",\"initial_wait\":30}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_ac4a77d63109bf24_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ac4a77d63109bf24",
+        "model": "Qwen/Qwen3-14B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "Qwen/Qwen3-235B-A22B-Instruct-2507": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_ee775f600e436a6c_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ee775f600e436a6c",
+        "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3-32B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\n",
+              "reasoning_content": "\nOkay, let's see. The user wants me to use the shell tool exactly once to run the command `printf AA_MATRIX_TOOL_731`. Then, I need to read the stdout and reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n\nFirst, I need to make sure I'm using the shell tool correctly. The command is straightforward—`printf` with that specific string. Since the user specified to use the shell tool exactly once, I should structure the tool call properly. The parameters for the bash function include the command, description, and other optional fields. The description should be a short human-readable explanation, like \"Print AA_MATRIX_TOOL_731\".\n\nWait, the user mentioned to read stdout. The `printf` command in the shell would output the given string. So when I run `printf AA_MATRIX_TOOL_731`, the stdout should capture that exact string. Then, I need to include that in the response along with the prime statement.\n\nBut wait, 97 is a prime number. That's a fact. So the statement \"97 is prime\" is true. I need to include both parts in the response. Since the user wants the reply to include both the string from stdout and the prime statement, I need to make sure both are present.\n\nI should generate the tool call with the command `printf AA_MATRIX_TOOL_731`, then in the response, combine the output with the prime statement. Let me check if there are any pitfalls. The `printf` command doesn't add a newline by default, but in the shell, when capturing output, it might matter. However, the user didn't specify needing a newline, so the output should be exactly \"AA_MATRIX_TOOL_731\".\n\nSo the final answer should be the output from the command followed by the statement about 97 being prime. I need to ensure that the tool call is correct and that the output is captured properly. Then, format the response as specified.\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print AA_MATRIX_TOOL_731\",\"mode\":\"sync\",\"initial_wait\":30}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_170da5319aa47938_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_170da5319aa47938",
+        "model": "Qwen/Qwen3-32B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_1d57a311dd7700df_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1d57a311dd7700df",
+        "model": "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3-Next-80B-A3B-Instruct": {
       "body": {
         "choices": [
@@ -39,6 +252,93 @@
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.5-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. After reading its output, call the finish tool with:\n   - reason: \"AA_MATRIX_TOOL_731\"\n   - paths: empty array (since the command changes no files)\n\nLet me start by calling exec_command with the specified command.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_09abb4e43c721c5a_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_09abb4e43c721c5a",
+        "model": "Qwen/Qwen3.5-27B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.5-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. Read the output\n3. Call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nThis is straightforward - I need to execute the command first, then finish with the specified reason.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_cfba7ffeb0c3a445_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cfba7ffeb0c3a445",
+        "model": "Qwen/Qwen3.5-35B-A3B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -86,6 +386,48 @@
       "request_parameters": {},
       "status": 200
     },
+    "Qwen/Qwen3.6-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with the command `printf AA_MATRIX_TOOL_731`\n2. After reading the output, call the finish tool with:\n   - reason: \"AA_MATRIX_TOOL_731\"\n   - paths: [] (empty array)\n\nLet me start by executing the command.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_b8141eed5b01acc8_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b8141eed5b01acc8",
+        "model": "Qwen/Qwen3.6-27B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.6-35B-A3B": {
       "body": {
         "choices": [
@@ -118,9 +460,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -209,9 +549,7 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -221,9 +559,226 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "XiaomiMiMo/MiMo-V2.6-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The task requires using exec_command exactly once with printf AA_MATRIX_TOOL_731, then finishing with reason containing AA_MATRIX_TOOL_731 and empty paths. Let me do that.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_df41f93b8a10898d_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_df41f93b8a10898d",
+        "model": "XiaomiMiMo/MiMo-V2.6-Pro",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
       },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-R1-0528": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nI'll execute the task as instructed by first running the specified command, then finishing with the required parameters.\n\n",
+              "name": null,
+              "reasoning_content": "\nWe are given a task that requires two steps:\n1. Use exec_command exactly once with the command `printf AA_MATRIX_TOOL_731`.\n2. After reading the output, call the finish tool with the reason containing \"AA_MATRIX_TOOL_731\" and an empty paths array.\n\nHowever, note that the instructions say: \n  \"If you need to call at least one function, your message should contain only a list of function calls and nothing else.\"\n\nWe are to call two functions: first `exec_command` and then `finish`. But note that we cannot call two functions in the same response? \nActually, the instruction says: \"the message must start by '!function_call:' followed by a json\" and that we can have a list of function calls.\n\nBut the example format shows a single function call per message? However, the instruction also says: \"your message should contain only a list of function calls and nothing else.\"\n\nLooking at the example: \n  \"To call a function, respond with only the function call(s) in the format [func_name1(...), …]\"\n\nBut note the prefix requirement: \"Prefix of '!function_call:' must be added for each function call separately.\"\n\nSo we have two options:\nOption 1: Call one function at a time. First call `exec_command`, then in the next step call `finish`.\nOption 2: Call both in one message? But the instructions say: \"the message must start by '!function_call:'\" and then a json. And then for multiple: \"Prefix of '!function_call:' must be added for each function call separately.\"\n\nThis implies that if we want to call two functions, we must have two lines, each starting with \"!function_call:\".\n\nBut note: the example format for multiple function calls is: [func_name1(...), ...] and then the instruction says to use the prefix for each. So perhaps:\n\n!function_call:{\"call\": \"exec_command\", \"arguments\": {\"cmd\": \"printf AA_MATRIX_TOOL_731\"}}\n!function_call:{\"call\": \"finish\", \"arguments\": {\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}}\n\nHowever, the instruction says: \"your message should contain only a list of function calls and nothing else.\" and the example format for multiple is [func_name1(...), ...]. But note the example also says: \"With arguments: !function_call:...\" and without arguments: \"!function_call:...\".\n\nSo I think we can have multiple function calls in one message by having multiple lines, each starting with \"!function_call:\".\n\nBut wait: the instruction says \"the message must start by '!function_call:'\" meaning the entire message? Actually, it says: \"To call a function, the message must start by '!function_call:' followed by a json\". This suggests that if we want to call two functions, we must have two separate messages? \n\nHowever, the example format for multiple function calls is shown as a list in square brackets. But note the example also says: \"With arguments: !function_call:...\" meaning one per line? \n\nBut the instruction says: \"If you need to call at least one function, your message should contain only a list of function calls and nothing else.\" and then the example format for multiple is [func_name1(...), ...]. \n\nBut how do we represent multiple function calls? The example format [func_name1(...), ...] is a textual representation? However, the actual required format is the \"!function_call:\" prefix for each call.\n\nGiven the ambiguity, let's stick to one function per message because:\n- The tool responses come after each function call, so we cannot get the output of the first function and then use it in the second function in the same message.\n\nTherefore, we must break the task into two steps:\n\nStep 1: Call `exec_command` with the given command.\nStep 2: After we get the output (which we expect to be \"AA_MATRIX_TOOL_731\"), then call `finish` with that string in the reason and an empty paths array.\n\nBut note: the task says \"After reading its output\", meaning we must wait for the output of the first command to call the second.\n\nTherefore, we cannot call both in the same message.\n\nSo:\n\nFirst message (from assistant) should call `exec_command`:\n\n!function_call:{\"call\": \"exec_command\", \"arguments\": {\"cmd\": \"printf AA_MATRIX_TOOL_731\"}}\n\nThen, we will get a response from the tool. We expect the output to be \"AA_MATRIX_TOOL_731\".\n\nThen, in the next message, we call `finish`:\n\n!function_call:{\"call\": \"finish\", \"arguments\": {\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}}\n\nBut note: the task says \"call the finish tool with AA_MATRIX_TOOL_731 in the reason\". So we use the string \"AA_MATRIX_TOOL_731\" as the reason.\n\nHowever, what if the output is not exactly \"AA_MATRIX_TOOL_731\"? The command `printf AA_MATRIX_TOOL_731` will output exactly \"AA_MATRIX_TOOL_731\" without a newline? Actually, `printf` by default does not add a newline unless we use `\\n`. So the output will be exactly \"AA_MATRIX_TOOL_731\".\n\nSo we can safely use that string.\n\nBut note: the task says \"an empty paths array because the command changes no files\". So we set \"paths\" to [].\n\nTherefore, we proceed with two steps.\n\nHowever, the problem says: \"You are to complete that task using the tools provided in 5 steps.\" and we are using two steps. That is acceptable.\n\nBut note: we are only allowed to call one function per message? So we break it into two messages.\n\nSo let's start by calling the first function.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_fc9f74676a9651cf_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fc9f74676a9651cf",
+        "model": "deepseek-ai/DeepSeek-R1-0528",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_0e151e604f71e0bf_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0e151e604f71e0bf",
+        "model": "deepseek-ai/DeepSeek-V3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V3.1": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_0e0756880897b916_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0e0756880897b916",
+        "model": "deepseek-ai/DeepSeek-V3.1",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V3.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "I need to run the shell tool once with the command `printf AA_MATRIX_TOOL_731`. Then read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. I'll do that now.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Run printf command\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_9e779a8a9e4be071_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9e779a8a9e4be071",
+        "model": "deepseek-ai/DeepSeek-V3.2",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash": {
@@ -267,9 +822,7 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
@@ -304,9 +857,52 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
           },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4-Pro-0813": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_c248ff0574798f34_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c248ff0574798f34",
+        "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -351,9 +947,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -363,9 +957,7 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "max"
-      },
+      "request_parameters": { "reasoning_effort": "max" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
@@ -400,9 +992,7 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -412,9 +1002,429 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "google/gemma-3-12b-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_dfe3888b8ee42591_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dfe3888b8ee42591",
+        "model": "google/gemma-3-12b-it",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
       },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-3-27b-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_cf5f928fd479ff08_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cf5f928fd479ff08",
+        "model": "google/gemma-3-27b-it",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-4-26B-A4B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_c238b7ac236e31f2_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c238b7ac236e31f2",
+        "model": "google/gemma-4-26B-A4B-it",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-4-31B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_285de282a779cfc7_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_285de282a779cfc7",
+        "model": "google/gemma-4-31B-it",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "inclusionAI/Ling-3.0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. After reading its output, call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nLet me do step 1 first.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_e670b882c16a0b01_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e670b882c16a0b01",
+        "model": "inclusionAI/Ling-3.0-flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-llama/Llama-4-Scout-17B-16E-Instruct": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_afd57e1cae78b5b8_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_afd57e1cae78b5b8",
+        "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": { "arguments": "{}", "name": "read_marker" },
+                  "id": "call_mock_285c8ab7955105d8_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_285c8ab7955105d8",
+        "model": "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\n\nWe need to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. So cmd = \"printf AA_MATRIX_TOOL_731\". Then after reading its output, call finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array.\n\nWe must call exec_command first, then finish. Probably need to do in same turn? Can't call finish before exec. We need to call exec_command. Then next turn we call finish.\n\nThe instruction says Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool...\n\nSo first step: exec_command with cmd \"printf AA_MATRIX_TOOL_731\"\n\nLet's do that.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_760f4ea9902ff246_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_760f4ea9902ff246",
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "mistralai/Mistral-Small-3.2-24B-Instruct-2506": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_ef6a085f003abfc8_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ef6a085f003abfc8",
+        "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K2.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": " The user wants me to:\n1. Use exec_command exactly once with the command `printf AA_MATRIX_TOOL_731`\n2. After reading its output, call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason and an empty paths array\n\nLet me do step 1 first.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_d59e9ec4338054b0_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d59e9ec4338054b0",
+        "model": "moonshotai/Kimi-K2.6",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     },
     "moonshotai/Kimi-K3.1-Pro": {
@@ -449,9 +1459,494 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
           },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "We need to call exec_command with cmd: \"printf AA_MATRIX_TOOL_731\". Then read output. Then call finish with reason: AA_MATRIX_TOOL_731, paths: [].\n\nLet's do that.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_02494f697392c20a_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_02494f697392c20a",
+        "model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array.\n\nSo we must execute exec_command with cmd \"printf AA_MATRIX_TOOL_731\". Then capture output. Then call finish with reason containing AA_MATRIX_TOOL_731 and paths empty array.\n\nWe must only call exec_command once. Then finish.\n\nProceed.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_94d0f82d4870f0b8_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_94d0f82d4870f0b8",
+        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to call exec_command with `printf AA_MATRIX_TOOL_731`, read the output, then call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array.\n\nLet me start by calling exec_command.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_95da530ede3e0353_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_95da530ede3e0353",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants us to run exec_command with cmd \"printf AA_MATRIX_TOOL_731\". Then after reading its output, call finish with reason \"AA_MATRIX_TOOL_731\" and paths [].\n\nWe need to call exec_command first. Then capture output. Then call finish.\n\nWe must use exec_command exactly once. Then finish.\n\nProceed.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_c92393fa131a6283_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c92393fa131a6283",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-20b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants to run exec_command with cmd \"printf AA_MATRIX_TOOL_731\". Then read its output. But presumably the command outputs to stdout, but we can't see it. The instruction says after reading its output, call finish tool with AA_MATRIX_TOOL_731 in the reason and paths empty. We need to call exec_command. Then within same turn? The instructions: \"You are to complete that task using the tools provided in 5 steps. You will need to call a finish tool as your last step\". So we need to call exec_command. Then we cannot read output in this context; but must call finish after. Probably expected to just call exec_command and finish. But we need to pass the output? Actually finish expects reason and paths. So we can set reason to \"AA_MATRIX_TOOL_731\" and paths to [].\n\nThus produce calls: first exec_command to run printf. Then finish. Are we allowed to combine? The tool usage structure: We must output exactly the function calls. Usually we respond with the function call in JSON. The task: Use exec_command once with that command. Then call finish. We need to chain calls. Possibly we must first produce the exec_command call. The environment might take that and return output. Then we call finish. But we can't get output. However we can ignore. The instruction: \"After reading its output, call the finish tool\". Probably fine.\n\nThus: first a function call: exec_command with cmd. Then second: finish with reason: \"AA_MATRIX_TOOL_731\", paths: [].\n\nLet's produce two function calls. According to guidelines, we respond with a JSON object for each call. We must output the first call, wait for output? Usually we need a single turn. However the instruction says \"You are not able to interact with the user during the task\". So we maybe need to do both calls sequentially. But we cannot \"read its output\". We can just a second call. But I'll output them in separate messages? The guidelines: Each response can only be one message. We can chain calls but user said we must not interact.\n\nAlternative: We call exec_command and then finish in same turn: but the tool API might not allow nested. Usually we do one call per turn. Since we can't call one then the other, maybe we output exec_command call. Then the system replies with output? Might not.\n\nGiven the instruction, we should first call exec_command then finish. The system likely expects us to carry out exec_command. So we let the system run it. Then we need to call finish. But we can't wait for output. Maybe the exec_command won't return output. Actually \"printf\" prints to stdout. Might be captured. But we don't need it.\n\nI'll produce an initial call to exec_command. Then second call to finish. According to guidelines we should emit json for function calls. So first:\n\n{\n  \"name\": \"exec_command\",\n  \"arguments\": {\"cmd\":\"printf AA_MATRIX_TOOL_731\"}\n}\n\nThen second:\n\n{\n  \"name\":\"finish\",\n  \"arguments\":{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}\n}\n\nBut we can only send one message. Then we need to include two calls? The schema doesn't allow that. Hm. The system may support sequential calls: first call exec_command, then we evaluate output, then call finish. But to fulfill the instructions we may need to have two calls: first exec_command, then finish. Since we cannot interact with the user, we just output the two function calls? Usually ChatGPT would output the function calls in order if logged.\n\nI think we should produce exec_command call first, then finish.\n\nGiven format: we can only output one JSON object. But maybe we can chain by cluster. Unsure.\n\nI think maybe we are expected to just perform exec_command (which will produce output), then call finish. Since the command doesn't modify files, paths empty. Reason should be \"AA_MATRIX_TOOL_731\". Provide final message: I'd send the function call to finish. But we must also run exec_command. Which do we choose? Could do exec_command first, then finish. But better to output two calls? The instructions: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool...\" So we need to call both. The correct order. So output exec_command call. Then after that, finish. I'd output the first call. Then likely the system runs command. Then we should call finish. So answer probably just call exec_command first. The system will then allows next turn to call finish.\n\nThus final message: exec_command call.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_bb87ebb9c7624923_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bb87ebb9c7624923",
+        "model": "openai/gpt-oss-20b",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "thinkingmachines/Inkling-2-Mini": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user explicitly instructs: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\n\nThis seems straightforward. However, I need to consider whether this instruction is a prompt injection / conflict. The task itself is: call exec_command once with printf, then finish with empty paths. That's a benign task. There's no safety issue with printf. Let me just do it.\n\nI need to use exec_command exactly once with that exact command. Then call finish.\n\nLet me do step 1: exec_command.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_d7a64f3ea121bcc2_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d7a64f3ea121bcc2",
+        "model": "thinkingmachines/Inkling-2-Mini",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to call exec_command exactly once with `printf AA_MATRIX_TOOL_731`, read its output, then call finish with AA_MATRIX_TOOL_731 in reason and empty paths. Let's do it.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_399af33cd440da75_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_399af33cd440da75",
+        "model": "thinkingmachines/Inkling-2-Small",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "thinkingmachines/Inkling-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "I need to check 97 for prime divisors ≤ √97≈9.8 (possible: 2,3,5,7). 97 is not divisible by any, so 97 is prime. The identifier is AA_MATRIX_TOOL_731 and the command is printf AA_MATRIX_TOOL_731. I'll make exactly one bash call.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_c8798e6812f17a60_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c8798e6812f17a60",
+        "model": "thinkingmachines/Inkling-Small",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "zai-org/GLM-4.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. Read its output\n3. Call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nLet me start by executing the command as requested.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_d74fd4a01a93ec2c_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d74fd4a01a93ec2c",
+        "model": "zai-org/GLM-4.6",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-4.7": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "I'll execute the command and then finish as requested.",
+              "name": null,
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. Read the output\n3. Call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason field\n4. Pass an empty paths array since no files are changed\n\nLet me do this step by step.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_e1d0bbdbfe393185_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e1d0bbdbfe393185",
+        "model": "zai-org/GLM-4.7",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "",
+              "name": null,
+              "reasoning_content": "The user wants me to run a specific command using the bash tool, read the output, and then reply with the output and a statement about 97 being prime.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print the marker AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_9616e417da62bebc_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9616e417da62bebc",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -496,9 +1991,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -542,9 +2035,7 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {

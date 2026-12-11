@@ -48,6 +48,63 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "The user wants me to:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nLet me first run the command to see what it outputs.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_922050138b55c959_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_922050138b55c959",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 95,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

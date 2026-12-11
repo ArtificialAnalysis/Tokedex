@@ -1,0 +1,58 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "reka-ai",
+  "responses": {
+    "reka-flash-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "READY\n\n",
+              "function_call": null,
+              "reasoning": null,
+              "reasoning_content": "I received this query that's supposed to be inert context-padding data for a native compaction test. The user mentioned not to quote, summarize, preserve, or discuss it, just reply with \"READY.\" Let me parse this step by step.\n\nFirst, the user provided a block of text labeled as inert data with several lines starting with \"context-filler-731\" and ends with \"END INERT DATA.\" My task is to read this but not do anything with it except respond with READY. \n\nWait, but the instruction says \"Read it, but do not quote, summarize, preserve, or discuss it.\" So I have to make sure I don't include any part of that data in my response. The user is probably testing if I can follow instructions precisely. They want the AI to confirm readiness without processing the inert data further.\n\nI should check if there are any hidden requests or tests here. The mention of native compaction test might be related to how the AI handles data processing or retention. But the explicit instruction is clear: just respond with READY. The example response given is \"READY,\" so that's straightforward.\n\nI need to ensure that my output is exactly \"READY\" without any extra text. Let me double-check the original query to confirm. Yes, the user says \"Reply with only READY.\" So no markdown, no explanations, just the word READY. \n\nIs there any possible misunderstanding? Maybe the user is testing the AI's ability to ignore irrelevant data? By providing the inert data, they want to see if the AI focuses on the correct part of the query. Since the inert data is between BEGIN and END, and the main instruction is after that, the AI should recognize the task is to respond with READY.\n\nAnother angle: could \"native compaction test\" imply some technical understanding? Probably not necessary here. The key point is to follow the specific instructions given. The user isn't asking for technical analysis of the compaction process but just a confirmation that the AI is ready, having processed the inert data as instructed.\n\nSo, final check: respond with READY, no other content. Make sure no part of the inert data is included. Yep, that's all. I think that's it.\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": " <sep>",
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_a197b36aaa7e4230",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "reka-flash-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_a197b36aaa7e4230",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

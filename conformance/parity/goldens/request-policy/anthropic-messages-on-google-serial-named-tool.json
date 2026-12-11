@@ -69,5 +69,5 @@
       "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls"
     }
   },
-  "caseDigest": "5768b58dc8ef81c969418a7633056cf5c7ee09aa9179274c2d18480b4b6b6fe5"
+  "caseDigest": "122106039179f2ad73417aea69e23179aea39fe693c077553b23b8102b1c657e"
 }

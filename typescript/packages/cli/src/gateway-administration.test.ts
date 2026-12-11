@@ -26,7 +26,7 @@ test('the old local commands are an unknown command and never echo their argumen
 });
 
 test('the schema has no local commands and the root help names the gateway verbs', () => {
-  const schema = JSON.parse(spawnSync(process.execPath, [bin, 'schema', '--json'], { encoding: 'utf8' }).stdout) as { data: { schema: { root: { children: Array<{ name: string }> } } } };
+  const schema = JSON.parse(spawnSync(process.execPath, [bin, 'schema', '--json'], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }).stdout) as { data: { schema: { root: { children: Array<{ name: string }> } } } };
   assert.ok(!schema.data.schema.root.children.some((child) => child.name === 'local'));
   const help = spawnSync(process.execPath, [bin, '--help'], { encoding: 'utf8' }).stdout;
   assert.match(help, /`tokedex-gateway --help`/u);

@@ -178,7 +178,7 @@ describe('OpenAI-compatible host rows', () => {
   it('admits DigitalOcean catalogue authority with Bearer authentication and reasoning replay', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => host.providerId === 'digitalocean'), {
       providerId: 'digitalocean', displayName: 'DigitalOcean', catalogueAdmission: true, origin: 'https://inference.do-ai.run', pathPrefix: '/v1',
-      credential: 'DIGITALOCEAN_API_KEY', reasoningReplayField: 'reasoning_content',
+      credential: 'DIGITALOCEAN_API_KEY', promptCacheKeyBody: true, reasoningReplayField: 'reasoning_content',
     });
     const { provider, calls } = hostClient('digitalocean', 'https://inference.do-ai.run');
     await send(provider, { ...REPLAY, maxOutputTokens: 20 });
@@ -451,7 +451,8 @@ describe('DeepInfra', () => {
   it('posts under /v1/openai with DEEPINFRA_API_KEY and replays reasoning_content', () => {
     assert.deepEqual(row, {
       providerId: 'deepinfra', displayName: 'DeepInfra', catalogueAdmission: true, origin: 'https://api.deepinfra.com', pathPrefix: '/v1/openai',
-      credential: 'DEEPINFRA_API_KEY', reasoningReplayField: 'reasoning_content', mediaInput: { audio: 'input-audio' },
+      credential: 'DEEPINFRA_API_KEY', promptCacheKeyBody: true, reasoningReplayField: 'reasoning_content', mediaInput: { audio: 'input-audio' },
+      systemMessages: 'merge-leading',
     });
   });
 
@@ -477,7 +478,7 @@ describe('CoreWeave', () => {
   it('pins the Chat-only transport without optional conventions', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => String(host.providerId) === 'coreweave'), {
       providerId: 'coreweave', displayName: 'CoreWeave', catalogueAdmission: true, origin: 'https://api.inference.wandb.ai',
-      pathPrefix: '/v1', credential: 'COREWEAVE_API_KEY', reasoningReplayField: 'reasoning_content',
+      pathPrefix: '/v1', credential: 'COREWEAVE_API_KEY', instructionsRole: 'system', reasoningReplayField: 'reasoning_content',
     });
     const { provider, calls } = hostClient('coreweave', 'https://api.inference.wandb.ai');
     await send(provider, { ...REPLAY, maxOutputTokens: 17 });
@@ -566,10 +567,11 @@ describe('Baseten', () => {
 });
 
 describe('Together', () => {
-  it('admits catalogue authority with the Chat-only wire and no optional conventions', async () => {
+  it('admits catalogue authority with the Chat-only wire, instructions as system', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => String(host.providerId) === 'togetherai'), {
       providerId: 'togetherai', displayName: 'Together', catalogueAdmission: true, origin: 'https://api.together.ai',
-      pathPrefix: '/v1', credential: 'TOGETHERAI_API_KEY', reasoningReplayField: 'reasoning_content',
+      pathPrefix: '/v1', credential: 'TOGETHERAI_API_KEY', promptCacheKeyBody: true, instructionsRole: 'system',
+      reasoningReplayField: 'reasoning_content',
     });
     const { provider, calls } = hostClient('togetherai', 'https://api.together.ai');
     await send(provider, { ...REPLAY, maxOutputTokens: 17 });
@@ -597,6 +599,8 @@ for (const { providerId, displayName, origin, credential, capField, catalogueAdm
     it(`pins the Chat wire, catalogue admission ${catalogueAdmission}`, async () => {
       assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => String(host.providerId) === providerId), {
         providerId, displayName, catalogueAdmission, origin, pathPrefix: '/v1', credential,
+        ...(providerId === 'nebius' || providerId === 'parasail' || providerId === 'siliconflow' ? { instructionsRole: 'system' } : {}),
+        ...(providerId === 'siliconflow' ? { systemMessages: 'merge-leading' } : {}),
         reasoningReplayField: 'reasoning_content', ...(capField === 'max_tokens' ? { maxTokensField: capField } : {}),
       });
       const { provider, calls } = hostClient(providerId, origin);
@@ -654,7 +658,7 @@ for (const row of [
   { providerId: 'sambanova', displayName: 'SambaNova', origin: 'https://api.sambanova.ai', pathPrefix: '/v1', credential: 'SAMBANOVA_API_KEY', capField: 'max_completion_tokens', replayField: 'reasoning_content' },
   { providerId: 'scaleway', displayName: 'Scaleway', origin: 'https://api.scaleway.ai', pathPrefix: '/v1', credential: 'SCW_SECRET_KEY', capField: 'max_completion_tokens', replayField: 'reasoning_content' },
   { providerId: 'public-ai', displayName: 'Public AI', origin: 'https://api.publicai.co', pathPrefix: '/v1', credential: 'PUBLIC_AI_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
-  { providerId: 'thinking-machines', displayName: 'Thinking Machines', origin: 'https://tinker.thinkingmachines.dev', pathPrefix: '/services/tinker-prod/oai/api/v1', credential: 'TINKER_API_KEY', capField: 'max_completion_tokens', replayField: 'reasoning_content' },
+  { providerId: 'thinking-machines', displayName: 'Thinking Machines', origin: 'https://tinker.thinkingmachines.dev', pathPrefix: '/services/tinker-prod/oai/api/v1', credential: 'TINKER_API_KEY', capField: 'max_completion_tokens', replayField: 'reasoning_content', instructionsRole: 'system' },
   { providerId: 'agnes-ng', displayName: 'Agnes AI', origin: 'https://apihub.agnes-ai.com', pathPrefix: '/v1', credential: 'AGNES_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
   { providerId: 'arcee', displayName: 'Arcee', origin: 'https://api.arcee.ai', pathPrefix: '/api/v1', credential: 'ARCEE_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
   { providerId: 'friendli-ai', displayName: 'FriendliAI', origin: 'https://api.friendli.ai', pathPrefix: '/serverless/v1', credential: 'FRIENDLI_AI_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
@@ -665,8 +669,8 @@ for (const row of [
   { providerId: 'meta', displayName: 'Meta', origin: 'https://api.meta.ai', pathPrefix: '/v1', credential: 'META_API_KEY', capField: 'max_completion_tokens', replayField: 'reasoning_content', stopRefused: true, noneToolChoiceRefused: true },
   { providerId: 'modular', displayName: 'Modular', origin: 'https://api.modular.com', pathPrefix: '/v1', credential: 'MODULAR_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
   { providerId: 'reka-ai', displayName: 'Reka AI', origin: 'https://api.reka.ai', pathPrefix: '/v1', credential: 'REKA_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
-  { providerId: 'sarvam', displayName: 'Sarvam AI', origin: 'https://api.sarvam.ai', pathPrefix: '/v1', credential: 'SARVAM_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content', stringMessageContent: true },
-  { providerId: 'upstage', displayName: 'Upstage', origin: 'https://api.upstage.ai', pathPrefix: '/v1', credential: 'UPSTAGE_API_KEY', capField: 'max_tokens', replayField: 'reasoning' },
+  { providerId: 'sarvam', displayName: 'Sarvam AI', origin: 'https://api.sarvam.ai', pathPrefix: '/v1', credential: 'SARVAM_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content', stringMessageContent: true, instructionsRole: 'system' },
+  { providerId: 'upstage', displayName: 'Upstage', origin: 'https://api.upstage.ai', pathPrefix: '/v1', credential: 'UPSTAGE_API_KEY', capField: 'max_tokens', replayField: 'reasoning', instructionsRole: 'system' },
   { providerId: 'verda', displayName: 'Verda', origin: 'https://inference.verda.com', pathPrefix: '/v1', credential: 'VERDA_API_KEY', capField: 'max_tokens', replayField: 'reasoning_content' },
 ] as const) {
   const { providerId, displayName, origin, pathPrefix, credential, capField, replayField } = row;
@@ -674,6 +678,7 @@ for (const row of [
     it('pins the public Chat wire', async () => {
       assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => String(host.providerId) === providerId), {
         providerId, displayName, catalogueAdmission: true, origin, pathPrefix, credential,
+        ...('instructionsRole' in row ? { instructionsRole: row.instructionsRole } : {}),
         reasoningReplayField: replayField, ...(capField === 'max_tokens' ? { maxTokensField: capField } : {}),
         ...('stringMessageContent' in row ? { stringMessageContent: row.stringMessageContent } : {}),
         ...('stopRefused' in row ? { stopRefused: row.stopRefused } : {}),
@@ -712,6 +717,7 @@ describe('Account-scoped hosts', () => {
       providerId: 'amazon-bedrock', databaseHostSlug: 'amazon_bedrock', displayName: 'Amazon Bedrock', catalogueAdmission: true,
       origin: 'https://bedrock-mantle.{region}.api.aws', pathPrefix: '/v1', credential: 'AWS_BEDROCK_SECRET_ACCESS_KEY',
       authProfile: { type: 'aws-sigv4', service: 'bedrock-mantle', accessKeyIdReference: 'AWS_BEDROCK_ACCESS_KEY_ID', sessionTokenReference: 'AWS_BEDROCK_SESSION_TOKEN', bearerTokenReference: 'AWS_BEDROCK_API_KEY' },
+      instructionsRole: 'system',
       reasoningReplayField: 'reasoning',
       slots: { region: { kind: 'host-label', pattern: '^[a-z]{2}(?:-[a-z]+){1,2}-[0-9]{1,2}$' } },
       slotResolverRefs: { region: { kind: 'environment', reference: 'AWS_BEDROCK_REGION' } },
@@ -763,7 +769,7 @@ describe('Alibaba Cloud Model Studio', () => {
   it('pins the transport-only Chat wire under /compatible-mode/v1', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => String(host.providerId) === 'alibaba'), {
       providerId: 'alibaba', databaseHostSlug: 'alibaba_cloud', displayName: 'Alibaba Cloud Model Studio', catalogueAdmission: true, origin,
-      pathPrefix: '/compatible-mode/v1', credential: 'DASHSCOPE_API_KEY', reasoningReplayField: 'reasoning_content',
+      pathPrefix: '/compatible-mode/v1', credential: 'DASHSCOPE_API_KEY', instructionsRole: 'system', reasoningReplayField: 'reasoning_content',
       requiredToolChoiceRequiresReasoningOff: true, maxTokensDoesNotBoundReasoning: true,
     });
     const { provider, calls } = hostClient('alibaba', origin);
@@ -1119,6 +1125,22 @@ describe('DeepSeek', () => {
 
 // Mistral is transport-only: the row serves an operator's own key, and no
 // reviewed catalogue authority admits its models.
+describe('Hosts that refuse the developer role', () => {
+  it('send instructions and developer input as system, and every other host as developer', async () => {
+    const request: CanonicalResponseRequest = {
+      model: 'host-model', instructions: 'Be brief.',
+      input: [{ type: 'message', role: 'developer', content: 'Use the tools.' }, { type: 'message', role: 'user', content: 'Hi' }],
+    };
+    for (const host of (OPENAI_COMPATIBLE_HOSTS as readonly OpenAiCompatibleHost[]).filter((row) => row.catalogueAdmission && row.providerId !== 'mistral')) {
+      const { provider, calls } = hostClient(host.providerId, host.origin);
+      await send(provider, request);
+      const roles = (calls[0]?.body['messages'] as { role: string }[]).map((message) => message.role);
+      const instructionsRole = host.instructionsRole ?? 'developer';
+      assert.deepEqual(roles, host.systemMessages === undefined ? [instructionsRole, instructionsRole, 'user'] : ['system', 'user'], host.providerId);
+    }
+  });
+});
+
 describe('Mistral', () => {
   const ORIGIN = 'https://api.mistral.ai';
   const think = (...texts: string[]) => ({ type: 'thinking', thinking: texts.map((text) => ({ type: 'text', text })) });
@@ -1156,7 +1178,11 @@ describe('Mistral', () => {
         'prompt_mode', 'guardrails', 'prompt_cache_key', 'service_tier', 'safe_prompt',
       ],
     });
-    for (const capability of ['instructionsRole', 'seedField', 'omitStreamOptions', 'thinkingChunks', 'nativeFinishReasons', 'objectCallArguments', 'requestFields'] as const) {
+    // These hosts refuse the `developer` role, so instructions go as `system`.
+    assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host.instructionsRole !== undefined).map((host) => host.providerId), [
+      'novita', 'coreweave', 'kimi', 'togetherai', 'nebius', 'siliconflow', 'mistral', 'parasail', 'alibaba', 'thinking-machines', 'sarvam', 'upstage', 'amazon-bedrock',
+    ]);
+    for (const capability of ['seedField', 'omitStreamOptions', 'thinkingChunks', 'nativeFinishReasons', 'objectCallArguments', 'requestFields'] as const) {
       assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host[capability] !== undefined).map((host) => host.providerId), ['mistral'], capability);
     }
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host.reasoningReplayField === 'thinking-chunk').map((host) => host.providerId), ['mistral']);
@@ -1241,6 +1267,25 @@ describe('Mistral', () => {
     ]);
     assert.equal(bodies[0]?.['random_seed'], 1);
     assert.deepEqual(response?.termination, { reason: 'length', nativeReason: 'model_length' });
+  });
+
+  it('fails a turn Mistral ends with finish_reason error as a retryable upstream error', async () => {
+    const failed = { index: 0, finish_reason: 'error', message: { role: 'assistant', content: 'partial' } };
+    const { provider } = client([
+      new Response(JSON.stringify({ id: 'c', object: 'chat.completion', created: 1, model: 'host-model', choices: [failed] }), { headers: { 'content-type': 'application/json' } }),
+      new Response(sse([
+        { choices: [{ index: 0, delta: { role: 'assistant', content: 'partial' }, finish_reason: null }] },
+        { choices: [{ index: 0, delta: {}, finish_reason: 'error' }] },
+      ]), { headers: { 'content-type': 'text/event-stream' } }),
+    ]);
+    const upstream = (error: unknown) => error instanceof ProviderError && error.data.kind === 'Provider' && error.data.subkind === 'ServerError'
+      && error.data.invalidResponse !== true && /upstream ended the turn with an error/u.test(error.message);
+    await assert.rejects(provider.invoke!({ model: 'host-model', input: 'Hi' }, context(provider)), upstream);
+    const types: string[] = [];
+    await assert.rejects(async () => {
+      for await (const event of provider.streamEvents!({ model: 'host-model', input: 'Hi', stream: true }, context(provider))) types.push(event.event.type);
+    }, upstream);
+    assert.equal(types.includes('response.failed'), false);
   });
 
   it('gives a generic client merely named mistral the generic wire', async () => {

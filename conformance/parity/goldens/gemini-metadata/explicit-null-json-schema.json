@@ -60,5 +60,5 @@
       "message": "invalid request body: $.tools[0].functionDeclarations[].parametersJsonSchema: expected an object"
     }
   },
-  "caseDigest": "0437eb7afd33a1ec445b173089f199ffe93c3d2ffdf4e3e63ad84d33e04ab669"
+  "caseDigest": "2d945e67517b3d3c2898c797981109deba111b0ca6c3bcf6760614a229554577"
 }

@@ -154,6 +154,7 @@ for (const lane of instructionLanes) test(`compiled raw carrier enforcement: ${l
   }
   const { revision: _revision, contentDigest: _digest, ...body } = fixture;
   const sealed = validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body));
+  const requestModes: readonly string[] = sealed.deploymentGroups.find((group) => group.groupId === view.group.groupId)!.operation.fidelityAdmission.requestModes;
   const alternative: JsonValue = lane.provider === 'google'
     ? { parts: [{ fileData: { mimeType: 'image/png', fileUri: 'https://offline.invalid/image.png' } }] }
     : lane.provider === 'anthropic' ? [{ type: 'image', source: { type: 'url', url: 'https://offline.invalid/image.png' } }]
@@ -388,7 +389,8 @@ for (const lane of instructionLanes) test(`compiled raw carrier enforcement: ${l
     } else {
       assert.equal(failed, true, 'synthetic 503, not a successful provider response');
       assert.ok(calls.length > 0, `${lane.provider}/${policy}/${mode}/${control}: expected transport`);
-      assert.equal(effectivePolicy, lane.provider === 'xai' ? policy : 'strict');
+      // A Group serves the policy asked for when it admits it, and strict otherwise.
+      assert.equal(effectivePolicy, requestModes.includes(policy) ? policy : 'strict');
     }
     for (const call of calls) {
       const wire = (call['generateContentRequest'] ?? call) as Record<string, unknown>;

@@ -24,10 +24,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.response.encrypted_reasoning_omitted\",\"path\":\"$.output[*].encryptedContent\",\"feature\":\"encrypted Responses reasoning\",\"action\":\"omit\",\"source\":\"reasoning.encryptedContent\",\"target\":\"public_response_without_encrypted_reasoning\",\"reason\":\"The public Chat or Messages response omits encrypted Responses reasoning; visible reasoning and summaries are preserved. No lossless replay custody is provided.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"strict\",\"providerProfileId\":\"openai:responses\"}",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.response.encrypted_reasoning_omitted\",\"path\":\"$.output[*].encryptedContent\",\"feature\":\"encrypted Responses reasoning\",\"action\":\"omit\",\"source\":\"reasoning.encryptedContent\",\"target\":\"public_response_without_encrypted_reasoning\",\"reason\":\"The public Chat or Messages response omits encrypted Responses reasoning; visible reasoning and summaries are preserved. No lossless replay custody is provided.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -62,7 +62,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -70,6 +70,7 @@
             "content": "Reply ready."
           }
         ],
+        "store": false,
         "stream": false
       },
       "headers": {
@@ -107,5 +108,5 @@
       }
     }
   },
-  "caseDigest": "6f83b1f9d35d1825f37a902dc7e0925f83bb650b0ec541b48dad21e1cd9eb06d"
+  "caseDigest": "1e65b5f1b8b860efefa95576634504b576e672331bac865d08ce939378ca4dcb"
 }

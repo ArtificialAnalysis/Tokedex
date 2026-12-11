@@ -23,16 +23,19 @@ export const AccountingV3Schema = z.strictObject({
  */
 function standardTextCase(authority: ScenarioCaseAuthority): boolean {
   const s = authority.scenario;
-  const cell = POST_SDK_GATEWAY_CELLS_V2.find(c => c.deploymentId === s.route.deploymentId && c.model === s.route.upstreamModelId && c.providerDialectId === s.route.providerDialectId);
-  if (cell === undefined || s.route.trustedImplementationId !== `${s.route.providerId}.direct`) return false;
-  const rich = POST_SDK_RICH_SCENARIOS_V2.find(r => r.id === s.caseId && POST_SDK_GATEWAY_CELLS_V2.some(c => c.id === r.cellId && c.deploymentId === cell.deploymentId));
-  if (rich !== undefined) {
+  // Several Groups may share one deployment (a Chat Group translated onto a
+  // Responses member), so each case is matched to its own cell's Group.
+  const cells = POST_SDK_GATEWAY_CELLS_V2.filter(c => c.deploymentId === s.route.deploymentId && c.model === s.route.upstreamModelId && c.providerDialectId === s.route.providerDialectId);
+  if (cells.length === 0 || s.route.trustedImplementationId !== `${s.route.providerId}.direct`) return false;
+  const rich = POST_SDK_RICH_SCENARIOS_V2.find(r => r.id === s.caseId);
+  const richCell = rich === undefined ? undefined : cells.find(c => c.id === rich.cellId);
+  if (rich !== undefined && richCell !== undefined) {
     const version = (rich.behaviorContractIds as readonly string[]).includes('behavior.anthropic.messages.adaptive-reasoning.v1') ? 'v3' : 'v2';
-    return s.scenarioContractId === `scenario.post-sdk.current-config.${rich.id}.${version}` && authority.executorContractId === `executor.post-sdk.current-config.in-artifact-sdk.${cell.groupId}.${version}` && s.minCalls === rich.minCalls && s.maxCalls === rich.maxCalls && JSON.stringify(s.behaviorContractIds) === JSON.stringify(rich.behaviorContractIds) && JSON.stringify(s.parameterValues) === JSON.stringify(rich.parameterValues);
+    return s.scenarioContractId === `scenario.post-sdk.current-config.${rich.id}.${version}` && authority.executorContractId === `executor.post-sdk.current-config.in-artifact-sdk.${richCell.groupId}.${version}` && s.minCalls === rich.minCalls && s.maxCalls === rich.maxCalls && JSON.stringify(s.behaviorContractIds) === JSON.stringify(rich.behaviorContractIds) && JSON.stringify(s.parameterValues) === JSON.stringify(rich.parameterValues);
   }
-  for (const gatewayCell of POST_SDK_GATEWAY_CELLS_V2.filter(c => c.deploymentId === cell.deploymentId)) for (const runtime of ['node', 'docker', 'worker']) {
+  for (const gatewayCell of cells) for (const runtime of ['node', 'docker', 'worker']) {
     const id = `post-sdk.${runtime}.${gatewayCell.id}.v5`;
-    if (s.caseId === id && s.scenarioContractId === `scenario.post-sdk.current-config.${id}.v2` && authority.executorContractId === `executor.post-sdk.current-config.external-proxy.${cell.groupId}.${gatewayCell.stream ? 'streamed' : 'buffered'}.v2` && s.minCalls === 1 && s.maxCalls === 1 && s.parameterValues.length === 0 && s.behaviorContractIds.every(id => id.endsWith('.history.v1') || (gatewayCell.stream && id.endsWith('.streaming.v1')))) return true;
+    if (s.caseId === id && s.scenarioContractId === `scenario.post-sdk.current-config.${id}.v2` && authority.executorContractId === `executor.post-sdk.current-config.external-proxy.${gatewayCell.groupId}.${gatewayCell.stream ? 'streamed' : 'buffered'}.v2` && s.minCalls === 1 && s.maxCalls === 1 && s.parameterValues.length === 0 && s.behaviorContractIds.every(id => id.endsWith('.history.v1') || (gatewayCell.stream && id.endsWith('.streaming.v1')))) return true;
   }
   const diagnostic = [
     ['post-sdk.anthropic.history-diagnostic.buffered.v2', 'anthropic', 'scenario.post-sdk.anthropic.history-diagnostic.buffered.v2', 'executor.post-sdk.anthropic.history-diagnostic.buffered.v2'],

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "chat-system-placement/claude-code-under-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v3.2",
+          "max_tokens": 1024,
+          "system": "You are a coding agent.",
+          "messages": [
+            {
+              "role": "user",
+              "content": "First"
+            },
+            {
+              "role": "assistant",
+              "content": "Acknowledged"
+            },
+            {
+              "role": "system",
+              "content": "Keep it brief."
+            },
+            {
+              "role": "user",
+              "content": "Continue"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.input"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.input"
+    }
+  },
+  "caseDigest": "e83acec202516f9acc4b4b68385e49650134029188653de5493d0d1a82643eca"
+}

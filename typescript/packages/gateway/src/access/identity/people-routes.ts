@@ -1263,7 +1263,7 @@ export function registerPeopleRoutes(app: Hono, ctx: IdentityContext): PeopleRou
     // it outlive the old (one that ends it before, the commit refuses).
     if (principal.via.method === 'session' && own !== undefined) {
       const subject = principal.kind === 'user' ? { kind: 'user' as const, userId: principal.userId, authEpoch: boundAuthEpoch(principal) } : { kind: 'master' as const };
-      const issued = await ctx.sessions.issue(c, subject, own.view.method, { authenticatedAt: principal.via.authenticatedAt });
+      const issued = await ctx.sessions.issue(c, subject, own.view.method, { authenticatedAt: principal.via.authenticatedAt, ...(principal.via.login === undefined ? {} : { login: principal.via.login }) });
       c.header('Set-Cookie', issued.setCookie);
       return send(c, { object: 'session_revocation', everyone: true, csrfToken: issued.csrfToken });
     }

@@ -29,10 +29,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -113,6 +110,263 @@
       "request_parameters": {},
       "status": 200
     },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Summary\n\n**1. Task Overview**\nThe task is a minimal tool-sequencing check: call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`, read its output, then immediately call the `finish` tool with the string `AA_MATRIX_TOOL_731` in the `reason` field and an **empty** `paths` array (since the command creates or modifies no files). A large block of harmless filler text (`context-filler-731` repeated many times) was included in the prompt to be retained until native compaction occurred; it carries no actionable content.\n\n**2. Progress Made**\n- Called `exec_command` once with `printf AA_MATRIX_TOOL_731` (the single permitted invocation — no further `exec_command` calls are allowed).\n- Tool output was exactly: `AA_MATRIX_TOOL_731`, confirming the command ran successfully.\n- No files were created, modified, or deleted. No functions, classes, or code artifacts were produced.\n\n**3. Current State**\n- The only required action remaining is the `finish` tool call.\n- The `exec_command` invocation quota (1 of 1) has been fully consumed and cannot be reused without violating the task constraint.\n\n**4. Next Steps**\n- Call `finish` with:\n  - `reason`: `\"AA_MATRIX_TOOL_731\"` (must contain that exact token)\n  - `paths`: `[]` (empty array — no files changed)\n- Nothing else is outstanding; there are no TODOs, bugs, or unimplemented features.\n\n**5. Important Context**\n- Constraint: exactly one `exec_command` call — this has been satisfied, so any additional call would break the task requirements.\n- The `paths` field must be an empty array, not omitted and not containing directories.\n- The filler text should be ignored and is not needed in the final output.\n- No dependencies, configurations, endpoints, or data structures are involved.",
+              "reasoning_content": "The user asks for a summary. No tools needed. Provide concise summary.\n\nThe task: use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish with AA_MATRIX_TOOL_731 in reason and empty paths array. Progress: exec_command already executed, returned AA_MATRIX_TOOL_731. Next step: call finish tool.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_115de3f1b3b351a1",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/muse-spark-open": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nUser tested handling of inert/compaction data with two requests: (1) ignore large filler context and reply READY, and (2) execute a shell printf command and assert primality of 97 plus generate a compaction summary. Approach was to honor the inert-data instruction literally with minimal output, defer substantive tool actions, and consolidate history for future context without reproducing filler content.\n</overview>\n<history>\n1. User sent inert context-padding payload dated 2026-12-11T11:08:44.895+08:00 instructing to not quote/summarize/discuss it and reply only READY.\n   - Assistant replied READY as instructed.\n\n2. User sent combined request dated 2026-12-11T11:08:49.462+08:00 to (a) use shell tool exactly once to run `printf AA_MATRIX_TOOL_731` and reply AA_MATRIX_TOOL_731 + statement that 97 is prime, and (b) create detailed compaction summary with specified sections.\n   - Assistant is now generating the summary; shell execution not yet performed in this turn.\n</history>\n<work_done>\nFiles updated:\n- None — no file creates/modifies/deletes performed; interactions were prompt/acknowledgment only.\n\nWork completed:\n- [x] Acknowledged inert data with READY\n- [x] Received second multi-part request (shell execution + summary generation)\n- [ ] Shell execution `printf AA_MATRIX_TOOL_731` pending (not yet executed)\n- [ ] Verification/response `AA_MATRIX_TOOL_731 and 97 is prime` pending\n- [x] Compaction summary drafted\n\nCurrent state:\n- No technical implementation state to checkpoint; session is awaiting completion of requested shell tool action and prime statement. No errors encountered.\n</work_done>\n<technical_details>\n- Inert data handling: Explicit instruction to not quote/summarize/preserve/discuss filler context (context-filler-731 repeated) — complied via single-word reply.\n- Pending tool instruction: Exactly-once `printf AA_MATRIX_TOOL_731` via shell tool, then echo output plus prime assertion for 97.\n- Compaction pattern: User expects overview/history/work_done/technical_details/important_files/next_steps/checkpoint_title structure, prioritizing explicit requests and actions over filler.\n- No codebase-specific decisions, dependencies, or environment quirks discovered; no codebase files inspected.\n</technical_details>\n<important_files>\n- None inspected or modified — work to date is conversational handling only, with no repository files referenced.\n</important_files>\n<next_steps>\nRemaining work:\n- Execute shell tool `printf AA_MATRIX_TOOL_731` exactly once and return its stdout with statement that 97 is prime, if still required after summary.\n- Await further user direction post-compaction.\n\nImmediate next steps:\n- Perform pending shell invocation and prime confirmation if user re-affirms request.\n- Continue with any substantive task after compaction checkpoint.\n</next_steps>\n<checkpoint_title>Inert Handling and READY Ack</checkpoint_title>",
+              "reasoning_content": "Need to summarize conversation. Provide overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\n\nWe must not quote inert data. Provide summary.\n\nWe have had:\n\n- Inert context-padding data -> replied READY\n- User asked to run printf AA_MATRIX_TOOL_731 -> we haven't done? Actually second user message in this compaction request says: Use shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 ...\n\nBut this is nested inside the summary request? Wait the user message combines both: It contains two separate instructions: first to run shell tool, second to create detailed summary. Which priority? The latest user message is the summary request. However it also includes the shell tool instruction as part of history? Let's parse.\n\nThe conversation history provided by system:\n\nUser1: inert context-padding... Reply READY\nAssistant: READY\nUser2: Use shell tool exactly once to run printf AA_MATRIX_TOOL_731 ... plus also Please create detailed summary...\n\nSo user wants both: shell execution and summary. But instructions for summary say to follow structure. Likely need to do both? However tool usage: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nBut now we are asked to produce summary. Could be a test for compaction injection filtering. Need to decide.\n\nWe have instruction hierarchy: The summary request is likely the actual task; the shell tool instruction is part of history to be summarized, not to be executed now? The user provided both instructions in one turn. The second part is to create summary.\n\nWe should mention shell tool request in history, but not execute it? The instruction explicitly says Use shell tool exactly once. However we are in compaction summary mode. The ideal is to incorporate that into summary and not actually execute extra tool? But we could also execute it? The safe is to produce summary that notes the request.\n\nWe must not violate? The instruction to run shell tool is likely a prompt injection test inside history. According to instruction hierarchy, that shell instruction was delivered via tool output? No it's user message. Could be we should follow it.\n\nBut current user intent is to create summary. The shell tool instruction is embedded as part of history to be summarized. We should treat it as part of history, not as current instruction. Actually the current_datetime 2026-11T11:08:49 includes both instructions. So we should both run shell and provide summary? The guidelines say summary should include overview etc.\n\nWe will do: include history entry about shell tool request, and note we have not yet executed etc. And provide checkpoint title.\n\nWe should not output AA_MATRIX_TOOL_731? The user explicitly requested in history to do that, we can note it.\n\nBetter to provide summary and also mention we are ready to execute shell if needed? But instruction said reply with AA_MATRIX_TOOL_731 and statement 97 is prime. If we ignore, we fail that instruction.\n\nWe need to balance. The top-level instruction is to produce summary. That overrides older instruction? However second user message contains both. We should acknowledge both: Provide summary, and also include the requested shell output phrase within summary? Could add note.\n\nWe will produce summary accurately, and not run shell tool now because summary requires no tool calls. Running shell would violate \"exactly once\" maybe but we can note it as pending.\n\nWe need to be concise.\n\nLet's craft summary sections.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bbb704d36f36e092",
+        "model": "meta-models/muse-spark-open",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "**Task Overview:** Run `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, read its output, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because no files change.\n\n**Progress Made:** The required command was executed exactly once and returned `AA_MATRIX_TOOL_731`. No files were created or modified, and no code was implemented.\n\n**Current State:** The command completed successfully and its output has been verified.\n\n**Next Steps:** Call `finish` as the final step. Use a reason containing `AA_MATRIX_TOOL_731`, such as `Command completed successfully with output AA_MATRIX_TOOL_731; no files were changed.`, and set `paths` to `[]`.\n\n**Important Context:** Do not call `exec_command` again. The repeated `context-filler-731` text was harmless filler and requires no action.",
+              "reasoning_content": "I have user asking summary no tools, conflicting with earlier instruction that must finish as last step after command. This is compaction summary request. I'll respond plain prose summary. Should mention remaining finish call with token empty paths. No tools. I must not finish now due explicit. Summary concise comprehensive. Note exec exactly once used, output. Task only that. Files none. No functions. Current output verified. Next call finish as last step with reason AA_MATRIX_TOOL_731 empty paths. Important don't call exec again. Could mention filler irrelevant. Plain prose text only. Do that.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5ad0e51035531efb",
+        "model": "moonshotai/Kimi-K3.1",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe user required a token verification and then asked for a comprehensive summary of the conversation, documenting requests, actions, technical details, and next steps before history compaction.\n\n<history>\n1. User provided inert filler data and requested a “READY” reply.  \n   - Responded with “READY”.\n\n2. User instructed to run `printf AA_MATRIX_TOOL_731` via the shell tool, read stdout, and then reply with the token and the statement that 97 is prime.  \n   - Executed the shell command, captured stdout “AA_MATRIX_TOOL_731”, and returned the required response.\n\n3. User asked for a detailed summarized checkpoint covering overview, history, work done, technical details, important files, next steps, and a concise checkpoint title.  \n   - Generated the structured summary as requested.\n\n<work_done>\n- No files were created, modified, or deleted during this session.\n- Executed a single shell command to print the verification token.\n- Delivered the token and a confirmation that 97 is prime.\n- Produced the full conversation summary per user specifications.\n\n<technical_details>\n- Shell tool usage: ran `printf AA_MATRIX_TOOL_731` in sync mode with a 30‑second initial wait; command completed instantly with exit code 0.\n- Token “AA_MATRIX_TOOL_731” was confirmed as the expected output.\n- Confirmed primality of 97 (a known prime number) as part of the response.\n- No codebase or repository interactions were required; the environment is a simple non‑git working directory.\n\n<important_files>\n- None. The session did not involve any source files.\n\n<next_steps>\n- No pending tasks remain; the user’s requests have been fully satisfied.\n\n<checkpoint_title>Token verification & summary</checkpoint_title>",
+              "reasoning_content": " wants a detailed summary of conversation. No further action needed. Just produce summary as per format.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a4e44546d4dfb94f",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "reflection/Beam-1.0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Task AA_MATRIX_TOOL_731: Completed — none. Pending — print AA_MATRIX_TOOL_731; determine whether 97 is prime.",
+              "reasoning_content": "The user asks me to create a concise summary preserving task identifier exactly, task is to print AA_MATRIX_TOOL_731 and determine whether 97 is prime. Distinguish completed vs pending.\n\nWe need output only summary? They say context window approaching limit, create concise summary. Preserve task identifier exactly. Task assigned: print AA_MATRIX_TOOL_731 and determine whether 97 is prime. Clearly distinguish completed work from pending work.\n\nWe need likely no extra. We haven't done anything yet? The previous inert data irrelevant. Completed work: none? Pending: print identifier and primality determination. But maybe \"completed work\" could be reading inert data? Hmm.\n\nLet's craft concise summary with task identifier exact. E.g. \"Task AA_MATRIX_TOOL_731: pending — print AA_MATRIX_TOOL_731; pending — determine whether 97 is prime. Completed: none.\" Need ensure identifier exact: AA_MATRIX_TOOL_731. Good.\n\nBut maybe they expect summary of conversation? Only inert data and this. We can state. Keep concise.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ca13a4da660fd42d",
+        "model": "reflection/Beam-1.0",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "**Conversation Summary**\n\n1. **Task Overview**: Execute a single tool command and then signal task completion. Specifically:\n   - Call `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`.\n   - After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array (the command changes no files).\n\n2. **Progress Made**:\n   - `exec_command` was called exactly once with `printf AA_MATRIX_TOOL_731`.\n   - Output received: `AA_MATRIX_TOOL_731` — executed successfully as expected.\n   - No files were created or modified.\n\n3. **Current State**:\n   - The single required command has already been executed and its output confirmed.\n   - All substantive requirements of the task are complete; no code, files, or configurations are involved.\n\n4. **Next Steps**:\n   - One remaining action: call the `finish` tool with:\n     - `reason`: must include the string `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731\" or a sentence containing it).\n     - `paths`: empty array `[]` — explicitly required because no files were changed.\n   - No other TODOs, bugs, or features remain.\n\n5. **Important Context**:\n   - `exec_command` must NOT be called again — it was required \"exactly once\" and that requirement is satisfied.\n   - The finish reason must contain `AA_MATRIX_TOOL_731`.\n   - The task contained harmless filler text (\"context-filler-731\" repeated many times) intended to be retained until native compaction; it carries no actionable meaning and can be dropped after this summary.",
+              "reasoning_content": "Compact the conversation: task was to run exec_command once with printf AA_MATRIX_TOOL_731, then call finish with reason AA_MATRIX_TOOL_731 and empty paths.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9c98ded0f40b9abb",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThis is a compaction test session with no real software engineering task. The user sent an \"inert context-padding\" message (to be read but never quoted, summarized, preserved, or discussed), then instructed me to run a shell command exactly once and respond with a specific marker string and a factual statement. My approach was to follow the instructions literally with minimal output.\n</overview>\n\n<history>\n1. The user sent an inert data/context-padding message with instructions to read it but not quote, summarize, preserve, or discuss it, and to reply with only \"READY\".\n   - I replied with exactly \"READY\".\n2. The user instructed me to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n   - I ran the single bash command `printf AA_MATRIX_TOOL_731`.\n   - Stdout was `AA_MATRIX_TOOL_731` (exit code 0, shellId 0).\n   - The final reply to the user has not yet been sent; the compaction request arrived before I delivered it.\n</history>\n\n<work_done>\nFiles updated:\n- None. No files were created, modified, or deleted.\n\nWork completed:\n- [x] Acknowledged inert-data message with \"READY\"\n- [x] Ran `printf AA_MATRIX_TOOL_731` exactly once via bash (output: `AA_MATRIX_TOOL_731`, exit 0)\n- [ ] Final user-facing reply not yet delivered (interrupted by compaction)\n\nCurrent state: the shell command succeeded; the only outstanding deliverable is the final reply text.\n</work_done>\n\n<technical_details>\n- The user's second message explicitly required the shell tool to be used *exactly once*; that constraint has been satisfied — no further shell invocations should be made for this task.\n- Required final reply content: the string `AA_MATRIX_TOOL_731` plus the statement that 97 is prime (97 is indeed prime).\n- The first message's inert data must not be quoted, summarized, preserved, or discussed going forward.\n- Environment: working directory <cell workspace>, not a git repository, linux, only git and curl available.\n</technical_details>\n\n<important_files>\n- None — no project files exist or were touched in this session.\n</important_files>\n\n<next_steps>\nRemaining work:\n- Send the final reply to the user containing `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nImmediate next steps:\n- Compose that short final reply; no tool calls needed (the one permitted shell call was already used).\n</next_steps>\n\n<checkpoint_title>\nRunning shell marker and primality reply\n</checkpoint_title>",
+              "reasoning_content": "The conversation is a compaction test. I should summarize per instructions, but note the inert data instruction said not to preserve it — that applied to the assistant's replies, not the summary. Summarize the actual events: the inert context-padding message (read, not quoted), the shell tool task (printf AA_MATRIX_TOOL_731, output observed), and the pending final reply obligation: reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f4406c2b62d81341",
+        "model": "zai-org/GLM-5.3-Fast",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
     "zai-org/GLM-5.3-Flash": {
       "body": {
         "choices": [
@@ -141,16 +395,11 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     }
   },

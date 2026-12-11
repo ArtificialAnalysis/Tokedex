@@ -53,6 +53,17 @@ export function nativeFixture(cell: { readonly dialect: string; readonly upstrea
       const response = { responseId: 'google_fixture', modelVersion: model, candidates: [{ index: 0, content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 } };
       return streamed ? { text: frame(response) } : { json: response };
     }
+    case 'cohere.chat': {
+      const usage = { tokens: { input_tokens: 3, output_tokens: 2 } };
+      return streamed ? { text: [
+        { type: 'message-start', id: 'cohere_fixture', delta: { message: { role: 'assistant' } } },
+        { type: 'content-start', index: 0, delta: { message: { content: { type: 'text', text: '' } } } },
+        { type: 'content-delta', index: 0, delta: { message: { content: { text } } } },
+        { type: 'content-end', index: 0 },
+        { type: 'message-end', delta: { finish_reason: 'COMPLETE', usage } },
+      ].map((event) => frame(event, event.type)).join('') }
+        : { json: { id: 'cohere_fixture', finish_reason: 'COMPLETE', message: { role: 'assistant', content: [{ type: 'text', text }] }, usage } };
+    }
     default: throw new Error(`unhandled reviewed provider dialect ${cell.dialect}`);
   }
 }

@@ -34,6 +34,11 @@ it('uses the published gateway image by default and accepts a local image tag', 
   assert.equal(image(), stack.variables['TOKEDEX_GATEWAY_IMAGE']);
 });
 
+it('forwards the update-check switch to the gateway', () => {
+  const config = JSON.parse(stack.compose(['config', '--format', 'json'], { ...stack.variables, TOKEDEX_UPDATE_CHECK: 'off' }));
+  assert.equal(config.services.gateway.environment.TOKEDEX_UPDATE_CHECK, 'off');
+});
+
 describe('Compose self-host stack on shared Postgres and Redis', () => {
   beforeAll(() => bringUp(stack, async () => {
     stack.validate();

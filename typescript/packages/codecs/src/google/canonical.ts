@@ -729,7 +729,8 @@ function encodeContents(
               "Gemini cannot interpret or replay OpenAI encrypted reasoning or compaction state.",
           },
         ]);
-      if (item.summary.length > 0)
+      // A summary that only repeats the item's own reasoning text adds nothing, so it is dropped.
+      if (item.summary.length > 0 && !summaryRepeatsReasoning(item))
         throw new FidelityError([
           {
             code: "provider.fidelity.google.reasoning_summary_replay",
@@ -1128,6 +1129,16 @@ const UNSUPPORTED: readonly (keyof CanonicalResponseRequest)[] = [
   "logitBias",
   "user",
 ];
+
+function summaryRepeatsReasoning(item: {
+  readonly summary: readonly { readonly text: string }[];
+  readonly content: readonly { readonly text: string }[];
+}): boolean {
+  return (
+    item.summary.map((part) => part.text).join("") ===
+    item.content.map((part) => part.text).join("")
+  );
+}
 
 export function analyzeGeminiRequest(
   request: CanonicalResponseRequest,

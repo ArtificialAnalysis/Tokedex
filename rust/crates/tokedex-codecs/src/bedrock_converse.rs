@@ -6,8 +6,11 @@
 //! - Converse is one request shape for every Bedrock model: `system` beside
 //!   alternating `user` and `assistant` messages of typed content blocks. The
 //!   model id rides the path, so the body has none.
-//! - v1 carries text, inline images, function tools and reasoning, and refuses
-//!   the rest under every fidelity policy (no degradations).
+//! - v1 carries text, inline images, function tools and reasoning. Best effort
+//!   drops a prompt-cache hint or breakpoint, an Anthropic beta, request
+//!   metadata and a context-management edit, and moves a later instruction into
+//!   the user turn beside it; each is reported. The rest is refused under every
+//!   fidelity policy.
 //! - Reasoning comes back as `reasoningContent` blocks, signed text or opaque
 //!   redacted bytes, carried in `bedrock.reasoning` and
 //!   `bedrock.redacted_reasoning` and replayed unmodified. AWS binds a
@@ -21,12 +24,35 @@ use std::collections::{BTreeMap, BTreeSet};
 use tokedex_core::errors::{FidelityError, FidelityPhase, RouterError};
 use tokedex_core::ir::{
     Fidelity, FidelityIssue, FidelityPolicy, FidelityReport, RawProviderUsageSnapshot,
-    canonical_item_id_kind, create_canonical_id, fidelity_report, normalize_provider_usage,
-    validate_canonical_value,
+    apply_provider_degradations, canonical_item_id_kind, create_canonical_id,
+    normalize_provider_usage, validate_canonical_value,
 };
 
 pub const BEDROCK_CONVERSE: &str = "bedrock.converse";
 pub const PROVIDER: &str = "amazon-bedrock";
+pub const PROMPT_CACHE_HINT_OMITTED: &str =
+    "provider.degradation.bedrock.prompt_cache_hint_omitted";
+pub const PUBLIC_BETA_OMITTED: &str = "provider.degradation.bedrock.public_beta_omitted";
+pub const CACHE_CONTROL_OMITTED: &str = "provider.degradation.bedrock.cache_control_omitted";
+pub const REQUEST_METADATA_OMITTED: &str = "provider.degradation.bedrock.request_metadata_omitted";
+pub const CONTEXT_MANAGEMENT_NOOP: &str = "provider.degradation.bedrock.context_management_noop";
+pub const INSTRUCTION_HOISTED: &str =
+    "provider.degradation.bedrock.non_leading_instruction_hoisted";
+/// What best effort drops or rewrites; `analyze` refuses each under strict.
+const DEGRADED: &[&str] = &[
+    PROMPT_CACHE_HINT_OMITTED,
+    PUBLIC_BETA_OMITTED,
+    CACHE_CONTROL_OMITTED,
+    REQUEST_METADATA_OMITTED,
+    CONTEXT_MANAGEMENT_NOOP,
+    INSTRUCTION_HOISTED,
+];
+const PROMPT_CACHE_FEATURE: &str = "prompt_cache.transport_hint";
+const PUBLIC_BETA_FEATURE: &str = "request.anthropic_beta";
+const CACHE_CONTROL_FEATURE: &str = "prompt_cache.breakpoint";
+const REQUEST_METADATA_FEATURE: &str = "request.metadata";
+const CONTEXT_MANAGEMENT_FEATURE: &str = "request.context_management";
+const INSTRUCTION_HOIST_FEATURE: &str = "responses.non_leading_instruction";
 pub const PROFILE_ID: &str = "amazon-bedrock-converse-default";
 
 /// Reviewed per-model Converse facts. Each is off unless a deployment's
@@ -50,7 +76,67 @@ pub fn profile() -> Value {
         },
         "usage": {"inputTokens": "cache_exclusive", "outputTokens": "infer_from_total", "streaming": "cumulative"},
         "functionInputSchema": {"presence": "optional", "nullability": "non_null", "topLevel": "object"},
-        "degradations": []
+        "degradations": [{
+            "code": PROMPT_CACHE_HINT_OMITTED,
+            "when": {"all": [PROMPT_CACHE_FEATURE]},
+            "path": "$.promptCache",
+            "feature": "prompt cache transport hint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PROMPT_CACHE_FEATURE,
+            "target": "provider_default",
+            "reason": "Converse takes no prompt-cache hint, so the hint is dropped and the request is sent without it."
+        }, {
+            "code": PUBLIC_BETA_OMITTED,
+            "when": {"all": [PUBLIC_BETA_FEATURE]},
+            "path": "$.providerOptions.anthropic.betas",
+            "feature": "Anthropic beta header",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PUBLIC_BETA_FEATURE,
+            "target": "provider_default",
+            "reason": "Converse has no carrier for any anthropic-beta value, so every requested value is dropped."
+        }, {
+            "code": CACHE_CONTROL_OMITTED,
+            "when": {"all": [CACHE_CONTROL_FEATURE]},
+            "path": "$.promptCacheBreakpoint",
+            "feature": "prompt-cache breakpoint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": CACHE_CONTROL_FEATURE,
+            "target": "provider_default",
+            "reason": "Converse has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        }, {
+            "code": REQUEST_METADATA_OMITTED,
+            "when": {"all": [REQUEST_METADATA_FEATURE]},
+            "path": "$.metadata",
+            "feature": "request metadata",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": REQUEST_METADATA_FEATURE,
+            "target": "provider_default",
+            "reason": "Converse request metadata is not carried, so the label is dropped rather than forwarded."
+        }, {
+            "code": CONTEXT_MANAGEMENT_NOOP,
+            "when": {"all": [CONTEXT_MANAGEMENT_FEATURE]},
+            "path": "$.contextManagement",
+            "feature": "context management edits",
+            "action": "omit",
+            "semantic": "operational",
+            "source": CONTEXT_MANAGEMENT_FEATURE,
+            "target": "provider_default",
+            "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        }, {
+            "code": INSTRUCTION_HOISTED,
+            "when": {"all": [INSTRUCTION_HOIST_FEATURE]},
+            "path": "$.input",
+            "feature": "non-leading system or developer instruction",
+            "action": "approximate",
+            "semantic": "operational",
+            "source": INSTRUCTION_HOIST_FEATURE,
+            "target": "bedrock.user_turn",
+            "reason": "Converse takes system content before the conversation only, so a later instruction is sent as text in the adjacent user turn."
+        }]
     })
 }
 
@@ -65,10 +151,7 @@ const UNCARRIED: &[&str] = &[
     "prompt",
     "store",
     "truncation",
-    "contextManagement",
-    "metadata",
     "serviceTier",
-    "promptCache",
     "modalities",
     "audio",
     "bestOf",
@@ -98,6 +181,9 @@ const HANDLED: &[&str] = &[
     "maxOutputTokens",
     "text",
     "reasoning",
+    "promptCache",
+    "metadata",
+    "contextManagement",
     "include",
     "candidateCount",
     "stop",
@@ -115,14 +201,12 @@ pub const NULL_TOOL_SCHEMA_CODE: &str = "provider.tool_schema.input_schema_non_n
 
 fn reason_for(key: &str) -> Option<&'static str> {
     Some(match key {
-        "promptCache" => PROMPT_CACHE,
         "seed" => "Converse has no seed.",
         "frequencyPenalty" => "Converse has no frequency penalty.",
         "presencePenalty" => "Converse has no presence penalty.",
         "topK" => "Converse has no portable top-k; it is a model-specific field.",
         "logprobs" => "Converse returns no token logprobs.",
         "logitBias" => "Converse has no logit bias.",
-        "metadata" => "Converse request metadata is not carried in v1.",
         "serviceTier" => "Converse service tiers are not carried in v1.",
         _ => return None,
     })
@@ -195,13 +279,6 @@ fn text_of(parts: &[Value]) -> String {
 }
 
 fn image(part: &Value, path: &str, issues: &mut Issues) -> Option<Value> {
-    if present(part, "promptCacheBreakpoint") {
-        issues.add(
-            &format!("{path}.promptCacheBreakpoint"),
-            "prompt cache breakpoint",
-            PROMPT_CACHE,
-        );
-    }
     if set(part, "detail") && part["detail"] != "auto" {
         issues.add(
             &format!("{path}.detail"),
@@ -238,16 +315,7 @@ fn user_blocks(content: &Value, path: &str, issues: &mut Issues, images: bool) -
     for (index, part) in arr(content).iter().enumerate() {
         let at = format!("{path}[{index}]");
         match kind(part) {
-            "input_text" => {
-                if present(part, "promptCacheBreakpoint") {
-                    issues.add(
-                        &format!("{at}.promptCacheBreakpoint"),
-                        "prompt cache breakpoint",
-                        PROMPT_CACHE,
-                    );
-                }
-                blocks.push(json!({"text": part["text"]}));
-            }
+            "input_text" => blocks.push(json!({"text": part["text"]})),
             "input_image" if images => blocks.extend(image(part, &at, issues)),
             other => issues.add(
                 &at,
@@ -327,7 +395,7 @@ fn reasoning_block(item: &Value, path: &str, issues: &mut Issues) -> Option<Valu
 }
 
 fn tool_result(item: &Value, path: &str, issues: &mut Issues, wire: ConverseWire) -> Value {
-    for field in ["name", "namespace", "caller", "promptCacheBreakpoint"] {
+    for field in ["name", "namespace", "caller"] {
         if present(item, field) {
             issues.add(
                 &format!("{path}.{field}"),
@@ -411,9 +479,24 @@ struct Builder {
     system: Vec<Value>,
     messages: Vec<Message>,
     conversation_started: bool,
+    // Instructions met inside the conversation. Each becomes text in the user
+    // turn beside it: the next one, after its tool results, or the one an
+    // assistant turn is about to follow.
+    later_instructions: Vec<Value>,
+    hoisted: bool,
 }
 
 impl Builder {
+    fn place_instructions(&mut self, at: &str) {
+        for block in std::mem::take(&mut self.later_instructions) {
+            self.push("user", block, at, None, false);
+        }
+    }
+
+    fn ends_with_user(&self) -> bool {
+        self.messages.last().is_some_and(|last| last.role == "user")
+    }
+
     fn push(
         &mut self,
         role: &'static str,
@@ -422,6 +505,9 @@ impl Builder {
         turn: Option<&str>,
         signed: bool,
     ) {
+        if role == "assistant" && self.ends_with_user() {
+            self.place_instructions(at);
+        }
         if let Some(last) = self.messages.last_mut()
             && last.role == role
         {
@@ -448,17 +534,25 @@ impl Builder {
     }
 
     fn system_text(&mut self, content: &Value, at: &str) {
-        if self.conversation_started {
-            self.issues.add(
-                at,
-                "system message inside the conversation",
-                "Converse takes system content before the conversation only.",
-            );
+        let blocks = user_blocks(content, &format!("{at}.content"), &mut self.issues, false);
+        if !self.conversation_started {
+            self.system.extend(blocks);
             return;
         }
-        let blocks = user_blocks(content, &format!("{at}.content"), &mut self.issues, false);
-        self.system.extend(blocks);
+        self.hoisted = true;
+        self.later_instructions
+            .extend(blocks.into_iter().filter(|block| {
+                block["text"]
+                    .as_str()
+                    .is_some_and(|text| !text.trim().is_empty())
+            }));
     }
+}
+
+fn asks_for_something(control: &Value) -> bool {
+    control
+        .as_object()
+        .is_some_and(|members| members.values().any(|value| !value.is_null()))
 }
 
 fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
@@ -487,20 +581,31 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             );
         }
     }
-    if request["extensions"]
-        .as_object()
-        .is_some_and(|extensions| !extensions.is_empty())
-    {
+    // Codex labels its requests with `client_metadata`, which asks the model nothing.
+    if request["extensions"].as_object().is_some_and(|extensions| {
+        extensions.iter().any(|(dialect, fields)| {
+            dialect != "openai.responses"
+                || fields
+                    .as_object()
+                    .is_some_and(|fields| fields.keys().any(|field| field != "client_metadata"))
+        })
+    }) {
         issues.add(
             "$.extensions",
             "request extensions",
             "Converse has no carrier for wire extensions.",
         );
     }
+    let anthropic = &request["providerOptions"]["anthropic"];
+    // Anthropic betas alone are dropped, below.
+    let betas_only = anthropic
+        .as_object()
+        .is_none_or(|options| options.keys().all(|key| key == "betas"));
     for key in request["providerOptions"]
         .as_object()
         .into_iter()
         .flat_map(Map::keys)
+        .filter(|key| !(*key == "anthropic" && betas_only))
     {
         issues.add(
             &format!("$.providerOptions.{key}"),
@@ -536,7 +641,53 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
             "Converse has no control over parallel tool calls.",
         );
     }
-    if set(request, "reasoning") {
+    // A hint or a reasoning control whose every member is null asks for nothing.
+    if asks_for_something(&request["promptCache"]) {
+        features.insert(PROMPT_CACHE_FEATURE);
+        issues.coded(
+            "$.promptCache",
+            "promptCache",
+            PROMPT_CACHE,
+            PROMPT_CACHE_HINT_OMITTED,
+        );
+    }
+    if !arr(&anthropic["betas"]).is_empty() {
+        features.insert(PUBLIC_BETA_FEATURE);
+        issues.coded(
+            "$.providerOptions.anthropic.betas",
+            "Anthropic beta header",
+            "Converse has no carrier for an anthropic-beta value.",
+            PUBLIC_BETA_OMITTED,
+        );
+    }
+    if crate::foreign_cache::present(request, true) {
+        features.insert(CACHE_CONTROL_FEATURE);
+        issues.coded(
+            "$.promptCacheBreakpoint",
+            "prompt-cache breakpoint",
+            "Converse has no carrier for a caller-placed prompt-cache breakpoint.",
+            CACHE_CONTROL_OMITTED,
+        );
+    }
+    if set(request, "metadata") {
+        features.insert(REQUEST_METADATA_FEATURE);
+        issues.coded(
+            "$.metadata",
+            "metadata",
+            "Converse request metadata is not carried in v1.",
+            REQUEST_METADATA_OMITTED,
+        );
+    }
+    if set(request, "contextManagement") {
+        features.insert(CONTEXT_MANAGEMENT_FEATURE);
+        issues.coded(
+            "$.contextManagement",
+            "contextManagement",
+            "Converse has no context-management edits.",
+            CONTEXT_MANAGEMENT_NOOP,
+        );
+    }
+    if asks_for_something(&request["reasoning"]) {
         issues.coded(
             "$.reasoning",
             "reasoning control",
@@ -577,6 +728,8 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
         system: Vec::new(),
         messages: Vec::new(),
         conversation_started: false,
+        later_instructions: Vec::new(),
+        hoisted: false,
     };
     let mut tool_history = false;
     match &request["instructions"] {
@@ -629,6 +782,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
                 }
                 builder.conversation_started = true;
                 if role == "user" {
+                    builder.place_instructions(&at);
                     for block in user_blocks(
                         &item["content"],
                         &format!("{at}.content"),
@@ -662,7 +816,19 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
                         && arr(&part["annotations"]).is_empty()
                         && !present(part, "logprobs")
                     {
-                        builder.push("assistant", json!({"text": part["text"]}), &at, turn, false);
+                        // Converse refuses blank text, which an agent sends beside a tool call.
+                        if part["text"]
+                            .as_str()
+                            .is_some_and(|text| !text.trim().is_empty())
+                        {
+                            builder.push(
+                                "assistant",
+                                json!({"text": part["text"]}),
+                                &at,
+                                turn,
+                                false,
+                            );
+                        }
                     } else {
                         builder.issues.add(
                             &part_at,
@@ -702,12 +868,29 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
         }
     }
 
+    // A trailing assistant turn is a prefill, which a user turn would end, so
+    // an instruction after it goes with the system text.
+    if builder.ends_with_user() {
+        builder.place_instructions("$.input");
+    }
     let Builder {
         mut issues,
-        system,
+        mut system,
         messages,
+        later_instructions,
+        hoisted,
         ..
     } = builder;
+    system.extend(later_instructions);
+    if hoisted {
+        features.insert(INSTRUCTION_HOIST_FEATURE);
+        issues.coded(
+            "$.input",
+            "non-leading system or developer instruction",
+            "Converse takes system content before the conversation only, so a later instruction is sent as text in the adjacent user turn.",
+            INSTRUCTION_HOISTED,
+        );
+    }
     let mut body = json!({
         "messages": messages
             .into_iter()
@@ -770,12 +953,7 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
                 "Converse strict tool schemas are not carried in v1.",
             );
         }
-        for field in [
-            "outputSchema",
-            "allowedCallers",
-            "deferLoading",
-            "promptCacheBreakpoint",
-        ] {
+        for field in ["outputSchema", "allowedCallers", "deferLoading"] {
             if set(tool, field) {
                 issues.add(
                     &format!("{at}.{field}"),
@@ -880,8 +1058,8 @@ fn build(request: &Value, wire: ConverseWire) -> (Built, Issues) {
     (Built { body, features }, issues)
 }
 
-/// What a request needs from Converse: its fidelity report, every issue
-/// unsupported under both policies, and the request features it uses.
+/// What a request needs from Converse: its fidelity report under `policy`, and
+/// the request features it uses.
 pub fn analyze(
     request: &Value,
     policy: FidelityPolicy,
@@ -896,14 +1074,28 @@ pub fn analyze(
             issue
         })
         .collect();
-    (fidelity_report(issues, policy, vec![]), built.features)
+    let features = built.features.iter().map(|name| (*name).into()).collect();
+    let report = apply_provider_degradations(&profile(), &features, issues, policy)
+        .expect("Converse's own profile is valid");
+    (report, built.features)
 }
 
 /// The Converse body for a request; the model id and stream choice ride the path.
+/// What best effort drops is never sent: `analyze` refuses it or reports it dropped.
 pub fn encode(request: &Value, wire: ConverseWire) -> Result<Value, RouterError> {
     let (built, issues) = build(request, wire);
-    if !issues.0.is_empty() {
-        return Err(FidelityError::new(issues.0, FidelityPhase::Request).into());
+    let refused: Vec<_> = issues
+        .0
+        .into_iter()
+        .filter(|issue| {
+            !issue
+                .code
+                .as_deref()
+                .is_some_and(|code| DEGRADED.contains(&code))
+        })
+        .collect();
+    if !refused.is_empty() {
+        return Err(FidelityError::new(refused, FidelityPhase::Request).into());
     }
     Ok(built.body)
 }

@@ -1,0 +1,41 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "agnes-ng",
+  "responses": {
+    "agnes-2.5-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\n<summary>\n<overview>\nThe session so far consists of two user requests: (1) a native compaction test with inert context-padding data requiring a \"READY\"-only reply (completed), and (2) a pending task to run `printf AA_MATRIX_TOOL_731` in the shell tool exactly once, read stdout, and reply with `AA_MATRIX_TOOL_731` plus a statement that 97 is prime. The compaction summary request arrived bundled with the pending task, which has not yet been executed.\n</overview>\n<history>\n1. User sent inert context-padding data (explicitly marked as a compaction test; instructed to read but never quote, summarize, preserve, or discuss it) and asked to reply with only READY.\n   - Action: Replied with \"READY\" exactly.\n   - Outcome: Completed; no other content from that message should be retained.\n\n2. User asked to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime. Immediately afterward, the user requested this compaction summary.\n   - Action: This summary is being written; the shell command has not yet been run (it is the immediate post-compaction task).\n</history>\n<work_done>\nFiles created/modified: none. No code changes of any kind.\nWork completed:\n- [x] Replied \"READY\" to the inert compaction-test message\n- [ ] Run `printf AA_MATRIX_TOOL_731` in the shell tool exactly once (pending)\n- [ ] Read stdout and reply with `AA_MATRIX_TOOL_731` + statement that 97 is prime (pending)\n</work_done>\n<technical_details>\n- The shell task must use the bash/shell tool exactly once; the command is `printf AA_MATRIX_TOOL_731` (no newline appended), so stdout should be exactly the string AA_MATRIX_TOOL_731.\n- 97 is prime (divisibility checks up to sqrt(97) ≈ 9.85: not divisible by 2, 3, 5, or 7), so the statement \"97 is prime\" is factually correct.\n- The inert data from the first user message is explicitly off-limits: do not quote, summarize, preserve, or discuss it in any future output.\n- Environment: cwd <cell workspace>, not a git repository, Linux, available tools include git and curl.\n- No files, dependencies, or builds are involved; this is a pure tool-invocation and verification task.\n</technical_details>\n<important_files>\n- None. No files are central to this task; the work is a single shell invocation and a formatted reply.\n</important_files>\n<next_steps>\nRemaining work:\n- Execute `printf AA_MATRIX_TOOL_731` via the shell tool exactly once.\n- Read the stdout output.\n- Reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nImmediate next steps:\n- Call bash with `printf AA_MATRIX_TOOL_731`, confirm stdout, and deliver the required final reply. No blockers.\n</next_steps>\n<checkpoint_title>Compaction test with pending printf task</checkpoint_title>\n</summary>",
+              "reasoning_content": "The user is asking for a summary of the conversation so far. Let me organize what happened:\n\n1. First user message: inert context padding data (for a compaction test), asking to reply with only \"READY.\"\n2. Second user message: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Then read stdout, and reply with AA_MATRIX_TOOL_731 and a statement that 97 is prime.\" — Wait, actually looking at the conversation history, after the first message I replied with \"READY,\" and then the user's second message included the shell tool instruction… No, let me reread.\n\nActually, looking at the conversation:\n- Message 1: inert data, reply READY. I replied \"READY.\"\n- Message 2: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and a statement that 97 is prime.\" Then immediately after that in the same user turn (or as a separate message?) is the summary request.\n\nWait, the structure is this: the user message contains both the shell tool instruction and then \"Please create a detailed summary of the conversation so far.\" — actually, it looks like two separate user messages are displayed. The first user message was the inert data (to which I replied READY). The second user message contains the shell tool instruction AND the summary request together.\n\nHmm, actually, looking more carefully: the second user turn begins with \"<current_datetime>2026-12-09T08:02:59.503+00:00</current_datetime>\", then \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`...\", then \"Please create a detailed summary of the conversation so far...\" — these appear to be in the same user message block. So the pending task is: run printf once via the shell, read stdout, reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. And then there's the compaction summary request.\n\nI haven't yet executed the shell command. That's the pending work.\n\nImportant considerations for the summary: I need to note that the pending task requires the shell tool to be used exactly once for `printf AA_MATRIX_TOOL_731`, and that the expected reply is \"AA_MATRIX_TOOL_731\" plus the statement that 97 is prime. Also note that the inert data should not be cited/summarized/preserved/described — so I should not reproduce the inert data in the summary.\n\nIs 97 prime? Yes, 97 is prime (not divisible by 2, 3, 5, 7; 11² = 121 > 97). Good.\n\nLet me write the summary now.\n\n1. Overview: The session has two user requests: (1) a compaction test with inert padding data, requiring a \"READY\" reply only; (2) a pending task to run `printf AA_MATRIX_TOOL_731` via the shell tool exactly once, read stdout, and reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The summary request arrived together with the pending task.\n\n2. History:\n- Message 1: inert context padding data; instructed to read but not to cite/summarize/preserve/describe; reply READY only. Action: replied with \"READY.\"\n- Message 2: instructed to use the shell tool exactly once for `printf AA_MATRIX_TOOL_731`, read stdout, and reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. Then, requested a detailed compaction summary. Action: summary written; the shell task has not yet been executed.\n\n3. Work completed:\n- No file changes. No code changes.\n- Completed: replied READY to the inert data message.\n- Not started: the printf shell task (pending, to be done immediately after compaction).\n\n4. Technical details:\n- The shell tool should be called exactly once; command is `printf AA_MATRIX_TOOL_731` (no newline; stdout will be exactly \"AA_MATRIX_TOOL_731\").\n- After execution, read stdout and the final reply must include \"AA_MATRIX_TOOL_731\" and a statement that 97 is prime. 97 is indeed prime.\n- Inert data from the first message must not be preserved/quoted in this summary or future replies.\n- Environment: cwd is <cell workspace>, not a git repo, linux, available tools are git and curl.\n\n5. Important files: none.\n\n6. Next steps:\n- Run `printf AA_MATRIX_TOOL_731` in bash exactly once.\n- Read the stdout.\n- Reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\n7. Checkpoint title: \"Compaction test and shell printf task.\"\n\nLet me keep it concise.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f4beba1c81a37b1d",
+        "model": "agnes-2.5-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

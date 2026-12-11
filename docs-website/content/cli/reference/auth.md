@@ -112,6 +112,7 @@ tdx auth status [flags]
 | `breakGlass` | boolean | Whether the gateway identifies this credential as break-glass. |
 | `expiresAt` | string\|null | When the token expires, as the gateway reports it; null when it never does. |
 | `source` | bearer-source | Canonical origin, profile label, resolution sources and whether browser sign-in issued the credential; never the credential. |
+| `notices` | notice[] | What the gateway asks you to pass on, such as a newer Tokedex release to upgrade to; empty when there is none. |
 
 **Examples**
 

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "context-fit-agent-history/tool-history-with-a-small-reserve",
+  "source": "context fit counts a coding agent’s unleased tool-call history as text, so its output reserve reaches the larger window > tool history with a small reserve",
+  "authority": "differential-context-fit-agent-history",
+  "credentials": {
+    "BASETEN_API_KEY": "obvious-context-fixture-key",
+    "NEBIUS_API_KEY": "obvious-context-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "openai/gpt-oss-120b",
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look up the fixture key."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_fixture",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"key\":\"fixture\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_fixture",
+            "content": "The fixture value."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

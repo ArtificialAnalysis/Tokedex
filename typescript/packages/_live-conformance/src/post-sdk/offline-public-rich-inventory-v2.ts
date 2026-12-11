@@ -1,4 +1,5 @@
 import { TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from '@tokedex/engine';
+import { openAiCompatibleHost } from '../../../providers/openai-compatible/src/hosts.js';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import {
   POST_SDK_REVIEWED_CLIENT_DIALECTS_V2,
@@ -25,10 +26,18 @@ export type PostSdkOfflinePublicRichCellV2 = Readonly<{
   /** Contracts exercised by this transcript, including required Google tool replay state. */
   readonly behaviorContractIds: readonly string[];
   readonly parameterValues: readonly Readonly<{ behaviorContractId: string; parameterId: string; value: string }>[];
+  /** The role of the format instruction inserted before this transcript’s first user message. */
+  readonly chatInstructionRole?: 'system' | 'developer';
+  readonly requiresExplicitToolChoice?: true;
+  /** Bound Chat conventions that change the transcript's native messages. */
+  readonly chatConventionIds: readonly ChatTranscriptConventionId[];
   /** The native URLs the relay predicate seals for this cell's deployment, buffered and streamed. */
   readonly nativeUrl: string;
   readonly nativeStreamUrl: string;
 }>;
+
+const CHAT_TRANSCRIPT_CONVENTION_IDS = ['behavior.chat.kimi-tool-call-ids.v1', 'behavior.chat.tool-call-format-instruction.v1', 'behavior.chat.unfenced-tool-calls.v1', 'behavior.chat.tool-message-text.v1', 'behavior.chat.json-tool-call-format-instruction.v1'] as const;
+export type ChatTranscriptConventionId = typeof CHAT_TRANSCRIPT_CONVENTION_IDS[number];
 
 function includes<const T extends string>(values: readonly T[], value: string): value is T {
   return values.some((candidate) => candidate === value);
@@ -99,7 +108,10 @@ export function createPostSdkOfflinePublicRichInventoryV2(
     }
     for (const { deploymentId, deployment, selected } of members) {
       const sealedUrl = (stream: boolean) => nativeRequestPredicateFromCompiledV2({ deployment, operation: selected, stream }).url;
-      output.push(Object.freeze({ id: `${postSdkMemberCellIdV2(group.groupId, deploymentId, members.map((member) => member.deploymentId), deployments)}.tool-history-replay`, groupId: group.groupId, deploymentId, operationId: operation.operationId, canonicalModelId: group.canonicalModelId, publicModelId: group.publicModelId, upstreamModelId: deployment.upstreamModelId, clientDialectId: operation.clientDialectId, providerDialectId: operation.providerDialectId, projectionContractId: group.projectionContract.projectionContractId, projectionContractVersion: group.projectionContract.projectionContractVersion, behaviorContractIds: Object.freeze([...transcriptContracts]), parameterValues: Object.freeze([...parameterValues]), nativeUrl: sealedUrl(false), nativeStreamUrl: sealedUrl(true) }));
+      const chatConventionIds = selected.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId).filter((id) => includes(CHAT_TRANSCRIPT_CONVENTION_IDS, id));
+      const leadingSystem = selected.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.leading-system-message.v1');
+      const chatInstructionRole = leadingSystem ? 'system' : openAiCompatibleHost(deployment.providerId)?.instructionsRole ?? 'developer';
+      output.push(Object.freeze({ id: `${postSdkMemberCellIdV2(group.groupId, deploymentId, members.map((member) => member.deploymentId), deployments)}.tool-history-replay`, groupId: group.groupId, deploymentId, operationId: operation.operationId, canonicalModelId: group.canonicalModelId, publicModelId: group.publicModelId, upstreamModelId: deployment.upstreamModelId, clientDialectId: operation.clientDialectId, providerDialectId: operation.providerDialectId, projectionContractId: group.projectionContract.projectionContractId, projectionContractVersion: group.projectionContract.projectionContractVersion, behaviorContractIds: Object.freeze([...transcriptContracts]), parameterValues: Object.freeze([...parameterValues]), chatConventionIds: Object.freeze(chatConventionIds), ...(chatConventionIds.includes('behavior.chat.tool-call-format-instruction.v1') ? { chatInstructionRole } : {}), ...(selected.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true } : {}), nativeUrl: sealedUrl(false), nativeStreamUrl: sealedUrl(true) }));
     }
   }
   return Object.freeze(output);

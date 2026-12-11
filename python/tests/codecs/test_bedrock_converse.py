@@ -167,11 +167,9 @@ def test_system_text_first_user_text_and_images_and_inference_controls_without_t
         ({"presencePenalty": 0.5}, "$.presencePenalty"),
         ({"logprobs": {"enabled": True, "topLogprobs": 2}}, "$.logprobs"),
         ({"logitBias": {"1": 1}}, "$.logitBias"),
-        ({"metadata": {"k": "v"}}, "$.metadata"),
         ({"store": True}, "$.store"),
         ({"reasoning": {"effort": "low"}}, "$.reasoning"),
         ({"text": {"format": {"type": "json_object"}}}, "$.text.format"),
-        ({"promptCache": {"key": "k"}}, "$.promptCache"),
         ({"candidateCount": 2}, "$.candidateCount"),
         ({"parallelToolCalls": False}, "$.parallelToolCalls"),
         ({"include": ["message.output_text.logprobs"]}, "$.include"),
@@ -186,6 +184,207 @@ def test_refuses_every_control_converse_has_no_carrier_for(extra: Json, path: st
 def test_asking_for_encrypted_reasoning_asks_for_nothing() -> None:
     found = codec.analysis(request("hi", include=["reasoning.encrypted_content"]), "strict")
     assert found["decision"] is not None
+    assert found["decision"]["fidelity"] == "native"
+
+
+def test_a_prompt_cache_hint_is_dropped_at_best_effort_and_refused_under_strict() -> None:
+    hinted = request("hi", promptCache={"key": "k"})
+    code = "provider.degradation.bedrock.prompt_cache_hint_omitted"
+    strict = codec.analysis(hinted, "strict")
+    assert strict["decision"] is None
+    assert [(issue["code"], issue["path"]) for issue in strict["issues"]] == [
+        (code, "$.promptCache")
+    ]
+    dropped = codec.analysis(hinted, "best_effort")
+    assert dropped["issues"] == []
+    assert [
+        (entry["code"], entry["path"], entry["action"])
+        for entry in dropped["decision"]["degradations"]
+    ] == [(code, "$.promptCache", "omit")]
+    assert codec.encode(hinted) == codec.encode(request("hi"))
+
+
+def _marked_history(marked: bool) -> Json:
+    mark: Json = {"promptCacheBreakpoint": {"type": "prompt_cache_breakpoint"}} if marked else {}
+    image = {"type": "base64", "mediaType": "image/png", "data": "iVBORw0K"}
+    return request(
+        [
+            {
+                "type": "message",
+                "role": "system",
+                "content": [{"type": "input_text", "text": "Be brief.", **mark}],
+            },
+            {
+                "type": "message",
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": "go", **mark},
+                    {"type": "input_image", "source": image, **mark},
+                ],
+            },
+            {
+                "type": "function_call",
+                "assistantMessageId": "am_1",
+                "callId": "c1",
+                "callIdSource": "provider",
+                "name": "lookup",
+                "arguments": "{}",
+            },
+            {
+                "type": "function_call_output",
+                "callId": "c1",
+                "output": [{"type": "input_text", "text": "ok", **mark}],
+                **mark,
+            },
+        ],
+        tools=[{**TOOL, **mark}],
+    )
+
+
+@pytest.mark.parametrize(
+    ("sent", "bare", "name", "path"),
+    [
+        (
+            request("hi", providerOptions={"anthropic": {"betas": ["fixture-beta"]}}),
+            request("hi"),
+            "public_beta_omitted",
+            "$.providerOptions.anthropic.betas",
+        ),
+        (
+            _marked_history(True),
+            _marked_history(False),
+            "cache_control_omitted",
+            "$.promptCacheBreakpoint",
+        ),
+        (
+            request("hi", metadata={"user_id": "fixture"}),
+            request("hi"),
+            "request_metadata_omitted",
+            "$.metadata",
+        ),
+        (
+            request("hi", contextManagement=[{"type": "clear_thinking_20251015"}]),
+            request("hi"),
+            "context_management_noop",
+            "$.contextManagement",
+        ),
+    ],
+)
+def test_what_a_messages_caller_sends_for_anthropic_alone_is_dropped_at_best_effort(
+    sent: Json, bare: Json, name: str, path: str
+) -> None:
+    code = f"provider.degradation.bedrock.{name}"
+    strict = codec.analysis(sent, "strict")
+    assert strict["decision"] is None
+    assert [(issue["code"], issue["path"]) for issue in strict["issues"]] == [(code, path)]
+    dropped = codec.analysis(sent, "best_effort")
+    assert dropped["issues"] == []
+    assert [(entry["code"], entry["path"]) for entry in dropped["decision"]["degradations"]] == [
+        (code, path)
+    ]
+    assert codec.encode(sent) == codec.encode(bare)
+
+
+def test_another_anthropic_option_is_refused() -> None:
+    refused(
+        request("hi", providerOptions={"anthropic": {"container": "fixture"}}),
+        "$.providerOptions.anthropic",
+    )
+
+
+def _texts(role: str, *texts: str) -> Json:
+    return {"role": role, "content": [{"text": text} for text in texts]}
+
+
+_USER_A: Json = {"type": "message", "role": "user", "content": "a"}
+_USER_B: Json = {"type": "message", "role": "user", "content": "b"}
+_LATER: Json = {"type": "message", "role": "system", "content": "Later."}
+_ASSISTANT: Json = {
+    "type": "message",
+    "role": "assistant",
+    "assistantMessageId": "am_1",
+    "content": "ok",
+}
+_CALL: Json = {
+    "type": "function_call",
+    "assistantMessageId": "am_c",
+    "callId": "c1",
+    "callIdSource": "provider",
+    "name": "lookup",
+    "arguments": "{}",
+}
+_RESULT: Json = {"type": "function_call_output", "callId": "c1", "output": "found"}
+_AFTER_CALL: list[Json] = [
+    _texts("user", "a"),
+    {
+        "role": "assistant",
+        "content": [{"toolUse": {"toolUseId": "c1", "name": "lookup", "input": {}}}],
+    },
+    {
+        "role": "user",
+        "content": [
+            {"toolResult": {"toolUseId": "c1", "content": [{"text": "found"}]}},
+            {"text": "Later."},
+        ],
+    },
+]
+
+
+@pytest.mark.parametrize(
+    ("items", "system", "messages"),
+    [
+        # After the user's last message, as Claude Code sends one.
+        ([_USER_A, _LATER], None, [_texts("user", "a", "Later.")]),
+        (
+            [_USER_A, _LATER, _ASSISTANT, _USER_B],
+            None,
+            [_texts("user", "a", "Later."), _texts("assistant", "ok"), _texts("user", "b")],
+        ),
+        (
+            [_USER_A, _ASSISTANT, _LATER, _USER_B],
+            None,
+            [_texts("user", "a"), _texts("assistant", "ok"), _texts("user", "Later.", "b")],
+        ),
+        # Tool results come first in their turn.
+        ([_USER_A, _CALL, _LATER, _RESULT], None, _AFTER_CALL),
+        ([_USER_A, _CALL, _RESULT, _LATER], None, _AFTER_CALL),
+        # A trailing assistant turn is a prefill, which a user turn would end.
+        (
+            [_USER_A, _ASSISTANT, _LATER],
+            [{"text": "Later."}],
+            [_texts("user", "a"), _texts("assistant", "ok")],
+        ),
+        # Blank text is not sent: Converse refuses it.
+        ([_USER_A, {**_LATER, "content": " "}], None, [_texts("user", "a")]),
+    ],
+)
+def test_an_instruction_inside_the_conversation_goes_in_the_user_turn_beside_it(
+    items: list[Json], system: list[Json] | None, messages: list[Json]
+) -> None:
+    code = "provider.degradation.bedrock.non_leading_instruction_hoisted"
+    sent = request(items, tools=[TOOL])
+    strict = codec.analysis(sent, "strict")
+    assert strict["decision"] is None
+    assert [(issue["code"], issue["path"]) for issue in strict["issues"]] == [(code, "$.input")]
+    dropped = codec.analysis(sent, "best_effort")
+    assert [entry["code"] for entry in dropped["decision"]["degradations"]] == [code]
+    body = codec.encode(sent)
+    assert (body.get("system"), body["messages"]) == (system, messages)
+
+
+@pytest.mark.parametrize("content", ["", " \n"])
+def test_blank_assistant_text_which_converse_refuses_is_not_sent(content: str) -> None:
+    blank = {**_ASSISTANT, "content": content}
+    sent = codec.encode(request([_USER_A, blank, _CALL, _RESULT], tools=[TOOL]))
+    assert sent == codec.encode(request([_USER_A, _CALL, _RESULT], tools=[TOOL]))
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"reasoning": {}}, {"reasoning": {"effort": None}}, {"promptCache": {"key": None}}],
+)
+def test_a_control_with_no_member_set_asks_for_nothing(extra: Json) -> None:
+    found = codec.analysis(request("hi", **extra), "strict")
     assert found["decision"]["fidelity"] == "native"
 
 

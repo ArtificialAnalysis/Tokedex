@@ -268,51 +268,12 @@ fn chat_request(model: &str, file: bool) -> ChatRequest {
 #[tokio::test]
 async fn public_chat_selects_hidden_file_helpers_only_through_enabled_capability_routes() {
     let mut authority = installed();
-    let source = authority["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|group| {
-            group["enabled"] == true
-                && group["addressable"] != false
-                && group["clientDialectId"] == "openai.chat-completions"
-                && group["routing"]["capabilityRoutes"]
-                    .as_array()
-                    .is_some_and(|routes| {
-                        routes
-                            .iter()
-                            .any(|route| route["capabilityId"] == "input.file")
-                    })
-        })
-        .unwrap()
-        .clone();
-    let model = source["publicModelId"].as_str().unwrap();
-    let route = source["routing"]["capabilityRoutes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|route| route["capabilityId"] == "input.file")
-        .unwrap();
-    let helper = authority["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|group| group["groupId"] == route["groupId"])
-        .unwrap()
-        .clone();
+    let model = "fixture-routed-files";
+    let (source, helper) = common::author_file_route(&mut authority, model, |_| true);
     let primary_model = deployment(&authority, &source)["upstreamModelId"].clone();
     let helper_model = deployment(&authority, &helper)["upstreamModelId"].clone();
     let helper_dialect =
         deployment(&authority, &helper)["operations"][0]["providerDialectId"].clone();
-    assert_eq!(helper["addressable"], false);
-    for group in authority["deploymentGroups"].as_array_mut().unwrap() {
-        if group["publicModelId"] == model
-            && group["groupId"] != source["groupId"]
-            && group["groupId"] != helper["groupId"]
-        {
-            group["enabled"] = json!(false);
-        }
-    }
     common::narrow_authority(&mut authority, &[model]);
     let replay = Arc::new(Replay::default());
     let router = build_router(authority.clone(), replay.clone(), None);
@@ -637,40 +598,22 @@ async fn an_over_limit_member_does_not_spend_the_only_native_attempt() {
 #[tokio::test]
 async fn a_stored_file_route_can_continue_through_its_enabled_public_source() {
     let mut authority = installed();
-    let source = authority["deploymentGroups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|group| {
-            group["enabled"] == true
-                && group["addressable"] != false
-                && group["clientDialectId"] == "openai.chat-completions"
-                && group["routing"]["capabilityRoutes"]
-                    .as_array()
-                    .is_some_and(|routes| {
-                        routes
-                            .iter()
-                            .any(|route| route["capabilityId"] == "input.file")
+    let model = "fixture-routed-files";
+    let catalogue = Catalogue::bundled().unwrap();
+    // The continuation replays the stored file only from canonical history.
+    common::author_file_route(&mut authority, model, |helper| {
+        helper["deploymentIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|id| {
+                catalogue
+                    .deployment(id.as_str().unwrap())
+                    .is_some_and(|deployment| {
+                        deployment["operations"][0]["continuationPolicyId"] == "canonical-history"
                     })
-        })
-        .unwrap()
-        .clone();
-    let model = source["publicModelId"].as_str().unwrap();
-    let helper_id = source["routing"]["capabilityRoutes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|route| route["capabilityId"] == "input.file")
-        .unwrap()["groupId"]
-        .clone();
-    for group in authority["deploymentGroups"].as_array_mut().unwrap() {
-        if group["publicModelId"] == model
-            && group["groupId"] != source["groupId"]
-            && group["groupId"] != helper_id
-        {
-            group["enabled"] = json!(false);
-        }
-    }
+            })
+    });
     common::narrow_authority(&mut authority, &[model]);
     for stream in [false, true] {
         let replay = Arc::new(Replay::default());
@@ -744,9 +687,24 @@ async fn shared_fallback_charges_only_dispatched_attempts_within_the_request_lim
             g["enabled"] == true
                 && g["clientDialectId"] == "openai.responses"
                 && g["operation"]["providerDialectId"] == "openai.chat-completions"
-                && g["deploymentIds"].as_array().unwrap().len() >= 3
+                && g["deploymentIds"].as_array().is_some_and(|ids| {
+                    ids.len() >= 3
+                        && ids.iter().take(3).all(|id| {
+                            authority["deployments"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .any(|d| {
+                                    d["deploymentId"] == *id
+                                        && d["enabled"] == true
+                                        && d["slots"].is_null()
+                                        && d["nativeTransport"].is_null()
+                                        && d["credentialResolverRef"]["kind"] == "environment"
+                                })
+                        })
+                })
         })
-        .expect("compatible endpoints to split across a primary and shared helper")
+        .expect("three ready HTTP endpoints to split across a primary and shared helper")
         .clone();
     let ids = primary["deploymentIds"].as_array().unwrap().clone();
     let providers: Vec<_> = ids
@@ -768,6 +726,7 @@ async fn shared_fallback_charges_only_dispatched_attempts_within_the_request_lim
     assert_ne!(providers[1], providers[2]);
     primary["publicModelId"] = json!("fixture-primary");
     primary["groupId"] = json!("fixture-shared-primary");
+    primary["deploymentIds"] = json!(&ids[..3]);
     primary["totalNativeAttemptCeiling"] = json!(1);
     primary["routing"]["maxTotalNativeAttempts"] = json!(1);
     // One attempt per Group under the single strategy: the ordered one's
@@ -798,15 +757,20 @@ async fn shared_fallback_charges_only_dispatched_attempts_within_the_request_lim
         .find(|group| group["publicModelId"] == model)
         .unwrap();
     // A second authored candidate contributes capacity, but its providers are denied.
-    let mut spare = model_group["models"][0].clone();
-    spare["providers"] = json!([]);
-    let spare_group = spare["deploymentGroups"]
+    let (mut spare, spare_group) = model_group["models"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|group| group["clientDialectId"] == primary["clientDialectId"])
-        .unwrap()
-        .clone();
+        .find_map(|candidate| {
+            let group = candidate["deploymentGroups"]
+                .as_array()?
+                .iter()
+                .find(|group| group["clientDialectId"] == primary["clientDialectId"])?
+                .clone();
+            Some((candidate.clone(), group))
+        })
+        .expect("an authored candidate on the primary's client dialect");
+    spare["providers"] = json!([]);
     spare["deploymentGroups"] = json!([spare_group]);
     model_group["models"] = json!([{
         "modelId":primary["canonicalModelId"],

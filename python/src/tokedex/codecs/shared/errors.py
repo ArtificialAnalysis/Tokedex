@@ -150,6 +150,27 @@ def google_credential_fault(details: object) -> bool:
     )
 
 
+_GOOGLE_RETRY_DELAY_RE = re.compile(r"^(\d+)(?:\.(\d{1,9}))?s$")
+
+
+def google_retry_delay_ms(details: object) -> int | None:
+    """Google sends a 429's wait in the body's `google.rpc.RetryInfo`, not a Retry-After header."""
+    if not isinstance(details, list):
+        return None
+    for detail in cast("list[Any]", details):
+        if (
+            isinstance(detail, dict)
+            and cast("dict[str, Any]", detail).get("@type")
+            == "type.googleapis.com/google.rpc.RetryInfo"
+        ):
+            delay = cast("dict[str, Any]", detail).get("retryDelay")
+            match = _GOOGLE_RETRY_DELAY_RE.match(delay) if isinstance(delay, str) else None
+            if match is not None:
+                nanos = int((match.group(2) or "").ljust(9, "0"))
+                return int(match.group(1)) * 1000 + (nanos + 500_000) // 1_000_000
+    return None
+
+
 # Gemini on Google AI Studio and on Vertex each refuse a thought signature the other
 # issued, with HTTP 400 INVALID_ARGUMENT: AI Studio says "Corrupted thought signature."
 # and Vertex "Invalid thought signature." A signature that is missing altogether

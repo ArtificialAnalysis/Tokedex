@@ -136,6 +136,37 @@ test("a member whose continuation domain differs from its Group's projects with 
   );
 });
 
+test("a pinned member cannot use another Group when its provider is unavailable", () => {
+  const runtime = structuredClone(
+    readCatalogue(TEST_CATALOGUE_PATH),
+  ) as unknown as CatalogueRuntime;
+  const group = runtime.compiled.deploymentGroups.find(
+    (candidate) =>
+      memberProofGroup(
+        runtime.compiled,
+        candidate.deploymentIds[0]!,
+        candidate.operation.providerDialectId,
+        candidate.groupId,
+      ) !== undefined,
+  );
+  assert.ok(group);
+  const other = runtime.compiled.deploymentGroups.find(
+    (candidate) => candidate.groupId !== group.groupId,
+  );
+  assert.ok(other);
+  group.routing.whenUnavailableGroupId = other.groupId;
+  const member = group.deploymentIds[0]!;
+  const proof = memberProofRoute(
+    runtime,
+    member,
+    group.operation.providerDialectId,
+    group.groupId,
+  );
+  assert.deepEqual(proof.deploymentIds, [member]);
+  assert.ok(!Object.hasOwn(proof.routing, "whenUnavailableGroupId"));
+  assert.equal(group.routing.whenUnavailableGroupId, other.groupId);
+});
+
 test("a one-member Group projects with its own stored fidelity, as before", () => {
   const { expected, listed, projected } = proofSetup();
   const singles = listed

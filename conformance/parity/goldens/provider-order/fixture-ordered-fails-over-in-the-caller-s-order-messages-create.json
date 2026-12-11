@@ -9,7 +9,7 @@
         "headers": {
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
-          "x-tokedex-provider-order": "coreweave, deepinfra"
+          "x-tokedex-provider-order": "parasail, deepinfra"
         },
         "body": {
           "model": "fixture/ordered",
@@ -26,9 +26,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default",
+          "x-tokedex-deployment": "deepinfra-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "x-tokedex-model": "google/gemma-4-26B-A4B-it",
           "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
@@ -56,16 +56,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.inference.wandb.ai/v1/chat/completions",
+      "url": "https://api.parasail.io/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_completion_tokens": 64,
+        "max_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -80,7 +80,7 @@
       "method": "POST",
       "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
@@ -88,7 +88,6 @@
           }
         ],
         "max_completion_tokens": 64,
-        "reasoning_effort": "medium",
         "stream": false
       },
       "headers": {
@@ -121,5 +120,5 @@
       }
     }
   },
-  "caseDigest": "3bad9f8402de835d1e2c93a77ab6af54a9d0fb2bc0192fbb866c05fe1d4bacd2"
+  "caseDigest": "ae4820b5c07c20f6f763ec18275293e804954765f18950c8a3b21879a1264ef8"
 }

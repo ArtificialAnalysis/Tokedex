@@ -99,4 +99,4 @@ We take bug reports, feature requests and docs fixes as [GitHub issues](https://
 
 ## License
 
-[MIT](./LICENSE) © Artificial Analysis
+[MIT](./LICENSE) © [Artificial Analysis](https://artificialanalysis.ai)

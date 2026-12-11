@@ -29,6 +29,11 @@ fn caller_messages_cases() -> Vec<(Value, String, String)> {
         .iter()
         .filter(|deployment| {
             deployment.pointer("/native/messagesWire/omittedReasoning") == Some(&json!("adaptive"))
+                || (deployment["trustedImplementationId"] == "anthropic.direct"
+                    && deployment.pointer("/native/messagesWire/adaptiveThinking")
+                        == Some(&json!("accepted"))
+                    && deployment.pointer("/native/messagesWire/disabledThinking")
+                        == Some(&json!("accepted")))
         })
         .filter_map(|deployment| {
             let group = catalogue.compiled()["deploymentGroups"]
@@ -111,12 +116,21 @@ async fn compiled_messages_uses_reviewed_omitted_reasoning_without_enabling_disa
         "installed omitted-reasoning contracts must be exercised"
     );
     for (authority, credential, deployment) in cases {
+        let selected = authority["deployments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["deploymentId"] == deployment)
+            .unwrap();
+        let default = selected
+            .pointer("/native/messagesWire/omittedReasoning")
+            .map(|mode| json!({"type": mode}));
         for stream in [false, true] {
             let body =
                 caller_messages_request(authority.clone(), credential.clone(), stream, None).await;
             assert_eq!(
-                body["thinking"],
-                json!({"type":"adaptive"}),
+                body.get("thinking"),
+                default.as_ref(),
                 "{deployment} stream={stream}"
             );
             let body = caller_messages_request(
@@ -196,10 +210,12 @@ async fn compiled_compatible_messages_reasoning_uses_the_selected_wire_before_di
         let Some(wire) = deployment.pointer("/native/messagesWire") else {
             continue;
         };
-        let upstream = deployment["upstreamModelId"].as_str().unwrap();
         if wire["adaptiveThinking"] != "accepted"
             || wire["outputEffort"] != "accepted"
-            || catalogue.anthropic_messages_wire(upstream).is_some()
+            || !matches!(
+                deployment["trustedImplementationId"].as_str(),
+                Some("azure.messages" | "minimax.messages")
+            )
         {
             continue;
         }
@@ -244,9 +260,10 @@ async fn compiled_compatible_messages_reasoning_uses_the_selected_wire_before_di
             .find(|group| {
                 group["enabled"] == true
                     && group["addressable"] != false
+                    && group["clientDialectId"] == "anthropic.messages"
                     && group["deploymentIds"]
                         .as_array()
-                        .is_some_and(|ids| ids.len() == 1 && ids[0] == deployment["deploymentId"])
+                        .is_some_and(|ids| ids.contains(&deployment["deploymentId"]))
             })
         else {
             continue;
@@ -274,7 +291,13 @@ async fn compiled_compatible_messages_reasoning_uses_the_selected_wire_before_di
                     authority: Some(authority.clone()),
                     transport: Some(recorded.clone()),
                     credentials: Some(Arc::new(move |name| {
-                        (name == credential).then(|| "obvious-fixture-key".into())
+                        if name == credential {
+                            Some("obvious-fixture-key".into())
+                        } else if name == "AZURE_RESOURCE_NAME" {
+                            Some("fixture-account".into())
+                        } else {
+                            None
+                        }
                     })),
                     ..Default::default()
                 })
@@ -306,6 +329,7 @@ async fn compiled_compatible_messages_reasoning_uses_the_selected_wire_before_di
                     "{} stream={stream}",
                     deployment["deploymentId"]
                 );
+                assert_eq!(requests[0]["model"], deployment["upstreamModelId"]);
                 if reasoning["mode"] == "adaptive" || wire["omittedReasoning"] == "adaptive" {
                     assert_eq!(requests[0]["thinking"], json!({"type":"adaptive"}));
                 } else {

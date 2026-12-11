@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "explicit-function-choice/required-function",
+  "source": "Chat admits explicit function choice and replay on a member that cannot select functions automatically > required function",
+  "authority": "differential-explicit-function-choice",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "google/gemma-3-4b-it",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ],
+        "tool_choice": "required"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "google/gemma-3-4b-it",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_fixture",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"value\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "tool_choice": "required"
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

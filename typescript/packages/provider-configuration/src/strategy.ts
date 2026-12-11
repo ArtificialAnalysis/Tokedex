@@ -4,7 +4,7 @@ import { parseStrategyTreeValue, type StrategyTree } from './strategy-tree.js';
 
 export * from './strategy-tree.js';
 export * from './strategy-evaluation.js';
-export { AA_REASONING_EFFORTS, evaluateEffortRankings, rankEffortTable, type EffortBasis, type EffortRanking, type EffortRankings } from './effort-ranking.js';
+export { AA_REASONING_EFFORTS, evaluateEffortRankings, offeredRankingEfforts, rankEffortTable, type EffortBasis, type EffortRanking, type EffortRankings } from './effort-ranking.js';
 export { canonicalJson, type JsonValue } from './canonical-json.js';
 export { ModelGroupFailureClassSchema } from './schemas.js';
 

@@ -907,6 +907,8 @@
 }
 .footer-word { font-family: var(--font-serif); font-size: 16px; font-weight: 600; color: var(--text); }
 .footer-meta { color: var(--subtle); }
+.footer-meta a { color: var(--muted); text-decoration: none; }
+.footer-meta a:hover { color: var(--text); }
 .footer-gh { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); text-decoration: none; }
 .footer-gh:hover { color: var(--text); }
 

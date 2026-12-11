@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "bedrock-degradations/cache-key-under-strict",
+  "source": "a caller on a Bedrock model has what Bedrock cannot take dropped or rewritten, each reported, and refused under strict > cache key under strict",
+  "authority": "differential-bedrock-degradations",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "amazon/nova-2-lite",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 64,
+        "prompt_cache_key": "fixture-session"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.promptCache"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -3,6 +3,64 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "nebius",
   "responses": {
+    "MiniMaxAI/MiniMax-M3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Got it — violet-731 noted for later reference.",
+              "function_call": null,
+              "reasoning_content": "The user is asking me to acknowledge a project codename \"violet-731\" briefly. This seems like a simple acknowledgment request. I should just briefly confirm I've noted it for use later in the conversation.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_fbfa4a901097b68d",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "MiniMaxAI/MiniMax-M3",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_fbfa4a901097b68d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.8-27B": {
       "body": {
         "choices": [
@@ -28,13 +86,7 @@
         "id": "chatcmpl_mock_32e30cdf7e35825e",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 97,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 97, "start": 0, "version": "default" }]
         },
         "model": "Qwen/Qwen3.8-27B",
         "moderation": null,
@@ -52,10 +104,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -87,13 +136,7 @@
         "id": "chatcmpl_mock_fa34e3e889e5ce29",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 60,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 60, "start": 0, "version": "default" }]
         },
         "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "moderation": null,
@@ -234,6 +277,62 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3-Ultra-550b-a55b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged. Project **violet-731** noted. How can I help?",
+              "function_call": null,
+              "reasoning_content": "The user has provided a project codename \"violet-731\" and asked for a brief acknowledgment. This is a simple context-setting request.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_23e24f147deb178b",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/Nemotron-3-Ultra-550b-a55b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_23e24f147deb178b",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "nvidia/Nemotron-3.5-Super-VL": {
       "body": {
         "choices": [
@@ -290,6 +389,57 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3_5-Lightning": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Understood. violet-731 noted for our conversation.",
+              "function_call": null,
+              "reasoning": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - Key elements: \n     - Setting up context for future parts of the conversation\n     - Project codename: \"violet-731\"\n     - Request: Acknowledge briefly\n\n2.  **Identify Intent:**\n   - The user is establishing a reference point/identifier for the conversation.\n   - They want a brief acknowledgment/acceptance of this context.\n   - No complex task or analysis is needed right now, just a simple acknowledgment.\n\n3.  **Determine Response Strategy:**\n   - Keep it brief as requested\n   - Acknowledge the codename \"violet-731\"\n   - Possibly note it for future reference\n   - No need to overcomplicate or generate content beyond what's asked\n\n4.  **Draft Response (mental):**\n   \"Noted. violet-731 will be kept in mind for our discussion.\"\n   Or even briefer: \"Understood. violet-731 noted.\"\n\n   Check against constraints: \"Acknowledge briefly\" - yes. No extra fluff.\n\n   I'll output a concise acknowledgment.✅\n",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - Key elements: \n     - Setting up context for future parts of the conversation\n     - Project codename: \"violet-731\"\n     - Request: Acknowledge briefly\n\n2.  **Identify Intent:**\n   - The user is establishing a reference point/identifier for the conversation.\n   - They want a brief acknowledgment/acceptance of this context.\n   - No complex task or analysis is needed right now, just a simple acknowledgment.\n\n3.  **Determine Response Strategy:**\n   - Keep it brief as requested\n   - Acknowledge the codename \"violet-731\"\n   - Possibly note it for future reference\n   - No need to overcomplicate or generate content beyond what's asked\n\n4.  **Draft Response (mental):**\n   \"Noted. violet-731 will be kept in mind for our discussion.\"\n   Or even briefer: \"Understood. violet-731 noted.\"\n\n   Check against constraints: \"Acknowledge briefly\" - yes. No extra fluff.\n\n   I'll output a concise acknowledgment.✅\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_8a68532ac81f3a89",
+        "kv_transfer_params": null,
+        "model": "nvidia/Nemotron-3_5-Lightning",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "openai/gpt-oss-120b": {
       "body": {
         "choices": [
@@ -327,10 +477,7 @@
           "completion_tokens": 0,
           "completion_tokens_details": null,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -362,13 +509,7 @@
         "id": "chatcmpl_mock_13c844a94509a23e",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 55,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 55, "start": 0, "version": "default" }]
         },
         "model": "reflection/beam",
         "moderation": null,
@@ -386,10 +527,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -421,13 +559,7 @@
         "id": "chatcmpl_mock_2fc1b2908f1a5d15",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 102,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 102, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3",
         "moderation": null,
@@ -445,10 +577,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -480,13 +609,7 @@
         "id": "chatcmpl_mock_5b248893f80210cd",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 150,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 150, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3-Flash",
         "moderation": null,
@@ -504,10 +627,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }

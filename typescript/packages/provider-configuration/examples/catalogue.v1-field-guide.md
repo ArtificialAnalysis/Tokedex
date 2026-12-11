@@ -134,6 +134,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `endpoints[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
 | `endpoints[].routes[].stopSequencesRefused` | Present, always `true`, when the upstream answers an error to stop sequences on this route. A member whose route refuses them never receives them: best effort leaves them out only with the operation's own reviewed omission, and otherwise the member is skipped. |
+| `endpoints[].routes[].maxToolDefinitions` | Maximum number of tools the caller can declare in one request to this route. |
+| `endpoints[].routes[].requiresExplicitToolChoice` | When true, a request declaring tools must require a tool, name one, or disable tool selection. Automatic selection is unavailable. |
 | `endpoints[].routes[].behaviorBindings` | Exactly what this route supports; absence means unsupported, and capability booleans are never a second planning authority. |
 | `endpoints[].routes[].behaviorBindings[].behaviorContractId` | Names the behavior definition this binding selects from the behavior registry. |
 | `endpoints[].routes[].behaviorBindings[].parameterBindings` | Selects the reviewed domain for each parameter the behavior definition declares; empty when it declares none. |
@@ -222,6 +224,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].deploymentIds` | The Deployments behind the Group, in the intended failover order. |
 | `deploymentGroups[].operationId` | The single public operation this Group serves. |
 | `deploymentGroups[].defaultReasoningEffort` | Optional authored semantic default for omitted effort, sent explicitly only when a member's known host default differs and no client reasoning control is present. |
+| `deploymentGroups[].defaultReasoningSummary` | Optional reasoning summary (`auto`, `concise` or `detailed`) for a Group that targets Responses, sent when the caller asks for none, and only to members whose reasoning-summary binding admits it. At least one member must admit it. |
 | `deploymentGroups[].behaviorSelections` | What the Group exposes on its client dialect; it can only narrow the projection’s ceiling and its Deployments’ selections. |
 | `deploymentGroups[].behaviorSelections[].behaviorContractId` | Names the behavior definition this binding selects from the behavior registry. |
 | `deploymentGroups[].behaviorSelections[].parameterBindings` | Selects the reviewed domain for each parameter the behavior definition declares; empty when it declares none. |
@@ -412,6 +415,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].operations[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `deployments[].operations[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
 | `deployments[].operations[].stopSequencesRefused` | Carried from Endpoint authority: the upstream refuses stop sequences on this route. The engine reads it whatever the fidelity policy, so a strict policy skips the member for a request that names stop sequences rather than forward them. |
+| `deployments[].operations[].maxToolDefinitions` | Maximum number of tools the caller can declare in one request to this route. |
+| `deployments[].operations[].requiresExplicitToolChoice` | When true, a request declaring tools must require a tool, name one, or disable tool selection. Automatic selection is unavailable. |
 | `deployments[].operations[].providerDialectId` | The provider wire protocol the call uses. |
 | `deployments[].operations[].nativeOperationId` | The exact provider operation the call invokes. |
 | `deployments[].operations[].authProfileId` | How the credential is presented on the wire. |
@@ -552,6 +557,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].operation.operationId` | The canonical operation actually executed, which may differ from the client dialect’s default. |
 | `deploymentGroups[].operation.clientDialectId` | The client dialect callers reach it on. |
 | `deploymentGroups[].operation.defaultReasoningEffort` | The authored Group default, checked against the public and selected member's effort domains before synthesis and dispatch. |
+| `deploymentGroups[].operation.defaultReasoningSummary` | The authored summary default, applied after member admission to each member whose reasoning-summary binding admits the value. |
 | `deploymentGroups[].operation.providerDialectId` | The provider wire protocol the call is made in. |
 | `deploymentGroups[].operation.nativeOperationId` | The exact provider operation invoked. |
 | `deploymentGroups[].operation.requestContractId` | The reviewed encoder for the outbound request. |
@@ -969,6 +975,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
 | `upstreamCapabilities[].routes[].stopSequencesRefused` | Whether the reviewed host refuses stop sequences on this route; compiled routes must preserve this fact exactly, including absence. |
+| `upstreamCapabilities[].routes[].maxToolDefinitions` | Maximum number of tools the caller can declare in one request to this route. |
+| `upstreamCapabilities[].routes[].requiresExplicitToolChoice` | When true, a request declaring tools must require a tool, name one, or disable tool selection. Automatic selection is unavailable. |
 | `upstreamCapabilities[].routes[].operationId` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 | `upstreamCapabilities[].upstreamModelId` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |
 

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-output-effort/manual-budget-with-an-effort-outside-the-domain",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "anthropic/claude-opus-4.5",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 8192,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 4096
+          },
+          "output_config": {
+            "effort": "xhigh"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request is not supported"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request is not supported"
+    }
+  },
+  "caseDigest": "37726e70ab782dfcf68090d8bc13a6234a9c2c96a373b56ab19cfbbff61a50e7"
+}

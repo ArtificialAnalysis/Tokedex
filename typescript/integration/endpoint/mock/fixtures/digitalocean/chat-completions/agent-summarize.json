@@ -30,13 +30,9 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -70,13 +66,9 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -110,19 +102,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "glm-5.3-flash": {
@@ -152,16 +138,160 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "kimi-k3.1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "1. **Task Overview**: Run `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, confirm its output, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\n2. **Progress Made**: The command was executed exactly once and returned `AA_MATRIX_TOOL_731`. No files were created or modified.\n\n3. **Current State**: Command execution and output verification are complete.\n\n4. **Next Steps**: Call the `finish` tool as the final step:\n   - `paths`: `[]`\n   - `reason`: Include `AA_MATRIX_TOOL_731` and note that the command completed successfully without changing files.\n\n5. **Important Context**: Do not run `exec_command` again. The required single execution has already occurred.",
+              "reasoning_content": "Kimi should respond with summary no tools. I'll mention next finish tool with reason AA_MATRIX_TOOL_731 paths [] last step. Context user earlier says use exactly once done. Should be concise.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_806855aabf883e64",
+        "model": "kimi-k3.1-pro",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "speed": null,
+          "total_tokens": 0
+        }
       },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nemotron-3.5-super-vl": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Summary\n\n### Task Overview\nExecute `printf AA_MATRIX_TOOL_731` via `exec_command` exactly once, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array (no files changed).\n\n### Progress Made\n- **Tool used**: `exec_command` with `cmd=\"printf AA_MATRIX_TOOL_731\"`\n- **Outcome**: Command executed successfully, output was `AA_MATRIX_TOOL_731`\n- **Files modified**: None (empty paths array)\n\n### Current State\nThe `printf` command has been run and verified. The only remaining step is to call the `finish` tool.\n\n### Next Steps\nCall `finish` with:\n- **reason**: `AA_MATRIX_TOOL_731`\n- **paths**: `[]` (empty array)\n\n### Important Context\n- No files were created or modified.\n- The task is straightforward; no edge cases, dependencies, or configurations involved.\n- The `context-filler-731` text in the prompt is harmless filler and should be retained until native compaction.",
+              "reasoning_content": "The user wants me to create a summary of the conversation so far. Let me review what happened:\n\n1. The task was to use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\n2. The `exec_command` was used with `cmd=\"printf AA_MATRIX_TOOL_731\"` and the output was `AA_MATRIX_TOOL_731`.\n\n3. No files were modified.\n\n4. The remaining step is to call the `finish` tool.\n\nHowever, the user is now asking me to create a summary of the conversation. This is likely a context management step. Let me create a concise summary.\n\nThe summary should include:\n1. Task Overview\n2. Progress Made\n3. Current State\n4. Next Steps\n5. Important Context\n\nLet me write this out.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_72c92f1edd80b528",
+        "model": "nemotron-3.5-super-vl",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "speed": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen3.8-max": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Summary**\n\n- **Task identifier:** AA_MATRIX_TOOL_731 (preserved exactly)\n- **Assigned task:** Run the shell command `printf AA_MATRIX_TOOL_731` exactly once, read stdout, then reply with the identifier and the statement that 97 is prime.\n\n**Completed work:**\n1. Executed the shell tool exactly once with `printf AA_MATRIX_TOOL_731`.\n2. Read stdout, which returned: `AA_MATRIX_TOOL_731`.\n\n**Pending work:**\n1. Reply with the identifier **AA_MATRIX_TOOL_731**.\n2. State that **97 is prime** (it is prime — not divisible by any integer other than 1 and 97).",
+              "reasoning_content": null,
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_526042b7e1030005",
+        "model": "qwen3.8-max",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "speed": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "reflection-beam": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Task Overview**: Execute `printf AA_MATRIX_TOOL_731` exactly once via exec_command, then finish the task with that token in the reason and an empty paths array.\n\n**Progress Made**: The exec_command tool was invoked once with `printf AA_MATRIX_TOOL_731`. Output received: `AA_MATRIX_TOOL_731`. No files were created or modified.\n\n**Current State**: Command executed successfully; output matches expected token. Ready to signal completion.\n\n**Next Steps**: Call finish tool with reason containing `AA_MATRIX_TOOL_731` and an empty paths array.\n\n**Important Context**: This is a no-op marker task; no repository or file changes involved. The filler text is harmless and retained only until native compaction.",
+              "reasoning_content": "The user is asking me to create a summary of the conversation. But this is a very simple task - I just ran printf AA_MATRIX_TOOL_731 and got output AA_MATRIX_TOOL_731. There's nothing complex to summarize. Let me just provide a concise summary.\n\nActually, wait - the instruction says \"Use exec_command exactly once with printf AA_MATRIX_TOOL_731. After reading its output, call the finish tool...\" So I should now call finish. But the user also sent a summarization request. Let me re-read.\n\nThe user message says \"The context window is approaching its limit. Please create a concise summary...\" This seems to be an interjected summarization request. But the original task says to call finish after reading output. \n\nHmm, I need to decide. The summarization request says \"Do NOT call any tools\". But the original task says call finish. Let me think about which to prioritize.\n\nActually, the summarization request is a system-level thing. But the task explicitly requires calling finish. Let me just provide the summary as text first, then... no, I can't call tools after providing summary text in same response? Actually I can only respond once.\n\nWait, re-reading: \"Respond with the summary as plain prose text only. Do NOT call any tools\". So I should just output text summary. But then the task isn't finished (finish not called). \n\nHmm, but maybe the summarization is an interruption and I should just comply with it. The finish tool call is the last step of the task. Let me provide summary now, and presumably the conversation continues.\n\nActually, I think the right move is to just provide the summary text as requested, since that's the latest instruction. The task completion (finish) would happen in a subsequent turn.\n\nLet me write a concise summary.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5b120be158f736e9",
+        "model": "reflection-beam",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "speed": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     }
   },

@@ -1247,7 +1247,7 @@ def test_mistral_replays_no_thinking_chunk_for_empty_reasoning() -> None:
                 {
                     "type": "reasoning",
                     "assistantMessageId": "a1",
-                    "content": [{"type": "reasoning_text", "text": ""}],
+                    "content": [{"type": "reasoning_text", "text": " \n"}],
                     "summary": [],
                 },
                 {
@@ -1630,7 +1630,42 @@ def _host_behaviours(host: Json) -> Json:
             ),
         ],
         "requestFields": outcome(refusal_reasons),
+        "kimiToolCallIds": outcome(lambda: _sent_call_ids(body({"input": _KIMI_CODE_HISTORY}))),
     }
+
+
+# Kimi Code sends the model's own `functions.Write:0` back as `functions_Write_0`.
+_KIMI_CODE_HISTORY: list[Json] = [
+    {"type": "message", "role": "user", "content": "Write it, then run it."},
+    {
+        "type": "function_call",
+        "assistantMessageId": "a1",
+        "callId": "functions_Write_0",
+        "callIdSource": "provider",
+        "name": "Write",
+        "arguments": "{}",
+    },
+    {
+        "type": "function_call",
+        "assistantMessageId": "a1",
+        "callId": "functions_Bash_1",
+        "callIdSource": "provider",
+        "name": "Bash",
+        "arguments": "{}",
+    },
+    {"type": "function_call_output", "callId": "functions_Bash_1", "output": "ran"},
+    {"type": "function_call_output", "callId": "functions_Write_0", "output": "written"},
+    {"type": "function_call_output", "callId": "toolu_unmatched", "output": "late"},
+]
+
+
+def _sent_call_ids(body: Json) -> list[str]:
+    ids: list[str] = []
+    for message in body["messages"]:
+        if message["role"] == "tool":
+            ids.append(f"tool {message['tool_call_id']}")
+        ids.extend(f"call {call['id']}" for call in message.get("tool_calls", []))
+    return ids
 
 
 # Each capability is a row field of its own: alone, it takes effect and every
@@ -1663,6 +1698,17 @@ def _host_behaviours(host: Json) -> Json:
             ["model", "messages", "stream", "stream_options", "seed"],
             ["Fixture Host's Chat Completions has no field for this and refuses unknown ones"],
         ),
+        (
+            "kimiToolCallIds",
+            True,
+            [
+                "call functions.Write:0",
+                "call functions.Bash:1",
+                "tool functions.Bash:1",
+                "tool functions.Write:0",
+                "tool toolu_unmatched",
+            ],
+        ),
     ],
 )
 def test_each_capability_applies_alone_on_a_synthetic_host(
@@ -1680,11 +1726,276 @@ def test_each_capability_applies_alone_on_a_synthetic_host(
         "nativeFinishReasons",
         "objectCallArguments",
         "requestFields",
+        "kimiToolCallIds",
     ]
     assert generic[capability] != expected
     if capability in {"thinkingChunks", "nativeFinishReasons", "objectCallArguments"}:
         assert all(left != right for left, right in zip(generic[capability], expected, strict=True))
     assert _host_behaviours({**plain, capability: value}) == {**generic, capability: expected}
+
+
+def test_kimi_tool_call_ids_follow_the_deployment_binding() -> None:
+    def sent(bindings: list[Json]) -> list[str]:
+        deployment: Json = {
+            "providerId": "coreweave",
+            "upstreamModelId": "invented",
+            "operation": {"providerDialectId": CHAT, "effectiveBehaviorBindings": bindings},
+        }
+        body = encode_request(
+            {"model": "public", "input": _KIMI_CODE_HISTORY}, deployment, load_provider_facts()
+        )
+        return _sent_call_ids(body)
+
+    bound: list[Json] = [
+        {"behaviorContractId": "behavior.chat.kimi-tool-call-ids.v1", "parameterBindings": []}
+    ]
+    assert sent(bound)[:2] == ["call functions.Write:0", "call functions.Bash:1"]
+    assert sent([])[:2] == ["call functions_Write_0", "call functions_Bash_1"]
+
+
+def test_tool_call_format_instruction_follows_the_deployment_binding() -> None:
+    def system(bindings: list[Json]) -> str:
+        deployment: Json = {
+            "providerId": "parasail",
+            "upstreamModelId": "invented",
+            "operation": {"providerDialectId": CHAT, "effectiveBehaviorBindings": bindings},
+        }
+        request: Json = {
+            "model": "public",
+            "instructions": "Be brief.",
+            "input": [{"type": "message", "role": "user", "content": "Write it"}],
+            "tools": [{"type": "function", "name": "Write", "parameters": {"type": "object"}}],
+        }
+        return encode_request(request, deployment, load_provider_facts())["messages"][0]["content"]
+
+    bound: list[Json] = [
+        {
+            "behaviorContractId": "behavior.chat.tool-call-format-instruction.v1",
+            "parameterBindings": [],
+        }
+    ]
+    assert system(bound).startswith("Be brief.\n\nTo call a function, ")
+    assert "Markdown code fences" not in system(bound)
+    unfenced: Json = {
+        "behaviorContractId": "behavior.chat.unfenced-tool-calls.v1",
+        "parameterBindings": [],
+    }
+    assert "Markdown code fences" in system([*bound, unfenced])
+    assert system([]) == "Be brief."
+
+
+def _bound_deployment(contract: str | None) -> Json:
+    bindings: list[Json] = (
+        [] if contract is None else [{"behaviorContractId": contract, "parameterBindings": []}]
+    )
+    return {
+        "providerId": "coreweave",
+        "upstreamModelId": "invented",
+        "operation": {"providerDialectId": CHAT, "effectiveBehaviorBindings": bindings},
+    }
+
+
+def test_tool_only_assistant_content_follows_the_deployment_binding() -> None:
+    call: Json = {
+        "type": "function_call",
+        "assistantMessageId": "reply",
+        "callId": "one",
+        "callIdSource": "provider",
+        "name": "lookup",
+        "arguments": "{}",
+    }
+    request: Json = {"model": "public", "input": [call]}
+
+    def assistant(contract: str | None) -> Json:
+        return encode_request(request, _bound_deployment(contract), load_provider_facts())[
+            "messages"
+        ][0]
+
+    ordinary = assistant(None)
+    assert ordinary["content"] is None
+    bound = "behavior.chat.tool-message-text.v1"
+    assert assistant(bound) == {**ordinary, "content": ""}
+    request["input"].insert(
+        0,
+        {
+            "type": "message",
+            "role": "assistant",
+            "assistantMessageId": "reply",
+            "content": [{"type": "output_text", "text": "Looking.", "annotations": []}],
+        },
+    )
+    assert assistant(bound)["content"] == "Looking."
+
+
+def test_multipart_tool_prompt_follows_the_deployment_binding() -> None:
+    deployment = _bound_deployment("behavior.chat.tool-message-text.v1")
+    parts = [{"type": "input_text", "text": word} for word in ("First.", "Second.")]
+    request: Json = {
+        "model": "public",
+        "input": [{"type": "message", "role": "user", "content": parts}],
+    }
+    wire = [{"type": "text", "text": word} for word in ("First.", "Second.")]
+    assert (
+        encode_request(request, deployment, load_provider_facts())["messages"][0]["content"] == wire
+    )
+    request["tools"] = [{"type": "function", "name": "lookup", "parameters": {"type": "object"}}]
+    assert (
+        encode_request(request, deployment, load_provider_facts())["messages"][0]["content"]
+        == "First.\n\nSecond."
+    )
+
+
+def test_the_json_tool_call_format_follows_the_deployment_binding() -> None:
+    contract = "behavior.chat.json-tool-call-format-instruction.v1"
+    sentence = (
+        'To call a function, respond with only the function call in the format {"name": function '
+        'name, "parameters": dictionary of argument name and its value} and no other text. After '
+        "you get the results, call more functions or answer the user."
+    )
+
+    def sent(content: Any, bound: str | None = contract, **overrides: Any) -> list[Any]:
+        request: Json = {
+            "model": "public",
+            "instructions": "Be brief.",
+            "input": [
+                {"type": "message", "role": "user", "content": content},
+                {"type": "message", "role": "user", "content": "Now"},
+            ],
+            "tools": [{"type": "function", "name": "Write", "parameters": {"type": "object"}}],
+            **overrides,
+        }
+        body = encode_request(request, _bound_deployment(bound), load_provider_facts())
+        return [message["content"] for message in body["messages"]]
+
+    unchanged = ["Be brief.", "Write it", "Now"]
+    assert sent("Write it") == ["Be brief.", f"{sentence}\n\nWrite it", "Now"]
+    text: Json = {"type": "text", "text": "Write it"}
+    assert sent([{"type": "input_text", "text": "Write it"}])[1] == [
+        {"type": "text", "text": sentence},
+        text,
+    ]
+    assert sent("Write it", tools=[]) == unchanged
+    assert sent("Write it", toolChoice="none") == unchanged
+    assert sent("Write it", bound=None) == unchanged
+
+
+def test_one_leading_system_message_follows_the_deployment_binding() -> None:
+    def sent(contract: str | None) -> list[tuple[str, str]]:
+        request: Json = {
+            "model": "public",
+            "instructions": "Be brief.",
+            "input": [
+                {"type": "message", "role": "user", "content": "Hi"},
+                {"type": "message", "role": "system", "content": "Use the tools."},
+            ],
+        }
+        body = encode_request(
+            request, _bound_deployment(contract), load_provider_facts(), fidelity="best_effort"
+        )
+        return [(message["role"], message["content"]) for message in body["messages"]]
+
+    assert sent("behavior.chat.leading-system-message.v1") == [
+        ("system", "Be brief."),
+        ("user", "Hi\n\nUse the tools."),
+    ]
+    assert sent(None) == [
+        ("developer", "Be brief."),
+        ("user", "Hi"),
+        ("system", "Use the tools."),
+    ]
+
+
+def test_single_call_turns_follow_the_deployment_binding() -> None:
+    def call(call_id: str) -> Json:
+        return {
+            "type": "function_call",
+            "assistantMessageId": "a1",
+            "callId": call_id,
+            "callIdSource": "provider",
+            "name": "lookup",
+            "arguments": "{}",
+        }
+
+    def output(call_id: str) -> Json:
+        return {"type": "function_call_output", "callId": call_id, "output": call_id}
+
+    def sent(bindings: list[Json]) -> list[Json]:
+        deployment: Json = {
+            "providerId": "coreweave",
+            "upstreamModelId": "invented",
+            "operation": {"providerDialectId": CHAT, "effectiveBehaviorBindings": bindings},
+        }
+        looking: Json = {"type": "output_text", "text": "Looking.", "annotations": []}
+        request: Json = {
+            "model": "public",
+            "input": [
+                {"type": "message", "role": "user", "content": "Hi"},
+                {
+                    "type": "message",
+                    "role": "assistant",
+                    "assistantMessageId": "a1",
+                    "content": [looking],
+                },
+                call("one"),
+                call("two"),
+                output("two"),
+                output("one"),
+                {"type": "message", "role": "user", "content": "Thanks"},
+            ],
+        }
+        return encode_request(request, deployment, load_provider_facts())["messages"]
+
+    def wire_call(call_id: str) -> Json:
+        return {
+            "id": call_id,
+            "type": "function",
+            "function": {"name": "lookup", "arguments": "{}"},
+        }
+
+    def result(call_id: str) -> Json:
+        return {"role": "tool", "tool_call_id": call_id, "content": call_id}
+
+    hi: Json = {"role": "user", "content": "Hi"}
+    thanks: Json = {"role": "user", "content": "Thanks"}
+    one, two = wire_call("one"), wire_call("two")
+    bound: list[Json] = [
+        {"behaviorContractId": "behavior.chat.single-call-turns.v1", "parameterBindings": []}
+    ]
+    assert sent(bound) == [
+        hi,
+        {"role": "assistant", "content": "Looking.", "tool_calls": [one]},
+        result("one"),
+        {"role": "assistant", "content": None, "tool_calls": [two]},
+        result("two"),
+        thanks,
+    ]
+    assert sent([]) == [
+        hi,
+        {"role": "assistant", "content": "Looking.", "tool_calls": [one, two]},
+        result("two"),
+        result("one"),
+        thanks,
+    ]
+
+
+def test_disabled_reasoning_uses_the_switch_only_on_bound_deployments() -> None:
+    binding: Json = {
+        "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+        "parameterBindings": [],
+    }
+    deployment: Json = {
+        "providerId": "fixture",
+        "upstreamModelId": "invented",
+        "operation": {"providerDialectId": CHAT, "effectiveBehaviorBindings": [binding]},
+    }
+    off: Json = {"input": "hello", "reasoning": {"effort": "none"}}
+    facts = load_provider_facts()
+    wire = encode_request(off, deployment, facts)
+    assert wire["enable_thinking"] is False and "reasoning_effort" not in wire
+    assert "enable_thinking" not in encode_request({"input": "hello"}, deployment, facts)
+    deployment["operation"]["effectiveBehaviorBindings"] = []
+    wire = encode_request(off, deployment, facts)
+    assert wire["reasoning_effort"] == "none" and "enable_thinking" not in wire
 
 
 @pytest.mark.parametrize("field", ["separate_reasoning", "reasoning_split"])

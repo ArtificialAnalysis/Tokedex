@@ -80,7 +80,10 @@ fn namespace_declaration(tool: &Value, path: &str, depth: usize) -> Result<(), R
         _ => Err(unsupported(path, "unqualified native nested tool family")),
     }
 }
-fn additional_declarations(request: &Value, same_native: bool) -> Result<(), RouterError> {
+pub(super) fn additional_declarations(
+    request: &Value,
+    same_native: bool,
+) -> Result<(), RouterError> {
     let mut ids = BTreeSet::new();
     let mut namespaces = BTreeSet::new();
     for (index, item) in request["input"]

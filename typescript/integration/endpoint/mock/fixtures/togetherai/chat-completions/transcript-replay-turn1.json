@@ -3,6 +3,45 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "togetherai",
   "responses": {
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200020,
+            "message": {
+              "annotations": [],
+              "content": "Noted — the project codename is **violet-731**. I'll keep that in mind for the rest of our conversation.",
+              "reasoning_content": "The user is asking me to acknowledge briefly that the project codename is violet-731, for context later in the conversation. This is a simple request. I should acknowledge it briefly and clearly. No tools needed, no complex reasoning. Just a short confirmation.\n\nI should keep it brief as requested.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1d5916209e251aed",
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_1d5916209e251aed",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.5-9B": {
       "body": {
         "choices": [
@@ -24,13 +63,9 @@
         "system_fingerprint": "fp_mock_bd9a46b607b7d1d0",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -58,13 +93,9 @@
         "system_fingerprint": "fp_mock_7d04500878320f72",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -103,9 +134,92 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": "Acknowledged: project codename violet-731.",
+              "reasoning_content": "We need answer acknowledge briefly. Need not do anything else. Mention codename violet-731 recognized. Keep brief.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f5687b441ea0d6cf",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_f5687b441ea0d6cf",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Acknowledged. Project codename violet-731 noted.",
+              "function_call": null,
+              "reasoning": null,
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_d72c6ec045e8e3ef",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_d72c6ec045e8e3ef",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
           },
           "total_tokens": 0
         }
@@ -134,13 +248,9 @@
         "system_fingerprint": "fp_mock_6dcd8b8ec35b3a37",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -167,13 +277,9 @@
         "system_fingerprint": "fp_mock_0a81d9973e8bc610",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -200,13 +306,9 @@
         "system_fingerprint": "fp_mock_2ba27ad210d7e09d",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -234,13 +336,9 @@
         "system_fingerprint": "fp_mock_f8d2679cef0db835",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -268,13 +366,9 @@
         "system_fingerprint": "fp_mock_f01bf6a0f0420bd4",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -313,10 +407,46 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": [],
+              "content": "Acknowledged. The project codename is violet-731.",
+              "reasoning_content": "1.  **Analyze the Input:**\n    *   User provides context: \"the project codename is violet-731.\"\n    *   User instruction: \"Acknowledge briefly.\"\n    *   Constraint (System Prompt): Be neutral on political topics (not applicable here, but keep in mind).\n\n2.  **Determine the appropriate response:**\n    *   Keep it short and simple.\n    *   Acknowledge the codename \"violet-731\".\n    *   Ensure no political bias or unnecessary elaboration.\n\n3.  **Draft the response:**\n    *   \"Acknowledged. The project codename is violet-731.\"\n    *   \"Noted. Project codename: violet-731.\"\n\n4.  **Select the best fit:**\n    *   \"Acknowledged. Project codename: violet-731.\" is concise and directly follows the instruction.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_eee96576156b8dde",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_eee96576156b8dde",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -355,10 +485,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -386,13 +513,9 @@
         "system_fingerprint": "fp_mock_02337a2233aef3de",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

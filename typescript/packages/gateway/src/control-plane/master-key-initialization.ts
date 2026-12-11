@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { durablePublishSync, restrictSecretPath, withExclusiveFileLock } from '@tokedex/credential-envelope-file';
 import { GatewayError } from '@tokedex/engine';
 import { verifyMasterKey } from '../auth/master-key.js';
-import { ensureVerifierRootIn, VERIFIER_ROOT_DIR_ENV, VERIFIER_ROOT_ENV, VERIFIER_ROOT_FILE } from '../auth/verifier-root.js';
+import { defaultVerifierRootDir, ensureVerifierRootIn, readVerifierRootIn, VERIFIER_ROOT_DIR_ENV, VERIFIER_ROOT_ENV, VERIFIER_ROOT_FILE } from '../auth/verifier-root.js';
 import { defaultStorePath } from '../config/store-path.js';
 import { ensureFingerprintKeyIn, FINGERPRINT_KEY_ENV, FINGERPRINT_KEY_FILE } from '../fingerprint-key.js';
-import { assertSuppliedMasterKeyShape, MASTER_KEY_ENV, resolveBootstrapMasterKey, type Env } from './master-key-provisioning.js';
+import { assertSuppliedMasterKeyShape, MASTER_KEY_ENV, MASTER_KEY_SAVE_ENV, masterKeySaveEnabled, resolveBootstrapMasterKey, type Env } from './master-key-provisioning.js';
 
 export const GATEWAY_STATE_DIR_ENV = 'TOKEDEX_STATE_DIR';
 export const MASTER_KEY_FILE = 'master-key';
@@ -96,7 +96,10 @@ export function prepareGatewayStateKeys(
   const verifierDirectory = env[VERIFIER_ROOT_DIR_ENV]?.trim() || join(stateDirectory, 'auth');
   withExclusiveFileLock(join(stateDirectory, 'state-keys.lock'), () => {
     if (!env[FINGERPRINT_KEY_ENV]?.trim()) env[FINGERPRINT_KEY_ENV] = ensureFingerprintKeyIn(fingerprintDirectory);
-    if (!env[VERIFIER_ROOT_ENV]?.trim()) env[VERIFIER_ROOT_ENV] = ensureVerifierRootIn(verifierDirectory);
+    if (!env[VERIFIER_ROOT_ENV]?.trim()) {
+      const root = keylessUnsavedStart(env) ? readRootIfPresent(verifierDirectory) : ensureVerifierRootIn(verifierDirectory);
+      if (root !== undefined) env[VERIFIER_ROOT_ENV] = root;
+    }
   });
 }
 
@@ -121,14 +124,20 @@ export function readGatewayStateKeys(env: Record<string, string | undefined>, st
   }
 }
 
-export interface InitializedMasterKey {
+export type InitializedMasterKey = {
   readonly masterKey: string;
   readonly source: 'environment' | 'saved' | 'generated';
-  /** Absolute path to the owner-readable UTF-8 file where this key is saved. */
-  readonly location: string;
+  /** Absolute path to the owner-readable UTF-8 file where this key is saved, or undefined when saving is off. */
+  readonly location: string | undefined;
   /** Only an explicitly supplied key may replace an existing store's verifier. */
   readonly supplied: boolean;
-}
+} | {
+  /** Saving is off and no key is supplied: the existing store's verifier checks sign-ins, and this start holds no key. */
+  readonly masterKey: undefined;
+  readonly source: 'store';
+  readonly location: undefined;
+  readonly supplied: false;
+};
 
 export interface MasterKeyInitializationOptions {
   readonly env: Env;
@@ -144,11 +153,13 @@ export interface MasterKeyInitializationOptions {
 /** Resolve the master key, saving fresh keys and deferring existing-store replacements until commit. */
 export function prepareGatewayMasterKey(options: MasterKeyInitializationOptions): InitializedMasterKey {
   const { env, existingStore } = options;
+  const save = masterKeySaveEnabled(env);
   const directory = resolveGatewayStateDirectory({ ...env, [GATEWAY_STATE_DIR_ENV]: options.stateDirectory ?? env[GATEWAY_STATE_DIR_ENV] });
   const location = join(directory, MASTER_KEY_FILE);
   const explicit = env[MASTER_KEY_ENV]?.trim();
   // Validate explicit input before creating a directory or touching an existing key.
   const suppliedKey = explicit ? validatedKey(explicit, env) : undefined;
+  if (!save) return unsavedMasterKey(suppliedKey, existingStore, env);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   restrictStateDirectory(directory, options.stateDirectoryAccess);
   return withExclusiveFileLock(`${location}.lock`, () => {
@@ -179,26 +190,92 @@ export function prepareGatewayMasterKey(options: MasterKeyInitializationOptions)
   });
 }
 
+/**
+ * With saving off the gateway neither reads nor writes the saved file. Creating a store needs a supplied key, because
+ * the gateway does not generate one nobody could recover; an existing store's verifier checks sign-ins without one,
+ * under the verifier root that made it.
+ */
+function unsavedMasterKey(suppliedKey: string | undefined, existingStore: MasterKeyInitializationOptions['existingStore'], env: Env): InitializedMasterKey {
+  if (suppliedKey !== undefined) return { masterKey: suppliedKey, source: 'environment', location: undefined, supplied: true };
+  if (existingStore === undefined) {
+    throw new GatewayError('Configuration',
+      `${MASTER_KEY_SAVE_ENV} is off, so set ${MASTER_KEY_ENV} for the first start: the gateway does not generate a master key it cannot save. ` +
+      `Supply the master key in ${MASTER_KEY_ENV}, or set ${MASTER_KEY_SAVE_ENV}=on.`);
+  }
+  if (!env[VERIFIER_ROOT_ENV]?.trim()) readKeylessVerifierRoot(env);
+  return { masterKey: undefined, source: 'store', location: undefined, supplied: false };
+}
+
+function keylessUnsavedStart(env: Env): boolean {
+  return !masterKeySaveEnabled(env) && !env[MASTER_KEY_ENV]?.trim();
+}
+
+/**
+ * Store-mode startup reports a saved master-key file once when saving is off, before anything can refuse: the
+ * gateway never reads it, and the operator can delete it.
+ */
+export function reportUnsavedMasterKeyFile(env: Env, stateDirectory: string, warn = (message: string) => console.warn(message)): void {
+  if (masterKeySaveEnabled(env)) return;
+  const location = join(stateDirectory, MASTER_KEY_FILE);
+  if (!existsSync(location)) return;
+  warn(`[tokedex] ${MASTER_KEY_SAVE_ENV} is off, so the gateway neither reads nor updates the saved master key at ${location}. ` +
+    'You can delete that file.');
+}
+
+/**
+ * With saving off and no supplied key, the gateway can start only on an existing store, whose master verifier checks
+ * a key only under the verifier root that computed it. A new root would leave the master key unable to sign in. So
+ * store-mode startup reads the root once, before it opens anything, and pins it into `env`: no later lookup reads the
+ * file again or creates one.
+ */
+export function pinKeylessVerifierRoot(env: Record<string, string | undefined>): void {
+  if (!keylessUnsavedStart(env) || env[VERIFIER_ROOT_ENV]?.trim()) return;
+  env[VERIFIER_ROOT_ENV] = readKeylessVerifierRoot(env);
+}
+
+/** The root in `directory`, or undefined when there is none, including one gone between its existence check and its read. */
+function readRootIfPresent(directory: string): string | undefined {
+  try {
+    return readVerifierRootIn(directory);
+  } catch (error) {
+    if ((error as { cause?: { code?: unknown } }).cause?.code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+function readKeylessVerifierRoot(env: Env): string {
+  const directory = defaultVerifierRootDir(env);
+  const root = readRootIfPresent(directory);
+  if (root !== undefined) return root;
+  throw new GatewayError('Configuration',
+    `${MASTER_KEY_SAVE_ENV} is off and ${MASTER_KEY_ENV} is not set, so the gateway starts only on an existing store, ` +
+    `with the verifier root it was made with, and the verifier root is missing: there is no ${VERIFIER_ROOT_ENV} and no ${join(directory, VERIFIER_ROOT_FILE)}. ` +
+    `For a first start, set ${MASTER_KEY_ENV}, because the gateway does not generate a master key it cannot save. ` +
+    `For an existing store, restore ${VERIFIER_ROOT_FILE} from the same backup as the store, or set ${VERIFIER_ROOT_ENV}.`);
+}
+
 /** Save a supplied key only after the gateway successfully adopts its verifier. */
 export function persistGatewayMasterKey(prepared: InitializedMasterKey): void {
-  if (!prepared.supplied) return;
+  const location = prepared.location;
+  if (!prepared.supplied || location === undefined) return;
   try {
-    withExclusiveFileLock(`${prepared.location}.lock`, () => {
-      if (readSavedKey(prepared.location) === prepared.masterKey) {
-        restrictSecretPath(prepared.location, 0o600);
+    withExclusiveFileLock(`${location}.lock`, () => {
+      if (readSavedKey(location) === prepared.masterKey) {
+        restrictSecretPath(location, 0o600);
         return;
       }
-      durablePublishSync(prepared.location, prepared.masterKey, { mode: 'replace', fileMode: 0o600 });
+      durablePublishSync(location, prepared.masterKey, { mode: 'replace', fileMode: 0o600 });
     });
   } catch {
     throw new GatewayError('Configuration',
-      `The gateway adopted the supplied master key, but its saved file at ${prepared.location} could not be updated. ` +
+      `The gateway adopted the supplied master key, but its saved file at ${location} could not be updated. ` +
       `Supply ${MASTER_KEY_ENV} again on the next start to save it.`);
   }
 }
 
-/** Update a quick-start installation's saved key after its verifier rotates successfully. */
+/** Update a quick-start installation's saved key after its verifier rotates successfully, unless saving is off. */
 export function updateSavedGatewayMasterKey(masterKey: string, env: Env, stateDirectory: string): void {
+  if (!masterKeySaveEnabled(env)) return;
   const location = join(stateDirectory, MASTER_KEY_FILE);
   try {
     if (readSavedKey(location) === undefined) return;

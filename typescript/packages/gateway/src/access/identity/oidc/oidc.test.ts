@@ -28,7 +28,7 @@ import {
 } from '../../control-plane.fixtures.js';
 import { AccessApiError, SSO_FRESHNESS_MS, STEP_UP_WINDOW_MS, newEntityId } from '../../contract/index.js';
 import { USER_ACTIVITY_KIND } from '../activity.js';
-import { GOOD_PASSWORD, JSON_POST, errorCode, journaled, json, masterPage, setPassword } from '../identity.fixtures.js';
+import { GOOD_PASSWORD, JSON_POST, errorCode, journaled, json, masterPage, pageOf, setPassword } from '../identity.fixtures.js';
 import { identityLinkUniqueKey } from '../records.js';
 import { providerMapsGroups } from '../../workspaces/index.js';
 import type { WorkspacesState } from '../../workspaces/state.js';
@@ -1336,24 +1336,29 @@ describe('one provider login is one confirmation', () => {
   type Body = Record<string, unknown>;
   let harness: AccessHarness;
   let idp: MockIdp;
+  let lax: MockIdp;
   let dir: string;
 
   before(async () => {
     idp = await startMockIdp({ clientId: 'tokedex-fresh', clientSecret: 'fresh-secret' });
+    lax = await startMockIdp({ clientId: 'tokedex-lax', clientSecret: 'lax-secret' });
     dir = mkdtempSync(join(tmpdir(), 'aa-oidc-claim-'));
     const file = join(dir, 'providers.json');
     writeFileSync(file, JSON.stringify({ providers: [
       { id: 'fresh', displayName: 'Fresh IdP', issuer: idp.issuer, clientId: idp.clientId, clientSecretEnv: 'TOKEDEX_OIDC_FRESH_SECRET', allowInsecureHttp: true },
+      { id: 'lax', displayName: 'Lax IdP', issuer: lax.issuer, clientId: lax.clientId, clientSecretEnv: 'TOKEDEX_OIDC_LAX_SECRET', allowInsecureHttp: true, stepUp: 'accept_fresh_login' },
       { id: 'okta', displayName: 'Okta', issuer: 'https://idp.example.test', clientId: 'tokedex', tokenEndpointAuth: 'none' },
     ] }));
     harness = await accessHarness({
-      planeEnv: { ...PLANE_ENV, TOKEDEX_OIDC_PROVIDERS_FILE: file, TOKEDEX_OIDC_FRESH_SECRET: idp.clientSecret },
+      planeEnv: { ...PLANE_ENV, TOKEDEX_OIDC_PROVIDERS_FILE: file, TOKEDEX_OIDC_FRESH_SECRET: idp.clientSecret, TOKEDEX_OIDC_LAX_SECRET: lax.clientSecret },
       seed: async (store) => {
         await seedIdentity(store);
         await store.commit(randomUUID(), [
           { op: 'put_entity', entity: workspaceEntity(OPS, 'Ops'), expectedRevision: null },
           { op: 'put_entity', entity: assignmentEntity('rol_01J9ZX0000000000000000RA07', MEMBER_USER, 'workspace_admin', { workspaceId: PROJECT_WORKSPACE }), expectedRevision: null },
           { op: 'put_entity', entity: assignmentEntity('rol_01J9ZX0000000000000000RA08', MEMBER_USER, 'workspace_admin', { workspaceId: OPS }), expectedRevision: null },
+          // Owner, to sign everyone out.
+          { op: 'put_entity', entity: assignmentEntity('rol_01J9ZX0000000000000000RA09', MEMBER_USER, 'owner'), expectedRevision: null },
         ]);
       },
     });
@@ -1363,12 +1368,13 @@ describe('one provider login is one confirmation', () => {
   after(async () => {
     await harness.close();
     await idp.close();
+    await lax.close();
     rmSync(dir, { recursive: true, force: true });
   });
 
   const post = (path: string, headers: Record<string, string>, body: Body) => harness.request(path, { method: 'POST', headers, body: JSON.stringify(body) });
-  async function stage(token: string, workspaceId: string): Promise<{ readonly id: string; readonly code: string }> {
-    const reply = await harness.request(STAGE, { method: 'POST', headers: bearer(token), body: JSON.stringify({ op: 'idp_bindings', edits: [{ workspaceId, add: [{ providerId: 'okta', group: 'eng', role: 'viewer' }] }] }) });
+  async function stage(token: string, workspaceId: string, group = 'eng'): Promise<{ readonly id: string; readonly code: string }> {
+    const reply = await harness.request(STAGE, { method: 'POST', headers: bearer(token), body: JSON.stringify({ op: 'idp_bindings', edits: [{ workspaceId, add: [{ providerId: 'okta', group, role: 'viewer' }] }] }) });
     const body = await json(reply);
     assert.equal(reply.status, 201, JSON.stringify(body));
     return { id: String(body['id']), code: String(body['userCode']) };
@@ -1406,5 +1412,67 @@ describe('one provider login is one confirmation', () => {
     assert.equal(await approve(page, first), 'applied');
     harness.now += 2000;
     assert.equal(await approve(await signedInAt(loginAt), second), 'reauthentication_required', 'the same login, reaching a new session');
+    // Signing everyone out issues this session again: the new one is still that login, not a new sign-in.
+    const loginOf = async (headers: Record<string, string>) => {
+      const { id } = (await json(await harness.request('/auth/v1/session', { headers })))['session'] as { id: string };
+      const via = (await harness.plane.sessions.inspect(id))?.principal.via;
+      return via?.method === 'session' ? via.login : undefined;
+    };
+    const login = await loginOf(page);
+    assert.equal(login, `fresh.${loginAt}`);
+    assert.equal(await loginOf(await pageOf(await post('/control/v1/identity-settings/sign-out-everyone', page, {}))), login);
+  });
+
+  it('approves one change per provider login when the provider clock runs ahead, and caps the step-up at now', async () => {
+    const local = await signIn(harness, MEMBER_USER);
+    const minted = await json(await post('/control/v1/management-keys', local, { name: 'cli-ahead', personal: true, expiresIn: '30d', grants: [{ permissions: ['idp_bindings.stage'], scope: { workspaceIds: [PROJECT_WORKSPACE, OPS] } }] }));
+    const token = String(minted['token']);
+    const page = await signedInAt(harness.now - 3_600_000);
+    const first = await stage(token, PROJECT_WORKSPACE, 'ops');
+    const second = await stage(token, OPS, 'ops');
+    await digestOf(page, first);
+    await digestOf(page, second);
+    // The provider's clock is ahead, within the 120 s allowed: its auth_time is after the gateway's now at every callback.
+    harness.now += 5000;
+    const loginAt = harness.now + 100_000;
+    assert.equal((await roundTrip(harness, idp, 'fresh', MO, { intent: 'reauth', headers: page, returnTo: '/approve/', forgery: { authTime: loginAt / 1000 } })).target, '/approve/#step_up=confirmed');
+    const profile = await json(await harness.request('/control/v1/profile', { headers: page }));
+    assert.equal(Date.parse(String(profile['stepUpUntil'])), harness.now + STEP_UP_WINDOW_MS, 'the confirmation counts from now, not from the provider time');
+    assert.equal(await approve(page, first), 'applied');
+    harness.now += 2000;
+    assert.equal(await approve(await signedInAt(loginAt), second), 'reauthentication_required', 'the same login, stamped later by the cap');
+  });
+
+  it('refuses a confirmation whose auth_time is more than 120 s ahead under accept_fresh_login too', async () => {
+    const local = await signIn(harness, MEMBER_USER);
+    assert.equal((await roundTrip(harness, lax, 'lax', MO, { intent: 'link', headers: local, returnTo: '/account/' })).target, '/account/');
+    const minted = await json(await post('/control/v1/management-keys', local, { name: 'cli-lax', personal: true, expiresIn: '30d', grants: [{ permissions: ['idp_bindings.stage'], scope: { workspaceIds: [PROJECT_WORKSPACE] } }] }));
+    const page = await signIn(harness, MEMBER_USER, harness.now - 3_600_000);
+    const change = await stage(String(minted['token']), PROJECT_WORKSPACE, 'lax-ahead');
+    await digestOf(page, change);
+    harness.now += 5000;
+    const trip = await roundTrip(harness, lax, 'lax', MO, { intent: 'reauth', headers: page, returnTo: '/approve/', forgery: { authTime: (harness.now + 12 * 60_000) / 1000 } });
+    assert.equal(trip.target, '/approve/#auth_error=reauth_auth_time_missing', 'not counted from now with no login');
+    assert.equal(await approve(page, change), 'reauthentication_required');
+  });
+
+  it('refuses a confirmation and counts a sign-in as none when auth_time is more than 120 s ahead of the gateway', async () => {
+    const local = await signIn(harness, MEMBER_USER);
+    const minted = await json(await post('/control/v1/management-keys', local, { name: 'cli-far-ahead', personal: true, expiresIn: '30d', grants: [{ permissions: ['idp_bindings.stage'], scope: { workspaceIds: [PROJECT_WORKSPACE] } }] }));
+    const token = String(minted['token']);
+    for (const minutes of [12, 25]) {
+      const page = await signedInAt(harness.now - 3_600_000);
+      const change = await stage(token, PROJECT_WORKSPACE, `ahead-${minutes}`);
+      await digestOf(page, change);
+      harness.now += 5000;
+      const loginAt = harness.now + minutes * 60_000;
+      const trip = await roundTrip(harness, idp, 'fresh', MO, { intent: 'reauth', headers: page, returnTo: '/approve/', forgery: { authTime: loginAt / 1000 } });
+      assert.equal(trip.target, '/approve/#auth_error=reauth_auth_time_missing', `${minutes} min ahead`);
+      assert.match(harness.warnings.at(-1) ?? '', new RegExp(`auth_time is ${minutes * 60} s ahead .* so the confirmation is refused;`, 'u'));
+      const signedIn = await signedInAt(loginAt);
+      const profile = await json(await harness.request('/control/v1/profile', { headers: signedIn }));
+      assert.ok(!(Date.parse(String(profile['stepUpUntil'])) > harness.now), `${minutes} min ahead: a sign-in through that login gives no step-up`);
+      assert.equal(await approve(signedIn, change), 'reauthentication_required', `${minutes} min ahead`);
+    }
   });
 });

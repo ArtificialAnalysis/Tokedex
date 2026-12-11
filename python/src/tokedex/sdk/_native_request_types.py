@@ -1326,6 +1326,7 @@ InputChatCompletionRequest = TypedDict(
             Literal["xhigh"],
             Literal["max"],
         ],
+        "prompt_cache_key": Union[None, str],
         "response_format": Union[
             "InputChatCompletionRequestResponseFormatVariant0",
             "InputChatCompletionRequestResponseFormatVariant1",
@@ -2174,6 +2175,8 @@ ChatCompletionRequestReasoningEffort: TypeAlias = Union[
     Literal["max"],
 ]
 
+ChatCompletionRequestPromptCacheKey: TypeAlias = Union[None, str]
+
 ChatCompletionRequestResponseFormat: TypeAlias = Union[
     "InputChatCompletionRequestResponseFormatVariant0",
     "InputChatCompletionRequestResponseFormatVariant1",
@@ -2211,6 +2214,7 @@ class ChatCompletionsOptions(CommonCallKeywordOptions, total=False):
     max_completion_tokens: ChatCompletionRequestMaxCompletionTokens
     max_tokens: ChatCompletionRequestMaxTokens
     reasoning_effort: ChatCompletionRequestReasoningEffort
+    prompt_cache_key: ChatCompletionRequestPromptCacheKey
     response_format: ChatCompletionRequestResponseFormat
     stop: ChatCompletionRequestStop
     seed: ChatCompletionRequestSeed

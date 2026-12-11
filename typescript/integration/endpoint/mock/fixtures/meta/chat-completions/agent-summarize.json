@@ -105,6 +105,40 @@
       "request_parameters": {},
       "status": 200
     },
+    "muse-spark-1.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Summary of Conversation So Far**\n\n**1. Task Overview:**\n- Main goal: Use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call `finish` tool with `AA_MATRIX_TOOL_731` in the reason and empty `paths` array because command changes no files.\n- Retain harmless filler `context-filler-731` repeated until native compaction occurs.\n- Developer constraint: complete task using tools in 8 steps, call `finish` as last step. Only one tool call per message.\n\n**2. Progress Made:**\n- Called `default.exec_command` with `cmd = printf AA_MATRIX_TOOL_731` – exactly once.\n- Tool outcome: output `AA_MATRIX_TOOL_731` verified successfully.\n- No files created/modified.\n- No functions/classes implemented – not required.\n- `finish` tool not yet called.\n\n**3. Current State:**\n- `exec_command` step complete and working as expected.\n- Verified output matches expected `AA_MATRIX_TOOL_731`.\n- Ready for final step: calling `finish`.\n- Must not call `exec_command` again (exactly-once constraint satisfied).\n\n**4. Next Steps:**\n- Call `default.finish` with:\n  - `reason`: containing `AA_MATRIX_TOOL_731`\n  - `paths`: `[]` (empty array)\n- No other TODOs, bugs, or features pending.\n- No file paths or line numbers applicable.\n\n**5. Important Context:**\n- Critical string: `AA_MATRIX_TOOL_731` must appear in finish reason.\n- `paths` must be empty because `printf` changes no files.\n- Do not invoke `exec_command` again – would violate exactly-once requirement.\n- Large `context-filler-731` repetition in original user prompt is harmless filler, to be retained until compaction.\n- No special configs, API endpoints, variables, dependencies, or edge cases beyond above.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a29344c4de9063a7",
+        "model": "muse-spark-1.3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "muse-wonder-1.0": {
       "body": {
         "choices": [

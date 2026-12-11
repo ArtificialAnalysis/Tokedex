@@ -39,8 +39,8 @@ export function createConsumer(configuration) {
           }, call);
           return { response, output_parsed: outputParsed };
         }
-        case 'tools.run': return runTools(router, value.prompt, {model:value.model,clientDialectId:value.clientDialectId,tools:[lookup()],maxSteps:value.maxSteps ?? 3,maxOutputTokens:value.maxOutputTokens,...(value.streamOptions === undefined ? {} : {streamOptions:value.streamOptions}),...(value.finalSchema ? {outputSchema:z.object({ready:z.boolean()})} : {})}, call);
-        case 'tools.stream': return Array.fromAsync(streamTools(router, value.prompt, {model:value.model,clientDialectId:value.clientDialectId,tools:[lookup()],maxSteps:value.maxSteps ?? 3,maxOutputTokens:value.maxOutputTokens,...(value.streamOptions === undefined ? {} : {streamOptions:value.streamOptions}),...(value.finalSchema ? {outputSchema:z.object({ready:z.boolean()})} : {})}, call));
+        case 'tools.run': return runTools(router, value.prompt, {model:value.model,clientDialectId:value.clientDialectId,tools:[lookup()],maxSteps:value.maxSteps ?? 3,maxOutputTokens:value.maxOutputTokens,...(value.seed === undefined ? {} : {seed:value.seed}),...(value.streamOptions === undefined ? {} : {streamOptions:value.streamOptions}),...(value.finalSchema ? {outputSchema:z.object({ready:z.boolean()})} : {})}, call);
+        case 'tools.stream': return Array.fromAsync(streamTools(router, value.prompt, {model:value.model,clientDialectId:value.clientDialectId,tools:[lookup()],maxSteps:value.maxSteps ?? 3,maxOutputTokens:value.maxOutputTokens,...(value.seed === undefined ? {} : {seed:value.seed}),...(value.streamOptions === undefined ? {} : {streamOptions:value.streamOptions}),...(value.finalSchema ? {outputSchema:z.object({ready:z.boolean()})} : {})}, call));
         case 'native.generate_content.create': return router.generateContent.create(value, call);
         case 'native.generate_content.stream': return Array.fromAsync(router.generateContent.stream(value, call));
         case 'models.discover': return router.models.discover(call);

@@ -13,7 +13,7 @@ import { describe, test } from 'vitest';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { defineProvider, NetworkError, type CanonicalRequestContext, type ChatRequest, type ChatResponse } from '@tokedex/core';
 import { createInMemoryContinuationLeaseStore, REQUEST_LIST_TOTAL_MAX_ITEMS, REQUEST_OBJECT_MAX_KEYS, type CanonicalResponseRequest, type ContinuationLeaseStore, type InputItem } from '@tokedex/core/ir';
-import { BehaviorContractRegistrySnapshotSchema, CatalogueArtifactSchema, sealArtifact} from '@tokedex/provider-configuration';
+import { BehaviorContractRegistrySnapshotSchema, CatalogueArtifactSchema, ProjectionContractRegistrySnapshotSchema, sealArtifact} from '@tokedex/provider-configuration';
 
 import { indexModelMetadata, validateModelMetadataArtifact } from '@tokedex/provider-configuration/model-metadata';
 import { createTrustedGatewayModelGroupStrategyRegistry } from '@tokedex/provider-runtime-assets/trusted-composition';
@@ -57,10 +57,11 @@ import { catalogueMetadata, catalogueOf } from '../pricing/catalogue-prices.fixt
 import type { ResolvedPrice } from '../pricing/types.js';
 import { callRowFromSpanRow, createInMemorySpendStore } from '@tokedex/ports';
 import { compilePriceCard } from '@tokedex/provider-configuration/pricing';
+import { MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
 import { createObservabilityReadApp } from '../observability/read-api/router.js';
 import { createAdminConfiguration } from './admin-configuration.js';
 import { productionArtifact, productionCatalogue, testArtifact, testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
-import { compileTestWithGroups } from '../../../provider-configuration/src/capability-routes.fixtures.js';
+import { compileTestWithGroups, XAI_CHAT_GROUP, XAI_FILE_GROUP } from '../../../provider-configuration/src/capability-routes.fixtures.js';
 import { directGroupId, testModelId } from '../../../provider-configuration/src/model-group-coverage.fixtures.js';
 import { REVIEWED_ANTHROPIC_MAX_OUTPUT_TOKENS, REVIEWED_ANTHROPIC_MODEL_ALIASES } from '../../../codecs/src/anthropic/reviewed-anthropic-facts.generated.js';
 import { DEFAULT_UNREPORTED_OUTPUT_TOKENS } from '../limits/meter.js';
@@ -492,6 +493,7 @@ test('compiled Codex Chat and Messages deliver HTTP text deltas before native Re
 });
 
 const TOGETHER_CHAT_URL = 'https://api.together.ai/v1/chat/completions';
+const MESSAGES_HOST_URLS: ReadonlySet<string> = new Set(MESSAGES_HOSTS.map((host) => `${host.origin}/v1/messages`));
 const OPENAI_COMPATIBLE_CHAT_URLS = new Set([
   'https://api.x.ai/v1/chat/completions',
   'https://api.meta.ai/v1/chat/completions',
@@ -503,6 +505,8 @@ const OPENAI_COMPATIBLE_CHAT_URLS = new Set([
   'https://api.xiaomimimo.com/v1/chat/completions',
   'https://api.compactif.ai/v1/chat/completions',
   'https://api.minimax.io/v1/chat/completions',
+  'https://api.tokenfactory.nebius.com/v1/chat/completions',
+  'https://api.parasail.io/v1/chat/completions',
   TOGETHER_CHAT_URL,
   'https://apihub.agnes-ai.com/v1/chat/completions',
 ]);
@@ -536,6 +540,8 @@ function providerHarness(options: {
     const requested = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     // The OpenAI-compatible hosts answer as OpenAI Chat Completions does.
     const url = OPENAI_COMPATIBLE_CHAT_URLS.has(requested) ? 'https://api.openai.com/v1/chat/completions'
+      // The Messages hosts answer as Anthropic's Messages API does.
+      : MESSAGES_HOST_URLS.has(requested) ? 'https://api.anthropic.com/v1/messages'
       : requested === XAI_RESPONSES_URL ? 'https://api.openai.com/v1/responses' : requested;
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     calls.push({ url: requested, headers: new Headers(init?.headers), body });
@@ -624,6 +630,25 @@ function deps(harness: ProviderHarness, marker?: string): CompiledGatewayDeps {
     auth: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master', ENV) } },
   };
 }
+
+test('Messages rejects an undeclared tool choice before calling a provider', async () => {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(deps(provider));
+  for (const tools of [[], [{ name: 'read_sample', input_schema: { type: 'object' } }]]) {
+    for (const stream of [false, true]) {
+      const response = await app.request('/v1/messages', {
+        method: 'POST', headers: masterHeaders,
+        body: JSON.stringify({ model: GOOGLE, max_tokens: 64, messages: [{ role: 'user', content: 'Read the sample.' }],
+          stream, tools, tool_choice: { type: 'tool', name: 'write_sample' } }),
+      });
+      assert.equal(response.status, 400);
+      const { error } = await response.json() as { error: { type: string; message: string } };
+      assert.equal(error.type, 'invalid_request_error');
+      assert.match(error.message, /tool_choice.name: must name a declared tool/);
+    }
+  }
+  assert.equal(provider.calls.length, 0);
+});
 
 for (const stream of [false, true]) {
   test(`compiled gateway preserves HTTP 503 when an operator ModelGroup exhausts its budget inside a member (${stream ? 'streamed' : 'buffered'})`, async () => {
@@ -809,7 +834,7 @@ test('compiled Chat keeps pre-dispatch rejection independent of disclosed encryp
   assert.equal(harness.calls.length, 0);
   assert.equal(harness.secretReads(), 0);
   const servedOutput = await app.request('/v1/chat/completions', {
-    method: 'POST', headers: masterHeaders,
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' },
     body: JSON.stringify({ model: OPENAI_RESPONSES_ONLY, messages: [{ role: 'user', content: 'Hello' }] }),
   });
   assert.equal(servedOutput.status, 200);
@@ -4988,6 +5013,48 @@ test('Claude Code\'s strict tool turn is refused at plan on aa/openai-fast, befo
   }
 });
 
+// Runs on the shipped catalogue on purpose: a Messages host's approximations
+// policy is reviewed input, and only its shipped Group shows whether the Group
+// admits the adaptive mode the policy approves.
+test('a shipped Messages host approximations Group sends adaptive thinking as a reported manual budget beside the effort', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const hosts = new Set(MESSAGES_HOSTS.map((host) => host.providerApiId));
+  const group = original.deploymentGroups.find((candidate) => {
+    const member = candidate.deploymentIds.length === 1 ? deployments.get(candidate.deploymentIds[0]!) : undefined;
+    const wire = member?.native !== undefined && 'messagesWire' in member.native ? member.native.messagesWire : undefined;
+    return servesCalls(candidate) && candidate.clientDialectId === 'anthropic.messages' && member !== undefined
+      && hosts.has(member.providerApiId)
+      && member.operations.some((operation) => operation.fidelityAdmission.degradationDecisions
+        .some((decision) => decision.degradationId === 'approximate-adaptive-thinking-manual-budget' && decision.clientDialectId === 'anthropic.messages'))
+      && wire?.adaptiveThinking === 'absent' && wire.outputEffort === 'accepted';
+  });
+  if (group === undefined) throw new Error('the shipped catalogue serves no Messages host Group on an approximations policy whose wire takes an effort but no adaptive thinking');
+  const messages = [{ role: 'user', content: 'Hi' }];
+  const send = async (fidelity: 'strict' | 'best_effort', effort?: string) => {
+    const provider = providerHarness();
+    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request('/v1/messages', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': fidelity },
+      body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages, thinking: { type: 'adaptive' }, ...(effort === undefined ? {} : { output_config: { effort } }) }),
+    });
+    return { response, text: await response.clone().text(), calls: provider.calls };
+  };
+  // An effort above the manual ladder takes its top tier; the effort itself is sent beside it.
+  for (const effort of [undefined, 'max'] as const) {
+    const served = await send('best_effort', effort);
+    assert.equal(served.response.status, 200, `${String(effort)}: ${served.text}`);
+    assert.equal(served.calls.length, 1);
+    assert.ok(MESSAGES_HOST_URLS.has(served.calls[0]!.url), served.calls[0]!.url);
+    assert.deepEqual(served.calls[0]!.body.thinking, { type: 'enabled', budget_tokens: 16_384 }, String(effort));
+    assert.deepEqual(served.calls[0]!.body.output_config, effort === undefined ? undefined : { effort }, String(effort));
+    assert.deepEqual(fidelityReport(served.response).degradations, [{ code: ADAPTIVE_MANUAL_BUDGET, path: '$.reasoning.mode' }], String(effort));
+  }
+  const strict = await send('strict', 'max');
+  assert.equal(strict.response.status, 422, strict.text);
+  assert.equal(strict.calls.length, 0, 'strict sends nothing');
+});
+
 test('a compiled manual-budget Anthropic model budgets each reviewed effort and keeps its exact manual route', async () => {
   const messages = [{ role: 'user', content: 'Hi' }];
   const send = async (path: string, body: Record<string, unknown>) => {
@@ -5317,7 +5384,7 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
       nativeTurn.anthropic([{ type: 'text', text: 'The directory is /fixture/workdir.' }]),
     ] },
     // Claude cannot read OpenAI's encrypted reasoning: dropping it needs the caller's permission.
-    { a: LUNA, b: HAIKU, refused: /encrypted reasoning another model produced/u, turns: [
+    { a: LUNA, b: HAIKU, refused: /encrypted reasoning from another model/u, turns: [
       nativeTurn.openai([
         { type: 'reasoning', id: openAiId('rs', 1), summary: [], encrypted_content: 'fixture-openai-encrypted-reasoning' },
         { type: 'message', id: openAiId('msg', 2), role: 'assistant', status: 'completed', phase: 'commentary', content: [{ type: 'output_text', text: 'Running pwd.', annotations: [] }] },
@@ -6874,7 +6941,8 @@ test('compiled native Anthropic preserves valid cache controls and rejects unsup
     model: ANTHROPIC_LENIENT, max_tokens: 32, messages: [{ role: 'user', content: 'Hi' }],
     thinking: { type: 'enabled', budget_tokens: 128 }, output_config: { effort: 'high' },
   }) });
-  assert.equal(rejected.status, 400);
+  // The grammar carries the pair; this Group binds no output effort beside its budget.
+  assert.equal(rejected.status, 422);
   assert.equal(provider.credentialFactoryAcquisitions(), 4);
   assert.equal(provider.secretReads(), 4);
   assert.equal(provider.calls.length, 4);
@@ -7395,14 +7463,30 @@ test('Chat Groups that bind no reasoning contract still refuse reasoning_effort 
   const unbound = compiledArtifact.deploymentGroups.filter((group) => servesOwnId(group, 'openai.chat-completions')
     && !group.operation.effectiveBehaviorBindings.some((binding) => capabilities.get(binding.behaviorContractId)?.startsWith('reasoning.') === true));
   assert.ok(unbound.length > 0, 'the catalogue serves no Chat Group without a reasoning contract');
-  for (const { publicModelId: model } of unbound) {
+  const drops = (group: (typeof unbound)[number]) => group.operation.fidelityAdmission.degradationDecisions
+    .some((decision) => decision.degradationId === 'drop-unbound-reasoning-effort');
+  assert.ok(unbound.some(drops), 'the catalogue serves no Chat Group that drops an unbound effort');
+  for (const group of unbound) {
+    const model = group.publicModelId;
     const provider = providerHarness();
-    const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/chat/completions', {
-      method: 'POST', headers: masterHeaders,
+    const { app } = createCompiledGatewayApp(deps(provider));
+    const post = (headers: Record<string, string>) => app.request('/v1/chat/completions', {
+      method: 'POST', headers: { ...masterHeaders, ...headers },
       body: JSON.stringify({ model, reasoning_effort: 'low', messages: [{ role: 'user', content: 'Hi' }] }),
     });
+    const response = await post({ 'x-tokedex-fidelity-policy': 'strict' });
     assert.equal(response.status, 422, `${model}: ${await response.clone().text()}`);
     assert.equal(provider.calls.length, 0, model);
+    if (!drops(group)) continue;
+    // A Group that approves the drop serves the effort-free request at its best-effort default, and reports the loss.
+    const dropped = await post({});
+    assert.equal(dropped.status, 200, `${model}: ${await dropped.clone().text()}`);
+    assert.equal(provider.calls.length, 1, model);
+    assert.equal(provider.calls[0]?.body.reasoning_effort, undefined, model);
+    assert.equal((provider.calls[0]?.body.reasoning as { effort?: unknown } | undefined)?.effort, undefined, model);
+    const report = JSON.parse(dropped.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { policy: string; degradations: { path: string }[] };
+    assert.equal(report.policy, 'best_effort', model);
+    assert.ok(report.degradations.some((degradation) => degradation.path === '$.reasoning.effort'), JSON.stringify(report));
   }
 });
 
@@ -7813,6 +7897,45 @@ test('public Chat custom projection identity includes refusing candidates withou
   }
 });
 
+/**
+ * The test catalogue's OpenAI model whose Chat route pins effort none for
+ * tools, with its Chat Group on the custom Chat projection, which offers
+ * custom tools as a string function the tenant approves.
+ */
+function directChatCustomLossAuthority() {
+  const CUSTOM = { behaviorContractId: 'behavior.openai.chat-completions.custom-roundtrip.v1', parameterBindings: [] };
+  const LOSS = 'custom-tool-as-string-function';
+  const source = structuredClone(defaultTestAuthority().authoring) as Parameters<typeof compileProviderConfiguration>[0];
+  const registry = ProjectionContractRegistrySnapshotSchema.parse(source.projectionContractRegistry);
+  const plain = registry.contracts.find((contract) => contract.projectionContractId === 'gateway.openai-chat.v5');
+  assert.ok(plain !== undefined, 'the test catalogue projects Chat');
+  const custom = { ...plain, projectionContractId: 'gateway.openai-chat.custom.v5', trustedImplementationId: 'projection.gateway.openai-chat.custom.v5',
+    behaviorCeiling: [CUSTOM, ...plain.behaviorCeiling],
+    fidelityCeiling: { ...plain.fidelityCeiling, allowedDegradationIds: [LOSS, ...plain.fidelityCeiling.allowedDegradationIds] } };
+  const { revision: _registryRevision, contentDigest: _registryDigest, ...registryBody } = registry;
+  const projectionContractRegistry = ProjectionContractRegistrySnapshotSchema.parse(sealArtifact('projection-contract-registry-snapshot.v1', {
+    ...registryBody, contracts: [...registry.contracts, custom] }));
+  const tenant = structuredClone(testCatalogue().tenantConfiguration);
+  tenant.deploymentGroups = tenant.deploymentGroups.filter((group) => group.publicModelId === OPENAI).map((group) => group.clientDialectId === 'openai.chat-completions'
+    ? { ...group, projectionContractRef: { projectionContractId: custom.projectionContractId, projectionContractVersion: custom.projectionContractVersion },
+      behaviorSelections: [...group.behaviorSelections, CUSTOM] }
+    : group);
+  delete tenant.modelGroups;
+  const chat = tenant.deploymentGroups.find((group) => group.clientDialectId === 'openai.chat-completions');
+  const member = tenant.deployments.find((deployment) => deployment.deploymentId === chat?.deploymentIds[0]);
+  const policy = tenant.fidelityPolicies.find((candidate) => candidate.policyId === member?.fidelityPolicyId);
+  const approval = (policy?.mode === 'best_effort' ? policy.operationApprovals : []).find((entry) => entry.clientDialectId === 'openai.chat-completions');
+  assert.ok(approval !== undefined && approval.approvedDegradationIds.includes('pin-reasoning-effort-none-with-tools'), `${OPENAI} pins effort none for Chat tools`);
+  approval.approvedDegradationIds.push(LOSS);
+  const { revision: _tenantRevision, contentDigest: _tenantDigest, ...tenantBody } = tenant;
+  const input = compileProviderConfiguration({ ...source, projectionContractRegistry,
+    tenantConfiguration: sealArtifact('tenant-configuration.v1', tenantBody) });
+  const behaviors = fixtureCapabilityAuthority(input);
+  const validator = { validate: (candidate: unknown) => validateCompiledProviderConfiguration(candidate, behaviors) };
+  const { projections } = testCatalogueRegistries({ ...testCatalogue(), registries: { ...testCatalogue().registries, projectionContract: projectionContractRegistry } });
+  return { input, on: { ...authority, validator, createComposition: () => ({ ...authority.createComposition(), projections, behaviors, validator }) } };
+}
+
 test('direct OpenAI Chat admits the request-local custom loss and pins tools reasoning while strict remains inactive', async () => {
   const provider = providerHarness({ openAiChatResponse: {
     id: 'chat_custom_direct', object: 'chat.completion', created: 1, model: 'synthetic-model',
@@ -7820,10 +7943,11 @@ test('direct OpenAI Chat admits the request-local custom loss and pins tools rea
       { id: 'call_patch', type: 'function', function: { name: 'apply_patch', arguments: JSON.stringify({ input: APPLY_PATCH }) } },
     ] }, finish_reason: 'tool_calls' }], usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
   } });
-  const admitted = compiled(provider, undefined, undefined, productionGatewayTestAuthority());
+  const { input, on } = directChatCustomLossAuthority();
+  const admitted = compiled(provider, input, undefined, on);
   const gateway = await createCompiledGatewayApp({ ...deps(provider), ...admitted });
   await withBlockedAmbientFetch(async () => {
-    for (const model of ['openai/gpt-6-luna']) {
+    for (const model of [OPENAI]) {
       const post = (policy: string) => gateway.app.request('/v1/chat/completions', {
         method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
         body: JSON.stringify({ model, ...(policy === 'strict' ? { reasoning_effort: 'none' } : {}), messages: [{ role: 'user', content: 'Edit the file.' }],
@@ -8418,19 +8542,15 @@ test('a shipped aa/ router whose cheapest member is on Meta serves through its n
   });
 });
 
-test('shipped MiniMax M3 sends images only to its image-capable member while every member serves its text, and Kimi images stay on Fireworks', async () => {
+test('shipped MiniMax M3 admits images on MiniMax and Nebius and text on every member, and Fireworks serves Kimi images', async () => {
   const shipped = productionGatewayTestAuthority();
   const image = { type: 'image_url', image_url: { url: `data:image/png;base64,${CHAT_IMAGE_BASE64}` } };
   const imagePrompt = [{ type: 'text', text: 'what color?' }, image];
-  // The Group's members, read from the shipped authority: MiniMax's own Chat
-  // API takes images, and every other member is narrowed off image input.
   const group = shipped.input.deploymentGroups.find((candidate) => candidate.publicModelId === 'minimax/minimax-m3' && candidate.clientDialectId === 'openai.chat-completions')!;
   const members = group.deploymentIds.map((id) => shipped.input.deployments.find((deployment) => deployment.deploymentId === id)!);
   const takesImages = (member: (typeof members)[number]) => member.operations[0]!.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.image-input.v1');
   const imageMembers = members.filter(takesImages);
-  assert.ok(members.length >= 2, `members: ${members.length}`);
-  assert.equal(imageMembers.length, 1);
-  const endpoint = (member: (typeof members)[number]) => `${member.providerApiOrigin}/v1/chat/completions`;
+  assert.deepEqual(imageMembers.map((member) => member.providerId).sort(), ['minimax', 'nebius']);
   await withBlockedAmbientFetch(async () => {
     const provider = providerHarness({ openAiChatResponse: {
       id: 'chatcmpl_image_control', object: 'chat.completion', created: 0,
@@ -8438,12 +8558,12 @@ test('shipped MiniMax M3 sends images only to its image-capable member while eve
       usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
     } });
     const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, undefined, undefined, shipped) });
-    const post = (model: string, content: unknown, stream = false) => app.request('/v1/chat/completions', {
-      method: 'POST', headers: masterHeaders,
-      body: JSON.stringify({ model, messages: [{ role: 'user', content }], stream, max_tokens: 256 }),
+    const post = (model: string, content: unknown, host: string) => app.request('/v1/chat/completions', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-provider': host },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: 256 }),
     });
-    const served = async (model: string, content: unknown) => {
-      const response = await post(model, content);
+    const served = async (model: string, content: unknown, host: string) => {
+      const response = await post(model, content, host);
       assert.equal(response.status, 200, await response.clone().text());
       const body = await response.json() as { choices: { message: { content: string } }[] };
       assert.equal(body.choices[0]!.message.content, 'SYNTHETIC_CHAT_OK');
@@ -8452,20 +8572,25 @@ test('shipped MiniMax M3 sends images only to its image-capable member while eve
       assert.deepEqual(upstreamImages(call), Array.isArray(content) ? [image] : []);
       return call;
     };
-    // An image reaches only the member that takes one, however often it is asked.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const call = await served('minimax/minimax-m3', imagePrompt);
-      assert.equal(call.url, endpoint(imageMembers[0]!));
-      assert.equal(call.body.model, imageMembers[0]!.upstreamModelId);
+    for (const member of members) {
+      const text = await served('minimax/minimax-m3', 'Say OK.', member.providerId);
+      assert.equal(new URL(text.url).origin, new URL(member.providerApiOrigin).origin);
+      assert.equal(text.body.model, member.upstreamModelId);
+      if (takesImages(member)) {
+        const call = await served('minimax/minimax-m3', imagePrompt, member.providerId);
+        assert.equal(call.url, text.url);
+        assert.equal(call.body.model, member.upstreamModelId);
+      } else {
+        const before = provider.calls.length;
+        const refused = await post('minimax/minimax-m3', imagePrompt, member.providerId);
+        assert.equal(refused.status, 422, await refused.clone().text());
+        assert.equal(provider.calls.length, before);
+      }
     }
-    // In order, text goes to the first member.
-    const text = await served('minimax/minimax-m3', 'Say OK.');
-    assert.equal(text.url, endpoint(members[0]!));
-    assert.equal(text.body.model, members[0]!.upstreamModelId);
-    const kimi = await served('moonshotai/kimi-k3', imagePrompt);
+    const kimi = await served('moonshotai/kimi-k3', imagePrompt, 'fireworks');
     assert.equal(kimi.url, 'https://api.fireworks.ai/inference/v1/chat/completions');
     assert.equal(kimi.body.model, 'accounts/fireworks/models/kimi-k3');
-    assert.equal(provider.calls.length, 5);
+    assert.equal(provider.calls.length, members.length + imageMembers.length + 1);
   });
 });
 
@@ -8723,6 +8848,15 @@ test('shipped DeepInfra DeepSeek V4.1 Flash gets a forced tool choice as sent an
         const first = await post({ tool_choice: toolChoice, messages: [ask] });
         assert.match(first, /"name":"fetch_document"/u, label);
         assert.match(first, /"finish_reason":"tool_calls"/u, label);
+        if (stream) {
+          // Vibe's Chat decoder rejects an explicit null type on an argument fragment.
+          type CallDelta = { type?: string; function?: { arguments?: string } };
+          const frames = sseFrames(first) as readonly { choices: { delta: { tool_calls?: CallDelta[] } }[] }[];
+          const calls = frames.flatMap(({ choices }) => choices.flatMap(({ delta }) => delta.tool_calls ?? []));
+          assert.equal(calls[0]?.type, 'function', label);
+          assert.ok(calls.every((delta) => delta.type === undefined || delta.type === 'function'), label);
+          assert.equal(calls.map((delta) => delta.function?.arguments ?? '').join(''), call.function.arguments, label);
+        }
         const second = await post({ messages: [ask, { role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: 'Memo: the vault code is LORIKEET-3150.' }] });
         assert.match(second, /LORIKEET-3150/u, label);
         assert.match(second, /"finish_reason":"stop"/u, label);
@@ -10153,10 +10287,9 @@ function compatibleMinimalAuthority(scope: 'included' | 'excluded' | 'unbound') 
     }
     const policy = tenant.fidelityPolicies.find((entry) => entry.policyId === 'deepinfra-chat-completions');
     assert.ok(policy?.mode === 'best_effort');
-    policy.operationApprovals.push({
-      operationId: 'chat.completions', clientDialectId: 'openai.chat-completions',
-      approvedDegradationIds: ['drop-unbound-reasoning-effort'], reportCarrierId: 'fidelity-report-header',
-    });
+    const approval = policy.operationApprovals.find((entry) => entry.operationId === 'chat.completions' && entry.clientDialectId === 'openai.chat-completions');
+    assert.ok(approval);
+    approval.approvedDegradationIds.push('drop-unbound-reasoning-effort');
   }
   const { revision: _registryRevision, contentDigest: _registryDigest, ...registryBody } = registry;
   const { revision: _catalogueRevision, contentDigest: _catalogueDigest, ...catalogueBody } = catalogue;
@@ -10333,19 +10466,22 @@ function promptCacheAffinity(provider: string, upstreamModel: string, owner: str
 
 
 
-// The public Chat dialect has no reader for the key, so the header is only
-// reachable from Responses.
-test('aa/xai and aa/fireworks refuse a top-level prompt_cache_key on the public Chat dialect before any provider call', async () => {
-  for (const { model } of OPENAI_COMPATIBLE_CHAT_HOSTS) for (const policy of ['strict', 'best_effort']) {
+test('Chat scopes prompt_cache_key to the caller and forwards it in the native affinity header', async () => {
+  for (const { model, url } of OPENAI_COMPATIBLE_CHAT_HOSTS) for (const policy of ['strict', 'best_effort']) {
     const provider = providerHarness();
     const { app } = createCompiledGatewayApp(deps(provider));
-    const refused = await app.request('/v1/chat/completions', {
+    const response = await app.request('/v1/chat/completions', {
       method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hi' }], prompt_cache_key: 'conversation-1' }),
     });
-    assert.equal(refused.status, 400, `${model} ${policy}`);
-    assert.match(((await refused.json()) as { error: { message: string } }).error.message, /not supported on this route: prompt_cache_key/u);
-    assert.equal(provider.calls.length, 0, `${model} ${policy}`);
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(provider.calls.length, 1);
+    const call = provider.calls[0]!;
+    const host = model === 'aa/xai' ? 'xai' : 'fireworks';
+    const header = host === 'xai' ? 'x-grok-conv-id' : 'x-session-affinity';
+    assert.equal(call.url, url);
+    assert.equal(call.headers.get(header), promptCacheAffinity(host, String(call.body.model), 'master', 'conversation-1'));
+    assert.equal(call.body.prompt_cache_key, undefined);
   }
 });
 
@@ -10542,7 +10678,7 @@ test('aa/fireworks hands reasoning back in the plain envelope and replays it as 
       if (policy === 'strict') {
         assert.equal(elsewhere.status, 422, `${model} ${policy}`);
         assert.equal(((await elsewhere.json()) as { error: { message: string } }).error.message,
-          'the conversation history carries provider state this model cannot take, such as encrypted reasoning another model produced; remove it from the history', `${model} ${policy}`);
+          'the conversation history carries provider state this model cannot take, such as encrypted reasoning from another model or from a route that cannot replay it; remove it from the history', `${model} ${policy}`);
         assert.equal(provider.calls.length, before, `${model} ${policy}: nothing dispatched`);
         continue;
       }
@@ -12053,12 +12189,13 @@ function xaiToolStream(turn: typeof XAI_TOOL_TURN): readonly unknown[] {
 }
 
 test('an xAI model serves a Chat client\'s PDF on xAI Responses through its file route, buffered and streamed, and refuses what that route cannot carry', async () => {
-  // The test catalogue's xAI model, with production's file route added.
+  // The test catalogue's xAI model, with a file route added.
   const routed = compileTestWithGroups();
   const pdf = { type: 'file', file: { filename: 'audit.pdf', file_data: 'data:application/pdf;base64,JVBERi0=' } };
   const read = { model: 'fixture/fixture-xai-chat', reasoning_effort: 'high', messages: [{ role: 'user', content: [{ type: 'text', text: 'What does it say?' }, pdf] }] };
   const sendsFile = (body: unknown) => JSON.stringify((body as { input?: unknown }).input).includes('"type":"input_file"');
-  // Buffered, with no fidelity header: the file route's policy is echoed.
+  // Buffered, with no fidelity header: the file route's best-effort default is
+  // echoed, not the strict default of the Chat Group the caller addressed.
   const buffered = providerHarness({ openAiResponsesResponse: XAI_ANSWER });
   const response = await createCompiledGatewayApp(depsWithCompiledInput(buffered, routed)).app.request('/v1/chat/completions', {
     method: 'POST', headers: masterHeaders, body: JSON.stringify(read),
@@ -12068,7 +12205,9 @@ test('an xAI model serves a Chat client\'s PDF on xAI Responses through its file
   assert.equal(buffered.calls[0]?.body.model, memberUpstream('fixture/fixture-xai-chat', 'openai.responses'));
   assert.ok(sendsFile(buffered.calls[0]?.body));
   assert.deepEqual(buffered.calls[0]?.body['reasoning'], { effort: 'high' });
-  assert.equal(response.headers.get('x-tokedex-fidelity-policy'), 'strict');
+  const defaultMode = (groupId: string) => routed.deploymentGroups.find((group) => group.groupId === groupId)?.operation.fidelityAdmission.defaultMode;
+  assert.deepEqual([defaultMode(XAI_CHAT_GROUP), defaultMode(XAI_FILE_GROUP)], ['strict', 'best_effort']);
+  assert.equal(response.headers.get('x-tokedex-fidelity-policy'), 'best_effort');
   assert.match(response.headers.get('x-tokedex-deployment') ?? '', /^xai-responses--fixture-xai-chat--/u);
   const body = await response.json() as { model: string; choices: { message: { content: string }; finish_reason: string }[] };
   assert.deepEqual([body.model, body.choices[0]?.message.content, body.choices[0]?.finish_reason], ['fixture/fixture-xai-chat', 'README.md', 'stop']);
@@ -12097,10 +12236,10 @@ test('an xAI model serves a Chat client\'s PDF on xAI Responses through its file
   assert.equal(chunks.flatMap((chunk) => chunk.choices.map((choice) => choice.delta.content ?? '')).join(''), 'README.md');
   assert.ok(chunks.some((chunk) => chunk.choices.some((choice) => choice.finish_reason === 'stop')));
   assert.ok(text.trimEnd().endsWith('data: [DONE]'));
-  // xAI Responses has no off switch or stop-sequence field.
+  // xAI Responses has no off switch; its missing stop field is emulated by the engine.
   const refused = providerHarness();
   const { app } = createCompiledGatewayApp(depsWithCompiledInput(refused, routed));
-  for (const [control, path] of [[{ reasoning_effort: 'none' }, /\$\.reasoning\.effort/u], [{ stop: 'end' }, /\$\.stop/u]] as const) {
+  for (const [control, path] of [[{ reasoning_effort: 'none' }, /\$\.reasoning\.effort/u]] as const) {
     const response = await app.request('/v1/chat/completions', {
       method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' }, body: JSON.stringify({ ...read, ...control }),
     });
@@ -12144,7 +12283,7 @@ async function xaiDocumentReadTurn(app: ReturnType<typeof createCompiledGatewayA
 const XAI_DOCUMENT_FOLLOW_UP = { role: 'user', content: 'Say the code again.' };
 
 
-test('the xAI file route still refuses a Chat reasoning echo beside a field that is not one, and Copilot\'s reasoning_text echo, sending nothing', async () => {
+test('the xAI Chat route refuses a Chat reasoning echo beside a field that is not one, sending nothing, and omits Copilot\'s reasoning_text echo', async () => {
   const routed = compileTestWithGroups();
   const upstream = memberUpstream('fixture/fixture-xai-chat', 'openai.responses');
   for (const policy of ['strict', 'best_effort']) {
@@ -12159,7 +12298,6 @@ test('the xAI file route still refuses a Chat reasoning echo beside a field that
     for (const [name, assistant] of [
       ['a signature beside the echo', { ...answer, signature: 'signed-state' }],
       ['reasoning_opaque beside the echo', { ...answer, reasoning_opaque: 'c2lnbmVk' }],
-      ['Copilot\'s reasoning_text echo', { ...withoutEcho, reasoning_text: echoed, reasoning_wire_field: 'reasoning_content' }],
     ] as const) {
       const label = `${policy} ${name}`;
       const refused = await follow(assistant);
@@ -12169,10 +12307,17 @@ test('the xAI file route still refuses a Chat reasoning echo beside a field that
       assert.match(body.error?.message ?? '', /\$\.messages/u, label);
       assert.equal(provider.calls.length, 0, `${label}: nothing dispatched`);
     }
-    // The same history with only the unchanged echo is served.
+    // Copilot's echo is not carried as a reasoning item, so it is omitted and the omission disclosed.
+    const copilot = await follow({ ...withoutEcho, reasoning_text: echoed, reasoning_wire_field: 'reasoning_content' });
+    assert.equal(copilot.status, 200, `${policy}: ${await copilot.clone().text()}`);
+    assert.deepEqual(fidelityReport(copilot).degradations, [{ code: CHAT_ECHO_OMITTED, path: '$.messages' }], policy);
+    assert.ok((provider.calls[0]?.body.input as Record<string, unknown>[]).every((item) => item.type !== 'reasoning'), `${policy}: no reasoning replayed`);
+    // The same history with only the unchanged echo is served and replays it.
     const served = await follow(answer);
     assert.equal(served.status, 200, `${policy}: ${await served.clone().text()}`);
-    assert.deepEqual(provider.calls.map((call) => call.url), [XAI_RESPONSES_URL], policy);
+    assert.deepEqual(fidelityReport(served).degradations, [], policy);
+    assert.ok((provider.calls[1]?.body.input as Record<string, unknown>[]).some((item) => item.type === 'reasoning'), `${policy}: reasoning replayed`);
+    assert.deepEqual(provider.calls.map((call) => call.url), [XAI_RESPONSES_URL, XAI_RESPONSES_URL], policy);
   }
 });
 
@@ -12376,7 +12521,7 @@ test('aa/xai sends custom and namespace tools as functions at best effort, maps 
   }
 });
 
-test('aa/xai refuses an unenforceable custom grammar before dispatch under either fidelity and transport mode', async () => {
+test('aa/xai refuses an unenforceable custom grammar under strict before dispatch, and at best effort tells the model it, in either transport mode', async () => {
   for (const stream of [false, true]) for (const policy of ['strict', 'best_effort']) {
     const provider = providerHarness({ openAiResponsesResponse: XAI_PATCH_TURN, openAiResponsesStream: xaiToolStream(XAI_PATCH_TURN) });
     const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/responses', {
@@ -12384,9 +12529,17 @@ test('aa/xai refuses an unenforceable custom grammar before dispatch under eithe
       body: JSON.stringify({ model: 'aa/xai', store: false, stream, tools: [XAI_CUSTOM_GRAMMAR_TOOL], input: 'Add a.txt.' }),
     });
     const text = await response.text();
-    assert.equal(response.status, 422, `${policy} stream=${stream}: ${text}`);
-    assert.equal(provider.calls.length, 0);
-    if (policy === 'best_effort') assert.match(text, /\$\.tools\[0\]\.format/u);
+    if (policy === 'strict') {
+      assert.equal(response.status, 422, `${policy} stream=${stream}: ${text}`);
+      assert.equal(provider.calls.length, 0);
+      continue;
+    }
+    // A one-string function can't enforce the grammar, so the model is told it, as xAI Chat did.
+    assert.equal(response.status, 200, `${policy} stream=${stream}: ${text}`);
+    assert.match(text, /custom_tool_as_string_function/u);
+    const [tool] = provider.calls[0]!.body.tools as { type: string; parameters: { properties: { input: { description: string } } } }[];
+    assert.equal(tool?.type, 'function');
+    assert.equal(tool?.parameters.properties.input.description, `Input constrained by the caller's custom format: ${JSON.stringify(XAI_CUSTOM_GRAMMAR_TOOL.format)}`);
   }
 });
 
@@ -12615,7 +12768,7 @@ test('DeepSeek native Chat serves logprobs under strict and forwards them to the
   const gateway = await createCompiledGatewayApp({ ...deps(provider), ...admitted });
   await withBlockedAmbientFetch(async () => {
     const response = await gateway.app.request('/v1/chat/completions', {
-      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' },
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict', 'x-tokedex-provider': 'deepseek' },
       body: JSON.stringify({ model: 'deepseek/deepseek-v4-pro-0813', logprobs: true, top_logprobs: 1, messages: [{ role: 'user', content: 'hi' }] }),
     });
     assert.equal(response.status, 200, await response.clone().text());
@@ -12689,4 +12842,129 @@ test('compiled Messages names the capability a model lacks when it refuses signe
   assert.equal(body.error.code, 'unsupported');
   assert.match(body.error.message, /signed reasoning this model cannot take/u);
   assert.equal(provider.calls.length, 0);
+});
+
+describe('a Group\'s default reasoning summary', () => {
+  const MEMBER = 'openai-responses--fixture-openai-responses-only--default';
+  const SUMMARY_CONTRACT = 'behavior.openai.responses.reasoning-summary.v1';
+  const THOUGHT = 'Weigh the options.';
+  const REASONING = { type: 'reasoning', id: 'rs_summary', status: 'completed', summary: [{ type: 'summary_text', text: THOUGHT }] };
+  const MESSAGE = { type: 'message', id: 'msg_summary', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'Take the train.', annotations: [] }] };
+  const ANSWER = { id: 'resp_summary', object: 'response', created_at: 1, model: memberUpstream(OPENAI_RESPONSES_ONLY), status: 'completed',
+    output: [REASONING, MESSAGE], usage: { input_tokens: 4, output_tokens: 6, total_tokens: 10 } };
+  const STREAM = [
+    { type: 'response.created', response: { ...ANSWER, status: 'in_progress', output: [] } },
+    { type: 'response.output_item.added', output_index: 0, item: { ...REASONING, status: 'in_progress', summary: [] } },
+    { type: 'response.reasoning_summary_part.added', output_index: 0, item_id: REASONING.id, summary_index: 0, part: { type: 'summary_text', text: '' } },
+    { type: 'response.reasoning_summary_text.delta', output_index: 0, item_id: REASONING.id, summary_index: 0, delta: THOUGHT },
+    { type: 'response.reasoning_summary_text.done', output_index: 0, item_id: REASONING.id, summary_index: 0, text: THOUGHT },
+    { type: 'response.reasoning_summary_part.done', output_index: 0, item_id: REASONING.id, summary_index: 0, part: { type: 'summary_text', text: THOUGHT } },
+    { type: 'response.output_item.done', output_index: 0, item: REASONING },
+    { type: 'response.output_item.added', output_index: 1, item: { ...MESSAGE, status: 'in_progress', content: [] } },
+    { type: 'response.content_part.added', output_index: 1, item_id: MESSAGE.id, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } },
+    { type: 'response.output_text.delta', output_index: 1, item_id: MESSAGE.id, content_index: 0, delta: 'Take the train.', logprobs: [] },
+    { type: 'response.output_text.done', output_index: 1, item_id: MESSAGE.id, content_index: 0, text: 'Take the train.', logprobs: [] },
+    { type: 'response.content_part.done', output_index: 1, item_id: MESSAGE.id, content_index: 0, part: MESSAGE.content[0] },
+    { type: 'response.output_item.done', output_index: 1, item: MESSAGE },
+    { type: 'response.completed', response: ANSWER },
+  ].map((frame, sequence_number) => ({ ...frame, sequence_number }));
+
+  // The Responses-only fixture's Groups state a default summary. With a silent
+  // member, its Chat Group first tries a copy whose route binds no summary.
+  function summaryAuthority(silentMember: boolean) {
+    const source = structuredClone(defaultTestAuthority().authoring) as Parameters<typeof compileProviderConfiguration>[0];
+    const tenant = structuredClone(testCatalogue().tenantConfiguration);
+    const member = tenant.deployments.find((deployment) => deployment.deploymentId === MEMBER)!;
+    const silent = { ...structuredClone(member), deploymentId: `${MEMBER}--silent`, behaviorSelections: member.behaviorSelections.map((selection) => ({
+      ...selection, bindings: selection.bindings.filter((binding) => binding.behaviorContractId !== SUMMARY_CONTRACT) })) };
+    tenant.deployments.push(silent);
+    tenant.deploymentGroups = tenant.deploymentGroups.filter((group) => group.publicModelId === OPENAI_RESPONSES_ONLY).map((group) => ({
+      ...group, defaultReasoningSummary: 'auto' as const,
+      ...(silentMember && group.clientDialectId === 'openai.chat-completions' ? {
+        deploymentIds: [silent.deploymentId, ...group.deploymentIds],
+        routing: { ...group.routing, routingStrategyRef: { routingStrategyId: 'routing.ordered.v1', routingStrategyVersion: '2.0.0' }, maxTotalNativeAttempts: 2 },
+      } : {}),
+    }));
+    delete tenant.modelGroups;
+    const { revision: _revision, contentDigest: _digest, ...tenantBody } = tenant;
+    const input = compileProviderConfiguration({ ...source, tenantConfiguration: sealArtifact('tenant-configuration.v1', tenantBody) });
+    const behaviors = fixtureCapabilityAuthority(input);
+    const validator = { validate: (candidate: unknown) => validateCompiledProviderConfiguration(candidate, behaviors) };
+    return { input, on: { ...authority, validator, createComposition: () => ({ ...authority.createComposition(), behaviors, validator }) } };
+  }
+
+  // A request without a summary is refused upstream, so only a summarized one is answered.
+  function summaryGateway(silentMember = false) {
+    const base = providerHarness();
+    const provider: ProviderHarness = { ...base, fetch: async (destination, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      base.calls.push({ url: String(destination), body, headers: new Headers(init?.headers) });
+      if ((body.reasoning as { summary?: unknown } | undefined)?.summary === undefined) {
+        return Response.json({ error: { type: 'server_error', message: 'upstream unavailable' } }, { status: 503 });
+      }
+      return body.stream === true ? sse(STREAM) : json(ANSWER);
+    } };
+    const { input, on } = summaryAuthority(silentMember);
+    const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, input, undefined, on) });
+    return { app, calls: base.calls };
+  }
+
+  test('reaches each member whose route admits it and no other', async () => {
+    const { app, calls } = summaryGateway(true);
+    const response = await app.request('/v1/chat/completions', {
+      method: 'POST', headers: masterHeaders, body: JSON.stringify({ model: OPENAI_RESPONSES_ONLY, messages: [{ role: 'user', content: 'Hi' }] }),
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.deepEqual(calls.map((call) => call.body.reasoning), [undefined, { summary: 'auto' }]);
+  });
+
+  test('is no caller summary when a Messages caller counts tokens', async () => {
+    const { app } = summaryGateway();
+    const response = await app.request('/v1/messages/count_tokens', {
+      method: 'POST', headers: masterHeaders, body: JSON.stringify({ model: OPENAI_RESPONSES_ONLY, messages: [{ role: 'user', content: 'Hi' }] }),
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.ok((await response.json() as { input_tokens: number }).input_tokens > 0);
+  });
+
+  test('gives way to the caller\'s own summary', async () => {
+    const { app, calls } = summaryGateway();
+    const response = await app.request('/v1/responses', {
+      method: 'POST', headers: masterHeaders,
+      body: JSON.stringify({ model: OPENAI_RESPONSES_ONLY, store: false, input: 'Hi', reasoning: { summary: 'detailed' } }),
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.deepEqual(calls.map((call) => call.body.reasoning), [{ summary: 'detailed' }]);
+  });
+
+  for (const stream of [false, true]) {
+    test(`reaches a Chat caller as reasoning_content (${stream ? 'streamed' : 'buffered'})`, async () => {
+      const { app } = summaryGateway();
+      const response = await app.request('/v1/chat/completions', {
+        method: 'POST', headers: masterHeaders, body: JSON.stringify({ model: OPENAI_RESPONSES_ONLY, stream, messages: [{ role: 'user', content: 'Hi' }] }),
+      });
+      const wire = await response.text();
+      assert.equal(response.status, 200, wire);
+      const payload = nativePayload(wire, response.headers.get('content-type') ?? '');
+      const messages = stream
+        ? (payload as { choices: { delta: { content?: string | null; reasoning_content?: string | null } }[] }[]).map((chunk) => chunk.choices[0]?.delta ?? {})
+        : [(payload as { choices: { message: { content: string | null; reasoning_content?: string } }[] }).choices[0]!.message];
+      assert.equal(messages.map((message) => message.reasoning_content ?? '').join(''), THOUGHT);
+      assert.equal(messages.map((message) => message.content ?? '').join(''), 'Take the train.');
+    });
+
+    test(`reaches a Messages caller as thinking (${stream ? 'streamed' : 'buffered'})`, async () => {
+      const { app } = summaryGateway();
+      const response = await app.request('/v1/messages', {
+        method: 'POST', headers: masterHeaders, body: JSON.stringify({ model: OPENAI_RESPONSES_ONLY, max_tokens: 64, stream, messages: [{ role: 'user', content: 'Hi' }] }),
+      });
+      const wire = await response.text();
+      assert.equal(response.status, 200, wire);
+      const payload = nativePayload(wire, response.headers.get('content-type') ?? '');
+      const thinking = stream
+        ? (payload as { type: string; delta?: { type: string; thinking?: string } }[]).filter((event) => event.delta?.type === 'thinking_delta').map((event) => event.delta!.thinking).join('')
+        : (payload as { content: { type: string; thinking?: string }[] }).content.filter((block) => block.type === 'thinking').map((block) => block.thinking).join('');
+      assert.equal(thinking, THOUGHT);
+    });
+  }
 });

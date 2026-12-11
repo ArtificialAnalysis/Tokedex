@@ -80,7 +80,7 @@ test('auth status uses explicit provenance, ephemeral bearer and only the regist
       assert.deepEqual(JSON.parse(result.stdout), {
         schemaVersion: 'tokedex.cli.v1', command: 'auth status', data: {
           principal: { kind: 'management_key', id: 'key-fixture', name: 'Harbor operator' },
-          permissions: ['catalogue.read', 'status.read'], installPermissions: ['status.read'], breakGlass: false, expiresAt: null,
+          permissions: ['catalogue.read', 'status.read'], installPermissions: ['status.read'], breakGlass: false, expiresAt: null, notices: [],
           source: { profile, profileSource, origin: http.origin, hostSource, credential: 'TOKEDEX_TOKEN', ephemeral: true, browserSignIn: false },
         },
       });

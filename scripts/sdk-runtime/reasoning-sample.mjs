@@ -76,17 +76,17 @@ export async function reasoningSample() {
   }
   const chat = targets.find(target => target.dialect === 'openai.chat-completions');
   const installed = structuredClone(getCompiledProviderConfiguration());
-  const messages = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
+  const responses = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
     && group.deploymentIds.length === 1
-    && group.operation.continuationDomainId === 'minimax.messages.conversation'
+    && group.operation.continuationDomainId === 'openai.responses.conversation' && group.clientDialectId === 'openai.responses'
     && group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
-  assert.ok(messages, 'installed drop-declaring Messages continuation domain');
-  messages.publicModelId = 'fixture-foreign-messages';
-  const deployment = installed.deployments.find(row => row.deploymentId === messages.deploymentIds[0]);
+  assert.ok(responses, 'installed drop-declaring Responses continuation domain');
+  responses.publicModelId = 'fixture-foreign-responses';
+  const deployment = installed.deployments.find(row => row.deploymentId === responses.deploymentIds[0]);
   const { contentDigest: _installedDigest, ...installedBody } = installed;
-  const minimax = { dialect: 'minimax.messages', model: messages.publicModelId, group: messages, deployment,
-    authority: singletonQualificationAuthority(sealArtifact('compiled-provider-configuration.v1', installedBody), { alias: messages.publicModelId, deploymentId: deployment.deploymentId }) };
-  targets.push(minimax);
+  const responsesTarget = { dialect: 'foreign-responses', model: responses.publicModelId, group: responses, deployment,
+    authority: singletonQualificationAuthority(sealArtifact('compiled-provider-configuration.v1', installedBody), { alias: responses.publicModelId, deploymentId: deployment.deploymentId }) };
+  targets.push(responsesTarget);
   // Independent protocol inventory, checked against the complete canonical union.
   // Derive this gate's reasoning kinds from their canonical carriers below;
   // output_audio belongs to the separately retained audio/content observations.
@@ -123,7 +123,7 @@ export async function reasoningSample() {
     }
     reasoningReplay.push({ domain, state, item, carrier });
   }
-  for (const target of [chat, google, targets.find(target => target.dialect === 'xai.responses'), minimax]) {
+  for (const target of [chat, google, targets.find(target => target.dialect === 'xai.responses'), responsesTarget]) {
     assert.ok(target.group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
     for (const { domain, state, item, carrier } of reasoningReplay) {
       if (domain === target.group.operation.continuationDomainId) continue;

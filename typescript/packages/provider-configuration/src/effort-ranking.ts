@@ -222,6 +222,21 @@ export interface EffortRankings<Member extends StrategyTreeMember> {
   readonly offered: readonly ReasoningEffort[];
   /** The members some ranking can serve: the disabled ranking counts only members that accept `none`. */
   readonly scored: readonly string[];
+  /** Members whose only qualifying score requires a deployment that accepts disabled reasoning. */
+  readonly disabledOnly: readonly string[];
+}
+
+/** Efforts advertised by ranked members in the caller's available provider scope. */
+export function offeredRankingEfforts<Member extends StrategyTreeMember>(
+  rankings: Pick<EffortRankings<Member>, 'table' | 'disabled' | 'byEffort'>,
+  canOffer: (modelId: string, effort: ReasoningEffort) => boolean,
+): readonly ReasoningEffort[] {
+  // A score measured without an explicit effort never offers one.
+  const labelled = new Set(rankings.table.members.filter((member) => member.scores?.labelled.length).map((member) => member.modelId));
+  return Object.freeze([
+    ...(rankings.disabled.selection.ranked.some(({ modelId }) => canOffer(modelId, 'none')) ? ['none' as const] : []),
+    ...rankings.byEffort.filter(({ effort, ranking }) => ranking.selection.ranked.some(({ modelId }) => labelled.has(modelId) && canOffer(modelId, effort))).map(({ effort }) => effort),
+  ]);
 }
 
 /**
@@ -253,20 +268,18 @@ export function evaluateEffortRankings<Member extends StrategyTreeMember>(
   })) };
   const rank = (basis: EffortBasis) => rankEffortTable(tree, members, table, () => basis, options.strategy);
   const byEffort = AA_REASONING_EFFORTS.map((effort) => ({ effort, ranking: rank({ kind: 'effort', effort }) }));
-  const labelled = new Set(table.members.filter((entry) => (entry.scores?.labelled.length ?? 0) > 0).map((entry) => entry.modelId));
   const best = rank({ kind: 'best' }), other = rank({ kind: 'effort' }), disabled = rank({ kind: 'disabled' });
   // A member ranked with reasoning off that cannot be sent `none` stays ranked
   // but neither offers it nor, through that ranking alone, qualifies.
   const acceptsNone = new Set(members.filter((member) => options.acceptedEfforts(member).includes('none')).map((member) => member.modelId));
   const servable = [best, other, ...byEffort.map((entry) => entry.ranking)].flatMap((ranking) => ranking.selection.ranked.map((member) => member.modelId));
-  const scored = new Set([...servable, ...disabled.selection.ranked.map((member) => member.modelId).filter((modelId) => acceptsNone.has(modelId))]);
+  const scored = new Set(servable);
+  const disabledOnly = disabled.selection.ranked.map((member) => member.modelId).filter((modelId) => acceptsNone.has(modelId) && !scored.has(modelId));
+  for (const modelId of disabledOnly) scored.add(modelId);
   return {
     table, best, byEffort, other, disabled,
-    offered: [
-      ...(disabled.selection.ranked.some((member) => acceptsNone.has(member.modelId)) ? ['none' as const] : []),
-      // A score with no stated effort never offers one.
-      ...byEffort.filter(({ ranking }) => ranking.selection.ranked.some((member) => labelled.has(member.modelId))).map(({ effort }) => effort),
-    ],
+    offered: offeredRankingEfforts({ table, disabled, byEffort }, (id, effort) => effort !== 'none' || acceptsNone.has(id)),
     scored: members.map((member) => member.modelId).filter((modelId) => scored.has(modelId)),
+    disabledOnly,
   };
 }

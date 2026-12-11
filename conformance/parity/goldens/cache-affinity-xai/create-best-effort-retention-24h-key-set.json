@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
-          "model": "x-ai/grok-4.5",
+          "model": "x-ai/grok-4.20",
           "input": "Hello",
           "prompt_cache_key": "会話 fixture",
           "prompt_cache_retention": "24h"
@@ -22,10 +22,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "xai-responses--grok-4.5--default",
+          "x-tokedex-deployment": "xai-responses--grok-4.20-0309-reasoning--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.xai.prompt_cache_options_omitted\",\"path\":\"$.promptCache\",\"feature\":\"prompt cache retention or explicit cache options\",\"action\":\"omit\",\"source\":\"xai.prompt_cache_options\",\"target\":\"provider_default\",\"reason\":\"xAI Responses takes a prompt cache key but no retention or explicit cache options.\",\"providerProfileId\":\"xai-responses\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.xai.reasoning_state_withheld\",\"path\":\"$.include\",\"feature\":\"encrypted reasoning\",\"fidelity\":\"native\",\"reason\":\"xAI returns encrypted reasoning whether or not it is asked for; the router passes it on only to a request whose include names reasoning.encrypted_content, so without it the model does not see its earlier reasoning on the next turn.\",\"providerProfileId\":\"xai-responses\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"xai-responses\"}",
-          "x-tokedex-model": "grok-4.5",
+          "x-tokedex-model": "grok-4.20-0309-reasoning",
           "x-tokedex-provider": "xai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -33,7 +33,7 @@
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "x-ai/grok-4.5",
+          "model": "x-ai/grok-4.20",
           "status": "completed",
           "output": [
             {
@@ -98,10 +98,10 @@
       "method": "POST",
       "url": "https://api.x.ai/v1/responses",
       "body": {
-        "model": "grok-4.5",
+        "model": "grok-4.20-0309-reasoning",
         "input": "Hello",
         "store": false,
-        "prompt_cache_key": "c4699e766d4f5c7217dd1c38320fb11488edab43019b3b43ccc1556bc6ce4181",
+        "prompt_cache_key": "1c463373b0aa179a8270e965d84c6a045b9fa85fac737fc5203d273b44a5ac23",
         "include": [
           "reasoning.encrypted_content"
         ],
@@ -121,7 +121,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "x-ai/grok-4.5",
+      "model": "x-ai/grok-4.20",
       "object": "response",
       "output": [
         {
@@ -180,5 +180,5 @@
       }
     }
   },
-  "caseDigest": "482771761dc95f56a35afbc7ea81845451fc079482e3007c80c1d1e4bd9fb91c"
+  "caseDigest": "bbd31fc182171523ca0a89952dd948c80a29d446d40b9501ec225b5c5edb2bd2"
 }

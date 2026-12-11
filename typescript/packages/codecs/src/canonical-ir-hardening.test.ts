@@ -129,6 +129,41 @@ describe('canonical codec stream/sync parity', () => {
     assert.deepEqual(normalizeResponse(accumulated(events)), normalizeResponse(sync));
   });
 
+  it('starts a new Chat stream call when a named delta brings a new id at an index in use, and keeps a renamed id on an unnamed one', () => {
+    const chunk = (call: Record<string, unknown>, finish: string | null = null) => ({ id: 'chatcmpl_reuse', model: 'chat-model', created: 10, choices: [{ index: 0, delta: { tool_calls: [call] }, finish_reason: finish }] });
+    const calls = (deltas: Record<string, unknown>[]) => {
+      const decoder = createOpenAiChatStreamDecoder(context('compatible', 'openai.chat_completions'));
+      const events = [...deltas.flatMap((call, index) => decoder.decode(chunk(call, index === deltas.length - 1 ? 'tool_calls' : null))), ...decoder.finish()];
+      return accumulated(events).output.map((item) => item.type === 'function_call' ? [item.callId, item.name, item.arguments] : [item.type]);
+    };
+    assert.deepEqual(calls([
+      { index: 0, id: 'call_a', type: 'function', function: { name: 'write', arguments: '{"a":1}' } },
+      { index: 0, id: 'call_b', type: 'function', function: { name: 'bash', arguments: '{"b":2}' } },
+    ]), [['call_a', 'write', '{"a":1}'], ['call_b', 'bash', '{"b":2}']]);
+    assert.deepEqual(calls([
+      { index: 0, id: 'call_first', type: 'function', function: { name: 'f', arguments: '{' } },
+      { index: 0, id: 'call_second', type: 'function', function: { arguments: '}' } },
+    ]), [['call_second', 'f', '{}']]);
+  });
+
+  it('continues the latest Chat stream call with a fragment at an unused index that has neither id nor name', () => {
+    const decoder = createOpenAiChatStreamDecoder(context('compatible', 'openai.chat_completions'));
+    const chunk = (call: Record<string, unknown>, finish: string | null = null) => decoder.decode({ id: 'chatcmpl_index', model: 'chat-model', created: 10, choices: [{ index: 0, delta: { tool_calls: [call] }, finish_reason: finish }] });
+    const events = [
+      ...chunk({ index: 0, id: 'call_a', type: 'function', function: { name: 'run', arguments: '{"command":' } }),
+      ...chunk({ index: 1, function: { arguments: '"ls"}' } }, 'tool_calls'),
+      ...decoder.finish(),
+    ];
+    assert.deepEqual(accumulated(events).output.map((item) => item.type === 'function_call' ? [item.callId, item.name, item.arguments] : [item.type]), [['call_a', 'run', '{"command":"ls"}']]);
+  });
+
+  it('keeps Chat stream text whole when each text delta carries an empty call list', () => {
+    const decoder = createOpenAiChatStreamDecoder(context('compatible', 'openai.chat_completions'));
+    const chunk = (delta: Record<string, unknown>, finish: string | null = null) => decoder.decode({ id: 'chatcmpl_empty', model: 'chat-model', created: 10, choices: [{ index: 0, delta, finish_reason: finish }] });
+    const events = [...chunk({ content: 'One ', tool_calls: [] }), ...chunk({ content: 'answer.', tool_calls: [] }), ...chunk({}, 'stop'), ...decoder.finish()];
+    assert.deepEqual(accumulated(events).output.map((item) => item.type === 'message' ? item.content : item.type), [[{ type: 'output_text', text: 'One answer.', annotations: [] }]]);
+  });
+
   it('refuses disagreeing Chat reasoning aliases only on the compiled OpenAI-compatible lane', () => {
     const message = { role: 'assistant', reasoning: 'Think first.', reasoning_content: 'Think twice.', content: 'answer' };
     const raw = { id: 'chatcmpl_fixture', model: 'chat-model', created: 10, choices: [{ index: 0, message, finish_reason: 'stop' }],

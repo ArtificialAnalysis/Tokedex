@@ -1,5 +1,10 @@
-//! Async Tokedex clients with native Responses, Messages, Chat Completions and GenerateContent.
-//! Clones share transport and continuation state. Use [`run_tools`] to execute callbacks.
+//! Call language models from Rust with Tokedex, the open-source LLM router from Artificial Analysis.
+//!
+//! Use one async [`Router`] to call providers directly or through a Tokedex gateway.
+//! OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent
+//! each keep their native request and response types.
+//!
+//! Clones of the router share transport and continuation state. Use [`run_tools`] to execute callbacks.
 //! [`Router::batches`] manages jobs through the selected embedded or gateway connection.
 //!
 //! ```no_run

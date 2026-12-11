@@ -13,7 +13,7 @@
     {
       "operation": "responses.stream",
       "body": {
-        "model": "nvidia/nemotron-3.5-lightning",
+        "model": "deepseek/deepseek-v4.1-flash-1017",
         "input": "Hello",
         "prompt_cache_key": "会話 fixture"
       },
@@ -25,7 +25,7 @@
   ],
   "upstream": [
     {
-      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"accounts/fireworks/models/deepseek-v4p1-flash-1017\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
     }
   ],
   "expect": {

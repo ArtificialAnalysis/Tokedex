@@ -38,6 +38,42 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe user attempted to execute a printf command (`AA_MATRIX_TOOL_731`) but encountered a permission error. No further technical implementation occurred since the initial request was unsuccessful.\n</overview>\n<history>\n1. User requested to run the command `printf AA_MATRIX_TOOL_731` -- resulted in \"Permission denied and could not request permission from user\"\n</history>\n<work_done>\nNo changes were made. The only outcome was the permission error. No files created, modified, or read were performed.\n</work_done>\n<technical_details>\n- The command `printf` requires administrative privileges which were not granted in the current environment\n- This is a typical permission issue when running commands on systems without root/standard user capabilities\n- No other codebase or file operations occurred during this session\n</technical_details>\n<important_files>\n\n</important_files>\n<next_steps>\nNone outstanding given the initial failure; this cannot proceed until sufficient permissions are restored or a different execution method is used.\n</next_steps>\n<checkpoint_title>Permission Denied Attempt</checkpoint_title>",
+              "reasoning_content": "The user wants me to create a detailed summary of the conversation so far. Looking at the history, I can see that:\n\n1. I was asked to use `printf AA_MATRIX_TOOL_731` and report stdout\n2. The response was \"Permission denied and could not request permission from user\"\n\nWait, looking more carefully at the conversation:\n- First message: The user said to run `printf AA_MATRIX_TOOL_731`\n- My response was to call bash with that command\n- The shell returned \"Permission denied and could not request permission from user\"\n- Then there's some weird instruction about compaction where it says all conversation history will be removed\n\nActually, re-reading the context - this appears to be during a session where:\n1. The initial task was to run printf AA_MATRIX_TOOL_731 (which failed due to permissions)\n2. Now there's instructions about creating a detailed summary of the conversation\n\nSo I need to:\n1. Create a summary following the specified structure (overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title)\n2. Make sure to capture that the first request didn't succeed due to permission issues\n\nLet me write the summary now.\n\nLooking at the history:\n- User requested to run a command\n- It failed due to permission denied\n- This is the only conversation history provided\n\nFor the summary structure:\n<checkpoint_title> should be 2-6 words something like \"Admin Access Failed\" or similar\n\nActually wait - I'm overthinking this. Let me look at what the actual task is:\n- The user initially asked me to run `printf AA_MATRIX_TOOL_731` \n- This returned a permission error\n- Then there are some meta-instructions about compaction and now they want me to write a summary\n\nSince this is essentially the whole conversation, I'll write a summary capturing:\n1. Overview: The user attempted to execute a printf command but faced permission issues\n2. History: Shows the single interaction where the command was attempted\n\n\n3. Work Done: No actual file modifications were made; only a permission error occurred\n4. Technical Details: The environment lacks necessary administrative access to perform system commands\n5. Important Files: None directly relevant as no actual file operations occurred\n6. Next Steps: Cannotation would require appropriate permissions for any commands\n7. Checkpoint Title: Something like \"Administrative Access Requested\"",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_df8c8798b130532d",
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

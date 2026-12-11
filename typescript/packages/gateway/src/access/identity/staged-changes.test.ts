@@ -488,6 +488,16 @@ describe('staged identity-provider binding changes', () => {
     assert.equal(bindingsOf(OPS_WORKSPACE)?.find((binding) => binding.group === 'ops-viewers')?.budget?.limitNanoUsd, 50_009_000_000);
     const [committed] = await stagedChanges();
     assert.deepEqual((((committed?.['data'] as Body)['staged'] as Body)['edits'] as Body[]).map((edit) => edit['group']), ['eng'], 'the one edit the page showed');
+    // As tdx keeps a budget: read the workspace, then stage a role change that carries the budget it shows.
+    const read = (await json(await harness.request(`/control/v1/workspaces/${OPS_WORKSPACE}`, { headers: ada })))['idpBindings'] as Body[];
+    const kept = read.find((binding) => binding['group'] === 'ops-viewers')?.['budget'];
+    assert.deepEqual(kept, { window: 'month', limit: '50.009' }, 'the workspace shows the budget exactly');
+    const promote = await stagedWithCode(token.token, [{ workspaceId: OPS_WORKSPACE, add: [{ providerId: 'okta', group: 'ops-viewers', role: 'developer', budget: kept }] }]);
+    const promoteDigest = await digestOf(ada, promote);
+    const promoted = await json(await approve(await freshSignIn(), promote, promoteDigest));
+    assert.equal(promoted['state'], 'applied', JSON.stringify(promoted));
+    const after = bindingsOf(OPS_WORKSPACE)?.find((binding) => binding.group === 'ops-viewers');
+    assert.deepEqual([after?.role, after?.budget?.limitNanoUsd], ['developer', 50_009_000_000]);
   });
 
   it('previews each workspace of a batch with its slug, the bindings it holds now and the bindings it would hold', async () => {

@@ -1,24 +1,50 @@
 import { FidelityError, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
 import { CompiledGroupError } from '@tokedex/engine';
+import { sealArtifact, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
+import type { CatalogueContents } from '@tokedex/provider-configuration/catalogue-file';
+import type * as RuntimeAuthority from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import type * as TrustedComposition from '@tokedex/provider-runtime-assets/trusted-composition';
 import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import * as z from 'zod';
+import { testCatalogue } from '../../provider-configuration/src/catalogue-file.fixtures.js';
+import { compileFixtureProviderConfiguration } from '../../provider-configuration/src/compiled-validation.fixtures.js';
 import { ConfigurationError, NetworkError, ProviderError, Router, runTools, streamTools, tool, type ChatCallOptions, type ChatResponse, type RouterErrorData, type RunEvent, type ToolDef } from './index.js';
 const COMPILED_PROVIDER_CONFIGURATION = getCompiledProviderConfiguration();
+
+// No installed adapter both binds a Chat reasoning effort and carries the tools/effort pin, so the
+// pinned case serves an authority drawn from the test catalogue: a Router given an explicit authority
+// here validates and composes it under that catalogue's own registries. Routers on the bundled
+// authority never read either, so every other case still serves the installed one.
+vi.mock('@tokedex/provider-runtime-assets/compiled-runtime-authority', async (importOriginal) => {
+  const { validateFixtureCompiled } = await import('../../provider-configuration/src/compiled-validation.fixtures.js');
+  return { ...await importOriginal<typeof RuntimeAuthority>(), validateCompiledAuthority: (input: unknown) => validateFixtureCompiled(input) };
+});
+vi.mock('@tokedex/provider-runtime-assets/trusted-composition', async (importOriginal) => {
+  const { validateFixtureCompiled } = await import('../../provider-configuration/src/compiled-validation.fixtures.js');
+  const { testCatalogue: catalogue } = await import('../../provider-configuration/src/catalogue-file.fixtures.js');
+  const { testCatalogueModelMetadata, testCatalogueRegistries } = await import('../../provider-runtime-assets/src/trusted-registries.fixtures.js');
+  return {
+    ...await importOriginal<typeof TrustedComposition>(),
+    getInstalledComposition: () => ({ ...testCatalogueRegistries(catalogue()), modelMetadata: testCatalogueModelMetadata(catalogue()), validator: { validate: validateFixtureCompiled } }),
+  };
+});
 
 // What tool workflows forward from their core call options into each
 // served Chat call: the caller's fidelity policy, and its awaited admission
 // of every candidate's decision before that candidate is dispatched. Every
 // upstream is a Chat Completions fetch stub that counts what reaches it.
 
-type Deployment = (typeof COMPILED_PROVIDER_CONFIGURATION.deployments)[number];
-type Group = (typeof COMPILED_PROVIDER_CONFIGURATION.deploymentGroups)[number];
+type Deployment = CompiledProviderConfiguration['deployments'][number];
+type Group = CompiledProviderConfiguration['deploymentGroups'][number];
 
 interface Served {
   readonly model: string;
   readonly credentials: Readonly<Record<string, string>>;
   readonly defaultMode: FidelityPolicy;
+  /** A sealed authority serving only this Group; absent, the bundled one serves it. */
+  readonly authority?: unknown;
 }
 
 const CHAT = 'openai.chat-completions';
@@ -33,10 +59,11 @@ function stubbable(deployment: Deployment | undefined): deployment is Deployment
 const credentialsOf = (members: readonly Deployment[]) => Object.fromEntries(members.map((deployment) => [deployment.credentialResolverRef.reference, 'fixture-key']));
 
 /** The catalogue models these cases serve, each chosen by its traits rather than its name. */
-function fixtures() {
-  const deployments = new Map(COMPILED_PROVIDER_CONFIGURATION.deployments.map((deployment) => [deployment.deploymentId, deployment]));
-  const groups = new Map(COMPILED_PROVIDER_CONFIGURATION.deploymentGroups.map((group) => [group.groupId, group]));
-  const modelGroups = COMPILED_PROVIDER_CONFIGURATION.modelGroups ?? [];
+function fixtures(source?: CatalogueContents) {
+  const compiled = source?.compiled ?? COMPILED_PROVIDER_CONFIGURATION;
+  const deployments = new Map(compiled.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const groups = new Map(compiled.deploymentGroups.map((group) => [group.groupId, group]));
+  const modelGroups = compiled.modelGroups ?? [];
   const chatModelGroups = new Set(modelGroups.filter((modelGroup) => modelGroup.clientDialects.some((dialect) => dialect.clientDialectId === CHAT)).map((modelGroup) => modelGroup.publicModelId));
   const membersOf = (group: Group) => group.deploymentIds.map((id) => deployments.get(id));
 
@@ -46,11 +73,13 @@ function fixtures() {
     for (const group of groups.values()) {
       const admission = group.operation.fidelityAdmission;
       if (!group.enabled || group.clientDialectId !== CHAT || chatModelGroups.has(group.publicModelId)) continue;
+      // An explicit authority may not serve the Router's own reserved addresses.
+      if (source !== undefined && group.publicModelId.startsWith('aa/')) continue;
       if (!admission.requestModes.includes('strict') || !admission.requestModes.includes('best_effort')) continue;
       if (!group.capabilities.includes('output.json-schema') || !group.capabilities.includes('tools.function-roundtrip')) continue;
       const members = membersOf(group);
       if (!members.every(stubbable) || !accept(group, members)) continue;
-      return { model: group.publicModelId, credentials: credentialsOf(members), defaultMode: admission.defaultMode };
+      return { model: group.publicModelId, credentials: credentialsOf(members), defaultMode: admission.defaultMode, ...(source === undefined ? {} : { authority: alone(source, group, members) }) };
     }
     return undefined;
   };
@@ -83,6 +112,18 @@ function fixtures() {
 }
 
 const skip = (served: Served | undefined, wanted: string) => served === undefined ? `no ${wanted} in this catalogue` : false;
+
+/** The catalogue compiled again to serve only `group`, on its own members. */
+function alone({ catalogue, tenantConfiguration, registries }: CatalogueContents, group: Group, members: readonly Deployment[]): unknown {
+  const { revision: _revision, contentDigest: _digest, modelGroups: _groups, ...tenant } = tenantConfiguration;
+  const ids = new Set(members.map((deployment) => deployment.deploymentId));
+  return compileFixtureProviderConfiguration({
+    catalogue, adapterRegistry: registries.adapter, behaviorContractRegistry: registries.behaviorContract,
+    projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy,
+    tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...tenant, deploymentGroups: tenant.deploymentGroups.filter(({ groupId }) => groupId === group.groupId),
+      deployments: tenant.deployments.filter(({ deploymentId }) => ids.has(deploymentId)) }),
+  });
+}
 
 interface Reply {
   readonly content?: string;
@@ -201,7 +242,7 @@ function admission(decide?: (decision: FidelityDecision, index: number) => Fidel
   };
 }
 
-const routerFor = (served: Served, server: ReturnType<typeof upstream>) => new Router({ fetch: server.fetch, credentials: served.credentials });
+const routerFor = (served: Served, server: ReturnType<typeof upstream>) => new Router({ fetch: server.fetch, credentials: served.credentials, ...(served.authority === undefined ? {} : { authority: served.authority }) });
 
 // A veto shaped as a failure another member, Group or model would retry.
 const retryableVetoes = () => [
@@ -227,7 +268,8 @@ async function settle(): Promise<void> {
 }
 
 describe('Router helper fidelity admission', () => {
-  const { lossy: LOSSY, pinned: PINNED, members: MEMBERS, modelGroup: MODEL_GROUP } = fixtures();
+  const { lossy: LOSSY, members: MEMBERS, modelGroup: MODEL_GROUP } = fixtures();
+  const { pinned: PINNED } = fixtures(testCatalogue());
 
   for (const [name, helper] of HELPERS) {
 
@@ -291,7 +333,8 @@ describe('Router helper fidelity admission', () => {
       });
     }
 
-    it.skipIf(skip(PINNED, 'best-effort Chat Group with a tools/effort pin'))(`${name}: a tools/effort pin is disclosed at best_effort and refused under strict before dispatch`, async () => {
+    it(`${name}: a tools/effort pin is disclosed at best_effort and refused under strict before dispatch`, async () => {
+      assert.ok(PINNED, 'the test catalogue serves a best-effort Chat Group with a tools/effort pin');
       const lookup = tool({ name: 'lookup', description: 'Looks it up.', parameters: z.object({ key: z.string() }), execute: () => assert.fail('no answer calls the tool') });
       const shape: HelperCall = { form: 'prompt', tools: [lookup] };
       const served = upstream();

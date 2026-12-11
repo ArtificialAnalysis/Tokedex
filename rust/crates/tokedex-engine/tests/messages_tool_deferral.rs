@@ -100,6 +100,7 @@ async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_be
             group["enabled"] == true
                 && group["clientDialectId"] == MESSAGES
                 && group["operation"]["providerDialectId"] == "openai.responses"
+                && provider(&authority, group) == "openai"
                 && group["operation"]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()

@@ -62,6 +62,8 @@ export function savedBindingDraft(principalId: string | null, workspaceId: strin
     return null;
   }
   if (stored === null || typeof stored !== 'object' || stored.principalId !== principalId || stored.workspaceId !== workspaceId || stored.base !== baseOf(saved) || !Array.isArray(stored.draft)) return null;
-  // Read as the gateway's reply is, so an entry of another shape cannot break the page.
-  return parseBindings(stored.draft);
+  // Read as the gateway's reply is. A draft with an entry of another shape is no draft: restoring the rest would
+  // drop that binding, and an empty one would remove every group.
+  const draft = parseBindings(stored.draft);
+  return draft.length === stored.draft.length ? draft : null;
 }

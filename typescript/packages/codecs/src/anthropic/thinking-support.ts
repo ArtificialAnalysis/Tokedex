@@ -13,6 +13,15 @@ export const MANUAL_EFFORT_BUDGET_TOKENS = { minimal: 1024, low: 1024, medium: 4
 // that still leaves room for a reply.
 export const MANUAL_EFFORT_BUDGET_LADDER: readonly number[] = [...new Set<number>(Object.values(MANUAL_EFFORT_BUDGET_TOKENS))].sort((a, b) => a - b);
 
+// The manual budget that stands in for adaptive thinking at a named effort.
+// An effort above the table's top tier (xhigh, max) has none of its own, but
+// where the model also carries `output_config.effort` that effort is sent and
+// sets the depth, so the budget only has to leave room for it: the top tier.
+export function adaptiveManualBudgetTier(effort: string, outputEffortCarried: boolean): number | undefined {
+  return MANUAL_EFFORT_BUDGET_TOKENS[effort as keyof typeof MANUAL_EFFORT_BUDGET_TOKENS]
+    ?? (outputEffortCarried ? MANUAL_EFFORT_BUDGET_LADDER.at(-1) : undefined);
+}
+
 // A synthesized budget is the router's number, not the caller's, so a stated
 // maximum caps it rather than refusing the pair outright. Below the 1024
 // floor no budget fits, and `undefined` tells the caller to refuse pre-flight.

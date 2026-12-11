@@ -15,9 +15,9 @@ import { serveCatalogueRecovery, withRecoverySignIn } from '../typescript/packag
 import { readCatalogueKeyScopes } from '../typescript/packages/gateway/src/config/catalogue-key-scopes.js';
 import { createInstalledCompiledGatewayAuthority } from '../typescript/packages/gateway/src/compiled/installed-authority.js';
 import { initializeAdminState, assertAdminStateInitialized } from '../typescript/packages/gateway/src/compiled/admin-lifecycle.js';
-import { announceQuickstart } from '../typescript/packages/gateway/src/cli-quickstart.js';
+import { announceQuickstart, announceUnsavedMasterKey } from '../typescript/packages/gateway/src/cli-quickstart.js';
 import { formatCatalogueRecovery, formatWarning, resolveTerminalStyle } from '../typescript/packages/gateway/src/cli-terminal.js';
-import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, readGatewayStateKeys, resolveGatewayStateDirectory } from '../typescript/packages/gateway/src/control-plane/master-key-initialization.js';
+import { persistGatewayMasterKey, pinKeylessVerifierRoot, prepareGatewayMasterKey, prepareGatewayStateKeys, readGatewayStateKeys, reportUnsavedMasterKeyFile, resolveGatewayStateDirectory } from '../typescript/packages/gateway/src/control-plane/master-key-initialization.js';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 
@@ -57,7 +57,10 @@ async function main(): Promise<void> {
     return;
   }
   const stateDirectory = resolveGatewayStateDirectory(CONTAINER_ENV);
+  reportUnsavedMasterKeyFile(CONTAINER_ENV, stateDirectory);
   prepareGatewayStateKeys(CONTAINER_ENV, stateDirectory);
+  // Before catalogue recovery or the stores can create a verifier root.
+  pinKeylessVerifierRoot(CONTAINER_ENV);
   const backends = await createBackendsFromEnv(CONTAINER_ENV, {
     ...(!CONTAINER_ENV.TOKEDEX_DATABASE_URL ? { storePath: join(stateDirectory, 'config.json') } : {}),
     warn: (message) => console.warn(`gateway: ${message}`),
@@ -91,7 +94,7 @@ async function main(): Promise<void> {
     } }),
   });
   const masterKey = prepared.masterKey;
-  CONTAINER_ENV[MASTER_KEY_ENV] = masterKey;
+  if (masterKey !== undefined) CONTAINER_ENV[MASTER_KEY_ENV] = masterKey;
   const initialized = await ensureStore(store, masterKey);
   // A changed TOKEDEX_MASTER_KEY is how an operator replaces the master key:
   // set any text of at least 32 characters (no spaces or commas), restart, and
@@ -121,20 +124,26 @@ async function main(): Promise<void> {
   console.log(`  ${server.spendAlerts}`);
   console.log(`State backends (${backends.mode}):`);
   for (const line of backends.describe()) console.log(`  ${line}`);
-  announceQuickstart(CONTAINER_ENV[PUBLIC_URL_ENV], masterKey, {
+  if (prepared.location === undefined) {
+    announceUnsavedMasterKey(CONTAINER_ENV[PUBLIC_URL_ENV]);
+    return;
+  }
+  announceQuickstart(CONTAINER_ENV[PUBLIC_URL_ENV], prepared.masterKey, {
     keyLocation: prepared.location,
     showKey: !CONTAINER_ENV.CI && !CONTAINER_ENV.PRODUCTION,
     copyKey: false,
   });
 }
 
-async function ensureStore(store: ConfigStore, masterKey: string): Promise<boolean> {
+/** `masterKey` is undefined only for a store found at boot, whose verifier then checks sign-ins. */
+async function ensureStore(store: ConfigStore, masterKey: string | undefined): Promise<boolean> {
   const existing = await (store.readAtStartup?.() ?? store.read());
   if (existing !== undefined) {
     // A key that differs from the store's is adopted after this returns.
     assertAdminStateInitialized(existing);
     return false;
   }
+  if (masterKey === undefined) throw new Error(`gateway store "${store.location}" disappeared during container bootstrap`);
   // createIfAbsent is atomic, including when replicas share a database.
   if (await store.createIfAbsent(initialState(masterKey))) return true;
   const concurrent = await store.read();

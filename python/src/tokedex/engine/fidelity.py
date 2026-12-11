@@ -11,6 +11,7 @@ from tokedex.codecs.canonical import (
     CHAT,
     GOOGLE,
     MESSAGES,
+    carries_refused_metadata,
     chat_reasoning_replay,
     encrypted_reasoning_requested,
 )
@@ -29,6 +30,10 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     # xAI on the Messages wire: Anthropic-shaped thinking signed by xAI, in its own
     # domain, because neither host can read the other's signature.
     "xai.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
+    # Meta serves Muse on the Messages wire under its own signature custody.
+    "meta.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
+    # Z.ai serves GLM on the Messages wire under its own signature custody.
+    "zai.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
     "google.generate-content.conversation": ("google.thought_signature",),
     # Gemini on Vertex holds its own domain, reading its family's state type: Vertex and
     # the Gemini API refuse each other's signatures, and a Group serving both retries on
@@ -57,6 +62,7 @@ def project_request(
     *,
     defaulted: bool,
     preserved: bool = False,
+    betas: tuple[list[str], list[str]] = ([], []),
 ) -> tuple[Json, list[FidelityDegradation]]:
     request = copy.deepcopy(request)
     dialect = deployment["operation"]["providerDialectId"]
@@ -74,6 +80,7 @@ def project_request(
         and not (defaulted and foreign_drop.get("defaultEligible") is False)
     )
     losses: list[FidelityDegradation] = []
+    values, beta_paths = betas
 
     def declare(
         identifier: str,
@@ -113,34 +120,35 @@ def project_request(
         if not any(prior.code == loss.code and prior.path == loss.path for prior in losses):
             losses.append(loss)
 
+    if values and cross:
+        if policy != "best_effort" or "drop-anthropic-no-op-beta" not in rules:
+            raise FidelityError(
+                [
+                    FidelityIssue(
+                        path="$.headers.anthropic-beta",
+                        feature="Anthropic beta semantics on a cross-dialect Group",
+                    )
+                ],
+                "request",
+            )
+        declare(
+            "drop-anthropic-no-op-beta",
+            "Anthropic beta header",
+            related_paths=beta_paths or None,
+            source="anthropic.messages.anthropic-beta",
+            target="provider_default",
+            reason=(
+                "A non-Anthropic target has no carrier for any anthropic-beta value, "
+                f"so every requested value is dropped: {', '.join(values)}."
+            ),
+        )
+
     tools: list[Json] = []
     custom_names: set[str] = set()
     declared: list[Json] = request.get("tools") or list[Json]()
     for tool in declared:
         kind = tool["type"]
-        if kind == "namespace" and "tools.namespace" not in capabilities:
-            declare(
-                "flatten-tool-namespace", "tool namespace", target="name_prefixed_function_tools"
-            )
-            config = tool.get("config", tool)
-            namespace = config.get("name")
-            nested = config.get("tools")
-            if not isinstance(namespace, str) or not is_array(nested):
-                raise FidelityError(
-                    [FidelityIssue(path="$.tools", feature="incomplete tool namespace")], "request"
-                )
-            for child in nested:
-                if child.get("type") != "function":
-                    raise FidelityError(
-                        [
-                            FidelityIssue(
-                                path="$.tools", feature="namespace contains a non-function tool"
-                            )
-                        ],
-                        "request",
-                    )
-                tools.append({**child, "name": namespace + "__" + child["name"]})
-        elif kind == "custom" and (
+        if kind == "custom" and (
             "custom-tool-as-string-function" in rules
             and (cross or "tools.custom-roundtrip" not in capabilities)
         ):
@@ -179,7 +187,8 @@ def project_request(
             tools.append(tool)
     if request.get("tools") is not None:
         names = [tool["name"] for tool in tools if "name" in tool]
-        if len(names) != len(set(names)):
+        # A custom tool's calls come back as function calls, told apart by name.
+        if custom_names and len(names) != len(set(names)):
             raise FidelityError(
                 [FidelityIssue(path="$.tools", feature="projected tool names collide")], "request"
             )
@@ -217,25 +226,6 @@ def project_request(
                         )
                     else:
                         item["type"] = "function_call_output"
-            namespace = item.get("namespace")
-            if (
-                isinstance(namespace, str)
-                and "tools.namespace" not in capabilities
-                and "name" in item
-            ):
-                declare(
-                    "flatten-tool-namespace",
-                    "tool namespace",
-                    path=f"$.input[{index}]",
-                    target="name_prefixed_function_tools",
-                )
-                item = {
-                    **item,
-                    "name": item["name"]
-                    if item["name"].startswith(namespace + "__")
-                    else namespace + "__" + item["name"],
-                }
-                item.pop("namespace", None)
             if drops_foreign:
                 kinds = (
                     ["xai.reasoning"]
@@ -301,6 +291,13 @@ def project_request(
                 and all(edit.get("type") == "compaction" for edit in array_value(request[field]))
             ):
                 continue
+            # Responses carries metadata; its host drops only a value it refuses.
+            if (
+                field == "metadata"
+                and dialect == "openai.responses"
+                and not carries_refused_metadata(request, deployment["providerId"])
+            ):
+                continue
             declare(identifier, field)
             request.pop(field)
     if (
@@ -315,13 +312,6 @@ def project_request(
         request["include"] = [
             value for value in request["include"] if value != "reasoning.encrypted_content"
         ]
-    if (
-        request.get("publicDialect", {}).get("anthropicBeta")
-        and cross
-        and "drop-anthropic-no-op-beta" in rules
-    ):
-        declare("drop-anthropic-no-op-beta", "public dialect beta")
-        request["publicDialect"].pop("anthropicBeta")
     extensions = request.get("extensions", {})
     deferred = extensions.get("tokedex.messages-public", {}).get("deferredTools", [])
     if deferred and cross:
@@ -415,9 +405,12 @@ def prepare_chat_history(request: Json, group: Json) -> bool:
     if not ingress:
         return False
     echo = ingress.get("unsignedReasoningEcho") is True
-    replay = operation["continuationDomainId"] == "xai.responses.conversation"
     omit = "chat.unsigned-reasoning-echo" in group["projectionContract"].get(
         "requestInputOmissions", []
+    )
+    # Only a reasoning_content echo can be replayed; any other echo falls back to the omission.
+    replay = operation["continuationDomainId"] == "xai.responses.conversation" and (
+        ingress.get("replayable") is True or not omit
     )
     if ingress.get("unrepresentableAssistantFields") or (
         echo and not (ingress.get("replayable") if replay else omit)

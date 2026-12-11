@@ -7,12 +7,10 @@ GenerateContent. Use provider keys directly or connect to a Tokedex gateway.
 
 ## Install
 
-Tokedex requires Rust 1.88 or later. In your Cargo project, replace `VERSION`
-with the version listed on [crates.io](https://crates.io/crates/tokedex). Include
-the full prerelease suffix when installing a preview.
+Add the SDK and Tokio to a Cargo project using Rust 1.88 or later.
 
 ```bash
-cargo add tokedex@VERSION
+cargo add tokedex
 cargo add tokio --features macros,rt-multi-thread
 ```
 
@@ -45,5 +43,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - [Connect to a gateway](https://tokedex.artificialanalysis.ai/sdk/gateway) to use centrally managed credentials and routing.
 
 See the [SDK quickstart](https://tokedex.artificialanalysis.ai/sdk/quickstart)
-and [Rust API reference](https://docs.rs/crate/tokedex) for more examples and
+and [Rust API reference](https://docs.rs/tokedex/latest/tokedex/) for more examples and
 the complete API.

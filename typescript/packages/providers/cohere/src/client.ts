@@ -33,6 +33,7 @@ import {
   createCohereStreamDecoder,
   decodeCohereResponse,
   encodeCohereRequest,
+  type CohereRequestConventions,
 } from '@tokedex/codecs/cohere';
 import { chatThroughCanonical, parseSse, streamThroughCanonical } from '@tokedex/codecs/openai-chat';
 import {
@@ -85,12 +86,13 @@ export function cohere(opts: CohereOptions = {}) {
 export function createCompiledCohereClient(
   opts: Omit<CohereOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer },
   requestGuard: CompiledRequestGuard,
+  conventions: CohereRequestConventions = {},
 ) {
   if (typeof opts.authorize !== 'function') throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'Compiled requests require authorization' });
-  return createCohereClient(compiledClientOptions(opts, ['authorize', 'baseUrl', 'headers', 'fetch', 'keepRaw'], requestGuard), requestGuard);
+  return createCohereClient(compiledClientOptions(opts, ['authorize', 'baseUrl', 'headers', 'fetch', 'keepRaw'], requestGuard), requestGuard, conventions);
 }
 
-function createCohereClient(opts: CohereOptions, requestGuard?: CompiledRequestGuard) {
+function createCohereClient(opts: CohereOptions, requestGuard?: CompiledRequestGuard, conventions: CohereRequestConventions = {}) {
   const apiKeyOption = opts.apiKey;
   if (typeof apiKeyOption === 'string' && apiKeyOption.trim() === '') {
     throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'cohere(): apiKey is required' });
@@ -146,7 +148,7 @@ function createCohereClient(opts: CohereOptions, requestGuard?: CompiledRequestG
   function encode(request: CanonicalResponseRequest, ctx: CanonicalRequestContext) {
     requestGuard?.(request);
     if (inputPolicy !== undefined) refuseUnsupportedInput(request, inputPolicy, { conversation: false });
-    return encodingProviderRequest(() => encodeCohereRequest(request, providerEgressContext(profile, url, ctx.secrets, ctx.fidelity)));
+    return encodingProviderRequest(() => encodeCohereRequest(request, providerEgressContext(profile, url, ctx.secrets, ctx.fidelity), conventions));
   }
 
   async function invoke(request: CanonicalResponseRequest, ctx: CanonicalRequestContext): Promise<ModelInvocationResult> {

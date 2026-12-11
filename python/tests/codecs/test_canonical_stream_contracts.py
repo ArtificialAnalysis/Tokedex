@@ -378,6 +378,50 @@ def test_chat_stream_keeps_call_fields_that_later_deltas_empty_null_or_repeat() 
     ]
 
 
+def test_chat_stream_starts_a_new_call_when_a_named_delta_reuses_an_index() -> None:
+    assert _streamed_calls(
+        [
+            [_tool_delta(0, "call_a", "write", '{"a":1}')],
+            [_tool_delta(0, "call_b", "bash", '{"b":2}')],
+        ]
+    ) == [
+        ("call_a", "provider", "write", '{"a":1}'),
+        ("call_b", "provider", "bash", '{"b":2}'),
+    ]
+
+
+def test_chat_stream_continues_the_latest_call_at_an_unused_index() -> None:
+    assert _streamed_calls(
+        [
+            [_tool_delta(0, "call_a", "run", '{"command":')],
+            [_tool_delta(1, None, None, '"ls"}')],
+        ]
+    ) == [("call_a", "provider", "run", '{"command":"ls"}')]
+
+
+def test_chat_stream_keeps_text_whole_beside_empty_call_lists() -> None:
+    decoder = NativeModelStream(CHAT, "fixture", "invented-upstream")
+    accumulator = ModelInvocationAccumulator()
+    chunks: list[tuple[Json, str | None]] = [
+        ({"content": "One ", "tool_calls": []}, None),
+        ({"content": "answer.", "tool_calls": []}, None),
+        ({}, "stop"),
+    ]
+    for delta, finish in chunks:
+        for wrapped in decoder.feed(
+            {
+                "id": "response_native",
+                "model": "invented-upstream",
+                "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+            }
+        ):
+            accumulator.apply(wrapped)
+    for wrapped in decoder.finish():
+        accumulator.apply(wrapped)
+    (item,) = accumulator.value().model_dump(by_alias=True)["responses"][0]["output"]
+    assert item["content"][0]["text"] == "One answer."
+
+
 def test_chat_stream_lets_the_last_non_empty_call_id_win() -> None:
     assert _streamed_calls(
         [

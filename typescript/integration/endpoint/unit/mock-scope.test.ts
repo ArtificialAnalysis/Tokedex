@@ -1291,12 +1291,17 @@ test("a host-record scope records its host's one member on a route and refuses z
       }),
     /^Error: zai-record must bind each cell to one zai member; cell has 2$/u,
   );
+  const messages = member("zai", "anthropic.messages");
+  assert.equal(
+    hostRecordMember("zai-record", "zai", "cell", { deployments: [messages] }),
+    messages,
+  );
   assert.throws(
     () =>
       hostRecordMember("openai-record", "openai", "cell", {
         deployments: [member("openai", "openai.responses")],
       }),
-    /^Error: openai-record must bind cell to an openai Chat deployment$/u,
+    /^Error: openai-record must bind cell to an openai Chat or Messages deployment$/u,
   );
 });
 

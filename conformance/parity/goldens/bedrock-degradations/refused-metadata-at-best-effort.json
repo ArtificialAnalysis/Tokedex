@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "bedrock-degradations/refused-metadata-at-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "amazon/ergo-1.0",
+          "max_tokens": 64,
+          "metadata": {
+            "user_id": "{\"device_id\":\"fixture\"}"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.request_metadata_omitted\",\"path\":\"$.metadata\",\"feature\":\"request metadata\",\"action\":\"omit\",\"source\":\"request.metadata\",\"target\":\"provider_default\",\"reason\":\"This host refuses the metadata value, so the label is dropped rather than forwarded.\",\"providerProfileId\":\"amazon-bedrock:responses\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:responses\"}",
+          "x-tokedex-model": "global.amazon.ergo-1.0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "amazon/ergo-1.0",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "body": {
+        "model": "global.amazon.ergo-1.0",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "amazon/ergo-1.0",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "c0da5bbcc9e50d8d233957d60d43169ae6f3727c9228189d80d1d9768a958590"
+}

@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "reasoning-summary-replay/recorded-second-turn",
+  "source": "a replayed reasoning item whose summary repeats its own text reaches Gemini as the thought alone, and another summary is refused > recorded second turn",
+  "authority": "differential-reasoning-summary-replay",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "google/gemini-3.8-flash",
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "system",
+            "content": "<5059 chars>"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "<2134 chars>"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "<501 chars>"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "<user_query>\nCreate a file hello.py that prints gateway-ok, run it with python3, and reply with its output.\n</user_query>"
+          },
+          {
+            "type": "reasoning",
+            "id": "rs_tokedex_9ace3e84e1744a799e420685eaf939c9",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Okay, I understand the task. I need to:\n1. Create a file named `hello.py` that prints `gateway-ok`.\n2. Run it using `python3`.\n3. Report the output.\n\nFirst, I'll create the file."
+              }
+            ],
+            "content": [
+              {
+                "text": "Okay, I understand the task. I need to:\n1. Create a file named `hello.py` that prints `gateway-ok`.\n2. Run it using `python3`.\n3. Report the output.\n\nFirst, I'll create the file.",
+                "type": "reasoning_text"
+              }
+            ],
+            "encrypted_content": "tokedex.no-replay-state.v1:"
+          },
+          {
+            "type": "function_call",
+            "arguments": "{\"file_path\":\"hello.py\",\"content\":\"print(\\\"gateway-ok\\\")\\n\"}",
+            "call_id": "call_4803549678586108462",
+            "name": "write"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_4803549678586108462",
+            "output": "The file /work/hello.py has been created."
+          }
+        ],
+        "prompt_cache_key": "00000000-0000-4000-8000-000000000001",
+        "reasoning": {
+          "effort": "high"
+        },
+        "store": false,
+        "tools": [
+          {
+            "type": "function",
+            "name": "write",
+            "parameters": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "required": [
+                "file_path",
+                "content"
+              ],
+              "properties": {
+                "file_path": {
+                  "description": "Absolute path of the file.",
+                  "type": "string"
+                },
+                "content": {
+                  "description": "The full content of the file.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "description": "Create a file or replace all of its content.\n\n- If the file exists, this tool replaces it. Read the file with read_file before you replace it.\n- The tool creates missing parent directories."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"responseId\":\"google_fixture\",\"modelVersion\":\"gemini-3.8-flash\",\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ready λ\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":2,\"totalTokenCount\":5}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

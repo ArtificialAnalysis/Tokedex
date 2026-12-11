@@ -9,7 +9,7 @@ import { createAdminStrategyManager, type CompiledStrategyManager } from './admi
 import { GatewayError } from '@tokedex/engine';
 import { providerHostedClientDialects } from '@tokedex/custom-models';
 import { getInstalledRouterPlan, installedRouterDefinitions, installedRouterStrategies } from '@tokedex/provider-runtime-assets/trusted-composition';
-import { memberOnlyGroupId, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
+import { addressedGroupRoutes, memberOnlyGroupId, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import type { StoreState } from '../config/store-state.js';
 import { detachedRouterPlanDigest } from '../config/split-store.js';
 import {
@@ -610,7 +610,7 @@ function groupReach(
   const deploymentGroups = compiled?.deploymentGroups ?? tenant.deploymentGroups;
   const modelGroups = authority?.composition.admittedPlan?.modelGroups ?? compiled?.modelGroups ?? tenant.modelGroups ?? [];
   const reviewedRoutes = new Map(narrowTenantConfiguration(installed.authoring.tenantConfiguration).deploymentGroups
-    .map((group) => [group.groupId, group.routing.capabilityRoutes ?? []]));
+    .map((group) => [group.groupId, addressedGroupRoutes(group.routing)]));
   const reviewedIdOf = new Map([
     ...sources.map((source) => [memberOnlyGroupId(source.groupId), source.groupId] as const),
     // A route target copied for another address is still its reviewed Group.
@@ -643,8 +643,8 @@ function groupReach(
       : `the fallback of ${JSON.stringify(group.publicModelId)} on ${group.clientDialectId}`;
     for (const target of group.routing.fallbackRules.flatMap((rule) => rule.fallbackGroupIds)) reach(target, name);
     // Only an addressed Group routes a capability.
-    for (const route of group.routing.capabilityRoutes ?? []) {
-      reach(route.groupId, `the ${route.capabilityId} route of ${JSON.stringify(group.publicModelId)} on ${group.clientDialectId}`);
+    for (const route of addressedGroupRoutes(group.routing)) {
+      reach(route.groupId, `the ${route.reason} route of ${JSON.stringify(group.publicModelId)} on ${group.clientDialectId}`);
     }
   }
   // Served at an id wins: derivation also keeps a member-only instance for a Group re-pointed onto an added id.

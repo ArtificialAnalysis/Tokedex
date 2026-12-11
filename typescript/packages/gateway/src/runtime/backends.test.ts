@@ -144,6 +144,13 @@ describe('embedded backends', () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it('refuses a TOKEDEX_MASTER_KEY_SAVE that is not on or off before it opens a store', async () => {
+    const directory = join(root, 'unreadable-save-switch');
+    await assert.rejects(createBackendsFromEnv(testEnv({ TOKEDEX_MASTER_KEY_SAVE: 'maybe' }), { storePath: join(directory, 'config.json'), warn: () => undefined }),
+      /TOKEDEX_MASTER_KEY_SAVE must be on or off/u);
+    await assert.rejects(stat(directory), { code: 'ENOENT' });
+  });
+
   it('opens the file store, the access store, local blobs and in-memory queue with no drivers', async () => {
     const warnings: string[] = [];
     const env = testEnv({ TOKEDEX_DATABASE_POOL_MAX: '3' });

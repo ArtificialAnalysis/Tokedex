@@ -67,7 +67,12 @@ export function Footer() {
         </div>
         <div className="footer-bottom">
           <span className="footer-word">{SITE_NAME}</span>
-          <span className="footer-meta">MIT licensed · Built by Artificial Analysis</span>
+          <span className="footer-meta">
+            MIT licensed · Built by{" "}
+            <a href="https://artificialanalysis.ai" target="_blank" rel="noopener noreferrer">
+              Artificial Analysis
+            </a>
+          </span>
           <a
             className="footer-gh"
             href={GITHUB_URL}

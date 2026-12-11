@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "tool-reasoning-replay/nonblank",
+  "source": "Chat omits blank reasoning beside a tool call only on a deployment that binds it > nonblank",
+  "authority": "differential-tool-reasoning-replay",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "mistralai/mistral-small-3.2-24b-instruct-2506",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": " keep spacing ",
+            "tool_calls": [
+              {
+                "id": "lookup123",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup123",
+            "content": "result"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

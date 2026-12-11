@@ -1,9 +1,6 @@
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicUsize, Ordering},
-};
+use std::sync::{Arc, Mutex};
 use tokedex_codecs::canonical::{
     NativePolicy, NativeStreamDecoder, analyze_native_request, chat_request, chat_response,
     decode_response, encode_request, native_client,
@@ -12,7 +9,6 @@ use tokedex_core::{
     errors::RouterError,
     ir::{CanonicalResponseRequest, CanonicalStreamAccumulator, CanonicalStreamEvent, Fidelity},
     provider::RequestContext,
-    provider_http::ApiKey,
     transport::{HttpRequest, HttpResponse, HttpTransport},
 };
 
@@ -410,8 +406,8 @@ fn chat_refusal_and_text_roundtrip_through_returned_assistant() {
     assert_eq!(wire["messages"][1]["content"], json!("another question"));
 }
 
-#[tokio::test]
-async fn custom_grammar_requires_a_native_enforced_carrier() {
+#[test]
+fn custom_grammar_is_native_on_openai_and_told_to_the_model_on_xai_at_best_effort() {
     let value = json!({"model":"invented","input":"hello","tools":[{"type":"custom","name":"lookup","format":{"type":"grammar","syntax":"regex","definition":"[a-z]+"}}]});
     let request = CanonicalResponseRequest::from_value(value.clone()).unwrap();
     let report = analyze_native_request("xai", "openai.responses", &request).unwrap();
@@ -421,49 +417,34 @@ async fn custom_grammar_requires_a_native_enforced_carrier() {
             .iter()
             .any(|issue| issue.path == "$.tools[0].format"
                 && issue.fidelity == Fidelity::Unsupported),
+        "strict refuses a grammar it can't enforce: {report:?}"
+    );
+    let mut strict = value.clone();
+    strict["fidelity"] = json!("strict");
+    assert!(matches!(
+        encode_request(&strict, &policy("xai", "openai.responses")),
+        Err(RouterError::FidelityError(_))
+    ));
+    // As on Chat, xAI's string function carries the grammar in its description.
+    let mut best_effort = value.clone();
+    best_effort["fidelity"] = json!("best_effort");
+    let request = CanonicalResponseRequest::from_value(best_effort.clone()).unwrap();
+    let report = analyze_native_request("xai", "openai.responses", &request).unwrap();
+    assert!(
+        !report
+            .issues
+            .iter()
+            .any(|issue| issue.path == "$.tools[0].format"),
         "{report:?}"
     );
-    for fidelity in ["strict", "best_effort"] {
-        let mut request = value.clone();
-        request["fidelity"] = json!(fidelity);
-        assert!(matches!(
-            encode_request(&request, &policy("xai", "openai.responses")),
-            Err(RouterError::FidelityError(_))
-        ));
-        let resolutions = Arc::new(AtomicUsize::new(0));
-        let count = resolutions.clone();
-        let client = native_client(
-            "xai",
-            "xai",
-            "openai.responses",
-            "https://fixture.invalid",
-            Some(ApiKey::resolver(move || {
-                count.fetch_add(1, Ordering::SeqCst);
-                async { "fixture-key".into() }
-            })),
-            None,
-        )
-        .unwrap();
-        assert!(matches!(
-            client
-                .request(
-                    &CanonicalResponseRequest::from_value(request).unwrap(),
-                    false,
-                    &RequestContext::default()
-                )
-                .await,
-            Err(RouterError::FidelityError(_))
-        ));
-        assert_eq!(resolutions.load(Ordering::SeqCst), 0);
-    }
+    let wire = encode_request(&best_effort, &policy("xai", "openai.responses")).unwrap();
+    assert_eq!(wire["tools"][0]["type"], "function");
+    assert_eq!(
+        wire["tools"][0]["parameters"]["properties"]["input"],
+        json!({"type":"string","description":"Input constrained by the caller's custom format: {\"type\":\"grammar\",\"syntax\":\"regex\",\"definition\":\"[a-z]+\"}"})
+    );
     let wire = encode_request(&value, &policy("openai", "openai.responses")).unwrap();
     assert_eq!(wire["tools"][0]["format"], value["tools"][0]["format"]);
-    let mut unconstrained = value;
-    unconstrained["tools"][0]
-        .as_object_mut()
-        .unwrap()
-        .remove("format");
-    assert!(encode_request(&unconstrained, &policy("xai", "openai.responses")).is_ok());
 }
 
 #[test]

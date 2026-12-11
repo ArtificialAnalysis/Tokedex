@@ -65,5 +65,5 @@
       "message": "the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history"
     }
   },
-  "caseDigest": "5ce5e835e9f862cf35e2e24842b9c00b028eb5fdf0038c26512534ad59a47de9"
+  "caseDigest": "e236a5c1cd929f83fd36a71716709b9f34e269709199458a6be50b1784112d88"
 }

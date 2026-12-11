@@ -294,6 +294,28 @@ export interface UserListView {
   readonly next: string | null;
 }
 
+/** `GET /control/v1/release`, as Help shows it. */
+export interface ReleaseView {
+  /** `X.Y.Z`, or `source` for a build that is not an exact release. */
+  readonly version: string;
+  /** The catalogue this replica serves; null when the gateway runs without one. */
+  readonly catalogueRevision: string | null;
+  /** Whether that catalogue is the one this release ships. */
+  readonly isReleaseCatalogue: boolean;
+  /** The gateway's daily check for a newer release. */
+  readonly update: ReleaseUpdateView;
+}
+
+export interface ReleaseUpdateView {
+  /** `available`, `current`, `unknown` (not checked yet, or GitHub unreachable), `off` or `source`. */
+  readonly state: string;
+  readonly latest: string | null;
+  /** The release notes, only ever Tokedex's own release page. */
+  readonly url: string | null;
+  /** `known` when the new release upgrades this gateway's catalogue; `check` when its change needs a check first. */
+  readonly catalogue: 'known' | 'check' | null;
+}
+
 export type ProfileView =
   | { readonly kind: 'master'; readonly accountsExist: boolean; readonly breakGlass: boolean }
   | { readonly kind: 'management_key'; readonly id: string }

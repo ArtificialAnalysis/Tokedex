@@ -317,6 +317,203 @@ fn context_fit_counts_utf16_instructions_and_tool_schemas_and_keeps_ties() {
     prefer_context_fits(&mut unknown, &body, &request);
     assert_eq!(order(&unknown), order(&initial));
 }
+
+/// A request whose last turn answers a `lookup` call, after `content` and `more`.
+fn tool_history(content: Value, more: &[Value]) -> Value {
+    let mut input = vec![json!({"type":"message","role":"user","content":content})];
+    input.extend_from_slice(more);
+    input.push(json!({"type":"function_call","callId":"call_fit","callIdSource":"provider","name":"lookup","arguments":"{\"key\":\"fit\"}","assistantMessageId":"msg_fit"}));
+    input.push(
+        json!({"type":"function_call_output","callId":"call_fit","output":"Distinct tool output."}),
+    );
+    json!({"model":"fixture","maxOutputTokens":7,"input":input,
+        "tools":[{"type":"function","name":"lookup","parameters":{"type":"object","properties":{"key":{"type":"string"}}}}]})
+}
+
+#[test]
+fn context_fit_reads_text_tool_call_and_reasoning_history_never_media_or_state() {
+    use crate::routing::{Target, prefer_context_fits};
+    let question = json!("Distinct text input 0123456789. ".repeat(20));
+    let image = json!({"type":"input_image","source":{"type":"url","url":"https://fixture.invalid/fit.png"}});
+    let reasoning = json!({"type":"reasoning","assistantMessageId":"msg_fit",
+        "content":[{"type":"reasoning_text","text":"Look it up."}],"summary":[{"type":"summary_text","text":"Lookup."}]});
+    let estimate = |body: &Value| {
+        tokedex_core::canonical_execution::estimate_canonical_input_tokens(
+            &tokedex_core::ir::CanonicalResponseRequest::from_value(body.clone()).unwrap(),
+        )
+    };
+    let required = estimate(&tool_history(question.clone(), &[])) + 7;
+    // The second window fits any of these requests; the first fits none of them.
+    let fitted = |body: Value| {
+        let mut targets = [required - 1, required + 10_000]
+            .into_iter()
+            .enumerate()
+            .map(|(index, window)| Target {
+                deployment: json!({"deploymentId":format!("fixture-{index}"),"limits":{"contextWindowTokens":window}}),
+                group: json!({"groupId":"fixture-group"}),
+                custom: None,
+                fallback_path: Vec::new(),
+                ranked_effort: Default::default(),
+            })
+            .collect::<Vec<_>>();
+        let request = tokedex_core::ir::CanonicalResponseRequest::from_value(body.clone()).unwrap();
+        prefer_context_fits(&mut targets, &body, &request);
+        targets
+            .iter()
+            .map(|target| target.deployment["deploymentId"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(fitted(tool_history(question.clone(), &[])), ["fixture-1"]);
+    assert_eq!(
+        fitted(tool_history(
+            question.clone(),
+            std::slice::from_ref(&reasoning)
+        )),
+        ["fixture-1"]
+    );
+    let mut encrypted = reasoning.clone();
+    encrypted["encryptedContent"] = json!("opaque");
+    let mut signed = reasoning.clone();
+    signed["content"][0]["providerState"] =
+        json!([{"type":"google.thought_signature","signature":"b3BhcXVl","encoding":"base64"}]);
+    for opaque in [
+        tool_history(
+            json!([{"type":"input_text","text":question}, image.clone()]),
+            &[],
+        ),
+        tool_history(question.clone(), &[encrypted]),
+        tool_history(question.clone(), &[signed]),
+        tool_history(
+            question.clone(),
+            &[
+                json!({"type":"function_call_output","callId":"call_earlier","output":[image.clone()]}),
+            ],
+        ),
+    ] {
+        assert_eq!(fitted(opaque), ["fixture-0", "fixture-1"]);
+    }
+}
+
+/// The generic authority installed as the catalogue, its two members' windows set.
+fn generic_with_windows(windows: [u64; 2]) -> Catalogue {
+    fn seal(domain: &str, value: &mut Value) {
+        value["revision"] = json!(tokedex_catalogue::content_digest(
+            &format!("{domain}/revision"),
+            &value["revisionInputs"]
+        ));
+        value.as_object_mut().unwrap().remove("contentDigest");
+        value["contentDigest"] = json!(tokedex_catalogue::content_digest(
+            &format!("{domain}/content"),
+            value
+        ));
+    }
+    let bundled = Catalogue::bundled().unwrap();
+    let mut runtime = bundled.runtime().clone();
+    let mut compiled: Value = serde_json::from_str(include_str!(
+        "../../../../conformance/sdk-runtime/generic-authority.v1.json"
+    ))
+    .unwrap();
+    for (deployment, window) in compiled["deployments"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(windows)
+    {
+        deployment["limits"]["contextWindowTokens"] = json!(window);
+    }
+    for field in [
+        "adapterRegistryDigest",
+        "behaviorContractRegistry",
+        "projectionContractRegistryDigest",
+        "routingStrategyRegistryDigest",
+        "modelGroupStrategyRegistryDigest",
+    ] {
+        compiled["revisionInputs"][field] = bundled.compiled()["revisionInputs"][field].clone();
+    }
+    seal("compiled-provider-configuration.v1", &mut compiled);
+    runtime["compiled"] = compiled;
+    let mut facts = bundled.facts().clone();
+    facts["revisionInputs"]["runtimeDigest"] = json!(tokedex_catalogue::content_digest(
+        "compiled-catalogue-runtime.v1",
+        &runtime
+    ));
+    seal("sdk-provider-facts.v1", &mut facts);
+    Catalogue::parse(runtime, facts).unwrap()
+}
+
+#[tokio::test]
+async fn context_fit_counts_unleased_tool_call_history_as_text_but_not_an_image_beside_it() {
+    use tokedex_core::provider::RequestContext;
+    use tokedex_core::transport::{HttpRequest, HttpResponse, HttpTransport};
+    #[derive(Default)]
+    struct Served(std::sync::Mutex<Vec<Value>>);
+    #[async_trait::async_trait]
+    impl HttpTransport for Served {
+        async fn send(
+            &self,
+            request: HttpRequest,
+            _: RequestContext,
+        ) -> Result<HttpResponse, RouterError> {
+            self.0.lock().unwrap().push(request.body["model"].clone());
+            let answer = json!({"id":"fixture-native","object":"chat.completion","created":1700000000,"model":request.body["model"],
+                "choices":[{"index":0,"message":{"role":"assistant","content":"ready"},"finish_reason":"stop"}]});
+            Ok(HttpResponse::bytes(200, answer.to_string()))
+        }
+    }
+    let question = json!("Distinct text input 0123456789. ".repeat(20));
+    let required = tokedex_core::canonical_execution::estimate_canonical_input_tokens(
+        &tokedex_core::ir::CanonicalResponseRequest::from_value(tool_history(
+            question.clone(),
+            &[],
+        ))
+        .unwrap(),
+    ) + 7;
+    // Only the second member fits once the output reserve is counted; with an
+    // image the size is unknown, so authored order stands.
+    let catalogue = generic_with_windows([required - 1, required + 10_000]);
+    let compiled = catalogue.compiled();
+    let group = compiled["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| {
+            group["deploymentIds"]
+                == json!([
+                    compiled["deployments"][0]["deploymentId"],
+                    compiled["deployments"][1]["deploymentId"]
+                ])
+        })
+        .expect("a Group of both members, in order");
+    let image = json!([{"type":"input_text","text":question},
+        {"type":"input_image","source":{"type":"url","url":"https://fixture.invalid/fit.png"}}]);
+    for (content, served) in [(question.clone(), 1), (image, 0)] {
+        let transport = Arc::new(Served::default());
+        let mut engine = CompiledEngine::new(EngineOptions {
+            transport: Some(transport.clone()),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
+            ..Default::default()
+        })
+        .unwrap();
+        Arc::get_mut(&mut engine.inner).unwrap().catalogue = Arc::new(catalogue.clone());
+        let mut body = tool_history(content, &[]);
+        body["model"] = group["publicModelId"].clone();
+        // Served as a Chat request, as a coding agent sends it; no lease holds the call.
+        engine
+            .respond_with_fidelity(
+                tokedex_core::ir::CanonicalResponseRequest::from_value(body).unwrap(),
+                Default::default(),
+                true,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            *transport.0.lock().unwrap(),
+            [compiled["deployments"][served]["upstreamModelId"].clone()]
+        );
+    }
+}
 fn stored(owner: &str, bytes: usize) -> StoredResponse {
     StoredResponse {
         owner_key: owner.into(),

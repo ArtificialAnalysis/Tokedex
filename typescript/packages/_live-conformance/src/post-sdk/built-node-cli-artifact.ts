@@ -262,18 +262,23 @@ export function runtimeBinding(input: Readonly<{ groupId: string; stream: boolea
 
 export function nativeResponseForCell(cell: PostSdkOfflineGatewayCellV2): Response {
   const headers = { 'content-type': 'application/json' };
-  if (cell.providerDialectId === 'openai.chat-completions') {
-    const body = { id: 'chatcmpl-post-sdk', object: 'chat.completion', created: 1, model: cell.model, choices: [{ index: 0, message: { role: 'assistant', content: 'offline' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
-    if (!cell.stream) return Response.json(body);
-    const chunk = { id: body.id, object: 'chat.completion.chunk', created: 1, model: cell.model, choices: [{ index: 0, delta: { role: 'assistant', content: 'offline' }, finish_reason: null }] };
-    const terminal = { id: body.id, object: 'chat.completion.chunk', created: 1, model: cell.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: body.usage };
-    return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: ${JSON.stringify(terminal)}\n\ndata: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } });
-  }
   if (cell.providerDialectId === 'openai.responses') {
     const body = { id: 'resp-post-sdk', object: 'response', created_at: 1, model: cell.model, status: 'completed', output: [{ type: 'message', id: 'msg-post-sdk', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'offline', annotations: [] }] }], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
     if (!cell.stream) return Response.json(body);
-    const delta = { type: 'response.output_text.delta', sequence_number: 1, response_id: body.id, item_id: 'msg-post-sdk', output_index: 0, content_index: 0, delta: 'offline', logprobs: [] };
-    return new Response(`event: response.created\ndata: ${JSON.stringify({ type: 'response.created', sequence_number: 0, response: { ...body, status: 'in_progress', output: [] } })}\n\nevent: response.output_text.delta\ndata: ${JSON.stringify(delta)}\n\nevent: response.completed\ndata: ${JSON.stringify({ type: 'response.completed', sequence_number: 2, response: body })}\n\n`, { headers: { 'content-type': 'text/event-stream' } });
+    const [item] = body.output;
+    const [part] = item!.content;
+    const at = { output_index: 0, item_id: item!.id };
+    const events = [
+      { type: 'response.created', response: { ...body, status: 'in_progress', output: [] } },
+      { type: 'response.output_item.added', output_index: 0, item: { ...item, status: 'in_progress', content: [] } },
+      { type: 'response.content_part.added', ...at, content_index: 0, part: { ...part, text: '' } },
+      { type: 'response.output_text.delta', ...at, content_index: 0, delta: 'offline', logprobs: [] },
+      { type: 'response.output_text.done', ...at, content_index: 0, text: 'offline', logprobs: [] },
+      { type: 'response.content_part.done', ...at, content_index: 0, part },
+      { type: 'response.output_item.done', output_index: 0, item },
+      { type: 'response.completed', response: body },
+    ];
+    return new Response(events.map((event, sequence_number) => `event: ${event.type}\ndata: ${JSON.stringify({ ...event, sequence_number })}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
   }
   if (cell.providerDialectId === 'anthropic.messages') {
     const body = { id: 'msg-post-sdk', type: 'message', role: 'assistant', model: cell.model, content: [{ type: 'text', text: 'offline' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
@@ -312,7 +317,7 @@ export function publicFixtureCell(cell: PostSdkOfflinePublicTextStreamCellV2): G
  * Group, buffered and streamed, on one gateway.
  */
 const LAUNCHER_CELLS_V2 = POST_SDK_OFFLINE_GATEWAY_CELLS_V2.filter((cell) =>
-  cell.id !== 'anthropic-messages-to-openai-chat-buffered' && cell.id !== 'anthropic-messages-to-openai-chat-streamed');
+  cell.id !== 'anthropic-messages-to-openai-responses-buffered' && cell.id !== 'anthropic-messages-to-openai-responses-streamed');
 
 /**
  * Registers, in the calling part file, its share of the cells the extracted

@@ -409,13 +409,17 @@ describe('xAI Responses custom tools', () => {
     ],
   };
   const context = (): XaiIngressContext => ({ ...ingress(), customToolNames: xaiCustomToolNames(request) });
-  it('refuses unenforceable custom grammars before encoding under either fidelity policy', () => {
-    for (const policy of ['strict', 'best_effort'] as const) for (const syntax of ['lark', 'regex'] as const) {
-      const constrained: CanonicalResponseRequest = { ...request, tools: [{ ...custom, format: { type: 'grammar', syntax, definition: 'fixture' } }] };
-      const report = analyzeXaiResponsesRequest(constrained, XAI_RESPONSES_PROFILE, policy);
-      assert.equal(report.fidelity, 'unsupported');
-      assert.ok(report.issues.some((issue) => issue.path === '$.tools[0].format' && issue.fidelity === 'unsupported'));
-      assert.throws(() => encodeXaiResponsesRequest(constrained, egress(policy)), (error: unknown) => error instanceof FidelityError && error.phase === 'request' && error.issues.some((issue) => issue.path === '$.tools[0].format'));
+  it('tells the model a custom grammar in the string function\'s description at best effort, as Chat does, and refuses it under strict', () => {
+    for (const syntax of ['lark', 'regex'] as const) {
+      const format = { type: 'grammar', syntax, definition: 'fixture' } as const;
+      const constrained: CanonicalResponseRequest = { ...request, tools: [{ ...custom, format }] };
+      const strict = analyzeXaiResponsesRequest(constrained, XAI_RESPONSES_PROFILE, 'strict');
+      assert.ok(strict.issues.some((issue) => issue.path === '$.tools[0].format' && issue.fidelity === 'unsupported'));
+      assert.throws(() => encodeXaiResponsesRequest(constrained, egress('strict')), (error: unknown) => error instanceof FidelityError && error.phase === 'request' && error.issues.some((issue) => issue.path === '$.tools[0].format'));
+      assert.ok(!analyzeXaiResponsesRequest(constrained, XAI_RESPONSES_PROFILE, 'best_effort').issues.some((issue) => issue.path === '$.tools[0].format'));
+      const [tool] = encodeXaiResponsesRequest(constrained, egress('best_effort'))['tools'] as { type: string; parameters: { properties: { input: unknown } } }[];
+      assert.equal(tool?.type, 'function');
+      assert.deepEqual(tool?.parameters.properties.input, { type: 'string', description: `Input constrained by the caller's custom format: ${JSON.stringify(format)}` });
     }
   });
   const response = {

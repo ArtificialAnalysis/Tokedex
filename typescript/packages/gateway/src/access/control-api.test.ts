@@ -54,7 +54,7 @@ const MASTER = bearer(MASTER_TOKEN);
 
 describe('control API: discovery', () => {
   it('publishes the provider name and declared price for a provider-hosted route', async () => {
-    const declaration = { publicModelId: 'team/provider-details', provider: 'openai', upstreamModelId: 'unlisted-provider-details', protocol: 'openai.chat-completions' };
+    const declaration = { publicModelId: 'team/provider-details', provider: 'openai', upstreamModelId: 'unlisted-provider-details', protocol: 'openai.responses' };
     const harness = await accessHarness({ customModels: [declaration] });
     try {
       const base = '/control/compiled/custom-models';
@@ -106,7 +106,7 @@ describe('control API: discovery', () => {
     const harness = await accessHarness({ customModels: [] });
     try {
       const path = '/control/compiled/custom-models';
-      const first = { publicModelId: 'team/priced-route', provider: 'openai', upstreamModelId: 'unlisted-priced-primary', protocol: 'openai.chat-completions' };
+      const first = { publicModelId: 'team/priced-route', provider: 'openai', upstreamModelId: 'unlisted-priced-primary', protocol: 'openai.responses' };
       const backup = { publicModelId: first.publicModelId, provider: 'google', upstreamModelId: 'unlisted-priced-backup', protocol: 'google.generate-content' };
       const rates = { input: '1', output: '2' };
       for (const { provider, upstreamModelId } of [first, backup]) {

@@ -3,6 +3,51 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "anthropic",
   "responses": {
+    "claude-fable-5-2": {
+      "body": {
+        "container": null,
+        "content": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012S3AoiTvPSqdU8GNdXPV3R",
+            "input": {
+              "paths": [],
+              "reason": "Ran `printf AA_MATRIX_TOOL_731` exactly once; the command output was AA_MATRIX_TOOL_731. The command changes no files, so the paths array is empty."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "diagnostics": null,
+        "id": "msg_mock_07304c489cd80049",
+        "model": "claude-fable-5-2",
+        "role": "assistant",
+        "stop_details": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 151
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "inference_geo": "global",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "claude-haiku-5-5": {
       "body": {
         "container": null,

@@ -212,7 +212,8 @@ const MAX_FIELD_PATH_CHARS = 128;
  * so naming them discloses nothing the caller did not send.
  */
 export function refusedRequestFields(error: FidelityError): readonly string[] {
-  const paths = [...new Set(error.issues.map((issue) => issue.path).filter((path) => path !== ''))];
+  // An unavailable continuation target names the item it leased; the fields it could not encode say why.
+  const paths = [...new Set(error.issues.flatMap((issue) => [issue.path, ...(issue.code === 'router.continuation.affinity_unavailable' ? issue.relatedPaths ?? [] : [])]).filter((path) => path !== ''))];
   const named = paths.slice(0, MAX_NAMED_FIELDS).map((path) => path.length > MAX_FIELD_PATH_CHARS ? `${path.slice(0, MAX_FIELD_PATH_CHARS)}…` : path);
   return paths.length > MAX_NAMED_FIELDS ? [...named, `and ${paths.length - MAX_NAMED_FIELDS} more`] : named;
 }

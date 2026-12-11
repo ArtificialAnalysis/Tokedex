@@ -88,7 +88,7 @@ function reasoningOf(output: readonly OutputItem[]): string[] {
 
 describe('compiled OpenAI-compatible client', () => {
   it('posts exact reasoning and tool-result replay through the reviewed host convention', async () => {
-    for (const withReasoning of [true, false]) {
+    for (const reasoning of ['Need lookup', ' ', undefined]) {
       const bodies: Record<string, unknown>[] = [];
       const provider = createCompiledOpenAiCompatibleClient({
         requestGuard: () => {},
@@ -104,7 +104,7 @@ describe('compiled OpenAI-compatible client', () => {
         model: 'host-model', maxOutputTokens: 42,
         input: [
           { type: 'message', role: 'user', content: 'Look up the value' },
-          ...(withReasoning ? [{ type: 'reasoning', assistantMessageId: 'a1', content: [{ type: 'reasoning_text', text: 'Need lookup' }], summary: [] } as InputItem] : []),
+          ...(reasoning !== undefined ? [{ type: 'reasoning', assistantMessageId: 'a1', content: [{ type: 'reasoning_text', text: reasoning }], summary: [] } as InputItem] : []),
           { type: 'function_call', assistantMessageId: 'a1', callId: 'call_1', callIdSource: 'provider', name: 'lookup', arguments: '{"key":"value"}' },
           { type: 'function_call_output', callId: 'call_1', output: 'found' },
         ],
@@ -113,14 +113,217 @@ describe('compiled OpenAI-compatible client', () => {
         model: 'host-model', max_tokens: 42, stream: false,
         messages: [
           { role: 'user', content: 'Look up the value' },
-          { role: 'assistant', content: null, ...(withReasoning ? { reasoning_content: 'Need lookup' } : {}), tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{"key":"value"}' } }] },
+          { role: 'assistant', content: null, ...(reasoning !== undefined ? { reasoning_content: reasoning } : {}), tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{"key":"value"}' } }] },
           { role: 'tool', tool_call_id: 'call_1', content: 'found' },
         ],
       }]);
     }
   });
 
+  it('replays Kimi tool call ids only for an operation that binds them', async () => {
+    const sentIds = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[]) => {
+      const bodies: Record<string, unknown>[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        requestGuard: () => {},
+        providerId: 'coreweave', baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        reviewedHost: true,
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings },
+        fetch: async (_input, init) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return json(completion({ content: 'done' }));
+        },
+      });
+      await outputOf(provider, {
+        model: 'host-model',
+        input: [
+          { type: 'message', role: 'user', content: 'Write it' },
+          { type: 'function_call', assistantMessageId: 'a1', callId: 'functions_Write_0', callIdSource: 'provider', name: 'Write', arguments: '{}' },
+          { type: 'function_call_output', callId: 'functions_Write_0', output: 'written' },
+        ],
+      });
+      const messages = bodies[0]!['messages'] as { tool_calls?: { id: string }[]; tool_call_id?: string }[];
+      return [messages[1]!.tool_calls![0]!.id, messages[2]!.tool_call_id];
+    };
+    assert.deepEqual(await sentIds([{ behaviorContractId: 'behavior.chat.kimi-tool-call-ids.v1' }]), ['functions.Write:0', 'functions.Write:0']);
+    assert.deepEqual(await sentIds([]), ['functions_Write_0', 'functions_Write_0']);
+  });
 
+  it('restates the tool-call format only for an operation that binds it', async () => {
+    const system = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[]) => {
+      const bodies: Record<string, unknown>[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        requestGuard: () => {},
+        providerId: 'parasail', baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        reviewedHost: true,
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings },
+        fetch: async (_input, init) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return json(completion({ content: 'done' }));
+        },
+      });
+      await outputOf(provider, {
+        model: 'host-model', instructions: 'Be brief.',
+        input: [{ type: 'message', role: 'user', content: 'Write it' }],
+        tools: [{ type: 'function', name: 'Write', parameters: { type: 'object' } }],
+      });
+      return (bodies[0]!['messages'] as { content: string }[])[0]!.content;
+    };
+    const format = { behaviorContractId: 'behavior.chat.tool-call-format-instruction.v1' };
+    assert.match(await system([format]), /^Be brief\.\n\nTo call a function, /u);
+    assert.doesNotMatch(await system([format]), /Markdown code fences/u);
+    assert.match(await system([format, { behaviorContractId: 'behavior.chat.unfenced-tool-calls.v1' }]), /Markdown code fences/u);
+    assert.equal(await system([]), 'Be brief.');
+  });
+
+  it('sends the ordinary non-strict function default only on a deployment that requires it', async () => {
+    for (const bound of [false, true]) {
+      let tools: { function: { strict?: boolean } }[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        providerId: 'coreweave', baseUrl: 'https://host.test', reviewedHost: true, requestGuard: () => {},
+        authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings: bound ? [{ behaviorContractId: 'behavior.chat.explicit-function-strict-default.v1' }] : [] },
+        fetch: async (_input, init) => {
+          tools = (JSON.parse(String(init?.body)) as { tools: typeof tools }).tools;
+          return json(completion({ content: 'done' }));
+        },
+      });
+      await outputOf(provider, { model: 'host-model', input: 'Hello', tools: [
+        { type: 'function', name: 'omitted', parameters: { type: 'object' } },
+        { type: 'function', name: 'strict', parameters: { type: 'object' }, strict: true },
+        { type: 'function', name: 'loose', parameters: { type: 'object' }, strict: false },
+      ] });
+      assert.deepEqual(tools.map((tool) => tool.function.strict), [bound ? false : undefined, true, false]);
+    }
+  });
+
+  it('opens the first user turn with the JSON call format only for an operation that binds it', async () => {
+    const sent = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[], override: Partial<CanonicalResponseRequest> = {}) => {
+      const bodies: Record<string, unknown>[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        requestGuard: () => {},
+        providerId: 'coreweave', baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        reviewedHost: true,
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings },
+        fetch: async (_input, init) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return json(completion({ content: 'done' }));
+        },
+      });
+      await outputOf(provider, {
+        model: 'host-model', instructions: 'Be brief.',
+        input: [{ type: 'message', role: 'user', content: 'Write it' }, { type: 'message', role: 'user', content: 'Now' }],
+        tools: [{ type: 'function', name: 'Write', parameters: { type: 'object' } }],
+        ...override,
+      });
+      return (bodies[0]!['messages'] as { content: unknown }[]).map((message) => message.content);
+    };
+    const bound = [{ behaviorContractId: 'behavior.chat.json-tool-call-format-instruction.v1' }];
+    const sentence = /^To call a function, respond with only the function call in the format \{"name": /u;
+    const [system, first, second] = await sent(bound);
+    assert.deepEqual([system, second], ['Be brief.', 'Now']);
+    assert.match(String(first), sentence);
+    assert.match(String(first), /\n\nWrite it$/u);
+    const parts = (await sent(bound, { input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Write it' }] }] }))[1] as { text: string }[];
+    assert.match(parts[0]!.text, sentence);
+    assert.equal(parts[1]!.text, 'Write it');
+    const unchanged = ['Be brief.', 'Write it', 'Now'];
+    assert.deepEqual(await sent(bound, { tools: null }), unchanged);
+    assert.deepEqual(await sent(bound, { toolChoice: 'none' }), unchanged);
+    assert.deepEqual(await sent([]), unchanged);
+  });
+
+  it('sends one leading system message only for an operation that binds it', async () => {
+    const run = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[]) => {
+      const bodies: Record<string, unknown>[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        requestGuard: () => {},
+        providerId: 'parasail', baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        reviewedHost: true,
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings },
+        fetch: async (_input, init) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return json(completion({ content: 'done' }));
+        },
+      });
+      const request: CanonicalResponseRequest = {
+        model: 'host-model', instructions: 'Be brief.',
+        input: [{ type: 'message', role: 'user', content: 'Hi' }, { type: 'message', role: 'system', content: 'Use the tools.' }],
+      };
+      const codes = provider.analyzeRequest!(request, 'best_effort').degradations.map((loss) => loss.code);
+      await provider.invoke!(request, { ...context(provider), fidelity: { ...context(provider).fidelity, policy: 'best_effort' } });
+      return { codes, messages: bodies[0]!['messages'] };
+    };
+    assert.deepEqual(await run([{ behaviorContractId: 'behavior.chat.leading-system-message.v1' }]), {
+      codes: ['provider.degradation.openai.non_leading_instruction_hoisted'],
+      messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: 'Hi\n\nUse the tools.' }],
+    });
+    assert.deepEqual(await run([]), {
+      codes: [],
+      messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: 'Hi' }, { role: 'system', content: 'Use the tools.' }],
+    });
+  });
+
+  it('encodes disabled reasoning with the switch bound by the selected operation', async () => {
+    const send = async (bound: boolean, effort?: 'none' | 'medium') => {
+      const wires: Record<string, unknown>[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        providerId: 'fixture', baseUrl: 'https://host.test', requestGuard: () => {},
+        authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings: bound ? [{ behaviorContractId: 'behavior.chat.disable-thinking-switch.v1' }] : [] },
+        fetch: async (_input, init) => {
+          wires.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return json(completion({ content: 'done' }));
+        },
+      });
+      await outputOf(provider, { ...REQUEST, ...(effort === undefined ? {} : { reasoning: { effort } }) });
+      return [wires[0]!['enable_thinking'], wires[0]!['reasoning_effort']];
+    };
+    assert.deepEqual(await send(true, 'none'), [false, undefined]);
+    assert.deepEqual(await send(true), [undefined, undefined]);
+    assert.deepEqual(await send(true, 'medium'), [undefined, 'medium']);
+    assert.deepEqual(await send(false, 'none'), [undefined, 'none']);
+  });
+
+  it('sends one call a turn only for an operation that binds it', async () => {
+    const sent = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[]) => {
+      const bodies: Record<string, unknown>[] = [];
+      const provider = createCompiledOpenAiCompatibleClient({
+        requestGuard: () => {},
+        providerId: 'coreweave', baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        reviewedHost: true,
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings },
+        fetch: async (_input, init) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return json(completion({ content: 'done' }));
+        },
+      });
+      const call = (callId: string) => ({ type: 'function_call' as const, assistantMessageId: 'a1', callId, callIdSource: 'provider' as const, name: 'lookup', arguments: '{}' });
+      const output = (callId: string) => ({ type: 'function_call_output' as const, callId, output: callId });
+      await outputOf(provider, {
+        model: 'host-model',
+        input: [
+          { type: 'message', role: 'user', content: 'Hi' },
+          { type: 'message', role: 'assistant', assistantMessageId: 'a1', content: [{ type: 'output_text', text: 'Looking.', annotations: [] }] },
+          call('one'), call('two'), output('two'), output('one'),
+          { type: 'message', role: 'user', content: 'Thanks' },
+        ],
+      });
+      return bodies[0]!['messages'];
+    };
+    const call = (id: string) => ({ id, type: 'function', function: { name: 'lookup', arguments: '{}' } });
+    const result = (id: string) => ({ role: 'tool', tool_call_id: id, content: id });
+    assert.deepEqual(await sent([{ behaviorContractId: 'behavior.chat.single-call-turns.v1' }]), [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: 'Looking.', tool_calls: [call('one')] }, result('one'),
+      { role: 'assistant', content: null, tool_calls: [call('two')] }, result('two'),
+      { role: 'user', content: 'Thanks' },
+    ]);
+    assert.deepEqual(await sent([]), [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: 'Looking.', tool_calls: [call('one'), call('two')] }, result('two'), result('one'),
+      { role: 'user', content: 'Thanks' },
+    ]);
+  });
 
   it('posts Chat Completions under the reviewed origin with bearer auth', async () => {
     for (const [origin, url] of [
@@ -297,23 +500,38 @@ describe('reviewed and operator-declared compiled hosts', () => {
     ...(promptCacheScope === undefined ? {} : { promptCacheScope }),
   });
 
+  const reviewedCacheHost = (providerId: string, respond: () => Response) => {
+    const calls: Call[] = [];
+    const provider = createCompiledOpenAiCompatibleClient({
+      requestGuard: () => {},
+      providerId, baseUrl: 'https://host.example', reviewedHost: true,
+      operation: { operationId: 'chat.completions', effectiveBehaviorBindings: [{ behaviorContractId: 'behavior.chat.image-input.v1' }] },
+      authorize: async (request) => request.headers,
+      fetch: async (_input, init) => {
+        calls.push({ url: '', headers: init?.headers as Record<string, string>, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+        return respond();
+      },
+    });
+    return { provider, calls };
+  };
+  const answer = () => json(completion({ content: 'Hello' }));
+
+  it('sends only owner-scoped cache keys in reviewed Chat request bodies', async () => {
+    for (const providerId of ['deepinfra', 'digitalocean', 'togetherai']) {
+      const { provider, calls } = reviewedCacheHost(providerId, answer);
+      assert.deepEqual(provider.analyzeRequest?.(cached, 'strict').issues, []);
+      for (const owner of ['owner-a', 'owner-b']) {
+        await provider.invoke!(cached, scoped(provider, owner));
+        assert.equal(calls.at(-1)?.body['prompt_cache_key'], affinity(providerId, 'host-model', owner, 'conversation-1'));
+      }
+      await assert.rejects(provider.invoke!(cached, scoped(provider)), ConfigurationError);
+      assert.equal(calls.length, 2);
+    }
+  });
+
   // The header names are the ones xAI's, Fireworks' and Baseten's documentation gives.
   for (const [providerId, header] of [['xai', 'x-grok-conv-id'], ['fireworks', 'x-session-affinity'], ['baseten', 'x-session-affinity']] as const) {
-    const reviewed = (respond: () => Response) => {
-      const calls: Call[] = [];
-      const provider = createCompiledOpenAiCompatibleClient({
-        requestGuard: () => {},
-        providerId, baseUrl: 'https://host.example', reviewedHost: true,
-        operation: { operationId: 'chat.completions', effectiveBehaviorBindings: [{ behaviorContractId: 'behavior.chat.image-input.v1' }] },
-        authorize: async (request) => request.headers,
-        fetch: async (_input, init) => {
-          calls.push({ url: '', headers: init?.headers as Record<string, string>, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
-          return respond();
-        },
-      });
-      return { provider, calls };
-    };
-    const answer = () => json(completion({ content: 'Hello' }));
+    const reviewed = (respond: () => Response) => reviewedCacheHost(providerId, respond);
 
     it(`${providerId} is sent a scoped digest of a prompt-cache key in ${header}, buffered and streamed, under strict`, async () => {
       const buffered = reviewed(answer);

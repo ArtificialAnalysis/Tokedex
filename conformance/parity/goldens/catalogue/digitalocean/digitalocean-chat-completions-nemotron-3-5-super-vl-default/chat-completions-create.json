@@ -25,7 +25,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "digitalocean-chat-completions--nemotron-3.5-super-vl--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "nemotron-3.5-super-vl",
           "x-tokedex-provider": "digitalocean",
           "x-tokedex-strategy": "routing.single.v1"

@@ -13,7 +13,12 @@ import {
   compiledRoute,
   reasoningToolSelection,
 } from "../targets/compiled-route.ts";
-import { FIDELITIES, PROTOCOLS, SCENARIOS } from "./dimensions.ts";
+import {
+  FIDELITIES,
+  PROTOCOLS,
+  SCENARIOS,
+  isHeadlessAgentClient,
+} from "./dimensions.ts";
 import { staticLimitation } from "./static-limitations.ts";
 import { ROUTER_SLUGS, routerSlugsWith } from "./router-coverage.ts";
 import type { Coordinates } from "../report/types.ts";
@@ -92,6 +97,14 @@ const STATE_ROUTE_SLUGS = Object.freeze([
   "google/gemini-3.8-flash",
 ]);
 const COMPATIBLE_ROUTE_SLUGS = Object.freeze(["x-ai/grok-4.7"]);
+// One strict tool turn per API a headless agent's dashboard setup speaks, as
+// the dashboard configures them. The dashboard offers Chat only on a model
+// whose providers speak Chat themselves, so Chat runs on one.
+const HEADLESS_AGENT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
+  responses: "openai/gpt-6-luna",
+  "chat-completions": "deepseek/deepseek-v4-flash",
+  messages: "anthropic/claude-haiku-5.5",
+});
 const STIRRUP_AGENT_ROUTER_SLUGS = routerSlugsWith("stirrupAgentToolTurn");
 // Retain xAI Responses recording witnesses, including the Messages projection,
 // and Codex's strict refusals without restoring its client/model cross-product.
@@ -104,8 +117,75 @@ const XAI_RESPONSES_BOUNDARY_CELLS = Object.freeze([
   "agent-tool-turn::codex-cli::responses::x-ai/grok-4.7::strict",
   "agent-native-compaction::codex-cli::responses::x-ai/grok-4.7::strict",
 ]);
+// The API each coding agent's dashboard setup calls on a model whose host
+// speaks Chat Completions. Copilot's turn there is a direct-host cell already.
+const CHAT_HOST_AGENTS = Object.freeze({
+  "claude-cli": "messages",
+  "kimi-code": "messages",
+  "codex-cli": "responses",
+  "mistral-vibe": "responses",
+  opencode: "chat-completions",
+  pi: "chat-completions",
+  "grok-build": "chat-completions",
+  "deepseek-harness": "chat-completions",
+  mirror: "chat-completions",
+  cline: "chat-completions",
+});
+// One tool turn for every coding agent a gateway fix affects, on a model that
+// needs the fix, over a route the matrix otherwise leaves out: the Responses
+// or Messages Group over its Chat Group's own members, or a headless agent off
+// its dashboard route. Each runs at the fidelity the dashboard's setup gets.
+const CODING_AGENT_FIXES: readonly {
+  slug: string;
+  agents: Readonly<Record<string, string>>;
+}[] = [
+  // Together's Qwen template takes system messages only at the start, so
+  // instructions are joined there and a later one moves into the user turn.
+  { slug: "qwen/qwen3.5-9b", agents: CHAT_HOST_AGENTS },
+  // CoreWeave's Kimi loses its next call unless replayed call ids take its form.
+  { slug: "moonshotai/kimi-k2.7-code", agents: CHAT_HOST_AGENTS },
+  // Both Llamas write prose unless the call format is restated, and Llama
+  // 3.3's template replays one call a turn.
+  { slug: "meta-llama/llama-3.3-70b-instruct", agents: CHAT_HOST_AGENTS },
+  { slug: "meta-llama/llama-4-maverick", agents: CHAT_HOST_AGENTS },
+  // DeepSeek continues the text of Claude Code's later system message, and
+  // gpt-oss-120b drops it, unless it is hoisted into the user turn.
+  { slug: "deepseek/deepseek-v4-flash", agents: { "claude-cli": "messages" } },
+  { slug: "openai/gpt-oss-120b", agents: { "claude-cli": "messages" } },
+  // These replay an empty or repeated reasoning summary, which Chat now sends
+  // as nothing, to a host that takes instructions only as system.
+  {
+    slug: "moonshotai/kimi-k3.1-pro-highspeed",
+    agents: { "kimi-code": "responses", opencode: "responses" },
+  },
+  // The Responses agents continue from xAI's encrypted reasoning, now bound on
+  // Grok 4.3, and Codex's tool namespaces are flattened for it.
+  {
+    slug: "x-ai/grok-4.3",
+    agents: {
+      "codex-cli": "responses",
+      "grok-build": "responses",
+      "kimi-code": "responses",
+      "mistral-vibe": "responses",
+      mirror: "responses",
+    },
+  },
+];
+const CODING_AGENT_FIX_CELLS: readonly string[] = Object.freeze([
+  ...CODING_AGENT_FIXES.flatMap(({ slug, agents }) =>
+    Object.entries(agents).map(
+      ([client, protocol]) =>
+        `agent-tool-turn::${client}::${protocol}::${slug}::best_effort`,
+    ),
+  ),
+  // Keep the recorded compaction boundaries when these translated Groups
+  // acquire the same members as Chat. Each has a client-specific failure.
+  "agent-native-compaction::claude-cli::messages::meta-llama/llama-3.3-70b-instruct::best_effort",
+  "agent-native-compaction::codex-cli::responses::meta-llama/llama-3.3-70b-instruct::best_effort",
+]);
 
 function representativeCell(cell: Coordinates, hostDirect: boolean) {
+  if (CODING_AGENT_FIX_CELLS.includes(cellKey(cell))) return true;
   if (GEMINI_4_SLUGS.includes(cell.slug))
     return GEMINI_4_CELLS.includes(cellKey(cell));
   if (staticLimitation(cell) !== undefined) {
@@ -113,6 +193,13 @@ function representativeCell(cell: Coordinates, hostDirect: boolean) {
     // fidelity. Keep each unsupported interface once, with an explicit row.
     return cell.slug === "aa/fastest" && cell.fidelity === "strict";
   }
+  // A headless agent runs one tool turn per API its dashboard setup speaks,
+  // on that API's route above.
+  if (isHeadlessAgentClient(cell.client))
+    return (
+      cell.slug === HEADLESS_AGENT_ROUTES[cell.protocol] &&
+      cell.fidelity === "strict"
+    );
   // Preserve every supported client/state boundary of the reviewed direct
   // hosts on each dialect that buildMatrixCells keeps for them.
   if (hostDirect) return true;
@@ -521,11 +608,10 @@ export function buildMatrixCells(
       for (const { id: protocol } of PROTOCOLS) {
         for (const slug of publicSlugs) {
           const dialect = clientDialectIdForProtocol(protocol);
-          if (
-            directDialects.get(slug)?.has(dialect) === false ||
-            translatedDialects.get(slug)?.has(dialect) === true
-          )
-            continue;
+          const unserved = directDialects.get(slug)?.has(dialect) === false;
+          const translated =
+            translatedDialects.get(slug)?.has(dialect) === true;
+          if (unserved) continue;
           for (const fidelity of FIDELITIES) {
             const cell = {
               scenario:
@@ -542,6 +628,9 @@ export function buildMatrixCells(
               slug,
               fidelity,
             };
+            // A translated dialect reaches its Chat route, so only a fix cell runs it.
+            if (translated && !CODING_AGENT_FIX_CELLS.includes(cellKey(cell)))
+              continue;
             if (!representativeCell(cell, directDialects.has(slug))) continue;
             cells.push(
               Object.freeze({
@@ -564,6 +653,7 @@ function manifestHash(cells: readonly unknown[]) {
 }
 
 export {
+  CODING_AGENT_FIX_CELLS,
   GEMINI_4_CELLS,
   GEMINI_4_SLUGS,
   hostDirectDialects,

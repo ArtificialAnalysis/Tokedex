@@ -123,17 +123,20 @@ fn native_chat_refuses_foreign_reasoning_state_and_interleaving() {
     assert!(encode_chat_response(&response(output), "public-fixture").is_err());
 }
 #[test]
-fn native_messages_accepts_empty_logprobs_but_refuses_actual_unrepresentable_tokens() {
-    let empty = response(message(
-        json!({"type":"output_text","text":"hello","annotations":[],"logprobs":[]}),
-    ));
-    assert!(
-        matches!(&encode_messages_response(&empty,"public-fixture").unwrap().content[0], ContentBlock::Text { text, .. } if text == "hello")
-    );
-    let tokens = response(message(
-        json!({"type":"output_text","text":"hello","annotations":[],"logprobs":[{"token":"hello","logprob":-0.5}]}),
-    ));
-    assert!(encode_messages_response(&tokens, "public-fixture").is_err());
+fn native_messages_answers_text_without_the_token_logprobs_a_messages_request_cannot_ask_for() {
+    for logprobs in [json!([]), json!([{"token":"hello","logprob":-0.5}])] {
+        let scored = response(message(
+            json!({"type":"output_text","text":"hello","annotations":[],"logprobs":logprobs}),
+        ));
+        let content = encode_messages_response(&scored, "public-fixture")
+            .unwrap()
+            .content;
+        assert_eq!(content.len(), 1);
+        assert!(
+            matches!(&content[0], ContentBlock::Text { text, citations, .. } if text == "hello" && citations.is_none()),
+            "{content:?}"
+        );
+    }
 }
 #[test]
 fn native_messages_unknown_nested_controls_and_custom_profile_are_closed() {
@@ -158,6 +161,26 @@ fn native_messages_unknown_nested_controls_and_custom_profile_are_closed() {
             .unwrap()
             .assert_text_tools()
             .is_ok()
+    );
+}
+#[test]
+fn native_messages_carries_an_output_effort_beside_a_manual_thinking_budget_as_an_anthropic_option()
+{
+    let decoded = serde_json::to_value(
+        decode_messages_request(&json!({
+            "model":"fixture","messages":[{"role":"user","content":"hi"}],"max_tokens":64000,
+            "thinking":{"type":"enabled","budget_tokens":63999},"output_config":{"effort":"medium"}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        decoded["reasoning"],
+        json!({"mode":"manual","budgetTokens":63999})
+    );
+    assert_eq!(
+        decoded["providerOptions"]["anthropic"]["outputConfig"],
+        json!({"effort":"medium"})
     );
 }
 #[test]

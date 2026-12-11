@@ -16,18 +16,13 @@
     {
       "operation": "batches.create",
       "body": {
-        "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
-        "operation": "chat.completions",
+        "model": "sdk-qualification-31abcf05be2ae6f01773f81d77bc373d",
+        "operation": "responses",
         "items": [
           {
             "customId": "row",
             "body": {
-              "messages": [
-                {
-                  "role": "user",
-                  "content": "Ready?"
-                }
-              ]
+              "input": "Ready?"
             }
           }
         ]

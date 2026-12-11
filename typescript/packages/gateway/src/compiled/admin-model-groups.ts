@@ -6,6 +6,7 @@
 // instance, and every reference is rewritten to it.
 
 import {
+  addressedGroupRoutes,
   CatalogueArtifactSchema,
   ModelGroupStrategyRegistrySnapshotSchema,
   TenantConfigurationSchema,
@@ -472,8 +473,8 @@ function assertReferencedGroupsEnabled(
   for (const group of deploymentGroups) {
     for (const groupId of group.routing.fallbackRules.flatMap((rule) => rule.fallbackGroupIds))
       refer(groupId, `the fallback of Group ${quote(reviewedIdOf.get(group.groupId) ?? group.groupId)}`);
-    for (const route of group.routing.capabilityRoutes ?? [])
-      refer(route.groupId, `the ${route.capabilityId} route of Group ${quote(reviewedIdOf.get(group.groupId) ?? group.groupId)}`);
+    for (const route of addressedGroupRoutes(group.routing))
+      refer(route.groupId, `the ${route.reason} route of Group ${quote(reviewedIdOf.get(group.groupId) ?? group.groupId)}`);
   }
   for (const [groupId, names] of referrers) {
     if (byId.get(groupId)?.enabled !== false) continue;

@@ -45,7 +45,7 @@ A `200` proves only the key, so finish with the `printf gateway-ok` check. To se
 
 ## See the agent's requests
 
-In **Observability**, the newest request names your key and model. Every agent but Cursor, Mirror and the Cline CLI tags its requests `agent:<id>`; under **Sessions**, a Claude Code, Codex or OpenCode session shows `agent:claude-code`, `agent:codex` or `agent:opencode` under **Tags**.
+In **Observability**, the newest request names your key and model. Every agent but Cursor and Mirror tags its requests `agent:<id>`; the Cline CLI does so through the header its setup command saves with Cline's provider settings. Under **Sessions**, a Claude Code, Codex or OpenCode session shows `agent:claude-code`, `agent:codex` or `agent:opencode` under **Tags**.
 
 Give each computer you run an agent on its own key. Observability and the spend report then show each one's requests and spend apart, and revoking one key stops one computer only.
 
@@ -83,12 +83,78 @@ Changing the effort keeps the cache on Claude 5.5 models, and loses it on GPT an
 
 Before you switch, finish the current step or run `/compact`, so the new model starts from a short history.
 
+## Use Mirror on a model that accepts one tool
+
+On a single-tool route, Connect gives you a command for the HTTP worker bundled with Mirror. The worker exposes only Bash. Its local HTTP endpoint runs commands without asking for approval, so use a disposable sandbox with access to your gateway and keep the worker port inside it.
+
+For a `uv tool install reflection-mirror` installation, locate the worker inside the sandbox:
+
+```sh
+mirror_python="$(uv tool dir)/reflection-mirror/bin/python"
+MIRROR_AGENT_BIN=$("$mirror_python" -c 'from importlib.metadata import distribution; print(distribution("reflection-mirror").locate_file("mirror/bin/mirror-agent"))')
+export MIRROR_AGENT_BIN
+```
+
+Run the command from Connect. Copy the `MIRROR_HTTP_ADDRESS=http://127.0.0.1:…` line it prints into a second shell in the same sandbox. Use that address to send a task and read its transcript:
+
+```sh
+curl --fail -H 'Content-Type: text/plain' --data 'Run printf gateway-ok and report its output.' "$MIRROR_HTTP_ADDRESS/message"
+curl --fail "$MIRROR_HTTP_ADDRESS/trace"
+```
+
+The first request returns HTTP 204 when the turn finishes. Look for the Bash result and the final assistant reply in the transcript. Stop the worker with Ctrl+C when you finish.
+
+## When OpenCode describes a command without running it
+
+For a shell task, try the `tokedex-shell` agent in the dashboard’s generated OpenCode setup. Copy its entry under `agents` into the project’s `opencode.json`, alongside the generated provider and model. Start a fresh run:
+
+```sh
+opencode run --standalone --agent tokedex-shell 'Run printf gateway-ok and tell me what it printed.'
+```
+
+Approve the command when prompted. The agent should run `shell` and show `gateway-ok` in the tool result. This profile gives the model one built-in tool and short instructions for using it. Disable extra plugin or MCP tools in this project if the model accepts only one tool.
+
+### When the model requires a named tool
+
+For a task that needs one shell command, OpenCode 2 can select the shell by name, then ask the model to answer from its output.
+
+1. Copy the [single-command plugin directory](https://github.com/ArtificialAnalysis/Tokedex/tree/main/scripts/sdk-runtime/opencode-shell-action) to your machine. Add its absolute directory path to `plugins` in the project’s `opencode.json`.
+2. Copy the generated `tokedex-shell` agent entry to a new entry named `tokedex-shell-action`. Keep its permissions. Set its `system` instruction to `Run the requested command using shell. After it returns, answer with the stdout line verbatim. Copy the characters in order. Do not invent a value, describe the command, or give an example.`
+3. Start the new agent and approve the command when prompted.
+
+```sh
+opencode run --standalone --agent tokedex-shell-action 'Run date -u and report its output exactly.'
+```
+
+Compare the final reply with the tool result. Both are visible in the session.
+
+## When DeepSeek Harness asks for a Bash description
+
+If the model sends a Bash command and DeepSeek Harness keeps asking for the missing `description` argument, you can use its persistent Bash plugin. It accepts just `command`. Each session keeps its working directory and shell variables between calls.
+
+On Linux or macOS, append this block to the patch the dashboard generated at `~/.dsh/tokedex.patch.yml` and start a new DeepSeek Harness session.
+
+```yaml
+- id: tool-bash
+  disabled: true
+- insert:
+    - id: terminal
+      name: '@deepseek-ai/dsh-terminal'
+    - id: terminal-bash
+      name: '@deepseek-ai/dsh-terminal-bash'
+    - id: tool-bash-persistent
+      name: '@deepseek-ai/dsh-tool-bash-persistent'
+```
+
+Ask the agent to run `printf gateway-ok`. The Bash tool result should contain `gateway-ok`.
+
 ## Troubleshoot other agents
 
 - In the **Cursor editor**, open **Settings → Models → API Keys**. Turn on **Use OpenAI API Key**, enable **Override OpenAI Base URL**, then add the exact model ID from the dashboard. This setup requires a public HTTPS gateway address and a signed-in editor. Use one of the other agents for a loopback-only gateway. [Cursor editor setup](https://forum.cursor.com/t/how-to-adjust-settings-for-custom-added-models/173253/21) · [HTTPS and reverse proxies](/gateway/https)
+- If **Grok Build** exits with `invalid type: null, expected u32` after a model responds, use the unified Grok Build 2.0.15 release. It accepts the empty token counts some Chat Completions providers send. [Official unified installer](https://x.ai/cli/unified/install.sh)
 - To resume **Cline**, open a terminal and run `cline --id <session-id>` for an interactive session. Use a fresh session for headless `--json` commands, which cannot currently resume by ID. [Cline CLI reference](https://docs.cline.bot/cli/cli-reference)
-- **Copilot** needs a model with a thinking effort on Chat Completions. In VS Code, keep the `apiKey` VS Code wrote, and restart VS Code if the model is missing.
-- **OpenCode** needs OpenCode 2 (`@opencode/cli`), **Mistral Vibe** 3.1.2 or later, and **DeepSeek Harness** Node.js 24.9 or newer.
+- In VS Code, keep the `apiKey` VS Code wrote for **Copilot**, and restart VS Code if the model is missing.
+- **OpenCode** needs OpenCode 2 (`@opencode/cli`), **Copilot CLI** 1.0.106 or later, **Mistral Vibe** 3.1.2 or later, and **DeepSeek Harness** Node.js 24.9 or newer. An older Copilot CLI sends `frequency_penalty` and `presence_penalty` to a model without a thinking effort, and the gateway refuses them.
 - **A snippet says `<model>`.** The key can call no model on that API. Put a model ID from [Find a model](/gateway/models) in its place.
 
 Next: [API keys](/gateway/api-keys), [Find and inspect a request](/gateway/requests-and-sessions) or [Errors, limits and request IDs](/gateway/errors-and-limits).

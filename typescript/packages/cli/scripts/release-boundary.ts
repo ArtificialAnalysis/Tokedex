@@ -96,12 +96,7 @@ function managedWorkerDirectory(sourceRoot: string): string | undefined {
   return existsSync(apps) ? join(apps, 'cloudflare-worker') : undefined;
 }
 
-/** Private endpoint maps are forbidden; derive release rules from authority. */
-export function managedReleasePolicy(sourceRoot = REPOSITORY_ROOT, inventory?: ReleaseInventory): readonly ReleaseRule[] {
-  const worker = managedWorkerDirectory(sourceRoot);
-  // The public tree has no Worker. Do not load either authority before this
-  // explicit exception; partial full checkouts must fail closed.
-  if (worker === undefined) return [];
+function workerIdentities(worker: string) {
   const cli = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { name: string };
   const publicName = cli.name.split('/')[0]!.replace(/^@/u, '');
   const terms = new Set([MANAGED_ROUTER_PHRASE, PREVIEW_KEY_VARIABLE]);
@@ -160,6 +155,33 @@ export function managedReleasePolicy(sourceRoot = REPOSITORY_ROOT, inventory?: R
     catch { invalidAuthority(); }
     visit(config);
   }
+  return { terms, zones, routes };
+}
+
+/** The private repository retains the names that its CLI release must exclude. */
+function releaseIdentities(file: string) {
+  const source = record(JSON.parse(readFileSync(file, 'utf8')));
+  const values = (key: string, parse: (value: unknown) => string) => {
+    const list = source[key];
+    if (!Array.isArray(list) || list.length === 0) invalidAuthority();
+    return new Set(list.map(parse));
+  };
+  const terms = values('terms', string);
+  terms.add(MANAGED_ROUTER_PHRASE);
+  terms.add(PREVIEW_KEY_VARIABLE);
+  const zones = values('zones', domain);
+  const routes = values('hosts', domain);
+  for (const host of routes) {
+    if (![...zones].some((zone) => host === zone || host.endsWith(`.${zone}`))) invalidAuthority();
+  }
+  return { terms, zones, routes };
+}
+
+export function managedReleasePolicy(sourceRoot = REPOSITORY_ROOT, inventory?: ReleaseInventory,
+  identitiesFile = sourceRoot === REPOSITORY_ROOT ? process.env.TOKEDEX_CLI_RELEASE_IDENTITIES : undefined): readonly ReleaseRule[] {
+  const worker = managedWorkerDirectory(sourceRoot);
+  if (worker === undefined && identitiesFile === undefined) return [];
+  const { terms, zones, routes } = identitiesFile === undefined ? workerIdentities(worker!) : releaseIdentities(identitiesFile);
   // Read a literal rather than importing the website (or evaluating its code).
   const docsBytes = inventory ? inventory.get(DOCS_SOURCE)?.bytes : committedDocs(sourceRoot);
   const docs = docsBytes ? Buffer.from(docsBytes).toString('utf8') : readFileSync(join(sourceRoot, DOCS_SOURCE), 'utf8');

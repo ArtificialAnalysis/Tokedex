@@ -42,6 +42,18 @@ function served(predicate: (group: Group, deployment: Deployment) => boolean) {
   return undefined;
 }
 
+/** A member of an enabled Group at an address no ModelGroup shares, on environment credentials, with only that member's key. */
+function servedThrough(predicate: (group: Group, deployment: Deployment) => boolean) {
+  for (const group of C.deploymentGroups) {
+    if (!group.enabled || modelGroupAddresses.has(`${group.clientDialectId} ${group.publicModelId}`)) continue;
+    for (const deployment of group.deploymentIds.map((id) => deployments.get(id))) {
+      if (deployment === undefined || deployment.credentialResolverRef.kind !== 'environment' || Object.keys(deployment.slotResolverRefs ?? {}).length > 0) continue;
+      if (predicate(group, deployment)) return { group, deployment, credentials: { [deployment.credentialResolverRef.reference]: 'fixture-key' } };
+    }
+  }
+  return undefined;
+}
+
 const dispatches = (deployment: Deployment, dialect: string) => deployment.operations.every((operation) => operation.providerDialectId === dialect);
 const servedOn = (clientDialectId: string, dialect: string, predicate: (group: Group, deployment: Deployment) => boolean = () => true) =>
   served((group, deployment) => group.clientDialectId === clientDialectId && dispatches(deployment, dialect) && predicate(group, deployment));
@@ -112,15 +124,16 @@ describe('EngineClient image data URLs', () => {
 });
 
 describe('EngineClient PDF in an image-only carrier', () => {
-  const imageAndFile = (group: Group, deployment: Deployment) => deployment.providerId === 'openai'
-    && binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.image-input.v1') && binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.file-input.v1');
-  const chat = servedOn('openai.chat-completions', 'openai.chat-completions', imageAndFile);
+  const imageAndFile = (bindings: readonly { readonly behaviorContractId: string }[]) => binds(bindings, 'behavior.chat.image-input.v1') && binds(bindings, 'behavior.chat.file-input.v1');
+  // The member that reads both may share its Group with hosts that do not, so only its key is supplied.
+  const chat = servedThrough((group, deployment) => group.clientDialectId === 'openai.chat-completions' && dispatches(deployment, 'openai.chat-completions')
+    && imageAndFile(group.operation.effectiveBehaviorBindings) && imageAndFile(deployment.operations.find((operation) => operation.operationId === group.operation.operationId)?.effectiveBehaviorBindings ?? []));
   const responses = served((group, deployment) => group.clientDialectId === 'openai.responses' && dispatches(deployment, 'openai.responses') && deployment.providerId === 'openai'
     && binds(group.operation.effectiveBehaviorBindings, 'behavior.canonical.responses.image-input.v1') && binds(group.operation.effectiveBehaviorBindings, 'behavior.canonical.responses.file-input.v1'));
   const gemini = servedOn('openai.chat-completions', 'google.generate-content', (group) => binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.image-input.v1') && binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.file-input.v1'));
   const documentInImage = (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.code === 'provider.document_input.in_image_url');
 
-  it.skipIf(chat === undefined ? 'no native OpenAI Chat model with image and file input' : false)('refuses a PDF in a Chat image part before dispatch, and sends it in a file part', async () => {
+  it.skipIf(chat === undefined ? 'no native Chat member with image and file input' : false)('refuses a PDF in a Chat image part before dispatch, and sends it in a file part', async () => {
     const server = upstream(chatCompletion);
     const router = createEngineClient({ fetch: server.fetch, credentials: chat!.credentials });
     for (const source of [{ type: 'base64', mediaType: 'application/pdf', data: PDF }, { type: 'url', url: `data:application/pdf;base64,${PDF}` }, { type: 'base64', mediaType: 'image/png', data: PDF }] as const) {

@@ -55,6 +55,22 @@ export function hasForeignCacheBreakpoints(request: CanonicalResponseRequest, op
     || items.some((item) => (item.type === 'additional_tools' || item.type === 'tool_search_output') && toolsCarryBreakpoint(item.tools));
 }
 
+const APPLICATION_DATA_KEYS = new Set(['parameters', 'arguments']);
+
+/** The request without its breakpoints or prompt-cache hint, leaving a caller's own schemas and arguments as they are. */
+export function withoutCacheBreakpoints(request: CanonicalResponseRequest): CanonicalResponseRequest {
+  const stripItem = (item: unknown): unknown => {
+    if (Array.isArray(item)) return item.map(stripItem);
+    if (typeof item !== 'object' || item === null) return item;
+    const entries = Object.entries(item as Record<string, unknown>)
+      .filter(([key]) => key !== 'promptCacheBreakpoint')
+      .map(([key, value]) => [key, APPLICATION_DATA_KEYS.has(key) ? value : stripItem(value)] as const);
+    return Object.fromEntries(entries);
+  };
+  const { promptCache: _promptCache, ...rest } = request;
+  return stripItem(rest) as CanonicalResponseRequest;
+}
+
 /**
  * Text that is an array only so a breakpoint could ride one of its parts, back
  * as the string it would otherwise have been, for a target that drops the

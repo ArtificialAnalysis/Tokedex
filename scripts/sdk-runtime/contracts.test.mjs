@@ -150,7 +150,7 @@ test('public contract measurement rejects wrong deployments, outputs and dispatc
     const protocolOutputs = [];
     const protocolResults = [];
     for (const scenarioPrefix of [
-      'protocol-errors/openai-status-first/openai.chat-completions/responses.create',
+      'protocol-errors/openai-status-first/openai.responses/responses.create',
       'protocol-errors/anthropic-retry-hint-ownership/anthropic.messages/responses.create',
       'protocol-errors/compiled-retry/responses.create',
     ]) {

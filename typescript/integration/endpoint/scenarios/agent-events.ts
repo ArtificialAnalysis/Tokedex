@@ -358,7 +358,45 @@ function isPostToolAnswer(text: string) {
   );
 }
 
-function codexAgentEvidence(events: JsonValue[]) {
+/**
+ * How strictly a run is read. A fixture's model is scripted, so `scripted`
+ * takes exactly one tool run and the prompt's own words. A real model
+ * (`live`, the coding-agent sweep) may run the tool again, recover from a
+ * failed call, or word its answer its own way: it must have printed the
+ * marker and then answered with it, and that shows the pair works.
+ */
+export type EvidenceReading = "scripted" | "live";
+
+function answersToolPrompt(
+  text: string,
+  reading: EvidenceReading,
+  receipt?: string,
+) {
+  if (reading === "scripted") return isPostToolAnswer(text);
+  const plain = text.replace(/\\+_/gu, "_").replace(/[*`]/gu, "");
+  return (
+    (receipt === undefined
+      ? plain.includes(TOOL_MARKER)
+      : plain.split(/\D+/u).includes(receipt)) &&
+    /(?<!\d)97\b(?:(?!\bnot\b|n['’]t\b)[^.]){0,60}\bprime\b/iu.test(plain)
+  );
+}
+
+/** Whether the marker's tool runs are the ones the reading takes. */
+function tookToolTurn(
+  markerRuns: number,
+  otherRuns: number,
+  reading: EvidenceReading,
+) {
+  return reading === "live"
+    ? markerRuns > 0
+    : markerRuns === 1 && otherRuns === 0;
+}
+
+function codexAgentEvidence(
+  events: JsonValue[],
+  reading: EvidenceReading = "scripted",
+) {
   const projectedEvents = events.map(projectClientEvent);
   const toolIndexes = projectedEvents.flatMap((event, index) => {
     if (
@@ -378,14 +416,16 @@ function codexAgentEvidence(events: JsonValue[]) {
   });
   const toolIndex = toolIndexes.at(-1) ?? -1;
   return {
-    toolObserved:
-      toolIndexes.length === 1 &&
-      !projectedEvents.some(
+    toolObserved: tookToolTurn(
+      toolIndexes.length,
+      projectedEvents.filter(
         (event) =>
           event.type === "item.completed" &&
           event.item?.type === "command_execution" &&
           event.item.exit_code !== 0,
-      ),
+      ).length,
+      reading,
+    ),
     finalAnswerObserved:
       toolIndex >= 0 &&
       projectedEvents
@@ -394,14 +434,18 @@ function codexAgentEvidence(events: JsonValue[]) {
           (event) =>
             event.type === "item.completed" &&
             event.item?.type === "agent_message" &&
-            isPostToolAnswer(
+            answersToolPrompt(
               String(event.item?.text ?? event.item?.content ?? ""),
+              reading,
             ),
         ),
   };
 }
 
-function claudeAgentEvidence(events: JsonValue[]) {
+function claudeAgentEvidence(
+  events: JsonValue[],
+  reading: EvidenceReading = "scripted",
+) {
   const projectedEvents = events.map(projectClientEvent);
   const blocks = (event: ClientEvent) =>
     typeof event.message === "object" &&
@@ -437,12 +481,18 @@ function claudeAgentEvidence(events: JsonValue[]) {
   );
   const toolResultIndex = toolResultIndexes.at(-1) ?? -1;
   return {
-    toolObserved: toolUseIndexes.length === 1 && toolResultIndexes.length === 1,
+    toolObserved:
+      toolResultIndexes.length > 0 &&
+      tookToolTurn(
+        toolUseIndexes.length,
+        toolResultIndexes.length - 1,
+        reading,
+      ),
     finalAnswerObserved: events.slice(toolResultIndex + 1).some((event) => {
       const projected = projectClientEvent(event);
       return (
         ["assistant", "result"].includes(projected.type ?? "") &&
-        isPostToolAnswer(JSON.stringify(event))
+        answersToolPrompt(JSON.stringify(event), reading)
       );
     }),
     compactionObserved: projectedEvents.some(
@@ -454,26 +504,44 @@ function claudeAgentEvidence(events: JsonValue[]) {
   };
 }
 
-function copilotAgentEvidence(events: JsonValue[]) {
+function copilotAgentEvidence(
+  events: JsonValue[],
+  reading: EvidenceReading = "scripted",
+  receipt?: string,
+) {
   const projectedEvents = events.map(projectClientEvent);
   const toolIndexes = events.flatMap((event, index) => {
-    const projected = projectedEvents[index];
-    return projected.type === "tool.execution_complete" &&
-      projected.data?.success !== false &&
-      JSON.stringify(
-        isRecord(event) && isRecord(event.data) ? event.data : {},
-      ).includes(TOOL_MARKER)
+    if (!isRecord(event) || !isRecord(event.data)) return [];
+    const result = event.data.result;
+    const output =
+      typeof result === "string"
+        ? result
+        : isRecord(result)
+          ? result.content
+          : undefined;
+    return projectedEvents[index].type === "tool.execution_complete" &&
+      projectedEvents[index].data?.success !== false &&
+      typeof output === "string" &&
+      output.includes(receipt ?? TOOL_MARKER)
       ? [index]
       : [];
   });
   const toolIndex = toolIndexes.at(-1) ?? -1;
   return {
-    toolObserved: toolIndexes.length === 1,
+    toolObserved: tookToolTurn(toolIndexes.length, 0, reading),
     finalAnswerObserved: events.slice(toolIndex + 1).some((event) => {
-      const projected = projectClientEvent(event);
+      if (
+        !isRecord(event) ||
+        !["assistant.message", "result"].includes(String(event.type))
+      )
+        return false;
+      if (receipt === undefined)
+        return answersToolPrompt(JSON.stringify(event), reading);
+      const content = isRecord(event.data) ? event.data.content : undefined;
       return (
-        ["assistant.message", "result"].includes(projected.type ?? "") &&
-        isPostToolAnswer(JSON.stringify(event))
+        typeof content === "string" &&
+        content.includes(receipt) &&
+        answersToolPrompt(content, reading)
       );
     }),
     compactionObserved: projectedEvents.some(
@@ -486,6 +554,7 @@ function copilotAgentEvidence(events: JsonValue[]) {
 }
 
 export {
+  answersToolPrompt,
   boundedClientEvidence,
   clientLimitationEvidence,
   claudeAgentEvidence,
@@ -496,4 +565,5 @@ export {
   hasProviderUsage,
   isPostToolAnswer,
   jsonEvents,
+  tookToolTurn,
 };

@@ -5,12 +5,14 @@
   "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-chat-completions",
   "credentials": {
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
     "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
     "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
     "NEBIUS_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
     "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
     "VERDA_API_KEY": "obvious-offline-fixture-key"
   },

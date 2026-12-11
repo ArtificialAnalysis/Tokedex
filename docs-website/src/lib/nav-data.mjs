@@ -20,7 +20,7 @@ export const SITE_VERSION = "v0.1.1";
 
 /** One-line site summary — the llms.txt blockquote and layout meta description. */
 export const SITE_DESCRIPTION =
-  "Tokedex is a multi-provider token router: call any provider's models with the API your code already uses, directly or through a self-hosted gateway.";
+  "Tokedex is the open-source router and token management gateway from Artificial Analysis. Route requests using benchmarks, track token usage and set budgets.";
 
 export const GITHUB_URL = "https://github.com/ArtificialAnalysis/tokedex";
 

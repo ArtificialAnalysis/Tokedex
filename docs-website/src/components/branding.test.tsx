@@ -16,6 +16,7 @@ test("published docs use the Artificial Analysis mark, Tokedex name and gateway 
   assert.match(logo, /aria-label="Tokedex home"/);
   assert.match(logo, /class="logo-word">Tokedex<\/span>/);
   assert.match(footer, /class="footer-word">Tokedex<\/span>/);
+  assert.match(footer, /Built by <a href="https:\/\/artificialanalysis\.ai" target="_blank" rel="noopener noreferrer">Artificial Analysis<\/a>/);
   assert.match(hero, /TOKEDEX_API_KEY/);
   assert.doesNotMatch(hero, /AA_ROUTER_API_KEY/);
 

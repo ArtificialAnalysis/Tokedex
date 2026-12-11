@@ -20,6 +20,8 @@ import { workspacesComposition } from '../access/access.fixtures.js';
 import { testEnv } from '../test-env.fixtures.js';
 import { Hono } from 'hono';
 import { registerStatusRoutes } from './routes.js';
+import { releaseVersion } from './release-version.js';
+import { authoringDigest } from '../compiled/admin-configuration.js';
 import { defaultTestAuthority, testCatalogueInstalledAuthority } from '../compiled/installed-authority.fixtures.js';
 import { createAdminCustomModelManager } from '../compiled/admin-custom-models.js';
 import { qualifiedOperatorFixtureState } from '../compiled/operator/qualification.fixtures.js';
@@ -62,11 +64,27 @@ describe('compiled status routes', () => {
       journalDir: '/synthetic/status/events',
       readiness: async () => unavailable,
     } as unknown as Backends;
+    const update = { state: 'available', latest: '0.2.0', url: 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.2.0', checkedAt: 1, catalogue: 'known' } as const;
+    const notice = 'latest="0.2.0", url="https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.2.0", catalogue=?1';
     const server = await startStandaloneServer({
       store, baseEnv: compiledEnv,  compiled: installed, custody: testCredentialCustody(), backends, userManagement: workspacesComposition(),
+      updateChecker: { read: () => update, header: () => notice, check: async () => {}, start() {}, stop() {} },
     });
     try {
       await assertStatus((path) => fetch(`http://127.0.0.1:${server.port}${path}`), release);
+      // The exact release and catalogue only behind sign-in; the catalogue is named by its stored document's digest.
+      const anonymous = await fetch(`http://127.0.0.1:${server.port}/control/v1/release`);
+      assert.deepEqual([anonymous.status, anonymous.headers.get('tokedex-update')], [401, null]);
+      const catalogue = authoringDigest(installed.authoring!);
+      const read = await fetch(`http://127.0.0.1:${server.port}/control/v1/release`, { headers: AUTH });
+      assert.deepEqual(await read.json(), {
+        object: 'release', version: releaseVersion(), environment: 'nonprod', commit: 'b'.repeat(40),
+        catalogue: { revision: catalogue, releaseRevision: catalogue, isReleaseCatalogue: true }, update,
+      });
+      // A newer release is named on signed-in control responses only, never on a model request or the public reads.
+      assert.equal(read.headers.get('tokedex-update'), notice);
+      assert.equal((await fetch(`http://127.0.0.1:${server.port}/v1/models`, { headers: AUTH })).headers.get('tokedex-update'), null);
+      assert.equal((await fetch(`http://127.0.0.1:${server.port}/version`)).headers.get('tokedex-update'), null);
       unavailable = ['postgres'];
       const failed = await fetch(`http://127.0.0.1:${server.port}/readyz`);
       assert.equal(failed.status, 503);
@@ -76,6 +94,34 @@ describe('compiled status routes', () => {
       assert.equal((await fetch(`http://127.0.0.1:${server.port}/readyz`)).status, 503);
       unavailable = [];
       await assertStatus((path) => fetch(`http://127.0.0.1:${server.port}${path}`), release);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('turns the update check off with TOKEDEX_UPDATE_CHECK=off: the gateway reports it off, which asks GitHub nothing, and names no release', async () => {
+    const env = testEnv({ TOKEDEX_OBSERVABILITY: '0', TOKEDEX_UPDATE_CHECK: 'off' });
+    const state = initializeAdminState({ config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master-secret', env) } } },
+      { authoring: installed.authoring, admit: installed.admit });
+    const store: StateStore = {
+      location: '/synthetic/status/off.json',
+      async read() { return state; },
+      async revision() { return 'unchanged'; },
+      async createIfAbsent() { return false; },
+      async write() { assert.fail('the update check never writes the store'); },
+    };
+    const backends = {
+      contract: { configShared: false, configPollIntervalMs: 0, continuationTtlMs: 60_000 },
+      auditJournal: createInMemoryAuditJournal(),
+      journalDir: '/synthetic/status/events',
+      readiness: async () => [],
+    } as unknown as Backends;
+    const server = await startStandaloneServer({ store, baseEnv: env, compiled: installed, custody: testCredentialCustody(), backends, userManagement: workspacesComposition() });
+    try {
+      // `off`, not the `source` every checkout build reports: the switch reached the gateway's own check, which then never schedules a request.
+      const read = await fetch(`http://127.0.0.1:${server.port}/control/v1/release`, { headers: AUTH });
+      assert.deepEqual((await read.json() as { update: unknown }).update, { state: 'off', latest: null, url: null, checkedAt: null, catalogue: null });
+      assert.equal(read.headers.get('tokedex-update'), null);
     } finally {
       await server.close();
     }

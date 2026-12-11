@@ -6,10 +6,12 @@ import { BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST, BEDROCK_RUNTIME_RESPO
 import { readConverseWire } from '@tokedex/provider-configuration/native-registry/bedrock-converse';
 import { createCompiledAnthropicClient } from '@tokedex/anthropic';
 import { createCompiledBedrockConverseClient } from '@tokedex/bedrock';
+import { COHERE_REASONING_CONTRACT } from '@tokedex/codecs/cohere';
 import { createCompiledCohereClient } from '@tokedex/cohere';
 import type { ProviderClient } from '@tokedex/core';
 import { companionReferences, type WorkloadIdentityProfile } from '@tokedex/core/provider-utils';
 import { canonicalJson, type JsonValue } from '@tokedex/provider-configuration/strategy';
+import { bindsClassifiedResponsesControl } from '@tokedex/provider-configuration/behavior-coverage';
 import { createCompiledRequestGuard, type RawCarrierRule } from '@tokedex/codecs/internal/compiled-request-guard';
 import { anthropicBlocksHave, geminiContentHas, responsesItemsHave, responsesPromptHas, type InputModality } from '@tokedex/codecs/internal/input-modalities';
 import {
@@ -355,6 +357,7 @@ function googleFactory(input: CompiledProviderFactoryInput): ProviderClient {
   }
   return createCompiledGoogleClient(requestContract, {
     ...options(input),
+    providerId: input.deployment.providerId,
     baseUrl: input.deployment.nativeTransport === undefined ? `${input.endpoint().origin}/v1beta` : input.endpoint().origin,
   }, input.requestGuard);
 }
@@ -367,7 +370,9 @@ function cohereFactory(input: CompiledProviderFactoryInput): ProviderClient {
   return createCompiledCohereClient({
     baseUrl, headers, authorize,
     ...(fetch === undefined ? {} : { fetch }), ...(keepRaw === undefined ? {} : { keepRaw }),
-  }, input.requestGuard);
+  }, input.requestGuard, {
+    reasoningAsToolPlan: !input.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === COHERE_REASONING_CONTRACT),
+  });
 }
 
 // Bedrock's Converse API at the reviewed paths, with the deployment's reviewed wire facts.
@@ -434,23 +439,28 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
     providerTenantId: nativeEndpoint.providerTenantId, credential: nativeEndpoint.credentialResolverRef.reference,
   });
   if (expected === undefined) return undefined;
-  const resolveChatControlApplicability = (operation: CompiledOperationContract): boolean => {
-    for (const [semantic, dialect, version, applicable] of [
-      ['chat.completions', 'openai.chat-completions', 'v1', true],
-      ['responses', 'openai.responses', 'v1', false],
-      ['chat.completions', 'anthropic.messages', 'v2', false],
-      ['chat.completions', 'google.generate-content', 'v2', false],
-      ['chat.completions', 'cohere.chat', 'v1', false],
-      ['chat.completions', 'bedrock.converse', 'v1', false],
+  const installedDialect = (operation: CompiledOperationContract): string => {
+    for (const [semantic, dialect, version] of [
+      ['chat.completions', 'openai.chat-completions', 'v1'],
+      ['responses', 'openai.responses', 'v1'],
+      ['chat.completions', 'anthropic.messages', 'v2'],
+      ['chat.completions', 'google.generate-content', 'v2'],
+      ['chat.completions', 'cohere.chat', 'v1'],
+      ['chat.completions', 'bedrock.converse', 'v1'],
     ] as const) {
       if (operation.operationId === semantic && operation.providerDialectId === dialect
         && operation.nativeOperationId === `${dialect}.create`
         && operation.requestContractId === `${dialect}.request.${version}`
         && operation.responseContractId === `${dialect}.response.v1`
         && operation.streamContractId === `${dialect}.stream.v1`
-        && operation.replayContractId === `${dialect}.replay.v1`) return applicable;
+        && operation.replayContractId === `${dialect}.replay.v1`) return dialect;
     }
     throw new CompiledBindingError('Unknown semantic execution tuple');
+  };
+  const resolveChatControlApplicability = (operation: CompiledOperationContract): boolean => {
+    const dialect = installedDialect(operation);
+    return dialect === 'openai.chat-completions'
+      || (dialect === 'openai.responses' && bindsClassifiedResponsesControl(operation.effectiveBehaviorBindings));
   };
   const resolveRequestGuard: TrustedAdapterImplementation['resolveRequestGuard'] = (operation, capabilityIds) => {
     // Registration is independent of behavior narrowing. Even an empty rule
@@ -469,7 +479,7 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
     }
     // Every installed Chat factory uses the string-function custom carrier;
     // behavior narrowing cannot turn that encoder into a native custom lane.
-    const execution = { customToolsAsStringFunctions: resolveChatControlApplicability(operation) };
+    const execution = { customToolsAsStringFunctions: installedDialect(operation) === 'openai.chat-completions' };
     const selected = { image: 'input.image', file: 'input.file', audio: 'input.audio', video: 'input.video' } as const;
     const missing = (Object.keys(selected) as InputModality[]).filter((kind) => !capabilityIds.includes(selected[kind]));
     if (missing.length === 0) return createCompiledRequestGuard(rules, execution);
@@ -556,11 +566,17 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
   };
   // Partner models on Vertex share the reviewed OpenAI-compatible client, at their row's transport.
   if (OPENAI_COMPATIBLE_BINDINGS.has(manifest.trustedImplementationId) || manifest.trustedImplementationId === VERTEX_CHAT_HOST.implementationId) {
-    return { implementationId: manifest.trustedImplementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: openAiCompatibleFactory };
+    const host = openAiCompatibleHost(expected.providerId);
+    return { implementationId: manifest.trustedImplementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability,
+      ...(host?.promptCacheKeyBody === true || host?.promptCacheKeyHeader !== undefined ? { supportsScopedChatCaching: true as const } : {}), createProvider: openAiCompatibleFactory };
+  }
+  // A host serving its own models on the Messages wire takes the Anthropic client on its row's account.
+  if (MESSAGES_HOSTS.some((host) => host.implementationId === manifest.trustedImplementationId)) {
+    return { implementationId: manifest.trustedImplementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: anthropicFactory };
   }
   switch (manifest.trustedImplementationId) {
     case 'openai.direct':
-      return { implementationId: 'openai.direct', providerId: 'openai', manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: openAiFactory };
+      return { implementationId: 'openai.direct', providerId: 'openai', supportsScopedChatCaching: true, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: openAiFactory };
     case 'anthropic.direct':
       return { implementationId: 'anthropic.direct', providerId: 'anthropic', manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: anthropicFactory };
     case 'cohere.direct':
@@ -577,10 +593,6 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
       return { implementationId: 'amazon-bedrock-runtime.responses', providerId: BEDROCK_RUNTIME_RESPONSES_HOST.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: bedrockRuntimeResponsesFactory };
     case 'amazon-bedrock-runtime.chat-completions':
       return { implementationId: 'amazon-bedrock-runtime.chat-completions', providerId: BEDROCK_RUNTIME_CHAT_HOST.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: bedrockRuntimeChatFactory };
-    case 'minimax.messages':
-      return { implementationId: 'minimax.messages', providerId: 'minimax', manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: anthropicFactory };
-    case 'xai.messages':
-      return { implementationId: 'xai.messages', providerId: 'xai', manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: anthropicFactory };
     default:
       if (nativeEndpoint === undefined) return undefined;
       return { implementationId: manifest.trustedImplementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability,

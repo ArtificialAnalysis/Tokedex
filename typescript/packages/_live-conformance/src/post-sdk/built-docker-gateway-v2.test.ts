@@ -202,7 +202,8 @@ function dockerControllerFixture(
       groupId: cell.groupId,
       minCalls: calls,
       maxCalls: calls,
-      behaviorContractIds: ["behavior.chat.history.v1"],
+      // The Chat Group is translated onto Responses, whose history contract it binds.
+      behaviorContractIds: ["behavior.responses.history.v1"],
     }),
     compiled,
   );

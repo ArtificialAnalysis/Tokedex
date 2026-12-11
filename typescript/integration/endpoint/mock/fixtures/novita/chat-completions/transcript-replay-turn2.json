@@ -95,6 +95,51 @@
       "request_parameters": {},
       "status": 200
     },
+    "deepseek/deepseek-v4.1-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "We need answer. Need obey. User asks what project codename mentioned earlier. We have context: project codename is violet-731. Answer in one short sentence. Need brief. Ensure one short sentence.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4cd6a057a98886fc",
+        "model": "deepseek/deepseek-v4.1-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "deepseek/deepseek-v4.1-flash-1017": {
       "body": {
         "choices": [
@@ -193,10 +238,7 @@
           {
             "finish_reason": "stop",
             "index": 0,
-            "message": {
-              "content": "violet-731",
-              "role": "assistant"
-            }
+            "message": { "content": "violet-731", "role": "assistant" }
           }
         ],
         "created": 1700000000,

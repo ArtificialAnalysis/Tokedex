@@ -15,9 +15,7 @@
         "instructions": null,
         "max_output_tokens": 2048,
         "max_tool_calls": null,
-        "metadata": {
-          "system_fingerprint": "fp_cd926fd5db"
-        },
+        "metadata": { "system_fingerprint": "fp_cd926fd5db" },
         "model": "grok-4.20-0309-reasoning",
         "object": "response",
         "output": [
@@ -52,48 +50,32 @@
         "presence_penalty": 0,
         "previous_response_id": null,
         "prompt_cache_key": null,
-        "reasoning": {
-          "effort": "medium",
-          "summary": "detailed"
-        },
+        "reasoning": { "effort": "medium", "summary": "detailed" },
         "safety_identifier": null,
         "service_tier": "default",
         "status": "completed",
         "store": false,
         "temperature": 0.7,
-        "text": {
-          "format": {
-            "type": "text"
-          }
-        },
+        "text": { "format": { "type": "text" } },
         "tool_choice": "auto",
         "tools": [],
         "top_logprobs": 0,
         "top_p": 0.95,
         "truncation": "disabled",
         "usage": {
-          "context_details": {
-            "input_tokens": 212,
-            "output_tokens": 337
-          },
+          "context_details": { "input_tokens": 212, "output_tokens": 337 },
           "cost_in_usd_ticks": 0,
           "input_tokens": 0,
-          "input_tokens_details": {
-            "cached_tokens": 0
-          },
+          "input_tokens_details": { "cached_tokens": 0 },
           "num_server_side_tools_used": 0,
           "num_sources_used": 0,
           "output_tokens": 0,
-          "output_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "output_tokens_details": { "reasoning_tokens": 0 },
           "total_tokens": 0
         },
         "user": null
       },
-      "request_parameters": {
-        "include": ["reasoning.encrypted_content"]
-      },
+      "request_parameters": { "include": ["reasoning.encrypted_content"] },
       "status": 200
     },
     "grok-4.3": {
@@ -108,9 +90,7 @@
         "instructions": null,
         "max_output_tokens": 2048,
         "max_tool_calls": null,
-        "metadata": {
-          "system_fingerprint": "fp_eb3c003fc66c14ed"
-        },
+        "metadata": { "system_fingerprint": "fp_eb3c003fc66c14ed" },
         "model": "grok-4.3",
         "object": "response",
         "output": [
@@ -145,48 +125,32 @@
         "presence_penalty": 0,
         "previous_response_id": null,
         "prompt_cache_key": null,
-        "reasoning": {
-          "effort": "low",
-          "summary": "detailed"
-        },
+        "reasoning": { "effort": "low", "summary": "detailed" },
         "safety_identifier": null,
         "service_tier": "default",
         "status": "completed",
         "store": false,
         "temperature": 0.7,
-        "text": {
-          "format": {
-            "type": "text"
-          }
-        },
+        "text": { "format": { "type": "text" } },
         "tool_choice": "auto",
         "tools": [],
         "top_logprobs": 0,
         "top_p": 0.95,
         "truncation": "disabled",
         "usage": {
-          "context_details": {
-            "input_tokens": 218,
-            "output_tokens": 245
-          },
+          "context_details": { "input_tokens": 218, "output_tokens": 245 },
           "cost_in_usd_ticks": 0,
           "input_tokens": 0,
-          "input_tokens_details": {
-            "cached_tokens": 0
-          },
+          "input_tokens_details": { "cached_tokens": 0 },
           "num_server_side_tools_used": 0,
           "num_sources_used": 0,
           "output_tokens": 0,
-          "output_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "output_tokens_details": { "reasoning_tokens": 0 },
           "total_tokens": 0
         },
         "user": null
       },
-      "request_parameters": {
-        "include": ["reasoning.encrypted_content"]
-      },
+      "request_parameters": { "include": ["reasoning.encrypted_content"] },
       "status": 200
     },
     "grok-4.5": {
@@ -201,9 +165,7 @@
         "instructions": null,
         "max_output_tokens": 2048,
         "max_tool_calls": null,
-        "metadata": {
-          "system_fingerprint": "fp_a39489019fa99b6e"
-        },
+        "metadata": { "system_fingerprint": "fp_a39489019fa99b6e" },
         "model": "grok-4.5",
         "object": "response",
         "output": [
@@ -238,48 +200,107 @@
         "presence_penalty": 0,
         "previous_response_id": null,
         "prompt_cache_key": null,
-        "reasoning": {
-          "effort": "high",
-          "summary": "detailed"
-        },
+        "reasoning": { "effort": "high", "summary": "detailed" },
         "safety_identifier": null,
         "service_tier": "default",
         "status": "completed",
         "store": false,
         "temperature": 0.7,
-        "text": {
-          "format": {
-            "type": "text"
-          }
-        },
+        "text": { "format": { "type": "text" } },
         "tool_choice": "auto",
         "tools": [],
         "top_logprobs": 0,
         "top_p": 0.95,
         "truncation": "disabled",
         "usage": {
-          "context_details": {
-            "input_tokens": 1243,
-            "output_tokens": 119
-          },
+          "context_details": { "input_tokens": 1243, "output_tokens": 119 },
           "cost_in_usd_ticks": 0,
           "input_tokens": 0,
-          "input_tokens_details": {
-            "cached_tokens": 0
-          },
+          "input_tokens_details": { "cached_tokens": 0 },
           "num_server_side_tools_used": 0,
           "num_sources_used": 0,
           "output_tokens": 0,
-          "output_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "output_tokens_details": { "reasoning_tokens": 0 },
           "total_tokens": 0
         },
         "user": null
       },
-      "request_parameters": {
-        "include": ["reasoning.encrypted_content"]
+      "request_parameters": { "include": ["reasoning.encrypted_content"] },
+      "status": 200
+    },
+    "grok-4.6": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_fe088b4a44b1676d",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": { "system_fingerprint": "fp_165c91cd45003b45" },
+        "model": "grok-4.6",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:fe088b4a44b1676d0",
+            "id": "rs_mock_fe088b4a44b1676d_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "logprobs": [],
+                "text": "The identifier AA_MATRIX_ONE_SHOT_419 appears in this message.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_fe088b4a44b1676d_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": { "effort": "high", "summary": "detailed" },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": { "format": { "type": "text" } },
+        "tool_choice": "auto",
+        "tools": [],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": { "input_tokens": 1243, "output_tokens": 240 },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": { "cached_tokens": 0 },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": { "reasoning_tokens": 0 },
+          "total_tokens": 0
+        },
+        "user": null
       },
+      "request_parameters": { "include": ["reasoning.encrypted_content"] },
       "status": 200
     },
     "grok-4.7": {
@@ -294,9 +315,7 @@
         "instructions": null,
         "max_output_tokens": 2048,
         "max_tool_calls": null,
-        "metadata": {
-          "system_fingerprint": "fp_c60958d81f66f847"
-        },
+        "metadata": { "system_fingerprint": "fp_c60958d81f66f847" },
         "model": "grok-4.7",
         "object": "response",
         "output": [
@@ -331,41 +350,27 @@
         "presence_penalty": 0,
         "previous_response_id": null,
         "prompt_cache_key": null,
-        "reasoning": {
-          "effort": "high",
-          "summary": "detailed"
-        },
+        "reasoning": { "effort": "high", "summary": "detailed" },
         "safety_identifier": null,
         "service_tier": "default",
         "status": "completed",
         "store": false,
         "temperature": 0.7,
-        "text": {
-          "format": {
-            "type": "text"
-          }
-        },
+        "text": { "format": { "type": "text" } },
         "tool_choice": "auto",
         "tools": [],
         "top_logprobs": 0,
         "top_p": 0.95,
         "truncation": "disabled",
         "usage": {
-          "context_details": {
-            "input_tokens": 1270,
-            "output_tokens": 269
-          },
+          "context_details": { "input_tokens": 1270, "output_tokens": 269 },
           "cost_in_usd_ticks": 0,
           "input_tokens": 0,
-          "input_tokens_details": {
-            "cached_tokens": 0
-          },
+          "input_tokens_details": { "cached_tokens": 0 },
           "num_server_side_tools_used": 0,
           "num_sources_used": 0,
           "output_tokens": 0,
-          "output_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "output_tokens_details": { "reasoning_tokens": 0 },
           "total_tokens": 0
         },
         "user": null

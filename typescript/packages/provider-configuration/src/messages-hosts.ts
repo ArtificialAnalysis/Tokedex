@@ -9,6 +9,10 @@ export interface MessagesHost {
   readonly implementationId: string;
   /** The reviewed Provider id, which is also the host's slug in the AA database. */
   readonly providerId: string;
+  /** The host's Messages ProviderAPI id; also its fidelity policy id. */
+  readonly providerApiId: string;
+  /** The host's display name; its ProviderAPI is shown as "<displayName> Messages". */
+  readonly displayName: string;
   /** The ProviderAPI origin, exactly as the catalogue records it: everything before `/v1/messages`. */
   readonly origin: string;
   readonly providerTenantId: string;
@@ -16,17 +20,32 @@ export interface MessagesHost {
   readonly credential: string;
   /** The wire profile the host authenticates with, where it is not Anthropic's `x-api-key`. */
   readonly authProfileId?: string;
+  /**
+   * The continuation domain of the thinking the host signs itself. No other
+   * host reads its signatures, so a replayed foreign item is dropped and reported.
+   */
+  readonly continuationDomainId: string;
+  /**
+   * The host accepts tool choice, parallel tool use and stop sequences that a
+   * model may ignore. A model's reviewed wire record says which it ignores,
+   * and the gateway forwards each one and reports it unhonoured.
+   */
+  readonly reportsUnhonouredControls?: true;
 }
 
-export const MESSAGES_HOSTS: readonly MessagesHost[] = Object.freeze([
+const HOST_ROWS = Object.freeze([
   // MiniMax documents its Anthropic Messages API, under /anthropic, as its
   // native wire; it takes the Anthropic client unchanged.
   Object.freeze({
     implementationId: 'minimax.messages',
     providerId: 'minimax',
+    providerApiId: 'minimax-messages',
+    displayName: 'MiniMax',
     origin: 'https://api.minimax.io/anthropic',
     providerTenantId: 'minimax-default',
     credential: 'MINIMAX_API_KEY',
+    continuationDomainId: 'minimax.messages.conversation',
+    reportsUnhonouredControls: true,
   }),
   // xAI documents the Anthropic Messages API at /v1/messages beside its Chat
   // and Responses APIs, in the REST reference's legacy section. It takes the
@@ -36,12 +55,52 @@ export const MESSAGES_HOSTS: readonly MessagesHost[] = Object.freeze([
   Object.freeze({
     implementationId: 'xai.messages',
     providerId: 'xai',
+    providerApiId: 'xai-messages',
+    displayName: 'xAI',
     origin: 'https://api.x.ai',
     providerTenantId: 'xai-default',
     credential: 'XAI_API_KEY',
     authProfileId: 'xai.bearer',
+    continuationDomainId: 'xai.messages.conversation',
   }),
-]);
+  // Meta's Model API speaks the Messages wire beside its Responses and Chat
+  // APIs, at the same host: "All three run the same models, use the same
+  // bearer-token auth" (https://dev.meta.ai/docs/protocols), with the SDK
+  // pointed at https://api.meta.ai (https://dev.meta.ai/docs/protocols/messages).
+  Object.freeze({
+    implementationId: 'meta.messages',
+    providerId: 'meta',
+    providerApiId: 'meta-messages',
+    displayName: 'Meta',
+    origin: 'https://api.meta.ai',
+    providerTenantId: 'meta-default',
+    credential: 'META_API_KEY',
+    authProfileId: 'meta.bearer',
+    continuationDomainId: 'meta.messages.conversation',
+  }),
+  // Z.ai lists an Anthropic Messages endpoint as a general endpoint beside its
+  // Chat API (https://docs.z.ai/devpack/notice/api-key-management). A
+  // 2026-12-10 probe with a Standard key reached GLM-5.4 there with a bearer
+  // key; it ignored tool_choice any and disable_parallel_tool_use, which the
+  // gateway forwards and reports.
+  Object.freeze({
+    implementationId: 'zai.messages',
+    providerId: 'zai',
+    providerApiId: 'zai-messages',
+    displayName: 'Z.ai',
+    origin: 'https://api.z.ai/api/anthropic',
+    providerTenantId: 'zai-default',
+    credential: 'ZAI_API_KEY',
+    authProfileId: 'zai.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+    reportsUnhonouredControls: true,
+  }),
+] as const) satisfies readonly MessagesHost[];
+
+export const MESSAGES_HOSTS: readonly MessagesHost[] = HOST_ROWS;
+
+/** Each row's adapter id, kept literal so the native registry can tell the adapters apart. */
+export const MESSAGES_HOST_IMPLEMENTATION_IDS = HOST_ROWS.map((host) => host.implementationId);
 
 export function messagesHost(implementationId: string): MessagesHost | undefined {
   return MESSAGES_HOSTS.find((host) => host.implementationId === implementationId);

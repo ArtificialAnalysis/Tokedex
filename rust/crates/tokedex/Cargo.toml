@@ -5,7 +5,7 @@ rust-version.workspace = true
 version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Tokedex SDK: async Router clients, typed responses, streaming and tool workflows."
+description = "Rust SDK for Tokedex, the open-source LLM router. Call models across providers directly or through a Tokedex gateway."
 readme = "README.md"
 
 [features]

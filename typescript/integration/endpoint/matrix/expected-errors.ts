@@ -172,30 +172,6 @@ function customToolRefusal(cell: RefusalCell, targetKind: string) {
   ]);
 }
 
-/** Copilot's pinned Responses declaration has apply_patch's grammar at this slot. */
-function customGrammarRefusal(
-  cell: RefusalCell,
-  targetKind: string,
-): Readonly<FidelityRule> {
-  const target = policyTargetKind(targetKind);
-  return Object.freeze({
-    clients: [cell.client],
-    protocols: [cell.protocol],
-    scenarios: [cell.scenario],
-    slugs: [cell.slug],
-    fidelities: [cell.fidelity],
-    runtimes: ["compiled"],
-    targets: [target],
-    refusalOnlyTargets: [target],
-    status: 422,
-    reasonFragments: [
-      "request cannot be represented by this deployment without losing required state:",
-    ],
-    paths: ["$.tools[4].format"],
-    exactPaths: true,
-  });
-}
-
 /**
  * The strict refusal a compiled target gives a reasoning effort its Group
  * drops only at best effort, because the model binds no effort.
@@ -237,11 +213,37 @@ function unadmittedCustomToolRefusal(cell: RefusalCell, targetKind: string) {
  * The refusal a compiled target gives a reasoning effort outside its Group's
  * effort domain.
  */
-function effortValueRefusal(cell: RefusalCell, targetKind: string) {
+function effortValueRefusal(
+  cell: RefusalCell,
+  targetKind: string,
+  servesWithoutEffort = false,
+) {
   return cellRefusal(cell, targetKind, "reasoning-effort-value-unadmitted", [
     "$.reasoning.effort",
-    "accepts only",
+    servesWithoutEffort ? "serves requests without one" : "accepts only",
   ]);
+}
+
+/** A client's automatic choice must be refused on the first request, before dispatch. */
+function explicitToolChoiceRefusal(
+  cell: RefusalCell,
+  targetKind: string,
+): FidelityRule {
+  const target = policyTargetKind(targetKind);
+  return {
+    clients: [cell.client],
+    protocols: [cell.protocol],
+    scenarios: [cell.scenario],
+    slugs: [cell.slug],
+    fidelities: [cell.fidelity],
+    runtimes: ["compiled"],
+    targets: [target],
+    refusalOnlyTargets: [target],
+    status: 422,
+    paths: ["$.toolChoice"],
+    exactPaths: true,
+    unservedOnly: true,
+  };
 }
 
 /** Whether a rule the cell matches holds it to the refusal alone there. */
@@ -628,8 +630,8 @@ export {
   providerStateContinuationRefusal,
   chatEffortNoneRefusal,
   customToolRefusal,
-  customGrammarRefusal,
   effortValueRefusal,
+  explicitToolChoiceRefusal,
   unadmittedCustomToolRefusal,
   unboundEffortRefusal,
 };

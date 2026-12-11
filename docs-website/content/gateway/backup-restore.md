@@ -147,7 +147,7 @@ Back up the database, volume claim and Secrets together. Include a Redis snapsho
 | State | Where it lives |
 | --- | --- |
 | People, workspaces, API keys, settings, budgets, spend, traces and the audit log | Postgres; on the claim for a release without Postgres |
-| Master key | `TOKEDEX_MASTER_KEY` in the gateway Secret, with a copy at `master-key` on the claim |
+| Master key | `TOKEDEX_MASTER_KEY` in the gateway Secret, with a copy at `master-key` on the claim when `secrets.saveMasterKey` is `true` or the image is the chart's default, 0.1.1, which does not read `TOKEDEX_MASTER_KEY_SAVE`. With an image that reads it and the default `false`, check the claim and its backups for a `master-key` file and delete it. |
 | Verifier root and fingerprint key | The gateway Secret; on the claim for a release without Postgres |
 | Password pepper | `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret; on the claim if the Secret has no such key |
 | Key that encrypts stored provider credentials | `kek/credential-kek.json` on the claim, or your KMS key with `custody.mode: kms` |

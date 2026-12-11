@@ -55,5 +55,5 @@
       "message": "invalid request body: $.messages[0].content[0]: unsupported user content block type \"input_audio\""
     }
   },
-  "caseDigest": "7642cf9356bae3a5fd8f6fe19cf4d5cfcc8c36d317bb519d4059d8ca192720aa"
+  "caseDigest": "75608aff215a4997d48746d300bd85b116aaf9aed843d6743a420f42c046dc6d"
 }

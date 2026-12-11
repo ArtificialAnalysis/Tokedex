@@ -334,15 +334,18 @@ impl CompiledEngine {
             ),
             // A deployment on a reviewed host row with its own Chat wire (Mistral's) speaks it.
             chat_wire: if dialect == "openai.chat-completions" {
-                self.inner.catalogue.facts()["openAiCompatibleHosts"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find(|host| {
-                        host["providerId"] == deployment["providerId"]
-                            && tokedex_codecs::canonical::own_chat_wire(host)
-                    })
-                    .cloned()
+                tokedex_codecs::canonical::compiled_chat_wire(
+                    self.inner.catalogue.facts()["openAiCompatibleHosts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .find(|host| {
+                            host["providerId"] == deployment["providerId"]
+                                && tokedex_codecs::canonical::own_chat_wire(host)
+                        })
+                        .cloned(),
+                    operation,
+                )
             } else {
                 None
             },
@@ -490,9 +493,20 @@ impl CompiledEngine {
                 &association,
             )?;
         }
+        let binds_reasoning = operation["effectiveBehaviorBindings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|binding| {
+                binding["behaviorContractId"] == tokedex_codecs::cohere::REASONING_CONTRACT
+            });
         let mut body = match converse_wire {
             // The model id and the stream choice ride the path.
             Some(wire) => tokedex_codecs::bedrock_converse::encode(&effective, wire)?,
+            None if cohere && !binds_reasoning => encode_request(
+                &tokedex_codecs::cohere::with_reasoning_as_tool_plan(&effective),
+                &policy,
+            )?,
             None => encode_request(&effective, &policy)?,
         };
         // A custom model on a reviewed host's server sends its cap in that host's field.
@@ -539,12 +553,15 @@ impl CompiledEngine {
             // Router-owned continuation uses explicit history; provider state is never enabled.
             body["store"] = json!(false);
         } else if dialect == "openai.responses"
+            && target.group["clientDialectId"]
+                .as_str()
+                .is_some_and(|client| client != "openai.responses")
+        {
+            // A Chat or Messages client cannot name a stored response at all.
+            body["store"] = json!(false);
+        } else if dialect == "openai.responses"
             && policy.provider != "xai"
-            && (request.get("store").is_none()
-                || matches!(
-                    options.client_dialect.as_deref(),
-                    Some("openai.chat-completions" | "anthropic.messages")
-                ))
+            && request.get("store").is_none()
         {
             body.as_object_mut().expect("native body").remove("store");
         }
@@ -578,6 +595,11 @@ impl CompiledEngine {
         }
         if let Some(preserved) = preserved_messages {
             body = preserved;
+        } else if dialect == "cohere.chat" {
+            // Cohere's encoder, like TypeScript's, names stream only when streaming.
+            if stream {
+                body["stream"] = json!(true);
+            }
         } else if dialect != "google.generate-content" && !converse {
             body["stream"] = json!(stream);
         }
@@ -633,27 +655,38 @@ impl CompiledEngine {
                 .into(),
             );
         }
-        if let Some(key) = effective
-            .pointer("/promptCache/key")
-            .and_then(Value::as_str)
-            && let Some(header) = tokedex_codecs::canonical::chat_cache_key_header(
-                &policy.provider,
-                dialect,
-                policy.reviewed_chat,
-            )?
-        {
-            body.as_object_mut()
-                .expect("native body")
-                .remove("prompt_cache_key");
-            headers.insert(
-                header.into(),
-                tokedex_codecs::canonical::prompt_cache_affinity(
+        if let Some(carrier) = tokedex_codecs::canonical::chat_cache_key_carrier(
+            &policy.provider,
+            dialect,
+            policy.reviewed_chat,
+        )? {
+            use tokedex_codecs::canonical::ChatCacheKeyCarrier;
+            let key = match carrier {
+                ChatCacheKeyCarrier::Body => body
+                    .get("prompt_cache_key")
+                    .or_else(|| effective.pointer("/promptCache/key")),
+                ChatCacheKeyCarrier::Header(_) => effective.pointer("/promptCache/key"),
+            };
+            if let Some(key) = key.filter(|v| !v.is_null()) {
+                let key = key
+                    .as_str()
+                    .ok_or_else(|| config("a prompt-cache key must be a string"))?;
+                let digest = tokedex_codecs::canonical::prompt_cache_affinity(
                     &policy.provider,
                     &policy.model,
                     &self.inner.owner,
                     key,
-                ),
-            );
+                );
+                match carrier {
+                    ChatCacheKeyCarrier::Body => body["prompt_cache_key"] = json!(digest),
+                    ChatCacheKeyCarrier::Header(header) => {
+                        body.as_object_mut()
+                            .expect("native body")
+                            .remove("prompt_cache_key");
+                        headers.insert(header.into(), digest);
+                    }
+                }
+            }
         }
         if let Some(custom) = &target.custom
             && let Some(key) = &custom.api_key

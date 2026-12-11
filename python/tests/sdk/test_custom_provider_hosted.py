@@ -1348,7 +1348,11 @@ def test_sync_passthrough_messages_default_is_not_an_explicit_output_ceiling() -
     assert [request["max_tokens"] for request in sent] == [4096, 4096, 32, 8192, 4096]
 
 
-async def test_passthrough_refuses_invalid_and_unavailable_routes_before_dispatch() -> None:
+async def test_passthrough_refuses_invalid_and_unavailable_routes_before_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tokedex.engine.runtime import CompiledEngine
+
     def upstream(_request: httpx2.Request) -> httpx2.Response:
         raise AssertionError("refused routes must never dispatch")
 
@@ -1375,6 +1379,19 @@ async def test_passthrough_refuses_invalid_and_unavailable_routes_before_dispatc
                     messages=[{"role": "user", "content": "hi"}],
                     providers=[provider] if provider is not None else None,
                 )
+        # Exercise an ambiguous provider with two reviewed API templates even when each
+        # installed provider has only one eligible passthrough API.
+        templates = CompiledEngine._provider_hosted_templates  # pyright: ignore[reportPrivateUsage]
+
+        def two_apis(
+            engine: CompiledEngine, provider: str, *, passthrough: bool = False
+        ) -> dict[str, list[tuple[dict[str, Any], dict[str, Any]]]]:
+            return {
+                **templates(engine, "fireworks", passthrough=passthrough),
+                **templates(engine, "anthropic", passthrough=passthrough),
+            }
+
+        monkeypatch.setattr(CompiledEngine, "_provider_hosted_templates", two_apis)
         with pytest.raises(GatewayError, match="can translate through several upstream APIs"):
             await router.responses.create(model=UPSTREAM, input="hi", providers=["minimax"])
 
@@ -1434,21 +1451,40 @@ async def test_passthrough_honors_narrowed_authority_and_keeps_installed_models_
         for deployment in authority["deployments"]
         if deployment["providerId"] == "fireworks"
     }
-    eligible_groups = [
+    chat_groups = [
         group
         for group in authority["deploymentGroups"]
-        if set(group["deploymentIds"]) <= fireworks.keys()
-        and not group["routing"].get("fallbackRules")
+        if group["enabled"]
         and group["clientDialectId"] == "openai.chat-completions"
+        and fireworks.keys() & set(group["deploymentIds"])
     ]
-    retained = eligible_groups[0]
+    retained = next(
+        group
+        for group in chat_groups
+        if all(
+            d["providerId"] != "openai"
+            for d in authority["deployments"]
+            if d["deploymentId"] in group["deploymentIds"]
+        )
+    ).copy()
+    retained["routing"] = {
+        **{
+            k: v
+            for k, v in retained["routing"].items()
+            if k not in ("whenUnavailableGroupId", "capabilityRoutes")
+        },
+        "fallbackRules": [],
+    }
     omitted = next(
-        group for group in eligible_groups if group["publicModelId"] != retained["publicModelId"]
+        group for group in chat_groups if group["canonicalModelId"] != retained["canonicalModelId"]
     )
+    omitted_member = next(fireworks[key] for key in omitted["deploymentIds"] if key in fireworks)
     dormant = {**retained, "groupId": "dormant", "publicModelId": "dormant/model", "enabled": False}
     only_chat = {**retained, "publicModelId": "only-chat/model"}
     authority.update(
-        deployments=[fireworks[identifier] for identifier in retained["deploymentIds"]],
+        deployments=[
+            d for d in authority["deployments"] if d["deploymentId"] in retained["deploymentIds"]
+        ],
         deploymentGroups=[dormant, only_chat],
         modelGroups=[],
     )
@@ -1474,7 +1510,7 @@ async def test_passthrough_honors_narrowed_authority_and_keeps_installed_models_
             )
         with pytest.raises(GatewayError, match="use its catalogue model id"):
             await router.chat.completions.create(
-                model=fireworks[omitted["deploymentIds"][0]]["upstreamModelId"],
+                model=omitted_member["upstreamModelId"],
                 messages=[{"role": "user", "content": "hi"}],
                 providers=["fireworks"],
             )

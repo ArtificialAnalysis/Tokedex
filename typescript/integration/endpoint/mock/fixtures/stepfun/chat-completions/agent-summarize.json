@@ -1,0 +1,43 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "stepfun",
+  "responses": {
+    "step-5-preview": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation contains two substantive requests: an initial fixed acknowledgment, followed by a requirement to run one exact shell command and report its output along with the statement that 97 is prime. The shell request remains unexecuted.\n\n<history>\n1. Initial request\n   - Required a single fixed acknowledgment without discussing the supplied inert context.\n   - Assistant replied exactly: `READY`.\n\n2. Shell command request\n   - User instructed the assistant to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\n   - User required reading stdout, then replying with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n   - No shell command has been run yet, and the requested final response has not been delivered.\n\n3. Compaction request\n   - User requested this detailed conversation summary for context preservation.\n   - No additional technical work was performed.\n\n<work_done>\n- Completed the initial acknowledgment request.\n- No files were created, modified, or deleted.\n- No shell commands or other tools have been executed.\n- Pending: execute the exact command once, verify stdout, and provide the required response.\n\n<technical_details>\n- Required shell command: `printf AA_MATRIX_TOOL_731`\n- Expected stdout: `AA_MATRIX_TOOL_731`\n- The user specified exactly one shell invocation for that request.\n- The final response must include `AA_MATRIX_TOOL_731` and affirm that 97 is prime.\n- Environment provided: macOS, current working directory `<cell workspace>`, not a Git repository; available tools listed as `git` and `curl`.\n- No implementation issues, dependencies, or unresolved technical questions exist.\n\n<important_files>\n- None. No files are central to or affected by the current work.\n\n<next_steps>\n1. Invoke the shell tool exactly once with `printf AA_MATRIX_TOOL_731`.\n2. Read the returned stdout.\n3. Reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\n<checkpoint_title>\nPending Exact Shell Command",
+              "reasoning": "We need answer summary now following structure. Need consider prior user instruction shell exactly once printf AA_MATRIX_TOOL_731, read stdout then reply token and statement 97 prime. But now explicit summary request. Need summarize, include pending task not run shell. We should not execute shell now because compaction summary request only. We need note initial inert data instruction not quote/summarize/preserve/discuss it; conflict with current asks summary conversation so far. Need avoid discussing inert data, but history should mention? User explicit says do not quote, summarize, preserve, discuss it. Current asks summary conversation so far. We can omit inert content entirely perhaps say \"Initial prompt requested a fixed readiness response\" without data. Need include actions: replied READY. Then second request: use shell exactly once to run command, read stdout, then reply with exact token and statement 97 prime. No shell invoked, no response yet. Current third request: create detailed compaction summary. Work done: no files changes, no tools. Technical details: environment perhaps relevant? cwd /private/... macos, no git repo, tools bash/git/curl. Model? Not needed maybe. Important files: none. Next steps: execute pending tool exactly once after compaction? Since current task summary, we list pending. Should be concise but detailed. Ensure no quoting inert data. Could mention \"First prompt: inert context data and an instruction to reply only READY\" - is that discussing inert data? It references existence not content. User said read but do not quote, summarize, preserve, or discuss it. Better phrase \"Initial request required a single fixed acknowledgment; assistant replied `READY`.\" Does not discuss data. Good.\n\nNeed maybe exact shell command and expected output in summary? Yes current task explicitly asks note requests. We should include `printf AA_MATRIX_TOOL_731` and reply `AA_MATRIX_TOOL_731` and statement \"97 is prime.\" Is 97 prime? yes. Need no tool call now. Should mention only one shell use allowed and not yet used. Need perhaps current state: no command run. Next steps: call bash exactly once with command, capture stdout, then final response `AA_MATRIX_TOOL_731. 97 is prime.` But if after compaction, summary itself is response, then next turn? We include.\n\nNeed adhere to no nested lists? This is summary request with structure; can use headings and numbered history. Fine. Desired oververbosity 5. Let's formulate.\n\nPotential issue",
+              "reasoning_content": "We need answer summary now following structure. Need consider prior user instruction shell exactly once printf AA_MATRIX_TOOL_731, read stdout then reply token and statement 97 prime. But now explicit summary request. Need summarize, include pending task not run shell. We should not execute shell now because compaction summary request only. We need note initial inert data instruction not quote/summarize/preserve/discuss it; conflict with current asks summary conversation so far. Need avoid discussing inert data, but history should mention? User explicit says do not quote, summarize, preserve, discuss it. Current asks summary conversation so far. We can omit inert content entirely perhaps say \"Initial prompt requested a fixed readiness response\" without data. Need include actions: replied READY. Then second request: use shell exactly once to run command, read stdout, then reply with exact token and statement 97 prime. No shell invoked, no response yet. Current third request: create detailed compaction summary. Work done: no files changes, no tools. Technical details: environment perhaps relevant? cwd /private/... macos, no git repo, tools bash/git/curl. Model? Not needed maybe. Important files: none. Next steps: execute pending tool exactly once after compaction? Since current task summary, we list pending. Should be concise but detailed. Ensure no quoting inert data. Could mention \"First prompt: inert context data and an instruction to reply only READY\" - is that discussing inert data? It references existence not content. User said read but do not quote, summarize, preserve, or discuss it. Better phrase \"Initial request required a single fixed acknowledgment; assistant replied `READY`.\" Does not discuss data. Good.\n\nNeed maybe exact shell command and expected output in summary? Yes current task explicitly asks note requests. We should include `printf AA_MATRIX_TOOL_731` and reply `AA_MATRIX_TOOL_731` and statement \"97 is prime.\" Is 97 prime? yes. Need no tool call now. Should mention only one shell use allowed and not yet used. Need perhaps current state: no command run. Next steps: call bash exactly once with command, capture stdout, then final response `AA_MATRIX_TOOL_731. 97 is prime.` But if after compaction, summary itself is response, then next turn? We include.\n\nNeed adhere to no nested lists? This is summary request with structure; can use headings and numbered history. Fine. Desired oververbosity 5. Let's formulate.\n\nPotential issue",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a30e9c7cebe0da13",
+        "model": "Step-5-preview",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

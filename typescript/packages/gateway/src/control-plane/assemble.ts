@@ -18,6 +18,8 @@
 // people, is mounted at `/scim` with its own gate too.
 
 import { Hono, type MiddlewareHandler } from 'hono';
+import { hasGateDecision } from '../access/control-gate.js';
+import { UPDATE_HEADER } from '../status/update-check.js';
 import type { GatewayController } from './controller.js';
 
 export const DEFAULT_CONTROL_PREFIX = '/control';
@@ -47,6 +49,9 @@ export interface StandaloneAppOptions {
   // nothing (possession of the reported key is its authority), registered at
   // its absolute path before the data-plane catch-all.
   readonly leakReport: Hono;
+  // The `Tokedex-Update` value while a newer release is out, sent only on
+  // control-plane responses the gate authorized; never on model requests.
+  readonly updateNotice?: () => string | undefined;
 }
 
 export interface StandaloneMount {
@@ -106,5 +111,14 @@ export function assembleStandaloneApp(
   if (options.dashboard !== undefined) mounts.push({ prefix: '/', app: options.dashboard });
   if (options.observability !== undefined) mounts.push({ prefix: observabilityPrefix, app: options.observability });
   mounts.push({ prefix: '/', app: options.leakReport });
-  return assembleGatedRoot(controller, mounts, standaloneGates(options));
+  const updateNotice = options.updateNotice;
+  const notices: GateMount[] = updateNotice === undefined ? [] : [{
+    prefixes: [controlPrefix],
+    middleware: async (c, next) => {
+      await next();
+      const value = updateNotice();
+      if (value !== undefined && hasGateDecision(c)) c.header(UPDATE_HEADER, value);
+    },
+  }];
+  return assembleGatedRoot(controller, mounts, [...standaloneGates(options), ...notices]);
 }

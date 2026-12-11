@@ -11,14 +11,13 @@
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -27,7 +26,7 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "openai/gpt-6-astra",
+        "model": "openai/gpt-5.5",
         "input": [
           {
             "type": "message",
@@ -81,7 +80,7 @@
         "object": "response",
         "id": "resp_fixture",
         "created_at": 1,
-        "model": "gpt-6-astra",
+        "model": "gpt-5.5",
         "status": "completed",
         "output": [
           {

@@ -439,6 +439,8 @@ async function startCompiledGatewayTarget({
   memberProof,
   captureObserver,
   captureRequest,
+  onRequest,
+  onCost,
   credentialHosts,
   replayReady = new Set(),
 }: TargetOptions) {
@@ -460,7 +462,7 @@ async function startCompiledGatewayTarget({
   await assertGatewayDistCurrent();
   const [
     { PROVIDER_DESCRIPTORS },
-    { computeMasterKeyVerifier, mintVirtualKey },
+    { computeMasterKeyVerifier, createObservabilityRecorder, mintVirtualKey },
     {
       createCompiledGatewayApp,
       createCompiledGatewayDepsFromStore,
@@ -577,11 +579,26 @@ async function startCompiledGatewayTarget({
           }),
     logger: (entry) => {
       if (debug) console.error(`[gateway-compiled] ${JSON.stringify(entry)}`);
+      onRequest?.(entry);
       if (admissionLogPath === undefined) return;
       const record = admissionRecordFromGatewayEntry(entry);
       if (record !== undefined) appendAdmissionRecord(admissionLogPath, record);
     },
-    observabilityEnabled: false,
+    observabilityEnabled: onCost !== undefined,
+    ...(onCost === undefined
+      ? {}
+      : {
+          observability: createObservabilityRecorder({
+            otelDrains: [
+              {
+                export: (_payload, call) => {
+                  if (call !== undefined && "terminal" in call)
+                    onCost(call.terminal.costUsd ?? 0);
+                },
+              },
+            ],
+          }),
+        }),
     state: {
       config: {
         server: {
@@ -643,7 +660,7 @@ async function startCompiledGatewayTarget({
       },
     };
   }
-  const { app } = createCompiledGatewayApp({
+  const { app, runtime } = createCompiledGatewayApp({
     ...(tagDeployments
       ? {
           ...deps,
@@ -686,6 +703,12 @@ async function startCompiledGatewayTarget({
         }
       : {}),
     bearer: virtual.token,
+    clientProfile: (model: string, clientDialectId: string) =>
+      [...runtime.discovery(), ...runtime.modelGroupDiscovery()].find(
+        (entry) =>
+          entry.publicModelId === model &&
+          entry.clientDialectId === clientDialectId,
+      )?.clientProfile,
     expectedReleaseEnvironment: "local",
     providerMode: live ? "live" : "proxy",
     stop: async () => {

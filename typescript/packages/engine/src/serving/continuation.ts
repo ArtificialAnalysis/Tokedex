@@ -29,7 +29,7 @@ export function continuationRoot(target: CompiledRouteTarget): ContinuationRoot 
     const { group } = target;
     return {
       tenantId: group.tenantId, configurationRevision: group.configurationRevision, configurationContentDigest: group.configurationContentDigest,
-      publicModelId: group.publicModelId, groups: [group],
+      publicModelId: group.publicModelId, groups: target.alternate === undefined ? [group] : [group, target.alternate],
     };
   }
   const { modelGroup } = target;

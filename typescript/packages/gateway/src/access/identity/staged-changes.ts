@@ -44,10 +44,10 @@ import { gateDecision } from '../control-gate.js';
 import { managementKeyAuthority, userGrants } from '../principal-grants.js';
 import type { AccessModel } from '../snapshot-builder.js';
 import { documentOf, findWorkspace } from '../workspaces/document.js';
-import { canonicalBindings } from '../workspaces/model.js';
+import { bindingView, canonicalBindings } from '../workspaces/model.js';
 import { reviewJson } from '../workspaces/review.js';
 import type { BindingsChange, WorkspaceRoutes } from '../workspaces/routes.js';
-import { exactBinding, parseStageBody, parseStoredEdit, resolveBatch, storedEdit, type StagedEdit } from '../workspaces/staged-bindings.js';
+import { parseStageBody, parseStoredEdit, resolveBatch, storedEdit, type StagedEdit } from '../workspaces/staged-bindings.js';
 import { displayUserCode, newUserCode, normalizeUserCode } from './cli-sign-in.js';
 import type { IdentityContext } from './context.js';
 
@@ -321,7 +321,8 @@ export function createStagedChanges(identity: IdentityContext, options: StagedCh
     const acceptedAt = slot.body.codeAcceptedAt;
     const confirm = () => new AccessApiError('reauthentication_required', 'confirm it is you, after reading this change, to approve it');
     if (acceptedAt === null || !(authenticatedAt > acceptedAt)) throw confirm();
-    const id = `${principal.userId}.${authenticatedAt}`;
+    // One provider login is one sign-in, however many stamps a clock ahead of ours gave it.
+    const id = `${principal.userId}.${principal.via.login ?? authenticatedAt}`;
     // Twice the step-up window: an approve the gate let through at the window's end still finds the claim.
     const claim = { namespace: CLAIM_NAMESPACE, kind: CLAIM_KIND, id, parentId: null, body: { stagedId: slot.body.id }, expiresAt: iso(authenticatedAt + 2 * STEP_UP_WINDOW_MS) };
     if (await store.putIfAbsent(claim) !== undefined) return;
@@ -331,7 +332,7 @@ export function createStagedChanges(identity: IdentityContext, options: StagedCh
 
   function changeOf(body: StagedBody, extra: Pick<BindingsChange, 'acknowledge'> & Partial<Pick<BindingsChange, 'nonce'>>): BindingsChange {
     return {
-      edits: body.edits.map((edit) => ({ workspaceId: edit.workspaceId, bindings: edit.bindings.map((binding) => exactBinding(binding)), expectedBase: edit.base })),
+      edits: body.edits.map((edit) => ({ workspaceId: edit.workspaceId, bindings: edit.bindings.map(bindingView), expectedBase: edit.base })),
       staged: { id: body.id, stagedBy: body.stagedBy, stagedAt: body.stagedAt },
       ...extra,
     };
@@ -480,8 +481,8 @@ export function createStagedChanges(identity: IdentityContext, options: StagedCh
             workspaceId: edit.workspaceId,
             name: workspace?.name ?? edit.workspaceId,
             slug: workspace?.slug ?? null,
-            before: workspace === undefined || !admitted(edit.workspaceId) ? null : canonicalBindings(workspace.idpBindings).map((binding) => exactBinding(binding, shownBinding)),
-            bindings: edit.bindings.map((binding) => exactBinding(binding, shownBinding)),
+            before: workspace === undefined || !admitted(edit.workspaceId) ? null : canonicalBindings(workspace.idpBindings).map(shownBinding),
+            bindings: edit.bindings.map(shownBinding),
           };
         }),
         token: { id: slot.body.stagedBy.keyId, name: model.records.get(slot.body.stagedBy.keyId)?.name ?? null },

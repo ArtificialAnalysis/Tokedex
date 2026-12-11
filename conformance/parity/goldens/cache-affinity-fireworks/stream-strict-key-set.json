@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "input": "Hello",
           "prompt_cache_key": "会話 fixture",
           "stream": true
@@ -23,9 +23,9 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b--default",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
           "x-tokedex-provider": "fireworks",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -39,7 +39,7 @@
                 "id": "$identity-0",
                 "object": "response",
                 "created_at": 1,
-                "model": "nvidia/nemotron-3.5-lightning",
+                "model": "deepseek/deepseek-v4.1-flash-1017",
                 "status": "in_progress",
                 "output": []
               }
@@ -151,7 +151,7 @@
                 "object": "response",
                 "created_at": 1,
                 "completed_at": 1767225600,
-                "model": "nvidia/nemotron-3.5-lightning",
+                "model": "deepseek/deepseek-v4.1-flash-1017",
                 "status": "completed",
                 "output": [
                   {
@@ -192,7 +192,7 @@
       "method": "POST",
       "url": "https://api.fireworks.ai/inference/v1/chat/completions",
       "body": {
-        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
         "messages": [
           {
             "role": "user",
@@ -206,7 +206,7 @@
       },
       "headers": {
         "content-type": "application/json",
-        "x-session-affinity": "3c8b83906d9137351b21d742716606492c9327929e047d5b6e3318b083bbb94e"
+        "x-session-affinity": "83a595d06970b3a80fabfacbfd594d25931b99c245d461bc6dc31fbff66aecc6"
       },
       "headerNames": [
         "authorization",
@@ -222,7 +222,7 @@
         "response": {
           "created_at": 1,
           "id": "$identity-0",
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "object": "response",
           "output": [],
           "status": "in_progress"
@@ -313,7 +313,7 @@
           "completed_at": "$clock",
           "created_at": 1,
           "id": "$identity-0",
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "object": "response",
           "output": [
             {
@@ -349,5 +349,5 @@
       }
     ]
   },
-  "caseDigest": "930b63cf9196157a641bb008de42249f1ebe22cce5d944e4a7cc0d835958b1c1"
+  "caseDigest": "8cc92c2c57ce37a961142747d094aaab8bcb253cbbdf1b54de69cb03f56df6f5"
 }

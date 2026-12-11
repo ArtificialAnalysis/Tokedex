@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "usage/chat-on-a-compatible-host-refuses-a-reasoning-content-that-disagrees-with-reasoning",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_upstream_response",
+            "message": "upstream returned an invalid response",
+            "type": "api_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "invalid_upstream_response",
+      "message": "upstream returned an invalid response",
+      "type": "api_error"
+    }
+  },
+  "caseDigest": "e20a5a7ac1c81a2e108a37efd13e939717cdfc5e4c4d8b9e575e4cd19be14b0a"
+}

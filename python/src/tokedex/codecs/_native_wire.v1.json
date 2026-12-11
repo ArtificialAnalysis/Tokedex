@@ -221,6 +221,16 @@
             }
           ]
         },
+        "prompt_cache_key": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "response_format": {
           "anyOf": [
             {

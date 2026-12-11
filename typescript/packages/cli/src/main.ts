@@ -26,6 +26,7 @@ import { configAuth, configObservability, configShow, profileIdentities, profile
 import { identitySettingsShow, ssoProvidersCheck, ssoProvidersList, ssoProvidersScimList } from './identity.js';
 import { callsList, eventsList, eventsShow, eventsStream, tracesList, tracesShow } from './observability.js';
 import { configureRequestDeadline, withRequestDeadlines } from './deadline.js';
+import { printUpdateNotice, withUpdateNotices } from './update-notice.js';
 
 export interface OutputStreams {
   stdout: (text: string) => void;
@@ -250,7 +251,7 @@ export function outputAbandoned(): boolean {
 export async function run(argv: readonly string[], streams: OutputStreams = {
   stdout: stdoutText, stderr: (text) => { handleOutputErrors(); process.stderr.write(text); }, stdoutLine,
 }, environment: Readonly<Record<string, string | undefined>> = process.env): Promise<ExitCode> {
-  return withRequestDeadlines(() => runCommand(argv, streams, environment));
+  return withRequestDeadlines(() => withUpdateNotices(() => runCommand(argv, streams, environment)));
 }
 
 async function runCommand(argv: readonly string[], streams: OutputStreams,
@@ -332,6 +333,8 @@ async function runCommand(argv: readonly string[], streams: OutputStreams,
     else if (parsed.node.operation?.id === 'open' && !json) output = `${String(data.url)}\n`;
     else output = `${JSON.stringify(envelope, null, 2)}\n`;
     streams.stdout(output);
+    // Doctor and auth status report the notice in their output, every time.
+    if (!parsed.help && !['doctor', 'auth.status'].includes(parsed.node.operation?.id ?? '')) printUpdateNotice(environment, streams.stderr);
     if (!parsed.help && parsed.node.operation?.id === 'doctor' &&
       ((data.connection as { ok?: unknown }).ok !== true || (data.login as { ok?: unknown }).ok !== true)) return 1;
     return 0;

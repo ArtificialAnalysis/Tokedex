@@ -311,7 +311,9 @@ describe('provider-hosted custom models', () => {
     const chat = onChatWithEffort.find((group) => group.operation.providerDialectId === 'openai.chat-completions'
       && providerOf(group).providerId !== providerOf(responses).providerId)!;
     assert.ok(chat);
-    assert.notEqual(responses.projectionContract.projectionContractId, chat.projectionContract.projectionContractId);
+    // The default Chat projection carries a Responses target's effort, so both use it.
+    assert.equal(responses.projectionContract.projectionContractId, openAiChatDialectBinding().projectionContractId);
+    assert.equal(chat.projectionContract.projectionContractId, openAiChatDialectBinding().projectionContractId);
     const publicModelId = 'hosted/combined-effort';
     const combined = compileOperatorAuthority([chat, responses].map((group) => {
       const model = providerOf(group).model;

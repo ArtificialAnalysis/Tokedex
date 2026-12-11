@@ -195,6 +195,11 @@ export function createOpenAiChatPublicEventProjector(
         if (event.type === "response.output_item.done") details = carried.details;
         visible = { ...wrapped, event: { ...event, item: carried.item } } as ModelStreamEvent;
       } else if ("response" in event) {
+        // State a later turn must return in place cannot follow visible output.
+        const held = event.response.output.findIndex((item, index, output) =>
+          chatReasoningCarrier(item, 0).details.length > 0 && output.slice(0, index).some((earlier) => earlier.type !== "reasoning"));
+        if (held >= 0)
+          throw new FidelityError([{ path: `$.responses[0].output[${held}]`, feature: "interleaved reasoning", fidelity: "unsupported" }]);
         visible = { ...wrapped, event: { ...event, response: { ...event.response, output: event.response.output.map((item) => chatReasoningCarrier(item, 0).item) } } } as ModelStreamEvent;
       }
       detailIndex += details.length;

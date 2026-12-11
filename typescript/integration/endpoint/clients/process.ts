@@ -28,7 +28,16 @@ export type ProcessOptions = {
   shutdownTimeoutMs?: number;
   /** Whether a stdout line is the client's terminal failure event. */
   terminalFailureEvent?: (line: string) => boolean;
-  /** How long the client may run on after its terminal failure event. */
+  /**
+   * The exit code a stdout line announces as the client's last word. A client
+   * that announced its exit and is still running a grace period later is
+   * stopped and settles as the exit it announced.
+   */
+  announcedExit?: (line: string) => number | undefined;
+  /**
+   * How long the client may run on after its terminal failure event, or after
+   * it announced its exit.
+   */
   exitGraceMs?: number;
 };
 import { spawn } from "node:child_process";
@@ -87,6 +96,11 @@ class AgentCliSmokeError extends Error {
   readonly diagnosticTail: string | undefined;
   /** The client printed its terminal failure event and then did not exit. */
   readonly exitHang: boolean;
+  /**
+   * The client announced this failed exit, then was stopped for not exiting.
+   * It fails as the exit it announced; this only marks that it lingered.
+   */
+  readonly lingered: boolean;
 
   constructor(
     message: string,
@@ -94,14 +108,21 @@ class AgentCliSmokeError extends Error {
     {
       diagnosticTail,
       exitHang = false,
-    }: { diagnosticTail?: string; exitHang?: boolean } = {},
+      lingered = false,
+    }: { diagnosticTail?: string; exitHang?: boolean; lingered?: boolean } = {},
   ) {
     super(message);
     this.name = "AgentCliSmokeError";
     this.output = output;
     this.diagnosticTail = diagnosticTail;
     this.exitHang = exitHang;
+    this.lingered = lingered;
   }
+}
+
+/** How runProcess reports a client that exited unsuccessfully. */
+function failedMessage(command: string, exit: string, output: string) {
+  return `${command} failed (${exit}): ${output.slice(-4_000)}`;
 }
 
 function redact(value: unknown, secrets: string[] = []) {
@@ -194,6 +215,7 @@ function runProcess(
     processTimeoutMs = PROCESS_TIMEOUT_MS,
     shutdownTimeoutMs = PROCESS_SHUTDOWN_TIMEOUT_MS,
     terminalFailureEvent = undefined,
+    announcedExit = undefined,
     exitGraceMs = EXIT_GRACE_MS,
   }: ProcessOptions = {},
 ): Promise<{ output: string }> {
@@ -231,6 +253,9 @@ function runProcess(
     let shutdownTimeout: ReturnType<typeof setTimeout> | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let exitGrace: ReturnType<typeof setTimeout> | undefined;
+    // The exit code the client announced, once it was stopped for lingering.
+    let stoppedAfterExit: number | undefined;
+    let announced = false;
     let pendingLine = "";
     function abort() {
       requestStop(new AgentCliSmokeError(`${command} was interrupted`));
@@ -275,8 +300,27 @@ function runProcess(
       shutdownTimeout = setTimeout(() => {
         terminateProcessTree(child, "SIGKILL");
         detachOutput();
-        finish(stoppedError());
+        finishStopped();
       }, shutdownTimeoutMs);
+    };
+    // A stopped client settles as the exit it announced, if it announced one.
+    const finishStopped = () => {
+      if (stoppedAfterExit === undefined) {
+        finish(stoppedError());
+        return;
+      }
+      const output = redact(Buffer.concat(chunks).toString("utf8"), secrets);
+      if (stoppedAfterExit === 0) {
+        finish(undefined, { output });
+        return;
+      }
+      finish(
+        new AgentCliSmokeError(
+          failedMessage(command, `exit ${String(stoppedAfterExit)}`, output),
+          output,
+          { lingered: true },
+        ),
+      );
     };
     const stoppedError = () => {
       const stopped = stopError as AgentCliSmokeError;
@@ -288,20 +332,42 @@ function runProcess(
         exitHang: stopped.exitHang,
       });
     };
-    const watchTerminalEvent = (chunk: Buffer) => {
-      if (terminalFailureEvent === undefined || exitGrace !== undefined) return;
+    const watchExitEvents = (chunk: Buffer) => {
+      if (
+        announced ||
+        (terminalFailureEvent === undefined && announcedExit === undefined)
+      )
+        return;
       const lines = (pendingLine + chunk.toString("utf8")).split("\n");
       pendingLine = lines.pop() ?? "";
-      if (!lines.some((line) => terminalFailureEvent(line))) return;
-      exitGrace = setTimeout(() => {
-        requestStop(
-          new AgentCliSmokeError(
-            `${command} did not exit ${String(exitGraceMs)} ms after its terminal failure event`,
-            undefined,
-            { exitHang: true },
-          ),
-        );
-      }, exitGraceMs);
+      for (const line of lines) {
+        const code = announcedExit?.(line);
+        if (code !== undefined) {
+          // The client's last word replaces any failure grace already running.
+          announced = true;
+          clearTimeout(exitGrace);
+          exitGrace = setTimeout(() => {
+            stoppedAfterExit = code;
+            requestStop(
+              new AgentCliSmokeError(
+                `${command} did not exit ${String(exitGraceMs)} ms after announcing exit ${String(code)}`,
+              ),
+            );
+          }, exitGraceMs);
+          return;
+        }
+        if (exitGrace === undefined && terminalFailureEvent?.(line) === true) {
+          exitGrace = setTimeout(() => {
+            requestStop(
+              new AgentCliSmokeError(
+                `${command} did not exit ${String(exitGraceMs)} ms after its terminal failure event`,
+                undefined,
+                { exitHang: true },
+              ),
+            );
+          }, exitGraceMs);
+        }
+      }
     };
     const append = (chunk: Buffer, streamChunks: Buffer[]) => {
       if (stopError !== undefined) {
@@ -329,7 +395,7 @@ function runProcess(
     };
     const appendStdout = (chunk: Buffer) => {
       append(chunk, stdoutChunks);
-      if (stopError === undefined) watchTerminalEvent(chunk);
+      if (stopError === undefined) watchExitEvents(chunk);
     };
     const appendStderr = (chunk: Buffer) => append(chunk, stderrChunks);
     child.stdout?.on("data", appendStdout);
@@ -345,7 +411,7 @@ function runProcess(
     child.once("close", (code, exitSignal) => {
       const output = redact(Buffer.concat(chunks).toString("utf8"), secrets);
       if (stopError !== undefined) {
-        finish(stoppedError());
+        finishStopped();
         return;
       }
       if (code === 0) {
@@ -354,7 +420,13 @@ function runProcess(
       }
       finish(
         new AgentCliSmokeError(
-          `${command} failed (${exitSignal === null ? `exit ${String(code)}` : `signal ${exitSignal}`}): ${output.slice(-4_000)}`,
+          failedMessage(
+            command,
+            exitSignal === null
+              ? `exit ${String(code)}`
+              : `signal ${exitSignal}`,
+            output,
+          ),
           output,
         ),
       );
@@ -385,7 +457,9 @@ export {
   AgentCliSmokeError,
   LOCAL_BYPASS,
   anySignal,
+  redact,
   runProcess,
   smokeEnvironment,
+  terminateProcessTree,
   timedOutMessage,
 };

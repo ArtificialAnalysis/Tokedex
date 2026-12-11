@@ -34,9 +34,31 @@ import {
   egressFailure,
   startEgressGuard,
 } from "./codex-egress.ts";
-import { clientEnvironment } from "./environment.ts";
+import {
+  clientEnvironment,
+  evidenceReading,
+  setupHeader,
+} from "./environment.ts";
 import { anySignal, runProcess, timedOutMessage } from "./process.ts";
 import type { MatrixCell, ExecutionContext } from "./types.ts";
+
+/** Codex's model settings, as the dashboard's setup states them. */
+function codexModelArguments({ modelSettings }: ExecutionContext) {
+  if (modelSettings === undefined) return [];
+  const { effort, reasoningSummary, subAgents } = modelSettings;
+  return [
+    ...(effort === undefined
+      ? []
+      : [
+          `model_reasoning_effort="${effort}"`,
+          `plan_mode_reasoning_effort="${effort}"`,
+        ]),
+    `model_reasoning_summary="${reasoningSummary}"`,
+    'web_search="disabled"',
+    ...(subAgents ? [] : ["features.multi_agent=false"]),
+  ].flatMap((setting) => ["-c", setting]);
+}
+
 async function executeCodex(
   cell: MatrixCell,
   context: ExecutionContext,
@@ -62,7 +84,9 @@ async function executeCodex(
     "-c",
     'model_providers.aa_local.wire_api="responses"',
     "-c",
-    `model_providers.aa_local.http_headers={"x-tokedex-fidelity-policy"="${cell.fidelity}"}`,
+    `model_providers.aa_local.http_headers={${setupHeader(cell, context)
+      .map((part) => `"${part}"`)
+      .join("=")}}`,
     "-c",
     "model_providers.aa_local.request_max_retries=0",
     "-c",
@@ -74,6 +98,7 @@ async function executeCodex(
     ...(context.reasoningEffort
       ? ["-c", `model_reasoning_effort="${context.reasoningEffort}"`]
       : []),
+    ...codexModelArguments(context),
     "-c",
     'shell_environment_policy.exclude=["AA_ROUTER_MATRIX_KEY"]',
     "--disable",
@@ -247,7 +272,10 @@ async function executeCodex(
     ? { clientCompactions: compactions }
     : {};
   const compactionObserved = compactions.length > 0;
-  const { finalAnswerObserved, toolObserved } = codexAgentEvidence(events);
+  const { finalAnswerObserved, toolObserved } = codexAgentEvidence(
+    events,
+    evidenceReading(context),
+  );
   const completedUsage = hasCompletedUsage(events);
   if (!toolObserved || !finalAnswerObserved)
     throw new MatrixError("Codex did not complete the required tool turn", {

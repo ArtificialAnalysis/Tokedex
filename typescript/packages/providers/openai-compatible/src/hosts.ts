@@ -58,6 +58,8 @@ export interface OpenAiCompatibleHost {
   readonly separateReasoningField?: NonNullable<OpenAiChatHostConventions['separateReasoningField']>;
   /** The request header the host's documentation names for keeping a conversation on one cache. */
   readonly promptCacheKeyHeader?: string;
+  /** The host accepts a caller-scoped prompt_cache_key in its Chat request body. */
+  readonly promptCacheKeyBody?: true;
   /** The host also serves OpenAI's Responses wire, at `<pathPrefix>/responses`. */
   readonly responses?: true;
   /** The host's prediction token counts are not OpenAI Predicted Outputs, so usage does not read them. */
@@ -86,6 +88,8 @@ export interface OpenAiCompatibleHost {
   };
   /** The role instructions and developer input are sent as. */
   readonly instructionsRole?: NonNullable<OpenAiChatHostConventions['instructionsRole']>;
+  /** The host reads each leading instruction as its own system turn, so several go as one. */
+  readonly systemMessages?: 'merge-leading';
   /** The documented native field that carries a seed. */
   readonly seedField?: NonNullable<OpenAiChatHostConventions['seedField']>;
   /** The host is sent no `stream_options`. */
@@ -136,8 +140,13 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     pathPrefix: '/v1/openai',
     credential: 'DEEPINFRA_API_KEY',
     reasoningReplayField: 'reasoning_content',
+    // DeepInfra accepts a session key in the Chat body: https://docs.deepinfra.com/chat/prompt-caching
+    promptCacheKeyBody: true,
     // OpenAI's input_audio: bare base64 beside its format; a data URL is refused.
     mediaInput: Object.freeze({ audio: 'input-audio' }),
+    // On 2026-12-09 Qwen3 Next 80B called Codex's tools in 14 of 20 replays with Codex's two
+    // leading instructions as separate messages, and 31 of 32 with them joined into one.
+    systemMessages: 'merge-leading',
   }),
   Object.freeze({
     providerId: 'novita',
@@ -146,6 +155,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.novita.ai',
     pathPrefix: '/openai/v1',
     credential: 'NOVITA_API_KEY',
+    // Refused `developer` on 2026-12-09: "role developer is not allowed".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
     separateReasoningField: 'separate_reasoning',
     maxTokensField: 'max_tokens',
@@ -217,6 +228,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.inference.wandb.ai',
     pathPrefix: '/v1',
     credential: 'COREWEAVE_API_KEY',
+    // Refused `developer` on 2026-12-10: "Unexpected message role" (Qwen3.6 35B A3B's chat template).
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({
@@ -226,6 +239,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.moonshot.ai',
     pathPrefix: '/v1',
     credential: 'MOONSHOT_API_KEY',
+    // Refused `developer` on 2026-12-09: "role 'developer' is not allowed".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
     // Live on 2026-10-30, Moonshot refused a named choice with "tool_choice
     // 'specified' is incompatible with thinking enabled", even with thinking
@@ -253,6 +268,9 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.together.ai',
     pathPrefix: '/v1',
     credential: 'TOGETHERAI_API_KEY',
+    promptCacheKeyBody: true,
+    // Refused `developer` on 2026-12-09: "Unexpected message role (Qwen3.5 9B's chat template)".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({
@@ -271,6 +289,7 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://inference.do-ai.run',
     pathPrefix: '/v1',
     credential: 'DIGITALOCEAN_API_KEY',
+    promptCacheKeyBody: true,
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({
@@ -280,6 +299,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.tokenfactory.nebius.com',
     pathPrefix: '/v1',
     credential: 'NEBIUS_API_KEY',
+    // Refused `developer` on 2026-12-09: "Input should be 'system', 'user', 'assistant' or 'tool'".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({
@@ -289,6 +310,10 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.siliconflow.com',
     pathPrefix: '/v1',
     credential: 'SILICONFLOW_API_KEY',
+    // Refused `developer` on 2026-12-10: "Input tag 'developer' found using 'role' does not match".
+    instructionsRole: 'system',
+    // Refused a second leading system message that day: "System message must be at the beginning".
+    systemMessages: 'merge-leading',
     reasoningReplayField: 'reasoning_content',
     // max_tokens bounds reasoning on Kimi K3.1 Pro.
     maxTokensField: 'max_tokens',
@@ -328,6 +353,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.parasail.io',
     pathPrefix: '/v1',
     credential: 'PARASAIL_API_KEY',
+    // Refused `developer` on 2026-12-10: "Unknown message role 'developer'" (Kimi K3.1 Pro's chat template).
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
     maxTokensField: 'max_tokens',
   }),
@@ -368,6 +395,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://dashscope-intl.aliyuncs.com',
     pathPrefix: '/compatible-mode/v1',
     credential: 'DASHSCOPE_API_KEY',
+    // Refused `developer` on 2026-12-09: "developer is not one of ['system', ...]".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
     // A `required` choice with thinking on was refused with a 400 on 2026-11-14,
     // and on 2026-11-27 was silently ignored (200, plain text, no tool call);
@@ -467,6 +496,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://tinker.thinkingmachines.dev',
     pathPrefix: '/services/tinker-prod/oai/api/v1',
     credential: 'TINKER_API_KEY',
+    // Refused `developer` on 2026-12-09: "Input should be 'system', 'user', 'assistant' or 'tool'".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
   }),
   // Hosts whose Chat reference names only `max_tokens`.
@@ -605,6 +636,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.sarvam.ai',
     pathPrefix: '/v1',
     credential: 'SARVAM_API_KEY',
+    // Refused `developer` on 2026-12-09: "Invalid role 'developer'".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
     maxTokensField: 'max_tokens',
     // Sarvam's schema refuses a content list: "Input should be a valid string".
@@ -618,6 +651,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://api.upstage.ai',
     pathPrefix: '/v1',
     credential: 'UPSTAGE_API_KEY',
+    // Refused `developer` on 2026-12-09: "The 'role' value 'developer' must be one of ['system', ...]".
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning',
     maxTokensField: 'max_tokens',
   }),
@@ -702,6 +737,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
       accessKeyIdReference: 'AWS_BEDROCK_ACCESS_KEY_ID', sessionTokenReference: 'AWS_BEDROCK_SESSION_TOKEN',
       bearerTokenReference: 'AWS_BEDROCK_API_KEY',
     }),
+    // Refused `developer` on 2026-12-10: "Unknown message role: developer" (Ministral 3's chat template).
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning',
     slots: Object.freeze({ region: Object.freeze({ kind: 'host-label', pattern: '^[a-z]{2}(?:-[a-z]+){1,2}-[0-9]{1,2}$' }) }),
     slotResolverRefs: Object.freeze({ region: Object.freeze({ kind: 'environment', reference: 'AWS_BEDROCK_REGION' }) }),
@@ -759,9 +796,11 @@ export function reviewedHostConventions(host: OpenAiCompatibleHost | undefined):
     replayReasoningContentEcho: true,
     customToolsAsStringFunctions: true,
     omitPromptCacheHint: true,
+    ...(host?.promptCacheKeyBody === undefined ? {} : { promptCacheKeyBody: host.promptCacheKeyBody }),
     ...(host?.promptCacheKeyHeader === undefined ? {} : { promptCacheKeyHeader: host.promptCacheKeyHeader }),
     ...(host?.reasoningReplayField === undefined ? {} : { reasoningReplayField: host.reasoningReplayField }),
     ...(host?.instructionsRole === undefined ? {} : { instructionsRole: host.instructionsRole }),
+    ...(host?.systemMessages === undefined ? {} : { systemMessages: host.systemMessages }),
     ...(host?.seedField === undefined ? {} : { seedField: host.seedField }),
     ...(host?.omitStreamOptions === undefined ? {} : { omitStreamOptions: host.omitStreamOptions }),
     ...(host?.stringMessageContent === undefined ? {} : { stringMessageContent: host.stringMessageContent }),

@@ -459,6 +459,12 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         // xAI on the Messages wire: Anthropic-shaped thinking signed by xAI, in its
         // own domain, because neither host can read the other's signature.
         "xai.messages.conversation" => Some(&["anthropic.thinking", "anthropic.redacted_thinking"]),
+        // Meta serves Muse on the Messages wire under its own signature custody.
+        "meta.messages.conversation" => {
+            Some(&["anthropic.thinking", "anthropic.redacted_thinking"])
+        }
+        // Z.ai serves GLM on the Messages wire under its own signature custody.
+        "zai.messages.conversation" => Some(&["anthropic.thinking", "anthropic.redacted_thinking"]),
         "google.generate-content.conversation" => Some(&["google.thought_signature"]),
         // Gemini on Vertex holds its own domain; Claude on Vertex shares Anthropic's.
         "vertex.generate-content.conversation" => Some(&["google.thought_signature"]),

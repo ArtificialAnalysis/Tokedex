@@ -12,8 +12,6 @@ import {
   customToolUnadmitted,
 } from "../mock/copilot-admission.ts";
 import { admissionRefusals } from "../mock/scope.ts";
-import { integrationDisposition } from "../report/classify.ts";
-import type { DispositionRow } from "../report/types.ts";
 
 type DeploymentFacts = Partial<
   Pick<
@@ -22,6 +20,8 @@ type DeploymentFacts = Partial<
     | "degradationIds"
     | "approximatedPaths"
     | "reasoningEffortValues"
+    | "requiresExplicitToolChoice"
+    | "groupId"
     | "providerId"
     | "providerDialectId"
   >
@@ -208,55 +208,24 @@ test("strict Copilot reports the custom tool when another member in the same Gro
   }
 });
 
-test("Copilot's Responses grammar tool requires the exact predispatch refusal on the reviewed string-function bridge", () => {
+test("Copilot's Responses grammar tool is served at best effort on the reviewed string-function bridge", () => {
   const cell = {
     ...copilotToolTurn,
     protocol: "responses",
     fidelity: "best_effort",
   };
+  // The bridge carries the grammar in the one-string parameter's description.
+  // An effort domain with medium, so only the grammar tool is at stake.
   const route = routeOf({
+    reasoningEffortValues: ["medium"],
     capabilities: [FUNCTION],
     degradationIds: [STRING_APPROXIMATION],
     providerId: "xai",
     providerDialectId: "openai.responses",
   });
-  for (const target of ["gateway", "worker"] as const) {
-    const rules = admissionRefusals(cell, route, target);
-    assert.equal(rules.length, 1);
-    const row: DispositionRow = {
-      ...cell,
-      classification: "sdk_ir_fidelity_failure",
-      target_kind: `${target}-compiled`,
-      target_runtime: "compiled",
-      fidelity_header: "honoured",
-      http_status: 422,
-      provider_dispatched: false,
-      reason:
-        "422 request cannot be represented by this deployment without losing required state: $.tools[4].format",
-    };
-    assert.deepEqual(integrationDisposition(row, rules), {
-      green: true,
-      outcome: "expected_fidelity_rejection",
-    });
-    for (const change of [
-      { http_status: 400 },
-      { provider_dispatched: true },
-      { provider_dispatched: "unknown" },
-      {
-        reason:
-          "422 request cannot be represented by this deployment without losing required state: $.tools[4]",
-      },
-      {
-        reason:
-          "422 request cannot be represented by this deployment without losing required state: $.tools[0].format",
-      },
-      { client: "stirrup-agent" },
-    ] as const)
-      assert.equal(
-        integrationDisposition({ ...row, ...change }, rules).green,
-        false,
-      );
-  }
+  for (const target of ["gateway", "worker"] as const)
+    assert.deepEqual(admissionRefusals(cell, route, target), []);
+  // Without a function roundtrip there is no bridge, so the tool is unadmitted.
   const noFunctions = routeOf({
     degradationIds: [STRING_APPROXIMATION],
     providerId: "xai",
@@ -268,28 +237,55 @@ test("Copilot's Responses grammar tool requires the exact predispatch refusal on
     ),
     ["unsupported"],
   );
-  for (const changed of [
-    routeOf({
-      // An effort domain with medium, so only the grammar tool is at stake.
-      reasoningEffortValues: ["medium"],
-      capabilities: [FUNCTION],
-      degradationIds: [STRING_APPROXIMATION],
-      providerId: "fixture-provider",
-      providerDialectId: "openai.responses",
-    }),
-    routeOf({
-      reasoningEffortValues: ["medium"],
-      capabilities: [FUNCTION],
-      degradationIds: [STRING_APPROXIMATION],
-      providerId: "xai",
-      providerDialectId: "openai.chat-completions",
-    }),
-    routeOf({
-      reasoningEffortValues: ["medium"],
-      capabilities: [FUNCTION],
-      providerId: "xai",
-      providerDialectId: "openai.responses",
-    }),
-  ])
-    assert.deepEqual(admissionRefusals(cell, changed, "gateway"), []);
+});
+
+test("implicit tool choice is refused before dispatch only when every candidate requires an explicit choice", () => {
+  const mandatory = {
+    requiresExplicitToolChoice: true as const,
+    capabilities: [FUNCTION],
+  };
+  for (const client of ["copilot-cli", "stirrup-agent"]) {
+    for (const scenario of ["agent-tool-turn", "agent-native-compaction"]) {
+      const cell = { ...copilotToolTurn, client, scenario };
+      const rules = admissionRefusals(cell, routeOf(mandatory), "gateway");
+      assert.deepEqual(
+        rules.map((rule) => [rule.status, rule.paths, rule.unservedOnly]),
+        [[422, ["$.toolChoice"], true]],
+      );
+      assert.ok(
+        !admissionRefusals(
+          cell,
+          routeOf(mandatory, { capabilities: [FUNCTION] }),
+          "gateway",
+        ).some((rule) => rule.unservedOnly),
+      );
+    }
+  }
+});
+
+test("an exact custom tool candidate on another Group serves a strict router request", () => {
+  const approximate = {
+    groupId: "approximate",
+    capabilities: [FUNCTION, CUSTOM],
+    reasoningEffortValues: ["medium"],
+    degradationIds: [STRING_APPROXIMATION],
+  };
+  const exact = {
+    groupId: "exact",
+    capabilities: [FUNCTION, CUSTOM],
+    reasoningEffortValues: ["medium"],
+  };
+  assert.deepEqual(
+    admissionRefusals(copilotToolTurn, routeOf(approximate, exact), "gateway"),
+    [],
+  );
+  const refuses = admissionRefusals(
+    copilotToolTurn,
+    routeOf(approximate, { ...exact, reasoningEffortValues: ["low"] }),
+    "gateway",
+  );
+  assert.deepEqual(
+    refuses.map((rule) => rule.publicReason),
+    ["tool-requires-best-effort"],
+  );
 });

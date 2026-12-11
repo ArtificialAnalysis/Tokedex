@@ -29,95 +29,29 @@
         }
       },
       "response": {
-        "status": 200,
+        "status": 422,
         "headers": {
-          "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "chat-latest",
-          "x-tokedex-provider": "openai",
-          "x-tokedex-strategy": "routing.single.v1"
+          "content-type": "application/json"
         },
         "body": {
-          "id": "upstream-fixture",
-          "object": "chat.completion",
-          "created": 1767225600,
-          "model": "fixture-chat",
-          "choices": [
-            {
-              "index": 0,
-              "message": {
-                "role": "assistant",
-                "content": "ready λ"
-              },
-              "finish_reason": "stop",
-              "logprobs": null
-            }
-          ],
-          "usage": {
-            "prompt_tokens": 3,
-            "completion_tokens": 2,
-            "total_tokens": 5
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there",
+            "type": "invalid_request_error"
           }
         }
       }
     }
   ],
-  "upstream": [
-    {
-      "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
-      "body": {
-        "model": "chat-latest",
-        "messages": [
-          {
-            "role": "user",
-            "content": [
-              {
-                "type": "file",
-                "file": {
-                  "file_id": "file-fixture"
-                }
-              }
-            ]
-          }
-        ],
-        "max_completion_tokens": 64,
-        "stream": false
-      },
-      "headers": {
-        "content-type": "application/json"
-      },
-      "headerNames": [
-        "authorization",
-        "content-type"
-      ]
-    }
-  ],
+  "upstream": [],
   "outcome": {
-    "accepted": true,
-    "result": {
-      "choices": [
-        {
-          "finish_reason": "stop",
-          "index": 0,
-          "logprobs": null,
-          "message": {
-            "content": "ready λ",
-            "role": "assistant"
-          }
-        }
-      ],
-      "created": "$clock",
-      "id": "upstream-fixture",
-      "model": "fixture-chat",
-      "object": "chat.completion",
-      "usage": {
-        "completion_tokens": 2,
-        "prompt_tokens": 3,
-        "total_tokens": 5
-      }
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there",
+      "type": "invalid_request_error"
     }
   },
-  "caseDigest": "7296127cb480ee27fec863b7e6ad4665b46fbfb09d2588ca439715a6d6a18583"
+  "caseDigest": "1f62a8e019e3afb0c21730ccd3e45229b6ce2f8f1dc63ac1a2bc18abab632102"
 }

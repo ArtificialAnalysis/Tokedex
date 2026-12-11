@@ -30,6 +30,8 @@ export function compactAuthoringGroups(authoring: CompiledGatewayAuthoring, grou
     const group = tenant.deploymentGroups.find((entry) => entry.groupId === id);
     if (group === undefined) throw new Error(`unknown fixture DeploymentGroup ${id}`);
     for (const rule of group.routing.fallbackRules) for (const target of rule.fallbackGroupIds) selected.add(target);
+    for (const route of group.routing.capabilityRoutes ?? []) selected.add(route.groupId);
+    if (group.routing.whenUnavailableGroupId !== undefined) selected.add(group.routing.whenUnavailableGroupId);
   }
   const deploymentGroups = tenant.deploymentGroups.filter((group) => selected.has(group.groupId));
   const deploymentIds = new Set(deploymentGroups.flatMap((group) => group.deploymentIds));

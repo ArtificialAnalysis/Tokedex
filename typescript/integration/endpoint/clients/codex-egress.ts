@@ -40,6 +40,8 @@ async function startEgressGuard(targetBaseUrl: string) {
   });
   server.on("connect", (request, socket) => {
     attempts.push(String(request.url));
+    // A client may reset the refused tunnel before reading the refusal.
+    socket.on("error", () => {});
     socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
   });
   await new Promise<void>((resolve) => {

@@ -4,7 +4,7 @@ import { restoreBuildValidatedCompiledGroups } from '@tokedex/engine/internal/bu
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { createBuildValidatedRuntimeComposition, createRuntimeComposition } from './runtime-composition.js';
 import { restoreWorkerArtifact, type PackedWorkerArtifact, type WorkerArtifactData } from './worker-artifact-data.js';
-import { attachInstalledRouters } from './installed-routers.js';
+import { restoreInstalledRouters } from './installed-routers.js';
 
 export { resolveAuthProfile, trustedBindingCredentials, workloadIdentityOf } from './trusted-adapters.js';
 export { installedRouterAddresses } from './installed-routers.js';
@@ -38,8 +38,11 @@ export const getCompiledProviderConfiguration = () => getWorkerRuntime().compile
 export const getModelMetadataSnapshot = () => getWorkerRuntime().modelMetadata!;
 
 export function getWorkerCompiledPlan(): AdmittedCompiledGroupPlan {
-  return plan ??= attachInstalledRouters(restoreBuildValidatedCompiledGroups(getWorkerRuntime().compiled,
-    data!.groups, createBuildValidatedRuntimeComposition(getWorkerRuntime())));
+  if (plan !== undefined) return plan;
+  const runtime = getWorkerRuntime();
+  if (data!.routers === undefined) throw new Error('Worker catalogue was not prepared with its installed routers');
+  return plan = restoreInstalledRouters(restoreBuildValidatedCompiledGroups(runtime.compiled,
+    data!.groups, createBuildValidatedRuntimeComposition(runtime)), data!.routers);
 }
 
 /** Caller-supplied configurations always take full ordinary validation and Group admission. */

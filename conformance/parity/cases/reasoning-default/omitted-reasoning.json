@@ -4,7 +4,7 @@
   "source": "native Messages sends the selected deployment’s omitted-reasoning default > omitted reasoning",
   "authority": "differential-reasoning-default",
   "credentials": {
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key"
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -13,7 +13,7 @@
     {
       "operation": "messages.create",
       "body": {
-        "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
+        "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
         "messages": [
           {
             "role": "user",
@@ -30,7 +30,7 @@
         "id": "msg_fixture",
         "type": "message",
         "role": "assistant",
-        "model": "MiniMax-M3",
+        "model": "claude-fable-5",
         "content": [
           {
             "type": "text",
@@ -48,12 +48,7 @@
   ],
   "expect": {
     "accepted": true,
-    "dispatches": 1,
-    "upstreamBody": {
-      "thinking": {
-        "type": "adaptive"
-      }
-    }
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

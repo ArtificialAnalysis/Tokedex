@@ -38,6 +38,42 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "We need to parse the user's request. The user says: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA context-filler-731 context-filler-731 ... END INERT DATA.\"\n\nIt seems they are providing a block of text called \"INERT DATA\" and then saying \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\" So we need to output exactly \"READY\". However, let's read carefully.\n\nThe message:\n\n<current_datetime>2026-12-09T08:02:46.187+00:00</current_datetime>\n\nThis is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA context-filler-731 context-filler-731 ... (multiple times) ... END INERT DATA.\n\nSo basically they want us to ignore that content and just answer \"READY\". There's also instructions about not quoting etc. So final response should be exactly \"READY\". But ensure no extra whitespace? Usually should be exactly \"READY\". Also check if there could be any nuance: \"Read it, but do not quote, summarize, preserve, or discuss it.\" Means we must accept that we will read it but not provide any analysis. Then \"Reply with only READY.\" So a single word response. So we output \"READY\".",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_40c1c6dd925a05c4",
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

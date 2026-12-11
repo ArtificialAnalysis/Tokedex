@@ -111,6 +111,28 @@ function neverGenerate(): string {
   assert.fail('a master key was generated even though one was supplied');
 }
 
+describe('runMasterKeyRotate: interactive with TOKEDEX_MASTER_KEY_SAVE=off', () => {
+  it('refuses without the env var, generating and showing nothing', async () => {
+    await assert.rejects(
+      runMasterKeyRotate(neverAsk, seededState(), { env: hermeticEnv({ TOKEDEX_MASTER_KEY_SAVE: 'off' }), interactive: true, generate: neverGenerate, print: () => assert.fail('printed') }),
+      /TOKEDEX_MASTER_KEY_SAVE is off, so `master-key rotate` requires TOKEDEX_MASTER_KEY.*Nothing was changed/su,
+    );
+  });
+
+  it('takes the env var without showing it or asking for it again', async () => {
+    const printed: string[] = [];
+    const result = await runMasterKeyRotate(neverAsk, seededState(), {
+      env: hermeticEnv({ TOKEDEX_MASTER_KEY_SAVE: 'off', [MASTER_KEY_ENV]: NEW_KEY }),
+      interactive: true,
+      generate: neverGenerate,
+      print: (line) => printed.push(line),
+    });
+    assert.equal(result.masterKeyDisplayed, false);
+    assert.equal(result.nextState.config.server.masterKeyVerifier, computeMasterKeyVerifier(NEW_KEY, ENV));
+    assert.ok(!printed.join('\n').includes(NEW_KEY));
+  });
+});
+
 describe('runMasterKeyRotate: interactive', () => {
   it('generates a key, shows it exactly once, and returns a rotated state only after the re-entry', async () => {
     const io = scriptedIo(['wrong-paste', NEW_KEY]);

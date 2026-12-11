@@ -27,7 +27,7 @@
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "deepinfra-chat-completions--google/gemma-3-12b-it--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "google/gemma-3-12b-it",
           "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing/stored-responses-stay-on-the-alternate-transport-of-a-named-model",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > stored responses stay on the alternate transport of a named model",
+  "authority": "differential-routing",
+  "credentials": {
+    "GEMINI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "google/gemma-4-26b-a4b-it",
+        "input": "Hello",
+        "store": true
+      }
+    },
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "google/gemma-4-26b-a4b-it",
+        "input": "Hello",
+        "store": false,
+        "previous_response_id": "$previous"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemma-4-26b-a4b-it",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    },
+    {
+      "json": {
+        "responseId": "google_fixture",
+        "modelVersion": "gemma-4-26b-a4b-it",
+        "candidates": [
+          {
+            "index": 0,
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "ready λ"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

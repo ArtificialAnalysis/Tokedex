@@ -11,6 +11,7 @@ import {
   REPLAY_MARKER,
   TOOL_MARKER,
 } from "../config/markers.ts";
+import { finishCallText } from "../config/client-tools.ts";
 import { isPostToolAnswer } from "../scenarios/agent-events.ts";
 import { CODEX_SEED_ANSWER } from "../scenarios/prompts.ts";
 import {
@@ -225,7 +226,10 @@ function validToolArguments(wire: string, request: unknown, response: unknown) {
   });
 }
 
-/** Stirrup's assertion: a finish call whose reason carries the tool marker. */
+/**
+ * A finish-protocol client's assertion: a finish call (Stirrup's or Cline's)
+ * whose answer carries the tool marker.
+ */
 function finishesWithMarker(wire: string, body: unknown) {
   return toolCalls(wire, body).some(({ name, args }) => {
     let parsed = args;
@@ -236,12 +240,7 @@ function finishesWithMarker(wire: string, body: unknown) {
         return false;
       }
     }
-    return (
-      name === "finish" &&
-      record(parsed) &&
-      typeof parsed.reason === "string" &&
-      parsed.reason.includes(TOOL_MARKER)
-    );
+    return finishCallText(String(name), parsed)?.includes(TOOL_MARKER) === true;
   });
 }
 
@@ -523,6 +522,9 @@ function rowServesKey(
   // does not matter; a finish call is served as recorded.
   if (key === "agent-tool") return toolCalls(wire, body).length === 1;
   if (key === "agent-finish") return finishesWithMarker(wire, body);
+  // The plain context-padding prompt asks for READY without executing a tool.
+  // A tool call here restarts the seed loop when the native client resumes.
+  if (key === "agent-seed") return !hasToolCall(wire, body);
   // Codex's seed prompt asks for one read; a second would double the padding.
   if (key === "agent-seed-tool") return toolCalls(wire, body).length === 1;
   // Codex's seed turn must reach turn.completed, so its answer calls no tool.

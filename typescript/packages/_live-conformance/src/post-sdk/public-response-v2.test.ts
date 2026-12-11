@@ -22,8 +22,11 @@ function eachMappedGatewayPredicate(
   }
 }
 
-const byProtocol = (protocol: (typeof POST_SDK_OFFLINE_GATEWAY_CELLS_V2)[number]["providerDialectId"], stream = false) =>
-  POST_SDK_OFFLINE_GATEWAY_CELLS_V2.find((cell) => cell.providerDialectId === protocol && cell.stream === stream)!;
+type OfflineGatewayCell = (typeof POST_SDK_OFFLINE_GATEWAY_CELLS_V2)[number];
+// A cell's public wire is its client dialect's, which a translated Group does not share with its provider.
+const publicDialect = (cell: OfflineGatewayCell) => "clientDialectId" in cell ? cell.clientDialectId : cell.providerDialectId;
+const byProtocol = (protocol: ReturnType<typeof publicDialect>, stream = false) =>
+  POST_SDK_OFFLINE_GATEWAY_CELLS_V2.find((cell) => publicDialect(cell) === protocol && cell.stream === stream)!;
 
 test("public response validator rejects nonempty buffered text that differs from the test fixture", async () => {
   for (const cell of POST_SDK_OFFLINE_GATEWAY_CELLS_V2.filter((cell) => !cell.stream && !("clientDialectId" in cell))) {
@@ -47,7 +50,7 @@ test("mapped Docker response predicates reject lookalikes and incomplete public 
   eachMappedGatewayPredicate(streamed, 'data: {"choices":[{"delta":{"content":"offline"}}]}', "reject");
 });
 
-test("public response validator accepts cross-dialect Messages output and rejects its native Chat wire", async () => {
+test("public response validator accepts cross-dialect Messages output and rejects its native Responses wire", async () => {
   const crossCells = POST_SDK_OFFLINE_GATEWAY_CELLS_V2.filter((cell) => "clientDialectId" in cell && cell.clientDialectId === "anthropic.messages");
   assert.equal(crossCells.length, 2);
   for (const cell of crossCells) {

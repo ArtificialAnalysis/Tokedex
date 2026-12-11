@@ -105,7 +105,7 @@ import { imageFixtureAuthority, selectCompiledFixture } from './compiled-configu
 import { syntheticModelMetadata, price } from '../../../provider-configuration/src/model-group-coverage.fixtures.js';
 import { reviewedValidator } from './compiled-validator.fixtures.js';
 import { selectGroup, traits } from '../../../provider-configuration/src/catalogue-traits.fixtures.js';
-import { CLASSIFIED_CHAT_CONTROLS } from '@tokedex/provider-configuration/behavior-coverage';
+import { CLASSIFIED_CHAT_CONTROLS, CLASSIFIED_RESPONSES_CONTROLS } from '@tokedex/provider-configuration/behavior-coverage';
 import { CHAT_CONTROL_REQUIREMENTS } from './request-behavior.js';
 import type { ProviderContinuationLease } from '@tokedex/core/ir';
 import type { MessagesNativeBlock } from '@tokedex/provider-configuration/native-registry/anthropic-messages';
@@ -1028,13 +1028,16 @@ describe('homogeneous classified Chat control admission', () => {
     { text: { format: { type: 'json_object' } } },
     { text: { format: { type: 'json_schema', name: 'fixture', description: 'preserve me', strict: true, schema: { type: 'object', properties: { value: { type: 'string' } } } } } },
   ];
-  function fixture(states: readonly ('EXACT' | 'LOSS_REQUIRED' | 'UNPROVEN')[], approved = true, config: { restored?: boolean; custom?: boolean; nativeCustom?: boolean; defaultStrict?: boolean; mixedDefaults?: boolean; native?: string; noTools?: boolean; members?: number; client?: string; extraApproval?: number; mixed?: boolean; mixedLossyBestEffort?: boolean; exactGroup?: boolean; cross?: boolean; retry?: boolean; mislabeled?: boolean; counts?: { factories: number; credentials: number; calls: number } } = {}) {
+  function fixture(states: readonly ('EXACT' | 'LOSS_REQUIRED' | 'UNPROVEN')[], approved = true, config: { restored?: boolean; custom?: boolean; nativeCustom?: boolean; defaultStrict?: boolean; mixedDefaults?: boolean; native?: string; noTools?: boolean; members?: number; client?: string; extraApproval?: number; mixed?: boolean; mixedLossyBestEffort?: boolean; exactGroup?: boolean; cross?: boolean; retry?: boolean; mislabeled?: boolean; responses?: boolean; counts?: { factories: number; credentials: number; calls: number } } = {}) {
     const clientDialectId = config.client ?? ADDRESS.clientDialectId;
-    const selected = CLASSIFIED_CHAT_CONTROLS.flatMap((control, index) => states[index] === 'UNPROVEN' ? [] : [{
+    // The responses variant is the same route on the Responses operation, binding its own controls.
+    const classified = config.responses ? CLASSIFIED_RESPONSES_CONTROLS : CLASSIFIED_CHAT_CONTROLS;
+    const onOperation = <T,>(value: T): T => config.responses ? JSON.parse(JSON.stringify(value).replaceAll('"chat.completions"', '"responses"')) as T : value;
+    const selected = classified.flatMap((control, index) => states[index] === 'UNPROVEN' ? [] : [{
       behaviorContractId: control.behaviorContractId,
       parameterBindings: [{ parameterId: 'control.honoring', parameterDomainId: `fixture.control.${states[index]!.toLowerCase().replace('_', '-')}` }],
     }]);
-    const ceiling = CLASSIFIED_CHAT_CONTROLS.map((control) => ({ behaviorContractId: control.behaviorContractId,
+    const ceiling = classified.map((control) => ({ behaviorContractId: control.behaviorContractId,
       parameterBindings: [{ parameterId: 'control.honoring', parameterDomainId: 'fixture.control.ceiling' }] }));
     const rules: AdapterRegistrySnapshot['manifests'][number]['operations'][number]['degradationRules'] = [{ degradationId: 'fixture-advisory', operationId: 'chat.completions',
       when: { semanticFeatureId: 'advisory.provider-hint' as const, canonicalPath: '$.request.advisoryHint' },
@@ -1072,7 +1075,7 @@ describe('homogeneous classified Chat control admission', () => {
     }
     const behaviors = fixtureBehaviorContractRegistry();
     if (config.custom || config.nativeCustom) behaviors.behaviorContracts.find((entry) => entry.behaviorContractId === 'behavior.chat.tools.v1')!.capabilityId = 'tools.custom-roundtrip';
-    behaviors.behaviorContracts.push(...CLASSIFIED_CHAT_CONTROLS.map((control) => ({ ...control,
+    behaviors.behaviorContracts.push(...classified.map((control) => ({ ...control,
       parameterRequirements: control.parameterRequirements.map((parameter) => ({ ...parameter })), requiredBehaviorContractIds: [] })));
     behaviors.parameterDomains.push(...(['EXACT', 'LOSS_REQUIRED', 'ceiling'] as const).map((state) => ({
       parameterDomainId: `fixture.control.${state.toLowerCase().replace('_', '-')}`, parameterId: 'control.honoring',
@@ -1127,10 +1130,10 @@ describe('homogeneous classified Chat control admission', () => {
     projections.contracts[0]!.clientDialectId = clientDialectId;
     projections.contracts[0]!.behaviorCeiling = [...behaviorBindings(true, undefined, !config.noTools), ...ceiling];
     projections.contracts[0]!.fidelityCeiling = { allowedRequestModes: ['strict', 'best_effort'], allowedDegradationIds: rules.map((rule) => rule.degradationId), reportCarriers: carriers };
-    const snapshot = seal('adapter-registry-snapshot.v1', adapters);
-    const source = compileProviderConfiguration({ catalogue: seal('catalogue.v1', catalogue), adapterRegistry: snapshot,
-      tenantConfiguration: seal('tenant-configuration.v1', tenant), behaviorContractRegistry: seal('behavior-contract-registry-snapshot.v1', behaviors),
-      projectionContractRegistry: seal('projection-contract-registry-snapshot.v1', projections), routingStrategyRegistry: seal('routing-strategy-registry-snapshot.v1', routing) });
+    const snapshot = seal('adapter-registry-snapshot.v1', onOperation(adapters));
+    const source = compileProviderConfiguration({ catalogue: seal('catalogue.v1', onOperation(catalogue)), adapterRegistry: snapshot,
+      tenantConfiguration: seal('tenant-configuration.v1', onOperation(tenant)), behaviorContractRegistry: seal('behavior-contract-registry-snapshot.v1', onOperation(behaviors)),
+      projectionContractRegistry: seal('projection-contract-registry-snapshot.v1', onOperation(projections)), routingStrategyRegistry: seal('routing-strategy-registry-snapshot.v1', routing) });
     if (config.mislabeled) assertInstalledOperationTuple(snapshot.manifests, source.deployments[0]!.operations[0]!);
     const counts = config.counts ?? { factories: 0, credentials: 0, calls: 0 };
     const dispatched: CanonicalResponseRequest[] = [];
@@ -1158,6 +1161,7 @@ describe('homogeneous classified Chat control admission', () => {
       const implementation = baseSetup.adapters.get(id);
       return implementation === undefined ? undefined : { ...implementation,
         resolveRequestGuard: () => createCompiledRequestGuard([], { customToolsAsStringFunctions: config.custom === true }),
+        ...(config.responses ? { resolveChatControlApplicability: () => true } : {}),
       };
     } } };
     setup.routingStrategies.get = (id, version) => routing.strategies.find((strategy) => strategy.routingStrategyId === id && strategy.routingStrategyVersion === version);
@@ -1182,6 +1186,23 @@ describe('homogeneous classified Chat control admission', () => {
         && error.issues.some((issue) => issue.path === '$.input[0].encryptedContent'));
       assert.deepEqual(probe.counts, before);
     }
+  });
+  it('holds a Responses route that binds the classified controls to them as a Chat route is held', async () => {
+    const lossy = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { responses: true });
+    assert.equal(lossy.source.deploymentGroups[0]!.operation.operationId, 'responses');
+    const named = { ...REQUEST, ...requests[0] };
+    await assert.rejects(() => lossy.engine.respond(lossy.address, { ...named, fidelity: 'strict' }, executionContext()), FidelityError);
+    assert.deepEqual(lossy.counts, { factories: 0, credentials: 0, calls: 0 });
+    const decisions: FidelityDecision[] = [];
+    await lossy.engine.respond(lossy.address, { ...named, fidelity: 'best_effort' }, { ...executionContext(), onFidelityDecision: (value) => { decisions.push(value); } });
+    assert.deepEqual(decisions.at(-1)!.degradations.map((loss) => loss.code), ['provider.degradation.tools.named_choice_unhonoured']);
+    assert.deepEqual(lossy.dispatched[0]!.toolChoice, { type: 'function', name: 'lookup' });
+    const unbound = fixture(['EXACT', 'EXACT', 'EXACT', 'UNPROVEN', 'EXACT'], true, { responses: true });
+    await assert.rejects(() => unbound.engine.respond(unbound.address, { ...REQUEST, ...requests[3], fidelity: 'best_effort' }, executionContext()),
+      (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.feature === 'output.json-object'));
+    assert.equal(unbound.counts.calls, 0);
+    for (const request of requests.filter((_request, index) => index !== 3)) await unbound.engine.respond(unbound.address, { ...REQUEST, ...request }, executionContext());
+    assert.equal(unbound.counts.calls, 4, 'the bound controls are served');
   });
   it('restores asymmetric Chat control admission and custom representation without borrowing permission', async () => {
     for (const restored of [false, true]) {
@@ -2173,6 +2194,9 @@ describe('compiled member behavior admission', () => {
     assert.deepEqual(after.engine.all()[0]!.clientProfile, {
       providerDialectIds: ['synthetic-one.chat'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'],
     });
+    const isolated = run(expanded, (id) => id === 'specialized').engine.all()[0]!;
+    assert.deepEqual(isolated.clientProfile, before.engine.all()[0]!.clientProfile);
+    assert.equal(isolated.contextWindowTokens, 100_000);
     assert.deepEqual(after.engine.admittingDeploymentIds(ADDRESS, REQUEST), ['template-first', 'template-second', 'specialized']);
     assert.deepEqual(after.engine.admittingDeploymentIds(ADDRESS, { ...REQUEST, reasoning: { effort: 'low' } }), ['specialized']);
     assert.deepEqual([before.calls, before.factories, after.calls, after.factories], [[], [], [], []]);
@@ -3361,6 +3385,37 @@ describe('CompiledGroupEngine', () => {
       (error: unknown) => error instanceof FidelityError && error.phase === 'request' && error.issues.some((issue) => issue.path === '$.tools[0].searchContextSize'),
     );
     assert.deepEqual(counters, { credentials: 2, factories: 2, fetches: 2 });
+  });
+
+  it('maps a Chat caller\'s JSON output and tool controls onto a Responses target', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const engine = new CompiledGroupEngine(testArtifact('compiled.v1.json'), {
+      adapters: REGISTRIES.adapters, projections: REGISTRIES.projections, routingStrategies: REGISTRIES.routingStrategies,
+      modelGroupStrategies: REGISTRIES.modelGroupStrategies, behaviors: REGISTRIES.behaviors, validator: reviewedValidator,
+    }, {
+      authentication: testStaticAuthentication(),
+      continuationStore: createInMemoryContinuationLeaseStore(),
+      fetchImpl: async (_input, init) => {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return Response.json({ id: 'resp_native', object: 'response', model: 'fixture-upstream', created_at: 1, status: 'completed',
+          output: [{ type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: '{}', annotations: [] }] }],
+          usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } });
+      },
+    });
+    const address = { tenantId: 'production', clientDialectId: 'openai.chat-completions', publicModelId: 'fixture/fixture-openai-responses-only' };
+    const schema = { type: 'object', properties: { value: { type: 'string' } }, required: ['value'], additionalProperties: false };
+    for (const controls of [
+      { response_format: { type: 'json_schema', json_schema: { name: 'answer', description: 'kept', schema, strict: true } }, parallel_tool_calls: false,
+        tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }], tool_choice: { type: 'function', function: { name: 'lookup' } } },
+      { response_format: { type: 'json_object' }, tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }], tool_choice: 'required' },
+    ]) {
+      const body = { model: address.publicModelId, messages: [{ role: 'user', content: 'Answer in JSON.' }], ...controls };
+      await engine.respond(address, withChatPublicIngress(decodeChatSdkRequest(decodeChatRequest(body).request), body), executionContext());
+    }
+    assert.deepEqual(bodies.map((body) => [body['text'], body['tool_choice'], body['parallel_tool_calls']]), [
+      [{ format: { type: 'json_schema', name: 'answer', description: 'kept', schema, strict: true } }, { type: 'function', name: 'lookup' }, false],
+      [{ format: { type: 'json_object' } }, 'required', undefined],
+    ]);
   });
 
   it('encodes every admitted adaptive effort on buffered and stream paths', async () => {
@@ -5938,6 +5993,58 @@ describe('compiled sibling reasoning bindings', () => {
         await assert.rejects(alone.respond(ADDRESS, { ...stopped, fidelity }, executionContext()));
       }
       assert.equal(seen.length, 0, 'the refusing upstream never receives stop');
+    });
+  });
+
+  describe('a seed on a member whose upstream has none', () => {
+    const rule = { degradationId: 'drop-unsupported-seed', operationId: 'chat.completions',
+      when: { semanticFeatureId: 'operational.seed' as const, canonicalPath: '$.seed' }, action: 'omit' as const, semanticClass: 'operational' as const,
+      resultContract: { kind: 'reported-degradation' as const, reportCode: 'provider.degradation.request.seed_omitted' } };
+    // The member's policy approves the omission; the Group's ceiling may or may not admit it.
+    const fixture = (ceilingAdmits: boolean) => {
+      const catalogue = resealed('catalogue.v1', syntheticCatalogue(EFFORT_DOMAIN), (body) => ({ ...body,
+        endpoints: body.endpoints.map((endpoint) => ({ ...endpoint, routes: endpoint.routes.map((route) => ({ ...route, degradationIds: [rule.degradationId] })) })) }));
+      const adapters = AdapterRegistrySnapshotSchema.parse(resealed('adapter-registry-snapshot.v1', adapterRegistry(EFFORT_DOMAIN), (body) => ({ ...body,
+        manifests: body.manifests.map((manifest) => ({ ...manifest, operations: manifest.operations.map((operation) => ({ ...operation,
+          degradationRules: [rule], reportCarriers: [CARRIER] })) })) })));
+      const tenant = TenantConfigurationSchema.parse(resealed('tenant-configuration.v1', syntheticTenant(true, EFFORT_DOMAIN), (body) => ({ ...body,
+        fidelityPolicies: [{ policyVersion: 'fidelity-admission-policy.v1', policyId: 'omits-seed', mode: 'best_effort', defaultMode: 'strict',
+          operationApprovals: [{ operationId: 'chat.completions', clientDialectId: CARRIER.clientDialectId, reportCarrierId: CARRIER.reportCarrierId, approvedDegradationIds: [rule.degradationId] }] }],
+        deployments: body.deployments.map((deployment) => ({ ...deployment, fidelityPolicyId: 'omits-seed' })) })));
+      const projections = ProjectionContractRegistrySnapshotSchema.parse(resealed('projection-contract-registry-snapshot.v1', projectionRegistry(EFFORT_DOMAIN), (body) => ({ ...body,
+        contracts: body.contracts.map((contract) => ({ ...contract,
+          fidelityCeiling: { allowedRequestModes: ['strict', 'best_effort'], allowedDegradationIds: ceilingAdmits ? [rule.degradationId] : [], reportCarriers: [CARRIER] } })) })));
+      const source = compileProviderConfiguration({ catalogue, tenantConfiguration: tenant, adapterRegistry: adapters,
+        behaviorContractRegistry: behaviorRegistry(EFFORT_DOMAIN), projectionContractRegistry: projections, routingStrategyRegistry: routingRegistry() });
+      const seen: CanonicalResponseRequest[] = [];
+      const engine = new CompiledGroupEngine(source, options(source, () => {
+        const client = provider(() => ({ kind: 'success' }));
+        return { ...client, invoke: async (request, context) => { seen.push(request); return client.invoke!(request, context); } };
+      }, adapters), enginePorts());
+      return { engine, seen };
+    };
+    const seeded: CanonicalResponseRequest = { ...REQUEST, seed: 7 };
+    const unsupported = (error: unknown) => error instanceof FidelityError
+      && error.issues.some((issue) => issue.code === 'provider.parameter.unsupported' && issue.path === '$.seed');
+
+    it('is left out and reported at best effort', async () => {
+      const { engine, seen } = fixture(true);
+      const decisions: FidelityDecision[] = [];
+      await engine.respond(ADDRESS, { ...seeded, fidelity: 'best_effort' }, { ...executionContext(), onFidelityDecision: (decision) => { decisions.push(decision); } });
+      assert.equal(seen.length, 1);
+      assert.equal(Object.hasOwn(seen[0]!, 'seed'), false);
+      assert.deepEqual(decisions.at(-1)!.degradations.map(({ code, path, action }) => ({ code, path, action })),
+        [{ code: 'provider.degradation.request.seed_omitted', path: '$.seed', action: 'omit' }]);
+    });
+
+    it('is refused before egress under strict or without the caller\'s approval', async () => {
+      const approved = fixture(true);
+      await assert.rejects(approved.engine.respond(ADDRESS, { ...seeded, fidelity: 'strict' }, executionContext()), unsupported);
+      const unapproved = fixture(false);
+      await assert.rejects(unapproved.engine.respond(ADDRESS, { ...seeded, fidelity: 'best_effort' }, executionContext()), unsupported);
+      assert.equal(approved.seen.length + unapproved.seen.length, 0);
+      await unapproved.engine.respond(ADDRESS, { ...REQUEST, fidelity: 'strict' }, executionContext());
+      assert.equal(unapproved.seen.length, 1, 'a request without a seed is served');
     });
   });
 

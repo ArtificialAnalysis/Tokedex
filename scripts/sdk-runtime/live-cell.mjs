@@ -9,7 +9,7 @@ import { hasInsufficientBalance } from './consumer-runner.mjs';
 import { assertLiveDispatch, classifyLiveFailure, dispatchesOf, nativeFrames, redact } from './live-support.mjs';
 import { providerSignal } from './live-provider-errors.mjs';
 import { packageProvenance } from './provenance.mjs';
-import { AGENT_REMINDERS, agentDelivered, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, turnCell } from './live-agent.mjs';
+import { AGENT_REMINDERS, agentDelivered, explicitLookupPrompt, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, turnCell } from './live-agent.mjs';
 
 export const HANDOFF_MIN_OUTPUT_TOKENS = 2048;
 /** A cell's retries by default: for a transient failure, and for a rate limit or stream error (`runLiveCell`). */
@@ -67,9 +67,15 @@ export function nativeOperation(cell, operation) {
   return `native.${resource}.${operation}`;
 }
 
+/**
+ * The output a request may state: within the deployment's own limit, and at most
+ * half its window, or a Group passes the member over for one the request fits.
+ */
+const outputLimit = (cell, stated) => Math.min(stated, cell.limits?.maxOutputTokens ?? stated, Math.floor((cell.limits?.contextWindowTokens ?? Infinity) / 2));
+
 /** The smallest request in the cell's client API format. */
 export function nativeRequest(cell, operation, maxOutputTokens) {
-  const max = Math.min(maxOutputTokens, cell.limits?.maxOutputTokens ?? maxOutputTokens);
+  const max = outputLimit(cell, maxOutputTokens);
   const model = cell.alias;
   switch (clientDialectOf(cell)) {
     case 'openai.responses': return { model, input: PROMPT, store: false, max_output_tokens: max };
@@ -416,7 +422,7 @@ async function attemptAgent(job, context) {
   // A handoff needs signed thinking, and a model that thinks only to a manual budget
   // needs a maximum above the smallest budget (1024), so a handoff states at least 2048.
   const stated = cell.scenario === 'handoff' ? Math.max(maxOutputTokens, HANDOFF_MIN_OUTPUT_TOKENS) : maxOutputTokens;
-  const max = Math.min(stated, cell.limits?.maxOutputTokens ?? stated);
+  const max = outputLimit(cell, stated);
   const attempt = { startedAt: new Date().toISOString(), requests: [], turns: 0 };
   const started = performance.now();
   const called = new Set();
@@ -442,7 +448,12 @@ async function attemptAgent(job, context) {
       attempt.providerId = served.providerId;
       attempt.deploymentId = served.deploymentId;
       attempt.upstreamModelId = served.upstreamModelId;
-      const command = { authority, credentials, operation: nativeOperation(cell, 'create'), input: agentRequest(cell, dialect, transcript, max), timeoutMs, captureNativeResponse: true,
+      const input = agentRequest(cell, dialect, transcript, max);
+      const explicitChat = cell.requiresExplicitToolChoice && dialect === 'openai.chat-completions' && served.dialect === dialect;
+      if (explicitChat) {
+        input.tool_choice = agentKeys(cell).every((key) => called.has(key)) ? 'none' : { type: 'function', function: { name: 'lookup' } };
+      }
+      const command = { authority, credentials, operation: nativeOperation(cell, 'create'), input, timeoutMs, captureNativeResponse: true,
         ...(served.pin === undefined ? {} : { providers: served.pin.providers }),
         // A turn's recorded answer, or the answers of a turn that retried in place.
         ...(fixtures === undefined ? { live: true } : { live: false, fixtures: fixtures.slice(index, index + 1).flat() }) };
@@ -458,6 +469,7 @@ async function attemptAgent(job, context) {
         assertRetriedInPlace(requests);
         for (const { body } of requests) {
           assertPromptSent(body, agentPrompt(cell));
+          if (explicitChat) assert.deepEqual(body.tool_choice, input.tool_choice, 'the provider must receive the requested tool choice on each turn');
           const declarations = (body.tools ?? []).flatMap((tool) => tool.functionDeclarations ?? [tool.function ?? tool]);
           assert.ok(declarations.some((tool) => tool.name === 'lookup' && (tool.input_schema ?? tool.parameters)?.properties?.key?.type?.toLowerCase() === 'string'),
             'the provider request must offer the lookup tool and its key parameter');
@@ -517,7 +529,12 @@ async function attemptAgent(job, context) {
         break;
       }
       for (const call of turn.calls) called.add(call.input.key);
-      if (turn.calls.length > 0) { transcript = [...transcript, ...turn.append]; hop++; continue; }
+      if (turn.calls.length > 0) {
+        transcript = [...transcript, ...turn.append];
+        if (explicitChat) transcript.push({ role: 'user', content: explicitLookupPrompt(agentReminderKey(cell, hop, called)) });
+        hop++;
+        continue;
+      }
       attempt.outputTextLength = turn.text.length;
       const emptyAnswer = turn.text.trim() === '';
       // Give the model a reminder on the same host before reporting the exchange as unverified.

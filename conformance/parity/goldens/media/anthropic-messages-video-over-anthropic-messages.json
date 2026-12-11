@@ -55,5 +55,5 @@
       "message": "invalid request body: $.messages[0].content[0]: unsupported user content block type \"video\""
     }
   },
-  "caseDigest": "1db4fa3b3e4efe5632f4df907d0e9adc84a0d5c0966a58e0eb1b74ae9e4d0b3e"
+  "caseDigest": "33d0328008cee2f3852f7875f5c6d2b1023da43805f0efad3edfe8297ea07125"
 }

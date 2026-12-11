@@ -53,7 +53,7 @@ const REQUEST_HEADERS = new Set([
   'x-tokedex-trace-enabled', 'x-tokedex-trace-text', 'x-tokedex-trace-id',
   'x-tokedex-trajectory-id', 'x-tokedex-project', 'x-tokedex-project-id', 'x-tokedex-project-name',
   'x-tokedex-tags', 'x-claude-code-session-id', 'session-id', 'thread-id', 'x-opencode-session',
-  'agent-session-id', 'x-litellm-session-id', 'helicone-session-id', 'x-session-id',
+  'x-grok-session-id', 'x-vibe-session-id', 'x-mirror-session-id', 'agent-session-id', 'x-litellm-session-id', 'helicone-session-id', 'x-session-id',
 ]);
 
 const RESPONSE_HEADERS = new Set([

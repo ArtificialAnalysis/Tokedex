@@ -15,7 +15,6 @@ import { canonicalJson } from '../../canonical-json.js';
 import {
   AccessApiError,
   PENDING_PRINCIPAL_ID,
-  formatUsdAmount,
   invalid,
   isEntityId,
   isGrantSubset,
@@ -26,7 +25,7 @@ import {
   type GrantStatement,
 } from '../contract/index.js';
 import type { WorkspaceDocument } from './document.js';
-import { MAX_IDP_BINDINGS, WORKSPACE_ROLE_IDS, bindingView, canonicalBindings, parseIdpBindings, storedBinding, type IdpBinding } from './model.js';
+import { MAX_IDP_BINDINGS, WORKSPACE_ROLE_IDS, canonicalBindings, parseIdpBindings, storedBinding, type IdpBinding } from './model.js';
 import { grantsForIntents, syntheticActiveUser } from './roles.js';
 import type { WorkspacesState } from './state.js';
 
@@ -166,30 +165,16 @@ export function assertNoStagedAdmin(before: readonly IdpBinding[], after: readon
 
 const NANO_USD_PER_CENT = 10_000_000;
 
-/** Refuses a binding the edit adds or changes whose budget is not whole cents, as the approval page shows it. */
+/** Refuses a budget the edit sets that is not whole cents; one the group already holds is kept as it is. */
 function assertWholeCents(before: readonly IdpBinding[], after: readonly IdpBinding[], at: string): void {
   const held = new Map(before.map((binding) => [keyOf(binding), binding]));
   for (const binding of after) {
-    const previous = held.get(keyOf(binding));
-    if (previous !== undefined && sameBinding(previous, binding)) continue;
+    const kept = held.get(keyOf(binding))?.budget;
+    if (kept !== undefined && binding.budget !== undefined && kept.window === binding.budget.window && kept.limitNanoUsd === binding.budget.limitNanoUsd) continue;
     if (binding.budget !== undefined && binding.budget.limitNanoUsd % NANO_USD_PER_CENT !== 0) {
       throw invalid(at, `${at} gives ${binding.group} a budget in fractions of a cent; a staged budget is whole cents`);
     }
   }
-}
-
-/** A budget's exact amount, with at least two decimals: "50.00", "50.009". */
-function exactLimit(limitNanoUsd: number): string {
-  return formatUsdAmount(limitNanoUsd, 9).replace(/(\.\d\d\d*?)0+$/u, '$1');
-}
-
-/**
- * A binding with its budget's exact amount, where the dashboard view cuts it
- * to cents: the commit parses it, so a binding the edit keeps is kept
- * exactly, and the approval page shows it, so no change hides below a cent.
- */
-export function exactBinding(binding: IdpBinding, view: (binding: IdpBinding) => Record<string, AccessJson> = bindingView): Record<string, AccessJson> {
-  return { ...view(binding), ...(binding.budget === undefined ? {} : { budget: { window: binding.budget.window, limit: exactLimit(binding.budget.limitNanoUsd) } }) };
 }
 
 export interface ResolveBatchInput {

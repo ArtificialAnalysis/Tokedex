@@ -32,6 +32,7 @@ pub fn response(
     let mut calls = Vec::new();
     let mut signatures = Vec::new();
     let mut logprobs = None;
+    let mut tokens = Vec::new();
     let mut assistant_id = None;
     let mut complete_turn = !response.output.is_empty();
     for item in &response.output {
@@ -43,9 +44,12 @@ pub fn response(
                             ContentPart::OutputText {
                                 text: value,
                                 extensions,
+                                logprobs: part_tokens,
                                 ..
                             } => {
                                 text.push_str(value);
+                                tokens
+                                    .extend(part_tokens.iter().flatten().map(|token| json!(token)));
                                 if logprobs.is_none() {
                                     logprobs = extensions
                                         .as_ref()
@@ -199,7 +203,12 @@ pub fn response(
         }),
         raw: None,
         provider_metadata: None,
-        logprobs,
+        // Chat's one choice carries every text part's tokens, in order.
+        logprobs: logprobs.or_else(|| {
+            (!tokens.is_empty())
+                .then(|| super::chat_logprobs_from_tokens(&tokens))
+                .flatten()
+        }),
     })
 }
 
@@ -359,7 +368,18 @@ fn project(
                 .as_ref()
                 .and_then(|extensions| extensions.get("openai.chat"))
                 .and_then(|fields| fields.get("logprobs"))
-                .cloned(),
+                .cloned()
+                .or_else(|| {
+                    let tokens: Vec<Value> = text
+                        .logprobs
+                        .iter()
+                        .flatten()
+                        .map(|token| json!(token))
+                        .collect();
+                    (!tokens.is_empty())
+                        .then(|| super::chat_logprobs_from_tokens(&tokens))
+                        .flatten()
+                }),
             ..Default::default()
         }),
         StreamEvent::ReasoningTextDelta(reasoning)

@@ -10,6 +10,12 @@ fullnameOverride: ""
 replicaCount: 1
 secrets:
   existingSecret: ""
+  # false sets TOKEDEX_MASTER_KEY_SAVE=off: a gateway image that reads it keeps
+  # no copy of the master key on the volume, and checks sign-ins against the
+  # verifier the first start stores. The default image, 0.1.1, does not read it
+  # and saves the Secret's key as master-key on the volume at the first start.
+  # true also saves the key as master-key in the state directory.
+  saveMasterKey: false
 
 # A chart-created claim is retained on uninstall. ReadWriteOncePod is available
 # with a compatible CSI driver. Use ReadWriteMany for concurrent gateway replicas.
@@ -76,6 +82,12 @@ redis:
 releaseIdentity:
   environment: ""
   commitSha: ""
+
+# Once a day, each replica asks GitHub for the newest Tokedex release, and the
+# dashboard tells Owners and Admins when there is one. The request sends nothing
+# about this gateway. false turns it off.
+updateCheck:
+  enabled: true
 
 publicUrl: ""
 ingress:

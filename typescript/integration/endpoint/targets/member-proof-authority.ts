@@ -207,6 +207,8 @@ export function memberProofRoute(
       ),
     ),
   ].sort();
+  // An unavailable pinned member must fail its own proof.
+  const { whenUnavailableGroupId: _alternate, ...routing } = group.routing;
   return {
     ...group,
     operation: {
@@ -222,7 +224,7 @@ export function memberProofRoute(
     deploymentIds: [deploymentId],
     totalNativeAttemptCeiling: 1,
     routing: {
-      ...group.routing,
+      ...routing,
       maxTotalNativeAttempts: 1,
       fallbackRules: [],
     },

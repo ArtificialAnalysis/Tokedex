@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "tool-reasoning-replay/nonblank",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "mistralai/mistral-small-3.2-24b-instruct-2506",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "reasoning_content": " keep spacing ",
+              "tool_calls": [
+                {
+                  "id": "lookup123",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "lookup123",
+              "content": "result"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepinfra-chat-completions--mistralai/Mistral-Small-3.2-24B-Instruct-2506--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+          "x-tokedex-provider": "deepinfra",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "mistralai/mistral-small-3.2-24b-instruct-2506",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": " keep spacing ",
+            "tool_calls": [
+              {
+                "id": "lookup123",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "lookup123",
+            "content": "result"
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "mistralai/mistral-small-3.2-24b-instruct-2506",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "9a5a86eb7c61e214021ec800dfe79ffdef2a3f051fe2803e1fa67281f6ad0e1b"
+}

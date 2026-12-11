@@ -3,6 +3,328 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "xai",
   "responses": {
+    "grok-4.20-0309-reasoning": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_52d9632e4bb63bc6",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": { "system_fingerprint": "fp_69a0a505b9" },
+        "model": "grok-4.20-0309-reasoning",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:52d9632e4bb63bc60",
+            "id": "rs_mock_52d9632e4bb63bc6_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "The task is to run `exec_command` exactly once with the argument `printf AA_MATRIX_TOOL_731`.\n\nThe exec_command returned \"AA_MATRIX_TOOL_731\". I will now call the finish tool with that value in the reason and an empty paths array.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
+            "call_id": "call_mock_52d9632e4bb63bc6_1",
+            "id": "fc_mock_52d9632e4bb63bc6_1",
+            "name": "finish",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": { "effort": "medium", "summary": "detailed" },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": { "format": { "type": "text" } },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Run only `printf AA_MATRIX_TOOL_731`.",
+            "name": "exec_command",
+            "parameters": {
+              "properties": { "cmd": { "title": "Cmd", "type": "string" } },
+              "required": ["cmd"],
+              "title": "ExecParams",
+              "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+          },
+          {
+            "description": "Signal task completion with a reason. Use when the task is finished or cannot proceed further. Note that you will need a separate turn to finish.",
+            "name": "finish",
+            "parameters": {
+              "description": "Explanation for why the task is complete or cannot proceed.",
+              "properties": {
+                "paths": {
+                  "description": "List of file paths created or modified. Do not include directories, only files.",
+                  "items": { "type": "string" },
+                  "title": "Paths",
+                  "type": "array"
+                },
+                "reason": {
+                  "description": "Reason for finishing.",
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": ["reason", "paths"],
+              "title": "FinishParams",
+              "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": { "input_tokens": 554, "output_tokens": 285 },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": { "cached_tokens": 0 },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": { "reasoning_tokens": 0 },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "request_parameters": {
+        "include": ["reasoning.encrypted_content"],
+        "reasoning": {}
+      },
+      "status": 200
+    },
+    "grok-4.3": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_cb3bbc624b1c82f7",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": { "system_fingerprint": "fp_eb3c003fc66c14ed" },
+        "model": "grok-4.3",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:cb3bbc624b1c82f70",
+            "id": "rs_mock_cb3bbc624b1c82f7_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "The task requires using `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
+            "call_id": "call_mock_cb3bbc624b1c82f7_1",
+            "id": "fc_mock_cb3bbc624b1c82f7_1",
+            "name": "finish",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": { "effort": "low", "summary": "detailed" },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": { "format": { "type": "text" } },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Run only `printf AA_MATRIX_TOOL_731`.",
+            "name": "exec_command",
+            "parameters": {
+              "properties": { "cmd": { "title": "Cmd", "type": "string" } },
+              "required": ["cmd"],
+              "title": "ExecParams",
+              "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+          },
+          {
+            "description": "Signal task completion with a reason. Use when the task is finished or cannot proceed further. Note that you will need a separate turn to finish.",
+            "name": "finish",
+            "parameters": {
+              "description": "Explanation for why the task is complete or cannot proceed.",
+              "properties": {
+                "paths": {
+                  "description": "List of file paths created or modified. Do not include directories, only files.",
+                  "items": { "type": "string" },
+                  "title": "Paths",
+                  "type": "array"
+                },
+                "reason": {
+                  "description": "Reason for finishing.",
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": ["reason", "paths"],
+              "title": "FinishParams",
+              "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": { "input_tokens": 560, "output_tokens": 179 },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": { "cached_tokens": 0 },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": { "reasoning_tokens": 0 },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "request_parameters": {
+        "include": ["reasoning.encrypted_content"],
+        "reasoning": {}
+      },
+      "status": 200
+    },
+    "grok-4.6": {
+      "body": {
+        "background": false,
+        "completed_at": 1700000001,
+        "created_at": 1700000000,
+        "error": null,
+        "frequency_penalty": 0,
+        "id": "resp_mock_a175c63a75d4c06e",
+        "incomplete_details": null,
+        "instructions": null,
+        "max_output_tokens": 2048,
+        "max_tool_calls": null,
+        "metadata": { "system_fingerprint": "fp_165c91cd45003b45" },
+        "model": "grok-4.6",
+        "object": "response",
+        "output": [
+          {
+            "encrypted_content": "MOCKENC:a175c63a75d4c06e0",
+            "id": "rs_mock_a175c63a75d4c06e_0",
+            "status": "completed",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
+            "call_id": "call_mock_a175c63a75d4c06e_1",
+            "id": "fc_mock_a175c63a75d4c06e_1",
+            "name": "finish",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "presence_penalty": 0,
+        "previous_response_id": null,
+        "prompt_cache_key": null,
+        "reasoning": { "effort": "high", "summary": "detailed" },
+        "safety_identifier": null,
+        "service_tier": "default",
+        "status": "completed",
+        "store": false,
+        "temperature": 0.7,
+        "text": { "format": { "type": "text" } },
+        "tool_choice": "auto",
+        "tools": [
+          {
+            "description": "Run only `printf AA_MATRIX_TOOL_731`.",
+            "name": "exec_command",
+            "parameters": {
+              "properties": { "cmd": { "title": "Cmd", "type": "string" } },
+              "required": ["cmd"],
+              "title": "ExecParams",
+              "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+          },
+          {
+            "description": "Signal task completion with a reason. Use when the task is finished or cannot proceed further. Note that you will need a separate turn to finish.",
+            "name": "finish",
+            "parameters": {
+              "description": "Explanation for why the task is complete or cannot proceed.",
+              "properties": {
+                "paths": {
+                  "description": "List of file paths created or modified. Do not include directories, only files.",
+                  "items": { "type": "string" },
+                  "title": "Paths",
+                  "type": "array"
+                },
+                "reason": {
+                  "description": "Reason for finishing.",
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": ["reason", "paths"],
+              "title": "FinishParams",
+              "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+          }
+        ],
+        "top_logprobs": 0,
+        "top_p": 0.95,
+        "truncation": "disabled",
+        "usage": {
+          "context_details": { "input_tokens": 1596, "output_tokens": 65 },
+          "cost_in_usd_ticks": 0,
+          "input_tokens": 0,
+          "input_tokens_details": { "cached_tokens": 0 },
+          "num_server_side_tools_used": 0,
+          "num_sources_used": 0,
+          "output_tokens": 0,
+          "output_tokens_details": { "reasoning_tokens": 0 },
+          "total_tokens": 0
+        },
+        "user": null
+      },
+      "request_parameters": { "include": ["reasoning.encrypted_content"] },
+      "status": 200
+    },
     "grok-4.7": {
       "body": {
         "background": false,
@@ -15,9 +337,7 @@
         "instructions": "You are an AI agent that will be given a specific task. You are to complete that task using the tools provided in 5 steps. You will need to call a finish tool as your last step, where you will pass your finish reason and any required final fields for that tool.\n You are not able to interact with the user during the task.",
         "max_output_tokens": 2048,
         "max_tool_calls": null,
-        "metadata": {
-          "system_fingerprint": "fp_c60958d81f66f847"
-        },
+        "metadata": { "system_fingerprint": "fp_c60958d81f66f847" },
         "model": "grok-4.7",
         "object": "response",
         "output": [
@@ -41,32 +361,20 @@
         "presence_penalty": 0,
         "previous_response_id": null,
         "prompt_cache_key": null,
-        "reasoning": {
-          "effort": "high",
-          "summary": "detailed"
-        },
+        "reasoning": { "effort": "high", "summary": "detailed" },
         "safety_identifier": null,
         "service_tier": "default",
         "status": "completed",
         "store": false,
         "temperature": 0.7,
-        "text": {
-          "format": {
-            "type": "text"
-          }
-        },
+        "text": { "format": { "type": "text" } },
         "tool_choice": "auto",
         "tools": [
           {
             "description": "Run only `printf AA_MATRIX_TOOL_731`.",
             "name": "exec_command",
             "parameters": {
-              "properties": {
-                "cmd": {
-                  "title": "Cmd",
-                  "type": "string"
-                }
-              },
+              "properties": { "cmd": { "title": "Cmd", "type": "string" } },
               "required": ["cmd"],
               "title": "ExecParams",
               "type": "object"
@@ -82,9 +390,7 @@
               "properties": {
                 "paths": {
                   "description": "List of file paths created or modified. Do not include directories, only files.",
-                  "items": {
-                    "type": "string"
-                  },
+                  "items": { "type": "string" },
                   "title": "Paths",
                   "type": "array"
                 },
@@ -106,21 +412,14 @@
         "top_p": 0.95,
         "truncation": "disabled",
         "usage": {
-          "context_details": {
-            "input_tokens": 1661,
-            "output_tokens": 62
-          },
+          "context_details": { "input_tokens": 1661, "output_tokens": 62 },
           "cost_in_usd_ticks": 0,
           "input_tokens": 0,
-          "input_tokens_details": {
-            "cached_tokens": 0
-          },
+          "input_tokens_details": { "cached_tokens": 0 },
           "num_server_side_tools_used": 0,
           "num_sources_used": 0,
           "output_tokens": 0,
-          "output_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "output_tokens_details": { "reasoning_tokens": 0 },
           "total_tokens": 0
         },
         "user": null

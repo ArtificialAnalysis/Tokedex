@@ -50,16 +50,29 @@ pub fn prompt_cache_affinity(provider: &str, model: &str, scope: &str, key: &str
     format!("{:x}", hash.finalize())
 }
 
-/// The key header is available only on the compiled, reviewed Chat implementation.
-pub fn chat_cache_key_header(
+/// Where the reviewed Chat host accepts a scoped cache key.
+pub enum ChatCacheKeyCarrier {
+    Header(&'static str),
+    Body,
+}
+
+pub fn chat_cache_key_carrier(
     provider: &str,
     dialect: &str,
     reviewed_chat: bool,
-) -> Result<Option<&'static str>, RouterError> {
-    if dialect == "openai.chat-completions" && reviewed_chat {
-        return Ok(chat_host(provider)?.and_then(|host| host["promptCacheKeyHeader"].as_str()));
+) -> Result<Option<ChatCacheKeyCarrier>, RouterError> {
+    if dialect != "openai.chat-completions" || !reviewed_chat {
+        return Ok(None);
     }
-    Ok(None)
+    Ok(chat_host(provider)?.and_then(|host| {
+        if host["promptCacheKeyBody"] == true {
+            Some(ChatCacheKeyCarrier::Body)
+        } else {
+            host["promptCacheKeyHeader"]
+                .as_str()
+                .map(ChatCacheKeyCarrier::Header)
+        }
+    }))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -102,7 +115,7 @@ pub struct NativePolicy {
     pub chat_media: Option<Value>,
     pub responses_cache: Option<Value>,
     /// The reviewed host row whose own Chat wire conventions apply, set from that row and never
-    /// from a client's name.
+    /// from a client's name, plus those its compiled operation binds (`compiled_chat_wire`).
     pub chat_wire: Option<Value>,
 }
 
@@ -137,6 +150,7 @@ const CHAT_WIRE_CONVENTIONS: &[&str] = &[
     "nativeFinishReasons",
     "objectCallArguments",
     "requestFields",
+    "systemMessages",
 ];
 
 /// Whether a reviewed host row declares its own Chat wire conventions.
@@ -880,6 +894,8 @@ pub fn provider_profile(
         });
     } else if dialect == "openai.chat-completions" {
         profile["id"] = json!(format!("{provider}:openai-chat"));
+    } else if key == "openai.responses" {
+        profile["id"] = json!(format!("{provider}:responses"));
     }
     if operation.is_some() || dialect == "google.generate-content" {
         profile["reasoningEffort"] = json!({"named":effort});
@@ -1311,14 +1327,18 @@ fn xai_foreign_reasoning_issue(
         .map_err(|_| unsupported("$.profile.degradations", "invalid xAI replay admission"))
 }
 
+/// Whether a reasoning item's summary says anything: Kimi Code replays an empty one.
+fn has_summary_text(item: &Value) -> bool {
+    item["summary"]
+        .as_array()
+        .is_some_and(|summary| summary.iter().any(|part| part["text"].as_str() != Some("")))
+}
+
 /// Visible Chat history and canonical plain envelopes are not opaque provider state.
 pub fn chat_reasoning_replay(item: &Value, include_requested: bool) -> Option<ChatReasoningReplay> {
     use base64::Engine as _;
     let content = item["content"].as_array()?;
     if item["type"] != "reasoning"
-        || item["summary"]
-            .as_array()
-            .is_some_and(|summary| !summary.is_empty())
         || content
             .iter()
             .any(|part| part.get("providerState").is_some())
@@ -1345,8 +1365,18 @@ pub fn chat_reasoning_replay(item: &Value, include_requested: bool) -> Option<Ch
         .iter()
         .map(|part| part["text"].as_str().unwrap_or(""))
         .collect();
+    // OpenCode echoes the envelope's text as its summary, Grok Build as summary and content.
+    let summary: Option<String> = has_summary_text(item).then(|| {
+        item["summary"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|part| part["text"].as_str().unwrap_or(""))
+            .collect()
+    });
     let Some(encrypted) = encrypted else {
-        return (!content.is_empty()).then_some(ChatReasoningReplay::Text(visible));
+        return (summary.is_none() && !content.is_empty())
+            .then_some(ChatReasoningReplay::Text(visible));
     };
     if !include_requested {
         return None;
@@ -1363,6 +1393,9 @@ pub fn chat_reasoning_replay(item: &Value, include_requested: bool) -> Option<Ch
         return None;
     }
     if base64::engine::general_purpose::STANDARD.encode(text.as_bytes()) != encoded {
+        return None;
+    }
+    if summary.is_some_and(|summary| summary != text) {
         return None;
     }
     Some(if !content.is_empty() && visible != text {
@@ -1783,6 +1816,18 @@ fn object_call_arguments(value: Option<&Value>, path: &str) -> Result<Option<Str
     }
 }
 
+fn summary_repeats_reasoning(item: &Value) -> bool {
+    let text = |field: &str| -> String {
+        item[field]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part["text"].as_str())
+            .collect()
+    };
+    text("summary") == text("content")
+}
+
 fn google_history_issue(
     item: &Value,
     path: &str,
@@ -1851,6 +1896,8 @@ fn google_history_issue(
     } else if item["summary"]
         .as_array()
         .is_some_and(|parts| !parts.is_empty())
+        // A summary that only repeats the item's own reasoning text adds nothing, so it is dropped.
+        && !summary_repeats_reasoning(item)
     {
         (
             "reasoning_summary_replay",
@@ -2114,9 +2161,7 @@ fn native_control_issues(
                     break 'history;
                 }
                 if item["type"] == "reasoning" && replay.is_none() {
-                    if item["summary"]
-                        .as_array()
-                        .is_some_and(|summary| !summary.is_empty())
+                    if has_summary_text(item)
                         || item
                             .get("encryptedContent")
                             .is_some_and(|value| !value.is_null())
@@ -2477,18 +2522,21 @@ fn native_control_issues(
                 issues.push(issue);
             }
         }
-        for (index, tool) in request["tools"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
-            if tool["type"] == "custom" && tool["format"]["type"] == "grammar" {
-                issues.push(tokedex_core::ir::unsupported(
-                    &format!("$.tools[{index}].format"),
-                    "custom tool grammar",
-                    Some("A string-input function cannot enforce a custom tool grammar."),
-                ));
+        // Best effort tells the model a grammar the string function can't enforce; strict refuses it.
+        if request["fidelity"] != "best_effort" {
+            for (index, tool) in request["tools"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                if tool["type"] == "custom" && tool["format"]["type"] == "grammar" {
+                    issues.push(tokedex_core::ir::unsupported(
+                        &format!("$.tools[{index}].format"),
+                        "custom tool grammar",
+                        Some("A string-input function cannot enforce a custom tool grammar."),
+                    ));
+                }
             }
         }
     }
@@ -2510,6 +2558,8 @@ pub struct AnalysisContract<'a> {
     pub origin: MessagesThinkingOrigin,
     pub reviewed_chat: bool,
     pub preserves_messages: bool,
+    /// The operation binds [`LEADING_SYSTEM_MESSAGE`].
+    pub leading_system_message: bool,
 }
 
 pub fn analyze_native_request_with_policy(
@@ -2529,11 +2579,7 @@ pub fn analyze_native_request_with_policy(
     let request = &inlined;
     // Cohere's codec owns its whole analysis: its own carriers and refusals.
     if dialect == crate::cohere::COHERE {
-        return Ok(tokedex_core::ir::fidelity_report(
-            crate::cohere::analyze(&raw),
-            request.fidelity.unwrap_or_default(),
-            vec![],
-        ));
+        return crate::cohere::analyze_report(&raw, request.fidelity.unwrap_or_default());
     }
     if dialect == "openai.responses" {
         crate::responses_cache::validate(&raw, cache)?;
@@ -2636,19 +2682,19 @@ pub fn analyze_native_request_with_policy(
             Err(error) => return Err(error),
         }
     }
-    let header_carries_cache = raw["promptCache"].get("key").is_some_and(Value::is_string)
+    let chat_carries_cache = raw["promptCache"].get("key").is_some_and(Value::is_string)
         && raw["promptCache"].as_object().is_some_and(|cache| {
             cache
                 .iter()
                 .all(|(member, value)| member == "key" || value.is_null())
         })
-        && chat_cache_key_header(
+        && chat_cache_key_carrier(
             provider,
             dialect,
             native_contract.is_some_and(|contract| contract.reviewed_chat),
         )?
         .is_some();
-    if provider == "openai" || dialect == "anthropic.messages" || header_carries_cache {
+    if provider == "openai" || dialect == "anthropic.messages" || chat_carries_cache {
         semantic.prompt_cache = Presence::Absent;
     }
     let encrypted_reasoning_disclosed = dialect == "openai.chat-completions"
@@ -2681,10 +2727,22 @@ pub fn analyze_native_request_with_policy(
         {
             features.insert("xai.prompt_cache_options".into());
         }
+        if raw["reasoning"]
+            .get("summary")
+            .is_some_and(|summary| summary.is_null() || summary == "concise")
+        {
+            features.insert("xai.reasoning_summary".into());
+        }
     }
     if dialect == "anthropic.messages"
         && native_contract.is_some_and(|contract| contract.preserves_messages)
         && messages_wire.is_some_and(|wire| wire["midConversationSystem"] == "accepted")
+    {
+        features.remove("responses.non_leading_instruction");
+    }
+    // Only a Chat model whose template takes system messages only at the start moves one.
+    if dialect == "openai.chat-completions"
+        && !native_contract.is_some_and(|contract| contract.leading_system_message)
     {
         features.remove("responses.non_leading_instruction");
     }
@@ -3755,11 +3813,22 @@ fn canonical_source(source: &Value) -> Result<Value, RouterError> {
 }
 
 fn items(request: &Value) -> Result<Vec<Value>, RouterError> {
+    Ok(positioned_items(request)?
+        .into_iter()
+        .map(|(item, _)| item)
+        .collect())
+}
+
+/// Each item with the request path it came from: instructions are not counted as input.
+fn positioned_items(request: &Value) -> Result<Vec<(Value, String)>, RouterError> {
     let mut items = Vec::new();
     if let Some(instructions) = request.get("instructions").filter(|v| !v.is_null()) {
         if let Some(text) = instructions.as_str() {
             if !text.is_empty() {
-                items.push(json!({"type":"message","role":"developer","content":instructions}));
+                items.push((
+                    json!({"type":"message","role":"developer","content":instructions}),
+                    "$.instructions".to_owned(),
+                ));
             }
         } else {
             items.extend(
@@ -3767,12 +3836,16 @@ fn items(request: &Value) -> Result<Vec<Value>, RouterError> {
                     .as_array()
                     .ok_or_else(|| unsupported("$.instructions", "invalid instructions"))?
                     .iter()
-                    .cloned(),
+                    .enumerate()
+                    .map(|(index, item)| (item.clone(), format!("$.instructions[{index}]"))),
             );
         }
     }
     if request["input"].is_string() {
-        items.push(json!({"type":"message","role":"user","content":request["input"]}));
+        items.push((
+            json!({"type":"message","role":"user","content":request["input"]}),
+            "$.input".to_owned(),
+        ));
     } else {
         items.extend(
             request["input"]
@@ -3781,7 +3854,8 @@ fn items(request: &Value) -> Result<Vec<Value>, RouterError> {
                     unsupported("$.input", "this operation requires text or ordered items")
                 })?
                 .iter()
-                .cloned(),
+                .enumerate()
+                .map(|(index, item)| (item.clone(), format!("$.input[{index}]"))),
         );
     }
     Ok(items)
@@ -3817,6 +3891,106 @@ pub fn compiled_chat_media(
         }
     }
     (!media.is_empty()).then_some(Value::Object(media))
+}
+
+pub const KIMI_TOOL_CALL_IDS: &str = "behavior.chat.kimi-tool-call-ids.v1";
+pub const TOOL_CALL_FORMAT_INSTRUCTION: &str = "behavior.chat.tool-call-format-instruction.v1";
+pub const UNFENCED_TOOL_CALLS: &str = "behavior.chat.unfenced-tool-calls.v1";
+pub const TOOL_MESSAGE_TEXT: &str = "behavior.chat.tool-message-text.v1";
+pub const JSON_TOOL_CALL_FORMAT_INSTRUCTION: &str =
+    "behavior.chat.json-tool-call-format-instruction.v1";
+pub const SINGLE_CALL_TURNS: &str = "behavior.chat.single-call-turns.v1";
+pub const LEADING_SYSTEM_MESSAGE: &str = "behavior.chat.leading-system-message.v1";
+
+/// Llama 4's chat template keeps only a one-line call-format note under a caller's own system
+/// prompt, so a request with tools restates the format at the end of the leading system message.
+const TOOL_CALL_FORMAT_SENTENCE: &str = "To call a function, respond with only the function call(s) in the format [func_name1(...), …] and no other text. After you get the results, call more functions or answer the user.";
+
+const UNFENCED_TOOL_CALL_INSTRUCTION: &str = "When using a function, emit the bare tool-call syntax. Markdown code fences, backticks, explanations, and an example tool call prevent execution. Output only the call, then wait for the tool result.";
+
+/// Llama 3.3 reads its tools in the first user turn and sometimes writes a call in a form the
+/// host's parser drops, so a request with tools opens that turn with the JSON call format.
+const JSON_TOOL_CALL_FORMAT_SENTENCE: &str = r#"To call a function, respond with only the function call in the format {"name": function name, "parameters": dictionary of argument name and its value} and no other text. After you get the results, call more functions or answer the user."#;
+
+/// Whether a compiled operation binds a behavior contract.
+pub fn binds_contract(operation: &Value, contract: &str) -> bool {
+    operation["effectiveBehaviorBindings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|binding| binding["behaviorContractId"] == contract)
+}
+
+/// The Chat wire a compiled operation speaks: its host row's own conventions, plus the
+/// per-route conventions (Kimi's tool call ids, the tool-call format instructions, single-call
+/// turns, one leading system message) it binds.
+pub fn compiled_chat_wire(own: Option<Value>, operation: &Value) -> Option<Value> {
+    let conventions: Vec<(&str, Value)> = [
+        (
+            "behavior.chat.explicit-function-strict-default.v1",
+            "explicitFunctionStrictDefault",
+            json!(true),
+        ),
+        (
+            "behavior.chat.omit-blank-tool-reasoning.v1",
+            "omitBlankToolReasoning",
+            json!(true),
+        ),
+        (KIMI_TOOL_CALL_IDS, "kimiToolCallIds", json!(true)),
+        (
+            TOOL_CALL_FORMAT_INSTRUCTION,
+            "toolCallFormatInstruction",
+            json!(true),
+        ),
+        (UNFENCED_TOOL_CALLS, "unfencedToolCalls", json!(true)),
+        (TOOL_MESSAGE_TEXT, "toolMessageText", json!(true)),
+        (
+            JSON_TOOL_CALL_FORMAT_INSTRUCTION,
+            "jsonToolCallFormatInstruction",
+            json!(true),
+        ),
+        (
+            "behavior.chat.disable-thinking-switch.v1",
+            "disableThinkingSwitch",
+            json!(true),
+        ),
+        (SINGLE_CALL_TURNS, "singleCallTurns", json!(true)),
+        (
+            LEADING_SYSTEM_MESSAGE,
+            "systemMessages",
+            json!("leading-only"),
+        ),
+    ]
+    .into_iter()
+    .filter(|(contract, _, _)| binds_contract(operation, contract))
+    .map(|(_, key, value)| (key, value))
+    .collect();
+    if conventions.is_empty() {
+        return own;
+    }
+    let mut wire = own.unwrap_or_else(|| json!({}));
+    for (key, value) in conventions {
+        wire[key] = value;
+    }
+    Some(wire)
+}
+
+/// Content whose parts are all bare text as one string, the parts joined by a blank line.
+fn plain_text(content: Value) -> Value {
+    let text: Option<Vec<&str>> = content.as_array().and_then(|parts| {
+        parts
+            .iter()
+            .map(|part| {
+                (part["type"] == "text" && part.as_object().is_some_and(|part| part.len() == 2))
+                    .then(|| part["text"].as_str())
+                    .flatten()
+            })
+            .collect()
+    });
+    match text {
+        Some(text) => json!(text.join("\n\n")),
+        None => content,
+    }
 }
 
 pub fn encode_request(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
@@ -4044,6 +4218,13 @@ fn merge_provider_options(
             if key == "extensions"
                 || (namespace == "anthropic" && key == "betas")
                 || (typed
+                    && namespace == "anthropic"
+                    && key == "output_config"
+                    && value.as_object().is_some_and(|config| config.len() == 1)
+                    && value.get("effort").is_some_and(|effort| {
+                        body.pointer("/output_config/effort") == Some(effort)
+                    }))
+                || (typed
                     && policy.dialect == "openai.responses"
                     && value.is_null()
                     && matches!(key.as_str(), "moderation" | "safety_identifier"))
@@ -4148,7 +4329,7 @@ fn merge_provider_options(
 fn flush_chat_tool_attachments(
     messages: &mut Vec<Value>,
     pending: &mut Vec<(String, &'static str, Vec<Value>)>,
-    following: Option<&Value>,
+    following: Vec<Value>,
     policy: &NativePolicy,
 ) -> Result<(), RouterError> {
     if pending.is_empty() {
@@ -4168,16 +4349,178 @@ fn flush_chat_tool_attachments(
             content.push(json!({"type":"text","text":format!("End of content returned by tool call {call_id}.")}));
         }
     }
-    if let Some(following) = following {
-        if following.is_string() {
-            content.push(json!({"type":"text","text":following}));
-        } else {
-            let native = native_content(following, "chat", Some(policy))?;
-            content.extend(native.as_array().into_iter().flatten().cloned());
-        }
-    }
+    content.extend(following);
     messages.push(json!({"role":"user","content":content}));
     Ok(())
+}
+
+fn chat_text_parts(content: Value) -> Vec<Value> {
+    match content {
+        Value::String(text) => vec![json!({"type":"text","text":text})],
+        Value::Array(parts) => parts,
+        other => vec![other],
+    }
+}
+
+/// Message contents as one: strings joined by a blank line, otherwise their parts in order.
+fn joined_chat_content(contents: Vec<Value>) -> Value {
+    if contents.iter().all(Value::is_string) {
+        json!(
+            contents
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        )
+    } else {
+        Value::Array(contents.into_iter().flat_map(chat_text_parts).collect())
+    }
+}
+
+fn without_blank_text(content: Value) -> Option<Value> {
+    match content {
+        Value::String(text) => (!text.trim().is_empty()).then_some(Value::String(text)),
+        Value::Array(parts) => {
+            let parts: Vec<Value> = parts
+                .into_iter()
+                .filter(|part| {
+                    !(part["type"] == "text"
+                        && part["text"]
+                            .as_str()
+                            .is_some_and(|text| text.trim().is_empty()))
+                })
+                .collect();
+            (!parts.is_empty()).then_some(Value::Array(parts))
+        }
+        other => Some(other),
+    }
+}
+
+/// An instruction's content as the host's Chat wire takes it.
+fn chat_instruction_content(
+    item: &Value,
+    path: &str,
+    policy: &NativePolicy,
+) -> Result<Value, RouterError> {
+    let mut native = native_content(&item["content"], "chat", Some(policy))?;
+    if item["content"].is_array() && native.is_string() {
+        native = json!([{"type":"text","text":native}]);
+    }
+    if request_fields(policy).is_some() {
+        if item.get("name").is_some_and(|name| !name.is_null()) {
+            return Err(closed_schema_refuse(
+                policy,
+                &format!("{path}.name"),
+                "message name",
+            ));
+        }
+        // A closed schema's system message (Mistral's) takes text chunks only.
+        if native
+            .as_array()
+            .is_some_and(|parts| parts.iter().any(|part| part["type"] != "text"))
+        {
+            return Err(closed_schema_refuse(
+                policy,
+                &format!("{path}.content"),
+                "non-text system content",
+            ));
+        }
+    }
+    host_content(native, &format!("{path}.content"), policy)
+}
+
+/// A held instruction before an assistant turn ends the turn before it, after any tool results.
+fn place_instructions_before_assistant(
+    messages: &mut Vec<Value>,
+    pending: &mut Vec<(String, &'static str, Vec<Value>)>,
+    hoisted: &mut Vec<Value>,
+    policy: &NativePolicy,
+) -> Result<(), RouterError> {
+    if hoisted.is_empty() {
+        return Ok(());
+    }
+    if !pending.is_empty() {
+        let following = chat_text_parts(joined_chat_content(std::mem::take(hoisted)));
+        return flush_chat_tool_attachments(messages, pending, following, policy);
+    }
+    let role = messages.last().map(|message| message["role"].clone());
+    if role.as_ref().is_some_and(|role| role == "user") {
+        let last = messages.last_mut().expect("user turn");
+        let contents = std::iter::once(last["content"].take())
+            .chain(std::mem::take(hoisted))
+            .collect();
+        last["content"] = joined_chat_content(contents);
+    } else if role.as_ref().is_some_and(|role| role == "tool") {
+        let content = joined_chat_content(std::mem::take(hoisted));
+        messages.push(json!({"role":"user","content":content}));
+    }
+    Ok(())
+}
+
+/// Each replayed call under Kimi's own id, `functions.<name>:<n>` with `n` counting calls from
+/// 0 in history order, and its results under the same id. A result with no earlier call keeps
+/// its id. The model copies the id form it sees in the history, and the host's tool parser
+/// drops a call in any other form.
+fn kimi_tool_call_ids<'a>(items: impl IntoIterator<Item = &'a mut Value>) {
+    let mut renamed = std::collections::HashMap::new();
+    let mut calls = 0;
+    for item in items {
+        match item["type"].as_str() {
+            Some("function_call" | "custom_tool_call") => {
+                let id = format!("functions.{}:{calls}", item["name"].as_str().unwrap_or(""));
+                calls += 1;
+                if let Some(old) = item["callId"].as_str() {
+                    renamed.insert(old.to_owned(), id.clone());
+                }
+                item["callId"] = json!(id);
+            }
+            Some("function_call_output" | "custom_tool_call_output") => {
+                if let Some(id) = item["callId"]
+                    .as_str()
+                    .and_then(|old| renamed.get(old))
+                    .cloned()
+                {
+                    item["callId"] = json!(id);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Each turn of several calls as one assistant message a call, followed by that call's results,
+/// for a model whose chat template takes one tool call in an assistant message.
+fn single_call_turns(messages: Vec<Value>) -> Vec<Value> {
+    let mut turns = Vec::with_capacity(messages.len());
+    let mut messages = messages.into_iter().peekable();
+    while let Some(mut message) = messages.next() {
+        let calls = message["tool_calls"].as_array().cloned();
+        let Some(calls) = calls.filter(|calls| calls.len() > 1) else {
+            turns.push(message);
+            continue;
+        };
+        let mut results = Vec::new();
+        while let Some(result) = messages.next_if(|next| next["role"] == "tool") {
+            results.push(result);
+        }
+        for (position, call) in calls.into_iter().enumerate() {
+            let id = call["id"].clone();
+            let mut turn = if position == 0 {
+                std::mem::take(&mut message)
+            } else {
+                json!({"role":"assistant","content":null})
+            };
+            turn["tool_calls"] = json!([call]);
+            turns.push(turn);
+            turns.extend(
+                results
+                    .iter()
+                    .filter(|result| result["tool_call_id"] == id)
+                    .cloned(),
+            );
+        }
+    }
+    turns
 }
 
 fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
@@ -4216,12 +4559,62 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
     let mut messages: Vec<Value> = Vec::new();
     let mut pending = Vec::new();
     let mut assistant_group = None;
-    for (index, item) in items(request)?.into_iter().enumerate() {
+    // A host whose chat template takes system messages only at the start gets one leading
+    // system message, and a later instruction as text in the adjacent user turn.
+    let leading_only = policy.chat_wire("systemMessages") == "leading-only";
+    let mut started = false;
+    let mut hoisted: Vec<Value> = Vec::new();
+    let mut history = positioned_items(request)?;
+    if policy.chat_wire("kimiToolCallIds") == true {
+        kimi_tool_call_ids(history.iter_mut().map(|(item, _)| item));
+    }
+    for (item, path) in history {
+        let instruction = item["type"] == "message"
+            && matches!(item["role"].as_str(), Some("system" | "developer"));
+        if leading_only {
+            if instruction && item.get("name").is_some_and(|name| !name.is_null()) {
+                return Err(unsupported(&format!("{path}.name"), "named system message"));
+            }
+            if instruction && started {
+                if let Some(content) =
+                    without_blank_text(chat_instruction_content(&item, &path, policy)?)
+                {
+                    hoisted.push(content);
+                }
+                continue;
+            }
+            started |= !instruction
+                && !(item["type"] == "context_compaction"
+                    && item.get("encryptedContent").is_none());
+            if !instruction
+                && !(item["type"] == "message" && item["role"] == "user")
+                && !matches!(
+                    item["type"].as_str(),
+                    Some("function_call_output" | "custom_tool_call_output")
+                )
+            {
+                place_instructions_before_assistant(
+                    &mut messages,
+                    &mut pending,
+                    &mut hoisted,
+                    policy,
+                )?;
+            }
+        }
         if item["type"] != "function_call_output" && !pending.is_empty() {
-            let following =
-                (item["type"] == "message" && item["role"] == "user").then_some(&item["content"]);
+            let user = item["type"] == "message" && item["role"] == "user";
+            let following = if user {
+                let content = native_content(&item["content"], "chat", Some(policy))?;
+                let contents = std::mem::take(&mut hoisted)
+                    .into_iter()
+                    .chain([content])
+                    .collect();
+                chat_text_parts(joined_chat_content(contents))
+            } else {
+                Vec::new()
+            };
             flush_chat_tool_attachments(&mut messages, &mut pending, following, policy)?;
-            if following.is_some() {
+            if user {
                 continue;
             }
         }
@@ -4235,7 +4628,6 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
         } else {
             None
         };
-        let path = format!("$.input[{index}]");
         match item["type"].as_str().unwrap_or("") {
             "message" => {
                 let mut content = item["content"].clone();
@@ -4334,10 +4726,22 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                 if item["role"] != "assistant" {
                     native = host_content(native, &format!("{path}.content"), policy)?;
                 }
+                if item["role"] == "user" && !hoisted.is_empty() {
+                    let contents = std::mem::take(&mut hoisted)
+                        .into_iter()
+                        .chain([native])
+                        .collect();
+                    native = joined_chat_content(contents);
+                }
+                let name = item.get("name").filter(|name| !name.is_null());
                 if item["role"] == "developer"
                     && let Some(role) = policy.chat_wire("instructionsRole").as_str()
                 {
-                    messages.push(json!({"role":role,"content":native}));
+                    let mut message = json!({"role":role,"content":native});
+                    if let Some(name) = name {
+                        message["name"] = name.clone();
+                    }
+                    messages.push(message);
                     continue;
                 }
                 if item["role"] == "assistant"
@@ -4363,6 +4767,9 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                 if !refusal.is_empty() {
                     message["refusal"] = json!(refusal);
                 }
+                if let Some(name) = name {
+                    message["name"] = name.clone();
+                }
                 if merge_assistant
                     && let Some(previous) = messages
                         .last_mut()
@@ -4375,6 +4782,18 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                     if !refusal.is_empty() {
                         previous["refusal"] =
                             json!(previous["refusal"].as_str().unwrap_or("").to_owned() + &refusal);
+                    }
+                    if let Some(name) = name {
+                        if previous
+                            .get("name")
+                            .is_some_and(|previous| previous != name)
+                        {
+                            return Err(unsupported(
+                                &format!("{path}.name"),
+                                "conflicting assistant names in one group",
+                            ));
+                        }
+                        previous["name"] = name.clone();
                     }
                 } else {
                     messages.push(message);
@@ -4490,9 +4909,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         format!("{path}.encryptedContent"),
                         "reasoning encrypted content mismatch",
                     )),
-                    None if item["summary"]
-                        .as_array()
-                        .is_some_and(|summary| !summary.is_empty())
+                    None if has_summary_text(&item)
                         || item
                             .get("encryptedContent")
                             .is_some_and(|value| !value.is_null()) =>
@@ -4521,8 +4938,8 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                     Some(ChatReasoningReplay::Text(text)) => text,
                     _ => reasoning_text(&item),
                 };
-                // An empty thinking chunk replays nothing.
-                if thinking_chunk_replay && text.is_empty() {
+                // An empty or blank thinking chunk replays nothing: Mirror echoes a lone space.
+                if thinking_chunk_replay && text.trim_matches([' ', '\t', '\n', '\r']).is_empty() {
                     assistant_group = previous_group;
                     continue;
                 }
@@ -4552,7 +4969,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                 return Err(RouterError::FidelityError(
                     tokedex_core::errors::FidelityError::new(
                         vec![tokedex_core::ir::unsupported(
-                            &format!("$.input[{index}]"),
+                            &path,
                             item["type"].as_str().unwrap_or("unknown"),
                             Some("Chat has no exact item representation"),
                         )],
@@ -4562,7 +4979,86 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
             }
         }
     }
-    flush_chat_tool_attachments(&mut messages, &mut pending, None, policy)?;
+    place_instructions_before_assistant(&mut messages, &mut pending, &mut hoisted, policy)?;
+    flush_chat_tool_attachments(&mut messages, &mut pending, Vec::new(), policy)?;
+    // A merge-leading host reads each leading instruction as its own system turn.
+    let leading = messages
+        .iter()
+        .position(|message| {
+            !matches!(message["role"].as_str(), Some("system" | "developer"))
+                || message.get("name").is_some_and(|name| !name.is_null())
+        })
+        .unwrap_or(messages.len());
+    if leading_only || (policy.chat_wire("systemMessages") == "merge-leading" && leading > 1) {
+        let contents: Vec<Value> = messages[..leading]
+            .iter_mut()
+            .map(|message| message["content"].take())
+            .chain(hoisted)
+            .collect();
+        if !contents.is_empty() {
+            // Parasail's Llama 4 template reads only a system message's first part.
+            let content = plain_text(joined_chat_content(contents));
+            messages.splice(..leading, [json!({"role":"system","content":content})]);
+        }
+    }
+    let takes_calls = request["toolChoice"] != "none"
+        && request["tools"]
+            .as_array()
+            .is_some_and(|tools| !tools.is_empty());
+    if takes_calls && policy.chat_wire("toolCallFormatInstruction") == true {
+        let unfenced = (policy.chat_wire("unfencedToolCalls") == true)
+            .then(|| format!("{TOOL_CALL_FORMAT_SENTENCE}\n\n{UNFENCED_TOOL_CALL_INSTRUCTION}"));
+        let instruction = unfenced.as_deref().unwrap_or(TOOL_CALL_FORMAT_SENTENCE);
+        match messages.first_mut() {
+            Some(first) if matches!(first["role"].as_str(), Some("system" | "developer")) => {
+                if let Some(text) = first["content"].as_str() {
+                    first["content"] = json!(format!("{text}\n\n{instruction}"));
+                } else if let Some(parts) = first["content"].as_array_mut() {
+                    parts.push(json!({"type":"text","text":instruction}));
+                }
+            }
+            _ => {
+                let role = if leading_only {
+                    "system"
+                } else {
+                    policy
+                        .chat_wire("instructionsRole")
+                        .as_str()
+                        .unwrap_or("developer")
+                };
+                messages.insert(0, json!({"role":role,"content":instruction}));
+            }
+        }
+    }
+    if takes_calls
+        && policy.chat_wire("jsonToolCallFormatInstruction") == true
+        && let Some(turn) = messages
+            .iter_mut()
+            .find(|message| message["role"] == "user")
+    {
+        if let Some(text) = turn["content"].as_str() {
+            turn["content"] = json!(format!("{JSON_TOOL_CALL_FORMAT_SENTENCE}\n\n{text}"));
+        } else if let Some(parts) = turn["content"].as_array_mut() {
+            parts.insert(
+                0,
+                json!({"type":"text","text":JSON_TOOL_CALL_FORMAT_SENTENCE}),
+            );
+        }
+    }
+    if policy.chat_wire("omitBlankToolReasoning") == true {
+        for message in &mut messages {
+            if message["tool_calls"].is_array()
+                && message["reasoning_content"]
+                    .as_str()
+                    .is_some_and(|text| text.trim_matches([' ', '\t', '\n', '\r']).is_empty())
+            {
+                message.as_object_mut().unwrap().remove("reasoning_content");
+            }
+        }
+    }
+    if policy.chat_wire("singleCallTurns") == true {
+        messages = single_call_turns(messages);
+    }
     if thinking_chunk_replay {
         // An assistant turn without a thinking chunk goes as its text, or null.
         for message in &mut messages {
@@ -4583,6 +5079,24 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                             .collect::<String>()
                     )
                 };
+            }
+        }
+    }
+    if policy.chat_wire("toolMessageText") == true {
+        for message in &mut messages {
+            if message["role"] == "assistant"
+                && message["content"].is_null()
+                && message["tool_calls"].is_array()
+            {
+                message["content"] = json!("");
+            } else if request["tools"]
+                .as_array()
+                .is_some_and(|tools| !tools.is_empty())
+                && message["content"]
+                    .as_array()
+                    .is_some_and(|parts| parts.len() > 1)
+            {
+                message["content"] = plain_text(message["content"].take());
             }
         }
     }
@@ -4650,7 +5164,11 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
         .pointer("/reasoning/effort")
         .filter(|v| !v.is_null())
     {
-        body["reasoning_effort"] = effort.clone();
+        if effort == "none" && policy.chat_wire("disableThinkingSwitch") == true {
+            body["enable_thinking"] = json!(false);
+        } else {
+            body["reasoning_effort"] = effort.clone();
+        }
     }
     if let Some(format) = request.pointer("/text/format").filter(|v| !v.is_null()) {
         body["response_format"] = if format["type"] == "json_schema" {
@@ -4678,6 +5196,11 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
                         if let Some(value) = tool.get(field) {
                             function[field] = value.clone();
                         }
+                    }
+                    if function["strict"].is_null()
+                        && policy.chat_wire("explicitFunctionStrictDefault") == true
+                    {
+                        function["strict"] = json!(false);
                     }
                     Ok(json!({"type":"function","function":function}))
                 })
@@ -5028,6 +5551,12 @@ fn encode_responses(
             ("user", "user"),
         ],
     );
+    if tokedex_core::canonical_execution::carries_refused_metadata(
+        &request["metadata"],
+        &policy.provider,
+    ) {
+        body.as_object_mut().expect("body").remove("metadata");
+    }
     for key in ["conversation", "audio"] {
         if let Some(value) = body.get(key).cloned() {
             body[key] = snake(&value);
@@ -5127,6 +5656,10 @@ fn encode_responses(
         }
     }
     if policy.provider == "xai" {
+        // xAI always returns a detailed summary and takes no level.
+        if let Some(reasoning) = body.get_mut("reasoning").and_then(Value::as_object_mut) {
+            reasoning.remove("summary");
+        }
         if let Some(tools) = request["tools"].as_array() {
             body["tools"] = Value::Array(tools.iter().map(|tool| {
                 if tool["type"] != "custom" { return snake(tool); }
@@ -6002,6 +6535,29 @@ fn encode_anthropic(
         }
         body["thinking"] = json!({"type":"adaptive"});
     }
+    // The native Messages decoder keeps output effort separate beside thinking off or a manual budget.
+    let accepted =
+        |field: &str| wire.is_none_or(|wire| wire.get(field).is_none_or(|v| v == "accepted"));
+    if let Some(effort) = request
+        .pointer("/providerOptions/anthropic/outputConfig")
+        .and_then(Value::as_object)
+        .filter(|config| config.len() == 1)
+        .and_then(|config| config.get("effort"))
+        .filter(|effort| {
+            matches!(
+                effort.as_str(),
+                Some("low" | "medium" | "high" | "xhigh" | "max")
+            )
+        })
+        && accepted("outputEffort")
+        && match body["thinking"]["type"].as_str() {
+            Some("enabled") => true,
+            Some("disabled") => accepted("disabledThinking"),
+            _ => false,
+        }
+    {
+        body["output_config"]["effort"] = effort.clone();
+    }
     if let Some(display) = request.pointer("/reasoning/display") {
         if body.get("thinking").is_none() {
             return Err(unsupported(
@@ -6364,9 +6920,10 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                 ("user", json!(parts))
             }
             "reasoning" => {
-                if item["summary"]
+                if (item["summary"]
                     .as_array()
                     .is_some_and(|parts| !parts.is_empty())
+                    && !summary_repeats_reasoning(&item))
                     || item
                         .get("encryptedContent")
                         .is_some_and(|value| !value.is_null())
@@ -6808,6 +7365,29 @@ fn google_output_media(part: &Value) -> Option<Value> {
     Some(
         json!({"type":"output_media","modality":media.split('/').next().filter(|kind|matches!(*kind,"image"|"audio"|"video")).unwrap_or("file"),"source":source}),
     )
+}
+
+/// A host that documents a failed-turn finish reason (Mistral's `error`) failed upstream,
+/// so a Group may retry or fall back.
+fn failed_turn_error(policy: &NativePolicy) -> RouterError {
+    RouterError::Provider {
+        admitted_fidelity: None,
+        credential_fault: false,
+        signed_state_rejected: false,
+        client_safe_detail: None,
+        upstream: None,
+        invalid_response: false,
+        subkind: tokedex_core::errors::ProviderErrorSubkind::ServerError,
+        provider: policy.provider.clone(),
+        model: policy.model.clone(),
+        status_code: None,
+        message: format!("{}: upstream ended the turn with an error", policy.provider),
+        provider_code: None,
+        provider_type: None,
+        retry_after_ms: None,
+        request_id: None,
+        raw: None,
+    }
 }
 
 /// Classify a terminal provider error without exposing raw upstream diagnostics.
@@ -7551,6 +8131,39 @@ fn google_termination(native: Option<&str>, has_calls: bool) -> (&'static str, &
     (reason, status)
 }
 
+/// A canonical token as a Chat `logprobs.content` entry; `None` without a Chat field.
+fn chat_token_logprob(token: &Value, alternative: bool) -> Option<Value> {
+    if token["extensions"]
+        .as_object()
+        .is_some_and(|extensions| !extensions.is_empty())
+    {
+        return None;
+    }
+    let top = token["topLogprobs"].as_array();
+    if alternative && top.is_some_and(|top| !top.is_empty()) {
+        return None;
+    }
+    let mut entry = json!({"token":token["token"],"logprob":token["logprob"],"bytes":token.get("bytes").cloned().unwrap_or(Value::Null)});
+    if !alternative {
+        entry["top_logprobs"] = json!(
+            top.into_iter()
+                .flatten()
+                .map(|alternative| chat_token_logprob(alternative, true))
+                .collect::<Option<Vec<_>>>()?
+        );
+    }
+    Some(entry)
+}
+
+/// Chat's `choices[].logprobs` from canonical tokens; `None` if one has no carrier.
+pub(crate) fn chat_logprobs_from_tokens(tokens: &[Value]) -> Option<Value> {
+    let content = tokens
+        .iter()
+        .map(|token| chat_token_logprob(token, false))
+        .collect::<Option<Vec<_>>>()?;
+    Some(json!({"content":content,"refusal":null}))
+}
+
 fn chat_token_logprobs(tokens: &[Value]) -> Value {
     tokens
         .iter()
@@ -7702,10 +8315,7 @@ pub fn decode_response(
                 // Mistral ends a turn at the model's own context limit with `model_length`,
                 // and a failed one with `error`.
                 (Some("length"), _) => "length",
-                (Some("error"), _) => {
-                    native_status = Some("failed");
-                    "error"
-                }
+                (Some("error"), _) => return Err(failed_turn_error(policy)),
                 (_, "tool_calls") => "tool_calls",
                 (_, "length") => "length",
                 (_, "content_filter") => "content_filter",
@@ -7950,13 +8560,61 @@ pub fn decode_response(
     Ok(response)
 }
 
-fn normalize_responses_part(part: &mut Value) {
+/// Responses wire token logprobs; fields the wire does not define are dropped.
+fn responses_token_logprobs(raw: &[Value], path: &str) -> Result<Vec<Value>, RouterError> {
+    raw.iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            let at = format!("{path}[{index}]");
+            let token = entry["token"]
+                .as_str()
+                .ok_or_else(|| unsupported(&format!("{at}.token"), "expected string"))?;
+            if !entry["logprob"].as_f64().is_some_and(f64::is_finite) {
+                return Err(unsupported(&format!("{at}.logprob"), "expected number"));
+            }
+            let mut token = json!({"token":token,"logprob":entry["logprob"]});
+            match entry.get("bytes") {
+                None => {}
+                Some(bytes @ Value::Null) => token["bytes"] = bytes.clone(),
+                Some(bytes @ Value::Array(values))
+                    if values.iter().all(|byte| byte.is_i64() || byte.is_u64()) =>
+                {
+                    token["bytes"] = bytes.clone()
+                }
+                Some(_) => {
+                    return Err(unsupported(
+                        &format!("{at}.bytes"),
+                        "expected an integer array or null",
+                    ));
+                }
+            }
+            if let Some(top) = entry["topLogprobs"].as_array() {
+                token["topLogprobs"] = json!(responses_token_logprobs(
+                    top,
+                    &format!("{at}.top_logprobs")
+                )?);
+            }
+            Ok(token)
+        })
+        .collect()
+}
+
+fn normalize_responses_part(part: &mut Value) -> Result<(), RouterError> {
     if part["type"] == "output_text"
         && let Some(fields) = part.as_object_mut()
     {
-        // Responses streams carry the token alternatives on output_text.delta/done.
-        fields.remove("logprobs");
+        // OpenAI sends an empty list on every part; only requested tokens are kept.
+        match fields.remove("logprobs") {
+            Some(Value::Array(tokens)) if !tokens.is_empty() => {
+                fields.insert(
+                    "logprobs".into(),
+                    json!(responses_token_logprobs(&tokens, "$.content[].logprobs")?),
+                );
+            }
+            _ => {}
+        }
     }
+    Ok(())
 }
 
 fn decode_responses_item(item: &Value, provider: &str) -> Result<Value, RouterError> {
@@ -7970,7 +8628,7 @@ fn decode_responses_item(item: &Value, provider: &str) -> Result<Value, RouterEr
         && let Some(parts) = out["content"].as_array_mut()
     {
         for part in parts {
-            normalize_responses_part(part);
+            normalize_responses_part(part)?;
         }
     }
     if out.get("id").is_none() {
@@ -8414,6 +9072,8 @@ pub struct NativeStreamDecoder {
     open_reasoning: std::collections::BTreeSet<usize>,
     /// Whether each call's arguments have arrived as string fragments or one object.
     argument_shapes: std::collections::BTreeMap<String, bool>,
+    /// The item key each Chat tool call index now feeds, once a new call id reused the index.
+    call_keys: std::collections::BTreeMap<String, String>,
     /// A chunk list and a refusal are refused together, in one delta or in separate ones.
     chunk_list_seen: bool,
     refusal_seen: bool,
@@ -8474,6 +9134,7 @@ impl NativeStreamDecoder {
             chunk_runs: 0,
             open_reasoning: Default::default(),
             argument_shapes: Default::default(),
+            call_keys: Default::default(),
             chunk_list_seen: false,
             refusal_seen: false,
             finished: Default::default(),
@@ -9142,7 +9803,7 @@ impl NativeStreamDecoder {
                 }
                 let mut event = camel(raw);
                 if let Some(part) = event.get_mut("part") {
-                    normalize_responses_part(part);
+                    normalize_responses_part(part)?;
                 }
                 // Provider padding is transport metadata, not a semantic canonical event field.
                 // Unknown native events retain it inside their opaque payload above.
@@ -9320,15 +9981,52 @@ impl NativeStreamDecoder {
                             }
                         }
                     }
-                    if delta["tool_calls"].is_array() {
+                    // Some hosts send an empty call list beside each text delta.
+                    if delta["tool_calls"]
+                        .as_array()
+                        .is_some_and(|calls| !calls.is_empty())
+                    {
                         self.close_chat_content(&mut events);
                         self.chunk_run = None;
                     }
                     for call in delta["tool_calls"].as_array().into_iter().flatten() {
-                        let key = format!("call:{}", call["index"]);
+                        let wire = call["index"].to_string();
                         // A continuation delta may send an empty or null id or name;
                         // neither replaces the value already accumulated.
                         let call_id = call["id"].as_str().filter(|id| !id.is_empty());
+                        let mut key = self
+                            .call_keys
+                            .get(&wire)
+                            .cloned()
+                            .unwrap_or_else(|| format!("call:{wire}"));
+                        // Some hosts send each whole call at index 0: a named delta with a new id starts a new call.
+                        let named = call
+                            .pointer("/function/name")
+                            .and_then(Value::as_str)
+                            .is_some_and(|name| !name.is_empty());
+                        if let (true, Some(call_id), Some(&existing)) =
+                            (named, call_id, self.indices.get(&key))
+                            && self.output[existing]["callId"]
+                                .as_str()
+                                .is_some_and(|id| id != call_id)
+                        {
+                            key = format!("call:{wire}:{}", self.output.len());
+                            self.call_keys.insert(wire.clone(), key.clone());
+                        }
+                        // vLLM can number a call's last fragment one too high: with neither id
+                        // nor name it continues the latest call.
+                        if !named && call_id.is_none() && !self.indices.contains_key(&key) {
+                            let latest = self
+                                .indices
+                                .iter()
+                                .filter(|(key, _)| key.starts_with("call:"))
+                                .max_by_key(|(_, index)| **index)
+                                .map(|(key, _)| key.clone());
+                            if let Some(latest) = latest {
+                                key = latest;
+                                self.call_keys.insert(wire, key.clone());
+                            }
+                        }
                         let index=self.add(key.clone(),json!({"type":"function_call","id":id("fc"),"status":"in_progress","callId":call_id,"name":call["function"]["name"],"arguments":""}),&mut events);
                         if let Some(call_id) = call_id {
                             self.output[index]["callId"] = json!(call_id);
@@ -9854,7 +10552,7 @@ impl NativeStreamDecoder {
                 self.policy.chat_wire("nativeFinishReasons")[reason] == "error"
             })
         {
-            "failed"
+            return Err(failed_turn_error(&self.policy));
         } else {
             "completed"
         };

@@ -54,6 +54,8 @@ export interface ChatCompletionRequest {
   readonly max_tokens?: number | null;
   /** Named reasoning effort. */
   readonly reasoning_effort?: Reasoning['effort'];
+  /** Prompt cache affinity key. */
+  readonly prompt_cache_key?: string | null;
   /** Native response format. */
   readonly response_format?: { readonly type: 'text' | 'json_object' } | { readonly type: 'json_schema'; readonly json_schema: Omit<Extract<ResponseFormat, { type: 'json_schema' }>, 'type'> };
   /** Stop strings. */

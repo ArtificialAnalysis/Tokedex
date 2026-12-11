@@ -32,14 +32,14 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "chat-latest",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gpt-5.3-codex",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "fixture-policy-authored-file"
         },
         "body": {
-          "id": "upstream-fixture",
+          "id": "resp_fixture",
           "object": "chat.completion",
           "created": 1767225600,
           "model": "fixture/authored-file",
@@ -66,23 +66,23 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "chat-latest",
-        "messages": [
+        "model": "gpt-5.3-codex",
+        "input": [
           {
+            "type": "message",
             "role": "user",
             "content": [
               {
-                "type": "file",
-                "file": {
-                  "filename": "fixture.pdf",
-                  "file_data": "data:application/pdf;base64,JVBERi0xLjcKJSVFT0Y="
-                }
+                "type": "input_file",
+                "file_data": "data:application/pdf;base64,JVBERi0xLjcKJSVFT0Y=",
+                "filename": "fixture.pdf"
               }
             ]
           }
         ],
+        "store": false,
         "stream": false
       },
       "headers": {
@@ -109,7 +109,7 @@
         }
       ],
       "created": "$clock",
-      "id": "upstream-fixture",
+      "id": "resp_fixture",
       "model": "fixture/authored-file",
       "object": "chat.completion",
       "usage": {
@@ -119,5 +119,5 @@
       }
     }
   },
-  "caseDigest": "a31d7c4e490c0ce30ad508e18690d0a81932f2b72ccef0bce7249e94aa40545b"
+  "caseDigest": "17a120bb62f4132d90c4efa1296bf75841938c5cd1bc3f740b46e95fb74a5fb0"
 }

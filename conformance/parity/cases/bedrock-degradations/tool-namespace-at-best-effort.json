@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "bedrock-degradations/tool-namespace-at-best-effort",
+  "source": "a caller on a Bedrock model has what Bedrock cannot take dropped or rewritten, each reported, and refused under strict > tool namespace at best effort",
+  "authority": "differential-bedrock-degradations",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "amazon/nova-2-lite",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 64,
+        "client_metadata": {
+          "session_id": "fixture-session"
+        },
+        "tools": [
+          {
+            "type": "namespace",
+            "name": "fixture_tools",
+            "description": "Fixture tools",
+            "tools": [
+              {
+                "type": "function",
+                "name": "lookup",
+                "description": "Look a key up",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "text": "ready λ"
+              }
+            ]
+          }
+        },
+        "stopReason": "end_turn",
+        "usage": {
+          "inputTokens": 3,
+          "outputTokens": 2,
+          "totalTokens": 5
+        },
+        "metrics": {
+          "latencyMs": 1
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

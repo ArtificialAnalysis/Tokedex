@@ -11,14 +11,13 @@
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -27,7 +26,7 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "nvidia/nemotron-3.5-lightning",
+        "model": "z-ai/glm-5.3-fast",
         "input": "Hello",
         "store": false,
         "prompt_cache_key": "fixture-client-key"
@@ -39,7 +38,7 @@
       "json": {
         "id": "upstream-fixture",
         "created": 1,
-        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "model": "zai-org/GLM-5.3-Fast",
         "object": "chat.completion",
         "choices": [
           {

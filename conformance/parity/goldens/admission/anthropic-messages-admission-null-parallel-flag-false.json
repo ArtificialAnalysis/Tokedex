@@ -51,5 +51,5 @@
       "message": "invalid request body: $.tool_choice.disable_parallel_tool_use: expected a boolean"
     }
   },
-  "caseDigest": "472baf2a876ddcb7d305a47d62750815329b6096fd92cc76a0df5b125312c87f"
+  "caseDigest": "1ba868338c5ff28c5552394567f92b93cf9d65aafc70ccb503bf69e789991212"
 }

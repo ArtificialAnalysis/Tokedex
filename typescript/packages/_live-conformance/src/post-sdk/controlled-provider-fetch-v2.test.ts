@@ -115,8 +115,9 @@ function fixture() {
 }
 
 function runtimeFixture() {
-  const groupId = 'openai-gpt-5-6-terra-chat';
-  const plan = runtimeFixturePlan ??= planScenarios(createPostSdkCurrentConfigManifestV2({ compiled, reviewId: 'review.post-sdk.current-config.test', implementationClosureDigest: contentDigest('test', { closure: 'runtime-adapter' }), caseId: 'post-sdk.current-config.openai-chat.v2', groupId, behaviorContractIds: ['behavior.chat.history.v1'] }), compiled);
+  // The sealed cohort's native Responses Group.
+  const groupId = POST_SDK_GATEWAY_CELLS_V2.find((cell) => !('clientDialectId' in cell) && cell.providerDialectId === 'openai.responses')!.groupId;
+  const plan = runtimeFixturePlan ??= planScenarios(createPostSdkCurrentConfigManifestV2({ compiled, reviewId: 'review.post-sdk.current-config.test', implementationClosureDigest: contentDigest('test', { closure: 'runtime-adapter' }), caseId: 'post-sdk.current-config.openai-responses.v2', groupId, behaviorContractIds: ['behavior.responses.history.v1'] }), compiled);
   const authorization = authorizationForPlan(plan);
   const budget = createCallBudget({ budgetId: 'budget.post-sdk.current-config', authorization });
   const v2Authorization = createPostSdkV2Authorization({ plan, authorization, compiled, selections: [{ caseId: plan.orderedCases[0]!.scenario.caseId, groupId }] });
@@ -148,12 +149,12 @@ test('controlled execution counts only the final SDK fetch and preserves its ori
     execution: {
       mode: 'consumed-sdk',
       createProvider: ({ fetchImpl }) => createCompiledRoute(approved, { operationId: f.caseBinding.operationId, authentication: { isReady: () => true, resolve: () => async (request) => ({ ...request.headers, authorization: 'Bearer test-only' }) }, fetchImpl }).provider,
-      execute: async ({ provider, signal }) => { await provider.chat({ model: f.deployment.upstreamModelId, messages: [{ role: 'user', content: 'Hello' }] }, { signal }); return 'passed'; },
+      execute: async ({ provider, signal }) => { await provider.invoke!({ model: f.deployment.upstreamModelId, input: 'Hello' }, { signal, fidelity: { policy: 'strict', providerProfileId: provider.profile?.id ?? '', fidelity: 'native', degradations: [] } }); return 'passed'; },
     },
-    rawFetch: async () => { calls += 1; return new Response(JSON.stringify({ id: 'chatcmpl-test', object: 'chat.completion', model: f.deployment.upstreamModelId, choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'ok' } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })); },
+    rawFetch: async () => { calls += 1; return new Response(JSON.stringify({ id: 'resp-test', object: 'response', created_at: 1, model: f.deployment.upstreamModelId, status: 'completed', output: [{ type: 'message', id: 'msg-test', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'ok', annotations: [] }] }], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } })); },
     assertNativeRequest: async (request) => {
     assert.equal(request.method, 'POST');
-    assert.equal(new URL(request.url).pathname, '/v1/chat/completions');
+    assert.equal(new URL(request.url).pathname, '/v1/responses');
       assert.equal((await request.clone().json() as { model: string }).model, f.deployment.upstreamModelId);
     },
   });
@@ -231,7 +232,7 @@ test('current SDK failure evidence persists one-attempt stop-first outcomes with
         }),
         assertNativeRequest: (request) => {
           assert.equal(request.method, 'POST');
-          assert.equal(new URL(request.url).pathname, '/v1/chat/completions');
+          assert.equal(new URL(request.url).pathname, '/v1/responses');
           assert.ok(request.signal instanceof AbortSignal);
         },
         rawFetch: async (input) => {
@@ -239,15 +240,21 @@ test('current SDK failure evidence persists one-attempt stop-first outcomes with
           const request = input instanceof Request ? input : new Request(input);
           assert.equal(request.headers.get('authorization'), `Bearer ${credential}`);
           if (mode === 'truncated' && fetches === 1) return Response.json({
-            id: 'chat-retirement-positive', object: 'chat.completion', model: deployment.upstreamModelId,
-            choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'alpha' } }],
-            usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 },
+            id: 'resp-retirement-positive', object: 'response', created_at: 1, model: deployment.upstreamModelId, status: 'completed',
+            output: [{ type: 'message', id: 'msg-retirement-positive', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'alpha', annotations: [] }] }],
+            usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
           });
           if (mode === 'malformed') return new Response(`{${marker}`, { headers: { 'content-type': 'application/json' } });
-          if (mode === 'truncated') return new Response(`data: ${JSON.stringify({
-            id: 'chat-retirement-truncated', object: 'chat.completion.chunk', model: deployment.upstreamModelId,
-            choices: [{ index: 0, delta: { content: marker }, finish_reason: null }],
-          })}\n\n`, { headers: { 'content-type': 'text/event-stream' } });
+          if (mode === 'truncated') {
+            const response = { id: 'resp-retirement-truncated', object: 'response', created_at: 1, model: deployment.upstreamModelId, status: 'in_progress', output: [] };
+            const item = { type: 'message', id: 'msg-retirement-truncated', role: 'assistant', status: 'in_progress', content: [] };
+            return new Response([
+              { type: 'response.created', sequence_number: 0, response },
+              { type: 'response.output_item.added', sequence_number: 1, output_index: 0, item },
+              { type: 'response.content_part.added', sequence_number: 2, output_index: 0, item_id: item.id, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } },
+              { type: 'response.output_text.delta', sequence_number: 3, output_index: 0, item_id: item.id, content_index: 0, delta: marker, logprobs: [] },
+            ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+          }
           if (mode === '503') return Response.json({ error: { message: hostileUrl } }, { status: 503 });
           if (mode === 'cancel') { abort.abort(); throw new DOMException(hostileUrl, 'AbortError'); }
           throw new Error(hostileUrl);

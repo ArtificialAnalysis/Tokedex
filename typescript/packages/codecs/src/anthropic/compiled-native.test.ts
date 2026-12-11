@@ -607,6 +607,15 @@ describe('compiled Anthropic native codec', () => {
     }, association), /requires an invocation scope/);
   });
 
+  it('carries an output effort beside a manual thinking budget as an Anthropic option', () => {
+    // Claude Code's request to a model with no adaptive thinking, as recorded.
+    const decoded = decodeCompiledAnthropicRequest({
+      ...NATIVE_HISTORY, max_tokens: 64000, thinking: { budget_tokens: 63999, type: 'enabled' }, output_config: { effort: 'medium' },
+    });
+    assert.deepEqual(decoded.reasoning, { mode: 'manual', budgetTokens: 63999 });
+    assert.deepEqual(decoded.providerOptions?.anthropic?.outputConfig, { effort: 'medium' });
+  });
+
   it('rejects malformed or non-native state before it becomes a canonical replay carrier', () => {
     const v2 = {
       clientDialectId: 'anthropic.messages', requestContractId: 'anthropic.messages.request.v2',
@@ -644,9 +653,6 @@ describe('compiled Anthropic native codec', () => {
         ] },
       ] }],
     }), /provider parameters are not installed/);
-    assert.throws(() => decodeCompiledAnthropicRequest({
-      ...NATIVE_HISTORY, output_config: { effort: 'high' },
-    }), /output_config\.effort: cannot combine with manual thinking budget/);
     assert.throws(() => decodeCompiledAnthropicRequest({
       ...NATIVE_HISTORY, tool_choice: { type: 'auto', name: 'weather' },
     }), /tool_choice\.name: parameter is not installed/);
@@ -789,6 +795,18 @@ describe('compiled Anthropic native codec', () => {
       content: [{ ...signedText.content[0], annotations: [{ type: 'url_citation', url: 'https://example.test' }] }],
     } as const;
     assert.throws(() => encodeCompiledAnthropicResponse(base([annotated as never]), { id: 'msg_annotated', model: 'claude-public' }), /non-native Anthropic assistant content/);
+  });
+
+  it('answers text without the token logprobs a Messages request cannot ask for', () => {
+    const scored = {
+      type: 'message', id: 'message', assistantMessageId: 'assistant', status: 'completed', role: 'assistant',
+      content: [{ type: 'output_text', text: 'Rome.', annotations: [], logprobs: [{ token: 'Rome', logprob: -0.1, bytes: [82, 111, 109, 101], topLogprobs: [] }] }],
+    } as const;
+    const result: ModelInvocationResult = {
+      responses: [{ id: 'response_scored', object: 'response', provider: 'openai', model: 'private', createdAt: 0, status: 'completed', output: [scored], usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, termination: { reason: 'stop' } }],
+      coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }],
+    };
+    assert.deepEqual(encodeCompiledAnthropicResponse(result, { id: 'msg_scored', model: 'claude-public' }).content, [{ type: 'text', text: 'Rome.' }]);
   });
 
 });

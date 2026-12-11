@@ -121,6 +121,31 @@ test("agent turns split on tool output and the finish-tool protocol", () => {
     }),
     "agent-finish",
   );
+  // Cline's finish tool is submit_and_exit, and run_commands answers with a
+  // JSON list of per-command results; a failed command voids the output.
+  const clineTurn = (success: boolean) =>
+    classifyExchange("chat-completions", {
+      messages: [
+        { content: toolPrompt, role: "user" },
+        {
+          content: JSON.stringify([
+            {
+              query: "printf AA_MATRIX_TOOL_731",
+              result: "AA_MATRIX_TOOL_731",
+              success,
+            },
+          ]),
+          role: "tool",
+          tool_call_id: "call_1",
+        },
+      ],
+      tools: [
+        { function: { name: "run_commands" }, type: "function" },
+        { function: { name: "submit_and_exit" }, type: "function" },
+      ],
+    });
+  assert.equal(clineTurn(true), "agent-finish");
+  assert.equal(clineTurn(false), undefined);
   // Anthropic wire: tool_result blocks are the output signal.
   assert.equal(
     classifyExchange("messages", {
@@ -495,6 +520,24 @@ test("failed tool outputs after the prompt remain unclassified on every wire", (
     ],
   ] as const) {
     assert.equal(classifyExchange(wire, body), undefined, wire);
+  }
+});
+
+test("Grok's serialized shell output requires a successful exit and the marker", () => {
+  for (const [output, expected] of [
+    ["exit: 0\nAA_MATRIX_TOOL_731", "agent-post-tool"],
+    ["exit: 1\nAA_MATRIX_TOOL_731", undefined],
+    ["exit: 0\nno marker", undefined],
+  ] as const) {
+    assert.equal(
+      classifyExchange("chat-completions", {
+        messages: [
+          { role: "user", content: toolPrompt() },
+          { role: "tool", tool_call_id: "c", content: JSON.stringify(output) },
+        ],
+      }),
+      expected,
+    );
   }
 });
 

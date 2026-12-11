@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cohere-messages-degradations/request-metadata-under-strict",
+  "source": "a Messages caller on Cohere has what it sends for Anthropic alone dropped by default, each reported, and refused under strict > request metadata under strict",
+  "authority": "differential-cohere-messages-degradations",
+  "credentials": {
+    "COHERE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "cohere/command-a",
+        "max_tokens": 1024,
+        "metadata": {
+          "user_id": "fixture-user"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.metadata"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

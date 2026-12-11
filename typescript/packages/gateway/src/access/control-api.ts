@@ -53,6 +53,7 @@ import {
   type AuthzResource,
   type ControlPrincipal,
   type FeaturesDto,
+  type ReleaseDto,
   type GrantScope,
   type IdentityTier,
   type GrantStatement,
@@ -98,6 +99,8 @@ export interface AccessControlApiOptions {
   readonly sessionIdleDeadline?: (c: Context) => Promise<number | undefined>;
   /** The identity tier `/features` reports, which counts invites and identity providers. */
   readonly identityTier: () => Promise<IdentityTier>;
+  /** What `/release` reports; absent where the gateway does not serve its catalogue, such as catalogue recovery. */
+  readonly release?: () => ReleaseDto;
 }
 
 export type AccessControlApi = ReturnType<typeof createAccessControlApi>;
@@ -458,6 +461,12 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
       workspaces: features(model.snapshot.workspaces, principal, now),
     } satisfies FeaturesDto;
     return send(c, reply);
+  });
+
+  // `/version` stays public and says less: the exact release only behind sign-in.
+  const releaseRead = app.get('/release', (c) => {
+    if (options.release === undefined) throw new AccessApiError('not_found', 'this gateway does not report its release here');
+    return send(c, options.release() satisfies ReleaseDto);
   });
 
   app.get('/permissions', (c) => send(c, {
@@ -878,6 +887,6 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
     app,
     resources: { inference_key: keyExtractor('inference'), inference_key_offer: offerExtractor, management_key: keyExtractor('management'), key_body: createResource } satisfies GateResourceResolvers<'inference_key' | 'inference_key_offer' | 'management_key' | 'key_body'>,
     mintPersonalToken,
-    httpRoutes: { me: { route: me }, meRevoke: { route: meRevoke }, catalogueModels: { route: catalogueModels }, features: { route: featureDiscovery }, ...inferenceReads, inferenceCreate: { route: inferenceCreate, parseBody: parseInferenceCreateBody } },
+    httpRoutes: { me: { route: me }, meRevoke: { route: meRevoke }, catalogueModels: { route: catalogueModels }, features: { route: featureDiscovery }, release: { route: releaseRead }, ...inferenceReads, inferenceCreate: { route: inferenceCreate, parseBody: parseInferenceCreateBody } },
   };
 }

@@ -222,7 +222,7 @@ describe('admin address table', () => {
   });
 
   it('serves a reviewed Group without an address under its own id while a capability route names it', () => {
-    // The test catalogue's xAI model, with production's file route added.
+    // The test catalogue's xAI model, with a file route added.
     const installed = withGroups(defaultTestAuthority().authoring, withXaiFileRoute);
     const derived = createAdminConfiguration(installed).compiled;
     // The reviewed catalogue derives to itself, the route's target in its reviewed place.

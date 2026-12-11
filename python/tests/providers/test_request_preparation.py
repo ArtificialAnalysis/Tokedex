@@ -9,6 +9,7 @@ import httpx2
 import pytest
 
 from tokedex.core import Route, create_router, respond, stream_response
+from tokedex.core.errors import ServerError
 from tokedex.core.ir import FidelityError
 from tokedex.providers.openai import openai
 from tokedex.providers.openai_compatible import openai_compatible
@@ -179,3 +180,45 @@ async def test_reviewed_chat_host_policy_reaches_encoding_and_both_decoders(
         "Consider.",
         "Answer.",
     ]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_reviewed_chat_host_failed_turn_is_a_retryable_upstream_error(
+    streaming: bool,
+) -> None:
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        message = {"role": "assistant", "content": "partial"}
+        raw = {
+            "id": "fixture-response",
+            "created": 1,
+            "model": "fixture-upstream",
+            "choices": [
+                {"index": 0, "finish_reason": "error", "delta" if streaming else "message": message}
+            ],
+        }
+        if streaming:
+            return httpx2.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                text=f"data: {json.dumps(raw)}\n\ndata: [DONE]\n\n",
+            )
+        return httpx2.Response(200, json=raw)
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        provider = openai_compatible(
+            base_url="https://api.mistral.ai",
+            reviewed_host="mistral",
+            api_key="fixture-key",
+            http_client=client,
+        )
+        router = create_router(routes=[Route(provider, "fixture-upstream")])
+        request: Json = {"model": "fixture-public", "input": "hello"}
+        with pytest.raises(ServerError) as raised:
+            if streaming:
+                _ = [event async for event in stream_response(router, request)]
+            else:
+                await respond(router, request)
+
+    assert raised.value.data.subkind == "ServerError"
+    assert raised.value.data.invalid_response is not True
+    assert raised.value.data.message.endswith("upstream ended the turn with an error")

@@ -13,7 +13,7 @@ export function nativeRequestPolicyCases({ cells }: NativeData): any[] {
   const messageTool = { name: 'add', input_schema: schema };
   const hello = { role: 'user', content: 'Hello' };
 
-  function entry(client: any, upstream: any, name: any, fields: any, issuePath?: any) {
+  function entry(client: any, upstream: any, name: any, fields: any, issuePath?: any, policy?: string) {
     const cell = cells.find((row: any) => row.clientDialect === client && row.name === upstream);
     const base = client === responses ? { input: 'Hello' } : { messages: [hello], max_tokens: 128 };
     return {
@@ -21,6 +21,7 @@ export function nativeRequestPolicyCases({ cells }: NativeData): any[] {
       cell, input: { model: cell.model, ...base, ...fields },
       accepted: !issuePath, fixtures: issuePath ? [] : [nativeFixture(cell, false)],
       ...(issuePath ? { errorStatus: 422, issuePath } : {}),
+      ...(policy ? { nativeHeaders: { 'x-tokedex-fidelity-policy': policy } } : {}),
     };
   }
 
@@ -34,11 +35,12 @@ export function nativeRequestPolicyCases({ cells }: NativeData): any[] {
     ...['chat', 'messages'].map((upstream: any) => entry(responses, upstream, 'allowed tool subset', {
       tools: [responseTool], tool_choice: { type: 'allowed_tools', mode: 'auto', tools: [{ type: 'function', name: 'add' }] },
     }, '$.toolChoice')),
-    entry(responses, 'chat', 'cache key without a carrier', { prompt_cache_key: 'fixture' }, '$.promptCache'),
-    entry(responses, 'chat', 'cache retention', { prompt_cache_retention: '24h' }, '$.promptCache'),
+    entry(responses, 'chat', 'cache key', { prompt_cache_key: 'fixture' }, undefined, 'strict'),
+    entry(responses, 'google', 'cache key without a carrier', { prompt_cache_key: 'fixture' }, '$.promptCache', 'strict'),
+    entry(responses, 'chat', 'cache retention', { prompt_cache_retention: '24h' }, '$.promptCache', 'strict'),
     entry(responses, 'chat', 'cache key and retention', {
       prompt_cache_retention: 'in-memory', prompt_cache_key: 'fixture',
-    }, '$.promptCache'),
+    }, '$.promptCache', 'strict'),
     entry(responses, 'google', 'stream obfuscation', { stream_options: { include_obfuscation: false } }, '$.streamOptions.includeObfuscation'),
     entry(responses, 'google', 'serial function calls', { tools: [responseTool], parallel_tool_calls: false }, '$.parallelToolCalls'),
     entry(messages, 'google', 'serial named tool', {

@@ -2,6 +2,7 @@ import type {
   createCompiledGatewayDepsFromStore,
   createInstalledCompiledGatewayAuthority,
 } from "./compiled-gateway-dist.ts";
+import type { CompiledClientProfile } from "@tokedex/engine";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import type { ImageFact } from "../clients/compiled-client-review-witness.ts";
 
@@ -23,6 +24,12 @@ export type TargetOptions = {
       typeof createCompiledGatewayDepsFromStore
     >["compiled"]["ports"]["observer"]
   >;
+  /** Called with every request the local gateway logs. */
+  onRequest?: NonNullable<
+    Parameters<typeof createCompiledGatewayDepsFromStore>[0]["logger"]
+  >;
+  /** Called with what each provider call cost, in USD, where its price is known. */
+  onCost?: (usd: number) => void;
   /** Internal, proxy-only proof projection; not a client routing option. */
   memberProof?: {
     expected: CatalogueRuntime;
@@ -77,6 +84,11 @@ export type Target = {
   continuationControlUrl?: string;
   modelDiscoveryGrants?: readonly string[];
   continuationEvidence?: () => Promise<unknown>;
+  /** What the local gateway lists for a model on one API. */
+  clientProfile?: (
+    model: string,
+    clientDialectId: string,
+  ) => CompiledClientProfile | undefined;
   unexpectedExitDetected?: Promise<unknown>;
   unexpectedExitClassification?: () => Promise<string | undefined>;
   /** POSTs the local Worker's dev proxy resent after a dropped socket so far. */

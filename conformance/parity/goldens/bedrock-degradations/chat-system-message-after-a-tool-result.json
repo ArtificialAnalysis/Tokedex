@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "bedrock-degradations/chat-system-message-after-a-tool-result",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "amazon/nova-2-lite",
+          "max_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "description": "Look a key up",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a coding agent."
+            },
+            {
+              "role": "user",
+              "content": "Look it up."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_fixture",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\":\"a\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_fixture",
+              "content": "ready"
+            },
+            {
+              "role": "system",
+              "content": "Keep it brief."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "amazon-bedrock-converse--global.amazon.nova-2-lite-v1:0--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.bedrock.non_leading_instruction_hoisted\",\"path\":\"$.input\",\"feature\":\"non-leading system or developer instruction\",\"action\":\"approximate\",\"source\":\"responses.non_leading_instruction\",\"target\":\"bedrock.user_turn\",\"reason\":\"Converse takes system content before the conversation only, so a later instruction is sent as text in the adjacent user turn.\",\"providerProfileId\":\"amazon-bedrock-converse-default\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock-converse-default\"}",
+          "x-tokedex-model": "global.amazon.nova-2-lite-v1:0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "amazon/nova-2-lite",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "ready λ"
+              },
+              "finish_reason": "stop",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/global.amazon.nova-2-lite-v1%3A0/converse",
+      "body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "text": "Look it up."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "toolUse": {
+                  "toolUseId": "call_fixture",
+                  "name": "lookup",
+                  "input": {
+                    "key": "a"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "toolResult": {
+                  "toolUseId": "call_fixture",
+                  "content": [
+                    {
+                      "text": "ready"
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "Keep it brief."
+              }
+            ]
+          }
+        ],
+        "system": [
+          {
+            "text": "You are a coding agent."
+          }
+        ],
+        "inferenceConfig": {
+          "maxTokens": 64
+        },
+        "toolConfig": {
+          "tools": [
+            {
+              "toolSpec": {
+                "name": "lookup",
+                "description": "Look a key up",
+                "inputSchema": {
+                  "json": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "ready λ",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "$identity-0",
+      "model": "amazon/nova-2-lite",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "313f333b8d567758f01ec1acf8d1948df2c475b5610adbe1d0509c7a6b342e46"
+}

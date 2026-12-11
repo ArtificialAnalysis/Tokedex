@@ -108,6 +108,48 @@ const COMPILED_PINNED_CELLS: readonly CellRecord[] = Object.freeze([
     {
       targets: ["gateway-compiled", "worker-compiled"],
       reason:
+        "Stirrup 0.2.0 repeats the shell command after Chat Completions compaction on Ministral 3 14B and 3B, as it does on 8B. After each recap the model calls exec_command again. Its finish calls land only on Stirrup's summarize turns, which take text alone, so the agent never finishes. Revisit when Stirrup finishes after compaction without repeating the command.",
+      evidence:
+        "Strict gateway-compiled record run endpoint-2026-12-09T08-02-07-620Z-31c880b9, both cells inconclusive (agent did not finish with the tool marker): Mistral returned HTTP 200 on all 16 (14B) and 24 (3B) forwarded requests, and each model repeated exec_command on 7 of 7 turns after compaction.",
+      since: "2026-12-09",
+    },
+    [
+      "agent-native-compaction::stirrup-agent::chat-completions::mistralai/ministral-14b-2512::strict",
+      "agent-native-compaction::stirrup-agent::chat-completions::mistralai/ministral-14b-2512::best_effort",
+      "agent-native-compaction::stirrup-agent::chat-completions::mistralai/ministral-3b-2512::strict",
+      "agent-native-compaction::stirrup-agent::chat-completions::mistralai/ministral-3b-2512::best_effort",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
+        "After Claude Code 2.1.334 compacts on Llama 3.3 70B, the model answers each resumed turn with a Bash call nobody asked for instead of reporting the tool output. Every call adds a turn, Claude Code compacts again under the suite's auto-compact override, and after three compactions in a row it stops: \"Autocompact is thrashing\". The router answered every request. Revisit when Llama 3.3 answers Claude Code's resumed turn with text.",
+      evidence:
+        "Best-effort gateway-compiled record run endpoint-2026-12-09T08-02-07-620Z-31c880b9, inconclusive: Parasail returned HTTP 200 on all 8 forwarded requests, and the three turns after the first compaction each returned only a Bash call (ls -l, echo 'Session resumed', echo 'The conversation has been successfully summarized.').",
+      since: "2026-12-09",
+    },
+    [
+      "agent-native-compaction::claude-cli::messages::meta-llama/llama-3.3-70b-instruct::best_effort",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
+        "Codex 0.152.0 never compacts on Llama 3.3 70B with the stated seed: the model writes the padding read's max_output_tokens as the string \"20000\", Codex refuses the call while parsing its arguments, and the model reads again until the request budget runs out. The unstated seed would avoid the budget, but it follows the provider, and on Parasail it would move Llama 4 Maverick's Codex cells off their recordings. Revisit when Llama 3.3 writes the budget as a number.",
+      evidence:
+        'Best-effort gateway-compiled record run endpoint-2026-12-09T08-02-07-620Z-31c880b9: 41 of 40 requests, Parasail answered each with HTTP 200, and Codex refused every padding read as "invalid type: string" before running it. The rerun endpoint-2026-12-09T08-58-21-229Z-a1f1445b, in a container where Codex\'s sandbox runs, refused its padding reads the same way.',
+      since: "2026-12-09",
+    },
+    [
+      "agent-native-compaction::codex-cli::responses::meta-llama/llama-3.3-70b-instruct::best_effort",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled", "worker-compiled"],
+      reason:
         "Copilot's strict Chat tool turn on aa/openai-fast has never been served on legacy, whose pins record a live client error. Compiled refuses it before dispatch at $.reasoning.effort, exactly as it refuses the approved Stirrup sibling: gpt-5.6-luna takes Chat tools only with reasoning_effort none, and gpt-5.6-terra takes no Chat tools.",
       evidence:
         "offline agent-tool runs endpoint-2026-09-28T06-20-41-022Z-647e4650 (gateway-compiled) and endpoint-2026-09-28T06-20-57-724Z-9be4e4f0 (worker-compiled); the legacy pins of the same cell",

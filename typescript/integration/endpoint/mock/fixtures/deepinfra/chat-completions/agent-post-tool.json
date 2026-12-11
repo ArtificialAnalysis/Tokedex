@@ -3,6 +3,169 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "deepinfra",
   "responses": {
+    "MiniMaxAI/MiniMax-M3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
+              "reasoning_content": "The user wants me to reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime. Stdout was \"AA_MATRIX_TOOL_731\". I'll respond concisely.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b075f79cbc69bcbf",
+        "model": "MiniMaxAI/MiniMax-M3",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "Qwen/Qwen3-14B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731  \n97 is prime.",
+              "reasoning_content": "\nOkay, let's see. The user asked to run the command `printf AA_MATRIX_TOOL_731` and then respond with that output plus the statement that 97 is prime.\n\nFirst, I need to execute the shell command. The bash tool was used with the correct arguments. The output from the shell was \"AA_MATRIX_TOOL_731\", which matches what was requested. The exit code was 0, so that's good—the command ran successfully.\n\nNext, I need to confirm that 97 is a prime number. A prime number is a number greater than 1 that has no divisors other than 1 and itself. Let's check 97. The square root of 97 is approximately 9.8, so I need to check divisibility by primes up to 9. Those primes are 2, 3, 5, and 7. \n\n97 is not even, so not divisible by 2. 9+7=16, which isn't divisible by 3. 97 doesn't end with 0 or 5, so not divisible by 5. Dividing 97 by 7 gives about 13.85, which isn't an integer. So, 97 isn't divisible by any of these, confirming it's prime.\n\nNow, compiling the response: the output from the command and the statement about 97 being prime. The user wanted both parts, so I'll present them clearly. No further actions needed since the task is complete.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b030f480e9daafa1",
+        "model": "Qwen/Qwen3-14B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "Qwen/Qwen3-32B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731  \n**97 is prime**  \n\nThe command output was verified as expected. 97 is a prime number (divisible only by 1 and itself). All requirements were fulfilled in a single shell invocation.",
+              "reasoning_content": "\nOkay, let me see. The user wants me to run the command `printf AA_MATRIX_TOOL_731` exactly once using the shell tool. Then, after reading the output, I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nFirst, I need to make sure that the bash command is set up correctly. The command should be \"printf AA_MATRIX_TOOL_731\" with a description that's short. The mode is sync, and initial_wait is 30 seconds, which is the default. Since this is a simple command, it should execute quickly and return the correct output. \n\nAfter running the command, the output should be captured. The user provided an example where the output was AA_MATRIX_TOOL_731 with a shellId message. Then, the next step is to confirm the output and include the prime statement. \n\n97 is a prime number because it has no divisors other than 1 and itself. Checking primes up to its square root, which is around 9.8, so checking 2, 3, 5, 7. None divide 97 evenly, so it's prime. \n\nSo the response should be the output from the command followed by the statement. The user's example response uses bold for labels and the correct structure. I need to ensure that the response is concise, as per the guidelines, and follows the required format without any extra information.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_faad97e1d9fb6a9b",
+        "model": "Qwen/Qwen3-32B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "Qwen/Qwen3.5-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731\n\n97 is prime.",
+              "name": null,
+              "reasoning_content": "The shell command executed successfully and returned \"AA_MATRIX_TOOL_731\". Now I need to reply with that string and a statement that 97 is prime.\n\n97 is indeed a prime number - it's only divisible by 1 and itself.\n",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f199900136e63985",
+        "model": "Qwen/Qwen3.5-27B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.5-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731. 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_58420abf76ce6207",
+        "model": "Qwen/Qwen3.5-35B-A3B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
     "Qwen/Qwen3.5-397B-A17B": {
       "body": {
         "choices": [
@@ -26,9 +189,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -39,6 +200,39 @@
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.6-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "The command output was `AA_MATRIX_TOOL_731`. Now I need to reply with that output and state that 97 is prime.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_89bad3aee8084bec",
+        "model": "Qwen/Qwen3.6-27B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "Qwen/Qwen3.6-35B-A3B": {
@@ -64,9 +258,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -137,9 +329,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -149,6 +339,111 @@
           "total_tokens": 0
         }
       },
+      "status": 200
+    },
+    "XiaomiMiMo/MiMo-V2.6-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
+              "reasoning_content": "Now reply with marker and statement.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_1c7ec7da904da49e",
+        "model": "XiaomiMiMo/MiMo-V2.6-Pro",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-R1-0528": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nAA_MATRIX_TOOL_731  \n97 is a prime number.",
+              "name": null,
+              "reasoning_content": "\nWe are instructed to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\n We have already made that call and received the stdout: \"AA_MATRIX_TOOL_731\".\n Now, we must reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n Since we are not calling any more functions, we can just output the required text.\n",
+              "role": "assistant",
+              "tool_calls": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0dae8112c95f8af3",
+        "model": "deepseek-ai/DeepSeek-R1-0528",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V3.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731 and 97 is prime.",
+              "reasoning_content": "AA_MATRIX_TOOL_731 and 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3c5656798f8e61b6",
+        "model": "deepseek-ai/DeepSeek-V3.2",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash": {
@@ -182,9 +477,7 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
@@ -208,9 +501,7 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -220,9 +511,7 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4.1-Flash": {
@@ -248,9 +537,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -260,9 +547,7 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "max"
-      },
+      "request_parameters": { "reasoning_effort": "max" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
@@ -286,9 +571,7 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -298,9 +581,490 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "inclusionAI/Ling-3.0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731. Additionally, 97 is prime.",
+              "reasoning_content": "The output was `AA_MATRIX_TOOL_731`. Now I need to reply with that and the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_63f76b78d5547fbd",
+        "model": "inclusionAI/Ling-3.0-flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
       },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n97 is prime",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_488bfb5bdf3aaa3c",
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "moonshotai/Kimi-K2.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": " AA_MATRIX_TOOL_731\n97 is prime.",
+              "name": null,
+              "reasoning_content": "  The shell command output is `AA_MATRIX_TOOL_731`. The user wants me to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nSo the response should be:\nAA_MATRIX_TOOL_731\n97 is prime.\n\nOr formatted nicely together.",
+              "role": "assistant",
+              "tool_calls": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2d109409744d301f",
+        "model": "moonshotai/Kimi-K2.6",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nAA_MATRIX_TOOL_731\n97 is prime.\n\n<overview>\nThe user initially provided inert context-padding data and requested a \"READY\" response, which was given. Subsequently, the user requested two actions: first, to run a shell command `printf AA_MATRIX_TOOL_731` and reply with the output plus confirmation that 97 is prime; second, to create a detailed summary of the conversation history due to impending compaction.\n</overview>\n<history>\n1. The user provided inert data and requested a reply of \"READY\".\n   - Assistant responded with \"READY\".\n2. The user provided a new timestamp and requested:\n   - Execute `printf AA_MATRIX_TOOL_731` via shell tool, capture output, then reply with that output and the statement \"97 is prime\".\n   - Create a detailed summary of the conversation history (including this request) following a specific structure with sections: overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\n   - Noted that after providing the summary, history will be compacted and only the summary will be retained.\n</history>\n<work_done>\n- Responded \"READY\" to the first user request.\n- Executed the shell command `printf AA_MATRIX_TOOL_731` and captured the output \"AA_MATRIX_TOOL_731\".\n- Replying with the captured output and the statement \"97 is prime\".\n- Creating this detailed summary of the conversation history.\n</work_done>\n<technical_details>\n- The shell command was executed using the bash tool exactly once.\n- The statement \"97 is prime\" is a mathematical fact (97 is only divisible by 1 and itself).\n- The summary is being written in the required structure with XML-like section tags.\n- After this response, the conversation history will be compacted and only this summary will be retained for future context.\n</technical_details>\n<important_files>\n- No files are currently involved; the work is purely conversational.\n</important_files>\n<next_steps>\n- None, as the summary is being provided and the history will be compacted.\n</next_steps>\n<checkpoint_title>\nConversation summary\n</checkpoint_title>",
+              "reasoning_content": "We have executed the command and got the output: AA_MATRIX_TOOL_731.\n Now we need to reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n The user's request: \"Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n So we output: AA_MATRIX_TOOL_731 and then the statement.\n\n However, note that the user also asked for a summary of the conversation history. But the current turn is about the shell command and the prime statement.\n The summary request was in the prior context, but the user's last message is the one about the shell command and prime statement.\n\n Let's check the conversation history:\n\n The user's original message was the inert data and then the request for READY (which we did).\n Then the user provided a new message (the one we are currently responding to) that says:\n   \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\n And then there is a summary of the prior context (which is provided by the system) that includes the history and the request for a detailed summary.\n\n However, note that the user's current message does not explicitly ask for the summary again. The summary request was in the prior context and the system says:\n   \"Here is a summary of the prior context:\"\n\n And then it gives a summary that includes the request for a detailed summary.\n\n But the user's current message is the one about the shell command. We must follow the user's current message.\n\n However, the system also says:\n   \"Your goal is to deliver complete, working solutions. If your first approach doesn't fully solve the problem, iterate with alternative approaches. Don't settle for partial fixes. Verify your actions actually work before considering the task done.\"\n\n And the user's current message is to run the shell command and reply with the output and the prime statement.\n\n But note: the system also provided a summary of the prior context that includes the request for a detailed summary. However, the user's current message does not mention the summary.\n\n Let's look at the user's current message again (the one we are to respond to):\n\n   \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\n There is no mention of the summary in the current message.\n\n However, the system's summary of the prior context says that the user also requested a detailed summary. But that was in the prior context and the user's current message is the one we are responding to.\n\n We must check: is the user's current message the one that includes both the shell command and the summary request? Or are there two separate requests?\n\n The system's summary of the prior context says:\n\n   \"The user initially provided inert context-padding data and requested a \"READY\" response, which was given. Subsequently, the user requested two actions: first, to run a shell command `printf AA_MATRIX_TOOL_731` and reply with the output plus confirmation that 97 is prime; second, to create a detailed summary of the conversation history due to impending compaction.\"\n\n So the user's current message (the one we are responding to) is the one that contains both requests? Or did the user send two messages?\n\n The system's summary says: \"Here is a summary of the prior context:\" and then gives an overview and history.\n\n The history in the summary says:\n   1. The user provided inert data and requested a reply of \"READY\".\n   2. The user provided a new timestamp and requested:\n        - Execute `printf AA_MATRIX_TOOL_731` via shell tool, capture output, then reply with that output and the statement \"97 is prime\".\n        - Create a detailed summary of the conversation history (including this request) following a specific structure ...\n\n So the user's current message (the one we are responding to) is the one that includes both the shell command and the summary request.\n\n Therefore, we must do both:\n   a) Run the shell command and reply with the output and the prime statement.\n   b) Create a detailed summary of the conversation history.\n\n However, note that the user's current message (as shown in the prompt) is only the shell command part. But the system's summary says the user requested two actions.\n\n We must trust the system's summary of the prior context. Therefore, we must also create the summary.\n\n But note: the user's current message (the one we are to respond to) is the one that says:\n   \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\n And then the system provides a summary of the prior context (which includes the history and the request for the summary).\n\n So the user's current message does not explicitly repeat the summary request, but the system's summary says it was in the user's prior message.\n\n We are in a turn where we have to respond to the user's current message. The user's current message is the shell command and prime statement.\n\n However, the system's summary says that the user also requested a summary. And the system's summary is provided to us as context.\n\n We must follow the user's request as described in the system's summary? Or only the current message?\n\n The instructions say: \"You were originally given instructions from a user over one or more turns. Here were the user messages:\"\n\n And then it shows the user's first message (the inert data) and then the user's second message (the one we are currently responding to?).\n\n Actually, the user messages are:\n   - First: the inert data and request for READY.\n   - Second: the message that includes both the shell command and the summary request.\n\n But the system's summary of the prior context says that the user's second message requested two actions.\n\n Therefore, we must do both.\n\n However, note that the current turn's user message (as shown in the prompt) is only the shell command part. But the system's summary says the user's second message included both.\n\n We must trust the system's summary. Therefore, we will:\n\n   Step 1: Run the shell command and capture the output.\n   Step 2: Reply with the output and the statement that 97 is prime.\n   Step 3: Create a detailed summary of the conversation history (as per the structure) and include it in our response.\n\n But note: the user's current message does not explicitly ask for the summary in the text we see. However, the system's summary says it was requested.\n\n We are to deliver a complete solution. Since the user (according to the system's summary) requested the summary, we must provide it.\n\n Let's structure our response:\n\n   First, we output the result of the shell command and the prime statement.\n   Then, we output the summary.\n\n However, the user's current message only asked for the shell command and prime statement. But the system's summary says the user also asked for the summary.\n\n We must decide: is the summary request part of the current turn?\n\n The system's summary says: \"Here is a summary of the prior context:\" and then it gives an overview and history that includes the request for the summary.\n\n Therefore, the summary request is in the prior context (i.e., the user's previous message) and we are to act on it in this turn.\n\n We are to write the summary now.\n\n So we will do:\n\n   - Run the shell command and get the output.\n   - Reply with the output and the prime statement.\n   - Then, provide the summary.\n\n But note: the user's current message (as shown) does not mention the summary. However, the system's summary says the user did.\n\n We must follow the system's summary because it is provided as the context of the conversation.\n\n Let's look at the prior context summary again:\n\n   <overview>\n   The user initially provided inert context-padding data and requested a \"READY\" response, which was given. Subsequently, the user requested two actions: first, to run a shell command `printf AA_MATRIX_TOOL_731` and reply with the output plus confirmation that 97 is prime; second, to create a detailed summary of the conversation history due to impending compaction.\n   </overview>\n\n   <history>\n   1. The user provided inert data and requested a reply of \"READY\".\n      - Assistant responded with \"READY\".\n   2. The user provided a new timestamp and requested:\n      - Execute `printf AA_MATRIX_TOOL_731` via shell tool, capture output, then reply with that output and the statement \"97 is prime\".\n      - Create a detailed summary of the conversation history (including this request) following a specific structure with sections: overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\n      - Noted that after providing the summary, history will be compacted and only the summary will be retained.\n   </history>\n\n   ... and so on.\n\n Therefore, the user's second message (the one we are responding to) included both requests.\n\n We must do both.\n\n Let's proceed.\n\n First, we have already run the shell command and got the output: AA_MATRIX_TOOL_731.\n\n Now, we reply with that output and the statement that 97 is prime.\n\n Then, we create the summary.\n\n The summary must follow the structure:\n\n   overview\n   history\n   work_done\n   technical_details\n   important_files\n   next_steps\n   checkpoint_title\n\n We are to write the summary now.\n\n Let's create the summary:\n\n   overview: \n        The user initially provided inert context-padding data and requested a \"READY\" response, which was given. Subsequently, the user requested two actions: first, to run a shell command `printf AA_MATRIX_TOOL_731` and reply with the output plus confirmation that 97 is prime; second, to create a detailed summary of the conversation history due to impending compaction.\n\n   history:\n        1. The user provided inert data and requested a reply of \"READY\".\n           - Assistant responded with \"READY\".\n        2. The user provided a new timestamp and requested:\n           - Execute `printf AA_MATRIX_TOOL_731` via shell tool, capture output, then reply with that output and the statement \"97 is prime\".\n           - Create a detailed summary of the conversation history (including this request) following a specific structure with sections: overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\n           - Noted that after providing the summary, history will be compacted and only the summary will be retained.\n\n   work_done:\n        - Responded \"READY\" to the first user request.\n        - Executed the shell command `printf AA_MATRIX_TOOL_731` and captured the output \"AA_MATRIX_TOOL_731\".\n        - Replying with the captured output and the statement \"97 is prime\".\n        - Creating this detailed summary of the conversation history.\n\n   technical_details:\n        - The shell command was executed using the bash tool exactly once.\n        - The statement \"97 is prime\" is a mathematical fact (97 is only divisible by 1 and itself).\n        - The summary is being written in the required structure with XML-like section tags.\n        - After this response, the conversation history will be compacted and only this summary will be retained for future context.\n\n   important_files:\n        - No files are currently involved; the work is purely conversational.\n\n   next_steps:\n        - None, as the summary is being provided and the history will be compacted.\n\n   checkpoint_title:\n        Conversation summary\n\n However, note that the user's request for the summary said: \"Create a detailed summary of the conversation history (including this request)\".\n\n We are including the current request (the shell command and the summary request) in the history.\n\n We have already done the work of executing the shell command and are about to reply with the output and the prime statement, and then we are writing the summary.\n\n We must note in the work_done that we have executed the shell command and are replying with the output and the prime statement, and then we are creating the summary.\n\n Let's write the summary.\n\n But note: we must output the shell command result and the prime statement first, then the summary? Or can we output them together?\n\n The user's current message asked for the shell command output and the prime statement. We must provide that.\n\n Then, we must also provide the summary because the user requested it in the same message.\n\n We can output:\n\n   AA_MATRIX_TOOL_731\n   97 is prime.\n\n   Then the summary.\n\n However, the summary is long and has a specific structure. We must output it as requested.\n\n Let's do:\n\n   First, output the two lines for the shell command and prime statement.\n   Then, output the summary in the required structure.\n\n But note: the user's current message only asked for the shell command output and the prime statement. The summary was also requested, so we must provide it.\n\n We'll output:\n\n   AA_MATRIX_TOOL_731\n   97 is prime.\n\n   Then the summary.\n\n However, the summary must be in the format with the section tags. We'll write it as:\n\n   <overview>\n   ...\n   </overview>\n\n   etc.\n\n Let's generate the summary.\n\n We have the information from the system's summary of the prior context and our own actions.\n\n We'll write:\n\n   overview: as above.\n   history: as above.\n   work_done: we have done:\n        - Responded \"READY\" to the first user request.\n        - Executed the shell command `printf AA_MATRIX_TOOL_731` and captured the output \"AA_MATRIX_TOOL_731\".\n        - We are about to reply with the captured output and the statement \"97 is prime\" (we are doing that now).\n        - We are creating this detailed summary of the conversation history.\n\n   technical_details: as above.\n   important_files: as above.\n   next_steps: as above.\n   checkpoint_title: as above.\n\n Let's write it.\n\n Note: We must be careful not to include any extra text outside the summary structure? The user asked for a detailed summary following the structure.\n\n We'll output only the summary in the required format? Or can we have other text?\n\n The user's request for the summary said: \"Create a detailed summary of the conversation history (including this request) following a specific structure with sections: overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\"\n\n So we must output exactly that structure.\n\n We'll output:\n\n   <overview>\n   ...\n   </overview>\n   <history>\n   ...\n   </history>\n   ... and so on.\n\n Now, let's write the content.\n\n We'll do it step by step.\n\n But note: we are in the middle of a turn. We have to output everything in one response.\n\n We'll output:\n\n   AA_MATRIX_TOOL_731\n   97 is prime.\n\n   Then the summary.\n\n However, the summary is long. We can do it.\n\n Let's code the summary.\n\n Important: We must not include any extra text outside the summary tags? The user didn't specify that we must only output the summary, but we are also outputting the shell command result and prime statement.\n\n We'll output the shell command result and prime statement first, then the summary.\n\n Alternatively, we could output the summary and then the shell command result and prime statement? But the user asked for the shell command result and prime statement first.\n\n We'll follow the user's request for the shell command and prime statement first, then provide the summary.\n\n Let's go.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cebc58178367a5a0",
+        "model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning_content": "The user asked me to run the shell command and then reply with the output (AA_MATRIX_TOOL_731) and the statement that 97 is prime. The command completed successfully and output \"AA_MATRIX_TOOL_731\". Now I need to reply with that output and the statement about 97 being prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_91381a5d20295ca8",
+        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning_content": "The command executed successfully and produced `AA_MATRIX_TOOL_731`. Now I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\n97 is prime because it has no divisors other than 1 and itself (it's not divisible by 2, 3, 5, or 7 — primes up to sqrt(97) ≈ 9.8).",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c7437df75345f573",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5fbb04b77fc9c2f0",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "openai/gpt-oss-20b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731  \n97 is prime.",
+              "reasoning_content": "We have to read stdout. It printed AA_MATRIX_TOOL_731. Now reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. No quotes, just that text. Should include \"AA_MATRIX_TOOL_731\" and \"97 is prime.\" as separate parts? Likely \"AA_MATRIX_TOOL_731 97 is prime.\" Or two lines? They say \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" Might be two parts. I'll output:\n\nAA_MATRIX_TOOL_731\n97 is prime.\n\nCheck format: no extra fluff.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_533157398807d101",
+        "model": "openai/gpt-oss-20b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "thinkingmachines/Inkling-2-Mini": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
+              "reasoning_content": "The user wants me to reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The command output was \"AA_MATRIX_TOOL_731\". Let me reply concisely.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_02c7a1bdee671d50",
+        "model": "thinkingmachines/Inkling-2-Mini",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "thinkingmachines/Inkling-2-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "We did run it. Now reply concise. Ensure final includes AA_MATRIX_TOOL_731 and statement 97 prime. Need no extra tool.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6e443790111b1717",
+        "model": "thinkingmachines/Inkling-2-Small",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "thinkingmachines/Inkling-Small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731; 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_442709150ce0c7ac",
+        "model": "thinkingmachines/Inkling-Small",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "zai-org/GLM-4.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nAA_MATRIX_TOOL_731 and 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c61f402da4c18560",
+        "model": "zai-org/GLM-4.6",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "zai-org/GLM-4.7": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 and 97 is prime.",
+              "reasoning_content": "The output was \"AA_MATRIX_TOOL_731\". The user requested that I reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nSo I need to respond with: AA_MATRIX_TOOL_731 and 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d402cee6513872b8",
+        "model": "zai-org/GLM-4.7",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "name": null,
+              "reasoning_content": "The output is \"AA_MATRIX_TOOL_731\". Now I need to reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.",
+              "role": "assistant",
+              "tool_calls": []
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c45a6d4b5945463a",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     },
     "zai-org/GLM-5.3": {
@@ -326,9 +1090,7 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -361,9 +1123,7 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {

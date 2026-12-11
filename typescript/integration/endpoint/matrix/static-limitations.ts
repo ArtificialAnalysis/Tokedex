@@ -9,6 +9,16 @@ const NATIVE_PROTOCOLS: Readonly<Record<string, ReadonlySet<string>>> =
     "stirrup-agent": new Set(["responses", "chat-completions"]),
     stirrup: new Set(["responses", "chat-completions"]),
     curl: new Set(PROTOCOLS.map(({ id }) => id)),
+    // The APIs the dashboard's generated setup points each headless agent at
+    // (packages/gateway-dashboard/src/agent-configs.ts).
+    opencode: new Set(["responses", "chat-completions"]),
+    pi: new Set(["responses", "chat-completions"]),
+    "grok-build": new Set(["responses", "chat-completions"]),
+    "kimi-code": new Set(["responses", "messages"]),
+    "mistral-vibe": new Set(["responses"]),
+    "deepseek-harness": new Set(["responses", "chat-completions"]),
+    mirror: new Set(["responses", "chat-completions"]),
+    cline: new Set(["chat-completions"]),
   });
 
 const CONTINUATION_PROTOCOLS = new Set(["responses"]);

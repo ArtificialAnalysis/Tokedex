@@ -17,6 +17,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./address-routes": {
+      "types": "./dist/address-routes.d.ts",
+      "import": "./dist/address-routes.js"
+    },
     "./strategy": {
       "types": "./dist/strategy.d.ts",
       "import": "./dist/strategy.js"

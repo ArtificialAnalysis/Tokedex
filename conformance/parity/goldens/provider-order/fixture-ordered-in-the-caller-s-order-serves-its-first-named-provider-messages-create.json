@@ -9,7 +9,7 @@
         "headers": {
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
-          "x-tokedex-provider-order": "coreweave, deepinfra"
+          "x-tokedex-provider-order": "parasail, deepinfra"
         },
         "body": {
           "model": "fixture/ordered",
@@ -26,10 +26,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "coreweave-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default",
+          "x-tokedex-deployment": "parasail-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "deepseek-ai/DeepSeek-V4-Flash-0731",
-          "x-tokedex-provider": "coreweave",
+          "x-tokedex-model": "google/gemma-4-26B-A4B-it",
+          "x-tokedex-provider": "parasail",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
@@ -56,16 +56,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.inference.wandb.ai/v1/chat/completions",
+      "url": "https://api.parasail.io/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_completion_tokens": 64,
+        "max_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -98,5 +98,5 @@
       }
     }
   },
-  "caseDigest": "5f1b53030013eb395fb81d7968e45f21dd3969d7e1469983970e5a018f01bab2"
+  "caseDigest": "e80cf357b850bef177823db55ebe912874efc99d95f924f1fab09ee72d1f6339"
 }

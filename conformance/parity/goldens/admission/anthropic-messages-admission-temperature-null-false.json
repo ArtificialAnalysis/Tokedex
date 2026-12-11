@@ -48,5 +48,5 @@
       "message": "invalid request body: $.temperature: expected a finite number"
     }
   },
-  "caseDigest": "bf6c7694bb728d84b8495dc3cf97943534760d23a2101a171a69772673f3a927"
+  "caseDigest": "2710d829201699c37a54642cf7a304a9b7b9fb702f19b89e8fda453607499e0d"
 }

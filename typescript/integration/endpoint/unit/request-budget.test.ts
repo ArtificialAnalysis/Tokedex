@@ -164,6 +164,47 @@ describe("the proxy requires actual custom-tool loss headers and preserves reque
   });
 });
 
+test("a Chat caller's custom tools served natively by a Responses deployment need no loss disclosure", () => {
+  const answer = (deployment: string, fidelity: string): TargetAnswer =>
+    ({
+      path: "/v1/chat/completions",
+      status: 200,
+      customTools: true,
+      disclosure: "present",
+      completed: true,
+      route: {
+        deployment,
+        fidelity_policy: "best_effort",
+        fidelity_decision: {
+          policy: "best_effort",
+          fidelity,
+          degradations: [],
+        },
+      },
+    }) as unknown as TargetAnswer;
+  assert.deepEqual(
+    assertCustomToolDisclosure([
+      answer("synthetic-responses--model-a--default", "native"),
+      answer("synthetic-responses--model-a--default", "native"),
+    ]),
+    { custom_tools_native_observed: true },
+  );
+  assert.throws(
+    () =>
+      assertCustomToolDisclosure([
+        answer("synthetic-chat-completions--model-a--default", "native"),
+      ]),
+    /lacks actual best_effort/u,
+  );
+  assert.throws(
+    () =>
+      assertCustomToolDisclosure([
+        answer("synthetic-responses--model-a--default", "lossy_transform"),
+      ]),
+    /lacks actual best_effort/u,
+  );
+});
+
 /** A recorded error without its body, for comparing status and code. */
 function withoutBody(error: TargetError | undefined) {
   if (error === undefined) return undefined;

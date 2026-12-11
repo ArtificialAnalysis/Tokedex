@@ -61,5 +61,5 @@
       "message": "invalid request body: $.generationConfig.responseMimeType: a response schema needs a responseMimeType"
     }
   },
-  "caseDigest": "8f0760d813382c2aefd4ab88cb6539a7f9222d99fc186e806c90278c85286aa1"
+  "caseDigest": "67dcb691efe319c466a77e2b1bdaf4e40fa0176053a46a47031485216db67345"
 }

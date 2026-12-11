@@ -24,6 +24,7 @@ export function singletonQualificationAuthority(authority, cell, capabilityAutho
     assert.equal(group.routing.maxRequestNativeAttempts ?? 1, 1, 'singleton scope cannot narrow a request budget');
     assert.equal(group.totalNativeAttemptCeiling, 1, 'singleton scope retains one native attempt');
     assert.deepEqual(group.routing.fallbackRules, [], 'base scope cannot narrow a fallback workflow');
+    assert.equal(group.routing.whenUnavailableGroupId, undefined, 'singleton scope cannot narrow a provider route');
     assert.equal(group.routing.capabilityRoutes, undefined, 'base scope cannot narrow capability routing');
   }
 
@@ -103,6 +104,7 @@ const toolCapable = (cell) => cell.behaviorBindings.some((binding) => binding.be
  * conversation handed between the providers of one model.
  * - `tool-loop`, one per provider: its tool-capable deployment with the
  *   largest context window, called at its own address in its own API.
+ *   Also run each native Chat deployment that requires explicit tool selection.
  * - `tool-loop`, pinned: every pinned cell whose deployment speaks Messages
  *   itself (signed thinking beside tool calls), on each of its model's API
  *   formats, so the loop crosses the translation too.
@@ -118,7 +120,9 @@ export function agenticCells(authority, cells) {
     const rank = (candidate) => candidate.limits?.contextWindowTokens ?? 0;
     if (current === undefined || rank(cell) > rank(current) || (rank(cell) === rank(current) && cell.deploymentId < current.deploymentId)) best.set(cell.providerId, cell);
   }
-  for (const cell of [...best.values()].sort((a, b) => a.providerId.localeCompare(b.providerId))) {
+  const explicitChat = cells.filter((cell) => cell.dialect === 'openai.chat-completions' && cell.requiresExplicitToolChoice && toolCapable(cell));
+  const toolLoops = new Map([...best.values(), ...explicitChat].map((cell) => [cell.deploymentId, cell]));
+  for (const cell of [...toolLoops.values()].sort((a, b) => a.deploymentId.localeCompare(b.deploymentId))) {
     agentic.push({ ...cell, key: `agentic/tool-loop/${cell.deploymentId}`, scenario: 'tool-loop', operations: ['agent'] });
   }
   const pinned = pinnedCells(authority, cells).filter((cell) => cell.dialect === 'anthropic.messages' && toolCapable(cell));
@@ -195,12 +199,17 @@ export function retainAuthorityClosure(authority, groupIds, capabilityAuthority)
   for (const modelGroup of modelGroups ?? []) for (const member of modelGroup.models) {
     for (const reference of member.deploymentGroups) ids.add(reference.groupId);
   }
+  // A directly selected hidden provider route needs the address that authorizes it.
+  for (const group of authority.deploymentGroups) {
+    if (group.routing.whenUnavailableGroupId !== undefined && ids.has(group.routing.whenUnavailableGroupId)) ids.add(group.groupId);
+  }
   let previous;
   do {
     previous = ids.size;
     for (const group of authority.deploymentGroups.filter((candidate) => ids.has(candidate.groupId))) {
       for (const rule of group.routing.fallbackRules) for (const id of rule.fallbackGroupIds) ids.add(id);
       for (const route of group.routing.capabilityRoutes ?? []) ids.add(route.groupId);
+      if (group.routing.whenUnavailableGroupId !== undefined) ids.add(group.routing.whenUnavailableGroupId);
     }
   } while (previous !== ids.size);
   const deploymentGroups = authority.deploymentGroups.filter((group) => ids.has(group.groupId));
@@ -357,6 +366,7 @@ export async function qualificationAuthority({ allResponsesControls = false, cat
         dialect: operation.providerDialectId,
         continuationDomainId: operation.continuationDomainId,
         operationId: operation.operationId,
+        ...(operation.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true } : {}),
         upstreamModelId: deployment.wireModelId ?? deployment.upstreamModelId,
         credential: deployment.credentialResolverRef.reference,
         // A host that signs each request (Bedrock's SigV4) reads companions beside its key: the access key id, and a session token when one is set.

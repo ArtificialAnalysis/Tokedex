@@ -5,14 +5,12 @@
   "authority": "differential-provider-order",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_RESOURCE_NAME": "fixture-tenant",
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -31,10 +29,10 @@
         "max_tokens": 64
       },
       "headers": {
-        "x-tokedex-provider-order": "baseten"
+        "x-tokedex-provider-order": "coreweave"
       },
       "providerOrder": [
-        "baseten"
+        "coreweave"
       ]
     }
   ],
@@ -54,7 +52,7 @@
       "json": {
         "id": "upstream-fixture",
         "created": 1,
-        "model": "deepseek/deepseek-v4-flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "object": "chat.completion",
         "choices": [
           {

@@ -66,6 +66,7 @@ export type CompiledAuthorityDeployment = {
   operations?: {
     operationId: string;
     effectiveBehaviorBindings: BehaviorBinding[];
+    requiresExplicitToolChoice?: true;
     reviewedDegradationApprovals?: ControlDegradation[];
   }[];
 };
@@ -104,6 +105,7 @@ export type CompiledRouteDeployment = CompiledAuthorityDeployment & {
   groupId?: string;
   providerDialectId: string;
   fidelityRequestModes: readonly string[];
+  requiresExplicitToolChoice?: true;
   /** Selected member capabilities constrained by its public Group. */
   capabilities: readonly string[];
   /** The reviewed degradations that Group may report. */
@@ -429,6 +431,9 @@ function groupDeployments(
           {
             ...deployment,
             ...groupFacts,
+            ...(operation.requiresExplicitToolChoice
+              ? { requiresExplicitToolChoice: true as const }
+              : {}),
             capabilities,
             reasoningOutputObservation: observed,
             ...(efforts === undefined
@@ -570,8 +575,10 @@ export function admitsReasoningToolControls(
               (retained) =>
                 JSON.stringify(retained) === JSON.stringify(decision),
             ) &&
-            group.deploymentIds.every((id) =>
-              memberRetainsDegradation(authority, id, decision),
+            memberRetainsDegradation(
+              authority,
+              deployment.deploymentId,
+              decision,
             ),
         ) === true
       );
@@ -633,7 +640,7 @@ export function reasoningToolPolicy(
   return policy;
 }
 
-function reasoningToolObservationPolicy(route: CompiledRoute): {
+export function reasoningToolObservationPolicy(route: CompiledRoute): {
   excluded: boolean;
   effort?: string;
   allowAbsentReasoning?: true;

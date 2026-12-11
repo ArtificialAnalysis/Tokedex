@@ -21,7 +21,7 @@ import {
   clientCompactionSeedPrompt,
   toolPrompt,
 } from "../scenarios/prompts.ts";
-import { clientEnvironment } from "./environment.ts";
+import { clientEnvironment, evidenceReading } from "./environment.ts";
 import {
   attachClaudeCompactionDiagnostics,
   captureClaudeSessionMetadata,
@@ -61,6 +61,20 @@ async function executeClaude(
     "--allowedTools",
     "Bash(printf *)",
     ...(context.reasoningEffort ? ["--effort", context.reasoningEffort] : []),
+    ...(context.modelSettings === undefined
+      ? []
+      : [
+          "--settings",
+          JSON.stringify({
+            alwaysThinkingEnabled: context.modelSettings.adaptiveThinking,
+          }),
+        ]),
+    ...(!compaction && context.modelSettings !== undefined
+      ? [
+          "--system-prompt",
+          "Use Bash for the requested command, then answer using its output.",
+        ]
+      : []),
     ...(compaction
       ? [
           "--system-prompt",
@@ -197,7 +211,7 @@ async function executeClaude(
       events = jsonEvents(result.output);
     }
     const { compactionObserved, finalAnswerObserved, toolObserved } =
-      claudeAgentEvidence(events);
+      claudeAgentEvidence(events, evidenceReading(context));
     const providerUsageObserved = hasProviderUsage(events);
     if (!toolObserved || !finalAnswerObserved)
       throw new MatrixError(

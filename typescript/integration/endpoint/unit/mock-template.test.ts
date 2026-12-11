@@ -331,6 +331,160 @@ test("agent tool calls retarget to the tools the request advertises", () => {
   assert.equal(block.input.command, "printf AA_MATRIX_TOOL_731");
 });
 
+test("headless agents' shell calls take the arguments their schemas declare", () => {
+  const fixture = {
+    key: "agent-tool",
+    provider: "openai",
+    responses: {
+      "fixture-model": {
+        body: {
+          choices: [
+            {
+              finish_reason: "tool_calls",
+              index: 0,
+              message: {
+                role: "assistant",
+                tool_calls: [
+                  {
+                    function: {
+                      arguments: '{"cmd":"printf AA_MATRIX_TOOL_731"}',
+                      name: "exec_command",
+                    },
+                    id: "call_mock",
+                    type: "function",
+                  },
+                ],
+              },
+            },
+          ],
+          id: "chatcmpl_mock",
+          model: "fixture-model",
+          usage: { completion_tokens: 0, prompt_tokens: 0, total_tokens: 0 },
+        },
+        status: 200,
+      },
+    },
+    schema: "aa-router.endpoint-mock/v2",
+    wire: "chat-completions",
+  };
+  const declare = (name: string, properties: readonly string[]) => ({
+    function: {
+      name,
+      parameters: {
+        properties: Object.fromEntries(
+          properties.map((property) => [property, { type: "string" }]),
+        ),
+        type: "object",
+      },
+    },
+    type: "function",
+  });
+  const served = (tools: unknown[]) => {
+    const [call] = serveFixture({
+      fixture,
+      requestBody: { tools },
+      requestChars: 100,
+      requestedModel: "fixture-model",
+    }).body.choices[0]!.message.tool_calls;
+    return [call!.function.name, JSON.parse(call!.function.arguments)];
+  };
+  const marker = "printf AA_MATRIX_TOOL_731";
+  // OpenCode lists glob before its shell tool.
+  assert.deepEqual(
+    served([declare("glob", ["pattern"]), declare("shell", ["command"])]),
+    ["shell", { command: marker }],
+  );
+  // Pi's bash takes no description; DeepSeek Harness's does.
+  assert.deepEqual(served([declare("bash", ["command", "timeout"])]), [
+    "bash",
+    { command: marker },
+  ]);
+  assert.deepEqual(served([declare("bash", ["command", "description"])]), [
+    "bash",
+    { command: marker, description: "Print the matrix marker" },
+  ]);
+  assert.deepEqual(
+    served([declare("run_terminal_command", ["command", "description"])]),
+    [
+      "run_terminal_command",
+      { command: marker, description: "Print the matrix marker" },
+    ],
+  );
+  assert.deepEqual(served([declare("Shell", ["command"])]), [
+    "Shell",
+    { command: marker },
+  ]);
+  // Cline runs a list of commands, and never ends the turn with its finish tool here.
+  assert.deepEqual(
+    served([
+      declare("read_files", ["paths"]),
+      declare("submit_and_exit", ["summary", "verified"]),
+      declare("run_commands", ["commands"]),
+    ]),
+    ["run_commands", { commands: [marker] }],
+  );
+});
+
+test("a recorded finish call is served as the finish tool the request declares", () => {
+  const fixture = {
+    key: "agent-finish",
+    provider: "openai",
+    responses: {
+      "fixture-model": {
+        body: {
+          choices: [
+            {
+              finish_reason: "tool_calls",
+              index: 0,
+              message: {
+                role: "assistant",
+                tool_calls: [
+                  {
+                    function: {
+                      arguments: '{"reason":"AA_MATRIX_TOOL_731","paths":[]}',
+                      name: "finish",
+                    },
+                    id: "call_mock",
+                    type: "function",
+                  },
+                ],
+              },
+            },
+          ],
+          id: "chatcmpl_mock",
+          model: "fixture-model",
+          usage: { completion_tokens: 0, prompt_tokens: 0, total_tokens: 0 },
+        },
+        status: 200,
+      },
+    },
+    schema: "aa-router.endpoint-mock/v2",
+    wire: "chat-completions",
+  };
+  const call = (names: readonly string[]) =>
+    serveFixture({
+      fixture,
+      requestBody: {
+        tools: names.map((name) => ({ function: { name }, type: "function" })),
+      },
+      requestChars: 100,
+      requestedModel: "fixture-model",
+    }).body.choices[0]!.message.tool_calls[0]!.function;
+  const cline = call(["run_commands", "submit_and_exit"]);
+  assert.equal(cline.name, "submit_and_exit");
+  assert.deepEqual(JSON.parse(cline.arguments), {
+    summary: "AA_MATRIX_TOOL_731",
+    verified: true,
+  });
+  // Stirrup's own request keeps the recorded call.
+  const stirrup = call(["exec_command", "finish"]);
+  assert.equal(stirrup.name, "finish");
+  assert.deepEqual(JSON.parse(stirrup.arguments), {
+    reason: "AA_MATRIX_TOOL_731",
+    paths: [],
+  });
+});
+
 test("an empty fixture and an unknown wire fail closed", () => {
   assert.equal(
     serveFixtureCore({

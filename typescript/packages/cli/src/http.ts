@@ -7,6 +7,7 @@ import type { ParsedCommand } from './parser.js';
 import { bearerToken, canonicalOrigin, configuredHost, connection, environmentBearerHost, requireMatchingOrigin, selectedProfile } from './connection.js';
 import type { BearerConnection, Environment } from './connection.js';
 import { readProfile } from './profiles.js';
+import { noteUpdateHeader } from './update-notice.js';
 
 /** Explicit ephemeral input wins, including refusal; saved credentials never cross origins. */
 export function bearerConnection(parsed: ParsedCommand, env: Environment) {
@@ -220,6 +221,7 @@ async function request(connection: RequestTarget, path: string, options: Request
       ...(body === undefined ? {} : { body }),
       redirect: 'manual', credentials: 'omit', signal: controller.signal, dispatcher,
     });
+    noteUpdateHeader(connection.source.origin, response.headers);
     if (response.status >= 300 && response.status < 400) {
       throw new CliError(7, 'REDIRECT_REFUSED', 'Gateway redirects are not followed.', 'Select the final self-host origin explicitly; credentials were not forwarded to the redirect target.');
     }
@@ -356,6 +358,7 @@ export async function requestStream(connection: BearerConnection, path: string, 
       method: 'GET', headers: { Authorization: `Bearer ${connection.token}`, Accept: 'text/event-stream' },
       redirect: 'manual', credentials: 'omit', signal: controller.signal, dispatcher,
     });
+    noteUpdateHeader(connection.source.origin, response.headers);
     if (response.status >= 300 && response.status < 400) {
       throw new CliError(7, 'REDIRECT_REFUSED', 'Gateway redirects are not followed.', 'Select the final self-host origin explicitly; credentials were not forwarded to the redirect target.');
     }

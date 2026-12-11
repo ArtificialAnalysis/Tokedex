@@ -238,7 +238,7 @@ async fn a_compiled_chat_group_on_cohere_reaches_v2_chat_with_its_bearer() {
     assert_eq!(sent[0].headers["authorization"], format!("Bearer {SECRET}"));
     assert_eq!(sent[0].headers["accept"], "application/json");
     assert_eq!(sent[0].body["model"], UPSTREAM);
-    assert_eq!(sent[0].body["stream"], false);
+    assert!(sent[0].body.get("stream").is_none());
     assert_eq!(
         sent[0].body["messages"],
         json!([{"role": "user", "content": "Hi"}])

@@ -4,6 +4,7 @@ import { AdapterRegistrySnapshotSchema, TenantConfigurationSchema, CatalogueArti
 import { compileProviderConfiguration, validateCompiledProviderConfiguration } from './compiler.js';
 import { BehaviorContractRegistrySnapshotSchema, type BehaviorContractRegistrySnapshot, type CompiledOperationContract } from './schemas.js';
 import { createUpstreamCapabilityAuthority, type UpstreamCapabilityAuthority } from './upstream-capabilities.js';
+import { bindsClassifiedResponsesControl } from './behavior-coverage.js';
 
 const authorities = new Map<string, UpstreamCapabilityAuthority>();
 const adapterDigests = new WeakMap<UpstreamCapabilityAuthority, string>();
@@ -29,7 +30,7 @@ export function fixtureChatControlApplicability(operation: CompiledOperationCont
     if (operation.operationId === semantic && operation.providerDialectId === dialect
       && operation.nativeOperationId === `${dialect}.create` && operation.requestContractId === `${dialect}.request.${version}`
       && operation.responseContractId === `${dialect}.response.v1` && operation.streamContractId === `${dialect}.stream.v1`
-      && operation.replayContractId === `${dialect}.replay.v1`) return applicable;
+      && operation.replayContractId === `${dialect}.replay.v1`) return applicable || (dialect === 'openai.responses' && bindsClassifiedResponsesControl(operation.effectiveBehaviorBindings));
   }
   throw new Error('Unknown fixture semantic execution tuple');
 }

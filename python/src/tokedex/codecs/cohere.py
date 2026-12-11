@@ -6,7 +6,10 @@ follows its rules:
 - ``thinking`` content blocks are a reasoning item's ``content``, and
   ``tool_plan`` its ``summary``. Both replay on the assistant turn they came
   from and stay apart. A caller's own reasoning summary replays as
-  ``tool_plan``, the only summary carrier Cohere has.
+  ``tool_plan``, the only summary carrier Cohere has. A model without a
+  thinking mode refuses ``thinking`` in its history, and a public wire hands
+  both carriers back as plain reasoning text, so a deployment that binds no
+  reasoning replays every one as ``tool_plan``.
 - Thinking is set by a token budget only: ``reasoning.budgetTokens`` is sent as
   ``thinking.token_budget``, and effort ``none`` turns thinking off. A named
   effort level has no carrier and is refused under every fidelity policy.
@@ -16,6 +19,10 @@ follows its rules:
   and streamed, and are never replayed.
 - Only ``providerOptions.other.cohere`` is read, and only its checked native
   fields; every other provider's options are refused.
+- Cohere takes no prompt-cache hint or breakpoint, Anthropic beta, request metadata or
+  context-management edit. The codec never sends one; ``analyze_report``
+  reports it through the profile's degradation, dropped at best effort and
+  refused under strict.
 """
 
 from __future__ import annotations
@@ -26,14 +33,17 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from tokedex.codecs.responses_cache import foreign_breakpoints
 from tokedex.core._internal.json import is_array, is_object, object_value
 from tokedex.core._ir_usage import normalize_provider_usage
 from tokedex.core.ir import (
     CanonicalResponse,
     FidelityError,
     FidelityIssue,
+    FidelityPolicy,
     ModelInvocationResult,
     ModelStreamEvent,
+    apply_provider_degradations,
     canonical_item_id_kind,
     create_canonical_id_generator,
 )
@@ -42,7 +52,19 @@ Json = dict[str, Any]
 
 COHERE = "cohere.chat"
 COHERE_CHAT_EXTENSION = "cohere.chat"
+# The contract a deployment of a Cohere reasoning model binds.
+REASONING_CONTRACT = "behavior.cohere.chat.reasoning.v1"
 PROVIDER = "cohere"
+PROMPT_CACHE_HINT_OMITTED = "provider.degradation.cohere.prompt_cache_hint_omitted"
+PROMPT_CACHE_FEATURE = "prompt_cache.transport_hint"
+PUBLIC_BETA_OMITTED = "provider.degradation.cohere.public_beta_omitted"
+PUBLIC_BETA_FEATURE = "request.anthropic_beta"
+CACHE_CONTROL_OMITTED = "provider.degradation.cohere.cache_control_omitted"
+CACHE_CONTROL_FEATURE = "prompt_cache.breakpoint"
+REQUEST_METADATA_OMITTED = "provider.degradation.cohere.request_metadata_omitted"
+REQUEST_METADATA_FEATURE = "request.metadata"
+CONTEXT_MANAGEMENT_NOOP = "provider.degradation.cohere.context_management_noop"
+CONTEXT_MANAGEMENT_FEATURE = "request.context_management"
 
 PROFILE: Json = {
     "id": "cohere-chat-default",
@@ -66,7 +88,78 @@ PROFILE: Json = {
         "nullability": "non_null",
         "topLevel": "general_json_schema",
     },
-    "degradations": [],
+    "degradations": [
+        {
+            "code": PROMPT_CACHE_HINT_OMITTED,
+            "when": {"all": [PROMPT_CACHE_FEATURE]},
+            "path": "$.promptCache",
+            "feature": "prompt cache transport hint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PROMPT_CACHE_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cohere's Chat API takes no prompt-cache hint, so the hint is dropped and the "
+                "request is sent without it."
+            ),
+        },
+        {
+            "code": PUBLIC_BETA_OMITTED,
+            "when": {"all": [PUBLIC_BETA_FEATURE]},
+            "path": "$.providerOptions.anthropic.betas",
+            "feature": "Anthropic beta header",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PUBLIC_BETA_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cohere's Chat API has no carrier for any anthropic-beta value, so every "
+                "requested value is dropped."
+            ),
+        },
+        {
+            "code": CACHE_CONTROL_OMITTED,
+            "when": {"all": [CACHE_CONTROL_FEATURE]},
+            "path": "$.promptCacheBreakpoint",
+            "feature": "prompt-cache breakpoint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": CACHE_CONTROL_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cohere's Chat API has no carrier for a caller-placed prompt-cache breakpoint, "
+                "so every breakpoint is dropped and the provider caches as it would without one."
+            ),
+        },
+        {
+            "code": REQUEST_METADATA_OMITTED,
+            "when": {"all": [REQUEST_METADATA_FEATURE]},
+            "path": "$.metadata",
+            "feature": "request metadata",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": REQUEST_METADATA_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cohere's Chat API has no request-metadata carrier, so the label is dropped "
+                "rather than forwarded."
+            ),
+        },
+        {
+            "code": CONTEXT_MANAGEMENT_NOOP,
+            "when": {"all": [CONTEXT_MANAGEMENT_FEATURE]},
+            "path": "$.contextManagement",
+            "feature": "context management edits",
+            "action": "omit",
+            "semantic": "operational",
+            "source": CONTEXT_MANAGEMENT_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking "
+                "edit has nothing to clear."
+            ),
+        },
+    ],
 }
 
 STOP_SEQUENCE_LIMIT = 5
@@ -100,8 +193,12 @@ NATIVE_OPTIONS: dict[str, Callable[[Any], bool]] = {
     "priority": lambda value: _int_in(value, 0, 999),
 }
 
-# The request fields this codec reads; any other field that is set is refused.
+# The request fields this codec reads; any other field that is set is refused. The
+# first three are never sent: ``analyze_report`` reports them.
 _READ = {
+    "promptCache",
+    "metadata",
+    "contextManagement",
     "model",
     "input",
     "instructions",
@@ -171,6 +268,9 @@ def analyze(request: Json) -> list[Json]:
     issues.extend(_replay_issues(request))
     options = _obj(request.get("providerOptions"))
     for key in options:
+        # Anthropic betas alone are dropped, reported by ``analyze_report``.
+        if key == "anthropic" and not _obj(options[key]).keys() - {"betas"}:
+            continue
         if key != "other":
             issues.append(_issue(f"$.providerOptions.{key}", f"{key} provider options on Cohere"))
     other = _obj(options.get("other"))
@@ -344,6 +444,60 @@ def analyze(request: Json) -> list[Json]:
 REPLAYED_CITATIONS_CODE = "provider.cohere.replayed_citations_omitted"
 
 
+def _prompt_cache_hinted(request: Json) -> bool:
+    """A hint whose every member is null asks for nothing, so nothing is dropped."""
+    return any(value is not None for value in _obj(request.get("promptCache")).values())
+
+
+def analyze_report(request: Json, policy: FidelityPolicy) -> Json:
+    """``analyze`` under ``policy``, with what Cohere never sends: best effort turns each
+    loss the profile reviews into a reported degradation, and strict keeps it a refusal."""
+    issues = [FidelityIssue.model_validate(issue) for issue in analyze(request)]
+    features: set[str] = set()
+    betas = _obj(_obj(request.get("providerOptions")).get("anthropic")).get("betas")
+    for present, feature, code, path, label in (
+        (
+            _prompt_cache_hinted(request),
+            PROMPT_CACHE_FEATURE,
+            PROMPT_CACHE_HINT_OMITTED,
+            "$.promptCache",
+            "promptCache",
+        ),
+        (
+            bool(betas),
+            PUBLIC_BETA_FEATURE,
+            PUBLIC_BETA_OMITTED,
+            "$.providerOptions.anthropic.betas",
+            "Anthropic beta header",
+        ),
+        (
+            foreign_breakpoints(request),
+            CACHE_CONTROL_FEATURE,
+            CACHE_CONTROL_OMITTED,
+            "$.promptCacheBreakpoint",
+            "prompt-cache breakpoint",
+        ),
+        (
+            request.get("metadata") is not None,
+            REQUEST_METADATA_FEATURE,
+            REQUEST_METADATA_OMITTED,
+            "$.metadata",
+            "metadata",
+        ),
+        (
+            request.get("contextManagement") is not None,
+            CONTEXT_MANAGEMENT_FEATURE,
+            CONTEXT_MANAGEMENT_NOOP,
+            "$.contextManagement",
+            "contextManagement",
+        ),
+    ):
+        if present:
+            features.add(feature)
+            issues.append(FidelityIssue(code=code, path=path, feature=label))
+    return apply_provider_degradations(PROFILE, features, issues, policy)
+
+
 def _replay_issues(request: Json) -> list[Json]:
     """Replayed assistant text: Anthropic citations are dropped with a report, as in
     TypeScript; any other annotation, and logprobs, are refused."""
@@ -421,6 +575,45 @@ def _text_of(parts: Any, path: str, *, images: bool) -> Any:
                 else "Cohere takes text only here.",
             )
     return blocks
+
+
+def with_reasoning_as_tool_plan(request: Json) -> Json:
+    """Reasoning text moved to the summary, which Cohere takes as ``tool_plan``.
+
+    Text with replay state stays, to be refused.
+    """
+
+    def moved(items: Any) -> Any:
+        if not isinstance(items, list):
+            return items
+        result: list[Any] = []
+        for raw in _arr(items):
+            item = _obj(raw)
+            content = _arr(item.get("content"))
+            if (
+                item.get("type") != "reasoning"
+                or not content
+                or any(_obj(part).get("providerState") is not None for part in content)
+            ):
+                result.append(raw)
+                continue
+            text = "".join(str(_obj(part).get("text", "")) for part in content)
+            result.append(
+                {
+                    **item,
+                    "content": [],
+                    "summary": [
+                        {"type": "summary_text", "text": text},
+                        *_arr(item.get("summary")),
+                    ],
+                }
+            )
+        return result
+
+    return {
+        **request,
+        **{field: moved(request[field]) for field in ("input", "instructions") if field in request},
+    }
 
 
 class _Assistant:
@@ -625,7 +818,8 @@ def encode(request: Json, *, stream: bool) -> Json:
         if key not in NATIVE_OPTIONS:
             raise _refuse(f"$.providerOptions.other.{PROVIDER}.{key}", f"native field {key}")
         body[key] = copy.deepcopy(value)
-    body["stream"] = stream
+    if stream:
+        body["stream"] = True
     return body
 
 
@@ -953,19 +1147,25 @@ class CohereStream:
             "assistantMessageId": self.assistant_id,
             "status": "in_progress",
         }
+        empty: Json = (
+            {"type": "output_text", "text": "", "annotations": []}
+            if kind == "text"
+            else {"type": "reasoning_text", "text": ""}
+        )
+        # A text or thinking item opens holding its empty part, as TypeScript's decoder emits it.
         if kind == "text":
             item: Json = {
                 "type": "message",
                 "id": _id("message"),
                 "role": "assistant",
-                "content": [],
+                "content": [copy.deepcopy(empty)],
                 **base,
             }
         else:
             item = {
                 "type": "reasoning",
                 "id": _id("reasoning"),
-                "content": [],
+                "content": [] if kind == "plan" else [copy.deepcopy(empty)],
                 "summary": [],
                 **base,
             }
@@ -993,11 +1193,6 @@ class CohereStream:
                 )
             )
         else:
-            empty: Json = (
-                {"type": "output_text", "text": "", "annotations": []}
-                if kind == "text"
-                else {"type": "reasoning_text", "text": ""}
-            )
             out.append(
                 self._event(
                     {

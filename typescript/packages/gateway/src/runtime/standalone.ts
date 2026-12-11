@@ -68,6 +68,10 @@ import { createAdminAddressManager, type CompiledAddressManager } from '../compi
 import type { StoreState } from '../config/store-state.js';
 import { bootAccessAuthority, closeAccess, startAccessRuntime, type AccessRuntime, type AccessStores, type BootedAccessAuthority } from '../access/runtime.js';
 import { createAccessControlPlane, type AccessControlPlane } from '../access/control-plane.js';
+import { catalogueDigest, releaseRead } from '../status/release.js';
+import { createUpdateChecker, type UpdateChecker } from '../status/update-check.js';
+import { releaseVersion } from '../status/release-version.js';
+import { releaseIdentity } from '../status/routes.js';
 
 export const DEFAULT_BIND_HOST = '127.0.0.1';
 
@@ -94,6 +98,8 @@ export interface StandaloneOptions {
   readonly store: StateStore;
   readonly baseEnv: EnvSource;
   readonly host?: string;
+  /** Test seam: the daily release check, in place of the one that asks GitHub. */
+  readonly updateChecker?: UpdateChecker;
   readonly dataPlane?: {
     readonly warn?: (message: string) => void;
     readonly observability?: GatewayObservability;
@@ -309,6 +315,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
   const operatorPolicy = { allowPrivateNetworkOrigins: opts.baseEnv.TOKEDEX_ALLOW_PRIVATE_NETWORK_ORIGINS === 'true' };
   let coordinator: MutationCoordinator | undefined;
   let configPoll: ReturnType<typeof setInterval> | undefined;
+  let updates: UpdateChecker | undefined;
   let configReplication: StandaloneServer['configReplication'];
   // Whether the last read of a shared config store found a catalogue this build cannot load. `/readyz` reports it.
   let catalogueOutOfSync = false;
@@ -321,6 +328,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
   // journals and observability are left to their owners.
   const disposeAttempt = async (): Promise<unknown[]> => {
     if (configPoll !== undefined) clearInterval(configPoll);
+    updates?.stop();
     const failures: unknown[] = [];
     for (const close of [
       // Abort private suites and revoke their keys before access/ledger close.
@@ -671,6 +679,20 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       configPoll.unref?.();
     }
 
+    // The daily check for a newer release; nothing waits for it.
+    const checker = opts.updateChecker ?? createUpdateChecker({
+      version: releaseVersion(),
+      // What a new release's start-up compares: the catalogue this replica serves.
+      storedRevision: () => {
+        const served = controller.state().catalogueAuthoring ?? opts.compiled?.authoring;
+        return served === undefined ? undefined : catalogueDigest(served);
+      },
+      env: opts.baseEnv,
+      log: warn,
+    });
+    updates = checker;
+    checker.start();
+
     // User management's single gate, its foundation routes, the `/auth/v1`
     // plane, cookie sessions and the leak report.
     const plane = await createAccessControlPlane(runtime, {
@@ -678,6 +700,10 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       env: opts.baseEnv,
       bindHost: host,
       catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
+      release: () => {
+        const installed = opts.compiled?.authoring;
+        return releaseRead(releaseVersion(), releaseIdentity(opts.baseEnv), controller.state().catalogueAuthoring ?? installed, installed, checker.read());
+      },
       coordinator,
       warn,
       traces: () => embedded?.write,
@@ -757,6 +783,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       auth: plane.auth,
       scim: plane.scim,
       leakReport: plane.leakReport.app,
+      updateNotice: () => checker.header(),
     });
   } catch (error) {
     await disposeFailedStartup(error);

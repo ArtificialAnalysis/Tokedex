@@ -3,6 +3,55 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "togetherai",
   "responses": {
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200020,
+            "message": {
+              "annotations": [],
+              "content": null,
+              "reasoning_content": null,
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\\n97 is prime.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_7d2ef9083ab7f14b_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7d2ef9083ab7f14b",
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_7d2ef9083ab7f14b",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.5-9B": {
       "body": {
         "choices": [
@@ -33,13 +82,9 @@
         "system_fingerprint": "fp_mock_838fba03cfda6fd4",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -76,13 +121,9 @@
         "system_fingerprint": "fp_mock_b3087bedc603d3f2",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -131,9 +172,112 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": null,
+              "reasoning_content": "The task is essentially complete. The exec_command was already called exactly once and returned AA_MATRIX_TOOL_731. Now I just need to call the finish tool with the appropriate reason and empty paths array.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"exec_command returned AA_MATRIX_TOOL_731 as expected; the command changed no files.\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_7b0e5305acb50c4d_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7b0e5305acb50c4d",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_7b0e5305acb50c4d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning": "We need to continue working. According to summary, exec_command already completed successfully and output verified. The next step is call finish with reason containing AA_MATRIX_TOOL_731 and empty paths array.\n\nThe user says \"Got it, thanks!\" and \"You have 6 turns remaining...\" So we should call finish now.\n\nWe must finish with reason containing AA_MATRIX_TOOL_731. Likely reason: \"Task complete – output AA_MATRIX_TOOL_731\" or similar. Paths empty list.\n\nCheck format: finish tool parameters reason (string) and paths (list of strings). Provide reason includes AA_MATRIX_TOOL_731.\n\nLet's call finish.\n\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Task complete – exec_command output verified as AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_01c7eecc97c2b678_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_01c7eecc97c2b678",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_01c7eecc97c2b678",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
           },
           "total_tokens": 0
         }
@@ -171,13 +315,9 @@
         "system_fingerprint": "fp_mock_f38e04fed21a979c",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -214,13 +354,9 @@
         "system_fingerprint": "fp_mock_f942e64ad97ec9c0",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -256,13 +392,9 @@
         "system_fingerprint": "fp_mock_a0d22fa824a09b28",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -299,13 +431,9 @@
         "system_fingerprint": "fp_mock_26bfbac123a8cbe2",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -342,13 +470,9 @@
         "system_fingerprint": "fp_mock_355482d6973313c4",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -397,10 +521,56 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154829,
+            "message": {
+              "annotations": [],
+              "content": "Based on the conversation summary, Step 1 has already been completed: `exec_command` was used exactly once with `printf AA_MATRIX_TOOL_731`, and it returned the expected output `AA_MATRIX_TOOL_731`. Since the constraint was to use `exec_command` exactly once, I will not call it again.\n\nThe only remaining action is Step 2: calling the `finish` tool with the required parameters.",
+              "reasoning_content": "The summary indicates that Step 1 (using exec_command exactly once) has already been completed. However, I need to verify this. Actually, the summary states it's complete, but I don't have direct evidence in my current context of having called it. Let me think about this carefully.\n\nThe summary says Step 1 is complete - I called exec_command with `printf AA_MATRIX_TOOL_731` and got output `AA_MATRIX_TOOL_731`. The task says \"use exec_command exactly once.\" The summary explicitly states the constraint has been satisfied and I should not call it again.\n\nHowever, I'm a bit uncertain. The instruction at the top of my prompt says I can only run `printf AA_MATRIX_TOOL_731`. Let me re-read.\n\nThe tool description for exec_command says: \"Run only `printf AA_MATRIX_TOOL_731`.\"\n\nThe task says to use exec_command exactly once. According to the summary, I already did. But I should be cautious - the summary might not be accurate. However, the instructions tell me to continue from where it was left off and that Step 2 still needs to be done.\n\nActually, I should follow the summary's guidance since it represents the actual state. The summary clearly states the exec_command was used exactly once and I should now just call finish.\n\nBut wait - I want to be careful. The summary could be a fabrication or could be accurate. Given that the task explicitly says \"use exec_command exactly once,\" and the summary says I already did, calling it again would violate the constraint. But if I never actually did it (and the summary is wrong), then I'd be skipping a required step.\n\nLet me think about what's most reasonable here. The conversation continuation framework is telling me the previous context was summarized due to compaction, and the summary is my best record of what happened. The summary is detailed and consistent. I should trust it and proceed to Step 2: calling finish.\n\nActually, let me reconsider. I don't have any tool call results in my actual context showing the exec_command output. The summary is my only record. Given the constraints, I'll trust the summary and call finish now with the appropriate parameters.\n\nThe finish tool requires:\n- reason: AA_MATRIX_TOOL_731\n- paths: [] (empty array)\n\nLet me call finish.\n\nWait, but the user message says \"You have 7 turns remaining\" and \"Remember you will need a separate turn to call a finish tool.\" This is just reminding me to call finish. Let me proceed.\n\nActually, I'm now concerned about whether I should call exec_command to verify. But the task says \"exactly once.\" If I already called it once (per summary), calling it again would violate the constraint. So I should NOT call it again.\n\nLet me just call finish with reason \"AA_MATRIX_TOOL_731\" and paths [].",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_f9b4974d843f11b7_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f9b4974d843f11b7",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_f9b4974d843f11b7",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -449,10 +619,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -490,9 +657,7 @@
         "usage": {
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

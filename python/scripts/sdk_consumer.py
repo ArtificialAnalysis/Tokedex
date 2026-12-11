@@ -169,6 +169,7 @@ class SdkSession:
                     max_steps=input.get("maxSteps", 3),
                     stream_options=stream_options,
                     output_schema=Answer if input.get("finalSchema") else None,
+                    seed=input.get("seed", NOT_GIVEN),
                     max_output_tokens=input.get(
                         "maxOutputTokens", self.command.get("maxOutputTokens")
                     ),
@@ -190,6 +191,7 @@ class SdkSession:
                         max_steps=input.get("maxSteps", 3),
                         stream_options=stream_options,
                         output_schema=Answer if input.get("finalSchema") else None,
+                        seed=input.get("seed", NOT_GIVEN),
                         max_output_tokens=input.get(
                             "maxOutputTokens", self.command.get("maxOutputTokens")
                         ),

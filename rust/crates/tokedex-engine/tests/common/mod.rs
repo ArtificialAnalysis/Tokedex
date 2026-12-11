@@ -331,6 +331,67 @@ pub fn adopt_installed_strategy(
     model_group["modelGroupStrategy"] = strategy;
 }
 
+/// Routes files from an installed Chat Group to a hidden one on Responses.
+pub fn author_file_route(
+    authority: &mut serde_json::Value,
+    model: &str,
+    fits: impl Fn(&serde_json::Value) -> bool,
+) -> (serde_json::Value, serde_json::Value) {
+    use serde_json::{Value, json};
+    let admits = |group: &Value, capability: &str| {
+        group["capabilities"]
+            .as_array()
+            .is_some_and(|capabilities| capabilities.iter().any(|held| held == capability))
+    };
+    let groups = authority["deploymentGroups"].as_array().unwrap();
+    let helper = groups
+        .iter()
+        .find(|group| {
+            group["enabled"] == true
+                && group["clientDialectId"] == "openai.chat-completions"
+                && group["operation"]["providerDialectId"] == "openai.responses"
+                && admits(group, "input.file")
+                && admits(group, "streaming.lifecycle")
+                && fits(group)
+        })
+        .expect("an installed Chat Group on Responses that reads files")["groupId"]
+        .clone();
+    let projection = groups
+        .iter()
+        .find(|group| group["groupId"] == helper)
+        .unwrap()["projectionContract"]
+        .clone();
+    let source = groups
+        .iter()
+        .find(|group| {
+            group["enabled"] == true
+                && group["addressable"] != false
+                && group["clientDialectId"] == "openai.chat-completions"
+                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["projectionContract"] == projection
+                && admits(group, "streaming.lifecycle")
+                && admits(group, "input.image")
+                && !admits(group, "input.file")
+        })
+        .expect("an installed Chat Group that reads images but no files")
+        .clone();
+    let mut authored = (Value::Null, Value::Null);
+    for group in authority["deploymentGroups"].as_array_mut().unwrap() {
+        if group["groupId"] == source["groupId"] {
+            group["publicModelId"] = json!(model);
+            group["routing"]["capabilityRoutes"] =
+                json!([{"capabilityId":"input.file","groupId":helper}]);
+            authored.0 = group.clone();
+        } else if group["groupId"] == helper {
+            group["publicModelId"] = json!(model);
+            group["canonicalModelId"] = source["canonicalModelId"].clone();
+            group["addressable"] = json!(false);
+            authored.1 = group.clone();
+        }
+    }
+    authored
+}
+
 /// A Group's fidelity as the compiler derives it, an independent oracle for
 /// tests: each member narrowed to the projection's ceiling, then the union,
 /// with decisions merged at their (degradation, dialect, carrier) identity.

@@ -3,6 +3,55 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "togetherai",
   "responses": {
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200020,
+            "message": {
+              "annotations": [],
+              "content": "**Primality analysis of 97:**\n\n- √97 ≈ 9.85, so only candidate prime factors up to 9 need checking: **2, 3, 5, 7**.\n- 97 is odd → not divisible by 2.\n- Digit sum 9 + 7 = 16 → not divisible by 3.\n- Does not end in 0 or 5 → not divisible by 5.\n- 7 × 13 = 91, 7 × 14 = 98 → not divisible by 7.\n\nSince no prime divisor ≤ √97 divides 97, **97 is prime**.\n\nNow running the required shell command:",
+              "reasoning_content": "The user wants me to determine whether 97 is prime and check which candidate factors need to be considered. Then call bash with the exact command printf AA_MATRIX_TOOL_731. Report the identifier and the primality result after the shell returns.\n\nLet me think about the primality of 97. The square root of 97 is approximately 9.85. So I need to test prime divisors up to 9: 2, 3, 5, 7.\n\n97 is odd, so it's not divisible by 2.\nDigit sum: 9+7=16, not divisible by 3.\nDoesn't end in 0 or 5, so not divisible by 5.\n97 / 7 = 13.857..., 7*13=91, 7*14=98, so not divisible by 7.\n\nTherefore 97 is prime.\n\nCandidate factors to consider: 2, 3, 5, 7 (prime factors up to sqrt(97) ≈ 9.85).\n\nNow call bash with the exact command: printf AA_MATRIX_TOOL_731\n\nThe tool is named CompatBashf944d6 and takes command as parameter. Let me call it with the exact command.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_28a4e4e1012e917f_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_28a4e4e1012e917f",
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_28a4e4e1012e917f",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.5-9B": {
       "body": {
         "choices": [
@@ -33,13 +82,9 @@
         "system_fingerprint": "fp_mock_9c8fe4425e950e5f",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -76,13 +121,9 @@
         "system_fingerprint": "fp_mock_758601f355601559",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -131,9 +172,112 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": null,
+              "reasoning_content": "The task is simple: use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then read its output and call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_05a02460b0d0be54_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_05a02460b0d0be54",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_05a02460b0d0be54",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "",
+              "function_call": null,
+              "reasoning": "Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nYou MUST call at least one of the provided tools in this turn. Do not answer in plain text.\n\nWe need to use shell tool exactly once to run printf AA_MATRIX_TOOL_731. Read stdout, then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime.\n\nSo we need to call bash with command printf AA_MATRIX_TOOL_731. Then output? The instruction says read stdout, then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. So we need to first call tool, then after getting output, we need to reply? The prompt says You MUST call at least one of the provided tools in this turn. Do not answer in plain text.\n\nWe can call tool now, and also output? Usually we need to make tool call then response. The instruction says use shell tool exactly once to run printf... Read stdout, then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime.\n\nWe can do a single turn with tool call. We'll call bash. Then after we get result, we will respond in next turn? But maybe we can combine? The system says you MUST call at least one of provided tools in this turn. Do not answer in plain text. Could we output both tool call and text? Probably tool call is the action, and we cannot also produce text in same turn? Typically can produce text plus tool call? The instruction says Do not answer in plain text. So maybe we must only do tool call now, then next turn reply. However the problem states use shell tool exactly once to run... Read stdout, then reply with ... Could be two-step: first call tool, then reply. But instruction says you MUST call at least one... in this turn. Do not answer in plain text.\n\nThus we should just call bash now. Then next turn we will output the required text.\n\nLet's call bash command printf AA_MATRIX_TOOL_731\n\nWe need to provide command and description. Use bash.\n\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print marker string to satisfy tool requirement\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_24d64b0b366150ad_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_24d64b0b366150ad",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_24d64b0b366150ad",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
           },
           "total_tokens": 0
         }
@@ -173,19 +317,13 @@
         "system_fingerprint": "fp_mock_c126409f3ce224e0",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "moonshotai/Kimi-K3": {
@@ -217,13 +355,9 @@
         "system_fingerprint": "fp_mock_1b6d05790a4578fd",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -259,13 +393,9 @@
         "system_fingerprint": "fp_mock_1fd3ad2e8bb0ef97",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -302,13 +432,9 @@
         "system_fingerprint": "fp_mock_f1f281d8ee1255ac",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -345,13 +471,9 @@
         "system_fingerprint": "fp_mock_725bd4ad0369d66a",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -400,10 +522,56 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154829,
+            "message": {
+              "annotations": [],
+              "content": null,
+              "reasoning_content": "The user wants me to run a shell command and then respond with the output plus a statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print the marker AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_ad1c67e8e1d833c7_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ad1c67e8e1d833c7",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_ad1c67e8e1d833c7",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -452,10 +620,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -492,13 +657,9 @@
         "system_fingerprint": "fp_mock_a086545f84c0bdb2",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

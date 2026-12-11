@@ -609,13 +609,17 @@ and assigning or inviting into an admin-grade role.
 
 A sign-in or a confirmation through an identity provider counts from the ID
 token's `auth_time`, when the person last signed in at the provider, capped at
-now. So one login at the provider approves at most one staged change, whichever
-session it reaches. A provider that still holds a session can sign a person in
-again without a password, so the gateway session's own start does not count. A
-sign-in whose token carries no `auth_time` is not recent. "Confirm it's you"
-through a provider asks for a new login (`prompt=login`), and an `auth_time`
-more than 120 seconds before the round trip began is refused under either
-`stepUp` setting (§5.1).
+now. So one login at the provider whose token carries `auth_time` approves at
+most one staged change, whichever session it reaches. With
+`stepUp: accept_fresh_login`, a confirmation whose token has none counts from
+when it completes, so each one can approve another. A provider that still holds
+a session can sign a person in again without a password, so the gateway
+session's own start does not count. A sign-in whose token carries no `auth_time`
+is not recent, and a sign-in whose `auth_time` is more than 120 seconds ahead of
+the gateway's clock counts as none. "Confirm it's you" through a provider asks
+for a new login (`prompt=login`), and an `auth_time` more than 120 seconds before
+the round trip began, or more than 120 seconds ahead of the gateway's clock, is
+refused under either `stepUp` setting (§5.1).
 
 A key has no person to ask, so a bearer key is not asked. But an action whose
 target is admin-grade (assigning or inviting into an admin-grade role, or

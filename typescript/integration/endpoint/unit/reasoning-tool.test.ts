@@ -20,6 +20,7 @@ import { buildMatrix, buildReasoningToolCells } from "../matrix/cells.ts";
 import { startMockProxy } from "../mock/server.ts";
 import {
   compiledRoute,
+  reasoningToolObservationPolicy,
   reasoningToolPolicy,
   reasoningToolSelection,
   reasoningToolRoute,
@@ -74,12 +75,14 @@ test("reviewed native Chat observations remove only two tool cells and request w
   assert.deepEqual(
     cells
       .filter((cell) => cell.reasoningToolEffort !== undefined)
+      .toSorted((a, b) => a.slug.localeCompare(b.slug))
       .map((cell) => [cell.slug, cell.reasoningToolEffort]),
-    // DeepInfra's witnessed effort, which MiMo's explicit-effort evidence
-    // binds too, so neither may answer a tool turn without reasoning.
+    // Each slug has a reviewed two-turn witness at this effort in both fidelities.
     [
       ["deepseek/deepseek-v4.1-flash", "max"],
       ["deepseek/deepseek-v4.1-flash", "max"],
+      ["qwen/qwen3.8-2.4t-a95b", "medium"],
+      ["qwen/qwen3.8-2.4t-a95b", "medium"],
       ["xiaomi/mimo-v2.6-flash", "max"],
       ["xiaomi/mimo-v2.6-flash", "max"],
     ],
@@ -88,7 +91,7 @@ test("reviewed native Chat observations remove only two tool cells and request w
     cells
       .filter((cell) => reasoningToolExpectation(cell).allowAbsentReasoning)
       .map((cell) => cell.slug),
-    [],
+    ["rekaai/reka-flash-3", "rekaai/reka-flash-3"],
   );
   for (const cell of cells) {
     const requests: Record<string, unknown>[] = [];
@@ -149,9 +152,13 @@ function engineAdmittedReasoningCells(
       });
       const initial = select();
       if (initial.deployments.length === 0) return [];
-      const policy = reasoningToolPolicy(authority, initial, fidelity);
+      const policy = reasoningToolObservationPolicy(initial);
       if (policy.excluded) return [];
       const selected = select(policy.effort);
+      assert.deepEqual(
+        reasoningToolPolicy(authority, selected, fidelity),
+        policy,
+      );
       const continuation = admits("none", policy.effort);
       return nativeReasoningMembers(selected) &&
         selected.deployments.every((member) =>
@@ -1275,11 +1282,27 @@ test("reasoning tool eligibility pairs each member's native replay convention an
     ),
     ["best_effort"],
   );
-  for (const operation of operations) {
+  // As the engine admits: the Group's approval gates every member, and a
+  // member without its own approval leaves the turn to its sibling.
+  const [ceiling, ...members] = operations;
+  ceiling!.reviewedDegradationApprovals = [];
+  assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
+  ceiling!.reviewedDegradationApprovals = [structuredClone(decision)];
+  for (const [index, operation] of members.entries()) {
     operation.reviewedDegradationApprovals = [];
-    assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
+    const raw = compiledRoute(loss, "synthetic/replay", "chat-completions")!;
+    assert.deepEqual(
+      reasoningToolSelection(loss, raw, "best_effort")?.route.deployments.map(
+        (member) => member.deploymentId,
+      ),
+      [loss.deployments[1 - index]!.deploymentId],
+    );
     operation.reviewedDegradationApprovals = [structuredClone(decision)];
   }
+  for (const operation of members) operation.reviewedDegradationApprovals = [];
+  assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
+  for (const operation of members)
+    operation.reviewedDegradationApprovals = [structuredClone(decision)];
   group.operation.fidelityAdmission!.requestModes = ["strict"];
   assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
   group.operation.fidelityAdmission!.requestModes = ["strict", "best_effort"];

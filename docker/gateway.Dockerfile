@@ -24,7 +24,7 @@ COPY docs-website/src/lib/views.mjs docs-website/src/lib/example-models.mjs /wor
 COPY docs-website/src/data/example-models.json /workspace/docs-website/src/data/
 COPY docker/gateway-entrypoint.ts docker/gateway-container.tsup.config.ts \
      docker/gateway-entrypoint.tsconfig.json \
-     docker/verify-gateway-image.mjs /workspace/docker/
+     docker/verify-gateway-image.mjs docker/stamp-release.mjs /workspace/docker/
 
 RUN pnpm install --offline --frozen-lockfile
 # The CLI's own build compiles the gateway, which needs the dashboard first;
@@ -36,6 +36,10 @@ RUN pnpm --filter @tokedex/gateway bundle
 RUN pnpm --filter @tokedex/gateway exec tsup \
       --config /workspace/docker/gateway-container.tsup.config.ts
 RUN node /workspace/docker/verify-gateway-image.mjs
+# The release this image is: the publish workflow passes the tag without its v.
+# Declared here, after the build, so it never invalidates the cached build layers.
+ARG TOKEDEX_RELEASE=""
+RUN node /workspace/docker/stamp-release.mjs "$TOKEDEX_RELEASE"
 RUN --mount=type=cache,id=tokedex-gateway-pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
     pnpm --filter @tokedex/gateway deploy --prod --legacy --prefer-offline /opt/gateway
 

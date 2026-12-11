@@ -37,7 +37,7 @@ import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/comp
 import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import { createTrustedGatewayBehaviorRegistry } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { isOperatorProtocol, OPERATOR_MESSAGES_API_VERSION, OPERATOR_PROTOCOLS, operatorProfile, type OperatorProtocol } from './capability-profile.js';
-import { assertProviderHostedModelId, bindsProviderHostedEffort, providerHostedBehaviors, providerHostedClientDialects, providerHostedDegradations, providerHostedShadow, providerHostedTemplate, providerHostedToolProof, ProviderHostedError, withinProjection, type OperatorClientDialect, type OperatorInput, type ProviderHostedProtocol, type ProviderHostedScope, type ProviderHostedTemplate } from './provider-hosted.js';
+import { assertProviderHostedModelId, providerHostedBehaviors, providerHostedClientDialects, providerHostedDegradations, providerHostedShadow, providerHostedTemplate, providerHostedToolProof, ProviderHostedError, withinProjection, type OperatorClientDialect, type OperatorInput, type ProviderHostedProtocol, type ProviderHostedScope, type ProviderHostedTemplate } from './provider-hosted.js';
 import type { DialectBinding } from '@tokedex/engine';
 
 export const OPERATOR_TENANT_ID = 'operator';
@@ -388,42 +388,12 @@ export function compileOperatorAuthority<M extends OperatorModel>(
   const plans = new Map(models.map((model) => [model, servingPlan(model, registries, serverProfiles, reviewed.deployments, installed.compiled.deployments, scope)]));
   const planOf = (model: M): ServingPlan => plans.get(model)!;
   const groups = new Map(models.map((model) => [model, new Map(clientProtocols(model).map((protocol) => {
-    const binding = bindingOn(protocol);
-    const base = installedProjection(binding);
+    const projection = installedProjection(bindingOn(protocol));
     const plan = planOf(model);
-    if (plan.hosted === undefined) return [protocol, { projection: base, behaviors: plan.behaviors }] as const;
-    const registry = registries.behaviorContractRegistry;
-    const behaviors = withinProjection(plan.behaviors, base.behaviorCeiling, registry);
-    // A reviewed Chat projection variant can carry a Responses target's effort
-    // where the default projection does not. Keep the default's other selections.
-    if (bindsProviderHostedEffort(plan.behaviors) && !bindsProviderHostedEffort(behaviors)) {
-      for (const variant of binding.projectionVariants ?? []) {
-        const projection = installedProjection(variant);
-        const effort = withinProjection(plan.behaviors, projection.behaviorCeiling, registry)
-          .filter((candidate) => bindsProviderHostedEffort([candidate]));
-        if (effort.length > 0) return [protocol, { projection, behaviors: [...behaviors, ...effort] }] as const;
-      }
-    }
-    return [protocol, { projection: base, behaviors }] as const;
+    const behaviors = plan.hosted === undefined ? plan.behaviors
+      : withinProjection(plan.behaviors, projection.behaviorCeiling, registries.behaviorContractRegistry);
+    return [protocol, { projection, behaviors }] as const;
   }))]));
-  if (groupHostedProviders) {
-    // A ModelGroup uses one reviewed public projection per dialect. A provider
-    // that needs the effort variant brings that projection to the other
-    // candidates without adding to their selected behaviors or losses.
-    const variantFor = new Map<string, ProjectionContract>();
-    const keyOf = (model: M, protocol: OperatorClientDialect): string => `${protocol}\0${model.declaration.publicModelId}`;
-    for (const [model, selections] of groups) {
-      for (const [protocol, { projection }] of selections) {
-        if (projection !== installedProjection(bindingOn(protocol))) variantFor.set(keyOf(model, protocol), projection);
-      }
-    }
-    for (const [model, selections] of groups) {
-      for (const [protocol, selection] of selections) {
-        const projection = variantFor.get(keyOf(model, protocol));
-        if (projection !== undefined && projection !== selection.projection) selections.set(protocol, { ...selection, projection });
-      }
-    }
-  }
   const hostedManifests = [...new Map([...plans.values()].flatMap((plan) => plan.hosted === undefined ? []
     : [[`${plan.hosted.manifest.adapterId}@${plan.hosted.manifest.adapterVersion}`, plan.hosted.manifest] as const])).values()];
   const adapterRegistry = operatorAdapterRegistry(registries, serverProfiles, hostedManifests);
@@ -452,13 +422,7 @@ export function compileOperatorAuthority<M extends OperatorModel>(
       ...(hosted === undefined ? {} : { template: hosted.template }),
     });
   });
-  const degradationsFor = (model: M): readonly CompiledDegradationDecision[] => (planOf(model).hosted?.degradations ?? []).filter((decision) => {
-    const protocol = decision.clientDialectId as OperatorClientDialect;
-    const selected = groups.get(model)!.get(protocol)?.projection;
-    if (selected === undefined || selected.projectionContractId === bindingOn(protocol).projectionContractId) return true;
-    return installedProjection(bindingOn(protocol)).fidelityCeiling.allowedDegradationIds.includes(decision.degradationId);
-  });
-  const degradations = new Map(models.map((model) => [model, degradationsFor(model)]));
+  const degradations = new Map(models.map((model) => [model, planOf(model).hosted?.degradations ?? []]));
   const byPublicId = new Map<string, OperatorDeployment<M>[]>();
   for (const deployment of deployments) {
     const id = deployment.model.declaration.publicModelId;

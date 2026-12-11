@@ -420,6 +420,8 @@ test('requests stay within the deployment limit and use its own API format', () 
   const chat = byDialect('openai.chat-completions');
   assert.deepEqual(Object.keys(nativeRequest(chat, 'stream', 64)).sort(), ['max_completion_tokens', 'messages', 'model', 'stream_options']);
   assert.equal(nativeRequest({ ...chat, limits: { maxOutputTokens: 16 } }, 'create', 64).max_completion_tokens, 16);
+  assert.equal(nativeRequest({ ...chat, limits: { contextWindowTokens: 64 } }, 'create', 64).max_completion_tokens, 32);
+  assert.equal(nativeRequest({ ...chat, limits: { contextWindowTokens: 1024 } }, 'create', 64).max_completion_tokens, 64);
   assert.equal(nativeRequest(byDialect('google.generate-content'), 'create', 64).generationConfig.maxOutputTokens, 64);
   assert.equal(nativeRequest(byDialect('anthropic.messages'), 'create', 64).max_tokens, 64);
   assert.equal(nativeRequest(byDialect('openai.responses'), 'create', 64).max_output_tokens, 64);
@@ -582,6 +584,27 @@ test('an agentic cell passes only when the router delivers what the tool returne
     assert.equal(record.disposition, 'passed', `${job.id}: ${JSON.stringify(record.error)}`);
     assert.equal(record.attempts[0].turns, job.cell.scenario === 'handoff' ? agentKeys(job.cell).length + 1 : 2);
   }
+  const explicit = agentic.find((cell) => cell.requiresExplicitToolChoice && cell.dialect === 'openai.chat-completions');
+  assert.ok(explicit, 'an explicit-selection Chat deployment is exercised');
+  const [explicitJob] = liveJobs([explicit], { surfaces: ['typescript'] });
+  const verifyChoice = async (dropFinalChoice) => {
+    const choices = [];
+    const run = await runLiveCell(explicitJob, { ...agentContext(explicit, (entry) => agentFixtures(entry.cell)), async consume(...args) {
+      const output = await consume(...args);
+      for (const request of output.requests) {
+        choices.push(request.body.tool_choice);
+        if (dropFinalChoice && request.body.tool_choice === 'none') delete request.body.tool_choice;
+      }
+      return output;
+    } });
+    return { run, choices };
+  };
+  const { run, choices } = await verifyChoice(false);
+  assert.equal(run.disposition, 'passed', JSON.stringify(run.error));
+  const named = { type: 'function', function: { name: 'lookup' } };
+  assert.deepEqual(choices, [named, named, 'none']);
+  const missingChoice = await verifyChoice(true);
+  assert.equal(missingChoice.run.disposition, 'qualification-failure');
   // A handoff host that refuses its turn outright is asked again on the same host.
   const [handoffJob] = liveJobs([selected.at(-1)], { surfaces: ['typescript'] });
   const thinking = (replace) => (entry) => agentFixtures(entry.cell).map(({ json }) => ({

@@ -171,6 +171,13 @@ function proxyPostRetryLine(target: string | undefined, count: number) {
 const CLIENT_EXIT_HANG = "hung_after_terminal_failure";
 
 /**
+ * The row marker of a client stopped for not exiting after it announced its
+ * failed exit. The cell is judged as that exit; the marker only records the
+ * linger.
+ */
+const CLIENT_EXIT_LINGER = "stopped_after_announced_exit";
+
+/**
  * How many cells failed because their client printed its terminal failure
  * event after the gateway's expected refusal and then did not exit.
  */
@@ -217,6 +224,7 @@ async function newestRunsByKind(
 
 export {
   CLIENT_EXIT_HANG,
+  CLIENT_EXIT_LINGER,
   RUN_KINDS,
   clientExitHangLine,
   newestRunsByKind,

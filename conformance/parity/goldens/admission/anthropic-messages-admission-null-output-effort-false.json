@@ -50,5 +50,5 @@
       "message": "invalid request body: $.output_config.effort: expected a supported effort level"
     }
   },
-  "caseDigest": "daf09ff21d3c72a9ea07e529c9c8f66219b859f9f2af499ef1f46e099de9dc0c"
+  "caseDigest": "1a973b39fbba1b9d4609d3b0a2a10eafa018817247ec98177b771f79b10dc063"
 }

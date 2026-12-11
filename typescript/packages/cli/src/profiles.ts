@@ -371,3 +371,30 @@ function syncDirectory(directory: string): void {
   const fd = openSync(directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { fsyncSync(fd); } finally { closeSync(fd); }
 }
+
+// When tdx last printed each gateway's upgrade notice: not a credential, so it is
+// never locked, and only written where a protected profile directory already exists.
+const NOTICE_STAMPS = '~update-notices.json';
+
+export function readNoticeStamps(env: Environment): Record<string, number> {
+  try {
+    const directory = root(env);
+    if (!directory || !directories(directory, true)) return {};
+    const value: unknown = JSON.parse(readProtected(join(directory, NOTICE_STAMPS), 64 * 1024) ?? '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => Number.isFinite(entry[1])));
+  } catch { return {}; }
+}
+
+/** Whether the stamps were saved. */
+export function writeNoticeStamps(env: Environment, stamps: Readonly<Record<string, number>>): boolean {
+  try {
+    const directory = root(env);
+    if (!directory || !directories(directory, true)) return false;
+    const temporary = join(directory, `.${NOTICE_STAMPS}.${randomUUID()}.tmp`);
+    const fd = openSync(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW, 0o600);
+    try { writeFileSync(fd, `${JSON.stringify(stamps)}\n`, 'utf8'); } finally { closeSync(fd); }
+    try { renameSync(temporary, join(directory, NOTICE_STAMPS)); } catch { unlinkSync(temporary); return false; }
+    return true;
+  } catch { return false; }
+}

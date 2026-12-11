@@ -100,8 +100,13 @@ export type ProvisionOutcome =
 
 export const OIDC_TEST_KIND = 'oidc_test';
 export const OIDC_TEST_TTL_MS = 5 * 60_000;
-/** How long before a re-authentication began its `auth_time` may be, for clock skew between the gateway and the provider. */
-const REAUTH_AUTH_TIME_SKEW_MS = 120_000;
+/**
+ * Clock skew allowed between the gateway and the provider: how long before a
+ * re-authentication began its `auth_time` may be, and how far ahead of the
+ * gateway's clock any `auth_time` may be. A sign-in whose `auth_time` is further
+ * ahead counts as having none; a re-authentication with one is refused.
+ */
+const AUTH_TIME_SKEW_MS = 120_000;
 
 function refused(code: SignInErrorCode): ProvisionOutcome {
   return { kind: 'refused', code };
@@ -318,14 +323,31 @@ async function noteSsoSignIn(ctx: IdentityContext, userId: UserId, provider: Oid
  * and a re-authentication, which asks for a new login, gives it one.
  */
 function provenAt(view: ClaimsView, now: number): number {
+  const authTime = authTimeOf(view, now);
+  return authTime === undefined ? 0 : Math.max(0, Math.min(authTime, now));
+}
+
+/**
+ * The ID token's `auth_time`, absent when it is more than the skew ahead of
+ * the gateway's clock. A login the provider dates later than that proves no
+ * sign-in yet, and with no bound one login would stay fresh for as long as
+ * the provider's clock runs ahead: long enough to outlive its claim.
+ */
+function authTimeOf(view: ClaimsView, now: number): number | undefined {
   const authTime = view.claims.authTime;
-  return authTime === undefined ? 0 : Math.max(0, Math.min(Math.floor(authTime), now));
+  return authTime === undefined || authTime > now + AUTH_TIME_SKEW_MS ? undefined : Math.floor(authTime);
+}
+
+/** The provider login behind `view`, by its own `auth_time`: the cap at now in `provenAt` must not make it two. */
+function loginOf(provider: Pick<OidcProvider, 'id'>, view: ClaimsView, now: number): { readonly login?: string } {
+  const authTime = authTimeOf(view, now);
+  return authTime === undefined ? {} : { login: `${provider.id}.${authTime}` };
 }
 
 /** Sign `user` in, as the commit that made them, or synchronised their roles, left them. */
 async function signIn(input: ProvisionInput, user: Pick<UserRecord, 'id' | 'authEpoch'>, method: 'oidc' | 'bootstrap'): Promise<ProvisionOutcome> {
   const { ctx, c, provider, transaction } = input;
-  const done = await completeSignIn(ctx, c, user, method, { providerId: provider.id, authoritativeSso: provider.authoritative, identity: identityOf(input.view), authenticatedAt: provenAt(input.view, ctx.now()) });
+  const done = await completeSignIn(ctx, c, user, method, { providerId: provider.id, authoritativeSso: provider.authoritative, identity: identityOf(input.view), authenticatedAt: provenAt(input.view, ctx.now()), ...loginOf(provider, input.view, ctx.now()) });
   return { kind: 'signed_in', setCookie: done.issued.setCookie, target: transaction.returnTo };
 }
 
@@ -833,14 +855,19 @@ async function reauth(input: ProvisionInput): Promise<ProvisionOutcome> {
   // The identity that came back must be one of this person's.
   const linked = findLink(ctx.service.model(), claims);
   if (linked === undefined || linked.status !== 'linked' || linked.userId !== userId || linked.providerId !== provider.id) return refuse('reauth_identity_mismatch', 'the identity that came back is not one linked to the person confirming');
-  // An auth_time is held to the window under either setting; accept_fresh_login waives only a missing one.
-  if (claims.authTime === undefined) {
-    if (provider.stepUp === 'require_auth_time') {
-      return refuse('reauth_auth_time_missing', 'the ID token carried no auth_time, so the re-authentication cannot be shown to be recent; configure the provider to issue auth_time when the claims parameter asks for it; or, to accept a completed round trip as proof without knowing when the person signed in, set its stepUp to accept_fresh_login');
+  // An auth_time is held to the window under either setting; accept_fresh_login waives only a missing one, not one
+  // too far ahead, which would count from now with no login and leave that login a second approval later.
+  const now = ctx.now();
+  const authTime = authTimeOf(view, now);
+  if (authTime === undefined) {
+    if (provider.stepUp === 'require_auth_time' || claims.authTime !== undefined) {
+      return refuse('reauth_auth_time_missing', claims.authTime === undefined
+        ? 'the ID token carried no auth_time, so the re-authentication cannot be shown to be recent; configure the provider to issue auth_time when the claims parameter asks for it; or, to accept a completed round trip as proof without knowing when the person signed in, set its stepUp to accept_fresh_login'
+        : `the ID token's auth_time is ${Math.ceil((claims.authTime - now) / 1000)} s ahead of the gateway's clock, and at most ${AUTH_TIME_SKEW_MS / 1000} s ahead is accepted, so the confirmation is refused; set the provider's and the gateway's clocks right`);
     }
-  } else if (claims.authTime < transaction.startedAt - REAUTH_AUTH_TIME_SKEW_MS) {
-    const age = Math.ceil((transaction.startedAt - claims.authTime) / 1000);
-    return refuse('reauth_auth_time_stale', `the ID token's auth_time is ${age} s before the re-authentication began, and at most ${REAUTH_AUTH_TIME_SKEW_MS / 1000} s is accepted; the person must sign in at the provider again`);
+  } else if (authTime < transaction.startedAt - AUTH_TIME_SKEW_MS) {
+    const age = Math.ceil((transaction.startedAt - authTime) / 1000);
+    return refuse('reauth_auth_time_stale', `the ID token's auth_time is ${age} s before the re-authentication began, and at most ${AUTH_TIME_SKEW_MS / 1000} s is accepted; the person must sign in at the provider again`);
   }
   const model = ctx.service.model();
   // Held to what a sign-in is: the same check, its conflict recorded, its last-Owner waiver.
@@ -850,8 +877,8 @@ async function reauth(input: ProvisionInput): Promise<ProvisionOutcome> {
   if (refusal !== undefined) return refuse(refusal);
   // Stamped as a sign-in through the same provider login is, from its auth_time: one login is one confirmation,
   // whichever way it reaches a session. A completed round trip without one (accept_fresh_login) counts from now.
-  const authenticatedAt = claims.authTime === undefined ? ctx.now() : provenAt(view, ctx.now());
-  if (!(await ctx.sessions.restamp(session.sessionId, authenticatedAt))) return refuse('sso_failed');
+  const authenticatedAt = authTime === undefined ? now : provenAt(view, now);
+  if (!(await ctx.sessions.restamp(session.sessionId, authenticatedAt, loginOf(provider, view, now).login))) return refuse('sso_failed');
   await noteSsoSignIn(ctx, userId, provider, view, 'reauth');
   return { kind: 'hop', target: stepUpConfirmedTarget(transaction.returnTo) };
 }

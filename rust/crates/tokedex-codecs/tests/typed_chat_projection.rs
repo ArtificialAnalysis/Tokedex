@@ -209,7 +209,6 @@ fn mistral_thinking_and_native_termination_survive_typed_chat_projection() {
         (true, "stop", FinishReason::Stop, true),
         (false, "stop", FinishReason::Stop, false),
         (true, "model_length", FinishReason::Length, false),
-        (true, "error", FinishReason::Error, false),
     ] {
         let content = json!([
             {"type":"thinking","thinking":[{"type":"text","text":"Consider carefully."}],"closed":closed},
@@ -257,13 +256,15 @@ fn mistral_thinking_and_native_termination_survive_typed_chat_projection() {
         let terminal = deltas.last().unwrap();
         assert_eq!(terminal.finish_reason, Some(finish));
         assert_eq!(terminal.assistant.is_some(), appendable);
-        let completion = projection.take_completion();
-        assert_eq!(completion.is_some(), native_finish != "error");
-        if let Some(completion) = completion {
-            assert_eq!(completion.text, buffered.text);
-            assert_eq!(completion.reasoning, buffered.reasoning);
-            assert_eq!(completion.usage, buffered.usage);
-            assert_eq!(completion.assistant.is_some(), appendable);
-        }
+        let completion = projection.take_completion().unwrap();
+        assert_eq!(completion.text, buffered.text);
+        assert_eq!(completion.reasoning, buffered.reasoning);
+        assert_eq!(completion.usage, buffered.usage);
+        assert_eq!(completion.assistant.is_some(), appendable);
     }
+    // Mistral's failed turn is an upstream error, never a typed Chat completion.
+    let raw = json!({"id":"fixture-response","model":"fixture-model","choices":[{
+        "index":0,"message":{"role":"assistant","content":"partial"},"finish_reason":"error"
+    }]});
+    assert!(decode_response(&raw, &policy, "fixture-public").is_err());
 }

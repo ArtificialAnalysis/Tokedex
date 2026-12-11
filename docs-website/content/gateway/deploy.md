@@ -51,6 +51,8 @@ secrets:
 
 The master key signs in to the dashboard. The other three must be the same on [every replica](#run-several-replicas).
 
+The chart sets `TOKEDEX_MASTER_KEY_SAVE=off`. The chart's default image, 0.1.1, does not read `TOKEDEX_MASTER_KEY_SAVE`: it saves the Secret's key as `master-key` on the volume at the first start. A gateway image that reads the setting keeps no copy of the master key on the volume; with one, check the volume and its backups for a `master-key` file and delete it. To save a copy as `master-key` on the volume, set `secrets.saveMasterKey: true`.
+
 ## Pin the image
 
 Pin the release you run. The `tokedex/gateway` image runs on AMD64 and ARM64; `0.1.1` is the current release.

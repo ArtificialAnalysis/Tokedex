@@ -34,18 +34,21 @@ function mediaPart(dialect: string, kind: string): any {
 }
 
 /** Native media grammar plus reviewed deployment and file-owner admission. */
-export function nativeMediaCases({ cells }: NativeData): any[] {
+export function nativeMediaCases({ authority, cells }: NativeData): any[] {
   const cases: any[] = [];
+  const capabilities = (cell: any): string[] => authority.deploymentGroups.find((group: any) => group.groupId === `fixture-${cell.name}-${cell.clientDialect}`).capabilities;
+  const provider = (cell: any): string => authority.deployments.find((deployment: any) => deployment.deploymentId === cell.deploymentId).providerId;
   for (const cell of cells.filter((cell: any) => cell.name !== 'fallback')) for (const kind of ['image', 'pdf', 'file', 'audio', 'video']) {
     const part = mediaPart(cell.clientDialect, kind);
     const input = cell.clientDialect === 'openai.responses'
       ? { model: cell.model, input: [{ role: 'user', content: [part] }], store: false, max_output_tokens: 64 }
       : { model: cell.model, messages: [{ role: 'user', content: [part] }], ...(cell.clientDialect === 'anthropic.messages' ? { max_tokens: 64 } : { max_completion_tokens: 64 }) };
+    // Messages has no audio part; an OpenAI file ID reaches only OpenAI.
     const accepted = kind === 'image' || kind === 'pdf'
-      || (kind === 'audio' && cell.name === 'google' && cell.clientDialect !== 'anthropic.messages')
+      || (kind === 'audio' && capabilities(cell).includes('input.audio') && cell.clientDialect !== 'anthropic.messages')
       || (kind === 'file' && (cell.name === 'messages'
         ? cell.clientDialect !== 'openai.chat-completions'
-        : ['chat', 'responses'].includes(cell.name) && cell.clientDialect !== 'anthropic.messages'));
+        : provider(cell) === 'openai' && cell.clientDialect !== 'anthropic.messages'));
     cases.push({ name: `${cell.clientDialect} ${kind} over ${cell.dialect}`, operation: `native.${nativeResources[cell.clientDialect]}.create`, input, cell, accepted,
       fixtures: accepted ? [nativeFixture(cell, false)] : [] });
   }

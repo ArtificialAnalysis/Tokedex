@@ -48,29 +48,166 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.foreign_reasoning_state_dropped\",\"path\":\"$.input\",\"feature\":\"foreign signed tool call\",\"action\":\"omit\",\"source\":\"continuation.signed-tool-state\",\"target\":\"provider_history_without_signature\",\"reason\":\"The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
+          "x-tokedex-model": "chat-latest",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
-            "type": "invalid_request_error"
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "fixture-responses",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "openai:responses",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.openai.foreign_reasoning_state_dropped",
+                "path": "$.input",
+                "feature": "foreign signed tool call",
+                "action": "omit",
+                "source": "continuation.signed-tool-state",
+                "target": "provider_history_without_signature",
+                "reason": "The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept."
+              }
+            ]
           }
         }
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "chat-latest",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Look it up."
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_gemini",
+            "name": "lookup",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_gemini",
+            "output": "found"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history",
-      "type": "invalid_request_error"
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "fixture-responses",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_fixture",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.openai.foreign_reasoning_state_dropped",
+            "feature": "foreign signed tool call",
+            "path": "$.input",
+            "reason": "The tool call carries another provider's thought signature, which this target cannot read; the call and its output are kept.",
+            "source": "continuation.signed-tool-state",
+            "target": "provider_history_without_signature"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "openai:responses"
+      }
     }
   },
-  "caseDigest": "4d857ec6ee5cce35f8fb53a556027224ff327ad0b250a52401956155de6bc5a8"
+  "caseDigest": "908a3f7710309eb3a23e83eee3585adcfe3ee1b010d525007dabb8064d60d85a"
 }

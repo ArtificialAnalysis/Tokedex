@@ -2,3 +2,4 @@
 // bytes its build-validated record names. Never admit caller input here.
 export { precomputeCompiledGroups, restoreBuildValidatedCompiledGroups, type PrecomputedCompiledGroups } from '../catalogue/compiled-groups.js';
 export { admitInstalledRouters, type InstalledRouterAuthority } from '../catalogue/compiled-groups.js';
+export { precomputeInstalledRouters, restoreBuildValidatedInstalledRouters, type PrecomputedInstalledRouters } from '../catalogue/compiled-groups.js';

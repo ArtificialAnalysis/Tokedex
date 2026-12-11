@@ -892,6 +892,9 @@ pub struct ChatCompletionsRequest {
     /// Native `reasoning_effort` parameter.
     #[serde(default, skip_serializing_if = "Presence::is_absent")]
     pub reasoning_effort: Presence<ReasoningEffort>,
+    /// Native `prompt_cache_key` parameter.
+    #[serde(default, skip_serializing_if = "Presence::is_absent")]
+    pub prompt_cache_key: Presence<String>,
     /// Native `response_format` parameter.
     #[serde(
         default,

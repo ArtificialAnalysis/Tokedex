@@ -216,10 +216,8 @@ def required_tool_capabilities(
             if capability is not None:
                 required[capability] = path
 
-    declared: list[Json] = request.get("tools") or []
-    for index, tool in enumerate(declared):
+    def admit_declaration(tool: Json, path: str) -> None:
         kind = tool["type"]
-        path = f"$.tools[{index}]"
         admit_tool(declarations.get(kind), "declaration", path, kind)
         if kind == "namespace":
             nested: list[Json] = tool["config"].get("tools", [])
@@ -229,15 +227,25 @@ def required_tool_capabilities(
                 admit_tool(declarations.get(child["type"]), "declaration", path, child["type"])
             if any(child["type"] == "custom" for child in nested):
                 required["tools.namespaced-custom-roundtrip"] = path
+
+    declared: list[Json] = request.get("tools") or []
+    for index, tool in enumerate(declared):
+        admit_declaration(tool, f"$.tools[{index}]")
     for index, item in enumerate(items(request)):
         kind = item["type"]
         if kind == "opaque" and is_object(item.get("data")):
             kind = item["data"].get("type", kind)
+        # Tools a replayed item declares are admitted as declared ones, by their own path.
+        if kind in {"additional_tools", "tool_search_output"} and is_array(item.get("tools")):
+            for at, tool in enumerate(item["tools"]):
+                if is_object(tool) and isinstance(tool.get("type"), str):
+                    admit_declaration(tool, f"$.input[{index}].tools[{at}]")
         family = input_families.get(kind)
         if family is not None:
             admit_tool(family, "input", f"$.input[{index}]", kind)
         if item.get("namespace") is not None:
-            required["tools.namespace"] = f"$.input[{index}]"
+            # A declaration is named before the history that calls it.
+            required.setdefault("tools.namespace", f"$.input[{index}]")
             if item["type"] == "custom_tool_call":
                 required["tools.namespaced-custom-roundtrip"] = f"$.input[{index}]"
     choice = request.get("toolChoice")
@@ -443,6 +451,62 @@ def omit_refused_stop(
         feature="stop sequences",
         action="omit",
         source="stop",
+        target="provider_default",
+        reason=reason,
+    )
+
+
+def seed_decision(decision: Json) -> bool:
+    """The seed omission a native operation with no seed carries, whatever its degradation id."""
+    when: Json = decision.get("when") or Json()
+    return (
+        when.get("semanticFeatureId") == "operational.seed"
+        and when.get("canonicalPath") == "$.seed"
+        and decision.get("action") == "omit"
+    )
+
+
+def omit_unsupported_seed(
+    request: Json, deployment: Json, group: Json, policy: str
+) -> FidelityDegradation | None:
+    """Leave out a seed on a member whose native operation has no field for it.
+
+    Best effort leaves it out only with the member's own omission surviving the Group's
+    ceiling; strict, or a member without it, refuses before egress.
+    """
+    admission: Json = deployment["operation"].get("fidelityAdmission") or Json()
+    if request.get("seed") is None or not any(
+        seed_decision(rule) for rule in admission.get("degradationDecisions", [])
+    ):
+        return None
+    decision = next(
+        (
+            rule
+            for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+            if seed_decision(rule)
+        ),
+        None,
+    )
+    reason = "This model takes no seed here, so it is left out and sampling is not repeatable."
+    if decision is None or policy != "best_effort":
+        raise FidelityError(
+            [
+                FidelityIssue(
+                    path="$.seed",
+                    feature="seed",
+                    code="provider.parameter.unsupported",
+                    reason=reason + " Best effort sends the request without it.",
+                )
+            ],
+            "request",
+        )
+    del request["seed"]
+    return FidelityDegradation(
+        code=decision["resultContract"]["reportCode"],
+        path=decision["when"]["canonicalPath"],
+        feature="seed",
+        action="omit",
+        source="seed",
         target="provider_default",
         reason=reason,
     )

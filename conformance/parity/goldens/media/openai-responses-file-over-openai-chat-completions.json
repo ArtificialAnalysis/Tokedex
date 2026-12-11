@@ -28,131 +28,29 @@
         }
       },
       "response": {
-        "status": 200,
+        "status": 422,
         "headers": {
-          "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
-          "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "chat-latest",
-          "x-tokedex-provider": "openai",
-          "x-tokedex-strategy": "routing.single.v1"
+          "content-type": "application/json"
         },
         "body": {
-          "id": "$identity-0",
-          "object": "response",
-          "created_at": 1,
-          "model": "fixture-chat",
-          "status": "completed",
-          "output": [
-            {
-              "type": "message",
-              "id": "$identity-1",
-              "role": "assistant",
-              "status": "completed",
-              "content": [
-                {
-                  "type": "output_text",
-                  "text": "ready λ",
-                  "annotations": []
-                }
-              ]
-            }
-          ],
-          "usage": {
-            "input_tokens": 3,
-            "output_tokens": 2,
-            "total_tokens": 5,
-            "input_tokens_details": {
-              "cached_tokens": 0,
-              "cache_write_tokens": 0
-            },
-            "output_tokens_details": {
-              "reasoning_tokens": 0
-            }
-          },
-          "x-tokedex-fidelity-v1": {
-            "policy": "best_effort",
-            "providerProfileId": "openai:chat_completions",
-            "fidelity": "native",
-            "degradations": []
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there",
+            "type": "invalid_request_error"
           }
         }
       }
     }
   ],
-  "upstream": [
-    {
-      "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
-      "body": {
-        "model": "chat-latest",
-        "messages": [
-          {
-            "role": "user",
-            "content": [
-              {
-                "type": "file",
-                "file": {
-                  "file_id": "file-fixture"
-                }
-              }
-            ]
-          }
-        ],
-        "max_completion_tokens": 64,
-        "stream": false
-      },
-      "headers": {
-        "content-type": "application/json"
-      },
-      "headerNames": [
-        "authorization",
-        "content-type"
-      ]
-    }
-  ],
+  "upstream": [],
   "outcome": {
-    "accepted": true,
-    "result": {
-      "created_at": 1,
-      "id": "$identity-0",
-      "model": "fixture-chat",
-      "object": "response",
-      "output": [
-        {
-          "content": [
-            {
-              "annotations": [],
-              "text": "ready λ",
-              "type": "output_text"
-            }
-          ],
-          "id": "$identity-1",
-          "role": "assistant",
-          "status": "completed",
-          "type": "message"
-        }
-      ],
-      "status": "completed",
-      "usage": {
-        "input_tokens": 3,
-        "input_tokens_details": {
-          "cache_write_tokens": 0,
-          "cached_tokens": 0
-        },
-        "output_tokens": 2,
-        "output_tokens_details": {
-          "reasoning_tokens": 0
-        },
-        "total_tokens": 5
-      },
-      "x-tokedex-fidelity-v1": {
-        "degradations": [],
-        "fidelity": "native",
-        "policy": "best_effort",
-        "providerProfileId": "openai:chat_completions"
-      }
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there",
+      "type": "invalid_request_error"
     }
   },
-  "caseDigest": "d13d4920247cb31384c9a7b4f5adb8a82a10e7450e7f7a237c10f4e3b38b2bce"
+  "caseDigest": "3d1f3b84fcb84340b386d4586fc0e391d38720bc4dfb67a1320afd66147ec4da"
 }

@@ -13,8 +13,8 @@ const unseal = ({ revision: _revision, contentDigest: _digest, ...value }) => va
 /**
  * A Group serving one of its deployments alone: the Group itself when that is
  * all it serves, or a copy narrowed to it. The copy routes as a single-attempt
- * Group and admits what that member alone admits: a Group's fidelity is the
- * union of its members', so another host's admission never carries over.
+ * Group and selects and admits what that member alone does: a Group's fidelity
+ * is the union of its members', so another host's admission never carries over.
  */
 function servingAlone(source, group, deploymentId) {
   assert.ok(group.deploymentIds.includes(deploymentId));
@@ -26,15 +26,46 @@ function servingAlone(source, group, deploymentId) {
   assert.ok(single, 'the authority installs single-attempt routing');
   const contracts = new Map(source.compiled.behaviorContractDefinitions.map((row) => [row.behaviorContractId, row]));
   const domains = new Map(source.compiled.parameterDomainDefinitions.map((row) => [row.parameterDomainId, row]));
-  const exact = exactChatControlFeatures(group.operation.effectiveBehaviorBindings, {
+  const effectiveBehaviorBindings = memberSelections(group.operation.effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
+  const exact = exactChatControlFeatures(effectiveBehaviorBindings, {
     getBehaviorContract: (id) => contracts.get(id), getParameterDomain: (id) => domains.get(id),
   });
   const { fidelityAdmission, reviewedDegradationApprovals } = deriveGroupOperationFidelity([member], group.projectionContract, exact);
   const { reviewedDegradationApprovals: _spanning, ...operation } = group.operation;
+  const capabilities = [...new Set(effectiveBehaviorBindings.map((binding) => contracts.get(binding.behaviorContractId)?.capabilityId)
+    .filter((capability) => capability !== undefined))].sort();
   return {
-    ...group, deploymentIds: [deploymentId], routingStrategy: single.routingStrategy, routing: { ...group.routing, maxTotalNativeAttempts: 1 }, totalNativeAttemptCeiling: 1,
-    operation: { ...operation, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) },
+    ...group, capabilities, deploymentIds: [deploymentId], routingStrategy: single.routingStrategy, routing: { ...group.routing, maxTotalNativeAttempts: 1 }, totalNativeAttemptCeiling: 1,
+    operation: { ...operation, effectiveBehaviorBindings, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) },
   };
+}
+
+/**
+ * A Group's selections as one member serves them: each the member binds too,
+ * at the member's own domain where the Group's spans another member's wider one,
+ * less any whose required contract that leaves out.
+ */
+function memberSelections(selected, own, contracts, domains) {
+  const values = (id) => { const domain = domains.get(id)?.domain; return domain?.kind === 'enum' ? domain.values : undefined; };
+  const within = (narrower, broader) => narrower === broader
+    || (values(narrower) !== undefined && values(broader) !== undefined && values(narrower).every((value) => values(broader).includes(value)));
+  let kept = selected.flatMap((binding) => {
+    const mine = own.find((candidate) => candidate.behaviorContractId === binding.behaviorContractId);
+    if (mine === undefined) return [];
+    const parameterBindings = binding.parameterBindings.map((parameter) => {
+      const memberDomain = mine.parameterBindings.find((candidate) => candidate.parameterId === parameter.parameterId)?.parameterDomainId;
+      if (memberDomain === undefined) return undefined;
+      if (within(parameter.parameterDomainId, memberDomain)) return parameter;
+      return within(memberDomain, parameter.parameterDomainId) ? { ...parameter, parameterDomainId: memberDomain } : undefined;
+    });
+    return parameterBindings.includes(undefined) ? [] : [{ ...binding, parameterBindings }];
+  });
+  for (let size = -1; size !== kept.length;) {
+    size = kept.length;
+    const ids = new Set(kept.map((binding) => binding.behaviorContractId));
+    kept = kept.filter((binding) => (contracts.get(binding.behaviorContractId)?.requiredBehaviorContractIds ?? []).every((id) => ids.has(id)));
+  }
+  return kept;
 }
 
 /** The richest Group on a client dialect serving a deployment, narrowed to it, whatever other hosts it spans. */
@@ -78,8 +109,15 @@ export async function buildNativeAuthority(source) {
   // below carries: without it the pick follows catalogue order onto a
   // deployment that is addressed on its own wire only, and no differential can
   // be narrowed from a Group that does not exist.
+  // OpenAI serves no model on Chat Completions, so the Chat template is any
+  // host's: the one binding the most behaviours, then the first by deployment
+  // id, as the gateway reference driver picks it.
+  const chatBindings = (deployment) => deployment.operations.find((operation) => operation.providerDialectId === 'openai.chat-completions').effectiveBehaviorBindings.length;
+  const byId = (a, b) => (a.deploymentId < b.deploymentId ? -1 : a.deploymentId > b.deploymentId ? 1 : 0);
+  const chat = source.compiled.deployments.filter((deployment) => protocol(deployment, 'openai.chat-completions') && servedOnEvery(deployment))
+    .sort((a, b) => chatBindings(b) - chatBindings(a) || byId(a, b))[0];
   const templates = [
-    ['chat', source.compiled.deployments.find((deployment) => deployment.providerId === 'openai' && protocol(deployment, 'openai.chat-completions') && servedOnEvery(deployment))],
+    ['chat', chat],
     ['responses', source.compiled.deployments.find((deployment) => deployment.providerId === 'openai' && protocol(deployment, 'openai.responses') && servedOnEvery(deployment))],
     ['messages', primary], ['fallback', target],
     ['google', source.compiled.deployments.find((deployment) => gemini(deployment) && servedOnEvery(deployment))],

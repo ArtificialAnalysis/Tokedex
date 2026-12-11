@@ -45,6 +45,7 @@ const CANONICAL_KEYS: &[&str] = &[
     "tool_choice",
     "response_format",
     "reasoning_effort",
+    "prompt_cache_key",
     "seed",
     "logprobs",
     "top_logprobs",
@@ -137,7 +138,16 @@ pub fn decode_request(body: Value) -> Result<OpenAiChatDecoded, WireParseError> 
         logprobs,
         top_logprobs,
         parallel_tool_calls,
-        provider_options: None,
+        provider_options: match obj.get("prompt_cache_key") {
+            Some(Value::String(key)) => Some(std::collections::BTreeMap::from([(
+                "openai".into(),
+                Map::from_iter([("prompt_cache_key".into(), Value::String(key.clone()))]),
+            )])),
+            Some(value) if !value.is_null() => {
+                return Err(bad(r#""prompt_cache_key" must be a string"#));
+            }
+            _ => None,
+        },
         extra: None,
         tags: None,
     };
@@ -796,6 +806,22 @@ mod tests {
             }]
         }));
         assert_eq!(assistant_tool_call_signature(&d), None);
+    }
+
+    #[test]
+    fn decodes_chat_cache_key_as_canonical_affinity() {
+        let mut body =
+            json!({"model":"fixture","messages":[user(json!("hi"))],"prompt_cache_key":"session"});
+        let decoded = decode(body.clone());
+        assert!(decoded.provider_params.is_none());
+        assert_eq!(
+            crate::canonical::chat_request(&decoded.request).unwrap()["promptCache"],
+            json!({"key":"session"})
+        );
+        body["prompt_cache_key"] = Value::Null;
+        assert!(decode(body.clone()).request.provider_options.is_none());
+        body["prompt_cache_key"] = json!(4);
+        assert!(decode_request(body).is_err());
     }
 
     // ── seed / logprobs / parallel_tool_calls → canonical core fields ────────

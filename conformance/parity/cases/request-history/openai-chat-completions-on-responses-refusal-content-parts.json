@@ -5,6 +5,7 @@
   "authority": "native",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key"
   },
@@ -48,7 +49,7 @@
         "object": "response",
         "id": "resp_fixture",
         "created_at": 1,
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "status": "completed",
         "output": [
           {

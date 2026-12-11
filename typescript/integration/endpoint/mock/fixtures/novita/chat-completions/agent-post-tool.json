@@ -3,6 +3,51 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "novita",
   "responses": {
+    "deepseek/deepseek-v4-flash-0731": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning_content": "The user wants me to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. I did that, and the stdout was `AA_MATRIX_TOOL_731`. Now I need to reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. So my response should contain exactly that. Let me confirm: \"97 is prime\" is a true statement (97 is a prime number). I'll provide the output and the statement.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fa0dbe0bce7f165f",
+        "model": "deepseek/deepseek-v4-flash-0731",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "deepseek/deepseek-v4-pro-0813": {
       "body": {
         "choices": [
@@ -144,54 +189,6 @@
       "request_parameters": {
         "reasoning_effort": "medium"
       },
-      "status": 200
-    },
-    "moonshotai/kimi-k2.6": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "AA_MATRIX_TOOL_731\n97 is prime.",
-              "reasoning_content": "The command output was \"AA_MATRIX_TOOL_731\" (without a newline, since printf doesn't add one by default unless specified). Now I need to reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_7414333cc08f2536",
-        "model": "moonshotai/kimi-k2.6",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_7414333cc08f2536",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": 0,
-            "audio_tokens": 0,
-            "image_tokens": 0,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": 0,
-            "text_tokens": 0,
-            "video_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 0,
-            "cache_write_tokens": 0,
-            "cached_tokens": 0,
-            "image_tokens": 0,
-            "text_tokens": 0,
-            "video_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
       "status": 200
     },
     "tencent/hy3": {

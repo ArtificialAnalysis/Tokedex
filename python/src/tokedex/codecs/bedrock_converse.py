@@ -7,8 +7,11 @@ this port follows its rules:
 - Converse is one request shape for every Bedrock model: ``system`` beside
   alternating ``user`` and ``assistant`` messages of typed content blocks. The
   model id rides the path, so the body has none.
-- v1 carries text, inline images, function tools and reasoning, and refuses
-  the rest under every fidelity policy (no degradations).
+- v1 carries text, inline images, function tools and reasoning. Best effort
+  drops a prompt-cache hint or breakpoint, an Anthropic beta, request metadata
+  and a context-management edit, and moves a later instruction into the user
+  turn beside it; each is reported. The rest is refused under every fidelity
+  policy.
 - Reasoning comes back as ``reasoningContent`` blocks, signed text or opaque
   redacted bytes, and replays unmodified through ``bedrock.reasoning`` and
   ``bedrock.redacted_reasoning``. AWS binds a signature to the messages before
@@ -27,6 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from tokedex.codecs.responses_cache import foreign_breakpoints
 from tokedex.core._internal.json import is_array, is_object
 from tokedex.core._ir_usage import normalize_provider_usage
 from tokedex.core.ir import (
@@ -36,15 +40,38 @@ from tokedex.core.ir import (
     FidelityPolicy,
     ModelInvocationResult,
     ModelStreamEvent,
+    apply_provider_degradations,
     create_canonical_id_generator,
     fidelity_decision,
-    fidelity_report,
 )
 
 Json = dict[str, Any]
 
 CONVERSE = "bedrock.converse"
 PROVIDER = "amazon-bedrock"
+PROMPT_CACHE_HINT_OMITTED = "provider.degradation.bedrock.prompt_cache_hint_omitted"
+PROMPT_CACHE_FEATURE = "prompt_cache.transport_hint"
+PUBLIC_BETA_OMITTED = "provider.degradation.bedrock.public_beta_omitted"
+PUBLIC_BETA_FEATURE = "request.anthropic_beta"
+CACHE_CONTROL_OMITTED = "provider.degradation.bedrock.cache_control_omitted"
+CACHE_CONTROL_FEATURE = "prompt_cache.breakpoint"
+REQUEST_METADATA_OMITTED = "provider.degradation.bedrock.request_metadata_omitted"
+REQUEST_METADATA_FEATURE = "request.metadata"
+CONTEXT_MANAGEMENT_NOOP = "provider.degradation.bedrock.context_management_noop"
+CONTEXT_MANAGEMENT_FEATURE = "request.context_management"
+INSTRUCTION_HOISTED = "provider.degradation.bedrock.non_leading_instruction_hoisted"
+INSTRUCTION_HOIST_FEATURE = "responses.non_leading_instruction"
+# What best effort drops or rewrites; ``analysis`` refuses each under strict.
+_DEGRADED = frozenset(
+    {
+        PROMPT_CACHE_HINT_OMITTED,
+        PUBLIC_BETA_OMITTED,
+        CACHE_CONTROL_OMITTED,
+        REQUEST_METADATA_OMITTED,
+        CONTEXT_MANAGEMENT_NOOP,
+        INSTRUCTION_HOISTED,
+    }
+)
 
 PROFILE: Json = {
     "id": "amazon-bedrock-converse-default",
@@ -68,7 +95,92 @@ PROFILE: Json = {
         "nullability": "non_null",
         "topLevel": "object",
     },
-    "degradations": [],
+    "degradations": [
+        {
+            "code": PROMPT_CACHE_HINT_OMITTED,
+            "when": {"all": [PROMPT_CACHE_FEATURE]},
+            "path": "$.promptCache",
+            "feature": "prompt cache transport hint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PROMPT_CACHE_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Converse takes no prompt-cache hint, so the hint is dropped and the request "
+                "is sent without it."
+            ),
+        },
+        {
+            "code": PUBLIC_BETA_OMITTED,
+            "when": {"all": [PUBLIC_BETA_FEATURE]},
+            "path": "$.providerOptions.anthropic.betas",
+            "feature": "Anthropic beta header",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PUBLIC_BETA_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Converse has no carrier for any anthropic-beta value, so every requested "
+                "value is dropped."
+            ),
+        },
+        {
+            "code": CACHE_CONTROL_OMITTED,
+            "when": {"all": [CACHE_CONTROL_FEATURE]},
+            "path": "$.promptCacheBreakpoint",
+            "feature": "prompt-cache breakpoint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": CACHE_CONTROL_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Converse has no carrier for a caller-placed prompt-cache breakpoint, so every "
+                "breakpoint is dropped and the provider caches as it would without one."
+            ),
+        },
+        {
+            "code": REQUEST_METADATA_OMITTED,
+            "when": {"all": [REQUEST_METADATA_FEATURE]},
+            "path": "$.metadata",
+            "feature": "request metadata",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": REQUEST_METADATA_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Converse request metadata is not carried, so the label is dropped rather "
+                "than forwarded."
+            ),
+        },
+        {
+            "code": CONTEXT_MANAGEMENT_NOOP,
+            "when": {"all": [CONTEXT_MANAGEMENT_FEATURE]},
+            "path": "$.contextManagement",
+            "feature": "context management edits",
+            "action": "omit",
+            "semantic": "operational",
+            "source": CONTEXT_MANAGEMENT_FEATURE,
+            "target": "provider_default",
+            "reason": (
+                "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking "
+                "edit has nothing to clear."
+            ),
+        },
+        {
+            "code": INSTRUCTION_HOISTED,
+            "when": {"all": [INSTRUCTION_HOIST_FEATURE]},
+            "path": "$.input",
+            "feature": "non-leading system or developer instruction",
+            "action": "approximate",
+            "semantic": "operational",
+            "source": INSTRUCTION_HOIST_FEATURE,
+            "target": "bedrock.user_turn",
+            "reason": (
+                "Converse takes system content before the conversation only, so a later "
+                "instruction is sent as text in the adjacent user turn."
+            ),
+        },
+    ],
 }
 
 
@@ -93,10 +205,7 @@ _UNCARRIED = (
     "prompt",
     "store",
     "truncation",
-    "contextManagement",
-    "metadata",
     "serviceTier",
-    "promptCache",
     "modalities",
     "audio",
     "bestOf",
@@ -127,6 +236,9 @@ _HANDLED = frozenset(
         "maxOutputTokens",
         "text",
         "reasoning",
+        "promptCache",
+        "metadata",
+        "contextManagement",
         "include",
         "candidateCount",
         "stop",
@@ -136,14 +248,12 @@ _HANDLED = frozenset(
     }
 )
 _REASONS = {
-    "promptCache": "Converse prompt caching (cachePoint) is not carried in v1.",
     "seed": "Converse has no seed.",
     "frequencyPenalty": "Converse has no frequency penalty.",
     "presencePenalty": "Converse has no presence penalty.",
     "topK": "Converse has no portable top-k; it is a model-specific field.",
     "logprobs": "Converse returns no token logprobs.",
     "logitBias": "Converse has no logit bias.",
-    "metadata": "Converse request metadata is not carried in v1.",
     "serviceTier": "Converse service tiers are not carried in v1.",
 }
 _NEUTRAL: dict[str, Any] = {"store": False, "truncation": "disabled"}
@@ -187,8 +297,6 @@ def _text_of(parts: Sequence[Json]) -> str:
 
 
 def _image(part: Json, path: str, issues: _Issues) -> Json | None:
-    if part.get("promptCacheBreakpoint") is not None:
-        issues.add(f"{path}.promptCacheBreakpoint", "prompt cache breakpoint", _CACHE_REASON)
     if part.get("detail") is not None and part["detail"] != "auto":
         issues.add(f"{path}.detail", "image detail", "Converse has no image detail level.")
     source = part["source"]
@@ -217,8 +325,6 @@ def _user_blocks(content: Any, path: str, issues: _Issues, images: bool = True) 
     for index, part in enumerate(content):
         at = f"{path}[{index}]"
         if part["type"] == "input_text":
-            if part.get("promptCacheBreakpoint") is not None:
-                issues.add(f"{at}.promptCacheBreakpoint", "prompt cache breakpoint", _CACHE_REASON)
             blocks.append({"text": part["text"]})
             continue
         if part["type"] == "input_image" and images:
@@ -287,7 +393,7 @@ def _reasoning_block(item: Json, path: str, issues: _Issues) -> Json | None:
 
 
 def _tool_result(item: Json, path: str, issues: _Issues, wire: ConverseWire) -> Json:
-    for field in ("name", "namespace", "caller", "promptCacheBreakpoint"):
+    for field in ("name", "namespace", "caller"):
         if item.get(field) is not None:
             issues.add(
                 f"{path}.{field}",
@@ -348,6 +454,10 @@ def _has_signed(item: Json) -> bool:
     }
 
 
+def _asks_for_something(control: Json | None) -> bool:
+    return any(value is not None for value in (control or {}).values())
+
+
 def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, set[str]]:
     features: set[str] = set()
     for key, value in request.items():
@@ -360,12 +470,21 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
                 )
         elif key not in _HANDLED:
             issues.add(f"$.{key}", key, f"Converse has no carrier for {key}.")
-    if request.get("extensions"):
+    # Codex labels its requests with `client_metadata`, which asks the model nothing.
+    extensions: Json = request.get("extensions") or {}
+    if any(
+        dialect != "openai.responses" or set(fields) - {"client_metadata"}
+        for dialect, fields in extensions.items()
+    ):
         issues.add(
             "$.extensions", "request extensions", "Converse has no carrier for wire extensions."
         )
     provider_options: Json = request.get("providerOptions") or {}
+    anthropic: Json = provider_options.get("anthropic") or {}
     for key in provider_options:
+        # Anthropic betas alone are dropped, below.
+        if key == "anthropic" and not anthropic.keys() - {"betas"}:
+            continue
         issues.add(
             f"$.providerOptions.{key}",
             f"{key} provider options",
@@ -392,7 +511,43 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
             "serial tool calls",
             "Converse has no control over parallel tool calls.",
         )
-    if request.get("reasoning") is not None:
+    # A hint or a reasoning control whose every member is null asks for nothing.
+    if _asks_for_something(request.get("promptCache")):
+        features.add(PROMPT_CACHE_FEATURE)
+        issues.add("$.promptCache", "promptCache", _CACHE_REASON, PROMPT_CACHE_HINT_OMITTED)
+    if anthropic.get("betas"):
+        features.add(PUBLIC_BETA_FEATURE)
+        issues.add(
+            "$.providerOptions.anthropic.betas",
+            "Anthropic beta header",
+            "Converse has no carrier for an anthropic-beta value.",
+            PUBLIC_BETA_OMITTED,
+        )
+    if foreign_breakpoints(request):
+        features.add(CACHE_CONTROL_FEATURE)
+        issues.add(
+            "$.promptCacheBreakpoint",
+            "prompt-cache breakpoint",
+            "Converse has no carrier for a caller-placed prompt-cache breakpoint.",
+            CACHE_CONTROL_OMITTED,
+        )
+    if request.get("metadata") is not None:
+        features.add(REQUEST_METADATA_FEATURE)
+        issues.add(
+            "$.metadata",
+            "metadata",
+            "Converse request metadata is not carried in v1.",
+            REQUEST_METADATA_OMITTED,
+        )
+    if request.get("contextManagement") is not None:
+        features.add(CONTEXT_MANAGEMENT_FEATURE)
+        issues.add(
+            "$.contextManagement",
+            "contextManagement",
+            "Converse has no context-management edits.",
+            CONTEXT_MANAGEMENT_NOOP,
+        )
+    if _asks_for_something(request.get("reasoning")):
         issues.add(
             "$.reasoning",
             "reasoning control",
@@ -417,10 +572,23 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
     messages: list[_Message] = []
     conversation_started = False
     tool_history = False
+    # Instructions met inside the conversation. Each becomes text in the user turn beside
+    # it: the next one, after its tool results, or the one an assistant turn is about to
+    # follow.
+    later_instructions: list[Json] = []
+    hoisted = False
+
+    def place_instructions(at: str) -> None:
+        placed = list(later_instructions)
+        later_instructions.clear()
+        for block in placed:
+            push("user", block, at)
 
     def push(
         role: str, block: Json, at: str, turn: str | None = None, signed: bool = False
     ) -> None:
+        if role == "assistant" and messages and messages[-1].role == "user":
+            place_instructions(at)
         last = messages[-1] if messages else None
         if last is not None and last.role == role:
             # A signed turn keeps its boundaries: two assistant turns are merged
@@ -439,14 +607,13 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
         messages.append(_Message(role, [block], turn, signed))
 
     def system_text(content: Any, at: str) -> None:
-        if conversation_started:
-            issues.add(
-                at,
-                "system message inside the conversation",
-                "Converse takes system content before the conversation only.",
-            )
+        nonlocal hoisted
+        blocks = _user_blocks(content, f"{at}.content", issues, images=False)
+        if not conversation_started:
+            system.extend(blocks)
             return
-        system.extend(_user_blocks(content, f"{at}.content", issues, images=False))
+        hoisted = True
+        later_instructions.extend(block for block in blocks if block["text"].strip())
 
     instructions = request.get("instructions")
     if isinstance(instructions, str):
@@ -480,6 +647,7 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
                 continue
             conversation_started = True
             if role == "user":
+                place_instructions(at)
                 for block in _user_blocks(item["content"], f"{at}.content", issues):
                     push("user", block, at)
                 continue
@@ -505,7 +673,9 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
                     and not part.get("annotations")
                     and part.get("logprobs") is None
                 ):
-                    push("assistant", {"text": part["text"]}, at, turn)
+                    # Converse refuses blank text, which an agent sends beside a tool call.
+                    if part["text"].strip():
+                        push("assistant", {"text": part["text"]}, at, turn)
                 else:
                     issues.add(
                         f"{at}.content[{part_index}]",
@@ -533,6 +703,20 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
             at,
             f"{kind} item",
             "Converse v1 carries messages, reasoning, function calls and their results.",
+        )
+    # A trailing assistant turn is a prefill, which a user turn would end, so an
+    # instruction after it goes with the system text.
+    if messages and messages[-1].role == "user":
+        place_instructions("$.input")
+    system.extend(later_instructions)
+    if hoisted:
+        features.add(INSTRUCTION_HOIST_FEATURE)
+        issues.add(
+            "$.input",
+            "non-leading system or developer instruction",
+            "Converse takes system content before the conversation only, so a later "
+            "instruction is sent as text in the adjacent user turn.",
+            INSTRUCTION_HOISTED,
         )
 
     body: Json = {
@@ -574,7 +758,7 @@ def _build(request: Json, wire: ConverseWire, issues: _Issues) -> tuple[Json, se
                 "strict tool schema",
                 "Converse strict tool schemas are not carried in v1.",
             )
-        for field in ("outputSchema", "allowedCallers", "deferLoading", "promptCacheBreakpoint"):
+        for field in ("outputSchema", "allowedCallers", "deferLoading"):
             if tool.get(field) is not None:
                 issues.add(
                     f"{at}.{field}",
@@ -692,11 +876,13 @@ def analyze(
 
 def analysis(request: Json, policy: FidelityPolicy, wire: ConverseWire | None = None) -> Json:
     """The engine's analysis shape: the issues, and the decision when the request is admissible."""
-    found, _ = analyze(request, wire)
+    found, features = analyze(request, wire)
     issues = [FidelityIssue.model_validate(issue) for issue in found]
-    report = fidelity_report(issues, policy)
+    report = apply_provider_degradations(PROFILE, features, issues, policy)
     return {
-        "issues": [issue.model_dump(by_alias=True, exclude_unset=True) for issue in issues],
+        "issues": [
+            issue.model_dump(by_alias=True, exclude_unset=True) for issue in report["issues"]
+        ],
         "decision": fidelity_decision(PROFILE, report, policy).model_dump(
             by_alias=True, exclude_unset=True
         )
@@ -706,13 +892,15 @@ def analysis(request: Json, policy: FidelityPolicy, wire: ConverseWire | None = 
 
 
 def encode(request: Json, wire: ConverseWire | None = None) -> Json:
-    """The Converse body for a request; the model id and stream choice ride the path."""
+    """The Converse body for a request; the model id and stream choice ride the path.
+
+    What best effort drops is never sent: ``analysis`` refuses it or reports it dropped.
+    """
     issues = _Issues()
     body, _ = _build(request, wire or ConverseWire(), issues)
-    if issues.list:
-        raise FidelityError(
-            [FidelityIssue.model_validate(issue) for issue in issues.list], "request"
-        )
+    refused = [issue for issue in issues.list if issue.get("code") not in _DEGRADED]
+    if refused:
+        raise FidelityError([FidelityIssue.model_validate(issue) for issue in refused], "request")
     return body
 
 

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
 
-import { assertCanonicalResponseRequest, FidelityError, fidelityDecision, fidelityReport, providerEgressContext } from '@tokedex/core/ir';
+import { assertCanonicalResponseRequest, createInvocationSecretRegistry, FidelityError, fidelityDecision, fidelityReport, providerEgressContext } from '@tokedex/core/ir';
 import type { IngressRequestContext, ProviderIngressContext } from '@tokedex/core/ir';
 import { ANTHROPIC_MESSAGES_PROFILE, decodeAnthropicResponse } from '../anthropic/canonical.js';
 import { createAnthropicPublicStreamProjector } from '../anthropic/public-canonical.js';
 import { decodeChatSdkRequest, encodeChatSdkResponse, encodeReplayableChatSdkResponse } from '../openai-chat/canonical.js';
-import { encodeCanonicalResponsesResponse } from '../responses/public-canonical.js';
+import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '../responses/public-canonical.js';
 import { analyzeGeminiRequest, createGeminiStreamDecoder, decodeGeminiResponse, encodeGeminiRequest, GEMINI_PROFILE, geminiRefusedControls } from './canonical.js';
 import { REVIEWED_GEMINI_REFUSED_CONTROLS } from './reviewed-google-facts.generated.js';
 
@@ -61,6 +62,53 @@ it('refuses MiniMax signed thinking echoed through the replayable Chat SDK carri
     assert.throws(() => encodeGeminiRequest(request, egress, { requestContract }), (error: unknown) => error instanceof FidelityError
       && error.issues.some((issue) => issue.code === 'provider.fidelity.google.foreign_reasoning_replay' && issue.path === '$.input[1].providerState'));
   }
+});
+
+describe('a replayed reasoning summary', () => {
+  // Grok Build's second turn on a Gemini model: it sends the reasoning item back with its text copied into the summary.
+  const recorded = JSON.parse(readFileSync(new URL('../../../../../conformance/fixtures/grok_build_gemini_second_turn_request.json', import.meta.url), 'utf8')) as {
+    readonly input: readonly Record<string, unknown>[];
+  };
+  const reasoningIndex = recorded.input.findIndex((item) => item['type'] === 'reasoning');
+  const thought = ((recorded.input[reasoningIndex]!['content'] as { text: string }[])[0]!).text;
+  const decode = (body: unknown) => {
+    const sensitiveValues = createInvocationSecretRegistry(() => 'google-canonical-test');
+    try {
+      const { value } = decodeCanonicalResponsesRequest(body, { request: { ...ingress, endpoint: '/v1/responses', transport: 'sse' }, sensitiveValues });
+      assertCanonicalResponseRequest(value.request);
+      return value.request;
+    } finally {
+      sensitiveValues.dispose();
+    }
+  };
+  // The recorded request asks for encrypted reasoning, which only the v2 contract discloses rather than refuses.
+  const encode = (body: unknown, policy: 'strict' | 'best_effort', requestContract: 'google.generate-content.request.v2') => {
+    const request = decode(body);
+    const report = analyzeGeminiRequest(request, GEMINI_PROFILE, policy, { requestContract });
+    const egress = providerEgressContext(GEMINI_PROFILE, 'https://example.invalid', undefined, fidelityDecision(GEMINI_PROFILE, fidelityReport(), policy));
+    return { report, body: () => encodeGeminiRequest(request, egress, { requestContract }) };
+  };
+
+  it('drops a summary that repeats its reasoning text, at both fidelities and with nothing to disclose', () => {
+    for (const policy of ['strict', 'best_effort'] as const) {
+      const { report } = encode(recorded, policy, 'google.generate-content.request.v2');
+      assert.deepEqual([...report.issues, ...report.degradations].filter((issue) => issue.path.startsWith(`$.input[${reasoningIndex}]`)), [], policy);
+    }
+    // The bare codec has no Group admission for the recorded prompt cache key or unsigned call, so it encodes at best effort.
+    const contents = encode(recorded, 'best_effort', 'google.generate-content.request.v2').body()['contents'] as { role: string; parts: Record<string, unknown>[] }[];
+    const model = contents.find((content) => content.role === 'model');
+    assert.deepEqual(model?.parts[0], { text: thought, thought: true });
+    assert.equal(JSON.stringify(contents).split(JSON.stringify(thought)).length, 2, 'the thought is sent once');
+  });
+
+  it('still refuses a summary that says something its reasoning text does not', () => {
+    const input = recorded.input.map((item, index) => index === reasoningIndex ? { ...item, summary: [{ type: 'summary_text', text: 'A summary of other work.' }] } : item);
+    for (const policy of ['strict', 'best_effort'] as const) {
+      const { body } = encode({ ...recorded, input }, policy, 'google.generate-content.request.v2');
+      assert.throws(body, (error: unknown) => error instanceof FidelityError
+        && error.issues.some((issue) => issue.code === 'provider.fidelity.google.reasoning_summary_replay' && issue.path === `$.input[${reasoningIndex}].summary`), policy);
+    }
+  });
 });
 
 it('streams Gemini function argument bytes exactly once through the Messages projector', () => {

@@ -84,7 +84,12 @@ impl CompiledEngine {
             if let Some(route) = self.unlisted_route(&request.model, false, &options, false)? {
                 route.initial(true)?
             } else {
-                self.count_targets(&request.model, &value, options.client_dialect.as_deref())?
+                self.count_targets(
+                    &request.model,
+                    &value,
+                    options.client_dialect.as_deref(),
+                    options.providers.as_deref(),
+                )?
             };
         // Counting runs on the first ready target of the caller's order.
         let targets = crate::provider_pin::order_targets(targets, order.as_deref());

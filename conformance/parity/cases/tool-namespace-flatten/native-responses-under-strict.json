@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "tool-namespace-flatten/native-responses-under-strict",
+  "source": "a Responses tool namespace reaches a Chat target as prefixed function tools at best effort, reported, is refused under strict, and reaches native Responses unchanged > native Responses under strict",
+  "authority": "differential-tool-namespace-flatten",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "openai/gpt-4.1-mini",
+        "input": "Look the key up.",
+        "store": false,
+        "max_output_tokens": 64,
+        "tools": [
+          {
+            "type": "namespace",
+            "name": "fixture_tools",
+            "description": "Fixture tools",
+            "tools": [
+              {
+                "type": "function",
+                "name": "lookup",
+                "description": "Look a key up",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              },
+              {
+                "type": "function",
+                "name": "search",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-4.1-mini-2025-04-14",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

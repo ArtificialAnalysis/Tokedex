@@ -1,0 +1,41 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "zai",
+  "responses": {
+    "glm-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:87465802dca31f500",
+            "thinking": "The user asks for a concise summary of the conversation. No tools. Need to preserve important info: task was to use exec_command exactly once with printf AA_MATRIX_TOOL_731, then call finish with reason containing AA_MATRIX_TOOL_731 and empty paths array. I already ran the command, output AA_MATRIX_TOOL_731. Next step: call finish with reason including AA_MATRIX_TOOL_731 and paths []. No files created/modified. Also filler retention until native compaction—but summary requested; keep concise. Need not call tools. Provide summary.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n### 1. Task Overview\nThe user instructed me to run `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`, then call the `finish` tool with `AA_MATRIX_TOOL_731` included in the reason and an **empty paths array**, because the command changes no files. The user also included harmless filler text to retain until native compaction occurs.\n\n### 2. Progress Made\n- **Tools used:** `exec_command` — exactly once, as required.\n- **Command executed:** `printf AA_MATRIX_TOOL_731`\n- **Output:** `AA_MATRIX_TOOL_731`\n- **Files created/modified:** None.\n- **Functions/classes implemented:** None; this was a simple command-execution task.\n\n### 3. Current State\n- The required command has been executed successfully and produced the expected output `AA_MATRIX_TOOL_731`.\n- The only remaining action is the final `finish` tool call.\n- No testing or verification beyond observing the command output was needed.\n\n### 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: must include `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 command executed successfully; no files were changed.\")\n  - `paths`: `[]` (empty array)\n- Do **not** run `exec_command` again, since the user required it to be used exactly once.\n- No outstanding TODOs, bugs, or unimplemented features.\n\n### 5. Important Context\n- The `finish` call must be the last step.\n- `paths` must remain empty because the command changed no files.\n- The identifier `AA_MATRIX_TOOL_731` must appear in the finish reason.\n- The user-provided filler text (`context-filler-731` repeated) is harmless and should not affect task behavior.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_87465802dca31f50",
+        "model": "glm-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

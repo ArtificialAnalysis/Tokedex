@@ -517,7 +517,7 @@ async def test_a_generic_client_merely_named_mistral_gets_the_generic_wire() -> 
 
 async def test_max_tokens_passthrough_is_refused_where_it_does_not_bound_reasoning() -> None:
     from tokedex.catalogue import load_provider_facts
-    from tokedex.codecs.canonical import encode_request
+    from tokedex.codecs.canonical import chat_wire_host, encode_request
     from tokedex.core.chat import chat
     from tokedex.core.errors import ConfigurationError
     from tokedex.core.stream import stream as stream_chat
@@ -542,11 +542,14 @@ async def test_max_tokens_passthrough_is_refused_where_it_does_not_bound_reasoni
             "operation": {"providerDialectId": "openai.chat-completions"},
         }
         for stream in [False, True]:
+            # The engine passes a host with its own Chat wire as chat_host.
+            own_wire = chat_wire_host(load_provider_facts(), host["providerId"])
             wire = encode_request(
                 {"input": "hi", "maxOutputTokens": 16},
                 deployment,
                 load_provider_facts(),
                 stream=stream,
+                chat_host=own_wire,
             )
             assert wire["max_completion_tokens"] == 16
             assert "max_tokens" not in wire
@@ -563,6 +566,7 @@ async def test_max_tokens_passthrough_is_refused_where_it_does_not_bound_reasoni
                         load_provider_facts(),
                         stream=stream,
                         passthrough_wins=passthrough_wins,
+                        chat_host=own_wire,
                     )
                 assert raised.value.issues[0].code == code
 

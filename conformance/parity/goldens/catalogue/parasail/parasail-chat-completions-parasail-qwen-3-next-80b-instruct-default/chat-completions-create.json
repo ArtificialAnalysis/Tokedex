@@ -25,7 +25,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "parasail-chat-completions--parasail-qwen-3-next-80b-instruct--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "parasail-qwen-3-next-80b-instruct",
           "x-tokedex-provider": "parasail",
           "x-tokedex-strategy": "routing.single.v1"

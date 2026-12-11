@@ -11,6 +11,7 @@ import pytest
 from tests.engine.support import ManagedEngine
 
 from tokedex.catalogue import content_digest, load_runtime
+from tokedex.codecs.anthropic.thinking_origin import native_thinking_origin
 from tokedex.core.ir import CanonicalResponse, FidelityError
 from tokedex.core.types import ChatRequest
 from tokedex.engine.chat_lane import helper_lane
@@ -47,7 +48,7 @@ def _credential(name: str) -> str | None:
 async def test_public_messages_signed_state_and_flat_signature_cannot_cross_provider_owners(
     group: Json, deployment: Json, streamed: bool
 ) -> None:
-    origin = deployment["providerId"]
+    origin = native_thinking_origin(deployment["trustedImplementationId"])
     signature = "tokedex.minimax-thinking.v2:opaque-native-λ"
     sent: list[Json] = []
 
@@ -459,7 +460,11 @@ async def test_public_assistant_replay_checks_supplied_convenience_fields(
                     "content": [{"type": "reasoning_text", "text": "original thought"}],
                     "summary": [],
                     "providerState": [
-                        {"type": deployment["providerId"] + ".thinking", "signature": signature}
+                        {
+                            "type": native_thinking_origin(deployment["trustedImplementationId"])
+                            + ".thinking",
+                            "signature": signature,
+                        }
                     ],
                 },
                 {

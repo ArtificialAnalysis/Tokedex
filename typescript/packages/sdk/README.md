@@ -1,6 +1,6 @@
-# Tokedex
+# Tokedex SDK for TypeScript
 
-The TypeScript SDK for Tokedex. Its `Router` object speaks OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent, each with that API's own request and response fields, and calls OpenAI, Anthropic, Google, xAI and other providers either directly from your process or through a Tokedex gateway.
+Call models from OpenAI, Anthropic, Google, xAI and other providers with one `Router`, directly from your process or through a Tokedex gateway. OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini GenerateContent each keep their native request and response fields.
 
 ## Install
 

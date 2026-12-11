@@ -11,18 +11,13 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
-          "operation": "chat.completions",
+          "model": "sdk-qualification-31abcf05be2ae6f01773f81d77bc373d",
+          "operation": "responses",
           "items": [
             {
               "customId": "row",
               "body": {
-                "messages": [
-                  {
-                    "role": "user",
-                    "content": "Ready?"
-                  }
-                ]
+                "input": "Ready?"
               }
             }
           ]
@@ -76,7 +71,7 @@
             "name": "file",
             "filename": "requests.jsonl",
             "contentType": "application/jsonl",
-            "text": "{\"custom_id\":\"row\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Ready?\"}],\"model\":\"grok-4.6\"}}\n"
+            "text": "{\"custom_id\":\"row\",\"method\":\"POST\",\"url\":\"/v1/responses\",\"body\":{\"input\":\"Ready?\",\"model\":\"grok-4.6\"}}\n"
           }
         ]
       },
@@ -121,5 +116,5 @@
       "message": "The Batch request could not be completed."
     }
   },
-  "caseDigest": "f7e5d9d41a002de94d2558be46de3ca1f7d5193485ee667b93feda6093be6886"
+  "caseDigest": "1f7a4bf727df84aed42547be2e62307aa9ab58f4527537f3b5e74025a87fb295"
 }

@@ -1,0 +1,45 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "zai",
+  "responses": {
+    "glm-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:8ff045f1532d2b1a0",
+            "thinking": "The user wants me to call exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish with that string in the reason and empty paths.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_cc01f59cf0e148329bc27953",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_8ff045f1532d2b1a",
+        "model": "glm-5.4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

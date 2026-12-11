@@ -5,14 +5,12 @@
   "authority": "differential-model-groups-batch-transport",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_RESOURCE_NAME": "fixture-tenant",
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -36,7 +34,6 @@
     "anthropic/claude-fable-5.1",
     "anthropic/claude-fable-5.2",
     "anthropic/claude-haiku-5.5",
-    "deepseek/deepseek-v4-flash-0731",
     "fixture/authored-file",
     "fixture/batch",
     "fixture/confined-fallback",
@@ -44,6 +41,7 @@
     "fixture/cost-per-task-strict",
     "fixture/empty",
     "fixture/fallback-root",
+    "fixture/file-helper",
     "fixture/fixture-walk-first",
     "fixture/fixture-walk-nested",
     "fixture/fixture-walk-sibling",
@@ -57,8 +55,8 @@
     "fixture/price-boundary",
     "fixture/time-per-task",
     "fixture/time-per-task-strict",
-    "openai/gpt-chat-latest",
-    "x-ai/grok-4.20"
+    "google/gemma-4-26b-a4b-it",
+    "openai/gpt-5.3-codex"
   ],
   "modes": [
     "embedded",

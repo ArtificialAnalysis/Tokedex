@@ -431,6 +431,17 @@ fn accepted_efforts(catalogue: &Catalogue, group: &Value) -> Vec<String> {
         .flatten()
         .find(|authored| authored["groupId"] == group["groupId"])
         .unwrap_or(group);
+    deployment_efforts(
+        catalogue,
+        group,
+        group["deploymentIds"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default(),
+    )
+}
+
+fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Vec<String> {
     let registry = &catalogue.registries()["behaviorContract"];
     let values = |operation: &Value| {
         let bindings = operation["effectiveBehaviorBindings"]
@@ -439,12 +450,7 @@ fn accepted_efforts(catalogue: &Catalogue, group: &Value) -> Vec<String> {
         crate::reasoning_admission::effort_domain(registry, bindings)
     };
     let mut common = values(&group["operation"]);
-    for id in group["deploymentIds"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-    {
+    for id in ids.iter().filter_map(Value::as_str) {
         let member = catalogue
             .deployment(id)
             .and_then(|deployment| deployment["operations"].as_array())
@@ -630,12 +636,89 @@ fn rank_at(
         .collect())
 }
 
+/// When the normal ranking has no ready member, try the off slot only if no
+/// other measured slot qualifies and the ready deployment accepts the switch.
+fn only_ready_off(
+    catalogue: &Catalogue,
+    model_group: &Value,
+    groups: &[Value],
+    ranked: &[RankedGroup],
+    ready: &dyn Fn(&Value) -> bool,
+    native_default: Option<&str>,
+) -> Result<Vec<RankedGroup>, EngineError> {
+    let ready_id = |id: &Value| {
+        id.as_str()
+            .and_then(|id| catalogue.deployment(id))
+            .is_some_and(ready)
+    };
+    if ranked.iter().any(|entry| {
+        entry.group["deploymentIds"]
+            .as_array()
+            .is_some_and(|ids| ids.iter().any(ready_id))
+    }) {
+        return Ok(vec![]);
+    }
+    let candidates: Vec<_> = groups
+        .iter()
+        .filter(|group| {
+            group["deploymentIds"]
+                .as_array()
+                .is_some_and(|ids| ids.iter().any(ready_id))
+        })
+        .cloned()
+        .collect();
+    let mut off = rank_at(catalogue, model_group, candidates.clone(), &|_| {
+        Basis::Disabled
+    })?;
+    off.retain_mut(|entry| {
+        if native_default.is_some()
+            && entry.group["operation"]["providerDialectId"] == "anthropic.messages"
+        {
+            return false;
+        }
+        let ids: Vec<_> = entry.group["deploymentIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|id| {
+                ready_id(id)
+                    && deployment_efforts(catalogue, &entry.group, std::slice::from_ref(*id))
+                        .iter()
+                        .any(|effort| effort == "none")
+            })
+            .cloned()
+            .collect();
+        if ids.is_empty() {
+            return false;
+        }
+        entry.group["deploymentIds"] = Value::Array(ids);
+        entry.effort = RankedEffort {
+            send: Some("none"),
+            note: false,
+        };
+        true
+    });
+    if !off.is_empty() {
+        for effort in [None].into_iter().chain(EFFORTS.map(Some)) {
+            if !rank_at(catalogue, model_group, candidates.clone(), &|_| {
+                Basis::Effort(effort.map(str::to_owned))
+            })?
+            .is_empty()
+            {
+                return Ok(vec![]);
+            }
+        }
+    }
+    Ok(off)
+}
+
 pub(super) fn rank(
     catalogue: &Catalogue,
     model_group: &Value,
     groups: Vec<Value>,
     request: Option<&Value>,
     context: (Option<Option<&str>>, Option<&str>),
+    ready: Option<&dyn Fn(&Value) -> bool>,
     prepare: impl Fn(&Value, &Value) -> Result<Value, EngineError>,
 ) -> Result<Vec<RankedGroup>, EngineError> {
     // `Some` marks a continuation, carrying its pinned deployment once known.
@@ -683,6 +766,24 @@ pub(super) fn rank(
         }
     };
     let mut ranked = rank_at(catalogue, model_group, groups.clone(), &basis_of)?;
+    if aware
+        && matches!(requested_basis, Basis::Best)
+        && let Some(request) = request
+        && request["reasoning"]["summary"].is_null()
+        && let Some(ready) = ready
+    {
+        let off = only_ready_off(
+            catalogue,
+            model_group,
+            &groups,
+            &ranked,
+            ready,
+            native_default,
+        )?;
+        if !off.is_empty() {
+            ranked = off;
+        }
+    }
     // A stated effort is only dropped and re-ranked after every member in that
     // slot refused the effort itself. Other admission errors retain precedence.
     let slot_servable = ranked.iter().any(|entry| {
@@ -1291,6 +1392,86 @@ mod tests {
             .is_none()
         );
     }
+    fn with_ranked_models(bundled: &Catalogue, models: Value) -> Catalogue {
+        let mut runtime = bundled.runtime().clone();
+        let metadata = &mut runtime["modelMetadata"];
+        metadata["qualityMetric"] = json!("fixture-metric");
+        metadata["models"] = models;
+        metadata.as_object_mut().unwrap().remove("contentDigest");
+        metadata["contentDigest"] = json!(tokedex_catalogue::content_digest(
+            "model-metadata.v3/content",
+            metadata
+        ));
+        let mut facts = bundled.facts().clone();
+        facts["revisionInputs"]["runtimeDigest"] = json!(tokedex_catalogue::content_digest(
+            "compiled-catalogue-runtime.v1",
+            &runtime
+        ));
+        facts["revision"] = json!(tokedex_catalogue::content_digest(
+            "sdk-provider-facts.v1/revision",
+            &facts["revisionInputs"]
+        ));
+        facts.as_object_mut().unwrap().remove("contentDigest");
+        facts["contentDigest"] = json!(tokedex_catalogue::content_digest(
+            "sdk-provider-facts.v1/content",
+            &facts
+        ));
+        Catalogue::parse(runtime, facts).unwrap()
+    }
+
+    #[test]
+    fn omitted_effort_sends_none_only_where_the_ready_deployment_qualifies() {
+        let bundled = Catalogue::bundled().unwrap();
+        let mut sources = bundled.compiled()["deploymentGroups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|group| {
+                let efforts = accepted_efforts(bundled, group);
+                ["none", "high"]
+                    .iter()
+                    .all(|effort| efforts.iter().any(|value| value == effort))
+            });
+        let mut off = sources
+            .next()
+            .expect("a deployment with an off switch")
+            .clone();
+        let id = off["deploymentIds"][0].clone();
+        let mut other = sources
+            .find(|group| group["deploymentIds"][0] != id)
+            .expect("a second deployment")
+            .clone();
+        off["groupId"] = json!("group-off");
+        off["canonicalModelId"] = json!("fixture-off");
+        off["deploymentIds"] = json!([id]);
+        other["groupId"] = json!("group-on");
+        other["canonicalModelId"] = json!("fixture-on");
+        let catalogue = with_ranked_models(
+            bundled,
+            json!([
+                {"modelId":"fixture-off","variants":[{"variantId":"on","effort":"high","reasoning":true,"intelligenceIndex":null},{"variantId":"off","effort":null,"reasoning":false,"intelligenceIndex":{"value":90,"estimated":false}}]},
+                {"modelId":"fixture-on","variants":[{"variantId":"high","effort":"high","reasoning":true,"intelligenceIndex":{"value":40,"estimated":false}}]}
+            ]),
+        );
+        let router = json!({"strategySource":"reviewed","models":[{"modelId":"fixture-off"},{"modelId":"fixture-on"}],"modelGroupStrategy":{"language":"strategy-tree.v1","strategy":{"pipeline":[{"sort":[{"intelligence":"desc"}]}]},"facts":{"intelligence":{"metric":"fixture-metric"}}}});
+        for (both, expected, effort) in
+            [(false, "fixture-off", "none"), (true, "fixture-on", "high")]
+        {
+            let ranked = rank(
+                &catalogue,
+                &router,
+                vec![off.clone(), other.clone()],
+                Some(&json!({"model":"ranked","input":"hi"})),
+                (None, None),
+                Some(&|deployment| both || deployment["deploymentId"] == id),
+                |_, req| Ok(req.clone()),
+            )
+            .unwrap();
+            assert_eq!(ranked[0].group["canonicalModelId"], expected);
+            assert_eq!(ranked[0].effort.send, Some(effort));
+        }
+    }
+
     #[test]
     fn unrelated_refusals_keep_the_slot_while_unadmitted_efforts_allow_reviewed_drop_reranking() {
         let bundled = Catalogue::bundled().unwrap();
@@ -1323,33 +1504,13 @@ mod tests {
                 "facts":{"intelligence":{"metric":"fixture-metric"}}
             }
         });
-        let mut runtime = bundled.runtime().clone();
-        let metadata = &mut runtime["modelMetadata"];
-        metadata["qualityMetric"] = json!("fixture-metric");
-        metadata["models"] = json!([
-            {"modelId":pinned,"variants":[{"variantId":"pinned","intelligenceIndex":{"value":90,"estimated":false}}]},
-            {"modelId":"fixture-flexible","variants":[{"variantId":"high","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}]}
-        ]);
-        metadata.as_object_mut().unwrap().remove("contentDigest");
-        metadata["contentDigest"] = json!(tokedex_catalogue::content_digest(
-            "model-metadata.v3/content",
-            metadata
-        ));
-        let mut facts = bundled.facts().clone();
-        facts["revisionInputs"]["runtimeDigest"] = json!(tokedex_catalogue::content_digest(
-            "compiled-catalogue-runtime.v1",
-            &runtime
-        ));
-        facts["revision"] = json!(tokedex_catalogue::content_digest(
-            "sdk-provider-facts.v1/revision",
-            &facts["revisionInputs"]
-        ));
-        facts.as_object_mut().unwrap().remove("contentDigest");
-        facts["contentDigest"] = json!(tokedex_catalogue::content_digest(
-            "sdk-provider-facts.v1/content",
-            &facts
-        ));
-        let catalogue = Catalogue::parse(runtime, facts).unwrap();
+        let catalogue = with_ranked_models(
+            bundled,
+            json!([
+                {"modelId":pinned,"variants":[{"variantId":"pinned","intelligenceIndex":{"value":90,"estimated":false}}]},
+                {"modelId":"fixture-flexible","variants":[{"variantId":"high","reasoning":true,"effort":"high","intelligenceIndex":{"value":80,"estimated":false}}]}
+            ]),
+        );
         assert_eq!(
             rank_at(&catalogue, &model_group, groups.clone(), &|_| Basis::Best)
                 .unwrap()
@@ -1364,6 +1525,7 @@ mod tests {
                 groups.clone(),
                 Some(&request),
                 (None, None),
+                None,
                 |group, request| {
                     if group["canonicalModelId"] == pinned {
                         return Err(tokedex_codecs::canonical::unsupported(
@@ -1488,6 +1650,7 @@ mod tests {
                 groups.clone(),
                 Some(&request),
                 (continued, None),
+                None,
                 |_, request| Ok(request.clone()),
             )
             .map(|ranked| {
@@ -1608,6 +1771,7 @@ mod tests {
                 groups.clone(),
                 Some(&request),
                 (None, None),
+                None,
                 |_, request| Ok(request.clone()),
             )
             .unwrap()

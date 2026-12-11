@@ -221,6 +221,8 @@ export interface OpenAiChatHostConventions {
   readonly exactReasoningAliases?: boolean;
   /** Replay an explicit empty assistant text as `""`, so a host continuing a reasoning or tool-call turn sees what it sent. */
   readonly preserveEmptyAssistantContent?: boolean;
+  /** The host takes bare multipart text as a string with tools, and empty assistant text on a tool-only turn. */
+  readonly toolMessageText?: true;
   /**
    * Send a custom tool as a function taking one string, `input`, and map its
    * calls back to custom tool calls. The approximation is reviewed: the
@@ -239,6 +241,8 @@ export interface OpenAiChatHostConventions {
    * cache hits has not been measured.
    */
   readonly promptCacheKeyHeader?: string;
+  /** The compatible Chat body carries the key alone, with its value scoped by the transport. */
+  readonly promptCacheKeyBody?: true;
   /**
    * The host is OpenAI, whose Chat Completions takes the OpenAI request
    * options: a prompt-cache key and retention, a safety identifier and a
@@ -278,6 +282,8 @@ export interface OpenAiChatHostConventions {
    * Novita's `separate_reasoning`, MiniMax's `reasoning_split`.
    */
   readonly separateReasoningField?: 'separate_reasoning' | 'reasoning_split';
+  /** The operation disables reasoning with enable_thinking: false. */
+  readonly disableThinkingSwitch?: true;
   /**
    * The host's accepted/rejected prediction token counts are not OpenAI
    * Predicted Outputs (the request sends no `prediction`, and their sum can
@@ -331,6 +337,14 @@ export interface OpenAiChatHostConventions {
   readonly fileReferences?: string;
   /** The role instructions and developer input are sent as; `developer` unless set. */
   readonly instructionsRole?: 'system';
+  /**
+   * The host's chat template takes system messages only at the start. The
+   * leading instructions go as one `system` message, and a later one as text
+   * in the adjacent user turn, after any tool results; a named one is refused.
+   * `merge-leading`: the host reads each leading instruction as its own system
+   * turn, so two or more go as one `system` message; later ones stay in place.
+   */
+  readonly systemMessages?: 'leading-only' | 'merge-leading';
   /** The request field a seed is written to; `seed` unless set. */
   readonly seedField?: 'seed' | 'random_seed';
   /**
@@ -354,6 +368,38 @@ export interface OpenAiChatHostConventions {
   readonly nativeFinishReasons?: Readonly<Record<string, 'length' | 'error'>>;
   /** A call's arguments may arrive as the object itself, read as its JSON. */
   readonly objectCallArguments?: true;
+  /**
+   * Each replayed tool call is sent under Kimi's own id, `functions.<name>:<n>`
+   * with `n` counting calls from 0 in history order, and its results under the
+   * same id; a result with no earlier call keeps its id. The model copies the id
+   * form it sees in the history, and the host's tool parser drops a call in any
+   * other form. Set only for a deployment whose operation binds it.
+   */
+  readonly kimiToolCallIds?: true;
+  /** Send false when a function omits strict on an endpoint that otherwise enforces its schema. */
+  readonly explicitFunctionStrictDefault?: true;
+  /** Omit whitespace-only reasoning beside tool calls on a deployment whose tokenizer refuses that field. */
+  readonly omitBlankToolReasoning?: true;
+  /**
+   * Llama 4's chat template keeps only a one-line call-format note under a
+   * caller's own system prompt, so a request with tools restates the format
+   * at the end of the leading system message.
+   */
+  readonly toolCallFormatInstruction?: true;
+  /** The host reads a bracketed call inside Markdown as ordinary text. */
+  readonly unfencedToolCalls?: true;
+  /**
+   * Llama 3.3 puts the tools in the first user turn and sometimes writes a
+   * call in a form the host's parser drops, so a request with tools opens
+   * that turn with the JSON call format.
+   */
+  readonly jsonToolCallFormatInstruction?: true;
+  /**
+   * The model's chat template takes one tool call in an assistant message, so
+   * a replayed turn with several is sent as one assistant message a call, each
+   * followed by that call's result.
+   */
+  readonly singleCallTurns?: true;
   /**
    * The host's complete request property list: its request and message
    * schemas refuse unknown fields, so anything the body or a message would
@@ -413,6 +459,11 @@ export function encryptedReasoningRequested(request: CanonicalResponseRequest): 
   return request.include?.length === 1 && request.include[0] === 'reasoning.encrypted_content';
 }
 
+/** Whether a reasoning item's summary says anything: Kimi Code replays an empty one. */
+function hasSummaryText(item: Extract<InputItem, { readonly type: 'reasoning' }>): boolean {
+  return item.summary.some((part) => part.text !== '');
+}
+
 /**
  * What a Chat target can replay from a Responses reasoning item: the text of
  * the router's envelope, when the caller asked for encrypted reasoning, or
@@ -424,7 +475,7 @@ export function chatReasoningReplay(
   item: InputItem,
   includeRequested: boolean,
 ): { readonly text: string } | 'mismatch' | undefined {
-  if (item.type !== 'reasoning' || item.summary.length > 0 || item.content.some((part) => part.providerState !== undefined)) return undefined;
+  if (item.type !== 'reasoning' || item.content.some((part) => part.providerState !== undefined)) return undefined;
   const state = item.providerState;
   if (state !== undefined && (
     state.length !== 1
@@ -433,9 +484,12 @@ export function chatReasoningReplay(
     || (state[0].encryptedContent ?? null) !== (item.encryptedContent ?? null)
   )) return undefined;
   const visible = item.content.map((part) => part.text).join('');
-  if (item.encryptedContent == null) return item.content.length > 0 ? { text: visible } : undefined;
+  // OpenCode echoes the envelope's text as its summary, Grok Build as summary and content.
+  const summary = hasSummaryText(item) ? item.summary.map((part) => part.text).join('') : undefined;
+  if (item.encryptedContent == null) return summary === undefined && item.content.length > 0 ? { text: visible } : undefined;
   const text = includeRequested ? plainReasoningText(item.encryptedContent) : undefined;
   if (text === undefined) return undefined;
+  if (summary !== undefined && summary !== text) return undefined;
   return item.content.length > 0 && visible !== text ? 'mismatch' : { text };
 }
 
@@ -499,17 +553,166 @@ function toolCall(item: FunctionCallItem): Record<string, unknown> {
   };
 }
 
-function encodeMessages(request: CanonicalResponseRequest, conventions: OpenAiChatHostConventions = {}): readonly unknown[] {
-  const messages: Record<string, unknown>[] = [];
-  if (typeof request.instructions === 'string' && request.instructions !== '') messages.push({ role: conventions.instructionsRole ?? 'developer', content: request.instructions });
-  else if (Array.isArray(request.instructions)) messages.push(...encodeItems(request.instructions as readonly InputItem[], '$.instructions', conventions, encryptedReasoningRequested(request)));
-  if (typeof request.input === 'string') messages.push({ role: 'user', content: request.input });
-  else if (Array.isArray(request.input)) messages.push(...encodeItems(request.input as readonly InputItem[], '$.input', conventions, encryptedReasoningRequested(request)));
-  else throw new FidelityError([{ path: '$.input', feature: (request.input as { readonly type: string }).type, fidelity: 'unsupported', reason: 'Chat providers do not accept completion prompt structures' }]);
-  return messages;
+// One renamer per request numbers calls across the instructions, then the input.
+function kimiToolCallIds(): (items: readonly InputItem[]) => readonly InputItem[] {
+  const renamed = new Map<string, string>();
+  let calls = 0;
+  return (items) => items.map((item) => {
+    if (item.type === 'function_call' || item.type === 'custom_tool_call') {
+      const callId = `functions.${item.name}:${calls}`;
+      calls += 1;
+      renamed.set(item.callId, callId);
+      return { ...item, callId };
+    }
+    if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') {
+      const callId = renamed.get(item.callId);
+      return callId === undefined ? item : { ...item, callId };
+    }
+    return item;
+  });
 }
 
-function encodeItems(items: readonly InputItem[], basePath: string, conventions: OpenAiChatHostConventions, includeRequested: boolean): Record<string, unknown>[] {
+function encodeMessages(request: CanonicalResponseRequest, conventions: OpenAiChatHostConventions = {}): readonly unknown[] {
+  const messages: Record<string, unknown>[] = [];
+  const callIds = conventions.kimiToolCallIds === true ? kimiToolCallIds() : (items: readonly InputItem[]) => items;
+  const hoist: InstructionHoist | undefined = conventions.systemMessages === 'leading-only' ? { started: false, leftover: [] } : undefined;
+  const instructionsRole = hoist === undefined ? conventions.instructionsRole ?? 'developer' : 'system';
+  if (typeof request.instructions === 'string' && request.instructions !== '') messages.push({ role: instructionsRole, content: request.instructions });
+  else if (Array.isArray(request.instructions)) messages.push(...encodeItems(callIds(request.instructions as readonly InputItem[]), '$.instructions', conventions, encryptedReasoningRequested(request), hoist));
+  if (typeof request.input === 'string') messages.push({ role: 'user', content: request.input });
+  else if (Array.isArray(request.input)) messages.push(...encodeItems(callIds(request.input as readonly InputItem[]), '$.input', conventions, encryptedReasoningRequested(request), hoist));
+  else throw new FidelityError([{ path: '$.input', feature: (request.input as { readonly type: string }).type, fidelity: 'unsupported', reason: 'Chat providers do not accept completion prompt structures' }]);
+  if (conventions.omitBlankToolReasoning === true) {
+    for (const message of messages) {
+      const reasoning = message['reasoning_content'];
+      if (Array.isArray(message['tool_calls']) && typeof reasoning === 'string' && /^[ \t\n\r]*$/u.test(reasoning)) delete message['reasoning_content'];
+    }
+  }
+  const placed = hoist !== undefined ? withLeadingSystem(messages, hoist.leftover)
+    : conventions.systemMessages === 'merge-leading' && leadingInstructions(messages) > 1 ? withLeadingSystem(messages, []) : messages;
+  const takesCalls = (request.tools?.length ?? 0) > 0 && request.toolChoice !== 'none';
+  const restated = takesCalls && conventions.toolCallFormatInstruction === true ? withToolCallFormat(placed, instructionsRole, conventions.unfencedToolCalls === true) : placed;
+  const formatted = takesCalls && conventions.jsonToolCallFormatInstruction === true ? withJsonToolCallFormat(restated) : restated;
+  const turns = conventions.singleCallTurns === true ? withSingleCallTurns(formatted) : formatted;
+  if (conventions.toolMessageText !== true) return turns;
+  return turns.map((message) => {
+    const content = message['content'];
+    if (message['role'] === 'assistant' && content === null && Array.isArray(message['tool_calls'])) return { ...message, content: '' };
+    if ((request.tools?.length ?? 0) > 0 && Array.isArray(content) && content.length > 1) return { ...message, content: plainText(content) };
+    return message;
+  });
+}
+
+/** Each turn of several calls as one assistant message a call, followed by that call's results. */
+function withSingleCallTurns(messages: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  const turns: Record<string, unknown>[] = [];
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index]!;
+    const calls = (message['tool_calls'] ?? []) as readonly { readonly id: string }[];
+    if (calls.length < 2) {
+      turns.push(message);
+      continue;
+    }
+    const results: Record<string, unknown>[] = [];
+    while (messages[index + 1]?.['role'] === 'tool') results.push(messages[index += 1]!);
+    calls.forEach((call, position) => turns.push(
+      position === 0 ? { ...message, tool_calls: [call] } : { role: 'assistant', content: null, tool_calls: [call] },
+      ...results.filter((result) => result['tool_call_id'] === call.id),
+    ));
+  }
+  return turns;
+}
+
+const NON_LEADING_INSTRUCTION = 'non-leading system or developer instruction';
+
+/** Instructions held for a host whose chat template takes system messages only at the start. */
+interface InstructionHoist {
+  started: boolean;
+  /** Later instructions with no user turn to go in, sent in the leading system message. */
+  readonly leftover: unknown[];
+}
+
+function isInstruction(item: InputItem): boolean {
+  return item.type === 'message' && (item.role === 'system' || item.role === 'developer');
+}
+
+/** Whether an item opens the conversation; a state-free compaction marker does not. */
+function opensConversation(item: InputItem): boolean {
+  return !isInstruction(item) && !(item.type === 'context_compaction' && item.encryptedContent === undefined);
+}
+
+export function hasNonLeadingInstruction(request: CanonicalResponseRequest): boolean {
+  if (!Array.isArray(request.input)) return false;
+  let started = false;
+  return (request.input as readonly InputItem[]).some((item) => {
+    if (isInstruction(item)) return started;
+    started ||= opensConversation(item);
+    return false;
+  });
+}
+
+function textParts(content: unknown): unknown[] {
+  return typeof content === 'string' ? [{ type: 'text', text: content }] : [...content as readonly unknown[]];
+}
+
+/** Message contents as one: strings joined by a blank line, otherwise their parts in order. */
+function joinedContent(contents: readonly unknown[]): unknown {
+  return contents.every((content) => typeof content === 'string') ? contents.join('\n\n') : contents.flatMap(textParts);
+}
+
+function withoutBlankText(content: unknown): unknown {
+  if (typeof content === 'string') return content.trim() === '' ? undefined : content;
+  const parts = (content as readonly { readonly type?: unknown; readonly text?: unknown }[])
+    .filter((part) => !(part.type === 'text' && typeof part.text === 'string' && part.text.trim() === ''));
+  return parts.length === 0 ? undefined : parts;
+}
+
+/** How many messages open the request as unnamed instructions. */
+function leadingInstructions(messages: readonly Record<string, unknown>[]): number {
+  const end = messages.findIndex((message) => (message['role'] !== 'system' && message['role'] !== 'developer') || message['name'] !== undefined);
+  return end === -1 ? messages.length : end;
+}
+
+const TOOL_CALL_FORMAT_SENTENCE = 'To call a function, respond with only the function call(s) in the format [func_name1(...), …] and no other text. After you get the results, call more functions or answer the user.';
+
+const UNFENCED_TOOL_CALL_INSTRUCTION = 'When using a function, emit the bare tool-call syntax. Markdown code fences, backticks, explanations, and an example tool call prevent execution. Output only the call, then wait for the tool result.';
+
+function withToolCallFormat(messages: readonly Record<string, unknown>[], role: string, unfenced: boolean): Record<string, unknown>[] {
+  const instruction = unfenced ? `${TOOL_CALL_FORMAT_SENTENCE}\n\n${UNFENCED_TOOL_CALL_INSTRUCTION}` : TOOL_CALL_FORMAT_SENTENCE;
+  const [first, ...rest] = messages;
+  if (first === undefined || (first['role'] !== 'system' && first['role'] !== 'developer')) return [{ role, content: instruction }, ...messages];
+  const content = first['content'];
+  return [{ ...first, content: typeof content === 'string' ? `${content}\n\n${instruction}` : [...content as unknown[], { type: 'text', text: instruction }] }, ...rest];
+}
+
+const JSON_TOOL_CALL_FORMAT_SENTENCE = 'To call a function, respond with only the function call in the format {"name": function name, "parameters": dictionary of argument name and its value} and no other text. After you get the results, call more functions or answer the user.';
+
+function withJsonToolCallFormat(messages: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  const first = messages.findIndex((message) => message['role'] === 'user');
+  return messages.map((message, index) => {
+    if (index !== first) return message;
+    const content = message['content'];
+    return { ...message, content: typeof content === 'string' ? `${JSON_TOOL_CALL_FORMAT_SENTENCE}\n\n${content}` : [{ type: 'text', text: JSON_TOOL_CALL_FORMAT_SENTENCE }, ...content as unknown[]] };
+  });
+}
+
+/** Content whose parts are all bare text as one string, the parts joined by a blank line. */
+function plainText(content: unknown): unknown {
+  if (typeof content === 'string') return content;
+  const parts = content as readonly Record<string, unknown>[];
+  return parts.every((part) => part['type'] === 'text' && typeof part['text'] === 'string' && Object.keys(part).length === 2)
+    ? parts.map((part) => part['text']).join('\n\n') : content;
+}
+
+/** The leading instructions, and any later one left without a user turn, as one system message. */
+function withLeadingSystem(messages: readonly Record<string, unknown>[], leftover: readonly unknown[]): Record<string, unknown>[] {
+  const leading = leadingInstructions(messages);
+  const contents = [...messages.slice(0, leading).map((message) => message['content']), ...leftover];
+  // Parasail's Llama 4 template reads only a system message's first part.
+  return contents.length === 0 ? [...messages] : [{ role: 'system', content: plainText(joinedContent(contents)) }, ...messages.slice(leading)];
+}
+
+function encodeItems(items: readonly InputItem[], basePath: string, conventions: OpenAiChatHostConventions, includeRequested: boolean, hoist?: InstructionHoist): Record<string, unknown>[] {
   const messages: Record<string, unknown>[] = [];
   const closedAssistantGroups = new Set<string>();
   let activeAssistant: { id: string; message: Record<string, unknown> } | undefined;
@@ -531,6 +734,29 @@ function encodeItems(items: readonly InputItem[], basePath: string, conventions:
     messages.push({ role: 'user', content: [...toolAttachmentContent(pendingAttachments, conventions), ...following] });
     pendingAttachments.length = 0;
   };
+  // A later instruction waits for the next user turn. An assistant turn
+  // first ends the turn before it, after any tool results.
+  let started = hoist?.started ?? false;
+  const hoisted: unknown[] = [];
+  const placeBeforeAssistant = (): void => {
+    if (hoisted.length === 0) return;
+    if (pendingAttachments.length > 0) return flushAttachments(textParts(joinedContent(hoisted.splice(0))));
+    const last = activeAssistant === undefined ? messages.at(-1) : undefined;
+    if (last?.['role'] === 'user') last['content'] = joinedContent([last['content'], ...hoisted.splice(0)]);
+    else if (last?.['role'] === 'tool') messages.push({ role: 'user', content: joinedContent(hoisted.splice(0)) });
+  };
+  const messageContent = (item: Extract<InputItem, { readonly type: 'message'; readonly role: 'user' | 'system' | 'developer' }>, path: string): unknown => {
+    // A user turn keeps its parts; an instruction is a string unless a
+    // breakpoint made it an array.
+    const content = item.role === 'user' ? item.content : withoutBreakpointParts(item.content);
+    const encoded = hostContent(inputContent(content, `${path}.content`, conventions), `${path}.content`, conventions);
+    if (closedSchema !== undefined) {
+      if (item.name !== undefined) throw closedSchemaRefusal(closedSchema, `${path}.name`, 'message name');
+      // A closed schema's system message (Mistral's) takes text chunks only.
+      if (item.role !== 'user' && Array.isArray(encoded) && encoded.some((chunk) => (chunk as { readonly type?: unknown }).type !== 'text')) throw closedSchemaRefusal(closedSchema, `${path}.content`, 'non-text system content');
+    }
+    return encoded;
+  };
   const assistant = (assistantMessageId: string, path: string): Record<string, unknown> => {
     if (activeAssistant?.id === assistantMessageId) return activeAssistant.message;
     flushAssistant();
@@ -544,10 +770,22 @@ function encodeItems(items: readonly InputItem[], basePath: string, conventions:
     if (item === undefined) continue;
     const path = `${basePath}[${index}]`;
     const toolOutput = item.type === 'function_call_output' || (item.type === 'custom_tool_call_output' && conventions.customToolsAsStringFunctions === true);
+    if (hoist !== undefined) {
+      if (item.type === 'message' && (item.role === 'system' || item.role === 'developer')) {
+        if (item.name !== undefined) throw new FidelityError([{ path: `${path}.name`, feature: 'named system message', fidelity: 'unsupported' }]);
+        if (started) {
+          const content = withoutBlankText(messageContent(item, path));
+          if (content !== undefined) hoisted.push(content);
+          continue;
+        }
+      }
+      started ||= opensConversation(item);
+      if (!isInstruction(item) && !(item.type === 'message' && item.role === 'user') && item.type !== 'function_call_output' && item.type !== 'custom_tool_call_output') placeBeforeAssistant();
+    }
     if (!toolOutput && pendingAttachments.length > 0) {
       if (item.type === 'message' && item.role === 'user' && item.name === undefined) {
         const content = inputContent(item.content, `${path}.content`, conventions);
-        flushAttachments(typeof content === 'string' ? [{ type: 'text', text: content }] : content as unknown[]);
+        flushAttachments(textParts(joinedContent([...hoisted.splice(0), content])));
         continue;
       }
       flushAttachments();
@@ -568,17 +806,9 @@ function encodeItems(items: readonly InputItem[], basePath: string, conventions:
         }
       } else {
         flushAssistant();
-        // A user turn keeps its parts; an instruction is a string unless a
-        // breakpoint made it an array.
-        const content = item.role === 'user' ? item.content : withoutBreakpointParts(item.content);
-        const encoded = hostContent(inputContent(content, `${path}.content`, conventions), `${path}.content`, conventions);
-        if (closedSchema !== undefined) {
-          if (item.name !== undefined) throw closedSchemaRefusal(closedSchema, `${path}.name`, 'message name');
-          // A closed schema's system message (Mistral's) takes text chunks only.
-          if (item.role !== 'user' && Array.isArray(encoded) && encoded.some((chunk) => (chunk as { readonly type?: unknown }).type !== 'text')) throw closedSchemaRefusal(closedSchema, `${path}.content`, 'non-text system content');
-        }
+        const encoded = messageContent(item, path);
         const role = item.role === 'developer' ? conventions.instructionsRole ?? 'developer' : item.role;
-        messages.push({ role, content: encoded, ...(item.name !== undefined ? { name: item.name } : {}) });
+        messages.push({ role, content: item.role === 'user' && hoisted.length > 0 ? joinedContent([...hoisted.splice(0), encoded]) : encoded, ...(item.name !== undefined ? { name: item.name } : {}) });
       }
       continue;
     }
@@ -586,12 +816,12 @@ function encodeItems(items: readonly InputItem[], basePath: string, conventions:
       if (isChatReasoningEcho(item) && conventions.replayReasoningContentEcho !== true) continue;
       const replay = conventions.plainReasoningEnvelope === true ? chatReasoningReplay(item, includeRequested) : undefined;
       if (replay === 'mismatch') throw new FidelityError([{ path: `${path}.encryptedContent`, feature: 'reasoning encrypted content mismatch', fidelity: 'unsupported' }]);
-      if (replay === undefined && (item.summary.length > 0 || item.encryptedContent != null)) throw new FidelityError([{ path, feature: 'reasoning summary/encrypted content', fidelity: 'unsupported' }]);
+      if (replay === undefined && (hasSummaryText(item) || item.encryptedContent != null)) throw new FidelityError([{ path, feature: 'reasoning summary/encrypted content', fidelity: 'unsupported' }]);
       if (replay === undefined && (item.providerState !== undefined || item.content.some((part) => part.providerState !== undefined))) throw new FidelityError([{ path: `${path}.providerState`, feature: 'signed reasoning state', fidelity: 'unsupported' }]);
       const reasoning = replay?.text ?? item.content.map((part) => part.text).join('');
-      // An empty thinking chunk replays nothing.
+      // An empty or blank thinking chunk replays nothing: Mirror echoes a lone space.
       if (thinkingChunkReplay) {
-        if (reasoning !== '') appendContentChunk(assistant(item.assistantMessageId, path), { type: 'thinking', thinking: [{ type: 'text', text: reasoning }] });
+        if (!/^[ \t\n\r]*$/u.test(reasoning)) appendContentChunk(assistant(item.assistantMessageId, path), { type: 'thinking', thinking: [{ type: 'text', text: reasoning }] });
         continue;
       }
       const target = assistant(item.assistantMessageId, path);
@@ -634,8 +864,13 @@ function encodeItems(items: readonly InputItem[], basePath: string, conventions:
     flushAssistant();
     throw new FidelityError([{ path, feature: item.type, fidelity: 'unsupported', reason: 'Chat has no exact item representation' }]);
   }
+  placeBeforeAssistant();
   flushAssistant();
   flushAttachments();
+  if (hoist !== undefined) {
+    hoist.started = started;
+    hoist.leftover.push(...hoisted);
+  }
   return messages;
 }
 
@@ -645,6 +880,7 @@ function encodeTool(tool: ToolDefinition, index: number, conventions: OpenAiChat
       type: 'function',
       function: {
         name: tool.name,
+        ...(conventions.explicitFunctionStrictDefault ? { strict: false } : {}),
         ...(tool.description != null ? { description: tool.description } : {}),
         parameters: {
           type: 'object',
@@ -668,7 +904,7 @@ function encodeTool(tool: ToolDefinition, index: number, conventions: OpenAiChat
       name: tool.name,
       ...(tool.description !== undefined && tool.description !== null ? { description: tool.description } : {}),
       ...(Object.prototype.hasOwnProperty.call(tool, 'parameters') ? { parameters: tool.parameters } : {}),
-      ...(tool.strict !== undefined && tool.strict !== null ? { strict: tool.strict } : {}),
+      ...(tool.strict != null || conventions.explicitFunctionStrictDefault ? { strict: tool.strict ?? false } : {}),
     },
   };
 }
@@ -727,7 +963,8 @@ export function promptCacheHeaderKey(request: CanonicalResponseRequest, conventi
 // else, an option this router does not know included, is still treated as a
 // whole.
 function promptCacheKeyCarried(request: CanonicalResponseRequest, conventions: OpenAiChatHostConventions): boolean {
-  return promptCacheHeaderKey(request, conventions) !== undefined
+  return (conventions.promptCacheKeyHeader !== undefined || conventions.promptCacheKeyBody === true)
+    && typeof request.promptCache?.key === 'string'
     && Object.entries(request.promptCache ?? {}).every(([member, value]) => member === 'key' || value == null);
 }
 
@@ -745,8 +982,10 @@ function openAiRequestOptionIssues(request: CanonicalResponseRequest, convention
 }
 
 function openAiRequestOptionsBody(request: CanonicalResponseRequest, conventions: OpenAiChatHostConventions): Record<string, unknown> {
-  if (conventions.openAiRequestOptions !== true) return {};
   const cache = request.promptCache;
+  if (conventions.openAiRequestOptions !== true) {
+    return conventions.promptCacheKeyBody === true && cache?.key != null ? { prompt_cache_key: cache.key } : {};
+  }
   const options = request.providerOptions?.openai;
   return {
     ...(cache?.key != null ? { prompt_cache_key: cache.key } : {}),
@@ -938,6 +1177,11 @@ export function analyzeOpenAiChatRequest(
   if (hasForeignAnthropicBetas(request)) issues.push(foreignAnthropicBetaIssue('provider.degradation.openai.public_beta_omitted', 'OpenAI Chat Completions'));
   const cacheBreakpoints = hasForeignCacheBreakpoints(request);
   if (cacheBreakpoints) issues.push(foreignCacheBreakpointIssue('provider.degradation.openai.cache_control_omitted', 'OpenAI Chat Completions'));
+  const hoistedInstruction = conventions.systemMessages === 'leading-only' && hasNonLeadingInstruction(request);
+  if (hoistedInstruction) issues.push({
+    code: 'provider.degradation.openai.non_leading_instruction_hoisted', path: '$.input', feature: NON_LEADING_INSTRUCTION, fidelity: 'unsupported',
+    reason: 'This host\'s chat template takes system messages only at the start, so a later instruction is sent as text in the adjacent user turn.',
+  });
   if (request.providerOptions?.google !== undefined) issues.push({ path: '$.providerOptions.google', feature: 'Google options on Chat-compatible target', fidelity: 'unsupported' });
   const targetNamespace = profile?.provider ?? 'openai';
   const unmatchedOptions = Object.keys(request.providerOptions?.other ?? {}).filter((key) => key !== targetNamespace && key !== 'openai');
@@ -949,6 +1193,7 @@ export function analyzeOpenAiChatRequest(
   if (request.promptCache != null && conventions.omitPromptCacheHint === true && !promptCacheKeyCarried(request, conventions)) features.add('prompt_cache.transport_hint');
   for (const feature of foreignAnthropicBetaFeature(request)) features.add(feature);
   for (const feature of foreignCacheBreakpointFeature(cacheBreakpoints)) features.add(feature);
+  if (hoistedInstruction) features.add('responses.non_leading_instruction');
   // A named budget is an instruction, not a hint, so it stays fail-closed.
   if (request.reasoning?.mode === 'adaptive' && request.reasoning.budgetTokens == null) {
     features.add('reasoning.cross_dialect_adaptive');
@@ -990,7 +1235,8 @@ export function encodeOpenAiChatRequest(request: CanonicalResponseRequest, conte
     ...(request.toolChoice != null ? { tool_choice: forced === undefined ? encodeToolChoice(request.toolChoice, conventions) : 'required' } : {}),
     ...(request.text?.format != null ? { response_format: encodeTextFormat(request.text.format) } : {}),
     ...(conventions.separateReasoningField === undefined ? {} : { [conventions.separateReasoningField]: true }),
-    ...(request.reasoning?.effort != null ? { reasoning_effort: request.reasoning.effort } : {}),
+    ...(request.reasoning?.effort === 'none' && conventions.disableThinkingSwitch ? { enable_thinking: false }
+      : request.reasoning?.effort != null ? { reasoning_effort: request.reasoning.effort } : {}),
     ...(request.seed != null ? { [conventions.seedField ?? 'seed']: request.seed } : {}),
     ...(request.logprobs != null ? { logprobs: request.logprobs.enabled, ...(request.logprobs.topLogprobs != null ? { top_logprobs: request.logprobs.topLogprobs } : {}) } : {}),
     ...(request.parallelToolCalls != null && request.tools != null ? { parallel_tool_calls: request.parallelToolCalls } : {}),
@@ -1359,6 +1605,8 @@ interface ChoiceStreamState {
     // A custom tool's arguments are buffered: its input is the one string
     // they carry, known only once they are complete.
     | { outputIndex: number; item: Extract<OutputItem, { type: 'custom_tool_call' }>; arguments: string; argumentShape?: 'fragments' | 'object' }>;
+  // The tools key each wire index now feeds, once a new call id reused the index.
+  readonly toolKeys: Map<number, number>;
   termination?: Termination;
   model: string;
   createdAt: number;
@@ -1413,7 +1661,7 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
     const state: ChoiceStreamState = {
       responseIndex, candidateIndex, providerResponseId: nativeId,
       responseId: context.publicResponseIdFor({ inputIndex: 0, candidateIndex }, nativeId),
-      accumulator: new CanonicalStreamAccumulator(), assistantMessageId: createCanonicalIdGenerator().next('message'), sequence: 0, nextOutputIndex: 0, tools: new Map(),
+      accumulator: new CanonicalStreamAccumulator(), assistantMessageId: createCanonicalIdGenerator().next('message'), sequence: 0, nextOutputIndex: 0, tools: new Map(), toolKeys: new Map(),
       model: typeof rawResponse['model'] === 'string' && rawResponse['model'] !== '' ? rawResponse['model'] : (context.requestModel ?? ''),
       createdAt: number(rawResponse['created']) ?? Math.floor(Date.now() / 1000),
     };
@@ -1505,17 +1753,32 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
         } else if (typeof delta['content'] === 'string' && delta['content'] !== '') textDelta(state, 'text', delta['content'], out, rawLogprobsObject(choice['logprobs']));
         if (typeof delta['refusal'] === 'string' && delta['refusal'] !== '') textDelta(state, 'refusal', delta['refusal'], out);
         const calls = delta['tool_calls'];
-        if (Array.isArray(calls)) {
+        // Some hosts send an empty call list beside each text delta.
+        if (Array.isArray(calls) && calls.length > 0) {
           closeActive(state, out);
           for (const rawCall of calls) {
             const call = object(rawCall, '$.choices[].delta.tool_calls[]');
             assertFunctionToolCall(call, '$.choices[].delta.tool_calls[]');
             const toolIndex = number(call['index']);
             if (toolIndex === undefined) throw new TypeError('tool call delta requires index');
-            let tool = state.tools.get(toolIndex);
             // A continuation delta may send an empty or null id or name; neither replaces the value already accumulated.
             const callId = typeof call['id'] === 'string' && call['id'] !== '' ? call['id'] : undefined;
             const fn = typeof call['function'] === 'object' && call['function'] !== null ? call['function'] as Record<string, unknown> : {};
+            let toolKey = state.toolKeys.get(toolIndex) ?? toolIndex;
+            let tool = state.tools.get(toolKey);
+            // Some hosts send each whole call at index 0: a named delta with a new id starts a new call.
+            if (tool !== undefined && callId !== undefined && typeof fn['name'] === 'string' && fn['name'] !== '' && tool.item.callIdSource === 'provider' && tool.item.callId !== callId) {
+              toolKey = Math.max(...state.tools.keys()) + 1;
+              state.toolKeys.set(toolIndex, toolKey);
+              tool = undefined;
+            }
+            // vLLM can number a call's last fragment one too high: with neither id nor name it continues the latest call.
+            const latest = [...state.tools.keys()].at(-1);
+            if (tool === undefined && latest !== undefined && callId === undefined && (fn['name'] == null || fn['name'] === '')) {
+              toolKey = latest;
+              state.toolKeys.set(toolIndex, toolKey);
+              tool = state.tools.get(toolKey);
+            }
             const custom = conventions.customToolsAsStringFunctions === true
               && typeof fn['name'] === 'string' && context.customToolNames?.has(fn['name']) === true;
             if (tool === undefined && custom) {
@@ -1525,7 +1788,7 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
                 callIdSource: callId !== undefined ? 'provider' : 'router', name: fn['name'] as string, input: '',
               };
               tool = { outputIndex: state.nextOutputIndex++, item, arguments: '' };
-              state.tools.set(toolIndex, tool);
+              state.tools.set(toolKey, tool);
               out.push(wrap(state, { type: 'response.output_item.added', ...base(state), outputIndex: tool.outputIndex, item }));
             }
             if (tool !== undefined && 'arguments' in tool && tool.item.type === 'custom_tool_call') {
@@ -1544,7 +1807,7 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
                 ...(signature !== undefined ? { providerState: [{ type: 'google.thought_signature', signature, encoding: 'base64' }] } : {}),
               };
               tool = { outputIndex: state.nextOutputIndex++, item };
-              state.tools.set(toolIndex, tool);
+              state.tools.set(toolKey, tool);
               out.push(wrap(state, { type: 'response.output_item.added', ...base(state), outputIndex: tool.outputIndex, item }));
             }
             if (tool.item.type !== 'function_call') throw new TypeError('tool call delta lost its function call');
@@ -1682,5 +1945,16 @@ export const OPENAI_CHAT_PROFILE: ProviderProfile = {
       reason: 'OpenAI Chat has no reasoning display carrier, so a presentation policy it cannot already satisfy is dropped rather than forwarded.',
     },
     documentCitationsDegradation('provider.degradation.openai.document_citations_omitted', 'Chat Completions'),
+    {
+      code: 'provider.degradation.openai.non_leading_instruction_hoisted',
+      when: { all: ['responses.non_leading_instruction'] },
+      path: '$.input',
+      feature: NON_LEADING_INSTRUCTION,
+      action: 'approximate',
+      semantic: 'operational',
+      source: 'responses.non_leading_instruction',
+      target: 'openai.user_turn',
+      reason: 'A host whose chat template takes system messages only at the start gets a later instruction as text in the adjacent user turn.',
+    },
   ],
 };

@@ -112,6 +112,13 @@ describe('coding agent setups', () => {
     assert.match(method(claude, 'command').text, /"CLAUDE_CODE_MAX_OUTPUT_TOKENS":\s*"4096"/);
   });
 
+  it('gives Kimi Code the route’s context window and output cap', () => {
+    const profile = { providerDialectIds: ['anthropic.messages'], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const, maxOutputTokens: 30000, contextWindowTokens: 32768 };
+    const kimi = setup('kimi-code', { models: { chat: null, responses: null, messages: models.messages! }, catalogue: [{ id: models.messages!, clientDialects: ['anthropic.messages'], clientProfiles: { 'anthropic.messages': profile } }] });
+    assert.match(method(kimi, 'command').text, /\nexport KIMI_MODEL_MAX_CONTEXT_SIZE=32768\nexport KIMI_MODEL_MAX_OUTPUT_SIZE=16384\n/);
+    assert.doesNotMatch(method(setup('kimi-code'), 'command').text, /KIMI_MODEL_MAX_/, 'without a catalogue Kimi Code keeps its own limits');
+  });
+
   it('gives Claude desktop its own gateway profile and an explicit model list', () => {
     const claude = setup('claude-code', { token });
     const desktop = method(claude, 'desktop');
@@ -207,6 +214,83 @@ describe('coding agent setups', () => {
     assert.match(method(translatedSetup, 'config').text, /"x-tokedex-fidelity-policy" = "best_effort"/u);
   });
 
+  it('offers Codex only when its automatic tool choice can be served', () => {
+    const responses = 'openai.responses';
+    const base = {
+      providerDialectIds: [responses], reasoningModes: [], reasoningEfforts: [],
+      fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const,
+    };
+    for (const limit of [{}, { maxToolDefinitions: 1 }]) {
+      const automatic = { id: 'fixture-automatic', clientDialects: [responses], clientProfiles: { [responses]: { ...base, ...limit } } };
+      const named = { ...automatic, id: 'fixture-explicit', clientProfiles: { [responses]: { ...base, ...limit, requiresExplicitToolChoice: true as const } } };
+      const catalogue = [named, automatic];
+      assert.deepEqual(agentModelCandidates('codex', catalogue, null).map((row) => row.id), [automatic.id]);
+      assert.equal(agentSetupModels('codex', catalogue, [named.id]).responses, null);
+      const selected = setup('codex', { catalogue, models: { chat: null, messages: null, responses: named.id } });
+      assert.deepEqual(selected.methods.map((item) => item.kind), ['settings']);
+      assert.match(method(selected, 'settings').text, /automatic tool selection/u);
+    }
+  });
+
+  it('turns Codex sub-agents off on an OpenAI model without tool search', () => {
+    const native = { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const };
+    for (const [id, toolSearch, off] of [
+      ['openai/fixture-without-search', {}, true],
+      ['openai/fixture-with-search', { toolSearch: true as const }, false],
+      ['fixture/fixture-without-search', {}, false],
+    ] as const) {
+      const catalogue = [{ id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': { ...native, ...toolSearch } } }];
+      const codex = setup('codex', { catalogue, models: { ...models, responses: id } });
+      assert.equal(method(codex, 'config').text.includes('features.multi_agent = false'), off, id);
+      assert.equal(method(codex, 'command').text.includes('features.multi_agent=false'), off, id);
+    }
+  });
+
+  it('shows the explicit tool choice requirement only on routes that have it', () => {
+    for (const explicit of [true, false]) {
+      const catalogue = [{ id: models.chat!, clientDialects: ['openai.chat-completions'], clientProfiles: {
+        'openai.chat-completions': { providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [],
+          reasoningModes: [], fidelityModes: ['strict'] as const, ...(explicit ? { requiresExplicitToolChoice: true as const } : {}) },
+      } }];
+      const pi = setup('pi', { catalogue, models: { chat: models.chat, messages: null, responses: null } });
+      assert.equal(pi.note?.includes('requires an explicit tool choice') ?? false, explicit);
+      const openCode = setup('opencode', { catalogue, models: { chat: models.chat, messages: null, responses: null } });
+      const guide = '/docs/coding-agents#when-the-model-requires-a-named-tool';
+      assert.equal(openCode.note?.includes(guide), explicit);
+      assert.equal(method(openCode, 'prompt').text.includes(guide), explicit);
+    }
+  });
+
+  it('configures the managed one-shot Codex terminal on single-function routes', () => {
+    for (const limit of [1, 2, undefined]) {
+      const id = 'fixture/terminal';
+      const single = limit === 1;
+      const profile = {
+        providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [], reasoningModes: [],
+        fidelityModes: ['strict'] as const, toolNamespaceModes: single ? [] : ['strict'] as const,
+        ...(limit === undefined ? {} : { maxToolDefinitions: limit }),
+      };
+      const row = { id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': profile } };
+      const codex = setup('codex', { models: { ...models, responses: id }, catalogue: [row] });
+      const config = method(codex, 'config').text;
+      const command = method(codex, 'command').text;
+      for (const feature of ['features.multi_agent', 'features.goals', 'features.view_image', 'features.image_generation', 'tools.experimental_request_user_input.enabled', 'tools.update_plan.enabled']) {
+        assert.equal(config.includes(feature + ' = false'), single);
+        assert.equal(command.includes(feature + '=false'), single);
+      }
+      const instructions = config.split('\n').find((line) => line.startsWith('developer_instructions = '));
+      assert.equal(instructions !== undefined, single);
+      if (instructions !== undefined) {
+        const guidance = JSON.parse(instructions.slice('developer_instructions = '.length)) as string;
+        assert.ok(guidance.includes('{"cmd":"pwd"}'));
+        assert.ok(command.includes(guidance.replaceAll('"', '\\"')));
+      }
+      assert.equal(codex.note?.includes('requirements.toml') ?? false, single);
+      assert.equal(method(codex, 'prompt').text.includes('administrator sets unified_exec = false'), single);
+      assert.ok(!config.includes('unified_exec'), 'The user configuration cannot enforce the machine policy');
+    }
+  });
+
   it('enables Codex reasoning summaries only when the route advertises a supported value', () => {
     for (const [reasoningSummaries, summary] of [
       [['auto', 'detailed'], 'auto'],
@@ -267,6 +351,54 @@ describe('coding agent setups', () => {
     assert.equal(unknown.models[0].reasoning, false, 'unreviewed models do not get invented capability facts');
   });
 
+  it('sends Mirror no reasoning effort where its route has none, and the route’s output limit and context window', () => {
+    const profile = { providerDialectIds: ['openai.responses'], reasoningModes: [], fidelityModes: ['strict'] as const };
+    const command = (id: string, efforts: readonly string[], limits: object) => method(setup('mirror', {
+      catalogue: [{ id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': { ...profile, reasoningEfforts: efforts, ...limits } } }],
+      models: { chat: id, messages: null, responses: id },
+    }), 'command').text;
+    // Left out, Mirror sends effort max and 64000 output tokens, which such routes refuse.
+    const capped = command('fixture-no-effort', [], { maxOutputTokens: 6000, contextWindowTokens: 45000 });
+    assert.match(capped, /--reasoning-effort none\b/u);
+    assert.match(capped, /--max-tokens 6000\b/u);
+    assert.match(capped, /--context-window 45000\b/u);
+    const effortful = command('fixture-effort', ['low', 'high'], {});
+    assert.match(effortful, /--reasoning-effort (?:low|high)\b/u);
+    assert.doesNotMatch(effortful, /--max-tokens|--context-window/u);
+  });
+
+  it('leaves half the context window for the prompt in every output cap it writes', () => {
+    // Copilot is offered only where the route can think, and Mirror only on the provider's own API.
+    const profile = (dialect: string, limits: object) =>
+      ({ providerDialectIds: [dialect], reasoningModes: [], reasoningEfforts: ['low', 'high'], fidelityModes: ['strict'] as const, ...limits });
+    const caps = (limits: object) => {
+      const catalogue = [{
+        id: 'fixture-small-window', clientDialects: ['anthropic.messages', 'openai.chat-completions'],
+        clientProfiles: { 'anthropic.messages': profile('anthropic.messages', limits), 'openai.chat-completions': profile('openai.chat-completions', limits) },
+      }];
+      const context = { catalogue, models: { chat: 'fixture-small-window', messages: 'fixture-small-window', responses: null } };
+      const text = (id: CodingAgentId, kind: SetupMethodKind) => method(setup(id, context), kind).text;
+      return {
+        claude: JSON.parse(text('claude-code', 'config')).env.CLAUDE_CODE_MAX_OUTPUT_TOKENS,
+        copilot: JSON.parse(text('copilot', 'settings')).maxOutputTokens,
+        opencode: JSON.parse(text('opencode', 'config')).providers.tokedex.models['fixture-small-window'].limit?.output,
+        pi: JSON.parse(text('pi', 'config')).providers.tokedex.models[0].maxTokens,
+        harness: /maxTokens: (\d+)/u.exec(text('deepseek-harness', 'config'))?.[1],
+        kimi: /KIMI_MODEL_MAX_OUTPUT_SIZE=(\d+)/u.exec(text('kimi-code', 'command'))?.[1],
+        mirror: /--max-tokens (\d+)/u.exec(text('mirror', 'command'))?.[1],
+      };
+    };
+    // A model maximum as large as its window leaves no room for the prompt.
+    assert.deepEqual(caps({ contextWindowTokens: 30000, maxOutputTokens: 30000 }),
+      { claude: '15000', copilot: 15000, opencode: 15000, pi: 15000, harness: '15000', kimi: '15000', mirror: '15000' });
+    // With no stated maximum, only clients that send a large default of their own are capped.
+    assert.deepEqual(caps({ contextWindowTokens: 30000 }),
+      { claude: undefined, copilot: 15000, opencode: undefined, pi: undefined, harness: '15000', kimi: '15000', mirror: '15000' });
+    assert.deepEqual(caps({ contextWindowTokens: 30000, maxOutputTokens: 4000 }),
+      { claude: '4000', copilot: 4000, opencode: 4000, pi: 4000, harness: '4000', kimi: '4000', mirror: '4000' });
+    assert.deepEqual(caps({}), { claude: undefined, copilot: 128000, opencode: undefined, pi: undefined, harness: undefined, kimi: undefined, mirror: undefined });
+  });
+
   it('selects Codex compatibility only where the catalogue permits it', () => {
     const catalogue = [{ id: 'fixture-responses', clientDialects: ['openai.responses'], clientProfiles: {
       'openai.responses': { providerDialectIds: [], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict', 'best_effort'] as const, toolNamespaceModes: ['best_effort'] as const },
@@ -290,32 +422,69 @@ describe('coding agent setups', () => {
     }
   });
 
-  it('routes clients around mandatory cache and history fields, and refuses incompatible Kimi or mixed routes', () => {
-    const row = (providerDialectIds: readonly string[]) => ({
+  it('uses Responses to leave Kimi thinking unset on a model router with no ranked effort', () => {
+    const model = 'fixture-kimi-router';
+    const found = (reasoningEfforts: readonly string[]) => {
+      const profile = { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts, fidelityModes: ['strict'] as const };
+      return setup('kimi-code', { models: { chat: null, messages: model, responses: model }, catalogue: [{
+        id: model, kind: 'model-group', clientDialects: ['anthropic.messages', 'openai.responses'],
+        clientProfiles: { 'anthropic.messages': profile, 'openai.responses': profile },
+      }] });
+    };
+    const unranked = found([]);
+    assert.equal(unranked.api, 'responses');
+    assert.match(method(unranked, 'command').text, /KIMI_MODEL_PROVIDER_TYPE=openai_responses/);
+    assert.match(method(unranked, 'config').text, /enabled = false/);
+    assert.equal(found(['none']).api, 'messages');
+    assert.equal(found(['medium']).api, 'messages');
+  });
+
+  it('retains Kimi reasoning over native Chat when every router member takes its cache key', () => {
+    const model = 'fixture-cache-router';
+    const profile = { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const };
+    const found = (supportsScopedChatCaching?: true) => setup('kimi-code', { models: { chat: model, responses: model, messages: model }, catalogue: [{
+      id: model, kind: 'model-group', clientDialects: ['openai.chat-completions', 'openai.responses', 'anthropic.messages'],
+      clientProfiles: { 'openai.chat-completions': { ...profile, ...(supportsScopedChatCaching === undefined ? {} : { supportsScopedChatCaching }) }, 'openai.responses': profile, 'anthropic.messages': profile },
+    }] });
+    assert.equal(found().api, 'responses');
+    const native = found(true);
+    assert.equal(native.api, 'chat');
+    assert.match(method(native, 'command').text, /KIMI_MODEL_PROVIDER_TYPE=openai\n/);
+  });
+
+  it('routes Kimi Code, Grok Build and Mirror to the API their providers speak, and through a translated route otherwise', () => {
+    const row = (providerDialectIds: readonly string[], reasoningSummaries: readonly string[] = ['auto']) => ({
       id: 'fixture-any', clientDialects: ['openai.chat-completions', 'openai.responses', 'anthropic.messages'],
       clientProfiles: Object.fromEntries(['openai.chat-completions', 'openai.responses', 'anthropic.messages'].map((dialect) => [dialect, {
-        providerDialectIds, reasoningModes: ['adaptive'], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const,
+        providerDialectIds, reasoningSummaries, reasoningModes: ['adaptive'], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const,
       }])),
     });
     const context = (providers: readonly string[]): Partial<AgentSetupContext> => ({ models: { chat: 'fixture-any', messages: 'fixture-any', responses: 'fixture-any' }, catalogue: [row(providers)] });
     for (const id of ['grok-build', 'mirror'] as const) {
       assert.equal(setup(id, context(['openai.chat-completions'])).api, 'chat');
       assert.equal(setup(id, context(['anthropic.messages'])).api, 'responses');
-      assert.equal(codingAgentSupportsModel(id, row(['openai.chat-completions', 'anthropic.messages'])), false);
+      assert.equal(codingAgentSupportsModel(id, row(['openai.chat-completions', 'anthropic.messages'])), true);
+      assert.equal(setup(id, context(['openai.chat-completions', 'anthropic.messages'])).api, 'responses', 'a mixed route has no native API, so the first the agent speaks serves it');
     }
     const kimi = setup('kimi-code', context(['anthropic.messages']));
     assert.equal(kimi.api, 'messages');
     assert.match(method(kimi, 'command').text, /KIMI_MODEL_PROVIDER_TYPE=anthropic/);
     assert.match(method(kimi, 'command').text, /^export KIMI_MODEL_BASE_URL=https:\/\/gateway\.example\.test$/m);
     assert.match(method(kimi, 'config').text, /effort = "medium"/);
-    const unsupported = setup('kimi-code', context(['openai.chat-completions']));
-    assert.deepEqual(unsupported.methods.map((entry) => entry.kind), ['settings']);
-    assert.match(method(unsupported, 'settings').text, /Pi or OpenCode/);
-    assert.equal(codingAgentSupportsModel('kimi-code', row(['openai.chat-completions'])), false);
+    assert.equal(setup('kimi-code', context(['openai.responses'])).api, 'responses');
+    const withoutAutoSummary = row(['openai.responses'], ['detailed']);
+    assert.equal(setup('kimi-code', { ...context(['openai.responses']), catalogue: [withoutAutoSummary] }).api, 'messages');
+    assert.equal(setup('kimi-code', { ...context(['openai.responses']), catalogue: [{ ...withoutAutoSummary,
+      clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': withoutAutoSummary.clientProfiles['openai.responses']! },
+    }] }).api, 'responses');
+    const translated = setup('kimi-code', context(['openai.chat-completions']));
+    assert.equal(codingAgentSupportsModel('kimi-code', row(['openai.chat-completions'])), true);
+    assert.equal(translated.api, 'messages', 'a Chat provider is served through Messages, whose adapter replays the thinking');
+    assert.match(method(translated, 'command').text, /KIMI_MODEL_PROVIDER_TYPE=anthropic/);
   });
 
 
-  it('offers Copilot only when the generated command can omit unsupported penalty fields', () => {
+  it('offers Copilot with or without a thinking effort, and passes the effort only when the model has one', () => {
     const model = 'fixture-copilot';
     const row = (reasoningEfforts: readonly string[]) => ({
       id: model, clientDialects: ['openai.chat-completions'], clientProfiles: {
@@ -325,19 +494,111 @@ describe('coding agent setups', () => {
     const selected = { chat: model, messages: model, responses: model };
     const unknownProfile = { id: model, clientDialects: ['openai.chat-completions'] };
     for (const candidate of [row([]), row(['none']), unknownProfile]) {
-      assert.equal(codingAgentSupportsModel('copilot', candidate), false);
+      assert.equal(codingAgentSupportsModel('copilot', candidate), true);
       const found = setup('copilot', { models: selected, catalogue: [candidate] });
-      assert.deepEqual(found.methods.map((entry) => entry.kind), ['settings']);
-      assert.match(method(found, 'settings').text, /frequency_penalty and presence_penalty/);
-      assert.match(method(found, 'settings').text, /Choose another listed model, or use Pi or OpenCode/);
-      assert.doesNotMatch(method(found, 'settings').text, /COPILOT_PROVIDER|"url"/);
-      assert.equal(codingAgentSupportsModel('opencode', candidate), true, 'other clients do not require Copilot’s penalty workaround');
+      assert.match(method(found, 'command').text, /export COPILOT_MODEL='fixture-copilot'/);
+      assert.match(method(found, 'command').text, /\ncopilot$/);
+      assert.equal(JSON.parse(method(found, 'settings').text).supportsReasoningEffort, undefined);
     }
     const admitted = row(['none', 'low', 'medium']);
     assert.equal(codingAgentSupportsModel('copilot', admitted), true);
     const command = method(setup('copilot', { models: selected, catalogue: [admitted] }), 'command').text;
     assert.match(command, /export COPILOT_MODEL='fixture-copilot'/);
     assert.match(command, /copilot --reasoning-effort medium$/);
+  });
+
+  it('selects the local shell for Pi and Copilot when the deployment accepts one tool', () => {
+    const id = 'fixture-single-tool';
+    for (const maxToolDefinitions of [1, 2, undefined]) {
+      const profile = { providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] as const,
+        ...(maxToolDefinitions === undefined ? {} : { maxToolDefinitions }) };
+      const row = { id, clientDialects: ['openai.chat-completions'], clientProfiles: { 'openai.chat-completions': profile } };
+      const context = { models: { chat: id, messages: null, responses: null }, catalogue: [row] };
+      const copilot = setup('copilot', context);
+      assert.equal(method(copilot, 'command').text.includes('--available-tools=bash'), maxToolDefinitions === 1);
+      assert.equal(method(copilot, 'settings').where.includes('only the terminal tool'), maxToolDefinitions === 1);
+      assert.equal(method(setup('pi', context), 'command').text.includes('--tools bash'), maxToolDefinitions === 1);
+    }
+  });
+
+  it('isolates Cline’s shell-only tool settings for both client APIs', () => {
+    const id = 'fixture-cline-tool-limit';
+    for (const api of ['openai.chat-completions', 'openai.responses'] as const) {
+      for (const limit of [1, 2, undefined]) {
+        const profile = {
+          providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] as const,
+          ...(limit === undefined ? {} : { maxToolDefinitions: limit }),
+        };
+        const row = { id, kind: 'model-group' as const, clientDialects: [api], clientProfiles: { [api]: profile } };
+        const found = setup('cline', { models: { chat: api === 'openai.chat-completions' ? id : null, messages: null, responses: api === 'openai.responses' ? id : null }, catalogue: [row] });
+        const command = method(found, 'command').text;
+        assert.equal(command.includes('c.disabledTools = ["read_files", "editor", "submit_and_exit"]'), limit === 1);
+        if (limit === 1) {
+          assert.match(command, /cline auth --data-dir ~\/\.cline\/tokedex-single-tool /);
+          assert.match(command.split('\n').at(-1)!, /^cline --data-dir ~\/\.cline\/tokedex-single-tool(?: |$)/);
+          assert.match(command, /tokedex-single-tool\/settings\/global-settings\.json/);
+          assert.ok(!found.methods.some(entry => entry.kind === 'settings'));
+        } else {
+          assert.ok(!command.includes('tokedex-single-tool'));
+        }
+      }
+    }
+  });
+
+  it('keeps Kimi’s default prompt and OpenCode’s shell permissions on single-tool routes', () => {
+    const id = 'fixture-shell-profile';
+    for (const limit of [1, 2, undefined]) {
+      const profile = { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const,
+        ...(limit === undefined ? {} : { maxToolDefinitions: limit }) };
+      const context = { models: { chat: id, messages: id, responses: null },
+        catalogue: [{ id, clientDialects: ['openai.chat-completions', 'anthropic.messages'],
+          clientProfiles: { 'openai.chat-completions': profile, 'anthropic.messages': profile } }] };
+      const kimi = method(setup('kimi-code', context), 'command').text;
+      const openCode = JSON.parse(method(setup('opencode', context), 'config').text);
+      const claude = setup('claude-code', context);
+      assert.equal(method(claude, 'command').text.endsWith(' --tools Bash'), limit === 1);
+      assert.equal(method(claude, 'prompt').text.includes('claude --tools Bash'), limit === 1);
+      assert.equal(kimi.includes('--agent-file'), limit === 1);
+      assert.equal(kimi.includes("'tools: [Bash]' '---' '${base_prompt}'"), limit === 1);
+      assert.equal(openCode.default_agent, limit === 1 ? 'tokedex-shell' : undefined);
+      if (limit === 1) {
+        const rules: { action: string; effect: string }[] = openCode.agents[openCode.default_agent].permissions;
+        assert.ok(rules.some(rule => rule.action === 'execute'));
+        assert.ok(rules.every(rule => rule.effect === 'deny' && rule.action !== '*' && rule.action !== 'shell'));
+      }
+    }
+  });
+
+  it('selects the DeepSeek Harness programmatic executor when the route limits tool definitions', () => {
+    const id = 'fixture-tool-count';
+    for (const maxToolDefinitions of [1, 2, undefined]) {
+      const profile = { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const,
+        ...(maxToolDefinitions === undefined ? {} : { maxToolDefinitions }) };
+      const row = { id, clientDialects: ['openai.chat-completions'], clientProfiles: { 'openai.chat-completions': profile } };
+      const command = setup('deepseek-harness', { models: { chat: id, messages: null, responses: null }, catalogue: [row] });
+      const config = method(command, 'config').text;
+      assert.equal(config.includes('- id: tool-executor-native\n  disabled: true'), maxToolDefinitions !== undefined);
+      assert.equal(config.includes('- id: tool-executor-ptc\n  disabled: false'), maxToolDefinitions !== undefined);
+    }
+  });
+
+  it('connects Copilot CLI to a ranked Messages route and keeps the desktop setup on Chat', () => {
+    const id = 'fixture-ranked';
+    const profile = { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: ['high'], fidelityModes: ['strict'] as const, maxOutputTokens: 3072 };
+    const row = { id, kind: 'model-group' as const, clientDialects: ['anthropic.messages'], clientProfiles: { 'anthropic.messages': profile } };
+    assert.equal(codingAgentSupportsModel('copilot', row), true);
+    const found = setup('copilot', { models: { chat: id, messages: id, responses: null }, catalogue: [row] });
+    assert.equal(found.api, 'messages');
+    assert.deepEqual(agentSetupPresentation(found, null).tabs.map((tab) => tab.kind), ['prompt', 'cli']);
+    const command = method(found, 'command').text;
+    assert.match(command, /COPILOT_PROVIDER_TYPE=anthropic/);
+    assert.match(command, /COPILOT_PROVIDER_API_KEY="\$TOKEDEX_API_KEY"/);
+    assert.match(command, /COPILOT_PROVIDER_MAX_OUTPUT_TOKENS=3072/);
+    assert.doesNotMatch(command, /--reasoning-effort/);
+    const both = { ...row, clientDialects: ['anthropic.messages', 'openai.chat-completions'], clientProfiles: { ...row.clientProfiles, 'openai.chat-completions': profile } };
+    const chat = setup('copilot', { models: { chat: id, messages: id, responses: null }, catalogue: [both] });
+    assert.equal(chat.api, 'chat');
+    assert.match(method(chat, 'settings').text, /chat\/completions/);
   });
 
   it('intersects model effort support with the client parser instead of emitting an invalid command', () => {
@@ -374,7 +635,9 @@ describe('coding agent setups', () => {
       'openai.chat-completions': { ...common, reasoningEfforts: ['none'] },
       'openai.responses': { ...common, reasoningEfforts: ['medium'] },
     } };
-    for (const id of ['copilot', 'cline'] as const) {
+    // The gateway sends store: false on a translated Responses call, so Copilot runs on Chat without thinking.
+    assert.equal(codingAgentSupportsModel('copilot', row), true);
+    for (const id of ['cline'] as const) {
       assert.equal(codingAgentSupportsModel(id, row), false);
       const found = setup(id, { models: { chat: model, messages: model, responses: model }, catalogue: [row] });
       assert.deepEqual(found.methods.map((entry) => entry.kind), ['settings']);
@@ -383,6 +646,71 @@ describe('coding agent setups', () => {
     }
   });
 
+
+  it('configures Cline Responses for a model router that ranks only translated Responses and Messages', () => {
+    const id = 'fixture-ranked';
+    for (const reasoningEfforts of [[], ['high']]) {
+      const profile = { providerDialectIds: ['openai.chat-completions'], reasoningEfforts, reasoningModes: [], fidelityModes: ['strict'] as const };
+      const row = { id, kind: 'model-group' as const, clientDialects: ['anthropic.messages', 'openai.responses'], clientProfiles: {
+        'anthropic.messages': profile, 'openai.responses': profile,
+      } };
+      assert.equal(codingAgentSupportsModel('cline', row), true);
+      const found = setup('cline', { models: { chat: null, messages: id, responses: id }, catalogue: [row] });
+      assert.equal(found.api, 'responses');
+      const command = method(found, 'command').text;
+      assert.match(command, /openai-responses/);
+      assert.match(command, /cline --data-dir ~\/\.cline\/tokedex -P openai-codex$/);
+      assert.doesNotMatch(command, /--thinking|openai-native/);
+      assert.equal(found.methods.some((entry) => entry.kind === 'settings'), false);
+      assert.equal(codingAgentSupportsModel('cline', { ...row, kind: 'group' }), false);
+    }
+  });
+
+  it('tags Cline CLI requests through the headers saved with its provider settings', () => {
+    const found = setup('cline', { token });
+    const command = method(found, 'command').text;
+    // The CLI has no header option: the step after `cline auth` writes the tag into the provider it saved.
+    assert.ok(command.indexOf('cline auth') < command.indexOf('providers.json'));
+    assert.match(command, /settings\.headers = \{"x-tokedex-tags":"agent:cline"\}/u);
+    assert.match(method(found, 'prompt').text, /x-tokedex-tags/u);
+  });
+
+  it('uses the router’s ranked effort and output cap for a translated DeepSeek Harness Responses session', () => {
+    const model = 'fixture-ranked-responses';
+    const row = { id: model, kind: 'model-group' as const, clientDialects: ['openai.responses'], clientProfiles: {
+      'openai.responses': { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: ['high'], fidelityModes: ['strict'] as const, contextWindowTokens: 32768, maxOutputTokens: 32768 },
+    } };
+    assert.equal(codingAgentSupportsModel('deepseek-harness', row), true);
+    const found = setup('deepseek-harness', { models: { chat: null, messages: null, responses: model }, catalogue: [row] });
+    const config = method(found, 'config').text;
+    assert.equal(found.api, 'responses');
+    assert.match(config, /api: openai-responses/);
+    assert.match(config, /maxTokens: 16384/);
+    assert.match(config, /reasoningEfforts: false/);
+    assert.doesNotMatch(config, /reasoningEffort:/);
+  });
+
+  it('leaves room for a DeepSeek Harness coding turn on an 8K window', () => {
+    const model = 'fixture-small-window';
+    const setupFor = (contextWindowTokens?: number) => setup('deepseek-harness', {
+      models: { ...models, chat: model },
+      catalogue: [{ id: model, clientDialects: ['openai.chat-completions'], clientProfiles: {
+        'openai.chat-completions': { ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }), providerDialectIds: ['openai.chat-completions'],
+          reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] },
+      } }],
+    });
+    const small = setupFor(8192);
+    const config = method(small, 'config').text;
+    assert.match(config, /contextWindow: 8192/);
+    assert.match(config, /maxTokens: 4096/);
+    assert.deepEqual([...config.matchAll(/- id: (\S+)\n  disabled: true/g)].map((match) => match[1]), [
+      'tool-workflow', 'tool-subagent', 'tool-subagent-fork', 'tool-subagent-control', 'tool-goal',
+    ]);
+    assert.match(method(small, 'prompt').text, /Minimal preset/);
+    for (const size of [undefined, 32768]) {
+      assert.doesNotMatch(method(setupFor(size), 'config').text, /disabled: true/);
+    }
+  });
 
   it('does not offer Pi-based automatic summaries on Responses-only translated thinking routes', () => {
     const row = { id: 'fixture-translated-summary', clientDialects: ['openai.responses'], clientProfiles: {

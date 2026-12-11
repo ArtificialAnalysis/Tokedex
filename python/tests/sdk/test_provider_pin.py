@@ -9,6 +9,7 @@ import httpx2
 import pytest
 
 from tokedex import AsyncRouter, AsyncRouterOptions, ProviderNotServedError, Served
+from tokedex.catalogue import load_runtime
 from tokedex.engine.native_batch import BatchError
 from tokedex.engine.provider_pin import (
     ProviderPinError,
@@ -293,17 +294,50 @@ async def test_embedded_batch_pin_is_refused_as_any_other_calls_is() -> None:
         for provider in golden["outcome"]["error"]["providers"]
         if provider not in batch_capable
     )
-    with pytest.raises(ProviderNotServedError) as unbatched:
-        await router.batches.create(
-            model=str(body["model"]),
-            operation="chat.completions",
-            items=[BatchItem(custom_id="fixture-item", body={"messages": []})],
-            client_dialect_id="anthropic.messages",
-            options=BatchCallOptions(providers=[no_batch]),
-        )
+    await router.close()
+
+    # This part needs a model with verified Batch on one of its two enabled providers.
+    compiled = load_runtime()["compiled"]
+    deployments = {d["deploymentId"]: d for d in compiled["deployments"] if d["enabled"]}
+    for group in compiled["deploymentGroups"]:
+        if not group["enabled"] or group["clientDialectId"] != "anthropic.messages":
+            continue
+        members = {
+            deployments[key]["providerId"]: deployments[key]
+            for key in group["deploymentIds"]
+            if key in deployments
+        }
+        if (
+            group["operation"]["providerDialectId"] == "openai.chat-completions"
+            and members.get("deepinfra", {}).get("nativeBatch", {}).get("status") == "supported"
+            and no_batch in members
+            and members[no_batch].get("nativeBatch", {}).get("status") != "supported"
+        ):
+            break
+    else:
+        pytest.fail("expected a Chat model on a Batch provider and a provider without Batch")
+    credentials = {
+        members[p]["credentialResolverRef"]["reference"]: "fixture-key"
+        for p in ("deepinfra", no_batch)
+    }
+
+    def refuse_dispatch(_: httpx2.Request) -> httpx2.Response:
+        raise AssertionError("a refused Batch pin must not dispatch")
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(refuse_dispatch)) as http,
+        AsyncRouter(credentials=credentials, http_client=http) as batch_router,
+    ):
+        with pytest.raises(ProviderNotServedError) as unbatched:
+            await batch_router.batches.create(
+                model=group["publicModelId"],
+                operation="chat.completions",
+                items=[BatchItem(custom_id="fixture-item", body={"messages": []})],
+                client_dialect_id="anthropic.messages",
+                options=BatchCallOptions(providers=[no_batch]),
+            )
     assert list(unbatched.value.providers) == sorted(batch_capable)
     assert str(unbatched.value) == (
         f"None of the requested providers ({no_batch}) can serve this request. "
         "Providers that can serve it here: deepinfra."
     )
-    await router.close()

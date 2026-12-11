@@ -3,6 +3,64 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "nebius",
   "responses": {
+    "MiniMaxAI/MiniMax-M3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier AA_MATRIX_ONE_SHOT_419 appears in your message.",
+              "function_call": null,
+              "reasoning_content": "The user is asking about an identifier that appears in their message: \"AA_MATRIX_ONE_SHOT_419\". They want me to identify it and answer in one short sentence without calling tools.\n\nThe identifier itself is \"AA_MATRIX_ONE_SHOT_419\". I just need to acknowledge it appears in the message.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_ef8d388361534740",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "MiniMaxAI/MiniMax-M3",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_ef8d388361534740",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.8-27B": {
       "body": {
         "choices": [
@@ -28,13 +86,7 @@
         "id": "chatcmpl_mock_5697ce7fda199243",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 79,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 79, "start": 0, "version": "default" }]
         },
         "model": "Qwen/Qwen3.8-27B",
         "moderation": null,
@@ -52,10 +104,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -87,13 +136,7 @@
         "id": "chatcmpl_mock_6796234f722b6fb1",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 125,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 125, "start": 0, "version": "default" }]
         },
         "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "moderation": null,
@@ -234,6 +277,62 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3-Ultra-550b-a55b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning_content": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". They want a one-sentence answer, no tools. The identifier is \"AA_MATRIX_ONE_SHOT_419\". So answer: The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b6fe3336218bab26",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/Nemotron-3-Ultra-550b-a55b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_b6fe3336218bab26",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "nvidia/Nemotron-3.5-Super-VL": {
       "body": {
         "choices": [
@@ -290,6 +389,57 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3_5-Lightning": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n   - The message contains an identifier: `AA_MATRIX_ONE_SHOT_419`\n   - User wants to know which identifier appears in that message, and wants a one-sentence answer.\n   - Also explicitly says \"Do not call tools.\"\n\n2.  **Identify the Core Task:**\n   - Extract/state the identifier from the given string.\n   - The identifier is clearly `AA_MATRIX_ONE_SHOT_419`.\n   - Respond in one short sentence.\n   - No tool usage needed.\n\n3.  **Formulate Response:**\n   - Simple and direct: The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n   - Must be one short sentence.\n   - Check constraints: \"Answer in one short sentence.\" \"Do not call tools.\" (I'm not calling any tools anyway, just responding.)\n\n   Draft: The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\n\n   That fits perfectly. I'll output exactly that.✅\n",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\"\n   - The message contains an identifier: `AA_MATRIX_ONE_SHOT_419`\n   - User wants to know which identifier appears in that message, and wants a one-sentence answer.\n   - Also explicitly says \"Do not call tools.\"\n\n2.  **Identify the Core Task:**\n   - Extract/state the identifier from the given string.\n   - The identifier is clearly `AA_MATRIX_ONE_SHOT_419`.\n   - Respond in one short sentence.\n   - No tool usage needed.\n\n3.  **Formulate Response:**\n   - Simple and direct: The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n   - Must be one short sentence.\n   - Check constraints: \"Answer in one short sentence.\" \"Do not call tools.\" (I'm not calling any tools anyway, just responding.)\n\n   Draft: The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.\n\n   That fits perfectly. I'll output exactly that.✅\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_516b35f02cbc3a3d",
+        "kv_transfer_params": null,
+        "model": "nvidia/Nemotron-3_5-Lightning",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "openai/gpt-oss-120b": {
       "body": {
         "choices": [
@@ -327,10 +477,7 @@
           "completion_tokens": 0,
           "completion_tokens_details": null,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -362,13 +509,7 @@
         "id": "chatcmpl_mock_42a8936ddaf7c98e",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 91,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 91, "start": 0, "version": "default" }]
         },
         "model": "reflection/beam",
         "moderation": null,
@@ -386,10 +527,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -421,13 +559,7 @@
         "id": "chatcmpl_mock_6e36c51cdc229b8d",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 506,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 506, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3",
         "moderation": null,
@@ -445,10 +577,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -480,13 +609,7 @@
         "id": "chatcmpl_mock_b10ae6ff2d997a18",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 163,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 163, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3-Flash",
         "moderation": null,
@@ -504,10 +627,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }

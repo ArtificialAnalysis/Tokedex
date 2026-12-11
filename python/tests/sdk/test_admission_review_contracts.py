@@ -54,11 +54,8 @@ def _response(dialect: Dialect) -> Json:
     return {"id": "native_fixture", "status": "completed", "output": []}
 
 
-@pytest.mark.parametrize("policy", ["strict", "best_effort"])
 @pytest.mark.parametrize("syntax", ["regex", "lark"])
-async def test_xai_grammar_custom_tools_refuse_before_dispatch(
-    policy: FidelityPolicy, syntax: str
-) -> None:
+async def test_xai_grammar_custom_tools_refuse_before_dispatch(syntax: str) -> None:
     sent: list[httpx2.Request] = []
 
     def upstream(request: httpx2.Request) -> httpx2.Response:
@@ -79,19 +76,51 @@ async def test_xai_grammar_custom_tools_refuse_before_dispatch(
                         {
                             "type": "custom",
                             "name": "constrained",
-                            "format": {
-                                "type": "grammar",
-                                "syntax": syntax,
-                                "definition": "[a-z]+" if syntax == "regex" else "start: /[a-z]+/",
-                            },
+                            "format": {"type": "grammar", "syntax": syntax, "definition": "x"},
                         }
                     ],
                 },
-                ResponseCallOptions(fidelity=policy),
+                ResponseCallOptions(fidelity="strict"),
             )
     assert caught.value.phase == "request"
     assert any(issue.path == "$.tools[0].format" for issue in caught.value.issues)
     assert sent == []
+
+
+@pytest.mark.parametrize("syntax", ["regex", "lark"])
+async def test_xai_grammar_custom_tools_tell_the_model_their_grammar(syntax: str) -> None:
+    # At best effort, as on Chat: the string function carries the grammar in its description.
+    sent: list[httpx2.Request] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(200, json=_response("xai"))
+
+    grammar = {
+        "type": "grammar",
+        "syntax": syntax,
+        "definition": "[a-z]+" if syntax == "regex" else "start: /[a-z]+/",
+    }
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        router = create_router(
+            routes=[Route(provider=_provider("xai", client), model="fixture-upstream")]
+        )
+        await respond(
+            router,
+            {
+                "model": "fixture-public",
+                "input": "Call the constrained tool",
+                "tools": [{"type": "custom", "name": "constrained", "format": grammar}],
+            },
+            ResponseCallOptions(fidelity="best_effort"),
+        )
+    [tool] = json.loads(sent[0].content)["tools"]
+    assert tool["type"] == "function"
+    assert tool["parameters"]["properties"]["input"] == {
+        "type": "string",
+        "description": "Input constrained by the caller's custom format: "
+        + json.dumps(grammar, separators=(",", ":")),
+    }
 
 
 @pytest.mark.parametrize("policy", ["strict", "best_effort"])

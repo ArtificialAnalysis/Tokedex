@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "openai/gpt-6-astra",
+          "model": "openai/gpt-5.5",
           "input": [
             {
               "type": "message",
@@ -51,9 +51,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "azure-responses--gpt-6-astra--default",
+          "x-tokedex-deployment": "azure-responses--gpt-5.5--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-6-astra",
+          "x-tokedex-model": "gpt-5.5",
           "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
@@ -61,7 +61,7 @@
           "id": "$identity-0",
           "object": "response",
           "created_at": 1767225600,
-          "model": "openai/gpt-6-astra",
+          "model": "openai/gpt-5.5",
           "status": "completed",
           "output": [
             {
@@ -99,7 +99,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-6-astra",
+        "model": "gpt-5.5",
         "input": [
           {
             "type": "message",
@@ -130,7 +130,7 @@
           }
         ],
         "store": false,
-        "prompt_cache_key": "ee0d6dcc6282d478170b4cc699bf1aa33d9687f53c2f972a87fbaa3612747b31",
+        "prompt_cache_key": "5cf5f18d236075e5f4b883ebfb0fb4f5927ca79748da755c20fa1c3a17939556",
         "include": [
           "reasoning.encrypted_content"
         ],
@@ -148,7 +148,7 @@
       "method": "POST",
       "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "gpt-6-astra",
+        "model": "gpt-5.5",
         "input": [
           {
             "type": "message",
@@ -179,7 +179,7 @@
           }
         ],
         "store": false,
-        "prompt_cache_key": "211577d6916ac8401721cf59ab763021b673c093dfad1d1397c8d891018fc880",
+        "prompt_cache_key": "cd513a5c9d7e6c2d3cc07a7b5cf25cf76458cdb288b8a4da14f546c272deb4d9",
         "include": [
           "reasoning.encrypted_content"
         ],
@@ -199,7 +199,7 @@
     "result": {
       "created_at": "$clock",
       "id": "$identity-0",
-      "model": "openai/gpt-6-astra",
+      "model": "openai/gpt-5.5",
       "object": "response",
       "output": [
         {
@@ -231,5 +231,5 @@
       }
     }
   },
-  "caseDigest": "6c380b05291dcb0fd546312104daad1483d7b6e2c81fa6b07299a00cb9c1ee88"
+  "caseDigest": "9270bca3a13c2f2d289d91c5825df77d274b67bbe4155fcd45667d4cd242d728"
 }

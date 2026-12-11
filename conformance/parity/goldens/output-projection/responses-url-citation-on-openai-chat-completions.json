@@ -40,7 +40,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -48,6 +48,7 @@
             "content": "Reply yes."
           }
         ],
+        "store": false,
         "stream": false
       },
       "headers": {
@@ -68,5 +69,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "e89dbbc739d4ee43d8623114de39055a35943701942db48a6ba872c0203feb99"
+  "caseDigest": "22a6b6e37ce781cd98423867b971dc0ffba7f18b1bfa3dd4873d23ab8a5d32f8"
 }

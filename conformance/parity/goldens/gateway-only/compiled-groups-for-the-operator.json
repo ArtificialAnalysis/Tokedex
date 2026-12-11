@@ -21,7 +21,7 @@
           "data": [
             {
               "providerIds": [
-                "openai"
+                "deepinfra"
               ],
               "routingStrategyId": "routing.single.v1",
               "clientProfile": {
@@ -29,17 +29,22 @@
                   "openai.chat-completions"
                 ],
                 "reasoningEfforts": [
-                  "medium"
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "max"
                 ],
                 "reasoningModes": [],
+                "supportsScopedChatCaching": true,
                 "fidelityModes": [
                   "strict",
                   "best_effort"
                 ],
-                "contextWindowTokens": 400000
+                "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-chat-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -52,31 +57,30 @@
               "requestContractId": "openai.chat-completions.request.v1",
               "enabled": true,
               "listed": true,
-              "projectionContractId": "gateway.openai-chat.v5",
+              "projectionContractId": "gateway.openai-chat.custom.v5",
               "projectionContractVersion": "5.0.0",
-              "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+              "trustedProjectionImplementationId": "projection.gateway.openai-chat.custom.v5",
               "trustedProjectionImplementationVersion": "5.0.0",
               "deploymentIds": [
-                "openai-chat-completions--chat-latest--default"
+                "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default"
               ],
-              "contextWindowTokens": 400000,
+              "contextWindowTokens": 1048576,
               "gatewayStatus": "routeable",
               "available": true,
               "readyProviderIds": [
-                "openai"
+                "deepinfra"
               ],
               "nativeBatch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ]
             },
             {
               "providerIds": [
-                "openai"
+                "deepinfra"
               ],
               "routingStrategyId": "routing.single.v1",
               "clientProfile": {
@@ -84,17 +88,24 @@
                   "openai.chat-completions"
                 ],
                 "reasoningEfforts": [
-                  "medium"
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "max"
                 ],
                 "reasoningModes": [],
+                "toolNamespaceModes": [
+                  "best_effort"
+                ],
                 "fidelityModes": [
                   "strict",
                   "best_effort"
                 ],
-                "contextWindowTokens": 400000
+                "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-chat-openai.responses",
               "clientDialectId": "openai.responses",
@@ -112,26 +123,25 @@
               "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
               "trustedProjectionImplementationVersion": "2.0.0",
               "deploymentIds": [
-                "openai-chat-completions--chat-latest--default"
+                "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default"
               ],
-              "contextWindowTokens": 400000,
+              "contextWindowTokens": 1048576,
               "gatewayStatus": "routeable",
               "available": true,
               "readyProviderIds": [
-                "openai"
+                "deepinfra"
               ],
               "nativeBatch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ]
             },
             {
               "providerIds": [
-                "openai"
+                "deepinfra"
               ],
               "routingStrategyId": "routing.single.v1",
               "clientProfile": {
@@ -139,17 +149,21 @@
                   "openai.chat-completions"
                 ],
                 "reasoningEfforts": [
-                  "medium"
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "max"
                 ],
                 "reasoningModes": [],
                 "fidelityModes": [
                   "strict",
                   "best_effort"
                 ],
-                "contextWindowTokens": 400000
+                "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-chat-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -167,20 +181,19 @@
               "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
               "trustedProjectionImplementationVersion": "4.0.0",
               "deploymentIds": [
-                "openai-chat-completions--chat-latest--default"
+                "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default"
               ],
-              "contextWindowTokens": 400000,
+              "contextWindowTokens": 1048576,
               "gatewayStatus": "routeable",
               "available": true,
               "readyProviderIds": [
-                "openai"
+                "deepinfra"
               ],
               "nativeBatch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ]
             },
@@ -193,15 +206,18 @@
                 "providerDialectIds": [
                   "openai.responses"
                 ],
-                "reasoningEfforts": [],
+                "reasoningEfforts": [
+                  "medium"
+                ],
                 "reasoningModes": [],
                 "fidelityModes": [
-                  "strict"
+                  "strict",
+                  "best_effort"
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-responses-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -219,7 +235,7 @@
               "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
               "trustedProjectionImplementationVersion": "5.0.0",
               "deploymentIds": [
-                "openai-responses--gpt-5.3-codex--default"
+                "openai-responses--chat-latest--default"
               ],
               "contextWindowTokens": 400000,
               "gatewayStatus": "routeable",
@@ -246,28 +262,21 @@
                   "openai.responses"
                 ],
                 "reasoningEfforts": [
-                  "none",
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh"
+                  "medium"
                 ],
                 "reasoningModes": [],
-                "reasoningSummaries": [
-                  "auto",
-                  "concise",
-                  "detailed"
-                ],
                 "toolNamespaceModes": [
-                  "strict"
+                  "strict",
+                  "best_effort"
                 ],
                 "fidelityModes": [
-                  "strict"
+                  "strict",
+                  "best_effort"
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-responses-openai.responses",
               "clientDialectId": "openai.responses",
@@ -285,7 +294,7 @@
               "trustedProjectionImplementationId": "projection.gateway.openai-responses.v2",
               "trustedProjectionImplementationVersion": "2.0.0",
               "deploymentIds": [
-                "openai-responses--gpt-5.3-codex--default"
+                "openai-responses--chat-latest--default"
               ],
               "contextWindowTokens": 400000,
               "gatewayStatus": "routeable",
@@ -312,8 +321,6 @@
                   "openai.responses"
                 ],
                 "reasoningEfforts": [
-                  "high",
-                  "low",
                   "medium"
                 ],
                 "reasoningModes": [],
@@ -323,8 +330,8 @@
                 ],
                 "contextWindowTokens": 400000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-responses-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -342,7 +349,7 @@
               "trustedProjectionImplementationId": "projection.gateway.anthropic-messages.v4",
               "trustedProjectionImplementationVersion": "4.0.0",
               "deploymentIds": [
-                "openai-responses--gpt-5.3-codex--default"
+                "openai-responses--chat-latest--default"
               ],
               "contextWindowTokens": 400000,
               "gatewayStatus": "routeable",
@@ -384,8 +391,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-messages-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -448,8 +455,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-messages-openai.responses",
               "clientDialectId": "openai.responses",
@@ -508,8 +515,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-messages-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -575,8 +582,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-fallback-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -640,8 +647,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-fallback-openai.responses",
               "clientDialectId": "openai.responses",
@@ -701,8 +708,8 @@
                 "contextWindowTokens": 1000000,
                 "maxOutputTokens": 128000
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-fallback-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -757,8 +764,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-google-openai.chat-completions",
               "clientDialectId": "openai.chat-completions",
@@ -816,8 +823,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-google-openai.responses",
               "clientDialectId": "openai.responses",
@@ -872,8 +879,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-google-anthropic.messages",
               "clientDialectId": "anthropic.messages",
@@ -927,8 +934,8 @@
                 ],
                 "contextWindowTokens": 1048576
               },
-              "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-              "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
+              "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+              "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
               "tenantId": "production",
               "groupId": "fixture-native-gemini",
               "clientDialectId": "google.generate-content",
@@ -968,17 +975,21 @@
           "unreviewed_routes": [],
           "deployments": [
             {
-              "deploymentId": "openai-chat-completions--chat-latest--default",
-              "providerId": "openai",
-              "providerApiId": "openai-chat-completions",
-              "endpointId": "openai-chat-completions--chat-latest",
-              "upstreamModelId": "chat-latest",
+              "deploymentId": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
+              "providerId": "deepinfra",
+              "providerApiId": "deepinfra-chat-completions",
+              "endpointId": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash",
+              "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Flash",
               "ready": true,
-              "contextWindowTokens": 400000,
+              "contextWindowTokens": 1048576,
               "reasoningEfforts": [
-                "medium"
+                "none",
+                "low",
+                "medium",
+                "high",
+                "max"
               ],
-              "nativeBatch": false,
+              "nativeBatch": true,
               "groups": [
                 {
                   "groupId": "fixture-chat-openai.chat-completions",
@@ -1001,19 +1012,15 @@
               ]
             },
             {
-              "deploymentId": "openai-responses--gpt-5.3-codex--default",
+              "deploymentId": "openai-responses--chat-latest--default",
               "providerId": "openai",
               "providerApiId": "openai-responses",
-              "endpointId": "openai-responses--gpt-5.3-codex",
-              "upstreamModelId": "gpt-5.3-codex",
+              "endpointId": "openai-responses--chat-latest",
+              "upstreamModelId": "chat-latest",
               "ready": true,
               "contextWindowTokens": 400000,
               "reasoningEfforts": [
-                "none",
-                "low",
-                "medium",
-                "high",
-                "xhigh"
+                "medium"
               ],
               "nativeBatch": false,
               "groups": [
@@ -1170,7 +1177,7 @@
           "available": true,
           "clientDialectId": "openai.chat-completions",
           "clientProfile": {
-            "contextWindowTokens": 400000,
+            "contextWindowTokens": 1048576,
             "fidelityModes": [
               "strict",
               "best_effort"
@@ -1179,17 +1186,22 @@
               "openai.chat-completions"
             ],
             "reasoningEfforts": [
-              "medium"
+              "none",
+              "low",
+              "medium",
+              "high",
+              "max"
             ],
-            "reasoningModes": []
+            "reasoningModes": [],
+            "supportsScopedChatCaching": true
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-          "contextWindowTokens": 400000,
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+          "contextWindowTokens": 1048576,
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
           "deploymentIds": [
-            "openai-chat-completions--chat-latest--default"
+            "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default"
           ],
           "enabled": true,
           "gatewayStatus": "routeable",
@@ -1197,27 +1209,26 @@
           "listed": true,
           "nativeBatch": [
             {
-              "available": false,
+              "available": true,
               "operation": "chat.completions",
-              "status": "unsupported",
-              "unavailableReason": "unsupported"
+              "status": "supported"
             }
           ],
           "nativeOperationId": "openai.chat-completions.create",
-          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractId": "gateway.openai-chat.custom.v5",
           "projectionContractVersion": "5.0.0",
           "providerIds": [
-            "openai"
+            "deepinfra"
           ],
           "publicModelId": "fixture-chat",
           "readyProviderIds": [
-            "openai"
+            "deepinfra"
           ],
           "requestContractId": "openai.chat-completions.request.v1",
           "routingStrategyId": "routing.single.v1",
           "semanticOperationId": "chat.completions",
           "tenantId": "production",
-          "trustedProjectionImplementationId": "projection.gateway.openai-chat.v5",
+          "trustedProjectionImplementationId": "projection.gateway.openai-chat.custom.v5",
           "trustedProjectionImplementationVersion": "5.0.0"
         },
         {
@@ -1225,7 +1236,7 @@
           "available": true,
           "clientDialectId": "openai.responses",
           "clientProfile": {
-            "contextWindowTokens": 400000,
+            "contextWindowTokens": 1048576,
             "fidelityModes": [
               "strict",
               "best_effort"
@@ -1234,17 +1245,24 @@
               "openai.chat-completions"
             ],
             "reasoningEfforts": [
-              "medium"
+              "none",
+              "low",
+              "medium",
+              "high",
+              "max"
             ],
-            "reasoningModes": []
+            "reasoningModes": [],
+            "toolNamespaceModes": [
+              "best_effort"
+            ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-          "contextWindowTokens": 400000,
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+          "contextWindowTokens": 1048576,
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
           "deploymentIds": [
-            "openai-chat-completions--chat-latest--default"
+            "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default"
           ],
           "enabled": true,
           "gatewayStatus": "routeable",
@@ -1252,21 +1270,20 @@
           "listed": true,
           "nativeBatch": [
             {
-              "available": false,
+              "available": true,
               "operation": "chat.completions",
-              "status": "unsupported",
-              "unavailableReason": "unsupported"
+              "status": "supported"
             }
           ],
           "nativeOperationId": "openai.chat-completions.create",
           "projectionContractId": "gateway.openai-responses.v2",
           "projectionContractVersion": "2.0.0",
           "providerIds": [
-            "openai"
+            "deepinfra"
           ],
           "publicModelId": "fixture-chat",
           "readyProviderIds": [
-            "openai"
+            "deepinfra"
           ],
           "requestContractId": "openai.responses.request.v1",
           "routingStrategyId": "routing.single.v1",
@@ -1280,7 +1297,7 @@
           "available": true,
           "clientDialectId": "anthropic.messages",
           "clientProfile": {
-            "contextWindowTokens": 400000,
+            "contextWindowTokens": 1048576,
             "fidelityModes": [
               "strict",
               "best_effort"
@@ -1289,17 +1306,21 @@
               "openai.chat-completions"
             ],
             "reasoningEfforts": [
-              "medium"
+              "none",
+              "low",
+              "medium",
+              "high",
+              "max"
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
-          "contextWindowTokens": 400000,
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+          "contextWindowTokens": 1048576,
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
           "deploymentIds": [
-            "openai-chat-completions--chat-latest--default"
+            "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default"
           ],
           "enabled": true,
           "gatewayStatus": "routeable",
@@ -1307,21 +1328,20 @@
           "listed": true,
           "nativeBatch": [
             {
-              "available": false,
+              "available": true,
               "operation": "chat.completions",
-              "status": "unsupported",
-              "unavailableReason": "unsupported"
+              "status": "supported"
             }
           ],
           "nativeOperationId": "openai.chat-completions.create",
           "projectionContractId": "gateway.anthropic-messages.v4",
           "projectionContractVersion": "4.0.0",
           "providerIds": [
-            "openai"
+            "deepinfra"
           ],
           "publicModelId": "fixture-chat",
           "readyProviderIds": [
-            "openai"
+            "deepinfra"
           ],
           "requestContractId": "anthropic.messages.request.v2",
           "routingStrategyId": "routing.single.v1",
@@ -1337,21 +1357,24 @@
           "clientProfile": {
             "contextWindowTokens": 400000,
             "fidelityModes": [
-              "strict"
+              "strict",
+              "best_effort"
             ],
             "providerDialectIds": [
               "openai.responses"
             ],
-            "reasoningEfforts": [],
+            "reasoningEfforts": [
+              "medium"
+            ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.responses.conversation",
           "continuationPolicyId": "preserve-provider-state",
           "deploymentIds": [
-            "openai-responses--gpt-5.3-codex--default"
+            "openai-responses--chat-latest--default"
           ],
           "enabled": true,
           "gatewayStatus": "routeable",
@@ -1389,35 +1412,28 @@
           "clientProfile": {
             "contextWindowTokens": 400000,
             "fidelityModes": [
-              "strict"
+              "strict",
+              "best_effort"
             ],
             "providerDialectIds": [
               "openai.responses"
             ],
             "reasoningEfforts": [
-              "none",
-              "low",
-              "medium",
-              "high",
-              "xhigh"
+              "medium"
             ],
             "reasoningModes": [],
-            "reasoningSummaries": [
-              "auto",
-              "concise",
-              "detailed"
-            ],
             "toolNamespaceModes": [
-              "strict"
+              "strict",
+              "best_effort"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.responses.conversation",
           "continuationPolicyId": "preserve-provider-state",
           "deploymentIds": [
-            "openai-responses--gpt-5.3-codex--default"
+            "openai-responses--chat-latest--default"
           ],
           "enabled": true,
           "gatewayStatus": "routeable",
@@ -1462,19 +1478,17 @@
               "openai.responses"
             ],
             "reasoningEfforts": [
-              "high",
-              "low",
               "medium"
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 400000,
           "continuationDomainId": "openai.responses.conversation",
           "continuationPolicyId": "preserve-provider-state",
           "deploymentIds": [
-            "openai-responses--gpt-5.3-codex--default"
+            "openai-responses--chat-latest--default"
           ],
           "enabled": true,
           "gatewayStatus": "routeable",
@@ -1529,8 +1543,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1593,8 +1607,8 @@
               "best_effort"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1653,8 +1667,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1720,8 +1734,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1785,8 +1799,8 @@
               "best_effort"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1846,8 +1860,8 @@
               "adaptive"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1000000,
           "continuationDomainId": "anthropic.messages.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1902,8 +1916,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -1961,8 +1975,8 @@
               "best_effort"
             ]
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -2017,8 +2031,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -2072,8 +2086,8 @@
             ],
             "reasoningModes": []
           },
-          "configurationContentDigest": "sha256:4920d2663a3dbe33992fa9ee34f9f901215d647fd93739d475bedf63ddb5249a",
-          "configurationRevision": "sha256:8fe7f375a6639cf1524ea8c3c22806c36889d97a8f7c9df8d30a9ea02e8b1f3d",
+          "configurationContentDigest": "sha256:a9c6b046641d2e08fb33335005f679f4acf0b38d22349d976c7e96ea5e7310ee",
+          "configurationRevision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
           "contextWindowTokens": 1048576,
           "continuationDomainId": "google.generate-content.conversation",
           "continuationPolicyId": "canonical-history",
@@ -2111,9 +2125,9 @@
       ],
       "deployments": [
         {
-          "contextWindowTokens": 400000,
-          "deploymentId": "openai-chat-completions--chat-latest--default",
-          "endpointId": "openai-chat-completions--chat-latest",
+          "contextWindowTokens": 1048576,
+          "deploymentId": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
+          "endpointId": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash",
           "groups": [
             {
               "addressable": true,
@@ -2134,19 +2148,23 @@
               "publicModelId": "fixture-chat"
             }
           ],
-          "nativeBatch": false,
-          "providerApiId": "openai-chat-completions",
-          "providerId": "openai",
+          "nativeBatch": true,
+          "providerApiId": "deepinfra-chat-completions",
+          "providerId": "deepinfra",
           "ready": true,
           "reasoningEfforts": [
-            "medium"
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
           ],
-          "upstreamModelId": "chat-latest"
+          "upstreamModelId": "XiaomiMiMo/MiMo-V2.6-Flash"
         },
         {
           "contextWindowTokens": 400000,
-          "deploymentId": "openai-responses--gpt-5.3-codex--default",
-          "endpointId": "openai-responses--gpt-5.3-codex",
+          "deploymentId": "openai-responses--chat-latest--default",
+          "endpointId": "openai-responses--chat-latest",
           "groups": [
             {
               "addressable": true,
@@ -2172,13 +2190,9 @@
           "providerId": "openai",
           "ready": true,
           "reasoningEfforts": [
-            "none",
-            "low",
-            "medium",
-            "high",
-            "xhigh"
+            "medium"
           ],
-          "upstreamModelId": "gpt-5.3-codex"
+          "upstreamModelId": "chat-latest"
         },
         {
           "contextWindowTokens": 1000000,
@@ -2305,5 +2319,5 @@
       "unreviewed_routes": []
     }
   },
-  "caseDigest": "e3d7de6f1b7eb07fdb5a6fca36cd47f1f25d68b1c4df8f871b0024b2763d5551"
+  "caseDigest": "cb4bb6a34da3cc4d164033b6f2ecb8c8edc2275ad10c49f3b65223e8af13abd8"
 }

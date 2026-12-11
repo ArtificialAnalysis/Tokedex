@@ -10,6 +10,8 @@ import { getInstalledRouterPlan } from '@tokedex/provider-runtime-assets/trusted
 import { readFileSync } from 'node:fs';
 import { generateKeyPairSync } from 'node:crypto';
 import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
+import { testCatalogue } from '../../provider-configuration/src/catalogue-file.fixtures.js';
+import { passthroughModels } from './router.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import * as z from 'zod';
@@ -134,8 +136,18 @@ describe('Router passthrough', () => {
 
   it('uses the client API for a provider with multiple APIs and refuses malformed or catalogue-owned targets', async () => {
     const protocol = 'openai.chat-completions';
-    const provider = providers.find((id) => protocolsFor(id).length > 1 && protocolsFor(id).includes(protocol));
-    assert.ok(provider, 'a provider has multiple eligible APIs');
+    const authority = testCatalogue().compiled;
+    const multiApiProvider = authority.deployments.map(({ providerId }) => providerId).find((id) => {
+      const protocols = providerHostedProtocols(authority.deployments, id, 'passthrough');
+      return protocols.length > 1 && protocols.includes(protocol);
+    });
+    assert.ok(multiApiProvider, 'the fixture exposes multiple eligible APIs on one provider');
+    for (const clientApi of providerHostedProtocols(authority.deployments, multiApiProvider, 'passthrough').filter(isOperatorProtocol)) {
+      const selection = passthroughModels('fixture-unlisted', [multiApiProvider], undefined, clientApi, authority);
+      assert.equal(selection.models.find(({ declaration }) => declaration.provider === multiApiProvider)?.declaration.protocol, clientApi);
+    }
+
+    const { provider } = chatHostingProvider();
     const { deployment } = templateFor(provider, protocol);
     const server = upstream([json('hosted')]);
     const router = new Router({ providers: [provider], fetch: server.fetch, credentials: { [deployment.credentialResolverRef.reference]: 'fixture-provider-key' } });
@@ -194,10 +206,10 @@ describe('Router passthrough', () => {
   it('uses the API remaining in a supplied authority and still refuses bundled upstream ids', async () => {
     const protocol = 'openai.chat-completions';
     const provider = providers.find((id) => {
-      const protocols = protocolsFor(id);
-      return protocols.length > 1 && protocols.includes(protocol);
+      return protocolsFor(id).includes(protocol) && new Set(deployments.filter(({ providerId }) => providerId === id)
+        .map(({ upstreamModelId }) => upstreamModelId)).size > 1;
     });
-    assert.ok(provider, 'a provider has Chat Completions and another eligible API');
+    assert.ok(provider, 'a Chat Completions provider has multiple bundled models');
     const { deployment } = templateFor(provider, protocol);
     const other = deployments.find((candidate) => candidate.providerId === provider && candidate.upstreamModelId !== deployment.upstreamModelId);
     assert.ok(other, 'the bundled provider has another model');

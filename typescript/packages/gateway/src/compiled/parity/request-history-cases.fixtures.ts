@@ -49,6 +49,13 @@ export function nativeRequestHistoryCases({ cells }: NativeData): any[] {
     }
   }
   add(chat, 'chat', 'empty standalone refusal', { messages: history({ role: 'assistant', content: null, refusal: '' }) });
+  for (const [label, index] of [['matching', 0], ['conflicting', 1]] as const) {
+    add(chat, 'responses', `${label} streamed function call index in history`, { messages: [
+      user('Look up a value.'),
+      { role: 'assistant', tool_calls: [{ id: 'call_fixture', type: 'function', index, function: { name: 'lookup', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'call_fixture', content: 'value' },
+    ] }, index === 0 ? undefined : '$.messages');
+  }
   const input = [user('Hello'), { type: 'custom_tool_call', id: 'ctc_fixture', call_id: 'custom-1', name: 'patch', input: 'one two' },
     { type: 'custom_tool_call_output', call_id: 'custom-1', output: 'done' }];
   add(responses, 'messages', 'custom tool history without a current declaration', { input });

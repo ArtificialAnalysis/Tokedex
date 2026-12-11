@@ -19,9 +19,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -41,7 +41,29 @@
                 {
                   "type": "output_text",
                   "text": "yes",
-                  "annotations": []
+                  "annotations": [],
+                  "logprobs": [
+                    {
+                      "token": "yes",
+                      "logprob": -0.12,
+                      "bytes": [
+                        121,
+                        101,
+                        115
+                      ],
+                      "top_logprobs": [
+                        {
+                          "token": "yes",
+                          "logprob": -0.12,
+                          "bytes": [
+                            121,
+                            101,
+                            115
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -57,6 +79,12 @@
             "output_tokens_details": {
               "reasoning_tokens": 0
             }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "openai:responses",
+            "fidelity": "native",
+            "degradations": []
           }
         }
       }
@@ -67,7 +95,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": "Reply yes.",
         "stream": false
       },
@@ -92,6 +120,28 @@
           "content": [
             {
               "annotations": [],
+              "logprobs": [
+                {
+                  "bytes": [
+                    121,
+                    101,
+                    115
+                  ],
+                  "logprob": -0.12,
+                  "token": "yes",
+                  "top_logprobs": [
+                    {
+                      "bytes": [
+                        121,
+                        101,
+                        115
+                      ],
+                      "logprob": -0.12,
+                      "token": "yes"
+                    }
+                  ]
+                }
+              ],
               "text": "yes",
               "type": "output_text"
             }
@@ -114,8 +164,14 @@
           "reasoning_tokens": 0
         },
         "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "openai:responses"
       }
     }
   },
-  "caseDigest": "131c9e92afd356fee6034e9872c78a4d1db874002bf2643aef32c4d51dedeff0"
+  "caseDigest": "ebb3934dc189a49339c4983208b5af88f078e972ebb64392346656098c574956"
 }

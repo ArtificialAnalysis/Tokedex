@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore, type ModelInvocationResult } from '@tokedex/core/ir';
 import { CompiledGroupEngine } from '@tokedex/engine';
-import { restoreBuildValidatedCompiledGroups } from '@tokedex/engine/internal/build-validated-groups';
+import { admitInstalledRouters, restoreBuildValidatedCompiledGroups, restoreBuildValidatedInstalledRouters, type InstalledRouterAuthority } from '@tokedex/engine/internal/build-validated-groups';
+import { sealArtifact, type ModelMetadataArtifact } from '@tokedex/provider-configuration';
+import { compileReviewedModelGroupStrategy } from '@tokedex/provider-configuration/compiler';
 import { testCatalogue } from '../../provider-configuration/src/catalogue-file.fixtures.js';
 import { selectGroup, selectModelGroup, modelGroupTraits, traits } from '../../provider-configuration/src/catalogue-traits.fixtures.js';
 import { testStaticAuthentication } from '../../engine/src/catalogue/compiled-authentication.fixtures.js';
@@ -118,4 +120,62 @@ test('caller-supplied Worker authority keeps full validation rather than the shi
   for (const upstream of runtime.registries.behaviorContract.upstreamCapabilities) {
     assert.deepEqual(shipped.behaviors.getUpstreamCapability(upstream.providerApiId, upstream.upstreamModelId), upstream);
   }
+});
+
+test('precomputed installed routers serve exactly as runtime router admission does', async () => {
+  const runtime = testCatalogue();
+  const composition = createRuntimeComposition(runtime);
+  const dialects = ['anthropic.messages', 'openai.chat-completions', 'openai.responses'];
+  const failures = ['provider-unavailable', 'rate-limited', 'timeout', 'transport-error'] as const;
+  const program = {
+    id: 'fixture-router.intelligence.v1', version: '1.0.0', language: 'strategy-tree.v1' as const,
+    strategy: { pipeline: [{ sort: [{ intelligence: 'desc' as const }] }] },
+    facts: { intelligence: { metric: (runtime.modelMetadata as ModelMetadataArtifact).qualityMetric } },
+    maximumNativeAttempts: 3, fallbackEligibleFailureClasses: [...failures],
+  };
+  const revisionInputs = { catalogueRevision: 'fixture-catalogue-revision', configurationContentDigest: runtime.compiled.contentDigest,
+    modelMetadataContentDigest: composition.modelMetadata!.modelMetadataContentDigest };
+  const routers = sealArtifact('installed-router-authority.v1', {
+    schemaVersion: 'installed-router-authority.v1',
+    facts: { revisionInputs, endpoints: [...new Set(runtime.compiled.deployments.map(({ endpointId }) => endpointId))].map((endpointId) => ({ endpointId, keptSourceDeleted: false })) },
+    strategies: [{ ...program, strategyDigest: compileReviewedModelGroupStrategy(program).strategyDigest }],
+    definitions: [{
+      modelGroupId: 'fixture-intelligence', publicModelId: 'aa/fixture-intelligence', enabled: true, discovery: { listed: true },
+      maxRequestNativeAttempts: 3, fallbackEligibleFailureClasses: [...failures],
+      strategyRef: { modelGroupStrategyId: program.id, modelGroupStrategyVersion: program.version },
+      clientDialectIds: dialects, capabilities: Object.fromEntries(dialects.map((dialect) => [dialect, []])),
+    }],
+    revisionInputs,
+  } satisfies InstalledRouterAuthority & { revisionInputs: unknown });
+  const restored = restoreWorkerArtifact(JSON.parse(JSON.stringify(buildValidatedWorkerArtifact(runtime, routers))) as ReturnType<typeof buildValidatedWorkerArtifact>);
+  const base = () => restoreBuildValidatedCompiledGroups(restored.runtime.compiled, restored.groups, createBuildValidatedRuntimeComposition(restored.runtime));
+  const precomputed = restoreBuildValidatedInstalledRouters(base(), restored.routers!, routers.contentDigest);
+  const admitted = admitInstalledRouters(base(), revisionInputs.catalogueRevision, routers, routers.contentDigest).plan;
+  assert.deepEqual(precomputed.installedRouters, admitted.installedRouters);
+  assert.equal(admitted.installedRouters[0]?.unavailableReason, undefined, 'the fixture router resolves');
+  assert.ok(restored.routers!.modelGroups.some((entry) => entry.efforts !== undefined), 'the fixture router ranks per effort');
+  assert.deepEqual(precomputed.modelGroups, admitted.modelGroups);
+  const engine = (plan: typeof admitted) => {
+    const calls: unknown[] = [];
+    return { calls, engine: new CompiledGroupEngine(plan.input, plan.createComposition(), {
+      authentication: testStaticAuthentication(), continuationStore: createInMemoryContinuationLeaseStore(),
+      fetchImpl: async (input, init) => {
+        calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+        return Response.json({ error: { message: 'offline', type: 'server_error', code: 'service_unavailable' } }, { status: 503 });
+      },
+    }) };
+  };
+  const shipped = engine(precomputed), ordinary = engine(admitted);
+  assert.deepEqual(shipped.engine.modelGroups(), ordinary.engine.modelGroups());
+  assert.deepEqual(shipped.engine.routes(), ordinary.engine.routes());
+  for (const clientDialectId of dialects) {
+    const address = { tenantId: runtime.compiled.tenantId, clientDialectId, publicModelId: 'aa/fixture-intelligence' };
+    for (const request of [{ model: address.publicModelId, input: 'hello' }, { model: address.publicModelId, input: 'hello', reasoning: { effort: 'high' as const } }]) {
+      const outcome = async (target: ReturnType<typeof engine>) => target.engine.respond(address, request, { ownerKey: 'router-owner' })
+        .then(() => 'served', (error: unknown) => error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+      assert.equal(await outcome(shipped), await outcome(ordinary));
+    }
+  }
+  assert.ok(ordinary.calls.length > 0, 'the router reached upstream members');
+  assert.deepEqual(shipped.calls, ordinary.calls, 'precomputed rankings try the same members with the same wire requests');
 });

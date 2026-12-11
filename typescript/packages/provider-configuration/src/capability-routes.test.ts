@@ -6,7 +6,7 @@ import { compileTestWithGroups, withXaiFileRoute, XAI_CHAT_GROUP as CHAT, XAI_FI
 import { referencedGroupIds } from './group-references.js';
 import type { DeploymentGroup } from './schemas.js';
 
-// The test catalogue's xAI Chat Group, with production's file route added.
+// The test catalogue's xAI Chat Group, with a file route added.
 const compileWith = (edit: (groups: DeploymentGroup[]) => DeploymentGroup[] = (groups) => groups) => compileTestWithGroups((groups) => edit(withXaiFileRoute(groups)));
 
 const routing = (groupId: string, capabilityRoutes: DeploymentGroup['routing']['capabilityRoutes']) => (groups: DeploymentGroup[]) => groups.map((group) => {
@@ -44,4 +44,15 @@ test('a capability route reaches only the same model on the same interface, thro
   refuse(routing('xai-fixture-xai-chat-responses', [ROUTE]), /routes requests whose history the router keeps/);
   // Without the route nothing reaches the target.
   refuse(routing(CHAT, undefined), /Unreachable Deployment Group xai-fixture-xai-chat-chat-file-input/);
+});
+
+test('a provider availability route retains both transports under the same model and client API', () => {
+  const alternate = (target: string) => (groups: DeploymentGroup[]) => routing(CHAT, undefined)(withXaiFileRoute(groups)).map((group) =>
+    group.groupId === CHAT ? { ...group, routing: { ...group.routing, whenUnavailableGroupId: target } } : group);
+  const compiled = compileTestWithGroups(alternate(FILES));
+  assert.equal(compiled.deploymentGroups.find((group) => group.groupId === CHAT)?.routing.whenUnavailableGroupId, FILES);
+  assert.ok(referencedGroupIds(compiled).has(FILES));
+  assert.equal(validateCompiledProviderConfiguration(compiled).contentDigest, compiled.contentDigest);
+  assert.throws(() => compileTestWithGroups(alternate(CHAT)), /must be reached only through the route/);
+  assert.throws(() => compileTestWithGroups(alternate('missing-group')), /routes unavailable provider to unknown Group/);
 });

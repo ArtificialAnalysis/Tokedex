@@ -321,61 +321,15 @@ async fn inline_image_preparation_refuses_private_urls_and_preserves_provider_fi
 fn routed_authority() -> (Value, String) {
     let catalogue = Catalogue::bundled().unwrap();
     let mut authority = catalogue.compiled().clone();
-    let groups = authority["deploymentGroups"].as_array().unwrap();
-    let admits = |group: &Value, capability: &str| {
-        group["capabilities"]
-            .as_array()
-            .is_some_and(|capabilities| capabilities.iter().any(|held| held == capability))
-    };
-    // The Group this picks has to serve every carrier the case sends, on both
-    // stream values, or the pick drifts onto a member that cannot. The
-    // tool-pdf carrier sends a function_call and a function_call_output
-    // carrying the PDF, so the helper the input.file route points at binds the
-    // function roundtrip as well as the file input; both the addressable Group
-    // and that helper stream, because every carrier runs twice. Requiring only
-    // that an input.file route exists picks the first chat Group that routes
-    // files at all, and a Group whose helper binds no tool capability serves
-    // that route just as well. The helper is resolved inside the predicate for
-    // that reason: its capabilities decide the pick, not just its existence.
-    let routes_files_for_tools = |group: &Value| {
-        group["routing"]["capabilityRoutes"]
-            .as_array()
-            .is_some_and(|routes| {
-                routes.iter().any(|route| {
-                    route["capabilityId"] == "input.file"
-                        && groups.iter().any(|helper| {
-                            helper["groupId"] == route["groupId"]
-                                && admits(helper, "tools.function-roundtrip")
-                                && admits(helper, "streaming.lifecycle")
-                        })
-                })
-            })
-    };
-    let source = groups
-        .iter()
-        .find(|group| {
-            group["enabled"] == true
-                && group["addressable"] != false
-                && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
-                && admits(group, "streaming.lifecycle")
-                && routes_files_for_tools(group)
-        })
-        .unwrap()
-        .clone();
-    let helper = source["routing"]["capabilityRoutes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|route| route["capabilityId"] == "input.file")
-        .unwrap()["groupId"]
-        .clone();
     let model = "fixture-routed-attachments".to_owned();
-    for group in authority["deploymentGroups"].as_array_mut().unwrap() {
-        if group["groupId"] == source["groupId"] || group["groupId"] == helper {
-            group["publicModelId"] = json!(model);
-        }
-    }
+    // The tool-pdf carrier also carries a function roundtrip.
+    common::author_file_route(&mut authority, &model, |helper| {
+        helper["capabilities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|capability| capability == "tools.function-roundtrip")
+    });
     common::narrow_authority(&mut authority, &[&model]);
     (authority, model)
 }
@@ -387,7 +341,9 @@ async fn capability_routes_read_tool_and_prompt_files_but_keep_images_and_text_o
             let transport = Arc::new(Replay::default());
             let router = Router::new(RouterOptions {
                 authority: Some(authority.clone()),
-                credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+                credentials: Some(Arc::new(|name: &str| {
+                    (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+                })),
                 transport: Some(transport.clone()),
                 ..Default::default()
             })

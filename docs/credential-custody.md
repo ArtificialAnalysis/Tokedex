@@ -182,19 +182,26 @@ That verifier cannot recover the bearer.
 ### Node quick start and repository Docker Compose
 
 `npm start`, `pnpm start`, and both repository Compose stacks use the same
-gateway-owned initialization. The gateway reads a supplied `TOKEDEX_MASTER_KEY`
-first, otherwise loads `master-key` under the state directory. For a fresh
-store with neither, it generates the key and creates the file atomically with
-owner-only permissions. Supplied values are also saved for later starts.
-An existing store without a saved file requires its original key or an explicit
-replacement through `TOKEDEX_MASTER_KEY`.
+gateway-owned initialization. With `TOKEDEX_MASTER_KEY_SAVE` on (the default),
+the gateway reads a supplied `TOKEDEX_MASTER_KEY` first, otherwise loads
+`master-key` under the state directory. For a fresh store with neither, it
+generates the key and creates the file atomically with owner-only permissions.
+Supplied values are also saved for later starts. An existing store without a
+saved file requires its original key or an explicit replacement through
+`TOKEDEX_MASTER_KEY`.
+
+With `TOKEDEX_MASTER_KEY_SAVE=off`, the gateway never reads or writes
+`master-key` and never generates or shows a key. A fresh store requires
+`TOKEDEX_MASTER_KEY`. Later starts without it check sign-ins against the stored
+verifier, and require the verifier root the store was made with. See
+[Master key](hardening.md#master-key).
 
 Node's default path is `~/.tokedex/master-key`. Docker uses
 `/home/node/.tokedex/master-key`, in `gateway-data` for the default stack and
 `state-data` for shared Compose. Every shared replica mounts the same file.
 Include it in private state backups.
 
-After listening, Node quick start shows the key in an interactive terminal
+With saving on, after listening, Node quick start shows the key in an interactive terminal
 outside CI and copies it when a clipboard tool is available. Docker writes it
 to gateway startup logs unless `CI` is set. A detached stack can read that
 notice with `docker compose logs gateway`.
@@ -250,10 +257,12 @@ tokedex-gateway master-key rotate
 ```
 
 Same contract as first run — the new key is either **supplied** via
-`TOKEDEX_MASTER_KEY` or **shown once and confirmed by re-entry**, and the
+`TOKEDEX_MASTER_KEY` or **shown once and confirmed by re-entry** (with
+`TOKEDEX_MASTER_KEY_SAVE=off`, only supplied), and the
 confirmation happens *before* anything is written, so a fumbled re-entry costs a
-re-run and leaves the existing key in force. A successful rotation also updates an
-existing saved `master-key` file. Save the supplied key **before**
+re-run and leaves the existing key in force. With saving on, a successful
+rotation also updates an existing saved `master-key` file; with it off, rotation
+saves nothing. Save the supplied key **before**
 running the command: it is deliberately never printed back, so a key that lived
 only inside a command substitution is gone the moment the shell line ends — and
 the old one no longer works. "No terminal" means **either end**: with stdout

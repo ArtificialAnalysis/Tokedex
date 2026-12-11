@@ -61,15 +61,116 @@ describe('Converse request encoding', () => {
     const fields: readonly [Partial<CanonicalResponseRequest>, string][] = [
       [{ seed: 7 }, '$.seed'], [{ topK: 40 }, '$.topK'], [{ frequencyPenalty: 0.5 }, '$.frequencyPenalty'],
       [{ presencePenalty: 0.5 }, '$.presencePenalty'], [{ logprobs: { topLogprobs: 2 } } as never, '$.logprobs'],
-      [{ logitBias: { a: 1 } }, '$.logitBias'], [{ metadata: { k: 'v' } }, '$.metadata'], [{ store: true }, '$.store'],
+      [{ logitBias: { a: 1 } }, '$.logitBias'], [{ store: true }, '$.store'],
       [{ reasoning: { effort: 'low' } }, '$.reasoning'], [{ text: { format: { type: 'json_object' } } }, '$.text.format'],
-      [{ promptCache: { key: 'k' } } as never, '$.promptCache'], [{ candidateCount: 2 }, '$.candidateCount'],
+      [{ candidateCount: 2 }, '$.candidateCount'],
       [{ parallelToolCalls: false }, '$.parallelToolCalls'], [{ include: ['message.output_text.logprobs'] }, '$.include'],
       [{ streamOptions: { includeUsage: false } }, '$.streamOptions.includeUsage'], [{ user: 'u' }, '$.user'],
     ];
     for (const [extra, path] of fields) refused(request('hi', extra), path);
     // Asking for encrypted reasoning asks for nothing: Converse returns its signatures.
     assert.equal(analyzeConverseRequest(request('hi', { include: ['reasoning.encrypted_content'] })).fidelity, 'native');
+  });
+
+  it('ignores the request label Codex sends on the Responses dialect and refuses every other wire extension', () => {
+    const extended = (extensions: NonNullable<CanonicalResponseRequest['extensions']>) => request('hi', { extensions });
+    assert.equal(analyzeConverseRequest(extended({ 'openai.responses': { client_metadata: { session_id: 'fixture' } } })).fidelity, 'native');
+    refused(extended({ 'openai.responses': { client_metadata: {}, unknown_field: true } }), '$.extensions');
+    refused(extended({ 'fixture.dialect': { client_metadata: {} } }), '$.extensions');
+  });
+
+  it('drops a prompt-cache hint at best effort, reported, and refuses it under strict', () => {
+    const hinted = request('hi', { promptCache: { key: 'k' } });
+    const code = 'provider.degradation.bedrock.prompt_cache_hint_omitted';
+    const strict = analyzeConverseRequest(hinted);
+    assert.equal(strict.fidelity, 'unsupported');
+    assert.deepEqual(strict.issues.map(({ code: reported, path }) => [reported, path]), [[code, '$.promptCache']]);
+    assert.throws(() => encode(hinted), FidelityError);
+    const dropped = analyzeConverseRequest(hinted, BEDROCK_CONVERSE_PROFILE, 'best_effort');
+    assert.deepEqual(dropped.issues, []);
+    assert.deepEqual(dropped.degradations.map((entry) => [entry.code, entry.path, entry.action]), [[code, '$.promptCache', 'omit']]);
+    assert.deepEqual(encode(hinted, {}, 'best_effort'), encode(request('hi')));
+  });
+
+  it('drops what a Messages caller sends for Anthropic alone at best effort, reported, and refuses it under strict', () => {
+    const breakpoint = { promptCacheBreakpoint: { type: 'prompt_cache_breakpoint' } } as const;
+    const history = (marked: boolean): CanonicalResponseRequest => {
+      const mark = marked ? breakpoint : {};
+      return request([
+        { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'Be brief.', ...mark }] },
+        { type: 'message', role: 'user', content: [
+          { type: 'input_text', text: 'go', ...mark },
+          { type: 'input_image', source: { type: 'base64', mediaType: 'image/png', data: 'iVBORw0K' }, ...mark },
+        ] },
+        { type: 'function_call', assistantMessageId: 'am_1', callId: 'c1', callIdSource: 'provider', name: 'lookup', arguments: '{}' },
+        { type: 'function_call_output', callId: 'c1', output: [{ type: 'input_text', text: 'ok', ...mark }], ...mark },
+      ] as InputItem[], { tools: [{ ...tool, ...mark }] });
+    };
+    const cases: readonly [CanonicalResponseRequest, CanonicalResponseRequest, string, string][] = [
+      [request('hi', { providerOptions: { anthropic: { betas: ['fixture-beta'] } } }), request('hi'), 'public_beta_omitted', '$.providerOptions.anthropic.betas'],
+      [history(true), history(false), 'cache_control_omitted', '$.promptCacheBreakpoint'],
+      [request('hi', { metadata: { user_id: 'fixture' } }), request('hi'), 'request_metadata_omitted', '$.metadata'],
+      [request('hi', { contextManagement: [{ type: 'clear_thinking_20251015' }] }), request('hi'), 'context_management_noop', '$.contextManagement'],
+    ];
+    for (const [sent, bare, name, path] of cases) {
+      const code = `provider.degradation.bedrock.${name}`;
+      assert.deepEqual(analyzeConverseRequest(sent).issues.map((issue) => [issue.code, issue.path]), [[code, path]]);
+      assert.throws(() => encode(sent), FidelityError, name);
+      const dropped = analyzeConverseRequest(sent, BEDROCK_CONVERSE_PROFILE, 'best_effort');
+      assert.deepEqual([dropped.issues, dropped.degradations.map((entry) => [entry.code, entry.path])], [[], [[code, path]]]);
+      assert.deepEqual(encode(sent, {}, 'best_effort'), encode(bare));
+    }
+    refused(request('hi', { providerOptions: { anthropic: { container: 'fixture' } } }), '$.providerOptions.anthropic');
+  });
+
+  it('sends an instruction inside the conversation as text in the user turn beside it at best effort, and refuses it under strict', () => {
+    const user = (content: string): InputItem => ({ type: 'message', role: 'user', content });
+    const system = (content: string): InputItem => ({ type: 'message', role: 'system', content });
+    const assistant = (id: string): InputItem => ({ type: 'message', role: 'assistant', assistantMessageId: id, content: 'ok' });
+    const call: InputItem[] = [
+      { type: 'function_call', assistantMessageId: 'am_c', callId: 'c1', callIdSource: 'provider', name: 'lookup', arguments: '{}' },
+      { type: 'function_call_output', callId: 'c1', output: 'found' },
+    ];
+    const result = { toolResult: { toolUseId: 'c1', content: [{ text: 'found' }] } };
+    const code = 'provider.degradation.bedrock.non_leading_instruction_hoisted';
+    const turns = (input: readonly InputItem[]) => {
+      const sent = request(input, { tools: [tool] });
+      assert.deepEqual(analyzeConverseRequest(sent).issues.map((issue) => [issue.code, issue.path]), [[code, '$.input']]);
+      assert.throws(() => encode(sent), FidelityError);
+      assert.deepEqual(analyzeConverseRequest(sent, BEDROCK_CONVERSE_PROFILE, 'best_effort').degradations.map((entry) => entry.code), [code]);
+      const body = encode(sent, {}, 'best_effort') as { system?: unknown; messages: { role: string; content: unknown[] }[] };
+      return { system: body.system, messages: body.messages.map(({ role, content }) => [role, content]) };
+    };
+    const turn = (role: string, ...texts: string[]) => [role, texts.map((text) => ({ text }))];
+    // After the user's last message, as Claude Code sends one.
+    assert.deepEqual(turns([system('Lead.'), user('a'), system('Later.')]), { system: [{ text: 'Lead.' }], messages: [turn('user', 'a', 'Later.')] });
+    assert.deepEqual(turns([user('a'), system('Later.'), assistant('am_1'), user('b')]), { system: undefined, messages: [turn('user', 'a', 'Later.'), turn('assistant', 'ok'), turn('user', 'b')] });
+    assert.deepEqual(turns([user('a'), assistant('am_1'), system('Later.'), user('b')]), { system: undefined, messages: [turn('user', 'a'), turn('assistant', 'ok'), turn('user', 'Later.', 'b')] });
+    // Tool results come first in their turn.
+    const afterCall = [turn('user', 'a'), ['assistant', [{ toolUse: { toolUseId: 'c1', name: 'lookup', input: {} } }]], ['user', [result, { text: 'Later.' }]]];
+    assert.deepEqual(turns([user('a'), call[0]!, system('Later.'), call[1]!]), { system: undefined, messages: afterCall });
+    assert.deepEqual(turns([user('a'), ...call, system('Later.')]), { system: undefined, messages: afterCall });
+    // A trailing assistant turn is a prefill, which a user turn would end.
+    assert.deepEqual(turns([user('a'), assistant('am_1'), system('Later.')]), { system: [{ text: 'Later.' }], messages: [turn('user', 'a'), turn('assistant', 'ok')] });
+    // Blank text is not sent: Converse refuses it.
+    assert.deepEqual(turns([user('a'), system(' ')]), { system: undefined, messages: [turn('user', 'a')] });
+  });
+
+  it('sends no blank assistant text, which Converse refuses, beside a tool call or alone', () => {
+    const blank = (content: string): InputItem => ({ type: 'message', role: 'assistant', assistantMessageId: 'am_1', content });
+    const call: InputItem[] = [
+      { type: 'function_call', assistantMessageId: 'am_1', callId: 'c1', callIdSource: 'provider', name: 'lookup', arguments: '{}' },
+      { type: 'function_call_output', callId: 'c1', output: 'found' },
+    ];
+    const history = (content: readonly InputItem[]) => encode(request([{ type: 'message', role: 'user', content: 'a' }, ...content, ...call], { tools: [tool] }));
+    for (const content of ['', ' \n']) assert.deepEqual(history([blank(content)]), history([]));
+    assert.notDeepEqual(history([blank('Looking.')]), history([]));
+  });
+
+  it('treats a hint or reasoning control with no member set as asking for nothing', () => {
+    for (const extra of [{ reasoning: {} }, { reasoning: { effort: null } }, { promptCache: { key: null } }] as never[]) {
+      assert.equal(analyzeConverseRequest(request('hi', extra)).fidelity, 'native');
+    }
   });
 
   it('refuses remote and unsupported images, and files', () => {

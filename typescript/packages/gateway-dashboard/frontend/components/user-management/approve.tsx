@@ -169,10 +169,17 @@ function rowText(row: BindingRow): string {
   return `${row.kind === 'removed' ? 'was ' : ''}${roleName(binding.role)}, ${bindingBudgetText(binding)}`;
 }
 
+/** The group's key, after the name its provider pushed for it when that differs. */
+function GroupName({ row }: { readonly row: BindingRow }) {
+  const name = (row.after ?? row.before)?.groupName;
+  const key = escapedGroupName(row.group);
+  return name === undefined || name === row.group ? <strong className="mono">{key}</strong> : <><strong>{escapedGroupName(name)}</strong> (<span className="mono">{key}</span>)</>;
+}
+
 function Rows({ rows, providerName }: { readonly rows: readonly BindingRow[]; readonly providerName: (providerId: string) => string }) {
   return <ul className="approve-rows">
     {rows.map((row) => <li key={`${row.providerId}/${row.group}`}>
-      <strong className="mono">{escapedGroupName(row.group)}</strong> ({providerName(row.providerId)}): {rowText(row)}
+      <GroupName row={row} /> ({providerName(row.providerId)}): {rowText(row)}
       <Chips row={row} providerName={providerName} />
     </li>)}
   </ul>;

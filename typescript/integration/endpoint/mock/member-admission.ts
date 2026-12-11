@@ -16,7 +16,10 @@ import {
 import { COPILOT_REASONING_EFFORT } from "./copilot-admission.ts";
 import type { MatrixCell } from "../matrix/cells.ts";
 
-type Cell = Pick<MatrixCell, "client" | "scenario" | "protocol" | "fidelity">;
+type Cell = Pick<
+  MatrixCell,
+  "client" | "scenario" | "protocol" | "fidelity" | "reasoningToolEffort"
+>;
 
 const SHELL_TOOL = Object.freeze({
   type: "function" as const,
@@ -39,6 +42,8 @@ const EFFORT_FORWARDING_CLIENTS: ReadonlySet<string> = new Set([
 
 /** The effort a Chat client states on every request, if any. */
 function statedEffort(cell: Cell, reasoningEffort: string | undefined) {
+  if (cell.client === "curl" && cell.reasoningToolEffort !== undefined)
+    return cell.reasoningToolEffort;
   // Copilot CLI states medium without --effort.
   if (cell.client === "copilot-cli")
     return reasoningEffort ?? COPILOT_REASONING_EFFORT;

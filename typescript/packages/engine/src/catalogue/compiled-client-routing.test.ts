@@ -29,7 +29,9 @@ function fixture(compatibleMessages = false) {
       && operation.effectiveBehaviorBindings.every((binding) => !fallbackContracts.has(binding.behaviorContractId))
       && (!needsFunctionRoundtrip || operation.effectiveBehaviorBindings.some(({ behaviorContractId }) => ceiling.has(behaviorContractId) && functionContracts.has(behaviorContractId))))
       && (!compatibleMessages || projection.nativeProtocolId !== 'anthropic.messages' || row.providerId !== ANTHROPIC_MESSAGES_PROFILE.provider)
-      && row.credentialResolverRef.kind === 'environment' && Object.keys(row.slotResolverRefs ?? {}).length === 0)!;
+      && row.credentialResolverRef.kind === 'environment'
+      && (Object.keys(row.slotResolverRefs ?? {}).length === 0 || (compatibleMessages && projection.nativeProtocolId === 'anthropic.messages'
+        && row.operations.some((operation) => operation.authProfile?.type === 'api-key'))))!;
     assert.ok(deployment, `installed native projection ${projection.projectionContractId} needs an executable fixture`);
     const authored = source.tenantConfiguration.deployments.find((row) => row.deploymentId === deployment.deploymentId)!;
     const operation = deployment.operations.find((row) => row.nativeOperationId === projection.nativeOperationId)!;

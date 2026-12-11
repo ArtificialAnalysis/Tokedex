@@ -47,5 +47,5 @@
       "message": "invalid request body: $.messages[0].content: expected a string or an array of content blocks"
     }
   },
-  "caseDigest": "28cc699d72333825369d7765ffd2857a2105d027116f8dbeab6ecd595b46b366"
+  "caseDigest": "848e384a3f0090241d08d6ed1aae1656cc39550097cac2c90520603786dfa34e"
 }

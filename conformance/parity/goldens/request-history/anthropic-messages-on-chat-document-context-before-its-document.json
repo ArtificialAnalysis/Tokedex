@@ -40,11 +40,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.text_file_inlined\",\"path\":\"$.input[0].content[0]\",\"feature\":\"text file\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions has no text-file part, so one text file is sent as text inside a <file> tag.\"},{\"code\":\"provider.openai.document_context_inlined\",\"path\":\"$.input[0].content[0].extensions.anthropic.messages.context\",\"feature\":\"document context\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions has no document context field, so one document's context is sent as text just before the document.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"openai:chat_completions\"}",
-          "x-tokedex-model": "chat-latest",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.text_file_inlined\",\"path\":\"$.input[0].content[0]\",\"feature\":\"text file\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions has no text-file part, so one text file is sent as text inside a <file> tag.\"},{\"code\":\"provider.openai.document_context_inlined\",\"path\":\"$.input[0].content[0].extensions.anthropic.messages.context\",\"feature\":\"document context\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions has no document context field, so one document's context is sent as text just before the document.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -71,9 +71,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "chat-latest",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "messages": [
           {
             "role": "user",
@@ -126,5 +126,5 @@
       }
     }
   },
-  "caseDigest": "eaac5f4baa6ba27b53a8f8bcb4d9ab0d24763558e11667ebcaecb0251976ba72"
+  "caseDigest": "2a2e49aa4010a02b34c9f1c4a9c1d19ce9c6121fca190646a91620f04e1de200"
 }

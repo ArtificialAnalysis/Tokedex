@@ -31,6 +31,16 @@ pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, Ro
         .flatten()
         .filter(|message| message["role"] == "assistant")
     {
+        // A completed function call can echo the same index it had in the stream.
+        if assistant["tool_calls"].as_array().is_some_and(|calls| {
+            calls.iter().enumerate().any(|(position, call)| {
+                call.get("index").is_some_and(|index| {
+                    call["type"] != "function" || index.as_f64() != Some(position as f64)
+                })
+            })
+        }) {
+            unrepresentable = true;
+        }
         for (field, value) in assistant.as_object().into_iter().flatten() {
             match field.as_str() {
                 "role" | "content" | "tool_calls" | "refusal" => {}
@@ -61,6 +71,9 @@ pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, Ro
         decoded.raw_request["tools"].as_array(),
     ) {
         for (tool, raw) in tools.iter_mut().zip(authored) {
+            if let Some(strict) = raw["function"]["strict"].as_bool() {
+                tool["strict"] = json!(strict);
+            }
             match raw["function"].get("parameters") {
                 None => {
                     tool.as_object_mut()
@@ -95,7 +108,9 @@ fn now_seconds() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
-fn validate_projection(response: &Value) -> Result<(), RouterError> {
+/// `streamed`: the chunks were already sent in the order they arrived, so text after a tool call
+/// and plain reasoning after text kept their place.
+fn validate_projection(response: &Value, streamed: bool) -> Result<(), RouterError> {
     if response.get("error").is_some_and(|value| !value.is_null()) {
         return Err(bad("$.error", "response error has no Chat carrier"));
     }
@@ -114,7 +129,10 @@ fn validate_projection(response: &Value) -> Result<(), RouterError> {
         let allowed: &[&str] =
             match item["type"].as_str() {
                 Some("reasoning") => {
-                    if lane > 0 {
+                    let plain = item.get("providerState").is_none()
+                        && item.get("encryptedContent").is_none()
+                        && item["summary"].as_array().is_none_or(Vec::is_empty);
+                    if lane > 0 && !(streamed && plain) {
                         return Err(bad("$.output", "interleaved reasoning has no Chat carrier"));
                     }
                     if item.get("encryptedContent").is_some() {
@@ -141,7 +159,7 @@ fn validate_projection(response: &Value) -> Result<(), RouterError> {
                     &["anthropic.thinking", "minimax.thinking"]
                 }
                 Some("message") if item["role"] == "assistant" => {
-                    if lane > 1 || item.get("name").is_some() {
+                    if lane > 1 && !streamed || item.get("name").is_some() {
                         return Err(bad("$.output", "message order or name has no Chat carrier"));
                     }
                     lane = 1;
@@ -164,10 +182,10 @@ fn validate_projection(response: &Value) -> Result<(), RouterError> {
                                 "foreign content extensions have no Chat carrier",
                             ));
                         }
-                        if part["logprobs"]
-                            .as_array()
-                            .is_some_and(|tokens| !tokens.is_empty())
-                            && part.pointer("/extensions/openai.chat/logprobs").is_none()
+                        if part["logprobs"].as_array().is_some_and(|tokens| {
+                            !tokens.is_empty()
+                                && crate::canonical::chat_logprobs_from_tokens(tokens).is_none()
+                        }) && part.pointer("/extensions/openai.chat/logprobs").is_none()
                         {
                             return Err(bad(
                                 "$.logprobs",
@@ -286,13 +304,14 @@ pub fn encode_chat_response(
     model: &str,
 ) -> Result<ChatCompletion, RouterError> {
     let value = serial(response)?;
-    validate_projection(&value)?;
+    validate_projection(&value, false)?;
     let mut refusal = String::new();
     let mut text = String::new();
     let mut reasoning = String::new();
     let mut calls = Vec::new();
     let mut group = None;
     let mut logprobs = Value::Null;
+    let mut tokens = Vec::new();
     for item in value["output"].as_array().into_iter().flatten() {
         if let Some(id) = item["assistantMessageId"].as_str() {
             if group.is_some_and(|g| g != id) {
@@ -314,9 +333,13 @@ pub fn encode_chat_response(
                                 text.push_str(part["text"].as_str().unwrap_or(""));
                                 if let Some(probs) =
                                     part.pointer("/extensions/openai.chat/logprobs")
+                                    && logprobs.is_null()
                                 {
                                     logprobs = probs.clone();
                                 }
+                                tokens.extend(
+                                    part["logprobs"].as_array().into_iter().flatten().cloned(),
+                                );
                             }
                             Some("refusal") => {
                                 refusal.push_str(part["refusal"].as_str().unwrap_or(""))
@@ -347,6 +370,13 @@ pub fn encode_chat_response(
             _ => return Err(bad("$.output", "item has no Chat carrier")),
         }
     }
+    // Chat's one choice carries every text part's tokens, in order.
+    if logprobs.is_null()
+        && let Some(mapped) =
+            crate::canonical::chat_logprobs_from_tokens(&tokens).filter(|_| !tokens.is_empty())
+    {
+        logprobs = mapped;
+    }
     let mut message = json!({"role":"assistant","content":if text.is_empty()&&(!calls.is_empty()||!refusal.is_empty()){Value::Null}else{json!(text)}});
     if !refusal.is_empty() {
         message["refusal"] = json!(refusal);
@@ -370,6 +400,8 @@ pub struct ChatProjector {
     terminal: bool,
     opening_usage: Option<Value>,
     calls: BTreeMap<String, (u64, bool)>,
+    /// Text parts, by item and content index, whose token logprobs have been sent.
+    logprobs: std::collections::BTreeSet<(String, u64)>,
 }
 impl ChatProjector {
     /// Create a projector for one public Chat operation.
@@ -381,7 +413,39 @@ impl ChatProjector {
             terminal: false,
             opening_usage: None,
             calls: BTreeMap::new(),
+            logprobs: std::collections::BTreeSet::new(),
         }
+    }
+    /// A text event's logprobs as Chat's: verbatim from Chat, else mapped per token.
+    fn part_logprobs(
+        &mut self,
+        event: &Value,
+        verbatim: Option<&Value>,
+    ) -> Result<Option<Value>, RouterError> {
+        let tokens = event["logprobs"]
+            .as_array()
+            .filter(|tokens| !tokens.is_empty());
+        let logprobs = verbatim.cloned().or_else(|| {
+            tokens.and_then(|tokens| crate::canonical::chat_logprobs_from_tokens(tokens))
+        });
+        if logprobs.is_none() && tokens.is_some() {
+            return Err(tokedex_core::errors::FidelityError::new(
+                vec![tokedex_core::ir::unsupported(
+                    "$.stream.logprobs",
+                    "logprobs",
+                    Some("These logprobs have no exact Chat carrier"),
+                )],
+                tokedex_core::errors::FidelityPhase::Response,
+            )
+            .into());
+        }
+        if logprobs.is_some() {
+            self.logprobs.insert((
+                event["itemId"].as_str().unwrap_or("").to_owned(),
+                event["contentIndex"].as_u64().unwrap_or(0),
+            ));
+        }
+        Ok(logprobs)
     }
     fn chunk(&self, delta: Value, reason: Option<&str>) -> Result<ChatChunk, RouterError> {
         decode(
@@ -414,36 +478,29 @@ impl ChatProjector {
         if self.id.as_deref() != value["responseId"].as_str() {
             return Err(bad("$.stream", "unexpected response identity"));
         }
-        if matches!(
-            kind,
-            "response.output_text.delta" | "response.output_text.done"
-        ) && value["logprobs"]
-            .as_array()
-            .is_some_and(|tokens| !tokens.is_empty())
-            && (kind.ends_with(".done")
-                || !value
-                    .pointer("/extensions/openai.chat/logprobs")
-                    .is_some_and(Value::is_object))
-        {
-            return Err(tokedex_core::errors::FidelityError::new(
-                vec![tokedex_core::ir::unsupported(
-                    "$.stream.logprobs",
-                    "logprobs",
-                    Some("Responses logprobs have no exact Chat carrier"),
-                )],
-                tokedex_core::errors::FidelityPhase::Response,
-            )
-            .into());
-        }
         match kind {
             "response.output_text.delta" => {
                 out.push(self.chunk(json!({"content":value["delta"]}), None)?);
-                if let Some(logprobs) = value
+                let verbatim = value
                     .pointer("/extensions/openai.chat/logprobs")
-                    .filter(|probs| probs.is_object())
+                    .filter(|probs| probs.is_object());
+                if let Some(logprobs) = self.part_logprobs(&value, verbatim)? {
+                    let mut chunk = self.chunk(json!({}), None)?;
+                    chunk.choices[0].logprobs = Some(logprobs);
+                    out.push(chunk);
+                }
+            }
+            // Done repeats its deltas' tokens; send them only if no delta did.
+            "response.output_text.done" => {
+                let key = (
+                    value["itemId"].as_str().unwrap_or("").to_owned(),
+                    value["contentIndex"].as_u64().unwrap_or(0),
+                );
+                if !self.logprobs.contains(&key)
+                    && let Some(logprobs) = self.part_logprobs(&value, None)?
                 {
                     let mut chunk = self.chunk(json!({}), None)?;
-                    chunk.choices[0].logprobs = Some(logprobs.clone());
+                    chunk.choices[0].logprobs = Some(logprobs);
                     out.push(chunk);
                 }
             }
@@ -509,7 +566,7 @@ impl ChatProjector {
             }
             "response.completed" | "response.incomplete" => {
                 let response = &value["response"];
-                validate_projection(response)?;
+                validate_projection(response, true)?;
                 let reason = finish(response);
                 out.push(self.chunk(json!({}), Some(reason))?);
                 if response.get("usage").is_some_and(|usage| !usage.is_null()) {
@@ -525,7 +582,6 @@ impl ChatProjector {
             | "response.output_item.done"
             | "response.content_part.added"
             | "response.content_part.done"
-            | "response.output_text.done"
             | "response.reasoning_text.done"
             | "response.reasoning_summary_text.done"
             | "response.reasoning_summary_part.added"

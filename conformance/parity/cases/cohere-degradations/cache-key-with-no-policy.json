@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cohere-degradations/cache-key-with-no-policy",
+  "source": "a Responses caller on Cohere has its prompt-cache hint dropped by default and its tool namespace flattened at best effort, each reported > cache key with no policy",
+  "authority": "differential-cohere-degradations",
+  "credentials": {
+    "COHERE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "cohere/command-a",
+        "input": "Reply ready.",
+        "store": false,
+        "max_output_tokens": 64,
+        "prompt_cache_key": "fixture-session"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "cohere_fixture",
+        "finish_reason": "COMPLETE",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ]
+        },
+        "usage": {
+          "tokens": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

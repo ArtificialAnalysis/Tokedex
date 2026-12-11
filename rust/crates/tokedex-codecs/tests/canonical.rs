@@ -581,6 +581,27 @@ fn opaque_history_preserves_native_payload_keys_and_rejects_foreign_dialects() {
 }
 
 #[test]
+fn xai_takes_no_reasoning_summary_level_and_reports_a_level_it_cannot_honour() {
+    let mut target = policy("openai.responses");
+    target.provider = "xai".into();
+    for summary in [json!("detailed"), json!("concise"), Value::Null] {
+        let request = json!({"model":"invented","input":"hello","fidelity":"best_effort",
+            "reasoning":{"effort":"low","summary":summary}});
+        let wire = encode_request(&request, &target).unwrap();
+        assert_eq!(wire["reasoning"], json!({"effort":"low"}));
+        let request = tokedex_core::ir::CanonicalResponseRequest::from_value(request).unwrap();
+        let report =
+            tokedex_codecs::canonical::analyze_native_request("xai", "openai.responses", &request)
+                .unwrap();
+        let reported = report
+            .degradations
+            .iter()
+            .any(|loss| loss.code == "provider.degradation.xai.reasoning_summary_detailed");
+        assert_eq!(reported, summary != "detailed", "{summary}: {report:?}");
+    }
+}
+
+#[test]
 fn xai_reasoning_has_provider_custody_distinct_segments_and_stream_addresses() {
     let mut p = policy("openai.responses");
     p.provider = "xai".into();
@@ -749,6 +770,50 @@ fn native_chat_stream_keeps_a_call_id_name_and_arguments_that_later_deltas_empty
 }
 
 #[test]
+fn native_chat_stream_starts_a_new_call_when_a_named_delta_reuses_an_index() {
+    assert_eq!(
+        streamed_calls(vec![
+            tool_delta(0, json!("call_a"), json!("write"), json!("{\"a\":1}")),
+            tool_delta(0, json!("call_b"), json!("bash"), json!("{\"b\":2}")),
+        ]),
+        [
+            json!(["call_a", "provider", "write", "{\"a\":1}"]),
+            json!(["call_b", "provider", "bash", "{\"b\":2}"]),
+        ]
+    );
+}
+
+#[test]
+fn native_chat_stream_continues_the_latest_call_at_an_unused_index() {
+    assert_eq!(
+        streamed_calls(vec![
+            tool_delta(0, json!("call_a"), json!("run"), json!("{\"command\":")),
+            tool_delta(1, Value::Null, Value::Null, json!("\"ls\"}")),
+        ]),
+        [json!(["call_a", "provider", "run", "{\"command\":\"ls\"}"])]
+    );
+}
+
+#[test]
+fn native_chat_stream_keeps_text_whole_beside_empty_call_lists() {
+    let mut decoder =
+        NativeStreamDecoder::new(policy("openai.chat-completions"), "upstream".into());
+    for (delta, finish) in [
+        (json!({"content":"One ","tool_calls":[]}), Value::Null),
+        (json!({"content":"answer.","tool_calls":[]}), Value::Null),
+        (json!({}), json!("stop")),
+    ] {
+        decoder
+            .push(&json!({"id":"native","model":"upstream","created":1,"choices":[{"index":0,"delta":delta,"finish_reason":finish}]}))
+            .unwrap();
+    }
+    let (_, response) = decoder.finish().unwrap();
+    let output = response["output"].as_array().unwrap();
+    assert_eq!(output.len(), 1);
+    assert_eq!(output[0]["content"][0]["text"], json!("One answer."));
+}
+
+#[test]
 fn native_chat_stream_lets_the_last_non_empty_call_id_win() {
     assert_eq!(
         streamed_calls(vec![
@@ -910,6 +975,23 @@ fn anthropic_manual_alias_uses_reviewed_tiers_and_adaptive_requires_disclosure()
         bare.get("thinking").is_none(),
         "bare output effort must not imply an adaptive mode"
     );
+}
+
+#[test]
+fn an_anthropic_output_config_without_an_encoded_effort_is_still_refused() {
+    let policy = policy("anthropic.messages");
+    for config in [
+        json!({"format":{"type":"json_schema","schema":{"type":"object"}}}),
+        json!({"effort":"high"}),
+    ] {
+        let request = json!({"model":"invented","input":"hi","maxOutputTokens":64,
+            "providerOptions":{"anthropic":{"outputConfig":config}}});
+        let error = format!("{:?}", encode_request(&request, &policy).unwrap_err());
+        assert!(
+            error.contains("provider options cannot replace canonical request or transport fields"),
+            "{config}: {error}"
+        );
+    }
 }
 
 #[test]
@@ -1621,13 +1703,11 @@ fn mistral_ends_model_length_and_error_turns_on_mistral_only() {
             &json!("incomplete")
         )
     );
-    let failed = completion(json!({"content":"partial"}), &mistral(), "error").unwrap();
-    assert_eq!(
-        (&failed["termination"], &failed["status"]),
-        (
-            &json!({"reason":"error","nativeReason":"error"}),
-            &json!("failed")
-        )
+    // A failed turn is an upstream error a Group may retry, not a response.
+    let failed = completion(json!({"content":"partial"}), &mistral(), "error").unwrap_err();
+    assert!(
+        failed.contains("upstream ended the turn with an error"),
+        "{failed}"
     );
     let generic = completion(
         json!({"content":"partial"}),
@@ -1637,13 +1717,10 @@ fn mistral_ends_model_length_and_error_turns_on_mistral_only() {
     .unwrap();
     assert_eq!(generic["status"], "completed");
     assert_ne!(generic["termination"]["reason"], "error");
-    let streamed_error = streamed(&[json!({"content":"partial"})], "error").unwrap();
-    assert_eq!(
-        (&streamed_error["termination"], &streamed_error["status"]),
-        (
-            &json!({"reason":"error","nativeReason":"error"}),
-            &json!("failed")
-        )
+    let streamed_error = streamed(&[json!({"content":"partial"})], "error").unwrap_err();
+    assert!(
+        streamed_error.contains("upstream ended the turn with an error"),
+        "{streamed_error}"
     );
     let streamed_cut = streamed(&[json!({"content":"cut"})], "model_length").unwrap();
     assert_eq!(
@@ -1927,7 +2004,7 @@ fn mistral_ends_reasoning_incomplete_when_its_latest_thinking_chunk_was_left_ope
 fn mistral_replays_no_thinking_chunk_for_empty_reasoning() {
     let messages = mistral_body(json!({"input":[
         {"type":"message","role":"user","content":"Hi"},
-        {"type":"reasoning","assistantMessageId":"a1","content":[{"type":"reasoning_text","text":""}],"summary":[]},
+        {"type":"reasoning","assistantMessageId":"a1","content":[{"type":"reasoning_text","text":" \n"}],"summary":[]},
         {"type":"message","role":"assistant","assistantMessageId":"a1","content":[{"type":"output_text","text":"Hello.","annotations":[]}]},
         {"type":"reasoning","assistantMessageId":"a2","content":[],"summary":[]},
         {"type":"function_call","assistantMessageId":"a2","callId":"call_1","callIdSource":"provider","name":"lookup","arguments":"{}"}
@@ -2064,7 +2141,280 @@ fn host_behaviours(policy: &NativePolicy) -> Value {
             outcome(stream(json!({"content":null,"tool_calls":[streamed_call]}), "tool_calls").map(arguments)),
         ],
         "requestFields": reasons,
+        "kimiToolCallIds": outcome(body(kimi_code_history()).map(|body| sent_call_ids(&body))),
     })
+}
+
+// Kimi Code sends the model's own `functions.Write:0` back as `functions_Write_0`.
+fn kimi_code_history() -> Value {
+    json!({"input":[
+        {"type":"message","role":"user","content":"Write it, then run it."},
+        {"type":"function_call","assistantMessageId":"a1","callId":"functions_Write_0","callIdSource":"provider","name":"Write","arguments":"{}"},
+        {"type":"function_call","assistantMessageId":"a1","callId":"functions_Bash_1","callIdSource":"provider","name":"Bash","arguments":"{}"},
+        {"type":"function_call_output","callId":"functions_Bash_1","output":"ran"},
+        {"type":"function_call_output","callId":"functions_Write_0","output":"written"},
+        {"type":"function_call_output","callId":"toolu_unmatched","output":"late"}
+    ]})
+}
+
+fn sent_call_ids(body: &Value) -> Value {
+    let mut ids = Vec::new();
+    for message in body["messages"].as_array().into_iter().flatten() {
+        if message["role"] == "tool" {
+            ids.push(format!(
+                "tool {}",
+                message["tool_call_id"].as_str().unwrap_or("")
+            ));
+        }
+        for call in message["tool_calls"].as_array().into_iter().flatten() {
+            ids.push(format!("call {}", call["id"].as_str().unwrap_or("")));
+        }
+    }
+    json!(ids)
+}
+
+#[test]
+fn kimi_tool_call_ids_follow_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let sent = |bindings: Value| {
+        let policy = NativePolicy {
+            chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+            ..policy("openai.chat-completions")
+        };
+        let mut request = kimi_code_history();
+        request["model"] = json!("public");
+        sent_call_ids(&encode_request(&request, &policy).unwrap())
+    };
+    let bound = json!([{"behaviorContractId":"behavior.chat.kimi-tool-call-ids.v1","parameterBindings":[]}]);
+    assert_eq!(
+        sent(bound),
+        json!([
+            "call functions.Write:0",
+            "call functions.Bash:1",
+            "tool functions.Bash:1",
+            "tool functions.Write:0",
+            "tool toolu_unmatched"
+        ])
+    );
+    assert_eq!(
+        sent(json!([])),
+        json!([
+            "call functions_Write_0",
+            "call functions_Bash_1",
+            "tool functions_Bash_1",
+            "tool functions_Write_0",
+            "tool toolu_unmatched"
+        ])
+    );
+}
+
+#[test]
+fn tool_call_format_instruction_follows_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let system = |bindings: Value| {
+        let policy = NativePolicy {
+            chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+            ..policy("openai.chat-completions")
+        };
+        let request = json!({"model":"public","instructions":"Be brief.",
+            "input":[{"type":"message","role":"user","content":"Write it"}],
+            "tools":[{"type":"function","name":"Write","parameters":{"type":"object"}}]});
+        let body = encode_request(&request, &policy).unwrap();
+        body["messages"][0]["content"].as_str().unwrap().to_owned()
+    };
+    let bound = json!([{"behaviorContractId":"behavior.chat.tool-call-format-instruction.v1","parameterBindings":[]}]);
+    let ordinary = system(bound.clone());
+    assert!(ordinary.starts_with("Be brief.\n\nTo call a function, "));
+    assert!(!ordinary.contains("Markdown code fences"));
+    let mut unfenced = bound;
+    unfenced.as_array_mut().unwrap().push(json!({
+        "behaviorContractId": "behavior.chat.unfenced-tool-calls.v1", "parameterBindings": []
+    }));
+    assert!(system(unfenced).contains("Markdown code fences"));
+    assert_eq!(system(json!([])), "Be brief.");
+}
+
+#[test]
+fn tool_only_assistant_content_follows_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let call = json!({"type":"function_call","assistantMessageId":"reply","callId":"one","callIdSource":"provider","name":"lookup","arguments":"{}"});
+    let sent = |input: Value, bindings: Value| {
+        let policy = NativePolicy {
+            chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+            ..policy("openai.chat-completions")
+        };
+        encode_request(&json!({"model":"public","input":input}), &policy).unwrap()["messages"][0]
+            .clone()
+    };
+    let mut ordinary = sent(json!([call]), json!([]));
+    assert_eq!(ordinary["content"], Value::Null);
+    let bound =
+        json!([{"behaviorContractId":"behavior.chat.tool-message-text.v1","parameterBindings":[]}]);
+    ordinary["content"] = json!("");
+    assert_eq!(sent(json!([call]), bound.clone()), ordinary);
+    let text = json!({"type":"message","role":"assistant","assistantMessageId":"reply","content":[{"type":"output_text","text":"Looking.","annotations":[]}]});
+    assert_eq!(sent(json!([text, call]), bound)["content"], "Looking.");
+}
+
+#[test]
+fn multipart_tool_prompt_follows_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let bindings =
+        json!([{"behaviorContractId":"behavior.chat.tool-message-text.v1","parameterBindings":[]}]);
+    let policy = NativePolicy {
+        chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+        ..policy("openai.chat-completions")
+    };
+    let mut request = json!({"model":"public","input":[{"type":"message","role":"user","content":[
+        {"type":"input_text","text":"First."},{"type":"input_text","text":"Second."}]}]});
+    let content = |r: &Value| encode_request(r, &policy).unwrap()["messages"][0]["content"].clone();
+    assert_eq!(
+        content(&request),
+        json!([{"type":"text","text":"First."},{"type":"text","text":"Second."}])
+    );
+    request["tools"] = json!([{"type":"function","name":"lookup","parameters":{"type":"object"}}]);
+    assert_eq!(content(&request), "First.\n\nSecond.");
+}
+
+#[test]
+fn the_json_tool_call_format_follows_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let bound = json!([{"behaviorContractId":"behavior.chat.json-tool-call-format-instruction.v1","parameterBindings":[]}]);
+    let sent = |content: Value, bindings: &Value, overrides: Value| {
+        let policy = NativePolicy {
+            chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+            ..policy("openai.chat-completions")
+        };
+        let mut request = json!({"model":"public","instructions":"Be brief.",
+            "input":[{"type":"message","role":"user","content":content},{"type":"message","role":"user","content":"Now"}],
+            "tools":[{"type":"function","name":"Write","parameters":{"type":"object"}}]});
+        for (key, value) in overrides.as_object().unwrap() {
+            request[key] = value.clone();
+        }
+        let body = encode_request(&request, &policy).unwrap();
+        body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|message| message["content"].clone())
+            .collect::<Vec<_>>()
+    };
+    let sentence = r#"To call a function, respond with only the function call in the format {"name": function name, "parameters": dictionary of argument name and its value} and no other text. After you get the results, call more functions or answer the user."#;
+    let unchanged = [json!("Be brief."), json!("Write it"), json!("Now")];
+    assert_eq!(
+        sent(json!("Write it"), &bound, json!({})),
+        [
+            json!("Be brief."),
+            json!(format!("{sentence}\n\nWrite it")),
+            json!("Now")
+        ]
+    );
+    assert_eq!(
+        sent(
+            json!([{"type":"input_text","text":"Write it"}]),
+            &bound,
+            json!({})
+        )[1],
+        json!([{"type":"text","text":sentence},{"type":"text","text":"Write it"}])
+    );
+    assert_eq!(
+        sent(json!("Write it"), &bound, json!({"tools":[]})),
+        unchanged
+    );
+    assert_eq!(
+        sent(json!("Write it"), &bound, json!({"toolChoice":"none"})),
+        unchanged
+    );
+    assert_eq!(sent(json!("Write it"), &json!([]), json!({})), unchanged);
+}
+
+#[test]
+fn one_leading_system_message_follows_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let sent = |bindings: Value| {
+        let policy = NativePolicy {
+            chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+            ..policy("openai.chat-completions")
+        };
+        let request = json!({"model":"public","instructions":"Be brief.","input":[
+            {"type":"message","role":"user","content":"Hi"},
+            {"type":"message","role":"system","content":"Use the tools."},
+        ]});
+        encode_request(&request, &policy).unwrap()["messages"].clone()
+    };
+    assert_eq!(
+        sent(
+            json!([{"behaviorContractId":"behavior.chat.leading-system-message.v1","parameterBindings":[]}])
+        ),
+        json!([{"role":"system","content":"Be brief."},{"role":"user","content":"Hi\n\nUse the tools."}])
+    );
+    assert_eq!(
+        sent(json!([])),
+        json!([{"role":"developer","content":"Be brief."},{"role":"user","content":"Hi"},{"role":"system","content":"Use the tools."}])
+    );
+}
+
+#[test]
+fn disabled_reasoning_uses_the_switch_only_on_bound_deployments() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let mut policy = policy("openai.chat-completions");
+    let off = json!({"model":"public","input":"hello","reasoning":{"effort":"none"}});
+    let ordinary = encode_request(&off, &policy).unwrap();
+    assert_eq!(ordinary["reasoning_effort"], "none");
+    assert!(ordinary.get("enable_thinking").is_none());
+    policy.chat_wire = compiled_chat_wire(
+        None,
+        &json!({"effectiveBehaviorBindings":[
+            {"behaviorContractId":"behavior.chat.disable-thinking-switch.v1","parameterBindings":[]}
+        ]}),
+    );
+    let switched = encode_request(&off, &policy).unwrap();
+    assert_eq!(switched["enable_thinking"], false);
+    assert!(switched.get("reasoning_effort").is_none());
+    let omitted = encode_request(&json!({"model":"public","input":"hello"}), &policy).unwrap();
+    assert!(omitted.get("enable_thinking").is_none());
+}
+
+#[test]
+fn single_call_turns_follow_the_operation_binding() {
+    use tokedex_codecs::canonical::compiled_chat_wire;
+    let sent = |bindings: Value| {
+        let policy = NativePolicy {
+            chat_wire: compiled_chat_wire(None, &json!({"effectiveBehaviorBindings":bindings})),
+            ..policy("openai.chat-completions")
+        };
+        let call = |id: &str| json!({"type":"function_call","assistantMessageId":"a1","callId":id,"callIdSource":"provider","name":"lookup","arguments":"{}"});
+        let output = |id: &str| json!({"type":"function_call_output","callId":id,"output":id});
+        let request = json!({"model":"public","input":[
+            {"type":"message","role":"user","content":"Hi"},
+            {"type":"message","role":"assistant","assistantMessageId":"a1","content":[{"type":"output_text","text":"Looking.","annotations":[]}]},
+            call("one"), call("two"), output("two"), output("one"),
+            {"type":"message","role":"user","content":"Thanks"},
+        ]});
+        encode_request(&request, &policy).unwrap()["messages"].clone()
+    };
+    let call =
+        |id: &str| json!({"id":id,"type":"function","function":{"name":"lookup","arguments":"{}"}});
+    let result = |id: &str| json!({"role":"tool","tool_call_id":id,"content":id});
+    let bound =
+        json!([{"behaviorContractId":"behavior.chat.single-call-turns.v1","parameterBindings":[]}]);
+    assert_eq!(
+        sent(bound),
+        json!([
+            {"role":"user","content":"Hi"},
+            {"role":"assistant","content":"Looking.","tool_calls":[call("one")]}, result("one"),
+            {"role":"assistant","content":null,"tool_calls":[call("two")]}, result("two"),
+            {"role":"user","content":"Thanks"},
+        ])
+    );
+    assert_eq!(
+        sent(json!([])),
+        json!([
+            {"role":"user","content":"Hi"},
+            {"role":"assistant","content":"Looking.","tool_calls":[call("one"), call("two")]}, result("two"), result("one"),
+            {"role":"user","content":"Thanks"},
+        ])
+    );
 }
 
 // Each capability is a row field of its own: alone, it takes effect and every
@@ -2096,7 +2446,8 @@ fn each_capability_applies_alone_on_a_synthetic_host() {
             "thinkingChunks",
             "nativeFinishReasons",
             "objectCallArguments",
-            "requestFields"
+            "requestFields",
+            "kimiToolCallIds"
         ]
     );
     for (capability, value, expected) in [
@@ -2136,6 +2487,17 @@ fn each_capability_applies_alone_on_a_synthetic_host() {
             json!(["model", "messages", "stream", "stream_options", "seed"]),
             json!([
                 "Fixture Host's Chat Completions has no field for this and refuses unknown ones"
+            ]),
+        ),
+        (
+            "kimiToolCallIds",
+            json!(true),
+            json!([
+                "call functions.Write:0",
+                "call functions.Bash:1",
+                "tool functions.Bash:1",
+                "tool functions.Write:0",
+                "tool toolu_unmatched"
             ]),
         ),
     ] {

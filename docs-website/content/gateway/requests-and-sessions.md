@@ -100,7 +100,9 @@ For what each error code means to a caller, see [Errors, limits and request IDs]
 
 ## Follow a whole session
 
-A session groups the requests of one run, such as a coding agent's task. Claude Code, Codex, OpenCode and goose send a session ID themselves. The gateway also reads `x-tokedex-trajectory-id`, LiteLLM's `x-litellm-session-id`, Helicone's `helicone-session-id` and `x-session-id`; when a request sends more than one, `x-tokedex-trajectory-id` wins. Have your own agents and batch jobs send it, so a failed request is found with the run it belongs to. A session belongs to the key that sent it.
+A session groups the requests of one run, such as a coding agent's task. Claude Code, Codex, OpenCode, Grok Build, Mistral Vibe, Mirror, Kimi Code and goose send a session ID themselves. The gateway also reads `x-tokedex-trajectory-id`, LiteLLM's `x-litellm-session-id`, Helicone's `helicone-session-id` and `x-session-id`; when a request sends more than one, `x-tokedex-trajectory-id` wins. Have your own agents and batch jobs send it, so a failed request is found with the run it belongs to. A session belongs to the key that sent it.
+
+Copilot CLI, Pi and DeepSeek Harness send no session ID. When you connect one from **Connect your coding agent**, its requests carry an `agent:` tag, and the gateway groups them by how the task began: the system prompt and the first message. Two tasks that begin with the same prompt join one session, and an agent that compacts its history starts a new one. A request that offers the model no tools, such as one that only titles the task, joins no session.
 
 :::when interface=dashboard
 

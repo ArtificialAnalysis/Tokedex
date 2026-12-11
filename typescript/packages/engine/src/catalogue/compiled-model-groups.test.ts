@@ -346,7 +346,7 @@ function lastProviderFailure(provider: string) {
 }
 
 describe('compiled ModelGroup execution', () => {
-  it('intersects namespace modes across available candidates only', () => {
+  it('lists the namespace modes any available candidate admits', () => {
     const supported = 'fixture/fixture-openai-responses-native';
     const unsupported = 'fixture/fixture-openai-chat-only';
     const clientDialectId = 'openai.responses';
@@ -356,12 +356,12 @@ describe('compiled ModelGroup execution', () => {
     const compiled = engine(plan, async () => assert.fail('discovery must not dispatch'), {
       isReady: (deploymentId) => readyModels.has(plan.deployments.find((deployment) => deployment.deploymentId === deploymentId)!.modelId),
     });
-    const structuralProfile = compiled.routes().modelGroups.find((row) => row.publicModelId === publicModelId)!.clientProfile!;
-    assert.equal(structuralProfile.toolNamespaceModes, undefined);
+    const { toolNamespaceModes: structuralModes, ...structuralProfile } = compiled.routes().modelGroups.find((row) => row.publicModelId === publicModelId)!.clientProfile!;
+    assert.deepEqual(structuralModes, ['strict']);
 
     for (const [models, modes] of [
       [[supported], ['strict']],
-      [[supported, unsupported], undefined],
+      [[supported, unsupported], ['strict']],
       [[unsupported], undefined],
       [[], undefined],
     ] as const) {
@@ -370,8 +370,57 @@ describe('compiled ModelGroup execution', () => {
       const { toolNamespaceModes, ...profile } = inventory.clientProfile!;
       assert.equal(inventory.available, models.length > 0);
       assert.deepEqual(toolNamespaceModes, modes);
-      assert.deepEqual(profile, structuralProfile);
+      if (models.length === 1) {
+        const candidate = compiled.all().find((row) => row.publicModelId === models[0] && row.clientDialectId === clientDialectId)!;
+        const { toolNamespaceModes: _candidateModes, ...candidateProfile } = candidate.clientProfile!;
+        assert.deepEqual(profile, candidateProfile);
+      } else {
+        assert.deepEqual(profile, structuralProfile);
+      }
     }
+  });
+
+  it('offers native Chat cache keys only when every available member can carry one', () => {
+    const models = ['fixture/fixture-multi-host', 'fixture/fixture-openai-chat-only'];
+    const publicModelId = 'test/cache-key';
+    const clientDialectId = 'openai.chat-completions';
+    const plan = modelGroupPlan([{ modelGroupId: 'cache-key', publicModelId, models, dialects: [clientDialectId] }]);
+    let providers = new Set<string>();
+    const compiled = engine(plan, async () => assert.fail('discovery must not dispatch'), {
+      adapters: { ...REGISTRIES.adapters, get(id) {
+        const implementation = REGISTRIES.adapters.get(id);
+        if (implementation?.providerId !== 'deepinfra') return implementation;
+        const { supportsScopedChatCaching: _unsupported, ...withoutCache } = implementation;
+        return withoutCache;
+      } },
+      isReady: (id) => providers.has(plan.deployments.find((deployment) => deployment.deploymentId === id)!.providerId),
+    });
+    for (const [ready, group, router] of [
+      [['deepinfra', 'fireworks', 'openai'], undefined, undefined],
+      [['fireworks', 'openai'], true, true],
+      [['openai'], undefined, true],
+      [[], undefined, undefined],
+    ] as const) {
+      providers = new Set(ready);
+      assert.equal(compiled.all().find((row) => row.publicModelId === models[0] && row.clientDialectId === clientDialectId)!.clientProfile?.supportsScopedChatCaching, group);
+      assert.equal(compiled.modelGroups().find((row) => row.publicModelId === publicModelId)!.clientProfile?.supportsScopedChatCaching, router);
+    }
+  });
+
+  it('lists the smallest output maximum any candidate states', () => {
+    const models = ['fixture/fixture-openai-responses-native', 'fixture/fixture-openai-chat-only', 'fixture/fixture-anthropic-twin'];
+    const advertised = (maximums: readonly (number | undefined)[]) => {
+      const { revision: _revision, contentDigest: _digest, ...body } = structuredClone(modelGroupPlan([{ modelGroupId: 'output-caps', publicModelId: 'test/output-caps', models, dialects: ['openai.responses'] }]));
+      for (const deployment of body.deployments) {
+        const maximum = maximums[models.findIndex((model) => testModelId(model) === deployment.modelId)];
+        if (maximum === undefined) delete deployment.limits.maxOutputTokens;
+        else deployment.limits.maxOutputTokens = maximum;
+      }
+      const compiled = engine(sealArtifact('compiled-provider-configuration.v1', body), async () => assert.fail('discovery must not dispatch'));
+      return compiled.routes().modelGroups.find((row) => row.publicModelId === 'test/output-caps')!.clientProfile!.maxOutputTokens;
+    };
+    assert.equal(advertised([128_000, 32_768, undefined]), 32_768);
+    assert.equal(advertised([undefined, undefined, undefined]), undefined);
   });
 
   for (const stream of [false, true]) for (const fidelity of ['strict', 'best_effort'] as const) it(`does not rank different models by context fit, stream=${stream}, fidelity=${fidelity}`, async () => {
@@ -3123,7 +3172,7 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const metadata = costed(table);
     const plan = modelGroupPlan([{ modelGroupId: 'test-effort', publicModelId: 'test/effort', ranking: 'quality', models: [A, D], dialects: ['openai.chat-completions'] }], undefined, registry, metadata);
     const provider = harness(responders);
-    return { provider, compiled: engine(plan, provider.fetchImpl, { strategyRegistry: installed, modelMetadata: indexModelMetadata(metadata) }) };
+    return { plan, provider, compiled: engine(plan, provider.fetchImpl, { strategyRegistry: installed, modelMetadata: indexModelMetadata(metadata) }) };
   };
 
   describe('a threshold then cost-per-task strategy', () => {
@@ -3134,6 +3183,16 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     };
     const thresholdEngine = (threshold: number) =>
       costedEngine({ pipeline: [{ filter: { intelligence: { '>=': threshold } } }, { sort: [{ 'cost-per-task': 'asc' }] }] }, COSTED);
+
+    it('offers only efforts at which a reachable model meets the router threshold', () => {
+      const { compiled, plan } = thresholdEngine(50);
+      for (const [model, expected] of [[A, ['xhigh', 'max']], [D, ['medium', 'high', 'max']]] as const) {
+        const provider = plan.deployments.find((deployment) => deployment.modelId === testModelId(model))!.providerId;
+        const rows = compiled.modelGroups({ providerConfinement: [{ source: 'key', providers: [provider] }] });
+        assert.deepEqual(rows.find((row) => row.modelGroupId === 'test-effort')!.clientProfile!.reasoningEfforts, expected);
+      }
+      assert.deepEqual(compiled.modelGroups().find((row) => row.modelGroupId === 'test-effort')!.clientProfile!.reasoningEfforts, ['medium', 'high', 'xhigh', 'max']);
+    });
 
     it('without an effort sends each member its cheapest effort that meets the threshold', async () => {
       const { provider, compiled } = thresholdEngine(50);
@@ -3647,6 +3706,68 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     assert.deepEqual(plan.modelGroupDiscovery().filter((entry) => entry.modelGroupId === 'test-effort'), []);
     assert.deepEqual(plan.modelGroupInventory().filter((entry) => entry.modelGroupId === 'test-effort').map((entry) => [entry.gatewayStatus, entry.available]), [['routeable', false]]);
     assert.deepEqual(provider.models(), []);
+  });
+
+  it('lists a reasoning-off router only where an available deployment can send none', async () => {
+    const model = 'fixture/fixture-multi-host';
+    const dialect = 'openai.chat-completions';
+    const groupId = memberGroup(model, dialect);
+    const plan = modelGroupPlan([{ modelGroupId: 'test-effort', publicModelId: 'test/effort', ranking: 'quality', models: [model], dialects: [dialect] }], (tenant) => {
+      const source = tenant.deploymentGroups.find((entry) => entry.groupId === memberGroup(D, dialect))!;
+      const effort = source.behaviorSelections.find((entry) => entry.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.effort'))!;
+      return { ...tenant, deploymentGroups: tenant.deploymentGroups.map((entry) => entry.groupId === groupId
+        ? { ...entry, behaviorSelections: entry.behaviorSelections.map((selection) => selection.behaviorContractId === effort.behaviorContractId ? effort : selection) }
+        : entry) };
+    });
+    const capable = plan.deployments.find((entry) => entry.upstreamModelId === UPSTREAM[D])!;
+    const metadata = scores({ [model]: { xhigh: 95, off: 80 } });
+    for (const enabled of [true, false]) {
+      const provider = harness();
+      const compiled = engine(plan, provider.fetchImpl, { modelMetadata: metadata, isReady: (id) => (id === capable.deploymentId) === enabled });
+      const row = compiled.modelGroups().find((entry) => entry.modelGroupId === 'test-effort')!;
+      assert.equal(row.available, enabled);
+      if (enabled) {
+        assert.deepEqual(row.clientProfile!.reasoningEfforts, ['none']);
+        await compiled.respond(target, chat({}, target.publicModelId), context());
+        await compiled.respond(target, chat({ reasoning_effort: 'none' }, target.publicModelId), context());
+        await assert.rejects(() => compiled.respond(target, chat({ reasoning_effort: 'high' }, target.publicModelId), context()),
+          (error: unknown) => error instanceof CompiledGroupError && error.kind === 'UnsupportedRequest');
+        assert.deepEqual(provider.models(), [capable.upstreamModelId, capable.upstreamModelId]);
+        assert.deepEqual(provider.calls.map(sentEffort), ['none', 'none']);
+      } else {
+        await assert.rejects(() => compiled.respond(target, chat({}, target.publicModelId), context()));
+        assert.deepEqual(provider.calls, []);
+      }
+    }
+  });
+
+  it('selects the verified off switch for a Messages turn projected onto a Chat deployment', async () => {
+    const dialect = 'anthropic.messages' as const;
+    const plan = modelGroupPlan([{ modelGroupId: 'test-effort', publicModelId: 'test/effort', ranking: 'quality', models: [D], dialects: ['openai.chat-completions'] }], (tenant) => {
+      const template = tenant.deploymentGroups.find((g) => g.clientDialectId === dialect)!;
+      const deploymentGroups = tenant.deploymentGroups.map((group) => group.groupId === memberGroup(D, 'openai.chat-completions')
+        ? { ...group, clientDialectId: dialect, projectionContractRef: template.projectionContractRef } : group);
+      const modelGroups = tenant.modelGroups!.map((group) => ({
+        ...group,
+        models: group.models.map((member) => ({
+          ...member, deploymentGroups: member.deploymentGroups.map((binding) => ({ ...binding, clientDialectId: dialect })),
+        })),
+      }));
+      return { ...tenant, deploymentGroups, modelGroups };
+    });
+    const provider = harness();
+    const compiled = engine(plan, provider.fetchImpl, { modelMetadata: scores({ [D]: { xhigh: 95, off: 75 } }) });
+    await compiled.respond(messagesTarget, messages({}), context());
+    assert.deepEqual(provider.models(), [UPSTREAM[D]]);
+    assert.equal(sentEffort(provider.calls[0]!), 'none');
+  });
+
+  it('keeps the normal ranking when another ready model qualifies without disabling reasoning', async () => {
+    const provider = harness();
+    const compiled = engine(group([D, A]), provider.fetchImpl, { modelMetadata: scores({ [D]: { xhigh: 95, off: 90 }, [A]: { high: 40 } }) });
+    await compiled.respond(target, chat({}, target.publicModelId), context());
+    assert.deepEqual(provider.models(), [UPSTREAM[A]]);
+    assert.equal(sentEffort(provider.calls[0]!), 'high');
   });
 
   it('keeps a continuation on its pinned member when the request\'s slot ranks no member', async () => {

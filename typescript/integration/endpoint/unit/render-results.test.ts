@@ -136,7 +136,7 @@ test("expected rejections and static skips render with distinct symbols", async 
   const rule = FIDELITY_RULES.find(
     (candidate) =>
       candidate.paths?.length === 1 &&
-      candidate.paths[0] === "$.reasoning.effort" &&
+      candidate.paths[0] === "$.reasoning.summary" &&
       (candidate.targets?.includes("gateway-compiled") ?? true),
   );
   assert.ok(rule?.paths);

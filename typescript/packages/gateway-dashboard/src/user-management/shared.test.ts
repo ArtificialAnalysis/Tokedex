@@ -773,48 +773,53 @@ describe('snippets', () => {
 
 
   it('preserves advertised client profiles without inventing missing limits or fidelity modes', () => {
+    const profile = {
+      providerDialectIds: ['test.native-responses', false],
+      reasoningEfforts: ['low', 7, 'high'], fidelityModes: ['strict', 'unknown', 'best_effort'],
+      reasoningModes: ['adaptive', false],
+      reasoningSummaries: ['auto', false, 'detailed'],
+      toolNamespaceModes: ['strict', 'unknown', 'best_effort'],
+      toolSearch: true, maxToolDefinitions: 1,
+      contextWindowTokens: 32000, maxOutputTokens: -1,
+    };
     const models = parseCatalogueModels({ data: [{
       id: 'fixture-profile', clientDialects: ['openai.responses'], kind: 'group',
-      clientProfiles: { 'openai.responses': {
-        providerDialectIds: ['test.native-responses', false],
-        reasoningEfforts: ['low', 7, 'high'], fidelityModes: ['strict', 'unknown', 'best_effort'],
-        reasoningModes: ['adaptive', false],
-        reasoningSummaries: ['auto', false, 'detailed'],
-        toolNamespaceModes: ['strict', 'unknown', 'best_effort'],
-        contextWindowTokens: 32000, maxOutputTokens: -1,
-      } },
-    }, { id: 'fixture-custom', clientDialects: ['openai.responses'], kind: 'custom' }] });
+      clientProfiles: { 'openai.responses': { ...profile, requiresExplicitToolChoice: true } },
+    }, { id: 'fixture-custom', clientDialects: ['openai.responses'], kind: 'custom' }, {
+      id: 'fixture-automatic', clientDialects: ['openai.responses'], kind: 'group',
+      clientProfiles: { 'openai.responses': profile },
+    }] });
     assert.deepEqual(models[0]?.clientProfiles, { 'openai.responses': {
       providerDialectIds: ['test.native-responses'],
       reasoningEfforts: ['low', 'high'], fidelityModes: ['strict', 'best_effort'], contextWindowTokens: 32000,
       reasoningModes: ['adaptive'],
       reasoningSummaries: ['auto', 'detailed'],
       toolNamespaceModes: ['strict', 'best_effort'],
+      toolSearch: true, maxToolDefinitions: 1, requiresExplicitToolChoice: true,
     } });
     assert.equal(models[1]?.clientProfiles, undefined);
     const snippets = buildKeySnippets({ ...base, models: snippetModels(models, null), catalogue: models });
     const codex = snippets.find((snippet) => snippet.id === 'codex');
+    assert.match(codex?.text ?? '', /fixture-automatic/);
     assert.match(codex?.text ?? '', /model_reasoning_effort/);
     assert.match(codex?.text ?? '', /x-tokedex-fidelity-policy/);
   });
 
   it('names a model the agent supports in its key snippet, not the generic one it refuses', () => {
-    const profile = (providerDialectIds: string[]) => ({ providerDialectIds, reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] });
+    const profile = (namespaces: object) => ({ 'openai.responses': { providerDialectIds: ['openai.responses'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'], ...namespaces } });
     const models = parseCatalogueModels({ data: [
-      { id: 'aa/fixture-mix', kind: 'model-group', clientDialects: ['anthropic.messages', 'openai.chat-completions'],
-        clientProfiles: { 'anthropic.messages': profile(['anthropic.messages', 'openai.responses']), 'openai.chat-completions': profile(['openai.chat-completions']) } },
-      { id: 'fixture-messages', kind: 'group', clientDialects: ['anthropic.messages'], clientProfiles: { 'anthropic.messages': profile(['anthropic.messages']) } },
+      { id: 'aa/fixture-mix', kind: 'model-group', clientDialects: ['openai.responses', 'openai.chat-completions'], clientProfiles: profile({}) },
+      { id: 'fixture-responses', kind: 'group', clientDialects: ['openai.responses'], clientProfiles: profile({ toolNamespaceModes: ['strict'] }) },
     ] });
     const generic = snippetModels(models, null);
-    assert.equal(generic.messages, 'aa/fixture-mix');
+    assert.equal(generic.responses, 'aa/fixture-mix');
     const snippets = buildKeySnippets({ ...base, models: generic, catalogue: models });
-    const claude = snippets.find((snippet) => snippet.id === 'claude-code')!.text;
-    assert.match(claude, /"ANTHROPIC_MODEL": "fixture-messages"/);
+    assert.match(snippets.find((snippet) => snippet.id === 'codex')!.text, /fixture-responses/);
     assert.match(snippets.find((snippet) => snippet.id === 'curl')!.text, /"model": "aa\/fixture-mix"/);
     const scoped = buildKeySnippets({ ...base, models: snippetModels(models, ['aa/fixture-mix']), catalogue: models, allowedModels: ['aa/fixture-mix'] });
-    const refusal = scoped.find((snippet) => snippet.id === 'claude-code')!.text;
-    assert.match(refusal, /^Claude Code calls Anthropic Messages, and this key may call no model there that Claude Code supports\. Allow this key a model on Anthropic Messages, or choose another agent/);
-    assert.doesNotMatch(refusal, /ANTHROPIC_|claude --settings|<model>/);
+    const refusal = scoped.find((snippet) => snippet.id === 'codex')!.text;
+    assert.match(refusal, /^Codex calls OpenAI Responses, and this key may call no model there that Codex supports\. Allow this key a model on OpenAI Responses, or choose another agent/);
+    assert.doesNotMatch(refusal, /model_provider|codex -c|<model>/);
   });
 
   // The Connect tab builds its setup from agentSetupModels over the same rows and grant.

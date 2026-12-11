@@ -261,21 +261,23 @@ test("public authorization refuses reordered cases, changed per-case budgets, an
     () => authorizePostSdkCombinedPlanV2(reordered, authorityFor(reordered)),
     /exact public/,
   );
+  // A non-Google history case, so a Google history route stays admissible in its place.
+  const historyOnly = (scenario: (typeof manifest.cases)[number]) =>
+    scenario.behaviorContractIds.length === 1 && scenario.behaviorContractIds[0] === "behavior.chat.history.v1";
+  const target = manifest.cases.findIndex((scenario) => scenario.route.providerId !== "google" && historyOnly(scenario));
+  assert.ok(target >= 0);
   for (const change of ["budget", "provider"] as const) {
     const changed = createScenarioManifest({
       ...withoutDigest(manifest),
       cases: manifest.cases.map((scenario, index) =>
-        index !== 0
+        index !== target
           ? scenario
           : change === "budget"
             ? { ...scenario, minCalls: 2, maxCalls: 2 }
             : {
                 ...scenario,
                 route: manifest.cases.find(
-                  (item) =>
-                    item.route.providerId === "google" &&
-                    item.behaviorContractIds.length === 1 &&
-                    item.behaviorContractIds[0] === "behavior.chat.history.v1",
+                  (item) => item.route.providerId === "google" && historyOnly(item),
                 )!.route,
               },
       ),

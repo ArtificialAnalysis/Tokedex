@@ -30,7 +30,7 @@
         "body": {
           "error": {
             "code": "unsupported",
-            "message": "reasoning effort ($.reasoning.effort) on this model accepts only \"medium\"; send one of those or omit it",
+            "message": "reasoning effort ($.reasoning.effort) on this model accepts only \"none\" or \"low\" or \"medium\" or \"high\" or \"max\"; send one of those or omit it",
             "type": "invalid_request_error"
           }
         }
@@ -43,9 +43,9 @@
     "status": 422,
     "error": {
       "code": "unsupported",
-      "message": "reasoning effort ($.reasoning.effort) on this model accepts only \"medium\"; send one of those or omit it",
+      "message": "reasoning effort ($.reasoning.effort) on this model accepts only \"none\" or \"low\" or \"medium\" or \"high\" or \"max\"; send one of those or omit it",
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "b224232318e3cb8f74063e1c06229e75aab1c8fb2c239f75979839dc01243c53"
+  "caseDigest": "728e96da96e2ddc5768454d729461d038c9c6dd7b0ee4aedd2c506bd1d6882ee"
 }

@@ -271,6 +271,8 @@ function customToolAsFunction(tool: Extract<ToolDefinition, { type: 'custom' }>)
       properties: {
         [CUSTOM_TOOL_INPUT]: {
           type: 'string',
+          // As on Chat, the format is told to the model, not enforced.
+          ...(tool.format != null ? { description: `Input constrained by the caller's custom format: ${JSON.stringify(tool.format)}` } : {}),
         },
       },
       required: [CUSTOM_TOOL_INPUT],
@@ -332,9 +334,6 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
     if (tool.type !== 'function' && tool.type !== 'custom') {
       issues.push(refusal(`$.tools[${index}]`, `${tool.type} tool`, 'xAI Responses here serves function tools, and custom tools as functions taking one string; it rejects namespace and hosted tools.'));
       return;
-    }
-    if (tool.type === 'custom' && tool.format != null && tool.format.type !== 'text') {
-      issues.push(refusal(`$.tools[${index}].format`, 'custom tool grammar', 'A function taking one string cannot enforce a custom tool grammar.'));
     }
     // A custom tool's calls come back as function calls, told apart by name.
     if (toolNames.has(tool.name)) issues.push(refusal(`$.tools[${index}].name`, 'tool name declared twice', 'xAI tells a custom tool\'s calls from a function\'s by name alone.'));
@@ -451,6 +450,9 @@ export function analyzeXaiResponsesRequest(
     // At the caller's paths: the prepared request may have dropped items.
     ...responsesOmittedFileNameIssues(request),
     ...responsesDocumentIssues(request),
+    // Best effort tells the model a grammar the string function can't enforce; strict refuses it.
+    ...(policy === 'strict' ? (request.tools ?? []).flatMap((tool, index) => tool.type === 'custom' && tool.format != null && tool.format.type !== 'text'
+      ? [refusal(`$.tools[${index}].format`, 'custom tool grammar', 'A function taking one string cannot enforce a custom tool grammar.')] : []) : []),
   ];
   const own = applyProviderDegradations(profile, new Set([...prepared.features, ...documentCitationFeatures(request)]), issues, policy);
   const analyzed = analyzeResponsesRequest(prepared.request, profile, policy);

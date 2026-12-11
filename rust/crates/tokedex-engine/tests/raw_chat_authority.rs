@@ -254,13 +254,20 @@ async fn raw_chat_model_uses_the_catalogue_authority_of_the_effective_wire_model
     let definitions = catalogue.registries()["behaviorContract"]["behaviorContracts"]
         .as_array()
         .unwrap();
-    let model = catalogue.compiled()["deployments"]
+    let hosts = catalogue.facts()["openAiCompatibleHosts"]
+        .as_array()
+        .unwrap();
+    let (host, model) = catalogue.compiled()["deployments"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|deployment| {
-            deployment["providerId"] == "openai"
-                && deployment["operations"]
+        .find_map(|deployment| {
+            let host = hosts.iter().find(|host| {
+                host["providerId"] == deployment["providerId"]
+                    && !tokedex_codecs::canonical::own_chat_wire(host)
+            })?;
+            let reads_images =
+                deployment["operations"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -277,15 +284,15 @@ async fn raw_chat_model_uses_the_catalogue_authority_of_the_effective_wire_model
                                             && definition["capabilityId"] == "input.image"
                                     })
                                 })
-                    })
+                    });
+            reads_images.then(|| (host, deployment["upstreamModelId"].as_str().unwrap()))
         })
-        .unwrap()["upstreamModelId"]
-        .as_str()
-        .unwrap();
+        .expect("a reviewed Chat host with an installed model that reads images");
     let recorded = Arc::new(Recorded::default());
-    let mut options = OpenAiOptions::new("obvious-fixture-key");
+    let mut options = OpenAiCompatibleOptions::new(host["origin"].as_str().unwrap());
+    options.reviewed_host = Some(host["providerId"].as_str().unwrap().into());
     options.transport = Some(recorded.clone());
-    let provider = openai::openai(options).unwrap();
+    let provider = openai_compatible::openai_compatible(options).unwrap();
     let image = json!([{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AQID"}}]}]);
     let mut value = json!({"model":"fixture-unreviewed","messages":[{"role":"user","content":"read"}],"providerOptions":{"openai":{"model":model,"messages":image}}});
     assert_eq!(

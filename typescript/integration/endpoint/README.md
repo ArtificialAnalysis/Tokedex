@@ -93,10 +93,16 @@ fallback is matched against the exact reviewed target or official hostname so
 a provider credential cannot be forwarded to an arbitrary custom endpoint.
 
 Provider-native mode requires curl. Router mode additionally requires `uv`,
-Codex, Claude, and Copilot. It automatically creates a locked Python 3.12
+Codex, Claude, and Copilot, and the agent tool turn every client in
+`clients/pins.json`: `node clients/install-pins.ts --bin-dir <dir>` installs
+them all, and puts the Python tools and the Grok Build binary in `<dir>`, which
+must be on `PATH`. It installs global npm packages, so run it in a container or
+on a throwaway runner. Router mode automatically creates a locked Python 3.12
 Stirrup environment beneath `.local`; no global Pydantic or Stirrup install is
 required. The `AA_ROUTER_CODEX_BIN`, `AA_ROUTER_CLAUDE_BIN`, and
-`AA_ROUTER_COPILOT_BIN` overrides remain available.
+`AA_ROUTER_COPILOT_BIN` overrides remain available, and each agent in
+`clients/headless-agents.ts` takes its own (`AA_ROUTER_OPENCODE_BIN`,
+`AA_ROUTER_GROK_BUILD_BIN`, ...).
 
 Use Vitest's native name filter for focused investigations:
 
@@ -321,22 +327,50 @@ Gateway discovery, routing headers, fidelity-policy assertions, duplicate
 best-effort rows, and native router-client scenarios are explicitly skipped
 because those are AA Router contracts, not provider API contracts.
 
+## Coding agents on every model
+
+`coding-agents.integration.test.ts` runs each coding agent's real client on
+every host of every model, through the self-host gateway with real provider
+keys. It makes paid calls, so run it only with authorization, and only in a
+container or on a throwaway runner, because it starts the real agents.
+
+Each test is one pair, named `<agent>/<model>@<host>`, or `<agent>/<router>`
+for a router. It pins the host, gives the agent one tool turn and passes when
+the agent runs its tool and answers with the result.
+`matrix/coding-agent-pairs.ts` derives the pairs from the compiled catalogue:
+it leaves out a model or host that takes no function tools, and a host that
+serves the model on none of the agent's APIs. `run/coding-agent-setup.ts` sets
+each agent up as the dashboard's Connect panel would.
+
+Name the pairs to run. `*` matches anything, and a pair without its host runs
+on every host:
+
+```sh
+CODING_AGENT_PAIRS='codex/openai/gpt-6-luna@azure cline/*@groq' \
+  pnpm exec vitest run --config vitest.coding-agents.config.ts
+```
+
+It starts no pair that could take it past `CODING_AGENT_BUDGET_USD` (default
+5). A pair gets three attempts of up to 90 seconds each. Two outcomes are warnings, not failures:
+`capacity`, when the host stays too busy, and `provider-unavailable`, when the
+host's account is closed or it has withdrawn the model.
+
 ## Layout
 
 Everything the suite needs lives in this directory. `scripts/` holds only
 executables, and the offline unit tests run under `pnpm test`.
 
-| Directory    | Holds                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `config/`    | Path, timeout, request-budget, marker and compaction constants. Leaf modules with no project imports.                          |
-| `matrix/`    | The matrix: dimensions, cell construction, static limitations, and the expected-rejection rules.                               |
-| `scenarios/` | Protocol-shaped request bodies, prompts, and pure readers over native client event streams.                                    |
-| `clients/`   | One driver per client (curl, Codex, Claude, Copilot, Stirrup), the process spawn helper, and the dispatcher.                   |
-| `run/`       | Target derivation, credentials, preflight, the managed Python environment, and the run orchestrator.                           |
-| `report/`    | Failure classification, the evidence store, run artifacts, and the `RESULTS.md` generator.                                     |
-| `mock/`      | The record/replay pilot: the loopback provider double, checked-in fixtures, and the mockgen/mocked/compare/watch entry points. |
-| `targets/`   | Compiled Worker and in-process gateway drivers, their capability descriptors, slug bindings, and `serve`.                      |
-| `unit/`      | Offline native-Node `*.test.ts` fixtures; Vitest collects only the matrix entry point.                                         |
+| Directory    | Holds                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/`    | Path, timeout, request-budget, marker and compaction constants. Leaf modules with no project imports.                                 |
+| `matrix/`    | The matrix: dimensions, cell construction, static limitations, and the expected-rejection rules.                                      |
+| `scenarios/` | Protocol-shaped request bodies, prompts, and pure readers over native client event streams.                                           |
+| `clients/`   | One driver per client (curl, Codex, Claude, Copilot, Stirrup, and the headless agents), the process spawn helper, and the dispatcher. |
+| `run/`       | Target derivation, credentials, preflight, the managed Python environment, and the run orchestrator.                                  |
+| `report/`    | Failure classification, the evidence store, run artifacts, and the `RESULTS.md` generator.                                            |
+| `mock/`      | The record/replay pilot: the loopback provider double, checked-in fixtures, and the mockgen/mocked/compare/watch entry points.        |
+| `targets/`   | Compiled Worker and in-process gateway drivers, their capability descriptors, slug bindings, and `serve`.                             |
+| `unit/`      | Offline native-Node `*.test.ts` fixtures; Vitest collects only the matrix entry point.                                                |
 
 `errors.ts` is a leaf holding `MatrixError` and `EndpointIntegrationError`.
 Imports run strictly downward from `config/` and `errors.ts` up to the Vitest
@@ -736,6 +770,29 @@ prime: `isPostToolAnswer` in `scenarios/agent-events.ts` accepts "97 is prime"
 and "97 is a prime" (so "97 is a prime number" passes) and rejects "97 is not
 prime" and "197 is prime". Other phrasings join only on live evidence. Stirrup
 must call `finish` with the marker in its reason.
+
+The other coding agents the gateway dashboard sets up (OpenCode, Pi, Grok
+Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline; Cursor
+has no headless mode) run the same tool turn from `clients/headless-agents.ts`,
+each configured as the dashboard's generated setup configures it and pinned in
+`clients/pins.json`. Each runs one strict cell per API that setup speaks:
+`openai/gpt-6-luna` for Responses, `anthropic/claude-haiku-5.5` for Messages,
+and `deepseek/deepseek-v4-flash` for Chat Completions, since the dashboard sets
+an agent up on Chat only for a model whose providers speak Chat themselves.
+Each must run exactly one tool whose output carries the marker,
+then answer as above. Cline ends its run with its
+finish tool, `submit_and_exit`, whose submission must carry the marker. Mirror
+runs in its `acp` mode (`clients/acp.ts`), which reports the tool calls its
+`exec` mode does not print. It takes no request headers, so its requests get
+the gateway's default fidelity policy, strict.
+Each agent's update checks, telemetry and side requests (session titles, turn
+summaries) are switched off where it has a switch. Grok Build has none for its
+session title, so its title model points at a loopback URL that refuses it, as
+does the model listing Mirror's `acp` mode fetches from its provider's base
+URL. Cline polls for feature flags whatever its telemetry switches say;
+`E2E_TEST=true` keeps that poll local. Any other traffic outside loopback goes
+through a local proxy that refuses it, and a run that tried any fails its cell,
+as Codex's does.
 
 Expected fidelity and public-contract rejections pass only when their complete
 coordinates and stable error codes match `expected-errors.ts`. Edge, state,

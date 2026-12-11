@@ -9,6 +9,7 @@ import {
 import { COMPILED_NATIVE_WIRES } from "./providers.ts";
 import { staticLimitation } from "../matrix/static-limitations.ts";
 import { SCENARIOS } from "../matrix/dimensions.ts";
+import { FINISH_TOOL_CLIENTS } from "../config/client-tools.ts";
 import {
   buildMatrixCells,
   isCompactionScenario,
@@ -75,12 +76,14 @@ const postToolKey = classifyExchange("responses", {
 
 function clientProduces(key: string, client: string) {
   if (codexSeedKeys.has(key)) return client === "codex-cli";
-  if (key === finishKey) return client === "stirrup-agent";
-  // Codex seeds with a tool; Stirrup embeds filler in the tool prompt and
-  // finishes after tool output instead of sending a plain post-tool turn.
+  const finishes = FINISH_TOOL_CLIENTS.includes(client);
+  if (key === finishKey) return finishes;
+  // Codex seeds with a tool; Stirrup embeds filler in the tool prompt. A
+  // finish-tool client finishes after tool output instead of sending a plain
+  // post-tool turn.
   if (key === textSeedKey)
     return client !== "codex-cli" && client !== "stirrup-agent";
-  return key !== postToolKey || client !== "stirrup-agent";
+  return key !== postToolKey || !finishes;
 }
 
 export function keysForScenario(scenario: string) {

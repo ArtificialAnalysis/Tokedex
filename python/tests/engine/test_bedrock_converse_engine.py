@@ -690,6 +690,21 @@ def test_a_converse_group_off_the_responses_lane_is_refused_when_loaded(
         ManagedEngine(credentials=ENV.get)
 
 
+@pytest.mark.parametrize("lane", ["openai.chat-completions", "anthropic.messages"])
+def test_a_converse_group_that_admits_no_signed_replay_loads_on_chat_and_messages(
+    monkeypatch: pytest.MonkeyPatch, lane: str
+) -> None:
+    runtime, _ = _converse_runtime(lane=lane, replay=False)
+    group = next(
+        entry
+        for entry in runtime["compiled"]["deploymentGroups"]
+        if entry["publicModelId"] == MODEL
+    )
+    group["capabilities"] = sorted({*group["capabilities"]} - {*REPLAY_BEHAVIORS.values()})
+    _install(monkeypatch, runtime)
+    ManagedEngine(credentials=ENV.get)
+
+
 SIGNED: Json = {
     "output": {
         "message": {

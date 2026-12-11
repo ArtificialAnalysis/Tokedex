@@ -268,6 +268,19 @@ it('advertises native and projected tool namespace modes only on admitting Respo
   assert.equal(namespaceModes(catalogue.all({ excludedProviders: ['openai'] }), OPENAI_MODEL), undefined);
 });
 
+it('advertises tool search only on a Responses route whose every member runs it', () => {
+  const fetchImpl = () => assert.fail('discovery must not dispatch');
+  const toolSearch = (engine: CompiledGroupEngine, model: string) => {
+    const route = engine.all().find(({ publicModelId, clientDialectId }) => publicModelId === model && clientDialectId === 'openai.responses');
+    assert.ok(route);
+    return route.clientProfile?.toolSearch;
+  };
+  const catalogue = toolFamilyEngine(artifact('compiled.v1.json'), fetchImpl);
+  assert.equal(toolSearch(catalogue, OPENAI_MODEL), true);
+  assert.equal(toolSearch(catalogue, ANTHROPIC_MODEL), undefined);
+  assert.equal(toolSearch(toolFamilyEngine(withoutToolBindings('tools.tool-search'), fetchImpl), OPENAI_MODEL), undefined);
+});
+
 it('replays historical tool namespaces without making their tools callable in the current turn', async () => {
   const model = 'fixture/fixture-google-thinking-budget';
   const address = { publicModelId: model, tenantId: 'production', clientDialectId: 'openai.responses' } as const;

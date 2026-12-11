@@ -1,0 +1,641 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "chat-stream-call-index-reuse/responses-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "agnes-ai/agnes-2.5-pro",
+          "max_output_tokens": 256,
+          "store": false,
+          "input": "Write then run.",
+          "tools": [
+            {
+              "type": "function",
+              "name": "write",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            },
+            {
+              "type": "function",
+              "name": "run",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "agnes-ng-chat-completions--agnes-2.5-pro--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "agnes-2.5-pro",
+          "x-tokedex-provider": "agnes-ng",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1,
+                "model": "agnes-ai/agnes-2.5-pro",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Writing, then running.",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.done",
+            "data": {
+              "type": "response.output_text.done",
+              "sequence_number": 4,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "Writing, then running.",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 5,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "Writing, then running.",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 6,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "Writing, then running.",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 7,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "in_progress",
+                "call_id": "call_write",
+                "name": "write",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 8,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "delta": "{\"value\":\"write\"}"
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 9,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "in_progress",
+                "call_id": "call_run",
+                "name": "run",
+                "arguments": ""
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.delta",
+            "data": {
+              "type": "response.function_call_arguments.delta",
+              "sequence_number": 10,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "delta": "{\"value\":\"run\"}"
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 11,
+              "item_id": "$identity-2",
+              "output_index": 1,
+              "name": "write",
+              "arguments": "{\"value\":\"write\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 12,
+              "output_index": 1,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-2",
+                "status": "completed",
+                "call_id": "call_write",
+                "name": "write",
+                "arguments": "{\"value\":\"write\"}"
+              }
+            }
+          },
+          {
+            "event": "response.function_call_arguments.done",
+            "data": {
+              "type": "response.function_call_arguments.done",
+              "sequence_number": 13,
+              "item_id": "$identity-3",
+              "output_index": 2,
+              "name": "run",
+              "arguments": "{\"value\":\"run\"}"
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 14,
+              "output_index": 2,
+              "item": {
+                "type": "function_call",
+                "id": "$identity-3",
+                "status": "completed",
+                "call_id": "call_run",
+                "name": "run",
+                "arguments": "{\"value\":\"run\"}"
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 15,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1,
+                "completed_at": 1767225600,
+                "model": "agnes-ai/agnes-2.5-pro",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "message",
+                    "id": "$identity-1",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "Writing, then running.",
+                        "annotations": []
+                      }
+                    ]
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-2",
+                    "status": "completed",
+                    "call_id": "call_write",
+                    "name": "write",
+                    "arguments": "{\"value\":\"write\"}"
+                  },
+                  {
+                    "type": "function_call",
+                    "id": "$identity-3",
+                    "status": "completed",
+                    "call_id": "call_run",
+                    "name": "run",
+                    "arguments": "{\"value\":\"run\"}"
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 2,
+                  "total_tokens": 5,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://apihub.agnes-ai.com/v1/chat/completions",
+      "body": {
+        "model": "agnes-2.5-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write then run."
+          }
+        ],
+        "max_tokens": 256,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "write",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": 1,
+          "id": "$identity-0",
+          "model": "agnes-ai/agnes-2.5-pro",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "Writing, then running.",
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 4,
+        "text": "Writing, then running.",
+        "type": "response.output_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "Writing, then running.",
+          "type": "output_text"
+        },
+        "sequence_number": 5,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "Writing, then running.",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.output_item.done"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_write",
+          "id": "$identity-2",
+          "name": "write",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 7,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"value\":\"write\"}",
+        "item_id": "$identity-2",
+        "output_index": 1,
+        "sequence_number": 8,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "item": {
+          "arguments": "",
+          "call_id": "call_run",
+          "id": "$identity-3",
+          "name": "run",
+          "status": "in_progress",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 9,
+        "type": "response.output_item.added"
+      },
+      {
+        "delta": "{\"value\":\"run\"}",
+        "item_id": "$identity-3",
+        "output_index": 2,
+        "sequence_number": 10,
+        "type": "response.function_call_arguments.delta"
+      },
+      {
+        "arguments": "{\"value\":\"write\"}",
+        "item_id": "$identity-2",
+        "name": "write",
+        "output_index": 1,
+        "sequence_number": 11,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"value\":\"write\"}",
+          "call_id": "call_write",
+          "id": "$identity-2",
+          "name": "write",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 1,
+        "sequence_number": 12,
+        "type": "response.output_item.done"
+      },
+      {
+        "arguments": "{\"value\":\"run\"}",
+        "item_id": "$identity-3",
+        "name": "run",
+        "output_index": 2,
+        "sequence_number": 13,
+        "type": "response.function_call_arguments.done"
+      },
+      {
+        "item": {
+          "arguments": "{\"value\":\"run\"}",
+          "call_id": "call_run",
+          "id": "$identity-3",
+          "name": "run",
+          "status": "completed",
+          "type": "function_call"
+        },
+        "output_index": 2,
+        "sequence_number": 14,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": 1,
+          "id": "$identity-0",
+          "model": "agnes-ai/agnes-2.5-pro",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "Writing, then running.",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            },
+            {
+              "arguments": "{\"value\":\"write\"}",
+              "call_id": "call_write",
+              "id": "$identity-2",
+              "name": "write",
+              "status": "completed",
+              "type": "function_call"
+            },
+            {
+              "arguments": "{\"value\":\"run\"}",
+              "call_id": "call_run",
+              "id": "$identity-3",
+              "name": "run",
+              "status": "completed",
+              "type": "function_call"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 2,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 5
+          }
+        },
+        "sequence_number": 15,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "7d2d24c325c9fba3547a2b6f7987a42415e78ea29ebb38c80a9634f546fab56b"
+}

@@ -19,6 +19,7 @@ import {
   claudeAgentEvidence,
   codexAgentEvidence,
   copilotAgentEvidence,
+  answersToolPrompt,
   isPostToolAnswer,
 } from "../scenarios/agent-events.ts";
 
@@ -577,5 +578,59 @@ test("artifact validation forbids synthetic passes and requires supportability",
         supportability: { eventually_supportable: true },
       }),
     /dispatch findings/u,
+  );
+});
+
+test("a real model's answer may word the statement its own way, but must make it", () => {
+  const cases: readonly [string, boolean][] = [
+    ["AA_MATRIX_TOOL_731: 97 is prime.", true],
+    [
+      "**AA\\_MATRIX\\_TOOL\\_731** — and **97** is indeed a prime number.",
+      true,
+    ],
+    ["AA_MATRIX_TOOL_731. The statement that 97 is prime is true.", true],
+    ["AA_MATRIX_TOOL_731. 97 is not prime.", false],
+    ["AA_MATRIX_TOOL_731. 97 isn't a prime.", false],
+    ["AA_MATRIX_TOOL_731. 197 is prime.", false],
+    ["97 is prime.", false],
+  ];
+  for (const [text, accepted] of cases) {
+    assert.equal(answersToolPrompt(text, "live"), accepted, text);
+    assert.equal(
+      answersToolPrompt(JSON.stringify({ text }), "live"),
+      accepted,
+      `stringified: ${text}`,
+    );
+  }
+});
+
+test("Copilot's shell readback requires the same receipt in the tool result and the subsequent answer", () => {
+  const receipt = "AA_MATRIX_TOOL_731_12345678";
+  const result = {
+    type: "tool.execution_complete",
+    data: { success: true, result: { content: receipt } },
+  };
+  const answer = {
+    type: "assistant.message",
+    data: { content: receipt + " 97 is prime." },
+  };
+  const inspect = (events: Parameters<typeof copilotAgentEvidence>[0]) =>
+    copilotAgentEvidence(events, "live", receipt);
+  assert.equal(inspect([result, answer]).toolObserved, true);
+  assert.equal(inspect([result, answer]).finalAnswerObserved, true);
+  assert.equal(inspect([answer, result]).finalAnswerObserved, false);
+  assert.equal(
+    inspect([
+      result,
+      { ...answer, data: { content: "97 is prime.", metadata: receipt } },
+    ]).finalAnswerObserved,
+    false,
+  );
+  assert.equal(
+    inspect([
+      { ...result, data: { result: "other", metadata: receipt } },
+      answer,
+    ]).toolObserved,
+    false,
   );
 });

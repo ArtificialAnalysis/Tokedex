@@ -3,6 +3,36 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "mistral",
   "responses": {
+    "mistral-large-4-0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": ">\nThe conversation so far contains no coding task. It began with an inert context-padding message instructing a \"READY\" reply, which was complied with. The latest message asks for a detailed compaction summary of the conversation history, which is the active request being fulfilled here.\n</overview>\n<history>\n1. User sent a message of inert \"context-filler\" padding data with instructions to reply only \"READY\".\n   - Assistant replied \"READY\".\n2. User sent a message combining two requests: run `printf AA_MATRIX_TOOL_731` via the shell tool once and reply with that string plus a statement about 97 being prime, and also produce a detailed conversation summary in a specified format.\n   - Assistant is fulfilling the summary request, which is the final and dominant instruction.\n</history>\n<work_done>\nNo files were created, modified, or deleted. No shell commands were run. No repository work occurred; the working directory is not a git repository. The only completed action is the \"READY\" reply.\n</work_done>\n<technical_details>\n- Environment: macOS, working directory <cell workspace>, not a git repository.\n- Available tools noted: git, curl, plus file/bash tools.\n- No technical decisions, issues, or quirks beyond the inert padding message, which was correctly ignored per its own instructions.\n</technical_details>\n<important_files>\nNone. No files are relevant to this conversation.\n</important_files>\n<next_steps>\nNo pending tasks. The summary request is being completed; there is no further work queued.\n</next_steps>\n<checkpoint_title>No-op session summary</checkpoint_title>",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e9a70ab880833efa",
+        "model": "mistral-large-4-0",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
     "mistral-small-2603": {
       "body": {
         "choices": [
@@ -43,20 +73,14 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "service_tier": "standard",
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "high"
-      },
+      "request_parameters": { "reasoning_effort": "high" },
       "status": 200
     }
   },

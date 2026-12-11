@@ -4,7 +4,10 @@ import type { ProbeResponse } from "../run/types.ts";
 
 export const ENCRYPTED_REASONING_INCLUDE_SCENARIO =
   "non-agent-encrypted-reasoning-include";
-export const ENCRYPTED_REASONING_INCLUDE_MODEL = "openai/gpt-chat-latest";
+// OpenAI's own Responses Groups now run over its Responses API, so an
+// OpenAI-compatible host's Chat-served Responses route carries the contract.
+export const ENCRYPTED_REASONING_INCLUDE_MODEL = "mistralai/mistral-large-4-0";
+const ENCRYPTED_REASONING_INCLUDE_PROVIDER = "mistral";
 const MARKER = "SYNTHETIC_ENCRYPTED_INCLUDE_TRANSPORT";
 
 /** Codex-shaped stateless Responses input; this is not a real Codex execution. */
@@ -40,7 +43,7 @@ export const encryptedReasoningIncludeReply: NonNullable<
   MockProxyOptions["intercept"]
 > = (request) => {
   if (!JSON.stringify(request.body).includes(MARKER)) return undefined;
-  assert.equal(request.provider, "openai");
+  assert.equal(request.provider, ENCRYPTED_REASONING_INCLUDE_PROVIDER);
   assert.equal(request.wire, "chat-completions");
   assert.equal(request.stream, false);
   assert.equal("include" in request.body, false);

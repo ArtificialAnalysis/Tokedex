@@ -94,6 +94,7 @@ const CANONICAL_KEYS: ReadonlySet<string> = new Set([
   'tool_choice',
   'response_format',
   'reasoning_effort',
+  'prompt_cache_key',
   // `seed` is a first-class core field, so it is CONSUMED
   // into `request.seed` (below) — excluded from the lane to avoid double-apply
   // (decode-to-core AND ride the lane would conflict / forward twice).
@@ -130,6 +131,8 @@ export function decodeRequest(value: unknown): OpenAiChatDecoded {
   const toolChoice = parseToolChoice(body['tool_choice']);
   const responseFormat = parseResponseFormat(body['response_format']);
   const reasoningEffort = parseReasoningEffort(body['reasoning_effort']);
+  const cacheKey = body['prompt_cache_key'];
+  if (cacheKey != null && !isString(cacheKey)) bad('"prompt_cache_key" must be a string');
   const seed = body['seed'];
   const logprobs = body['logprobs'];
   const topLogprobs = body['top_logprobs'];
@@ -148,6 +151,7 @@ export function decodeRequest(value: unknown): OpenAiChatDecoded {
     ...(toolChoice !== undefined ? { toolChoice } : {}),
     ...(responseFormat !== undefined ? { responseFormat } : {}),
     ...(isNumber(seed) ? { seed } : {}),
+    ...(cacheKey == null ? {} : { providerOptions: { openai: { prompt_cache_key: cacheKey } } }),
     ...(typeof logprobs === 'boolean' ? { logprobs } : {}),
     ...(isNumber(topLogprobs) ? { topLogprobs } : {}),
     ...(typeof parallelToolCalls === 'boolean' ? { parallelToolCalls } : {}),
@@ -186,10 +190,11 @@ export function hasUnrepresentableAssistantFields(body: unknown): boolean {
     })) return true;
     const toolCalls = message['tool_calls'];
     if (!Array.isArray(toolCalls)) return false;
-    return toolCalls.some((call) => isObject(call) && (
+    // A streamed function call's index is redundant when it matches its position in the completed message.
+    return toolCalls.some((call, position) => isObject(call) && (
       Object.keys(call).some((key) => call['type'] === 'custom'
         ? !['id', 'type', 'custom'].includes(key)
-        : !admittedToolCall.has(key))
+        : !admittedToolCall.has(key) && !(key === 'index' && call['type'] === 'function' && call['index'] === position))
       || (call['extra_content'] !== undefined && !isExactGoogleToolCallSignature(call['extra_content']))
       || (isObject(call['function']) && Object.keys(call['function']).some((key) => !admittedFunction.has(key)))
       || (isObject(call['custom']) && Object.keys(call['custom']).some((key) => !['name', 'input'].includes(key)))
@@ -269,6 +274,12 @@ function withChatReasoningDetails(request: CanonicalResponseRequest, body: unkno
   return { ...request, input: output };
 }
 
+/** Chat nests a grammar's syntax and definition under `grammar`; the canonical format, like Responses, holds them itself. */
+function customToolFormat(format: JsonObject): JsonObject {
+  const { grammar, ...rest } = format;
+  return rest['type'] === 'grammar' && isObject(grammar) ? { ...jsonObject(grammar, '$.grammar'), ...rest } : format;
+}
+
 /**
  * A gateway's public Chat request: the request-level ingress fact, and
  * each reasoning item marked as the client's echo, which only a host that takes
@@ -320,12 +331,16 @@ export function withChatPublicIngress(request: CanonicalResponseRequest, body: u
     if (Array.isArray(tools) && request.tools != null) {
       request = { ...request, tools: request.tools.map((tool, index) => {
         const raw: unknown = tools[index];
-        if (!isObject(raw) || raw['type'] !== 'custom' || !isObject(raw['custom'])) return tool;
+        if (!isObject(raw)) return tool;
+        if (tool.type === 'function' && raw['type'] === 'function' && isObject(raw['function']) && typeof raw['function']['strict'] === 'boolean') {
+          return { ...tool, strict: raw['function']['strict'] };
+        }
+        if (raw['type'] !== 'custom' || !isObject(raw['custom'])) return tool;
         const custom = raw['custom'];
         if (!isString(custom['name'])) return tool;
         return { type: 'custom' as const, name: custom['name'],
           ...(isString(custom['description']) ? { description: custom['description'] } : {}),
-          ...(isObject(custom['format']) ? { format: jsonObject(custom['format'], `$.tools[${index}].custom.format`) } : {}) };
+          ...(isObject(custom['format']) ? { format: customToolFormat(jsonObject(custom['format'], `$.tools[${index}].custom.format`)) } : {}) };
       }) };
     }
     const choice = body['tool_choice'];

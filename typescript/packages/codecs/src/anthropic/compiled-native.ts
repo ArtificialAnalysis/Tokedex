@@ -29,10 +29,11 @@ import { resolveAnthropicMaxOutputTokens } from './max-output-tokens.js';
 import { ANTHROPIC_BETA_HEADER, parseAnthropicBetaHeader } from './beta-header.js';
 import { ANTHROPIC_FILES_API_BETA, sendsAnthropicFileReference } from './files-api.js';
 import { normalizeToolCallSignature } from '../shared/tool-call-signature.js';
+import { withoutCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
 import {
   ADAPTIVE_DEFAULT_EFFORT,
+  adaptiveManualBudgetTier,
   cappedManualBudget,
-  MANUAL_EFFORT_BUDGET_TOKENS,
 } from './thinking-support.js';
 import { messagesWireSupport, type AnthropicMessagesWire } from './messages-wire.js';
 import { validateAnthropicFallbackBlock } from './response-validation.js';
@@ -580,7 +581,7 @@ function withManualThinking(wire: JsonObject, model: string, messagesWire: Anthr
   const adaptive = adaptiveRequested && messagesWireSupport(messagesWire, 'adaptiveThinking', '$.reasoning') === 'absent';
   const effortOnly = effortOnlyRequested && messagesWireSupport(messagesWire, 'outputEffort', '$.reasoning') === 'absent';
   if (!adaptive && !effortOnly) return wire;
-  const tier = MANUAL_EFFORT_BUDGET_TOKENS[(effort ?? ADAPTIVE_DEFAULT_EFFORT) as keyof typeof MANUAL_EFFORT_BUDGET_TOKENS];
+  const tier = adaptiveManualBudgetTier(String(effort ?? ADAPTIVE_DEFAULT_EFFORT), adaptive && typeof effort === 'string' && messagesWireSupport(messagesWire, 'outputEffort', '$.reasoning') === 'accepted');
   const budget = tier === undefined ? undefined : cappedManualBudget(tier, typeof wire.max_tokens === 'number' ? wire.max_tokens : undefined);
   if (budget === undefined) throw new FidelityError([{ path: '$.reasoning', feature: `manual thinking budget on "${model}"`, fidelity: 'unsupported' }]);
   const manual = { type: 'enabled', budget_tokens: budget, ...(thinking !== undefined && 'display' in thinking ? { display: thinking.display } : {}) } as JsonObject;
@@ -1064,7 +1065,7 @@ function nativeTools(value: unknown, preserved: boolean): readonly ToolDefinitio
   });
 }
 
-function nativeToolChoice(value: unknown): { readonly choice?: ToolChoice; readonly parallel?: boolean } {
+function nativeToolChoice(value: unknown, tools: readonly ToolDefinition[] | undefined): { readonly choice?: ToolChoice; readonly parallel?: boolean } {
   if (value === undefined) return {};
   const choice = object(value, '$.tool_choice');
   onlyKeys(choice, '$.tool_choice', choice.type === 'tool'
@@ -1076,7 +1077,11 @@ function nativeToolChoice(value: unknown): { readonly choice?: ToolChoice; reado
   if (choice.type === 'auto') return { choice: 'auto', ...(parallel === undefined ? {} : { parallel }) };
   if (choice.type === 'none') return { choice: 'none', ...(parallel === undefined ? {} : { parallel }) };
   if (choice.type === 'any') return { choice: 'required', ...(parallel === undefined ? {} : { parallel }) };
-  if (choice.type === 'tool') return { choice: { type: 'function', name: string(choice.name, '$.tool_choice.name') }, ...(parallel === undefined ? {} : { parallel }) };
+  if (choice.type === 'tool') {
+    const name = string(choice.name, '$.tool_choice.name');
+    if (!tools?.some((tool) => tool.type === 'function' && tool.name === name)) bad('$.tool_choice.name: must name a declared tool');
+    return { choice: { type: 'function', name }, ...(parallel === undefined ? {} : { parallel }) };
+  }
   bad('$.tool_choice.type: expected "auto", "none", "any", or "tool"');
 }
 
@@ -1148,11 +1153,12 @@ function nativeReasoning(thinking: unknown, outputConfig: NativeObject | undefin
   if (type === 'enabled') {
     const budgetTokens = optionalFinite(raw.budget_tokens, '$.thinking.budget_tokens');
     if (budgetTokens === undefined) bad('$.thinking.budget_tokens: required finite number when thinking.type is "enabled"');
-    // The public grammar may supply both, but the compiled canonical contract
-    // has no lossless carrier for a manual budget plus effort. Do not silently
-    // normalize this native intent into adaptive reasoning.
-    if (typedEffort !== undefined) bad('$.output_config.effort: cannot combine with manual thinking budget on this gateway');
-    return { reasoning: { mode: 'manual', budgetTokens, ...(display === undefined ? {} : { display }) } };
+    // Beside a manual budget the output effort stays an Anthropic option, as
+    // beside thinking off, rather than turning this native intent adaptive.
+    return {
+      reasoning: { mode: 'manual', budgetTokens, ...(display === undefined ? {} : { display }) },
+      ...(typedEffort === undefined ? {} : { providerOptions: { anthropic: { outputConfig: { effort: typedEffort } } } }),
+    };
   }
   return { reasoning: { mode: 'adaptive', ...(typedEffort === undefined ? {} : { effort: typedEffort }), ...(display === undefined ? {} : { display }) } };
 }
@@ -1217,7 +1223,8 @@ export function decodeCompiledAnthropicRequest(body: unknown, association?: Nati
   });
   const stop = raw.stop_sequences;
   if (stop !== undefined && (!Array.isArray(stop) || !stop.every((entry) => typeof entry === 'string'))) bad('$.stop_sequences: expected an array of strings');
-  const tool = nativeToolChoice(raw.tool_choice);
+  const tools = nativeTools(raw.tools, association !== undefined);
+  const tool = nativeToolChoice(raw.tool_choice, tools);
   const outputConfig = nativeOutputConfig(raw.output_config);
   const admittedHeaders: CompiledAnthropicRequestHeaders = association === undefined ? {} : compiledHeaders(headers);
   const { reasoning, providerOptions: reasoningOptions } = nativeReasoning(raw.thinking, outputConfig, admittedHeaders.betas);
@@ -1228,7 +1235,6 @@ export function decodeCompiledAnthropicRequest(body: unknown, association?: Nati
   const temperature = optionalFinite(raw.temperature, '$.temperature');
   const topP = optionalFinite(raw.top_p, '$.top_p');
   const maxOutputTokens = optionalFinite(raw.max_tokens, '$.max_tokens');
-  const tools = nativeTools(raw.tools, association !== undefined);
   const metadata = nativeMetadata(raw.metadata);
   const contextManagement = nativeContextManagement(raw.context_management);
   if (raw.stream !== undefined && typeof raw.stream !== 'boolean') bad('$.stream: expected a boolean');
@@ -1281,21 +1287,6 @@ function approvedDrop(
 ): CompiledCrossDialectAdmission['degradationDecisions'][number] | undefined {
   if (admission === undefined || admission.policy !== 'best_effort') return undefined;
   return admission.degradationDecisions.find((decision) => decision.when.canonicalPath === canonicalPath);
-}
-
-const APPLICATION_DATA_KEYS = new Set(['parameters', 'arguments']);
-
-function withoutCacheBreakpoints(request: CanonicalResponseRequest): CanonicalResponseRequest {
-  const stripItem = (item: unknown): unknown => {
-    if (Array.isArray(item)) return item.map(stripItem);
-    if (typeof item !== 'object' || item === null) return item;
-    const entries = Object.entries(item as Record<string, unknown>)
-      .filter(([key]) => key !== 'promptCacheBreakpoint')
-      .map(([key, value]) => [key, APPLICATION_DATA_KEYS.has(key) ? value : stripItem(value)] as const);
-    return Object.fromEntries(entries);
-  };
-  const { promptCache: _promptCache, ...rest } = request;
-  return stripItem(rest) as CanonicalResponseRequest;
 }
 
 /**
@@ -1426,7 +1417,8 @@ function responseBlocks(output: readonly OutputItem[], checkedNative = false): N
         // requires it back only on the first functionCall part of a step, so
         // omitting it here costs the client nothing it can be asked for.
         // Anthropic's own citations go back as it sent them; any other annotation has no Messages carrier.
-        if (part.type !== 'output_text' || part.logprobs !== undefined
+        // A Messages request cannot ask for logprobs, so any the provider sent go unanswered.
+        if (part.type !== 'output_text'
           || part.annotations.some((annotation) => annotation.type !== 'provider_citation' || annotation.dialect !== 'anthropic.messages')) {
           throw new FidelityError([{ path: `${path}.content[${partIndex}]`, feature: 'non-native Anthropic assistant content', fidelity: 'unsupported' }]);
         }
