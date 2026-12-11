@@ -121,8 +121,18 @@ class AgentCliSmokeError extends Error {
 }
 
 /** How runProcess reports a client that exited unsuccessfully. */
-function failedMessage(command: string, exit: string, output: string) {
-  return `${command} failed (${exit}): ${output.slice(-4_000)}`;
+function failedMessage(
+  command: string,
+  exit: string,
+  output: string,
+  terminalFailureEvent?: (line: string) => boolean,
+) {
+  // Copilot can emit a large usage checkpoint after its gateway error.
+  const failure =
+    output.length > 4_000 && terminalFailureEvent
+      ? output.split(/\r?\n/u).findLast(terminalFailureEvent)
+      : undefined;
+  return `${command} failed (${exit}): ${failure?.slice(0, 4_000) || output.slice(-4_000)}`;
 }
 
 function redact(value: unknown, secrets: string[] = []) {
@@ -316,7 +326,12 @@ function runProcess(
       }
       finish(
         new AgentCliSmokeError(
-          failedMessage(command, `exit ${String(stoppedAfterExit)}`, output),
+          failedMessage(
+            command,
+            `exit ${String(stoppedAfterExit)}`,
+            output,
+            terminalFailureEvent,
+          ),
           output,
           { lingered: true },
         ),
@@ -426,6 +441,7 @@ function runProcess(
               ? `exit ${String(code)}`
               : `signal ${exitSignal}`,
             output,
+            terminalFailureEvent,
           ),
           output,
         ),

@@ -43,11 +43,22 @@ function clientEnvironment(
     COPILOT_PROVIDER_HEADERS: setupHeader(cell, context).join(": "),
     ...(context.modelSettings === undefined
       ? {
-          COPILOT_PROVIDER_MAX_OUTPUT_TOKENS: isCompactionScenario(
-            cell.scenario,
-          )
-            ? "512"
-            : "4096",
+          // A Responses replay must wait for the checkpoint before the CLI
+          // exits, even if the shell finishes while the summary is in flight.
+          ...(context.mockReplayDiagnostics &&
+          cell.protocol === "responses" &&
+          isCompactionScenario(cell.scenario)
+            ? {
+                COPILOT_BACKGROUND_COMPACTION_THRESHOLD: "0.8",
+                COPILOT_BUFFER_EXHAUSTION_THRESHOLD: "0.8",
+              }
+            : {}),
+          // Copilot disables the Messages thinking budget when the output
+          // limit is smaller than its 1,024-token minimum.
+          COPILOT_PROVIDER_MAX_OUTPUT_TOKENS:
+            isCompactionScenario(cell.scenario) && cell.protocol !== "messages"
+              ? "512"
+              : "4096",
           COPILOT_PROVIDER_MAX_PROMPT_TOKENS: String(context.contextWindow),
         }
       : // The dashboard's Copilot setup states no limits.

@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 
 import { headlessAgentBin } from "./headless-agent-bins.ts";
+import { makeTreeWritable } from "./headless-agents.ts";
 import { vibeSteps } from "./headless-agent-evidence.ts";
 import { enforceClientPinsForRun } from "./pins.ts";
 import { smokeEnvironment } from "./process.ts";
@@ -19,7 +20,10 @@ test("Vibe runs a native Chat tool from streamed argument fragments and asks for
 }) => {
   await enforceClientPinsForRun(["mistral-vibe"]);
   const home = await mkdtemp(join(tmpdir(), "vibe-native-chat-"));
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  onTestFinished(async () => {
+    await makeTreeWritable(home);
+    await rm(home, { recursive: true, force: true });
+  });
   const marker = randomUUID();
   await writeFile(join(home, "receipt.txt"), marker);
   const requests: {

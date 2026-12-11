@@ -153,7 +153,7 @@ function shellArguments(
  * call running the command; any other gets a function call, which the
  * caller then names. Returns whether the call was served in code mode.
  */
-function retargetResponsesCall(
+export function retargetResponsesCall(
   body: Parameters<typeof rewriteToolCall>[1],
   requestBody: unknown,
   names: readonly string[],

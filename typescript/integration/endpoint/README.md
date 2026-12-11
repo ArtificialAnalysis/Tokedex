@@ -115,9 +115,14 @@ pnpm integration:endpoint -t 'claude-haiku-5-5.*best_effort' --retry=1
 The suite runs one Vitest worker with a bounded concurrent cell pool. Native
 clients retain bounded turns and timeouts.
 
+Copilot compaction requires a successful native completion event. When the
+headless process closes its output early, the verifier also checks the same
+session's on-disk event journal for an applied checkpoint. A summary or a
+cancelled checkpoint alone leaves the case failing.
+
 The mocked Copilot Chat native-compaction cell for strict `gemini-3.8-flash` runs
 in phases: induce compaction in the test window, require
-`model.compaction_completed` with `success: true`, then resume the native
+`session.compaction_complete` with `success: true`, then resume the native
 session for exactly one tool execution and its post-tool answer. That
 continuation uses the model's authoritative advertised context window;
 the reduced window is only for inducing compaction, and no further
@@ -154,8 +159,10 @@ network level, on 2026-09-28, covered what it can't see: pinned Codex 0.152.0
 ran one turn under a macOS sandbox that denies every non-loopback connection.
 With the switches and the guard it finished the turn, with no sandbox denial
 and no proxy attempt. Without either, the sandbox logged its denied
-connections. `codex --version` made no connection. A new Codex pin repeats
-the check.
+connections. `codex --version` made no connection. On 2026-12-11, Codex
+0.177.1 completed the same loopback-only turn with one provider request and
+zero proxy attempts. The sandbox also denied a separate non-loopback control.
+A new Codex pin repeats the check.
 
 Agent clients run from an empty temporary directory outside the checkout.
 Codex puts the `AGENTS.md` files above its working directory into every

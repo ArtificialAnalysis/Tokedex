@@ -4,10 +4,28 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished, test, vi } from "vitest";
 
-import { readClientPins } from "../clients/pins.ts";
+import { enforceClientPinsForRun, readClientPins } from "../clients/pins.ts";
 import { buildMatrix } from "../matrix/cells.ts";
 import { runMockSession } from "../mock/run-shared.ts";
 import { resolveScope } from "../mock/scope.ts";
+
+test("Copilot's version probe selects the installed client used during replay", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "orchestrator-pins-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const cli = join(directory, "copilot");
+  const { copilot } = await readClientPins();
+  await writeFile(
+    cli,
+    `#!${process.execPath}\nconst installed = process.env.COPILOT_AUTO_UPDATE === 'false';\nconsole.log(installed ? '${copilot!.version}' : '9.9.9');\n`,
+    { mode: 0o755 },
+  );
+  await enforceClientPinsForRun(["copilot-cli"], {
+    environment: {
+      AA_ROUTER_COPILOT_BIN: cli,
+      AA_ROUTER_INTEGRATION_ENFORCE_CLIENT_PINS: "1",
+    },
+  });
+});
 
 for (const [kind, enforced, matching] of [
   ["mocked", true, false],

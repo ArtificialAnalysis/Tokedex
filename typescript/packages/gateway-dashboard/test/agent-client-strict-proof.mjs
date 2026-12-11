@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { agentSetup, codingAgentApis, shellQuote } from '../src/agent-configs.ts';
 import { CLIENT_DIALECTS } from '../src/model-choice.ts';
 import { CODEX_QUIET_ARGS, startEgressGuard } from '../../../integration/endpoint/clients/codex-egress.ts';
+import { makeTreeWritable } from '../../../integration/endpoint/clients/headless-agents.ts';
 import { runProcess, smokeEnvironment } from '../../../integration/endpoint/clients/process.ts';
 import { HEADLESS_AGENT_ROUTES } from '../../../integration/endpoint/matrix/cells.ts';
 import { openRequestBudget } from '../../../integration/endpoint/run/request-budget.ts';
@@ -26,7 +27,7 @@ export const clients = {
   },
   codex: {
     config: '.codex/config.toml',
-    shell: (command) => ({ name: 'exec_command', arguments: { cmd: command } }),
+    shell: (command, tools) => ({ name: tools.includes('exec_command') ? 'exec_command' : 'functions.exec', arguments: { cmd: command } }),
     headless: (command, prompt) => withLastLine(command, [
       shellQuote(process.env.CODEX_BIN ?? 'codex'), '-a never -s workspace-write', ...CODEX_QUIET_ARGS.map(shellQuote),
       'exec --json --skip-git-repo-check', shellQuote(prompt),
@@ -47,9 +48,7 @@ export async function runAgentProof(agent, { onTestFinished }, cell) {
   const work = join(root, 'work');
   await mkdir(work);
   onTestFinished(async () => {
-    // Vibe's plugin cache includes read-only directories.
-    for (const entry of await readdir(root, { recursive: true, withFileTypes: true }))
-      if (entry.isDirectory()) await chmod(join(entry.parentPath, entry.name), 0o700);
+    await makeTreeWritable(root);
     await rm(root, { recursive: true, force: true });
   });
   const api = cell?.api ?? codingAgentApis(agent)[0];

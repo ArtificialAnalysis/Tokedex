@@ -545,7 +545,7 @@ const HEADLESS_AGENTS: Readonly<Record<HeadlessAgentClient, HeadlessAgent>> =
  * Let the cell's cleanup remove the home: Mistral Vibe unpacks its plugins
  * into read-only directories there.
  */
-async function makeTreeWritable(root: string) {
+export async function makeTreeWritable(root: string) {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
   for (const entry of entries)
     if (entry.isDirectory())

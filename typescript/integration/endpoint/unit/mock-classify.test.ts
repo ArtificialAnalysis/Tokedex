@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { readClientPins } from "../clients/pins.ts";
-import { classifyExchange, userText } from "../mock/classify.ts";
+import {
+  classifyExchange,
+  isCopilotChatSummary,
+  userText,
+} from "../mock/classify.ts";
 import { CODEX_CODE_MODE_DECLARATION } from "./codex-code-mode-declaration.ts";
 import {
   CODEX_MARKER_VERSION,
   CODEX_SUMMARIZER_MARKER,
+  COPILOT_SUMMARIZER_MARKER,
 } from "../mock/client-markers.ts";
 import {
   firstReplayBody,
@@ -598,4 +603,37 @@ test("a reported unsuccessful result cannot pass with marker stdout", () => {
       success ? "agent-post-tool" : undefined,
     );
   }
+});
+
+test("a resumed padding turn takes precedence over a tool marker in the summary", async () => {
+  const { COMPACTION_SEED_MARKER, TOOL_MARKER } =
+    await import("../config/markers.ts");
+  const messages = [
+    { role: "user", content: `Summary of task: ${TOOL_MARKER}` },
+    { role: "user", content: COMPACTION_SEED_MARKER },
+  ];
+  assert.equal(
+    classifyExchange("chat-completions", { messages }),
+    "agent-seed",
+  );
+  assert.equal(
+    classifyExchange("chat-completions", {
+      messages: [...messages, { role: "user", content: TOOL_MARKER }],
+    }),
+    "agent-tool",
+  );
+});
+
+test("a Copilot summary receipt belongs only to its current Chat request", () => {
+  const summary = {
+    role: "user",
+    content: [{ type: "text", text: COPILOT_SUMMARIZER_MARKER }],
+  };
+  assert.equal(isCopilotChatSummary({ messages: [summary] }), true);
+  for (const message of [
+    { role: "user", content: "continue" },
+    { role: "tool", content: COPILOT_SUMMARIZER_MARKER },
+    { role: "user", content: "quoted: " + COPILOT_SUMMARIZER_MARKER },
+  ])
+    assert.equal(isCopilotChatSummary({ messages: [summary, message] }), false);
 });

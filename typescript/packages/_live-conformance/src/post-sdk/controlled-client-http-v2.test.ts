@@ -17,6 +17,8 @@ import { createFinalEvidenceV2, createRunControllerV2 } from './run-controller-v
 import { createControlledClientHttpPortsV2, type ClientHttpDeliveryV2 } from './controlled-client-http-v2.js';
 import { nativeResponseForGatewayCellV2 } from './gateway-cell-fixtures-v2.js';
 
+const { readClientPins } = await import(new URL('../../../../integration/endpoint/clients/pins.ts', import.meta.url).href);
+const { codex } = await readClientPins();
 const { startControlledCompiledClientTarget } = await import(new URL('../../../../integration/endpoint/targets/compiled-client.ts', import.meta.url).href);
 const { startReviewedControlledClientTarget } = await import(new URL('../../../../integration/endpoint/clients/compiled-client-review-oracle.ts', import.meta.url).href);
 const { SYNTHETIC_REVIEW_DIFF, SYNTHETIC_IMAGE_ONLY_MARKER, runCompiledClientThreeTurns } = await import(new URL('../../../../integration/endpoint/clients/compiled-client-driver.ts', import.meta.url).href);
@@ -107,7 +109,7 @@ test('existing CLI loop waits for controller oracles with a variable request cou
     const receipt = await runCompiledClientThreeTurns({ client: 'codex', command: 'synthetic-process-only', temporaryRoot: root,
       resolveCommit: async () => 'c'.repeat(40), start: async () => f.target,
       run: async (_command: string, args: string[]) => {
-        if (args.includes('--version')) return { output: 'codex-cli 0.152.0' };
+        if (args.includes('--version')) return { output: `codex-cli ${codex.version}` };
         starts++;
         assert.equal(oracles, starts - 1);
         for (let request = 0; request < (starts === 1 ? 3 : 2); request++) {
@@ -153,7 +155,7 @@ test('reviewed HTTP target enforces concrete semantics and format failure throug
           return f.target;
         },
         run: async (_command: string, args: string[]) => {
-          if (args.includes('--version')) return { output: 'codex-cli 0.152.0' };
+          if (args.includes('--version')) return { output: `codex-cli ${codex.version}` };
           starts++;
           const body = { model: 'openai/gpt-5.6-luna', stream: false, ...(starts > 1 ? { previous_response_id: previousResponseId } : {}),
             input: starts > 1 ? [{ role: 'user', content: `COMPILED_REVIEW_TURN_${starts}` }] : [

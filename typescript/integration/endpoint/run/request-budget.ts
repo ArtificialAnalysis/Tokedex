@@ -8,6 +8,7 @@ import {
   RESPONSE_REPRESENTATION_REFUSAL,
 } from "@tokedex/engine";
 
+import { isCopilotChatSummary } from "../mock/classify.ts";
 import { closeServer, listenLoopback } from "../targets/http.ts";
 import { admissionDigest, type SentRequest } from "./model-group-admissions.ts";
 import type { Route } from "../report/types.ts";
@@ -17,6 +18,7 @@ export type TargetAnswer = {
   path: string;
   status: number;
   customTools: boolean;
+  copilotSummary?: true;
   route: Route;
   disclosure: "missing" | "malformed" | "present";
   /**
@@ -508,11 +510,15 @@ async function openRequestBudget(
       },
       (answer) => {
         const status = answer.statusCode ?? 502;
+        const path = record.request.path.split("?")[0]!.slice(0, 256);
         let customTools = false;
+        let copilotSummary = false;
         try {
           const body: unknown = JSON.parse(
             Buffer.concat(chunks).toString("utf8"),
           );
+          copilotSummary =
+            path === "/v1/chat/completions" && isCopilotChatSummary(body);
           customTools =
             isObject(body) &&
             Array.isArray(body.tools) &&
@@ -523,9 +529,10 @@ async function openRequestBudget(
           /* Non-JSON traffic carries no custom declaration. */
         }
         const observed: TargetAnswer = {
-          path: record.request.path.split("?")[0]!.slice(0, 256),
+          path,
           status,
           customTools,
+          ...(copilotSummary ? { copilotSummary: true as const } : {}),
           ...observedAnswer(answer.headers),
           completed: false,
         };

@@ -1,17 +1,23 @@
 import { buildMatrix, PHASED_COMPACTION_SCENARIO } from "../matrix/cells.ts";
-import { executeCopilot } from "../clients/copilot.ts";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  collectCopilotCheckpoint,
+  executeCopilot,
+} from "../clients/copilot.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { copilotCompactionContract } from "../scenarios/copilot-compaction.ts";
+import { toolPrompt } from "../scenarios/prompts.ts";
 import {
   completedCopilotCompaction,
-  copilotCompactionContract,
-} from "../scenarios/copilot-compaction.ts";
-import { toolPrompt } from "../scenarios/prompts.ts";
-import type { JsonValue } from "../scenarios/agent-events.ts";
+  type JsonValue,
+} from "../scenarios/agent-events.ts";
 
 const completed: JsonValue = {
-  type: "model.compaction_completed",
+  type: "session.compaction_complete",
   data: { success: true },
 };
 const continuation: JsonValue[] = [
@@ -29,10 +35,10 @@ const continuation: JsonValue[] = [
 
 test("native completion requires the pinned success event", () => {
   for (const event of [
-    { type: "model.compaction_started" },
+    { type: "session.compaction_start" },
     { type: "session.compacted" },
-    { type: "model.compaction_completed", data: { success: false } },
-    { type: "model.compaction_completed" },
+    { type: "session.compaction_complete", data: { success: false } },
+    { type: "session.compaction_complete" },
   ]) {
     assert.equal(completedCopilotCompaction([event]), false);
   }
@@ -63,7 +69,7 @@ test("the phased contract rejects missing continuation, extra tools and renewed 
       ...continuation,
       { type: "tool.execution_complete", data: { success: false } },
     ],
-    [...continuation, { type: "model.compaction_started" }],
+    [...continuation, { type: "session.compaction_start" }],
   ];
   for (const events of invalid) {
     assert.throws(
@@ -108,4 +114,34 @@ test("the phased cell refuses ordinary execution before starting a native client
     ),
     /phased compaction requires verified mocked replay/u,
   );
+});
+
+test("a saved Copilot checkpoint must be applied in the session being verified", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "copilot-journal-"));
+  const path = join(directory, "events.jsonl");
+  const events: JsonValue[] = [{ type: "session.compaction_start" }];
+  const applied = {
+    type: "session.compaction_complete",
+    data: { success: true, outcome: "applied" },
+  };
+  try {
+    const incomplete = [
+      { type: "session.compaction_summarized" },
+      {
+        type: "session.compaction_complete",
+        data: { success: false, outcome: "cancelled" },
+      },
+    ]
+      .map((event) => JSON.stringify(event))
+      .join("\n");
+    await writeFile(path, incomplete);
+    await collectCopilotCheckpoint(events, path);
+    assert.equal(completedCopilotCompaction(events), false);
+    await writeFile(path, incomplete + "\n" + JSON.stringify(applied));
+    await collectCopilotCheckpoint(events, path);
+    await collectCopilotCheckpoint(events, path);
+    assert.deepEqual(events, [{ type: "session.compaction_start" }, applied]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

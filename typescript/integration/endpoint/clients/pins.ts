@@ -12,7 +12,7 @@ const PINS_PATH = join(dirname(fileURLToPath(import.meta.url)), "pins.json");
 const ENFORCE_VARIABLE = "AA_ROUTER_INTEGRATION_ENFORCE_CLIENT_PINS";
 
 /**
- * The agent CLI versions the committed fixtures were recorded with. CI
+ * The agent CLI versions used to verify the committed provider fixtures. CI
  * installs exactly these from npm and enforces them. Mocked replay enforces
  * pins when the flag is set; record runs and direct live runs always enforce.
  */

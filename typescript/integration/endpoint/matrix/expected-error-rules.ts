@@ -62,6 +62,8 @@ export type FidelityRule = {
    * cell's family is that outcome alone; it keeps its fixtures, since it is served.
    */
   clientLimitation?: string;
+  /** The sole path the gateway refused on the client’s compaction request. */
+  compactionRefusalPath?: string;
   /**
    * Instead of a refusal: the router relays every model answer unchanged and
    * the client itself fails on what the model said, with exactly this
@@ -203,45 +205,6 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     ]),
     status: 422,
   }),
-  // Copilot's Responses compaction sends a prompt cache hint. gemini-3.8-flash's
-  // Gemini Groups drop it only at best effort, so strict refuses the loop
-  // before dispatch at exactly $.promptCache; the legacy Worker refuses it too
-  // and the legacy gateway fails the cell. Gate D refusals on both compiled
-  // lanes: endpoint-2026-09-28T23-20-53-872Z-4b8c1b9e and
-  // endpoint-2026-09-28T23-32-44-145Z-3bda6868. The x-ai/grok-4.7 Responses
-  // Group is not here: it carries the hint's key in a request header, so
-  // strict serves the loop.
-  Object.freeze({
-    clients: Object.freeze(["copilot-cli"]),
-    exactPaths: true,
-    fidelities: Object.freeze(["strict"]),
-    paths: Object.freeze(["$.promptCache"]),
-    protocols: Object.freeze(["responses"]),
-    refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    runtimes: Object.freeze(["compiled"]),
-    scenarios: Object.freeze(["agent-native-compaction"]),
-    slugs: Object.freeze(["google/gemini-3.8-flash"]),
-    status: 422,
-  }),
-  // The x-ai/grok-4.7 Responses Group takes Copilot's custom tool by the
-  // same reviewed approximation as gemini-3.8-flash below, on Chat Completions
-  // (legacy never served it), so strict refuses the tool turn. Its
-  // compaction loop declares no custom tool and is served.
-  // claude-haiku-5-5's Haiku 5.5 takes it only reshaped too: both compiled lanes
-  // refused its strict tool turn at the custom tool, endpoint-2026-10-15T22-53-51-388Z-c2bb2172
-  // and endpoint-2026-10-15T23-07-31-396Z-e9ada98e.
-  Object.freeze({
-    clients: Object.freeze(["copilot-cli"]),
-    fidelities: Object.freeze(["strict"]),
-    protocols: Object.freeze(["responses"]),
-    publicReason: "tool-requires-best-effort",
-    reasonFragments: Object.freeze(["custom", "only at best effort"]),
-    refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    runtimes: Object.freeze(["compiled"]),
-    scenarios: Object.freeze(["agent-tool-turn"]),
-    slugs: Object.freeze(["x-ai/grok-4.7", "anthropic/claude-haiku-5.5"]),
-    status: 422,
-  }),
   // Copilot declares apply_patch as a custom tool. gemini-3.8-flash serves it only
   // at best effort, as a string function, so strict refuses it before
   // dispatch, naming the tool; legacy refuses these strict turns too.
@@ -257,6 +220,7 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     slugs: Object.freeze(["google/gemini-3.8-flash"]),
     status: 422,
   }),
+  // Copilot 1.0.124 also requests the automatic summary on Responses.
   // Codex asks for reasoning.summary "auto" on every model it has no metadata
   // for. gemini-3.8-flash's Gemini 3.8 Flash Groups bind no summary, so both
   // compiled lanes refuse Codex's first request at admission, naming the
@@ -267,7 +231,7 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // endpoint-2026-09-28T10-09-43-626Z-bb31fa99 and
   // endpoint-2026-09-28T10-17-52-442Z-65e5d5cd.
   Object.freeze({
-    clients: Object.freeze(["codex-cli"]),
+    clients: Object.freeze(["codex-cli", "copilot-cli"]),
     fidelities: Object.freeze(["strict"]),
     protocols: Object.freeze(["responses"]),
     publicReason: "reasoning-summary-unadmitted",
@@ -291,7 +255,7 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // compiled runs endpoint-2026-10-15T08-29-10-166Z-e990f2be (gateway) and
   // endpoint-2026-10-15T08-30-30-004Z-edf7c16f (Worker) refused both cells.
   Object.freeze({
-    clients: Object.freeze(["codex-cli"]),
+    clients: Object.freeze(["codex-cli", "copilot-cli"]),
     exactPaths: true,
     fidelities: Object.freeze(["strict"]),
     paths: Object.freeze(["$.reasoning.summary"]),
@@ -332,17 +296,26 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // controlled before/after on main 26f4eef and #1139 5930f7a: bare 4/4 expected_client_limitation,
   // prefixed 4/4 semantic_pass_reduced_evidence, zero fallback/mismatch.
 
-  // Copilot never compacts on the Messages dialect at best effort on
-  // gpt-6-luna either: every turn is served, below the point its Responses
-  // sibling compacts. main c6112800's own gpt-6-luna Group gave the same rows
-  // in the gateway replays named above, and on the Worker in
-  // endpoint-2026-11-23T09-40-33-261Z-a1b0b5bc (main) against
-  // endpoint-2026-11-23T09-40-30-652Z-9b824a1d (this branch), every turn and
-  // model call alike; only Copilot's background-task ticks differ.
-  // gemini-3.8-flash has no own Messages Group on main to compare; on this
-  // branch its cell matches the gpt-6-luna pattern, turn for turn and with the
-  // same disclosure, in gateway endpoint-2026-11-23T09-39-50-728Z-f7d35345 and
-  // Worker endpoint-2026-11-23T09-40-30-652Z-9b824a1d.
+  // Meta rejects tool_choice=none. Copilot keeps bash in its summary
+  // request even when it disables calls. Ordinary tool turns still succeed.
+  Object.freeze({
+    clientLimitation:
+      "422 request cannot be represented by this deployment without losing required state: $.toolChoice",
+    compactionRefusalPath: "$.toolChoice",
+    clients: ["copilot-cli"],
+    protocols: ["chat-completions"],
+    fidelities: ["strict", "best_effort"],
+    runtimes: ["compiled"],
+    scenarios: ["agent-native-compaction"],
+    slugs: [
+      "meta/muse-spark-1.1",
+      "meta/muse-spark-1.2",
+      "meta/muse-spark-1.3",
+      "meta/muse-ember-1.0",
+      "meta/muse-wonder-1.0",
+    ],
+  }),
+  // These remaining historical Messages cases have a reviewed client limitation.
   Object.freeze({
     clientLimitation: "native automatic compaction event was absent",
     clients: Object.freeze(["copilot-cli"]),
@@ -358,8 +331,6 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     // meta-llama/llama-3.3-70b-instruct's, every turn served by Parasail, in
     // endpoint-2026-12-09T13-20-05-613Z-4cefc0d4 (gateway-compiled).
     slugs: Object.freeze([
-      "openai/gpt-6-luna",
-      "google/gemini-3.8-flash",
       "x-ai/grok-4.5",
       "meta-llama/llama-3.3-70b-instruct",
     ]),

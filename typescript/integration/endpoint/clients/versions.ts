@@ -56,6 +56,7 @@ async function clientVersions(
         {
           ...smokeEnvironment(),
           COPILOT_HOME: join(versionHome, "copilot"),
+          COPILOT_AUTO_UPDATE: "false",
           COPILOT_OFFLINE: "true",
         },
       );

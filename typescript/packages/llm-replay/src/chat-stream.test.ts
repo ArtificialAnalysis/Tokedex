@@ -100,3 +100,48 @@ test("a served Chat Completions tool call is retargeted to the advertised tool",
   const calls = (body.choices as Array<{ message: { tool_calls: Array<{ function: { name: string; arguments: string } }> } }>)[0]!.message.tool_calls;
   assert.deepEqual(calls[0]!.function, { name: "bash", arguments: '{"command":"printf hi"}' });
 });
+
+test("native thinking and text parts survive recording and replay in order", () => {
+  const parts = [
+    {
+      type: "thinking",
+      thinking: [{ type: "text", text: "fixture" }],
+      closed: true,
+    },
+    { type: "text", text: "READY" },
+  ];
+  const chunks = ["", ...parts.map((part) => [part]), ""].map(
+    (content) =>
+      "data: " +
+      JSON.stringify({
+        id: "test",
+        model: "test",
+        created: 1,
+        choices: [{ index: 0, delta: { content } }],
+      }),
+  );
+  const body = reassembleStream(
+    "chat-completions",
+    [
+      ...chunks,
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+      "data: [DONE]",
+      "",
+    ].join("\n\n"),
+  );
+  assert.deepEqual(body.choices, [
+    {
+      index: 0,
+      message: { role: "assistant", content: parts, refusal: null },
+      finish_reason: "stop",
+      logprobs: null,
+    },
+  ]);
+  assert.deepEqual(
+    reassembleStream(
+      "chat-completions",
+      synthesizeStream("chat-completions", body),
+    ).choices,
+    body.choices,
+  );
+});

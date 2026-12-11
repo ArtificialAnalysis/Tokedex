@@ -5,6 +5,7 @@
 // that carries that call's output with the final answer, and any other request
 // (a session title, a summary) with plain text.
 import { createServer } from 'node:http';
+import { declaredResponsesTools } from '../../../integration/endpoint/clients/codex-code-mode.ts';
 
 export const FINAL_ANSWER = 'gateway-ok';
 
@@ -152,7 +153,7 @@ export async function startAgentProvider({ model, command, marker, shellCall, fi
         onBudgetExhausted?.();
         throw new Error(`more than ${budget} model requests`);
       }
-      const tools = api === 'google' ? (body.tools ?? []).flatMap(tool => (tool.functionDeclarations ?? tool.function_declarations ?? []).map(decl => decl.name)) : offeredTools(body);
+      const tools = api === 'google' ? (body.tools ?? []).flatMap(tool => (tool.functionDeclarations ?? tool.function_declarations ?? []).map(decl => decl.name)) : api === 'responses' ? declaredResponsesTools(body) : offeredTools(body);
       const results = api === 'google' ? (body.contents ?? []).flatMap(item => (item.parts ?? []).flatMap(part => part.functionResponse ? [JSON.stringify(part.functionResponse.response)] : [])) : toolResults(api, body);
       const final = answerFromResults
         ? await answerFromResults(results)
