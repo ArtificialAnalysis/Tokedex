@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 
-import { agentSetup, agentSetupPresentation, codingAgentApis, shellQuote } from '../src/agent-configs.ts';
+import { agentSetup, codingAgentApis, shellQuote } from '../src/agent-configs.ts';
 import { CLIENT_DIALECTS } from '../src/model-choice.ts';
 import { startEgressGuard } from '../../../integration/endpoint/clients/codex-egress.ts';
 import { runProcess, smokeEnvironment } from '../../../integration/endpoint/clients/process.ts';
 import { FINAL_ANSWER, offeredTools, requestedEffort, requestedOutputCap, startAgentProvider, toolResults } from './agent-client-provider.mjs';
+
+import { AGENTS, COMMAND, PROMPT, TOOL_OUTPUT, clientCommand, pins as PINS } from './agent-client-launch.mjs';
 
 // The dashboard's generated setup for every headless coding agent except
 // Codex and Claude Code (agent-clients.test.mjs), run through the pinned
@@ -18,15 +20,11 @@ import { FINAL_ANSWER, offeredTools, requestedEffort, requestedOutputCap, startA
 // that refuses it. The clients must be installed at the versions in
 // test/agent-clients.pins.json; a missing or different client fails the run.
 // Cursor has no headless mode.
-const PINS = JSON.parse(await readFile(new URL('./agent-clients.pins.json', import.meta.url), 'utf8')).clients;
+
 const TOKEN = 'tokedex_ik_fixture_client_setup';
-const MODEL = 'fixture-model';
-const TOOL_OUTPUT = 'TOKEDEX_TOOL_OK';
-const COMMAND = `printf ${TOOL_OUTPUT}`;
-const PROMPT = `Run ${COMMAND} with your shell tool, then say you are done.`;
+const MODEL = 'fixture/fixture-model';
 const EFFORTS = ['low', 'medium', 'high'];
 const EFFORT = 'medium';
-const DESCRIPTION = 'Print the fixture value';
 const MAX_OUTPUT_TOKENS = 4096;
 
 /** A throwaway home, removed after the test even where a client left read-only folders (Mistral Vibe's plugin cache). */
@@ -45,102 +43,13 @@ async function temporaryRoot() {
   return root;
 }
 
-const lastLine = (text) => text.split('\n').at(-1);
-const withLastLine = (text, line) => [...text.split('\n').slice(0, -1), line].join('\n');
-
-/**
- * Per agent: where its generated config is saved, the call to its shell tool,
- * the call that ends its task when text does not, and how its generated
- * command runs once without a terminal. Only flags that answer the client's
- * interactive questions are added; the rest is the panel's own text.
- */
-const AGENTS = {
-  copilot: {
-    shell: (command) => ({ name: 'bash', arguments: { command, description: DESCRIPTION } }),
-    headless: (command) => {
-      assert.match(lastLine(command), /^copilot( --reasoning-effort \S+)?$/);
-      return `${command} -p ${shellQuote(PROMPT)} --allow-tool ${shellQuote('shell(printf)')}`;
-    },
-  },
-  opencode: {
-    config: '.config/opencode/opencode.json',
-    shell: (command) => ({ name: 'shell', arguments: { command } }),
-    headless: (command) => {
-      assert.equal(lastLine(command), 'opencode --standalone');
-      return withLastLine(command, `opencode run --standalone --auto --format json ${shellQuote(PROMPT)}`);
-    },
-  },
-  pi: {
-    config: '.pi/agent/models.json',
-    shell: (command) => ({ name: 'bash', arguments: { command } }),
-    headless: (command) => {
-      assert.match(lastLine(command), /^pi --provider tokedex /);
-      return `${command} --mode json -p ${shellQuote(PROMPT)}`;
-    },
-  },
-  'grok-build': {
-    config: '.grok/config.toml',
-    shell: (command) => ({ name: 'Shell', arguments: { command } }),
-    headless: (command) => {
-      const launch = lastLine(command);
-      assert.match(launch, /^grok(?: |$)/);
-      return withLastLine(command, `${launch} -p ${shellQuote(PROMPT)} --always-approve --output-format json`);
-    },
-  },
-  'kimi-code': {
-    config: '.kimi-code/config.toml',
-    shell: (command) => ({ name: 'Bash', arguments: { command, description: DESCRIPTION } }),
-    headless: (command) => {
-      assert.equal(lastLine(command), 'kimi');
-      return withLastLine(command, `kimi -p ${shellQuote(PROMPT)} --output-format stream-json`);
-    },
-  },
-  'mistral-vibe': {
-    config: '.vibe/config.toml',
-    shell: (command) => ({ name: 'bash', arguments: { command } }),
-    headless: (command) => {
-      assert.equal(lastLine(command), 'vibe');
-      return withLastLine(command, `vibe -p ${shellQuote(PROMPT)} --auto-approve --output json`);
-    },
-  },
-  'deepseek-harness': {
-    config: '.dsh/tokedex.patch.yml',
-    shell: (command) => ({ name: 'bash', arguments: { command, description: DESCRIPTION } }),
-    headless: (command) => {
-      // The panel launches the web app through npx at the pinned release; the headless app is the same package.
-      const launch = /^npx @deepseek-ai\/dsh@(?<version>\S+) web (?<patch>--patch \S+)$/.exec(lastLine(command));
-      assert.ok(launch, 'the generated command starts the DeepSeek Harness web app with the saved patch');
-      assert.equal(launch.groups.version, PINS['deepseek-harness'].version, 'the generated command names the pinned release');
-      return withLastLine(command, `dsh headless ${launch.groups.patch} --approval-policy never --permission-mode workspace-write --json ${shellQuote(PROMPT)}`);
-    },
-  },
-  mirror: {
-    // What Mirror asks once on first start: acknowledge its usage notice and trust the folder.
-    files: (work) => ({ '.mirror/config.json': JSON.stringify({ usage_warning_acknowledged: true, analytics_notice_shown: true, trusted_directories: [work] }) }),
-    shell: (command) => ({ name: 'bash', arguments: { command } }),
-    headless: (command) => {
-      assert.match(command, /\bmirror \\\n/);
-      return `${command} \\\n  --approval-mode bypass exec ${shellQuote(PROMPT)}`;
-    },
-  },
-  cline: {
-    shell: (command) => ({ name: 'run_commands', arguments: { commands: [command] } }),
-    // Cline ends a task with its own tool; a text answer makes it ask again.
-    finish: { name: 'submit_and_exit', arguments: { summary: `${FINAL_ANSWER}: the command printed ${TOOL_OUTPUT}.`, verified: true } },
-    headless: (command) => {
-      assert.match(lastLine(command), /^cline( --thinking \S+| --data-dir ~\/\.cline\/tokedex -P openai-codex)?$/);
-      return `${command} --json ${shellQuote(PROMPT)}`;
-    },
-  },
-};
-
 const API_PATHS = { chat: '/v1/chat/completions', responses: '/v1/responses', messages: '/v1/messages' };
 
 /**
  * Runs the dashboard's generated setup for one agent and API through the pinned client against the
  * loopback provider, for a model with the given efforts, and checks what every request must carry.
  */
-async function runGeneratedSetup(agent, client, api, efforts, rankedRouter = false) {
+async function runGeneratedSetup(agent, client, api, efforts, rankedRouter = false, profileOverrides = {}) {
   const root = await temporaryRoot();
   const work = join(root, 'work');
   await mkdir(work);
@@ -154,7 +63,7 @@ async function runGeneratedSetup(agent, client, api, efforts, rankedRouter = fal
   onTestFinished(() => guard.stop());
 
   const dialect = CLIENT_DIALECTS[api];
-  const profile = { maxToolDefinitions: client.maxToolDefinitions, providerDialectIds: [rankedRouter ? CLIENT_DIALECTS.chat : dialect], reasoningEfforts: efforts, reasoningModes: [], fidelityModes: ['strict'], maxOutputTokens: MAX_OUTPUT_TOKENS, contextWindowTokens: 32768 };
+  const profile = { maxToolDefinitions: client.maxToolDefinitions, providerDialectIds: [rankedRouter ? CLIENT_DIALECTS.chat : dialect], reasoningEfforts: efforts, reasoningModes: [], fidelityModes: ['strict'], maxOutputTokens: MAX_OUTPUT_TOKENS, contextWindowTokens: 32768, ...profileOverrides };
   const kimiChat = agent === 'kimi-code' && api === 'chat';
   const catalogue = [{ id: MODEL, ...(rankedRouter || kimiChat ? { kind: 'model-group' } : {}),
     clientDialects: kimiChat ? [dialect, CLIENT_DIALECTS.messages] : [dialect],
@@ -164,19 +73,7 @@ async function runGeneratedSetup(agent, client, api, efforts, rankedRouter = fal
   // Without the key on the page, as a key's Connect tab shows it: every setup reads TOKEDEX_API_KEY.
   const setup = agentSetup(agent, { origin: provider.origin, models, token: null, catalogue });
   assert.equal(setup.api, api, `${agent} sets up ${api} for a model served only there`);
-  const config = setup.methods.find((method) => method.kind === 'config');
-  if (client.config !== undefined) {
-    assert.ok(config?.where.includes(`~/${client.config}`), `the generated config is saved at ~/${client.config}`);
-    await mkdir(dirname(join(root, client.config)), { recursive: true });
-    await writeFile(join(root, client.config), [config.text, client.configPatch].filter(Boolean).join('\n'));
-  }
-  for (const [file, text] of Object.entries(client.files?.(work) ?? {})) {
-    await mkdir(dirname(join(root, file)), { recursive: true });
-    await writeFile(join(root, file), text);
-  }
-  const cli = agentSetupPresentation(setup, null).tabs.find((tab) => tab.kind === 'cli');
-  const command = client.headless(cli.methods.find((method) => method.kind === 'command').text);
-
+  const command = await clientCommand(agent, client, setup, root, work);
   const env = {
     ...smokeEnvironment(), ...guard.environment,
     HOME: root, USERPROFILE: root, TOKEDEX_API_KEY: TOKEN,
@@ -244,6 +141,15 @@ for (const [agent, client] of Object.entries(AGENTS)) {
   });
 }
 
+test('Copilot sends the selected adaptive effort on both Messages turns for a router alias', async () => {
+  const { toolTurns } = await runGeneratedSetup('copilot', AGENTS.copilot, 'messages', ['max'], true,
+    { providerDialectIds: [CLIENT_DIALECTS.messages], reasoningModes: ['adaptive'] });
+  for (const { body } of toolTurns) {
+    assert.equal(body.thinking?.type, 'adaptive');
+    assert.equal(body.output_config?.effort, 'max');
+  }
+});
+
 test('DeepSeek Harness runs a command without a description using the documented persistent Bash patch', async () => {
   const guide = await readFile(new URL('../../../../docs-website/content/gateway/coding-agents.md', import.meta.url), 'utf8');
   const patches = [...guide.matchAll(/^```yaml\n([\s\S]*?)^```$/gmu)]
@@ -300,6 +206,7 @@ for (const api of codingAgentApis('mirror')) {
     const worker = execFileSync(python, ['-c', 'from importlib.metadata import distribution; print(distribution("reflection-mirror").locate_file("mirror/bin/mirror-agent"))'], { encoding: 'utf8' }).trim();
     const client = {
       ...AGENTS.mirror,
+      config: undefined,
       maxToolDefinitions: 1,
       headless: (command) => [
         'set -eu',

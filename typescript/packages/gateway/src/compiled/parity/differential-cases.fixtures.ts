@@ -15,7 +15,7 @@ import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, serving
 import { qualificationAuthority } from './catalogue.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
 import { PARITY_OWNER_KEY } from './gateway.fixtures.js';
-import { nativeFixture, nativeToolFixture } from './upstream.fixtures.js';
+import { nativeFixture, nativeRequest, nativeToolFixture } from './upstream.fixtures.js';
 
 /** A family with its own authority and cases; `checkGateway` closures run on the reference only. */
 export interface DifferentialFamily {
@@ -29,6 +29,38 @@ const installed = (): any => installedCatalogue().compiled;
 const deploymentsOf = (authority: Authority): Map<string, any> => new Map(authority.deployments.map((row: any) => [row.deploymentId, row]));
 
 export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
+  {
+    family: 'alternate-tool-custody', modes: ['embedded', 'gateway-client'],
+    test: 'a signed tool result returns to its issuing transport while the primary is ready',
+    build: () => {
+      const source = installed();
+      const primary = source.deploymentGroups.find((group: any) => group.clientDialectId === 'openai.chat-completions'
+        && group.routing.whenUnavailableGroupId);
+      const alternate = source.deploymentGroups.find((group: any) => group.groupId === primary.routing.whenUnavailableGroupId);
+      const deployment = deploymentsOf(source).get(alternate.deploymentIds[0]);
+      const cell = { dialect: alternate.operation.providerDialectId, upstreamModelId: deployment.upstreamModelId,
+        clientDialect: primary.clientDialectId, model: primary.publicModelId };
+      const input = nativeRequest(cell, false, true);
+      const pin = { providers: [deployment.providerId], nativeHeaders: { 'x-tokedex-provider': deployment.providerId } };
+      const operation = 'chat.completions.create';
+      const messages = [...input.messages, { role: 'assistant', content: null, tool_calls: [{ id: '$nativeCallId', type: 'function',
+        function: { name: 'lookup', arguments: '{"key":"value"}' } }] }, { role: 'tool', tool_call_id: '$nativeCallId', content: 'found' }];
+      return {
+        authority: retainAuthorityClosure(source, [primary.groupId, alternate.groupId]),
+        cases: [true, false].map((pinned) => ({
+          name: pinned ? 'provider pinned on both turns' : 'tool handle pins the second turn', cell, accepted: true, calls: 2,
+          steps: [{ operation, input, ...pin }, { operation, input: { ...input, messages }, ...(pinned ? pin : {}) }],
+          fixtures: [nativeToolFixture(cell, false), nativeFixture(cell, false)],
+          checkGateway: ({ upstream }: ReferenceRun) => {
+            assert.equal(upstream[1]!.url, upstream[0]!.url);
+            const parts = (upstream[1]!.body as any).contents.flatMap((turn: any) => turn.parts);
+            assert.ok(parts.some((part: any) => part.functionCall?.name === 'lookup' && part.thoughtSignature === 'U0lHTkVE'));
+            assert.ok(parts.some((part: any) => part.functionResponse?.name === 'lookup'));
+          },
+        })),
+      };
+    },
+  },
   {
     family: 'effort', modes: ['embedded', 'gateway-client'],
     test: 'Messages named tools preserve the Group effort on Chat hosts with a different default',
@@ -213,6 +245,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           })),
           { name: 'answer after a tool', cell, operation, input: { ...input, tools, messages: history, tool_choice: 'none' },
             fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1, upstreamBody: { tool_choice: 'none' } },
+          { name: 'closed web search is omitted before checking automatic choice', cell, operation: 'responses.create',
+            input: { ...responseInput, tools: [{ type: 'web_search', external_web_access: false }] },
+            fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' },
+            fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1,
+            checkGateway: ({ upstream }: ReferenceRun) => assert.deepEqual((upstream[0]!.body as any).tools ?? [], []) },
           { name: 'Responses automatic subset', cell, operation: 'responses.create',
             input: { ...responseInput, tool_choice: { type: 'allowed_tools', mode: 'auto', tools: [{ type: 'function', name: 'lookup' }] } },
             fixtures: [], accepted: false, calls: 0 },

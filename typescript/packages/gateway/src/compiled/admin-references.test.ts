@@ -4,6 +4,8 @@ import { isGatewayError } from '@tokedex/engine';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { sealArtifact, ModelGroupStrategyRegistrySnapshotSchema, TenantConfigurationSchema, type StrategyTree } from '@tokedex/provider-configuration';
 import { validateModelMetadataArtifact } from '@tokedex/provider-configuration/model-metadata';
+import { createCompiledGatewayApp } from './app.js';
+import { createCompiledGatewayDepsFromStore } from './from-store.js';
 import { compactAdminAuthority } from './admin-authoring.fixtures.js';
 import { builtInRouterTestAuthority, testAuthorityOver } from './installed-authority.fixtures.js';
 import { createAdminConfiguration, type AdminIntent, type AdminModelGroup } from './admin-configuration.js';
@@ -87,6 +89,35 @@ test('catalogue removal disables and reports a member and its dependants, while 
   assert.equal(createAdminAddressManager(next).view(update.candidate).modelGroups.find((group) => group.modelGroupId === 'chain')?.enabled, false);
 });
 
+
+test('a saved router still reserves its picker ID after a catalogue upgrade removes a member', async () => {
+  const slug = 'reserved-picker';
+  const model = `openai/${slug}`;
+  const { revision: _revision, contentDigest: _digest, modelGroups: _groups, ...body } = tenant;
+  const groups = body.deploymentGroups.map((group) => group.groupId === NATIVE_RESPONSES ? { ...group, publicModelId: model } : group);
+  const over = (deploymentGroups: typeof groups) => testAuthorityOver({ ...installed.authoring,
+    tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...body, deploymentGroups }) });
+  const initial = over(groups);
+  const next = over(groups.filter((group) => group.groupId !== NAMESPACE_RESPONSES));
+  const env = testEnv();
+  const config = { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master', env) } };
+  const aliases: AdminIntent = { sourceEdits: {}, modelGroups: { chain: ordered },
+    addresses: { [RESPONSES]: { [slug]: { replaces: null, target: { modelGroupId: 'chain' } } } } };
+  const before = initializeAdminState({ config }, initial, aliases);
+  const state = prepareAdminUpdate(before, next).candidate;
+  assert.ok(disabledAdminEntries(state, next).some((entry) => entry.kind === 'address'));
+  const deps = (saved: StoreState) => createCompiledGatewayDepsFromStore({ state: saved, baseEnv: env, authority: next.resolve(saved) });
+  const token = mintVirtualKey(0, env);
+  const { app, runtime } = createCompiledGatewayApp({ ...deps(state), auth: { ...config, virtualKeys: [{ ...token.entry, allowedModels: [slug] }] } });
+  const post = () => app.request('/v1/responses', { method: 'POST', headers: { authorization: `Bearer ${token.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: slug, input: 'hi' }) });
+  // The key names the unavailable router. Falling through to the qualified model would instead be forbidden.
+  const reserved = await post();
+  assert.equal(reserved.status, 404, await reserved.text());
+  runtime.replace(deps(initializeAdminState({ config }, next)));
+  const unreserved = await post();
+  assert.equal(unreserved.status, 403, await unreserved.text());
+});
 
 test('a missing strategy disables ModelGroups and addresses without treating ranking variants as dependencies', () => {
   const next = nextAuthority();

@@ -1,5 +1,9 @@
 {
   "schemaVersion": "router-definitions.v1",
+  "preferredAddresses": {
+    "aa-release:deepseek-v4-1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
+    "aa-release:glm-5-3": "z-ai/glm-5.3"
+  },
   "heldModels": [
     { "modelId": "aa-release:claude-4-5-haiku", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:claude-fable-5-1", "reason": "Router membership derived before its own-cell recordings; recording follows." },

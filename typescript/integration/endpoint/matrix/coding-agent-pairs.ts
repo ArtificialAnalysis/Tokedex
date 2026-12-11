@@ -19,7 +19,7 @@ const DIALECTS: Readonly<Record<Protocol, string>> = Object.freeze({
  * of theirs. The dashboard chooses the same way
  * (packages/gateway-dashboard/src/agent-configs.ts).
  */
-const CODING_AGENTS: Readonly<
+export const CODING_AGENTS: Readonly<
   Record<
     string,
     {
@@ -135,7 +135,10 @@ export type PairRouters = {
     row?: {
       enabled: boolean;
       models: readonly {
-        deploymentGroups: readonly { clientDialectId: string }[];
+        deploymentGroups: readonly {
+          clientDialectId: string;
+          groupId: string;
+        }[];
       }[];
     };
   }[];
@@ -192,6 +195,9 @@ export function codingAgentPairs(
 ): readonly CodingAgentPair[] {
   const { deployments, deploymentGroups } = catalogue.compiled;
   const byId = new Map(deployments.map((entry) => [entry.deploymentId, entry]));
+  const byGroupId = new Map(
+    deploymentGroups.map((group) => [group.groupId, group]),
+  );
   const groups = new Map<string, (typeof deploymentGroups)[number]>();
   for (const group of deploymentGroups)
     if (group.enabled && group.capabilities.includes(FUNCTION_TOOLS))
@@ -269,15 +275,11 @@ export function codingAgentPairs(
       });
     });
     const routed = routers.routers.flatMap(({ publicModelId, row }) => {
-      const dialects = new Set(
-        row?.enabled === true
-          ? row.models.flatMap((entry) =>
-              entry.deploymentGroups.map((group) => group.clientDialectId),
-            )
-          : [],
-      );
+      const members = row?.enabled
+        ? row.models.flatMap((entry) => entry.deploymentGroups)
+        : [];
       const protocols = setup.protocols.filter((id) =>
-        dialects.has(DIALECTS[id]),
+        members.some((group) => group.clientDialectId === DIALECTS[id]),
       );
       return protocols.length === 0
         ? []
@@ -291,7 +293,18 @@ export function codingAgentPairs(
                 protocol,
                 clientDialectId: DIALECTS[protocol],
                 contextWindow: DEFAULT_CONTEXT_WINDOW,
-                deploymentIds: [],
+                deploymentIds: [
+                  ...new Set(
+                    members
+                      .filter(
+                        (group) => group.clientDialectId === DIALECTS[protocol],
+                      )
+                      .flatMap(
+                        (group) =>
+                          byGroupId.get(group.groupId)?.deploymentIds ?? [],
+                      ),
+                  ),
+                ],
               })),
             },
           ];

@@ -1,0 +1,49 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M4": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "content": [
+          {
+            "signature": "MOCKENC:b0a171f92873f2330",
+            "thinking": "We need call finish. Need exact stdout likely \"AA_MATRIX_TOOL_731.\"? User says shell command printed AA_MATRIX_TOOL_731. 97 is prime. \"exact stdout and statement that 97 is prime in reason\" So reason maybe \"The shell command printed exactly `AA_MATRIX_TOOL_731`; 97 is prime.\" Need perhaps stdout includes period? They phrase \"printed AA_MATRIX_TOOL_731. 97 is prime.\" Ambiguity punctuation sentence, exact stdout likely AA_MATRIX_TOOL_731. The marker likely exact output. They explicitly say exact stdout and statement. Let's call.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_ce6d675c2df94cf8a4ba43dc",
+            "input": {
+              "paths": [],
+              "reason": "The exact stdout was `AA_MATRIX_TOOL_731`. 97 is prime."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_b0a171f92873f233",
+        "model": "MiniMax-M4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 138
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

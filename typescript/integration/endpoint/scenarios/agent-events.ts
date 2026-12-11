@@ -396,6 +396,7 @@ function tookToolTurn(
 function codexAgentEvidence(
   events: JsonValue[],
   reading: EvidenceReading = "scripted",
+  receipt?: string,
 ) {
   const projectedEvents = events.map(projectClientEvent);
   const toolIndexes = projectedEvents.flatMap((event, index) => {
@@ -409,9 +410,12 @@ function codexAgentEvidence(
     // Codex can report empty event stdout for a successful marker printf.
     // Only that exact command can supply the missing output evidence.
     const markerObserved =
-      output?.includes(TOOL_MARKER) ||
+      output?.includes(receipt ?? TOOL_MARKER) ||
       (output === "" &&
-        event.item.command === `/bin/bash -lc 'printf ${TOOL_MARKER}'`);
+        event.item.command ===
+          (receipt === undefined
+            ? `/bin/bash -lc 'printf ${TOOL_MARKER}'`
+            : "/bin/bash -lc 'cat result.txt'"));
     return markerObserved ? [index] : [];
   });
   const toolIndex = toolIndexes.at(-1) ?? -1;
@@ -437,6 +441,7 @@ function codexAgentEvidence(
             answersToolPrompt(
               String(event.item?.text ?? event.item?.content ?? ""),
               reading,
+              receipt,
             ),
         ),
   };
@@ -445,6 +450,7 @@ function codexAgentEvidence(
 function claudeAgentEvidence(
   events: JsonValue[],
   reading: EvidenceReading = "scripted",
+  receipt?: string,
 ) {
   const projectedEvents = events.map(projectClientEvent);
   const blocks = (event: ClientEvent) =>
@@ -459,7 +465,9 @@ function claudeAgentEvidence(
       return (
         projected?.type === "tool_use" &&
         projected.name === "Bash" &&
-        String(projected.input?.command ?? "").includes(TOOL_MARKER)
+        String(projected.input?.command ?? "").includes(
+          receipt === undefined ? TOOL_MARKER : "cat result.txt",
+        )
       );
     })
       ? [index]
@@ -473,7 +481,7 @@ function claudeAgentEvidence(
       return (
         projected?.type === "tool_result" &&
         projected.is_error !== true &&
-        JSON.stringify(projected.content ?? "").includes(TOOL_MARKER)
+        JSON.stringify(projected.content ?? "").includes(receipt ?? TOOL_MARKER)
       );
     })
       ? [index]
@@ -492,7 +500,7 @@ function claudeAgentEvidence(
       const projected = projectClientEvent(event);
       return (
         ["assistant", "result"].includes(projected.type ?? "") &&
-        answersToolPrompt(JSON.stringify(event), reading)
+        answersToolPrompt(JSON.stringify(event), reading, receipt)
       );
     }),
     compactionObserved: projectedEvents.some(
@@ -541,7 +549,11 @@ function copilotAgentEvidence(
       return (
         typeof content === "string" &&
         content.includes(receipt) &&
-        answersToolPrompt(content, reading)
+        answersToolPrompt(
+          content,
+          reading,
+          /^\d+$/u.test(receipt) ? receipt : undefined,
+        )
       );
     }),
     compactionObserved: projectedEvents.some(

@@ -1386,7 +1386,7 @@ describe('canonical Responses public streaming egress', () => {
     for (let index = 0; index < 8; index += 1) deep = namespace(`nested_${index}`, [deep]);
     for (const request of [
       { model: 'gpt-5.6-luna', input: [declaration('duplicate', [namespace('one', [custom('exec')])]), declaration('duplicate', [namespace('two', [custom('exec')])])] },
-      { model: 'gpt-5.6-luna', input: [declaration('tools_fixture', [namespace('duplicate', [custom('exec')]), namespace('duplicate', [custom('wait')])])] },
+      { model: 'gpt-5.6-luna', input: [declaration('tools_fixture', [namespace(7 as never, [custom('exec')])])] },
       { model: 'gpt-5.6-luna', input: [declaration('tools_fixture', [namespace('functions', [custom('exec'), custom('exec')])])] },
       { model: 'gpt-5.6-luna', input: [declaration('tools_fixture', [deep])] },
     ]) {
@@ -1395,6 +1395,28 @@ describe('canonical Responses public streaming egress', () => {
         (error: unknown) => error instanceof FidelityError,
       );
     }
+  });
+
+  it('admits a namespace declared more than once, across additional tools items or within one', () => {
+    const namespace = (name: string, tools: readonly unknown[]) => ({
+      type: 'namespace', config: { name, description: 'fixture tools', tools },
+    });
+    const custom = (name: string) => ({ type: 'custom', name, format: { type: 'grammar', syntax: 'lark', definition: 'start: WORD' } });
+    const declaration = (id: string, tools: readonly unknown[]) => ({ type: 'additional_tools', id, role: 'developer', tools });
+    // Codex sends a second declaration when its tool set changes mid-conversation.
+    const request = {
+      model: 'gpt-5.6-luna',
+      input: [
+        declaration('tools_first', [namespace('functions', [custom('exec'), custom('wait')]), namespace('clock', [custom('sleep')])]),
+        declaration('tools_second', [namespace('functions', [custom('exec')])]),
+      ],
+    };
+    assert.doesNotThrow(() => assertCompiledOpenAiResponsesNamespacedCustomTools(request as never, true));
+    const repeatedInOne = {
+      model: 'gpt-5.6-luna',
+      input: [declaration('tools_first', [namespace('functions', [custom('exec')]), namespace('functions', [custom('exec'), custom('wait')])])],
+    };
+    assert.doesNotThrow(() => assertCompiledOpenAiResponsesNamespacedCustomTools(repeatedInOne as never, true));
   });
 
   it('rejects unqualified custom controls and cross-native custom projections', () => {

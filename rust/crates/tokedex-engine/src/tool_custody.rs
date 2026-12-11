@@ -76,10 +76,10 @@ pub(super) fn requires(request: &Value) -> bool {
                     .is_some_and(|id| id.starts_with(PREFIX))
             })
 }
-pub(super) fn supports(target: &Target) -> bool {
-    let operation = &target.group["operation"];
+pub(super) fn supports(group: &Value) -> bool {
+    let operation = &group["operation"];
     matches!(
-        target.group["clientDialectId"].as_str(),
+        group["clientDialectId"].as_str(),
         Some("openai.chat-completions" | "anthropic.messages")
     ) && operation["replayContractId"] == "google.generate-content.replay.v1"
         && operation["responseContractId"] == "google.generate-content.response.v1"
@@ -436,7 +436,7 @@ impl ToolCustody {
         target: &Target,
         client: Option<&str>,
     ) -> Result<Option<Self>, EngineError> {
-        if client.is_none() || !supports(target) || !requires(&prepared.request) {
+        if client.is_none() || !supports(&target.group) || !requires(&prepared.request) {
             return Ok(None);
         }
         if serde_json::to_vec(&json!([prepared.public_input, prepared.history]))

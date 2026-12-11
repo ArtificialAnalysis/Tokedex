@@ -27,7 +27,7 @@
     },
     {
       "method": "POST",
-      "url": "https://api.anthropic.com/v1/messages",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
       "body": {
         "model": "fixture-shared-messages",
         "messages": [
@@ -69,5 +69,5 @@
       }
     }
   },
-  "caseDigest": "b7412b40a64db615f2d94f5dc079d5955efad1c8459fd04722a7b32e928c88bf"
+  "caseDigest": "b48dc4c180b6c85905b5394b84aec2d7b4660f262964061ffb74730ac9e7fd40"
 }

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -29,6 +29,12 @@ async function executeCell(cell: MatrixCell, context: ExecutionContext) {
   // walking up from its working directory and puts them in every request.
   const workspace = await mkdtemp(join(tmpdir(), CELL_WORKSPACE_PREFIX));
   try {
+    if (context.toolReceipt !== undefined)
+      await writeFile(
+        join(workspace, "result.txt"),
+        context.toolReceipt + "\n",
+        { mode: 0o600, flag: "wx" },
+      );
     if (cell.client === "codex-cli")
       return await executeCodex(cell, context, home, workspace);
     if (cell.client === "claude-cli")

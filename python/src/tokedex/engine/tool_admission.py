@@ -180,7 +180,6 @@ def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> Non
     if not same_native:
         _refuse("$.input", "cross-native namespaced custom tool round trip")
     identities: set[str] = set()
-    namespaces: set[str] = set()
     for index, item in enumerate(values):
         path = f"$.input[{index}]"
         kind = item["type"]
@@ -202,11 +201,8 @@ def admit_namespaced_responses_tools(request: Json, *, same_native: bool) -> Non
                 tool = _record(tool, location)
                 if tool.get("type") != "namespace":
                     _refuse(location, "unqualified additional tool family")
-                config = _record(tool.get("config"), location + ".config")
-                name = config.get("name")
-                if not isinstance(name, str) or name in namespaces:
-                    _refuse(location + ".config.name", "ambiguous namespace identity")
-                namespaces.add(name)
+                # OpenAI accepts a namespace declared more than once, in one item or across
+                # items: Codex declares its namespaces again when its tool set changes.
                 _definition(tool, location, 0)
         elif "namespace" in item and kind in {
             "custom_tool_call",

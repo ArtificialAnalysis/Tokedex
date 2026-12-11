@@ -121,7 +121,7 @@ const packedSdkRichCells = Object.freeze(
         // The installed SDK calls each route as a Chat or Responses client, so
         // the Anthropic client places cache breakpoints even on a Messages route.
         .map((cell) => cell.clientDialectId === "anthropic.messages"
-          && COMPILED_PROVIDER_CONFIGURATION.deployments.find((deployment) => deployment.deploymentId === cell.deploymentId)?.trustedImplementationId === "anthropic.direct"
+          && cell.providerDialectId === "anthropic.messages"
           ? { ...cell, clientDialectId: "openai.chat-completions" as const }
           : cell)
         // The scenario calls each provider's client directly, so no route binds a Chat convention.
@@ -135,18 +135,17 @@ assert.ok(
   "the installed-SDK fixture must exercise selected native routes",
 );
 
-// The scenario picks each cell's SDK provider by its deployment's trusted
-// implementation, the key compiled bindings pick an adapter by.
-function trustedImplementationsFor(
-  cells: readonly PostSdkOfflinePublicRichCellV2[],
-): Record<string, string> {
+function deploymentFactsFor(cells: readonly PostSdkOfflinePublicRichCellV2[]) {
   const deploymentIds = new Set(cells.map((cell) => cell.deploymentId));
   return Object.fromEntries(
     COMPILED_PROVIDER_CONFIGURATION.deployments
       .filter((deployment) => deploymentIds.has(deployment.deploymentId))
       .map((deployment) => [
         deployment.deploymentId,
-        deployment.trustedImplementationId,
+        {
+          trustedImplementationId: deployment.trustedImplementationId,
+          maxOutputTokens: deployment.limits.maxOutputTokens,
+        },
       ]),
   );
 }
@@ -276,7 +275,7 @@ const { createCompiledXaiResponsesClient } = await import('@tokedex/openai-compa
 const { createCompiledRequestGuard } = await import('@tokedex/codecs/internal/compiled-request-guard');
 const { assertPublicRichNativeRequestV2, nativeResponseForPublicRichCellV2 } = await import('./offline-public-rich-gateway-v2.mjs');
 const richCells = ${JSON.stringify(richCells)};
-const trustedImplementations = ${JSON.stringify(trustedImplementationsFor(richCells))};
+const deployments = ${JSON.stringify(deploymentFactsFor(richCells))};
 
 const requests = [];
 let anthropicCalls = 0;
@@ -479,7 +478,13 @@ const richProviders = {
   },
   'minimax.messages': {
     credential: ['x-api-key', 'synthetic-minimax-key'],
-    create: (_cell, fetch) => anthropic({ apiKey: 'synthetic-minimax-key', baseUrl: 'https://api.minimax.io/anthropic', maxOutputTokens: 524_288, fetch }),
+    create: (cell, fetch) => anthropic({
+      apiKey: 'synthetic-minimax-key',
+      baseUrl: 'https://api.minimax.io/anthropic',
+      promptCachePlacement: 'automatic',
+      maxOutputTokens: deployments[cell.deploymentId].maxOutputTokens,
+      fetch,
+    }),
   },
   'zai.messages': {
     credential: ['authorization', 'Bearer synthetic-zai-key'],
@@ -612,7 +617,7 @@ const richProviders = {
 };
 
 function richProvider(cell) {
-  const implementation = trustedImplementations[cell.deploymentId];
+  const implementation = deployments[cell.deploymentId].trustedImplementationId;
   const provider = richProviders[implementation];
   assert.ok(provider, 'no installed SDK provider for ' + cell.deploymentId + ' (trusted implementation ' + implementation + ')');
   return provider;
@@ -638,6 +643,10 @@ function richHarness(cell, stream, initialResponsesInput) {
     richNativeRequests += 1;
     assert.ok(turn <= 3, 'each installed SDK API completes exactly three native turns');
     try {
+      const deployment = deployments[cell.deploymentId];
+      if (deployment.trustedImplementationId === 'minimax.messages') {
+        assert.equal(JSON.parse(init.body).max_tokens, deployment.maxOutputTokens, 'uncapped MiniMax Messages request must use the compiled output limit');
+      }
       await assertPublicRichNativeRequestV2(cell, sanitizedNativeRequest(cell, input, init), turn, replayFacts, stream);
     } catch (error) {
       fixtureError ??= error;

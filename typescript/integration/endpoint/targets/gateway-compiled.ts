@@ -443,6 +443,7 @@ async function startCompiledGatewayTarget({
   onCost,
   credentialHosts,
   replayReady = new Set(),
+  isolatedReplayDeployments,
 }: TargetOptions) {
   assertTargetOptions({
     providerProxyOrigin,
@@ -453,6 +454,17 @@ async function startCompiledGatewayTarget({
     memberProof,
     credentialHosts,
   });
+  if (
+    isolatedReplayDeployments &&
+    (!replayOnly ||
+      live ||
+      !providerProxyOrigin ||
+      new URL(providerProxyOrigin).hostname !== "127.0.0.1")
+  ) {
+    throw new Error(
+      "Isolated deployment proofs require an offline loopback provider",
+    );
+  }
   if (replayReady.size > 0 && (live || tagDeployments || memberProof))
     throw new Error(
       "replay-ready members are for a provider-pinned proxy session",
@@ -637,9 +649,27 @@ async function startCompiledGatewayTarget({
         ...deps.compiled,
         ports: {
           ...deps.compiled.ports,
-          authentication: placeholderTokenResolver(
-            deps.compiled.ports.authentication,
-          ),
+          authentication: isolatedReplayDeployments
+            ? {
+                isReady: ({ deployment }) =>
+                  isolatedReplayDeployments.has(deployment.deploymentId),
+                resolve:
+                  ({ deployment }, operation) =>
+                  async (request) => {
+                    if (!isolatedReplayDeployments.has(deployment.deploymentId))
+                      throw new Error(
+                        "Attempted to serve outside the isolated Group",
+                      );
+                    return {
+                      ...request.headers,
+                      "x-replay-provider": deployment.providerId,
+                      "x-replay-model": deployment.upstreamModelId,
+                      "x-replay-dialect": operation.providerDialectId,
+                      "x-replay-deployment": deployment.deploymentId,
+                    };
+                  },
+              }
+            : placeholderTokenResolver(deps.compiled.ports.authentication),
         },
       },
     };

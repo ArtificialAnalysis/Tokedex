@@ -184,7 +184,16 @@ test("a router is paired with each agent that speaks one of its APIs, pinned to 
         publicModelId: "acme/best",
         row: {
           enabled: true,
-          models: [{ deploymentGroups: [{ clientDialectId: CHAT }] }],
+          models: [
+            {
+              deploymentGroups: [
+                {
+                  clientDialectId: CHAT,
+                  groupId: twoHosts.compiled.deploymentGroups[0]!.groupId,
+                },
+              ],
+            },
+          ],
         },
       },
     ],

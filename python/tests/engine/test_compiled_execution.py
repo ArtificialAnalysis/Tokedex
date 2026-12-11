@@ -124,6 +124,58 @@ async def warm_up(engine: CompiledEngine) -> None:
     )
 
 
+async def test_disabled_transport_does_not_claim_foreign_tool_handles(authority: Json) -> None:
+    primary = next(
+        group
+        for group in authority["deploymentGroups"]
+        if group["publicModelId"] == "fixture-alpha"
+    )
+    alternate = copy.deepcopy(primary)
+    alternate.update(groupId="fixture-disabled-alternate", enabled=False, addressable=False)
+    alternate["operation"].update(
+        replayContractId="google.generate-content.replay.v1",
+        responseContractId="google.generate-content.response.v1",
+        continuationPolicyId="canonical-history",
+        effectiveBehaviorBindings=[
+            {"behaviorContractId": behavior}
+            for behavior in (
+                "behavior.google.generate-content.function-roundtrip.v1",
+                "behavior.google.generate-content.opaque-signed-tool-continuation.v1",
+            )
+        ],
+    )
+    primary["routing"]["whenUnavailableGroupId"] = alternate["groupId"]
+    authority["deploymentGroups"].append(alternate)
+    handle = "tokedex_public_tool_00000000-0000-4000-8000-000000000001_0"
+    sent: list[Json] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return completion_response(request)
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        engine = CompiledEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client)
+        result = await engine.create(
+            {
+                "model": primary["publicModelId"],
+                "input": [
+                    {
+                        "type": "function_call",
+                        "callId": handle,
+                        "assistantMessageId": "assistant-call",
+                        "callIdSource": "provider",
+                        "name": "lookup",
+                        "arguments": "{}",
+                    },
+                    {"type": "function_call_output", "callId": handle, "output": "value"},
+                ],
+            },
+            dialects=(primary["clientDialectId"],),
+        )
+    assert output_text(result) == "ready"
+    assert sent[0]["messages"][-1]["tool_call_id"] == handle
+
+
 async def test_resealed_wire_model_override_preserves_capability_identity(authority: Json) -> None:
     supplied = copy.deepcopy(authority)
     deployment = supplied["deployments"][0]

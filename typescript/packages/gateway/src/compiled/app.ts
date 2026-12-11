@@ -159,6 +159,8 @@ export interface CompiledGatewaySnapshotInput {
   readonly compiled: CompiledEngineOptions['compiled'];
   readonly bindings: readonly GatewayDialectBinding[];
   readonly operator?: CompiledOperatorServing;
+  /** Addresses retained by operator configuration, including released or unavailable targets. */
+  readonly claimedModelIds?: readonly string[];
   /** The catalogue's route prices; without them a compiled call is priced only by an operator override. */
   readonly modelMetadata?: ModelMetadataIndex;
   /** Each deployment's own price, by deployment id: priced ahead of an operator override and the catalogue. None by default. */
@@ -197,6 +199,7 @@ interface CompiledOperatorSnapshot {
 }
 
 interface CompiledGatewaySnapshot {
+  readonly pickerAliases: ReadonlyMap<string, ReadonlyMap<string, string | null>>;
   readonly engine: CompiledEngine;
   readonly plan: DialectRoutePlan;
   /** Each installed dialect's error encoding, including the operator tier's native protocols. */
@@ -217,6 +220,41 @@ interface CompiledGatewaySnapshot {
   readonly providerNames?: ProviderNameIndex;
   /** The compiled Groups whose provider order an operator set, by id, to the catalogue's default order where known. */
   readonly operatorRouted: ReadonlyMap<string, readonly string[] | undefined>;
+}
+
+/** Client pickers can send the maker's model ID instead of the gateway address. */
+function modelPickerAliases(
+  plan: DialectRoutePlan, deployments: ServingDisclosure['deployments'], claimed: readonly string[],
+): CompiledGatewaySnapshot['pickerAliases'] {
+  const reserved = new Set([
+    ...claimed, ...plan.admittedGroups.filter((group) => group.addressable).map((group) => group.publicModelId),
+    ...plan.admittedModelGroups.map((group) => group.publicModelId),
+  ].map(publicModelIdKey));
+  const aliases = new Map<string, Map<string, string | null>>();
+  for (const group of plan.admittedGroups) {
+    if (!group.addressable || group.gatewayStatus !== 'routeable') continue;
+    const [maker, slug, extra] = group.publicModelId.split('/');
+    if (!maker || !slug || extra !== undefined) continue;
+    const names = new Set<string>();
+    // A native API's own picker knows its maker's slugs even on a different host.
+    if (maker === group.clientDialectId.split('.')[0]) names.add(slug);
+    // Accept the maker's actual spelling, including hyphens for dots. A deployment-specific
+    // suffix can be a retired public ID and never becomes an alternate way to name this model.
+    const hyphenated = slug.replaceAll('.', '-');
+    for (const id of group.deploymentIds) {
+      const deployment = deployments.get(id);
+      if (deployment?.provider === maker && (deployment.model === slug || deployment.model === hyphenated)) names.add(deployment.model);
+    }
+    for (const name of names) {
+      if (name.includes('/') || reserved.has(publicModelIdKey(name)) || plan.unavailableRouter({ ...group, publicModelId: name }) !== undefined) continue;
+      const dialect = aliases.get(group.clientDialectId) ?? new Map<string, string | null>();
+      const previous = dialect.get(name);
+      // Ambiguity stays unresolved whatever order the catalogue lists the Groups in.
+      dialect.set(name, previous === undefined || previous === group.publicModelId ? group.publicModelId : null);
+      aliases.set(group.clientDialectId, dialect);
+    }
+  }
+  return aliases;
 }
 
 interface ServingDisclosure {
@@ -745,7 +783,11 @@ export class CompiledGatewayRuntime {
     const operatorRouted: ReadonlyMap<string, readonly string[] | undefined> = new Map((input.operatorRouted ?? []).map((group) => [
       group.groupId, group.defaultProviderOrder === undefined ? undefined : Object.freeze([...group.defaultProviderOrder]),
     ]));
-    return Object.freeze({ engine, plan, errors, bindingsDigest, disclosure, prices, addedAt, operatorRouted, ...(input.providerNames === undefined ? {} : { providerNames: input.providerNames }), ...metadata,
+    const pickerAliases = modelPickerAliases(plan, disclosure.deployments, [
+      ...input.claimedModelIds ?? [], ...statuses.map((status) => status.publicModelId),
+      ...(input.compiled.composition.admittedPlan?.installedRouters ?? []).map((router) => router.publicModelId),
+    ]);
+    return Object.freeze({ engine, plan, pickerAliases, errors, bindingsDigest, disclosure, prices, addedAt, operatorRouted, ...(input.providerNames === undefined ? {} : { providerNames: input.providerNames }), ...metadata,
       ...(operator === undefined ? {} : { operator }), ...(routerDisclosure === undefined ? {} : { routerDisclosure }), closeOperator, customModels: statuses });
   }
 
@@ -2131,6 +2173,12 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           requestBytes = read.bytes;
           bodyBytes = read.bytes.byteLength;
           body = admitDefaultCompiledRouterMetadata(originalRequest);
+          // Some codecs retain the native body for lossless forwarding. Decode the same model we authorize.
+          if (ingress === undefined && typeof body === 'object' && body !== null && 'model' in body && typeof body.model === 'string') {
+            clientRequestedModel = body.model;
+            const alias = snapshot.pickerAliases.get(binding.clientDialectId)?.get(body.model);
+            if (alias != null) body = { ...body, model: alias };
+          }
           // A metered stream always asks its upstream for usage; the audit keeps what the caller sent.
           if (admission !== undefined && counted === undefined) body = withUpstreamUsage(body);
           decoded = decodeCompiledRequest(binding, body, ingress, context.req.raw.headers, { countTokens: counted !== undefined });
@@ -2157,11 +2205,12 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         if (typeof request.model !== 'string' || request.model === '') {
           throw new CompiledInputError('MissingModel');
         }
-        clientRequestedModel = request.model;
-        if (!modelAuthorized(authenticated, request.model)) {
+        const model = request.model;
+        clientRequestedModel ??= model;
+        if (!modelAuthorized(authenticated, model)) {
           throw new GatewayError('Forbidden', 'API key is not authorized for this model');
         }
-        const addressed = targetFor(snapshot, addressFor(inputs.tenantId, binding, request.model), ingress, authenticated, context.req.raw.headers);
+        const addressed = targetFor(snapshot, addressFor(inputs.tenantId, binding, model), ingress, authenticated, context.req.raw.headers);
         const excludesCustomMembers = addressed.customMembers.length > 0 && !customMembersAdmitted(snapshot, addressed, authenticated, context.req.raw.headers, request);
         const routed = { ...addressed, excludesCustomMembers,
           ...(excludesCustomMembers ? { excludedCustomMembers: [...snapshot.operator?.disclosure.deployments.keys() ?? []] } : {}) };
@@ -2220,7 +2269,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         }
         logContext = {
           ...logContext,
-          model: request.model,
+          model,
           ...(target.kind === 'group' ? { groupId: target.group.groupId } : { modelGroupId: target.modelGroup.modelGroupId }),
           ...(readsStaticFacts && snapshot.modelMetadataContentDigest !== undefined
             ? { modelMetadataRevision: snapshot.modelMetadataContentDigest }

@@ -153,6 +153,11 @@ def test_effort_domain_intersects_the_group_and_every_member() -> None:
     assert accepted_efforts(confined, deployments, domains) == {"low"}
     deployments["second"]["operations"] = [operation()]
     assert accepted_efforts(group, deployments, domains) == set()
+    # A router can dispatch a disabled-reasoning request to the one member
+    # that accepts it. Labelled efforts still require the full intersection.
+    domains["ceiling"]["domain"]["values"].append("none")
+    domains["first"]["domain"]["values"].append("none")
+    assert accepted_efforts(group, deployments, domains) == {"none"}
 
 
 @pytest.fixture

@@ -561,6 +561,13 @@ def _response_tool(raw: Json, secrets: InvocationSecretRegistry | None = None) -
         if nested is not None:
             mapped["tools"] = [_response_tool(child, secrets) for child in nested]
         return {"type": kind, "config": mapped}
+    if kind in {"web_search", "web_search_preview"}:
+        known_search = {"type", "search_context_size", "user_location", "filters"}
+        return _extension(
+            _keys({key: child for key, child in raw.items() if key in known_search}),
+            raw,
+            known_search,
+        )
     known = {
         "function": {
             "type",

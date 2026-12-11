@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { test } from 'vitest';
+import { proofAnswer, proofCommand } from '../test/agent-client-proof.mjs';
+
+test('the offline coding proof requires a saved program, its execution, and the UUID returned by the tool', async ({ onTestFinished }) => {
+  const work = await mkdtemp(join(tmpdir(), 'tokedex-proof-unit-'));
+  onTestFinished(() => rm(work, { recursive: true, force: true }));
+  assert.equal(await proofAnswer(work, []), undefined);
+  const run = () => promisify(execFile)('sh', ['-c', proofCommand], { cwd: work });
+  const first = (await run()).stdout.trim();
+  assert.equal(await proofAnswer(work, [first]), `Proof complete: ${first}`);
+  const kimiResult = JSON.stringify([{ type: 'text', text: `Wall time: 0.03 seconds\n${first}\n` }]);
+  assert.equal(await proofAnswer(work, [kimiResult]), `Proof complete: ${first}`);
+  const fresh = (await run()).stdout.trim();
+  assert.notEqual(fresh, first);
+  await assert.rejects(proofAnswer(work, [first]), /UUID from execution/);
+  await assert.rejects(proofAnswer(work, [first, fresh]), /UUID from execution/);
+  const receipt = join(work, 'execution.json');
+  const saved = await readFile(receipt);
+  await rm(receipt);
+  await assert.rejects(proofAnswer(work, [fresh]), { code: 'ENOENT' });
+  await writeFile(receipt, saved);
+  await writeFile(join(work, 'proof.py'), 'print("changed after execution")');
+  await assert.rejects(proofAnswer(work, [fresh]), /saved program/);
+});

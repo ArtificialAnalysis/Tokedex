@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 // One coding-agent pair of the live sweep: the agent's tool turn on one
 // model, pinned to one host, through a gateway that calls the real provider.
 import { executeCell } from "../clients/index.ts";
@@ -150,10 +151,30 @@ export async function runCodingAgentPair(
           (pair.client === "copilot-cli" || pair.client === "pi")
             ? { retryShellReadback: true as const }
             : {}),
+          toolReceipt: String(randomInt(100_000_000, 1_000_000_000)),
           baseUrl: budget.baseUrl,
           signal: AbortSignal.any([budget.signal, late]),
         }),
       );
+      const serving = budget
+        .answers()
+        .filter(
+          (answer) =>
+            answer.status >= 200 &&
+            answer.status < 300 &&
+            answer.route.deployment,
+        );
+      if (
+        !serving.length ||
+        serving.some(
+          (answer) =>
+            !setup.route.deploymentIds.includes(answer.route.deployment!),
+        )
+      ) {
+        throw new MatrixError(
+          "the live turn has no matching gateway serving deployment",
+        );
+      }
       return {
         outcome: "passed",
         ...(missed === undefined ? {} : { missed }),

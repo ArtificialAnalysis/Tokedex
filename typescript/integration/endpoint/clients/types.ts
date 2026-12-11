@@ -48,6 +48,8 @@ export type ExecutionContext = ClientTools & {
   modelSettings?: ModelSettings;
   /** A missed live shell turn can retry by reading its output from a file. */
   retryShellReadback?: true;
+  /** Random value available only by reading the live smoke test’s workspace. */
+  toolReceipt?: string;
   signal?: AbortSignal;
   allowLocalProvider?: boolean;
   mockReplayDiagnostics?: boolean;

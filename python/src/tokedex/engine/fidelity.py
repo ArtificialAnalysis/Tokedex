@@ -182,7 +182,15 @@ def project_request(
                     ],
                     "request",
                 )
-            declare("drop-closed-hosted-web-search", "closed hosted web search")
+            declare(
+                "drop-closed-hosted-web-search",
+                "closed hosted web search",
+                source="closed hosted web search",
+                reason=(
+                    "The caller closed the search tool to the public web, so the target loses "
+                    "only a tool it could not host."
+                ),
+            )
         else:
             tools.append(tool)
     if request.get("tools") is not None:

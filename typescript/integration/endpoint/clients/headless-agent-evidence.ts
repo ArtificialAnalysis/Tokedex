@@ -195,13 +195,12 @@ function clineSteps(output: string): AgentStep[] {
  */
 function headlessAgentEvidence(
   steps: readonly AgentStep[],
-  accepts?: (answer: string) => boolean,
+  accepts?: (answer: string, receipt?: string) => boolean,
   reading: EvidenceReading = "scripted",
   receipt?: string,
 ) {
-  const answers =
-    accepts ??
-    ((answer: string) => answersToolPrompt(answer, reading, receipt));
+  const answers = (text: string) =>
+    accepts?.(text, receipt) ?? answersToolPrompt(text, reading, receipt);
   const tools = steps.flatMap((step, index) =>
     step.kind === "tool" ? [{ ...step, index }] : [],
   );

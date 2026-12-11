@@ -163,7 +163,10 @@ test('MiniMax M3 projects public Messages to Chat without signed-state replay', 
   const group = compiled.deploymentGroups.find((entry) => entry.groupId === 'minimax-minimax-m3-messages')!;
   assert.equal(group.clientDialectId, 'anthropic.messages');
   const members = compiled.deployments.filter((entry) => group.deploymentIds.includes(entry.deploymentId));
+  const chatGroup = compiled.deploymentGroups.find((entry) => entry.publicModelId === group.publicModelId && entry.clientDialectId === 'openai.chat-completions')!;
+  assert.deepEqual(group.deploymentIds, chatGroup.deploymentIds);
   assert.ok(members.some((member) => member.providerApiId === 'minimax-chat-completions'));
+  assert.ok(members.every((member) => member.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions')));
   assert.equal(group.operation.operationId, 'chat.completions');
   assert.ok(group.capabilities.includes('tools.function-roundtrip'));
   assert.ok(!group.capabilities.includes('reasoning.signed-state'));

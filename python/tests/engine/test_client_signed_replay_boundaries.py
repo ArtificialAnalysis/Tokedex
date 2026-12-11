@@ -92,6 +92,14 @@ async def test_public_signed_replay_boundary(
         and group.get("addressable", True)
         and group["clientDialectId"] == "openai.responses"
         and group["operation"]["providerDialectId"] == dialect
+        # These Messages examples use Anthropic-owned signed and redacted state.
+        and (
+            dialect != "anthropic.messages"
+            or (
+                group["operation"]["continuationDomainId"] == "anthropic.messages.conversation"
+                and "reasoning.redacted-state" in group["capabilities"]
+            )
+        )
         and len(group["deploymentIds"]) == 1
         # The fixture credential fills no endpoint slot (a region, a resource),
         # so the sole member must be one that needs none.
@@ -629,7 +637,8 @@ async def test_public_messages_groups_span_instructions_and_input(
         if group["enabled"]
         and group.get("addressable", True)
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == "anthropic.messages"
+        and group["operation"]["continuationDomainId"] == "anthropic.messages.conversation"
+        and "reasoning.redacted-state" in group["capabilities"]
         and len(group["deploymentIds"]) == 1
         and "conversation.history" in group["capabilities"]
     )

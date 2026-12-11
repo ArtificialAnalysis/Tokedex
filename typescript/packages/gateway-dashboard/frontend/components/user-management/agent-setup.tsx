@@ -181,7 +181,7 @@ export function AgentSetupFor({ agent, token, allowedModels, keyPanel, exportHin
   const candidates = agentModelCandidates(agent, rows ?? [], allowedModels);
   const models = agentSetupModels(agent, rows ?? [], allowedModels, { chosen, desktop: kind === 'desktop' });
   const model = models[api];
-  const setup = agentSetup(agent, { origin: window.location.origin, models, token, ...(rows === null ? {} : { catalogue: rows }) });
+  const setup = agentSetup(agent, { origin: window.location.origin, models, token, allowedModels, ...(rows === null ? {} : { catalogue: rows }) });
   const presentation = agentSetupPresentation(setup, token);
   const prompt = presentation.tabs.find((candidate) => candidate.kind === 'prompt')!.methods[0]!;
   const manualTabs = presentation.tabs.filter((candidate) => candidate.kind !== 'prompt');

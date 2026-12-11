@@ -234,7 +234,7 @@ def placement(
 def accepted_efforts(
     group: Json, deployments: Mapping[str, Json], domains: Mapping[str, Json]
 ) -> set[str]:
-    """Intersect the Group's effort domain with each selected native operation."""
+    """Rank labelled efforts shared by all members and disabled reasoning on any capable member."""
 
     def values(operation: Json) -> set[str]:
         sets: list[set[str]] = [
@@ -246,7 +246,9 @@ def accepted_efforts(
         ]
         return sets[0].intersection(*sets[1:]) if sets else set()
 
-    common = values(group["operation"])
+    ceiling = values(group["operation"])
+    common = ceiling.copy()
+    can_disable = False
     for key in group.get("_effortDeploymentIds", group["deploymentIds"]):
         operation = next(
             (
@@ -256,7 +258,11 @@ def accepted_efforts(
             ),
             Json(),
         )
-        common &= values(operation)
+        efforts = values(operation)
+        common &= efforts
+        can_disable |= "none" in efforts
+    if can_disable and "none" in ceiling:
+        common.add("none")
     return common
 
 

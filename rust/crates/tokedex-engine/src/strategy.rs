@@ -423,8 +423,7 @@ fn placement(
 /// Intersect the Group ceiling with every member's selected operation, just as
 /// the public client profile does. Runtime provider assumptions are not scores.
 fn accepted_efforts(catalogue: &Catalogue, group: &Value) -> Vec<String> {
-    // The client profile is the intersection of the complete authored Group.
-    // A provider selection only restricts where this call may dispatch.
+    // Labelled efforts use the complete authored Group, even with a provider filter.
     let group = catalogue.compiled()["deploymentGroups"]
         .as_array()
         .into_iter()
@@ -450,6 +449,8 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
         crate::reasoning_admission::effort_domain(registry, bindings)
     };
     let mut common = values(&group["operation"]);
+    let group_can_disable = common.contains(&"none");
+    let mut member_can_disable = false;
     for id in ids.iter().filter_map(Value::as_str) {
         let member = catalogue
             .deployment(id)
@@ -461,7 +462,11 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             })
             .map(values)
             .unwrap_or_default();
+        member_can_disable |= member.contains(&"none");
         common.retain(|value| member.contains(value));
+    }
+    if group_can_disable && member_can_disable && !common.contains(&"none") {
+        common.push("none");
     }
     common.into_iter().map(str::to_owned).collect()
 }
@@ -1392,6 +1397,33 @@ mod tests {
             .is_none()
         );
     }
+    #[test]
+    fn disabled_reasoning_is_rankable_if_one_member_can_serve_it() {
+        let catalogue = Catalogue::bundled().unwrap();
+        let group = catalogue.compiled()["deploymentGroups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|group| {
+                let ids = group["deploymentIds"].as_array().unwrap();
+                let accepting = ids
+                    .iter()
+                    .filter(|id| {
+                        deployment_efforts(catalogue, group, std::slice::from_ref(*id))
+                            .iter()
+                            .any(|effort| effort == "none")
+                    })
+                    .count();
+                accepting > 0 && accepting < ids.len()
+            })
+            .expect("a Group with mixed support for disabling reasoning");
+        assert!(
+            accepted_efforts(catalogue, group)
+                .iter()
+                .any(|effort| effort == "none")
+        );
+    }
+
     fn with_ranked_models(bundled: &Catalogue, models: Value) -> Catalogue {
         let mut runtime = bundled.runtime().clone();
         let metadata = &mut runtime["modelMetadata"];

@@ -254,13 +254,26 @@ async function executeCodex(
       );
     }
     const resumed = await run(
-      [...baseArgs, "exec", "resume", ...execOptions, threadId, toolPrompt()],
+      [
+        ...baseArgs,
+        "exec",
+        "resume",
+        ...execOptions,
+        threadId,
+        toolPrompt(context.toolReceipt),
+      ],
       "post-compaction tool turn",
     );
     events = [...seedEvents, ...jsonEvents(resumed.output)];
   } else {
     const result = await run(
-      [...baseArgs, "exec", ...execOptions, "--ephemeral", toolPrompt()],
+      [
+        ...baseArgs,
+        "exec",
+        ...execOptions,
+        "--ephemeral",
+        toolPrompt(context.toolReceipt),
+      ],
       "tool turn",
     );
     events = jsonEvents(result.output);
@@ -275,6 +288,7 @@ async function executeCodex(
   const { finalAnswerObserved, toolObserved } = codexAgentEvidence(
     events,
     evidenceReading(context),
+    context.toolReceipt,
   );
   const completedUsage = hasCompletedUsage(events);
   if (!toolObserved || !finalAnswerObserved)

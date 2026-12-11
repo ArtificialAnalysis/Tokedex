@@ -96,50 +96,6 @@
       },
       "request_parameters": {},
       "status": 200
-    },
-    "MiniMax-M4": {
-      "body": {
-        "base_resp": {
-          "status_code": 0,
-          "status_msg": ""
-        },
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "message": {
-              "audio_content": "",
-              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
-              "name": "MiniMax AI",
-              "reasoning_content": "We need answer identify identifier appears. Message contains AA_MATRIX_ONE_SHOT_419. Need one short sentence. Could say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Ensure no tools.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_5b99a5822f24a22f",
-        "input_sensitive": false,
-        "input_sensitive_type": 0,
-        "model": "MiniMax-M4",
-        "object": "chat.completion",
-        "output_sensitive": false,
-        "output_sensitive_int": 0,
-        "output_sensitive_type": 0,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_characters": 0,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

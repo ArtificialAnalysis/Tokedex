@@ -227,6 +227,20 @@ fn tool(
     {
         return Err(bad("$.tools.headers", "expected MCP header strings"));
     }
+    if matches!(
+        value["type"].as_str(),
+        Some("web_search" | "web_search_preview")
+    ) {
+        let known = ["type", "search_context_size", "user_location", "filters"];
+        let fields = object(value, "$.tools[]")?
+            .iter()
+            .filter(|(k, _)| known.contains(&k.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut tool = rename(&Value::Object(fields), false)?;
+        extension(value, &mut tool, &known)?;
+        return Ok(tool);
+    }
     let mut tool = rename(value, false)?;
     if matches!(
         value["type"].as_str(),

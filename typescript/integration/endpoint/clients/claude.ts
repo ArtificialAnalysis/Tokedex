@@ -59,7 +59,9 @@ async function executeClaude(
     "--tools",
     "Bash",
     "--allowedTools",
-    "Bash(printf *)",
+    context.toolReceipt === undefined
+      ? "Bash(printf *)"
+      : "Bash(cat result.txt)",
     ...(context.reasoningEffort ? ["--effort", context.reasoningEffort] : []),
     ...(context.modelSettings === undefined
       ? []
@@ -199,7 +201,7 @@ async function executeClaude(
         await snapshot({ kind: "seed", seed_index: seedIndex });
         seedEvents.push(...jsonEvents(continuedSeed.output));
       }
-      const resumed = await run(toolPrompt(), [
+      const resumed = await run(toolPrompt(context.toolReceipt), [
         "--autocompact",
         "auto",
         "--resume",
@@ -207,11 +209,17 @@ async function executeClaude(
       ]);
       events = [...seedEvents, ...jsonEvents(resumed.output)];
     } else {
-      const result = await run(toolPrompt(), ["--no-session-persistence"]);
+      const result = await run(toolPrompt(context.toolReceipt), [
+        "--no-session-persistence",
+      ]);
       events = jsonEvents(result.output);
     }
     const { compactionObserved, finalAnswerObserved, toolObserved } =
-      claudeAgentEvidence(events, evidenceReading(context));
+      claudeAgentEvidence(
+        events,
+        evidenceReading(context),
+        context.toolReceipt,
+      );
     const providerUsageObserved = hasProviderUsage(events);
     if (!toolObserved || !finalAnswerObserved)
       throw new MatrixError(

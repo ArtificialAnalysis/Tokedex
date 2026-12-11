@@ -446,7 +446,7 @@ test("compiled targets use only their own pins and exact refusal rules", async (
     for (const fidelity of ["strict", "best_effort"]) {
       for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
         const cellId = `${scenario}::copilot-cli::messages::minimax/minimax-m4::${fidelity}`;
-        // The Chat-native model has no pinned Copilot Messages cell.
+        // The matrix selects no Copilot Messages cell for this model.
         assert.equal(
           scope.cellIds.includes(cellId),
           false,

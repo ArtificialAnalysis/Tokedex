@@ -46,7 +46,7 @@ const refusal = (
  * `"passes"` passes, and `"hangs"` runs until it is stopped.
  */
 async function run(
-  attempts: readonly (Failure | "passes" | "hangs")[],
+  attempts: readonly (Failure | "passes" | "wrong deployment" | "hangs")[],
   attemptMs?: number,
 ) {
   const failures = new Map<string, Failure>([["another pair's", otherFailure]]);
@@ -54,13 +54,22 @@ async function run(
   let calls = 0;
   const gateway = createServer((_request, response) => {
     response.setHeader("x-tokedex-request-id", `request-${String(calls)}`);
+    response.setHeader(
+      "x-tokedex-deployment",
+      attempts[calls - 1] === "wrong deployment" ? "wrong" : "a",
+    );
     response.end("{}");
   });
   const baseUrl = await listenLoopback(gateway);
   const execute = (async (...[, context]: Parameters<typeof executeCell>) => {
     const attempt = attempts[calls];
     calls += 1;
-    if (attempt === "passes") return { assertions: {}, client_events: [] };
+    if (attempt === "passes" || attempt === "wrong deployment") {
+      await (
+        await fetch(`${context.baseUrl}/v1/responses`, { method: "POST" })
+      ).text();
+      return { assertions: {}, client_events: [] };
+    }
     if (attempt === "hangs") {
       await new Promise((stop) => {
         context.signal?.addEventListener("abort", stop);
@@ -171,4 +180,13 @@ test("an attempt a host leaves hanging is stopped and tried again", async () => 
     missed: "still running after 0.01 s",
   });
   assert.equal(calls, 2);
+});
+
+test("a tool turn answered by a different deployment fails the live check", async () => {
+  const actual = await run([
+    "wrong deployment",
+    "wrong deployment",
+    "wrong deployment",
+  ]);
+  assert.equal(actual.result.outcome, "failed");
 });

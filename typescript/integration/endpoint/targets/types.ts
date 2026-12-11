@@ -41,6 +41,8 @@ export type TargetOptions = {
   providerProxyOrigin?: string;
   /** Record runs only: the hosts whose deployments get a credential. */
   credentialHosts?: readonly string[];
+  /** Offline coding proofs: only these deployments may serve, with native wire identity sent to the loopback fixture. */
+  isolatedReplayDeployments?: ReadonlySet<string>;
   /**
    * Proxy runs only: replay-unready members a session's provider-pinned
    * cells reach, which get their slots and a placeholder credential.

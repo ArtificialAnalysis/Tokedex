@@ -78,23 +78,10 @@ export const NOT_RE_QUALIFIED = [
 
 const sarvamStirrupReason =
   "Stirrup's compaction turns make Sarvam's sarvam-105b fill its 8,192-token output limit (in 3 of 3 live runs, on the tool, summarize or finish turn), and those turns share their fixture keys with Sarvam cells that pass, so replay can't represent the failure.";
-const minimaxStirrupReason =
-  "MiniMax-M4 Chat ignored tool_choice none on both observed Copilot summary turns, returning a Bash call without text. A Stirrup-shaped recording is not expected to qualify the text-summary contract. The Copilot negative fixture only represents its own request shape. The screened source SHA-256 digests are 6303ff30f88f8f08a37df1e46e2ed563b6918311d2f84ace694cd41aa0ff9cd5 and 62e13ef2bfe1fce3ccd545cd58fb711943815debd160e2cabe2db612186561cb.";
-
 // Each of these cells has all its fixture keys, but the available recordings
 // cannot represent its client exchange. Replay reports it as recording debt.
 // Shrink only.
 export const NOT_REPRESENTABLE = [
-  {
-    cell: "agent-native-compaction::stirrup-agent::chat-completions::minimax/minimax-m4::strict",
-    model: "MiniMax-M4",
-    reason: minimaxStirrupReason,
-  },
-  {
-    cell: "agent-native-compaction::stirrup-agent::chat-completions::minimax/minimax-m4::best_effort",
-    model: "MiniMax-M4",
-    reason: minimaxStirrupReason,
-  },
   {
     cell: "agent-native-compaction::stirrup-agent::chat-completions::sarvamai/sarvam-105b::strict",
     model: "sarvam-105b",

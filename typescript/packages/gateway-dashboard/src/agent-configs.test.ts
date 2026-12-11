@@ -452,6 +452,47 @@ describe('coding agent setups', () => {
     assert.match(method(native, 'command').text, /KIMI_MODEL_PROVIDER_TYPE=openai\n/);
   });
 
+  it('keeps distinct gateway models selectable when merging agent configurations', () => {
+    const ids = ['fixture/model', 'fixture-model', 'fixture%2Fmodel', '模型甲', '模型乙'];
+    const keys = { copilot: new Set<string>(), grok: new Set<string>(), opencode: new Set<string>(), vibe: new Set<string>() };
+    const messages = 'anthropic.messages';
+    const adaptive = { providerDialectIds: [messages], reasoningModes: ['adaptive'], reasoningEfforts: ['max'], fidelityModes: ['strict'] as const };
+    for (const id of ids) {
+      const models = { chat: id, messages: id, responses: id };
+      const copilot = setup('copilot', {
+        models: { chat: null, messages: id, responses: null },
+        catalogue: [{ id, kind: 'model-group', clientDialects: [messages], clientProfiles: { [messages]: adaptive } }],
+      });
+      const [entry] = JSON.parse(method(copilot, 'config').text).models;
+      assert.equal(entry.wireModel, id);
+      assert.doesNotMatch(entry.id, /\//u);
+      assert.ok(method(copilot, 'command').text.includes(`export COPILOT_MODEL='tokedex/${entry.id}'`));
+      keys.copilot.add(entry.id);
+
+      const grok = method(setup('grok-build', { models }), 'config').text.split('\n');
+      const table = /^\[model\."([^"/]+)"\]$/u.exec(grok.find((line) => line.startsWith('[model.')) ?? '')?.[1];
+      assert.ok(table, 'Grok has a slash-free model table');
+      for (const selector of ['default', 'session_summary', 'image_description']) {
+        assert.ok(grok.includes(`${selector} = "${table}"`));
+      }
+      assert.ok(grok.includes(`model = ${JSON.stringify(id)}`));
+      keys.grok.add(table);
+
+      const opencode = JSON.parse(method(setup('opencode', { models }), 'config').text);
+      const [provider, key] = opencode.model.split('/');
+      assert.equal(opencode.providers[provider].models[key].modelID, id);
+      keys.opencode.add(key);
+
+      const vibe = method(setup('mistral-vibe', { models }), 'config').text;
+      const alias = /^active_model = "([^"/]+)"$/mu.exec(vibe)?.[1];
+      assert.ok(alias);
+      assert.ok(vibe.split('\n').includes(`alias = "${alias}"`));
+      assert.ok(vibe.split('\n').includes(`name = ${JSON.stringify(id)}`));
+      keys.vibe.add(alias);
+    }
+    for (const [agent, distinct] of Object.entries(keys)) assert.equal(distinct.size, ids.length, agent);
+  });
+
   it('routes Kimi Code, Grok Build and Mirror to the API their providers speak, and through a translated route otherwise', () => {
     const row = (providerDialectIds: readonly string[], reasoningSummaries: readonly string[] = ['auto']) => ({
       id: 'fixture-any', clientDialects: ['openai.chat-completions', 'openai.responses', 'anthropic.messages'],
@@ -465,6 +506,13 @@ describe('coding agent setups', () => {
       assert.equal(setup(id, context(['anthropic.messages'])).api, 'responses');
       assert.equal(codingAgentSupportsModel(id, row(['openai.chat-completions', 'anthropic.messages'])), true);
       assert.equal(setup(id, context(['openai.chat-completions', 'anthropic.messages'])).api, 'responses', 'a mixed route has no native API, so the first the agent speaks serves it');
+    }
+    for (const [dialect, variable] of [['openai.responses', 'OPENAI'], ['openai.chat-completions', 'OPENROUTER']] as const) {
+      const selected = context([dialect]);
+      const command = method(setup('mirror', selected), 'command').text;
+      assert.ok(command.includes(`${variable}_BASE_URL='${origin}v1'`));
+      const grok = method(setup('grok-build', selected), 'config').text;
+      assert.match(grok, /^name = "fixture-any"$/mu);
     }
     const kimi = setup('kimi-code', context(['anthropic.messages']));
     assert.equal(kimi.api, 'messages');
@@ -483,6 +531,27 @@ describe('coding agent setups', () => {
     assert.match(method(translated, 'command').text, /KIMI_MODEL_PROVIDER_TYPE=anthropic/);
   });
 
+
+  it('keeps authorized Mirror picker entries on the configured gateway and inside the running session limits', () => {
+    const dialect = 'openai.responses';
+    const route = (id: string, limits: object = {}) => ({
+      id, clientDialects: [dialect], clientProfiles: { [dialect]: {
+        providerDialectIds: [dialect], reasoningEfforts: ['medium'], reasoningModes: [], fidelityModes: ['strict'] as const,
+        contextWindowTokens: 32768, maxOutputTokens: 4096, ...limits,
+      } },
+    });
+    const catalogue = [route('fixture/first'), route('fixture/second'), route('fixture/other-key'),
+      route('fixture/one-tool', { maxToolDefinitions: 1 }), route('fixture/small', { maxOutputTokens: 2048 }),
+      route('fixture/no-effort', { reasoningEfforts: [] }), { id: 'fixture/chat', clientDialects: ['openai.chat-completions'] }];
+    const mirror = setup('mirror', { models: { ...models, responses: 'fixture/first' }, catalogue,
+      allowedModels: catalogue.map(({ id }) => id).filter((id) => id !== 'fixture/other-key') });
+    const config = method(mirror, 'config');
+    assert.ok(config.where.includes('~/.mirror/tokedex-models.json'));
+    assert.deepEqual(JSON.parse(config.text), ['fixture/first', 'fixture/second'].map((id) => ({
+      id, label: id, api: 'openai-responses', base_url: origin + 'v1',
+    })));
+    assert.ok(method(mirror, 'command').text.includes('MIRROR_MODELS_CONFIG="$HOME/.mirror/tokedex-models.json"'));
+  });
 
   it('offers Copilot with or without a thinking effort, and passes the effort only when the model has one', () => {
     const model = 'fixture-copilot';

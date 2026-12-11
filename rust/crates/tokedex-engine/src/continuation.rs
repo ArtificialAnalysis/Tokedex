@@ -677,7 +677,7 @@ impl CompiledEngine {
         let response = serde_json::to_value(response)
             .map_err(|_| config("cannot store canonical response"))?;
         if !(prepared.native_client
-            && crate::tool_custody::supports(target)
+            && crate::tool_custody::supports(&target.group)
             && crate::tool_custody::requires(&prepared.request))
         {
             self.inner
