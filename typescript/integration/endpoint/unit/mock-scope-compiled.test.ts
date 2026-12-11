@@ -422,27 +422,22 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         .sort(),
       [
         ...implicitChoice.map((cell) => cell.id),
-        "agent-native-compaction::copilot-cli::responses::google/gemini-3.8-flash::strict",
+        "agent-native-compaction::copilot-cli::responses::x-ai/grok-4.7::strict",
+        "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::strict",
         "agent-native-compaction::codex-cli::responses::x-ai/grok-4.7::strict",
         "agent-tool-turn::codex-cli::responses::x-ai/grok-4.7::strict",
       ].sort(),
       targetKind,
     );
-    // Only these served compaction cells expect their client to report no
-    // native compaction. Each must report precisely the client limitation.
-    const limited = scope.cells.filter((cell) =>
-      fixtureValue(scope.families.get(cell.id)).has(
-        "expected_client_limitation",
-      ),
-    );
-    assert.deepEqual(
-      limited.map((cell) => cell.id).sort(),
-      [
-        "agent-native-compaction::copilot-cli::messages::google/gemini-3.8-flash::best_effort",
-        "agent-native-compaction::copilot-cli::messages::openai/gpt-6-luna::best_effort",
-      ],
-      targetKind,
-    );
+    // The Messages pairs used to finish their tool turn without compacting.
+    for (const slug of ["google/gemini-3.8-flash", "openai/gpt-6-luna"]) {
+      const cell = `agent-native-compaction::copilot-cli::messages::${slug}::best_effort`;
+      assert.deepEqual(
+        [...fixtureValue(scope.families.get(cell))],
+        ["semantic_pass_reduced_evidence"],
+        cell,
+      );
+    }
     for (const fidelity of ["strict", "best_effort"]) {
       for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
         const cellId = `${scenario}::copilot-cli::messages::minimax/minimax-m4::${fidelity}`;
@@ -465,15 +460,7 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         targetKind,
       );
     }
-    for (const cell of limited) {
-      assert.deepEqual(
-        [...fixtureValue(scope.families.get(cell.id))],
-        ["expected_client_limitation"],
-        cell.id,
-      );
-    }
-    // The Grok Group carries the prompt-cache key in a request header, but
-    // must still refuse the strict custom tool turn.
+    // Copilot requests a reasoning summary on both Responses scenarios.
     for (const slug of ["x-ai/grok-4.7"]) {
       assert.deepEqual(
         [
@@ -483,7 +470,7 @@ test("compiled targets use only their own pins and exact refusal rules", async (
             ),
           ),
         ],
-        ["semantic_pass_reduced_evidence"],
+        ["expected_fidelity_rejection"],
         `${slug} ${targetKind}`,
       );
       assert.deepEqual(
@@ -494,7 +481,7 @@ test("compiled targets use only their own pins and exact refusal rules", async (
             ),
           ),
         ],
-        ["expected_public_contract_rejection"],
+        ["expected_fidelity_rejection"],
         `${slug} ${targetKind}`,
       );
     }

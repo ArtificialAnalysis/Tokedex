@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   isCompactionScenario,
@@ -18,10 +18,12 @@ import { MatrixError } from "../errors.ts";
 import {
   boundedClientEvidence,
   clientLimitationEvidence,
+  completedCopilotCompaction,
   copilotAgentEvidence,
   eventLabel,
   hasProviderUsage,
   jsonEvents,
+  type JsonValue,
 } from "../scenarios/agent-events.ts";
 import {
   clientCompactionSeedCount,
@@ -29,10 +31,7 @@ import {
   compactionSeedPrompt,
   toolPrompt,
 } from "../scenarios/prompts.ts";
-import {
-  completedCopilotCompaction,
-  copilotCompactionContract,
-} from "../scenarios/copilot-compaction.ts";
+import { copilotCompactionContract } from "../scenarios/copilot-compaction.ts";
 import { assertCompactedToolCustody } from "../scenarios/tool-custody.ts";
 import {
   clientEnvironment,
@@ -60,7 +59,9 @@ function copilotProtocolEnvironment(
   return {
     COPILOT_PROVIDER_BASE_URL: `${context.baseUrl}/v1`,
     COPILOT_PROVIDER_TYPE: "openai",
-    COPILOT_PROVIDER_MODEL_ID: "gpt-5.4",
+    // A GPT-5.4 profile makes Copilot request text verbosity even on translated routes.
+    COPILOT_PROVIDER_MODEL_ID:
+      cell.protocol === "responses" ? cell.slug : "gpt-5.4",
     COPILOT_PROVIDER_WIRE_API:
       cell.protocol === "responses" ? "responses" : "completions",
     COPILOT_PROVIDER_WIRE_MODEL: cell.slug,
@@ -126,6 +127,25 @@ function copilotAnnouncedExit(line: string): number | undefined {
   } catch {
     return undefined;
   }
+}
+
+// Headless stdout can close between summarization and checkpoint commit.
+// The same session's durable journal records the native terminal event.
+async function collectCopilotCheckpoint(
+  observed: JsonValue[],
+  journalPath: string,
+) {
+  if (completedCopilotCompaction(observed)) return;
+  const journal = jsonEvents(await readFile(journalPath, "utf8"));
+  const applied = journal.find(
+    (event) =>
+      isRecord(event) &&
+      event.type === "session.compaction_complete" &&
+      isRecord(event.data) &&
+      event.data.success === true &&
+      event.data.outcome === "applied",
+  );
+  if (applied) observed.push(applied);
 }
 
 async function executeCopilot(
@@ -220,9 +240,19 @@ async function executeCopilot(
   let contractAssertions = {};
   if (compaction) {
     const sessionId = randomUUID();
+    // Keep the padding turns below the compaction watermark. A headless seed
+    // can otherwise exit with a background summary request still in flight.
+    // The judged continuation resumes the session with the induced window.
+    const seedContext =
+      context.mockReplayDiagnostics &&
+      cell.protocol === "chat-completions" &&
+      context.advertisedContextWindow !== undefined
+        ? { ...context, contextWindow: context.advertisedContextWindow }
+        : context;
     const seed = await run(
       clientCompactionSeedPrompt(context, "copilot-cli", 0, 24),
       [`--session-id=${sessionId}`],
+      seedContext,
     );
     const seedEvents = jsonEvents(seed.output);
     if (
@@ -247,9 +277,17 @@ async function executeCopilot(
       const continuedSeed = await run(
         clientCompactionSeedPrompt(context, "copilot-cli", seedIndex, 24),
         [`--resume=${sessionId}`],
+        seedContext,
       );
       seedEvents.push(...jsonEvents(continuedSeed.output));
     }
+    const journalPath = join(
+      home,
+      "copilot",
+      "session-state",
+      sessionId,
+      "events.jsonl",
+    );
     if (phased) {
       try {
         const window = context.advertisedContextWindow;
@@ -262,6 +300,7 @@ async function executeCopilot(
           [`--resume=${sessionId}`],
         );
         seedEvents.push(...jsonEvents(compacted.output));
+        await collectCopilotCheckpoint(seedEvents, journalPath);
         if (!completedCopilotCompaction(seedEvents))
           throw new Error("native compaction did not complete successfully");
         const resumed = await run(
@@ -289,6 +328,7 @@ async function executeCopilot(
         `--resume=${sessionId}`,
       ]);
       events = [...seedEvents, ...jsonEvents(resumed.output)];
+      await collectCopilotCheckpoint(events, journalPath);
     }
   } else {
     let prompt = toolPrompt(context.toolReceipt);
@@ -357,13 +397,23 @@ async function executeCopilot(
       gatewayAttempted: providerUsageObserved,
       providerDispatched: providerUsageObserved,
     });
-  if (compaction && !compactionObserved)
+  if (compaction && !compactionObserved) {
+    const failure = events.flatMap((event) =>
+      isRecord(event) &&
+      event.type === "session.compaction_complete" &&
+      isRecord(event.data) &&
+      event.data.success === false &&
+      typeof event.data.error === "string"
+        ? [event.data.error.replace(/^compaction model call failed: /u, "")]
+        : [],
+    )[0];
     throw new MatrixError(
       "Copilot native automatic compaction was not observed",
       {
+        classification: "client_compaction_unavailable",
         clientOutput: boundedClientEvidence(
           "copilot-cli",
-          "native automatic compaction event was absent",
+          failure ?? "native automatic compaction event was absent",
           events,
           // Checked above: the required tool turn and its answer completed.
           { tool_turn: true, final_answer: true },
@@ -374,6 +424,7 @@ async function executeCopilot(
         providerDispatched: providerUsageObserved,
       },
     );
+  }
   return {
     assertions: {
       tool_observed: true,
@@ -385,6 +436,7 @@ async function executeCopilot(
 }
 
 export {
+  collectCopilotCheckpoint,
   copilotAnnouncedExit,
   copilotArguments,
   copilotTerminalFailure,

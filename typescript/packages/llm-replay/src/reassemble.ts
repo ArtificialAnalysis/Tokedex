@@ -188,8 +188,22 @@ function reassembleChatStream(sseText: string): JsonRecord {
       });
       const delta = isRecord(choice.delta) ? choice.delta : {};
       if (typeof delta.role === "string") folded.message.role = delta.role;
-      if (typeof delta.content === "string") {
-        folded.message.content = `${String(folded.message.content ?? "")}${delta.content}`;
+      const content = folded.message.content;
+      if (Array.isArray(delta.content)) {
+        // Mistral streams ordered thinking and text parts after an empty role delta.
+        folded.message.content = [
+          ...(Array.isArray(content)
+            ? content
+            : typeof content === "string" && content
+              ? [{ type: "text", text: content }]
+              : []),
+          ...delta.content,
+        ];
+      } else if (typeof delta.content === "string") {
+        if (Array.isArray(content)) {
+          if (delta.content)
+            content.push({ type: "text", text: delta.content });
+        } else folded.message.content = String(content ?? "") + delta.content;
       }
       if (typeof delta.refusal === "string") {
         folded.message.refusal = `${String(folded.message.refusal ?? "")}${delta.refusal}`;
@@ -198,7 +212,8 @@ function reassembleChatStream(sseText: string): JsonRecord {
       // folded under the name it arrived with.
       for (const carrier of ["reasoning", "reasoning_content"] as const) {
         if (typeof delta[carrier] === "string") {
-          folded.message[carrier] = `${String(folded.message[carrier] ?? "")}${delta[carrier]}`;
+          folded.message[carrier] =
+            `${String(folded.message[carrier] ?? "")}${delta[carrier]}`;
         }
       }
       for (const [callPosition, call] of asArray(delta.tool_calls).entries()) {

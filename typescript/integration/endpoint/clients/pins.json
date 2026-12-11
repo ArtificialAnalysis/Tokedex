@@ -4,31 +4,31 @@
     "codex": {
       "source": "npm",
       "package": "@openai/codex",
-      "version": "0.152.0",
+      "version": "0.177.1",
       "bin": "codex"
     },
     "claude": {
       "source": "npm",
       "package": "@anthropic-ai/claude-code",
-      "version": "2.1.334",
+      "version": "2.1.341",
       "bin": "claude"
     },
     "copilot": {
       "source": "npm",
       "package": "@github/copilot",
-      "version": "1.0.82",
+      "version": "1.0.124",
       "bin": "copilot"
     },
     "opencode": {
       "source": "npm",
       "package": "@opencode/cli",
-      "version": "2.4.5",
+      "version": "2.5.1",
       "bin": "opencode"
     },
     "pi": {
       "source": "npm",
       "package": "@earendil-works/pi-coding-agent",
-      "version": "1.8.0",
+      "version": "1.9.1",
       "bin": "pi"
     },
     "grok-build": {
@@ -45,19 +45,19 @@
     "kimi-code": {
       "source": "npm",
       "package": "@moonshot-ai/kimi-code",
-      "version": "2.9.1",
+      "version": "2.10.0",
       "bin": "kimi"
     },
     "mistral-vibe": {
       "source": "pypi",
       "package": "mistral-vibe",
-      "version": "3.2.1",
+      "version": "3.2.3",
       "bin": "vibe"
     },
     "deepseek-harness": {
       "source": "npm",
       "package": "@deepseek-ai/dsh",
-      "version": "0.2.2-rc.1",
+      "version": "0.2.2-rc.5",
       "bin": "dsh"
     },
     "mirror": {

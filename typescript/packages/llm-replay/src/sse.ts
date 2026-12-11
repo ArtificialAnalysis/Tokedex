@@ -272,7 +272,10 @@ function chatStream(body: JsonRecord): string {
       if (typeof reasoning === "string" && reasoning.length > 0)
         chunk(index, { [carrier]: reasoning });
     }
-    if (typeof message.content === "string" && message.content.length > 0) {
+    if (
+      (typeof message.content === "string" || Array.isArray(message.content)) &&
+      message.content.length > 0
+    ) {
       chunk(index, { content: message.content });
     }
     if (typeof message.refusal === "string" && message.refusal.length > 0) {

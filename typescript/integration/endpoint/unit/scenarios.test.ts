@@ -322,7 +322,7 @@ test("agent assertions require native tool completion and a post-tool answer", (
         type: "assistant.message",
         data: { content: "AA_MATRIX_TOOL_731; 97 is prime" },
       },
-      { type: "session.compacted" },
+      { type: "session.compaction_complete", data: { success: true } },
     ]),
     {
       compactionObserved: true,

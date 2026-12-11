@@ -442,30 +442,11 @@ function isExpectedClientLimitation(
     row.target_runtime !== "compiled" ||
     row.fidelity_header !== "honoured" ||
     row.classification !== "client_compaction_unavailable" ||
-    row.provider_dispatched !== true ||
-    row.serving_deployment_answered !== true ||
-    row.proxy_error_status !== undefined
+    row.serving_deployment_answered !== true
   ) {
     return false;
   }
   const answers = modelAnswers(row);
-  // Every model request the client sent has its own answer, whole.
-  if (
-    answers.length < LIMITATION_MIN_TURNS ||
-    row.proxy_model_requests !== answers.length ||
-    !answers.every(
-      (answer) =>
-        answer.completed === true &&
-        answer.terminal === "success" &&
-        answer.status >= 200 &&
-        answer.status < 300 &&
-        (answer.route?.deployment ?? "") !== "" &&
-        answer.admitted_fidelity_policy !== undefined &&
-        answer.route?.fidelity_policy === answer.admitted_fidelity_policy,
-    )
-  ) {
-    return false;
-  }
   let evidence: {
     client?: unknown;
     message?: unknown;
@@ -485,17 +466,63 @@ function isExpectedClientLimitation(
   } catch {
     return false;
   }
+  const rule = rules.find(
+    (rule) =>
+      rule.clientLimitation !== undefined &&
+      evidence.message === rule.clientLimitation &&
+      matchesRule(row, rule, "compiled", row.target_kind),
+  );
+  if (
+    !rule ||
+    evidence.client !== row.client ||
+    evidence.completed?.tool_turn !== true ||
+    evidence.completed.final_answer !== true ||
+    answers.length < LIMITATION_MIN_TURNS ||
+    row.proxy_model_requests !== answers.length
+  )
+    return false;
+  const served = (answer: (typeof answers)[number]) =>
+    answer.completed === true &&
+    answer.terminal === "success" &&
+    answer.status >= 200 &&
+    answer.status < 300 &&
+    !!answer.route?.deployment &&
+    answer.admitted_fidelity_policy !== undefined &&
+    answer.route.fidelity_policy === answer.admitted_fidelity_policy;
+  if (rule.compactionRefusalPath !== undefined) {
+    // Copilot can finish a shell turn after its background summary was refused.
+    // A served summary, including a recovered retry, invalidates that limitation.
+    return (
+      row.proxy_error_status === 422 &&
+      row.proxy_error_code === "unsupported" &&
+      evidence.limitation?.compaction_attempted === true &&
+      evidence.limitation.errored === true &&
+      evidence.limitation.recoveries === 0 &&
+      evidence.limitation.successful_runs === evidence.limitation.runs &&
+      Number(evidence.event_counts?.["session.compaction_complete"]) > 0 &&
+      answers.some((answer) => answer.copilotSummary) &&
+      answers.some(served) &&
+      answers.every((answer) =>
+        answer.copilotSummary
+          ? answer.completed === true &&
+            answer.status === 422 &&
+            issuePaths(answer.error_body).join() === rule.compactionRefusalPath
+          : served(answer),
+      )
+    );
+  }
+  if (
+    row.provider_dispatched !== true ||
+    row.proxy_error_status !== undefined ||
+    !answers.every(served)
+  )
+    return false;
   const labels = Object.keys(evidence.event_counts ?? {});
   // A compaction the client tried and failed is not one it never tried.
   const attemptedOrFailed =
     evidence.error_messages !== undefined ||
     labels.some((label) => /error|fail|compact|summar/iu.test(label));
-  if (
-    evidence.client !== row.client ||
-    evidence.completed?.tool_turn !== true ||
-    evidence.completed.final_answer !== true ||
-    attemptedOrFailed
-  ) {
+  if (attemptedOrFailed) {
     return false;
   }
   // The client's own account: each run it made ended on its own successful result,
@@ -511,12 +538,7 @@ function isExpectedClientLimitation(
   ) {
     return false;
   }
-  return rules.some(
-    (rule) =>
-      rule.clientLimitation !== undefined &&
-      rule.clientLimitation === evidence.message &&
-      matchesRule(row, rule, "compiled", row.target_kind),
-  );
+  return true;
 }
 
 /** Whether a compiled row is the admission refusal a public-reason rule names. */

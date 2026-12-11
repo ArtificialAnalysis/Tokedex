@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 
+import { readClientPins } from "../clients/pins.ts";
 import { CODEX_QUIET_ARGS } from "../clients/codex-egress.ts";
 import {
   CLIENT_TURNS,
@@ -22,6 +23,7 @@ import type {
   DriverRunOptions,
 } from "../clients/compiled-client-driver.ts";
 
+const { codex } = await readClientPins();
 const COMMIT = "c".repeat(40);
 
 test("the contained driver configures one public compiled Codex session and resumes it", () => {
@@ -295,7 +297,8 @@ test("the driver runs three contained review turns and removes its fixture", asy
       commitSha: COMMIT,
       run: async (command, args, options) => {
         calls.push({ args, command, options });
-        if (args[0] === "--version") return { output: "codex 0.152.0\n" };
+        if (args[0] === "--version")
+          return { output: `codex ${codex.version}\n` };
         target.nativeObservations.push(
           ...scriptedObservations.splice(0, invocation === 0 ? 2 : 1),
         );
@@ -363,7 +366,8 @@ test("the driver closes its target after a failed client turn", async () => {
         resolveCommit: async () => COMMIT,
         run: async (_command, args, options) => {
           signals.push(options.signal);
-          if (args[0] === "--version") return { output: "codex 0.152.0\n" };
+          if (args[0] === "--version")
+            return { output: `codex ${codex.version}\n` };
           return {
             output:
               '{"type":"thread.started","thread_id":"thread_fixture"}\n{"type":"turn.failed"}\n',

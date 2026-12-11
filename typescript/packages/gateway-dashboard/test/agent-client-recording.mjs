@@ -2,6 +2,7 @@
 // chose. Bind the scripted tool arguments and final text to this local turn.
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { retargetResponsesCall } from '../../../integration/endpoint/mock/template.ts';
 import { loadFixture, rewriteToolCall, serveFixture, synthesizeStream } from '../../llm-replay/dist/index.js';
 
 const root = fileURLToPath(new URL('../../../integration/endpoint/mock/fixtures/', import.meta.url));
@@ -28,7 +29,9 @@ export async function recordedProofReply(api, request, call, text, headers = {})
   const served = serveFixture({ fixture, requestedModel: model, requestChars: JSON.stringify(request).length, requestBody: request });
   assert.ok(served && !served.fallbackFrom && !served.mismatch, `no faithful ${key} recording for ${model}`);
   const { body } = served;
-  if (call) rewriteToolCall(wire, body, call.name, call.arguments);
+  if (api === 'responses' && call?.name === 'functions.exec') {
+    assert.ok(retargetResponsesCall(body, request, [], { command: call.arguments.cmd }), 'the client declared the recorded code-mode grammar');
+  } else if (call) rewriteToolCall(wire, body, call.name, call.arguments);
   else if (api === 'google') body.candidates[0].content.parts.find(part => typeof part.text === 'string' && !part.thought).text = text;
   else if (api === 'chat') body.choices[0].message.content = text;
   else if (api === 'messages') body.content.find(block => block.type === 'text').text = text;

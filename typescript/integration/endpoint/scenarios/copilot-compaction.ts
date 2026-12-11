@@ -1,17 +1,11 @@
 import { isRecord } from "../clients/types.ts";
 import { MatrixError } from "../errors.ts";
-import { copilotAgentEvidence, type JsonValue } from "./agent-events.ts";
+import {
+  completedCopilotCompaction,
+  copilotAgentEvidence,
+  type JsonValue,
+} from "./agent-events.ts";
 import { toolPrompt } from "./prompts.ts";
-
-function completedCopilotCompaction(events: readonly JsonValue[]) {
-  return events.some(
-    (event) =>
-      isRecord(event) &&
-      event.type === "model.compaction_completed" &&
-      isRecord(event.data) &&
-      event.data.success === true,
-  );
-}
 
 function copilotCompactionContract(
   seedEvents: JsonValue[],
@@ -40,7 +34,7 @@ function copilotCompactionContract(
     ) ||
     !continued ||
     continuationEvents.some(
-      (event) => isRecord(event) && event.type === "model.compaction_started",
+      (event) => isRecord(event) && event.type === "session.compaction_start",
     ) ||
     starts.length !== 1 ||
     toolEvents.length !== 1 ||
@@ -62,4 +56,4 @@ function copilotCompactionContract(
   };
 }
 
-export { completedCopilotCompaction, copilotCompactionContract };
+export { copilotCompactionContract };

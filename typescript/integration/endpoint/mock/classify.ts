@@ -38,6 +38,17 @@ function contentText(content: unknown) {
     .join("\n");
 }
 
+/** Only the current Chat turn can identify a Copilot compaction attempt. */
+function isCopilotChatSummary(body: unknown): boolean {
+  if (!record(body) || !Array.isArray(body.messages)) return false;
+  const last: unknown = body.messages.at(-1);
+  return (
+    record(last) &&
+    last.role === "user" &&
+    contentText(last.content).startsWith(COPILOT_SUMMARIZER_MARKER)
+  );
+}
+
 function googlePartsText(parts: unknown) {
   if (!Array.isArray(parts)) return "";
   return parts
@@ -352,6 +363,13 @@ function exchangeKey(wire: string, body: unknown) {
   ) {
     return "agent-finish";
   }
+  // A resumed Copilot session embeds its summary as user text. Its quoted
+  // tool prompt must not turn a subsequent, explicit padding turn into a tool call.
+  if (
+    text.lastIndexOf(COMPACTION_SEED_MARKER) > text.lastIndexOf(TOOL_MARKER)
+  ) {
+    return "agent-seed";
+  }
   if (text.includes(TOOL_MARKER)) {
     const outputs = toolOutputAfter(wire, body, TOOL_MARKER);
     if (outputs.length === 0) return "agent-tool";
@@ -441,6 +459,7 @@ export {
   TOOL_ROUNDTRIP_KEYS,
   advertisedToolNames,
   classifyExchange,
+  isCopilotChatSummary,
   requiresToolRoundtrip,
   toolOutputAfter,
   userText,

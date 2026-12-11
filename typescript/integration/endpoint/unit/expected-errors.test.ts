@@ -556,3 +556,102 @@ test("an unserved-only strict refusal holds only a cell refused on its first mod
     assert.equal(integrationDisposition(row, [rule]).green, false, label);
   }
 });
+
+test("a refused compaction summary requires the client's failure and matching gateway replies", () => {
+  const path = "$.toolChoice";
+  const reason = `422 request cannot be represented by this deployment without losing required state: ${path}`;
+  const rule = {
+    clientLimitation: reason,
+    compactionRefusalPath: path,
+    clients: ["copilot-cli"],
+    protocols: ["chat-completions"],
+    scenarios: ["agent-native-compaction"],
+    slugs: ["fixture-maker/model"],
+    runtimes: ["compiled"],
+  };
+  const progress = {
+    runs: 2,
+    successful_runs: 2,
+    recoveries: 0,
+    compaction_attempted: true,
+    errored: true,
+  };
+  const evidence = {
+    message: reason,
+    client: "copilot-cli",
+    completed: { tool_turn: true, final_answer: true },
+    limitation: progress,
+    event_counts: { "session.compaction_complete": 1 },
+  };
+  const answered = {
+    path: "/v1/chat/completions",
+    status: 200,
+    terminal: "success",
+    completed: true,
+    route: { deployment: "fixture", fidelity_policy: "strict" },
+    admitted_fidelity_policy: "strict",
+  };
+  const refused = {
+    path: answered.path,
+    copilotSummary: true,
+    status: 422,
+    completed: true,
+    error_body: reason,
+  };
+  const row: DispositionRow = {
+    classification: "client_compaction_unavailable",
+    client: "copilot-cli",
+    protocol: "chat-completions",
+    scenario: "agent-native-compaction",
+    slug: "fixture-maker/model",
+    fidelity: "strict",
+    target_runtime: "compiled",
+    fidelity_header: "honoured",
+    serving_deployment_answered: true,
+    reason: JSON.stringify(evidence),
+    proxy_error_status: 422,
+    proxy_error_code: "unsupported",
+    proxy_model_requests: 2,
+    proxy_answers: [answered, refused],
+  };
+  assert.equal(isExpectedClientLimitation(row, [rule]), true);
+  const followedBy = (last: typeof answered) => ({
+    ...row,
+    proxy_model_requests: 3,
+    proxy_answers: [answered, refused, last],
+  });
+  assert.equal(isExpectedClientLimitation(followedBy(answered), [rule]), true);
+  const recoveredSummary = { ...answered, copilotSummary: true };
+  assert.equal(
+    isExpectedClientLimitation(followedBy(recoveredSummary), [rule]),
+    false,
+  );
+  for (const changes of [
+    { proxy_answers: [answered, { ...refused, copilotSummary: false }] },
+    {
+      reason: JSON.stringify({
+        ...evidence,
+        limitation: { ...progress, errored: false },
+      }),
+    },
+    {
+      reason: JSON.stringify({
+        ...evidence,
+        completed: { tool_turn: true, final_answer: false },
+      }),
+    },
+    {
+      proxy_answers: [
+        answered,
+        { ...refused, error_body: reason + " and $.other" },
+      ],
+    },
+    { proxy_answers: [answered, { ...refused, status: 503 }] },
+    { proxy_answers: [{ ...answered, terminal: "error" }, refused] },
+    { proxy_model_requests: 3 },
+  ])
+    assert.equal(
+      isExpectedClientLimitation({ ...row, ...changes }, [rule]),
+      false,
+    );
+});

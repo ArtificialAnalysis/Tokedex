@@ -781,7 +781,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             mode: 'primary', description: 'Run shell commands.',
             system: 'Use the shell tool when the user asks you to run a command. Put the shell command in its command argument. Read the command output before you answer.',
             // Deny the other built-in actions and keep the user's shell approval rules.
-            permissions: ['read', 'edit', 'glob', 'grep', 'subagent', 'skill', 'question', 'webfetch', 'websearch',
+            permissions: ['read', 'edit', 'glob', 'grep', 'subagent', 'skill', 'question', 'classify', 'webfetch', 'websearch',
               'generate_*', 'automation*', 'execute', 'browser', 'session*', 'worktree*', 'opencode_*']
               .map((action) => ({ action, resource: '*', effect: 'deny' })),
           },
@@ -999,7 +999,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           .flatMap((id) => [`- id: ${id}`, '  disabled: true']) : []),
       ].join('\n');
       const file = '~/.dsh/tokedex.patch.yml';
-      const command = `npx @deepseek-ai/dsh@0.2.2-rc.1 web --patch ${file}`;
+      const command = `npx @deepseek-ai/dsh@0.2.2-rc.5 web --patch ${file}`;
       return setup(true, [
         plain('prompt', promptWhere, 'text', setupPrompt({
           label, base, api, model,

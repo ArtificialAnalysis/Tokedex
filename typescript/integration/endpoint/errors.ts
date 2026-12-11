@@ -27,7 +27,7 @@ export type MatrixErrorDetails = {
    * client guard tripping. It is used as is, before anything is inferred
    * from output or status.
    */
-  classification?: "client_execution_failure";
+  classification?: "client_execution_failure" | "client_compaction_unavailable";
   clientCompactions?: readonly CodexCompaction[];
   clientOutput?: string;
   clientSeed?: ClaudeSeedEvidence;

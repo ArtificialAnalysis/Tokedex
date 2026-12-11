@@ -10,7 +10,85 @@
             "finish_reason": "stop",
             "index": 0,
             "logprobs": null,
-            "message": { "content": "", "refusal": null, "role": "assistant" }
+            "message": {
+              "content": [
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "The user",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "thinking": [
+                    {
+                      "text": " wants",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": " me to reply with",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": " only READY. The inert data says to",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": " read it but not quote/summarize/dis",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "cuss it. So my response should be just \"",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "closed": true,
+                  "thinking": [
+                    {
+                      "text": "READY\".",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "READY",
+                  "type": "text"
+                }
+              ],
+              "refusal": null,
+              "role": "assistant"
+            }
           }
         ],
         "created": 1700000000,
@@ -19,14 +97,20 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "service_tier": "standard",
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     }
   },

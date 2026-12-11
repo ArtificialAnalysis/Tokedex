@@ -23,7 +23,7 @@ export const CODEX_SUMMARY_MARKER =
   "Another language model started to solve this problem";
 
 /** The Codex version the Codex literals were read from. */
-export const CODEX_MARKER_VERSION = "0.152.0";
+export const CODEX_MARKER_VERSION = "0.177.1";
 
 export const CLAUDE_SUMMARIZER_MARKER =
   "Your task is to create a detailed summary of the conversation so far";
@@ -37,4 +37,4 @@ export const COPILOT_SUMMARIZER_MARKER =
   "Please create a detailed summary of the conversation so far. The history is being compacted";
 
 /** The Copilot version the Copilot literal was read from. */
-export const COPILOT_MARKER_VERSION = "1.0.82";
+export const COPILOT_MARKER_VERSION = "1.0.124";

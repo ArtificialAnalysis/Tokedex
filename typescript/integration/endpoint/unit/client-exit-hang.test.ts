@@ -403,3 +403,25 @@ test("a refusal followed by a request the gateway dropped is not a hang after th
     await closeServer(upstream);
   }
 });
+
+test("Copilot's terminal error survives a trailing usage checkpoint", async () => {
+  const output = [
+    SESSION_ERROR,
+    JSON.stringify({
+      type: "session.usage_checkpoint",
+      padding: "x".repeat(5000),
+    }),
+  ].join("\n");
+  await assert.rejects(
+    runProcess(
+      process.execPath,
+      ["-e", `console.log(${JSON.stringify(output)}); process.exitCode = 1`],
+      {
+        terminalFailureEvent: copilotTerminalFailure,
+      },
+    ),
+    (error: unknown) =>
+      error instanceof AgentCliSmokeError &&
+      error.message.includes(SESSION_ERROR),
+  );
+});

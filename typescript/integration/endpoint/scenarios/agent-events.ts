@@ -512,6 +512,16 @@ function claudeAgentEvidence(
   };
 }
 
+function completedCopilotCompaction(events: readonly JsonValue[]) {
+  return events.some(
+    (event) =>
+      isRecord(event) &&
+      event.type === "session.compaction_complete" &&
+      isRecord(event.data) &&
+      event.data.success === true,
+  );
+}
+
 function copilotAgentEvidence(
   events: JsonValue[],
   reading: EvidenceReading = "scripted",
@@ -556,12 +566,7 @@ function copilotAgentEvidence(
         )
       );
     }),
-    compactionObserved: projectedEvents.some(
-      (event) =>
-        /(^|[._-])compact(?:ion|ed)?($|[._-])/iu.test(eventLabel(event)) ||
-        event?.data?.compacted === true ||
-        Number(event?.data?.compactionCount ?? 0) > 0,
-    ),
+    compactionObserved: completedCopilotCompaction(events),
   };
 }
 
@@ -571,6 +576,7 @@ export {
   clientLimitationEvidence,
   claudeAgentEvidence,
   codexAgentEvidence,
+  completedCopilotCompaction,
   copilotAgentEvidence,
   eventLabel,
   hasCompletedUsage,

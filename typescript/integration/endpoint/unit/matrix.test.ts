@@ -1015,7 +1015,7 @@ test("explicit matrix subsets validate only requested direct groups while defaul
 test("endpoint compaction uses a bounded induced window without changing discovery evidence", async () => {
   assert.deepEqual(ENDPOINT_COMPACTION_SEED_REPETITIONS, {
     "claude-cli": [1_600],
-    "copilot-cli": [1_500],
+    "copilot-cli": [900, 900],
   });
   const cells = await buildMatrix();
   const compaction = cells.find(

@@ -2,7 +2,7 @@ const ENDPOINT_COMPACTION_TEST_CONTEXT_WINDOW = 16_000;
 const ENDPOINT_COMPACTION_TEST_AUTO_COMPACT_TOKEN_LIMIT = 8_800;
 const ENDPOINT_COMPACTION_SEED_REPETITIONS = Object.freeze({
   "claude-cli": Object.freeze([1_600]),
-  "copilot-cli": Object.freeze([1_500]),
+  "copilot-cli": Object.freeze([900, 900]),
 });
 
 /**
@@ -16,8 +16,8 @@ const ENDPOINT_COMPACTION_SEED_REPETITIONS = Object.freeze({
  * belong to the Codex version `measuredWith` names; a bump re-measures them.
  */
 const CODEX_COMPACTION = Object.freeze({
-  measuredWith: "0.152.0",
-  floorChars: 39_500,
+  measuredWith: "0.177.1",
+  floorChars: 42_000,
   paddingChars: 48_000,
   autoCompactTokenLimit: 14_000,
   contextWindow: 32_000,

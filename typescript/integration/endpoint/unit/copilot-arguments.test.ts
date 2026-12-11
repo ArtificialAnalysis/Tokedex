@@ -61,6 +61,27 @@ test("ordinary and phased Copilot compaction retain the same output-token budget
       "512",
       contract,
     );
+    const replay = { ...context, mockReplayDiagnostics: true };
+    const responses = { ...compaction, protocol: "responses" as const };
+    const replayEnvironment = clientEnvironment(replay, responses, "/unused");
+    assert.equal(
+      replayEnvironment.COPILOT_BACKGROUND_COMPACTION_THRESHOLD,
+      "0.8",
+    );
+    assert.equal(
+      replayEnvironment.COPILOT_BUFFER_EXHAUSTION_THRESHOLD,
+      replayEnvironment.COPILOT_BACKGROUND_COMPACTION_THRESHOLD,
+    );
+    assert.equal(
+      clientEnvironment(context, responses, "/unused")
+        .COPILOT_BUFFER_EXHAUSTION_THRESHOLD,
+      undefined,
+    );
+    assert.equal(
+      clientEnvironment(replay, compaction, "/unused")
+        .COPILOT_BUFFER_EXHAUSTION_THRESHOLD,
+      undefined,
+    );
     const tool = cells.find(
       (cell) =>
         cell.client === "copilot-cli" && cell.scenario === "agent-tool-turn",
