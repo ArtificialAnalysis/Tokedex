@@ -33,7 +33,7 @@ Keep the container logs private because they contain the master key.
 :::when platform=npm
 
 ```bash
-git clone --branch v0.1.1 https://github.com/ArtificialAnalysis/Tokedex.git
+git clone --branch v0.1.2 https://github.com/ArtificialAnalysis/Tokedex.git
 cd Tokedex
 npm install
 npm start

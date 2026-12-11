@@ -102,7 +102,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: shell
-      image: tokedex/gateway:0.1.1
+      image: tokedex/gateway:0.1.2
       command: ["sleep", "3600"]
       securityContext:
         runAsUser: 0
@@ -147,7 +147,7 @@ Back up the database, volume claim and Secrets together. Include a Redis snapsho
 | State | Where it lives |
 | --- | --- |
 | People, workspaces, API keys, settings, budgets, spend, traces and the audit log | Postgres; on the claim for a release without Postgres |
-| Master key | `TOKEDEX_MASTER_KEY` in the gateway Secret, with a copy at `master-key` on the claim when `secrets.saveMasterKey` is `true` or the image is the chart's default, 0.1.1, which does not read `TOKEDEX_MASTER_KEY_SAVE`. With an image that reads it and the default `false`, check the claim and its backups for a `master-key` file and delete it. |
+| Master key | Your secret manager. Supply `TOKEDEX_MASTER_KEY` through the gateway Secret for the first start or for rotation. The claim holds a copy at `master-key` when `secrets.saveMasterKey` is `true`. With the default `false`, check the claim and its backups for an old `master-key` file. Remove old copies after confirming you have the key in your secret manager. |
 | Verifier root and fingerprint key | The gateway Secret; on the claim for a release without Postgres |
 | Password pepper | `TOKEDEX_PASSWORD_PEPPER` in the gateway Secret; on the claim if the Secret has no such key |
 | Key that encrypts stored provider credentials | `kek/credential-kek.json` on the claim, or your KMS key with `custody.mode: kms` |

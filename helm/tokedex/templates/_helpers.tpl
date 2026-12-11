@@ -73,7 +73,7 @@ app.kubernetes.io/component: gateway
 - name: PRODUCTION
   value: "true"
 {{- $saveMasterKey := dig "saveMasterKey" false .Values.secrets }}
-{{ include "tokedex.secretEnv" (dict "env" "TOKEDEX_MASTER_KEY" "name" $root "key" "TOKEDEX_MASTER_KEY") }}
+{{ include "tokedex.secretEnv" (dict "env" "TOKEDEX_MASTER_KEY" "name" $root "key" "TOKEDEX_MASTER_KEY" "optional" true) }}
 - name: TOKEDEX_MASTER_KEY_SAVE
   value: {{ ternary "on" "off" $saveMasterKey | quote }}
 {{ include "tokedex.secretEnv" (dict "env" "TOKEDEX_PASSWORD_PEPPER" "name" $root "key" "TOKEDEX_PASSWORD_PEPPER" "optional" (eq $postgres.mode "disabled")) }}
