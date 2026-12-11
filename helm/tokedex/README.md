@@ -16,7 +16,7 @@ resources and supports Helm 3 and 4.
 ## Install
 
 From the repository root, install into your current Kubernetes context. The
-chart pulls the public `tokedex/gateway:0.1.1` image from Docker Hub,
+chart pulls the public `tokedex/gateway:0.1.2` image from Docker Hub,
 which supports Linux AMD64 and ARM64.
 
 ```bash
@@ -51,17 +51,17 @@ Keep the following keys stable across upgrades and pod replacements.
 
 | Secret key | Required when | Format |
 | --- | --- | --- |
-| `TOKEDEX_MASTER_KEY` | Always | Private control-plane token. `openssl rand -hex 32` generates a suitable value. |
+| `TOKEDEX_MASTER_KEY` | First start and key rotation | Private control-plane token. `openssl rand -hex 32` generates a suitable value. |
 | `TOKEDEX_FINGERPRINT_KEY` | PostgreSQL is enabled | 64 hex characters |
 | `TOKEDEX_VERIFIER_ROOT` | PostgreSQL is enabled | 64 hex characters |
 | `TOKEDEX_PASSWORD_PEPPER` | PostgreSQL is enabled | 64 lowercase hex characters or a versioned pepper ring |
 
-The chart sets `TOKEDEX_MASTER_KEY_SAVE=off`. The chart's default image, 0.1.1,
-does not read `TOKEDEX_MASTER_KEY_SAVE`: it saves the Secret's key as
-`master-key` on the volume at the first start. A gateway image that reads the
-setting keeps no copy of the master key on the volume; with one, check the
-volume and its backups for a `master-key` file and delete it. Set
-`secrets.saveMasterKey: true` to save a copy on the volume.
+By default the chart sets `TOKEDEX_MASTER_KEY_SAVE=off` to keep the master key
+off the volume. After the first start, the gateway checks sign-ins against the
+stored verifier. When upgrading a deployment that saved the key, check the
+volume and its backups for a `master-key` file. Remove old copies after
+confirming the key is in your secret manager. Set `secrets.saveMasterKey: true`
+to save a copy on the volume.
 
 Generate each shared key independently. In embedded mode the gateway keeps its
 generated auth material on the gateway volume. Keep provider credentials and

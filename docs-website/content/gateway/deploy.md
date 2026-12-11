@@ -30,7 +30,7 @@ To try the gateway on your own computer first, follow the [Gateway quickstart](/
 
 ## Create the gateway's keys
 
-The release reads four keys from a Secret you create. Generate them once and keep them for the life of the installation.
+For a new installation, generate four keys and supply them in a Kubernetes Secret.
 
 ```bash
 kubectl create namespace tokedex
@@ -49,18 +49,18 @@ secrets:
   existingSecret: tokedex-keys
 ```
 
-The master key signs in to the dashboard. The other three must be the same on [every replica](#run-several-replicas).
+The master key signs in to the dashboard. Keep the other three keys for the life of the installation, and use the same values on [every replica](#run-several-replicas).
 
-The chart sets `TOKEDEX_MASTER_KEY_SAVE=off`. The chart's default image, 0.1.1, does not read `TOKEDEX_MASTER_KEY_SAVE`: it saves the Secret's key as `master-key` on the volume at the first start. A gateway image that reads the setting keeps no copy of the master key on the volume; with one, check the volume and its backups for a `master-key` file and delete it. To save a copy as `master-key` on the volume, set `secrets.saveMasterKey: true`.
+The chart keeps the master key off the volume by default. Supply `TOKEDEX_MASTER_KEY` on the first start and when you rotate it. Later starts can use the stored verifier with the same verifier root. For upgrades, check the volume and its backups for an old `master-key` file. Remove any old copies after confirming the key is in your secret manager. To save a copy on the volume, set `secrets.saveMasterKey: true`.
 
 ## Pin the image
 
-Pin the release you run. The `tokedex/gateway` image runs on AMD64 and ARM64; `0.1.1` is the current release.
+Pin the release you run. The `tokedex/gateway` image runs on AMD64 and ARM64. `0.1.2` is the current release.
 
 ```yaml
 image:
   repository: tokedex/gateway
-  tag: "0.1.1"
+  tag: "0.1.2"
 ```
 
 `image.digest` pins an immutable build and takes precedence over `image.tag`; set it in production, so every Pod, restore and rehearsal runs the build you tested. For a private registry, set `image.repository` to your mirror and list its pull Secrets in `imagePullSecrets`. To move to another release, see [Upgrades and migrations](/gateway/upgrades).

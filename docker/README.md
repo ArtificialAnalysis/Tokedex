@@ -38,7 +38,7 @@ For access from other machines, configure HTTPS and the gateway's public URL. [H
 
 | Tag | Meaning |
 | --- | --- |
-| `0.1.1` | A specific published release |
+| `0.1.2` | A specific published release |
 | `next` | The most recently published prerelease |
 | `latest` | The most recently published stable release |
 | `amd64-<version>` / `arm64-<version>` | Architecture-specific images |

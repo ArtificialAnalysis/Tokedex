@@ -10,7 +10,7 @@ Check these settings before a gateway serves production traffic. Each row says w
 | Dashboard reach | Keep the dashboard on a private network or behind your own access control. It is an administrative console. | [Limit network exposure](#limit-network-exposure) |
 | Proxy trust | List only your own proxies in `TOKEDEX_TRUSTED_PROXIES` | [Trust only the proxies you operate](../docs-website/content/gateway/https.md#trusted-proxies) |
 | Master key | Keep it out of applications. Once people have accounts, use it only for recovery. | [Keep keys apart](#keep-keys-apart) |
-| Master key on disk | Set `TOKEDEX_MASTER_KEY_SAVE=off`, and supply `TOKEDEX_MASTER_KEY` from your secret manager on the first start. The Helm chart does both; its default image, 0.1.1, does not read the setting and saves the key on the volume. | [Master key](#master-key) |
+| Master key on disk | Set `TOKEDEX_MASTER_KEY_SAVE=off` and supply `TOKEDEX_MASTER_KEY` from your secret manager on the first start. The Helm chart sets this mode by default. | [Master key](#master-key) |
 | API keys | Give each application its own key, limited to the models it needs, with a budget | [API keys](../docs-website/content/gateway/api-keys.md) |
 | Admin keys | Give automation an admin key with the smallest preset that works, and an expiry | [Give a script an admin key](../docs-website/content/gateway/api-keys.md#give-a-script-an-admin-key) |
 | Sign-in | Use single sign-on, and require it once it works | [Single sign-on](../docs-website/content/gateway/single-sign-on.md) |
@@ -44,7 +44,7 @@ Expose only the paths each audience needs. Clients need `/v1`. The dashboard, `/
 
 The gateway's configuration stores a verifier of the master key (`hmac1:v1:…`). Docker Compose and `npm start` also save the key itself in an owner-only `master-key` file in the gateway's state directory. Keep that file and any state backups private.
 
-To keep the key off disk, set `TOKEDEX_MASTER_KEY_SAVE=off`. The gateway then never reads or writes the `master-key` file, and `master-key rotate` saves nothing. It needs `TOKEDEX_MASTER_KEY` only on the first start, which creates the store and its verifier, and to rotate the key. Without it, the first start refuses rather than generate a key it can't save. Later starts check sign-ins against the stored verifier and need no key, but they need the verifier root the store was made with, and refuse without it. A different `TOKEDEX_MASTER_KEY` on a later start replaces the master key. Check the state directory and its backups for a `master-key` file and delete it. The Helm chart sets `TOKEDEX_MASTER_KEY_SAVE=off` by default. The chart's default image, 0.1.1, does not read `TOKEDEX_MASTER_KEY_SAVE`: it saves the Secret's key as `master-key` on the volume at the first start.
+To keep the key off disk, set `TOKEDEX_MASTER_KEY_SAVE=off`. The gateway then never reads or writes the `master-key` file, and `master-key rotate` saves nothing. Supply `TOKEDEX_MASTER_KEY` to initialise a new store and to rotate the key. Later starts use the stored verifier and require the verifier root that the store was created with. A different `TOKEDEX_MASTER_KEY` on a later start replaces the master key. Check the state directory and its backups for an old `master-key` file. Remove any old copies after confirming the key is in your secret manager. The Helm chart sets `TOKEDEX_MASTER_KEY_SAVE=off` by default.
 
 | Start | Where the master key comes from |
 | --- | --- |
